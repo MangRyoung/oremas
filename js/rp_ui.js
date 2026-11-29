@@ -392,7 +392,7 @@ window.OM_RP_UI = (() => {
             kind: 'npc',
             id: n.id
           }
-        : { key, name, img: A().portraitOf(name, ''), stands: [], active: 0, kind: 'npc', id: '' };
+        : { key, name, img: A().portraitOf(name, ''), stands: extraStands(name), active: 0, kind: 'npc', id: '' };
     }
     const t = ((ST.state.roster || {}).trainers || {})[key];
     if (!t) return null;
@@ -1841,6 +1841,11 @@ window.OM_RP_UI = (() => {
     ['girl', '여자아이']
   ];
   const extrasList = () => Object.values((A().ST.state.rp || {}).extras || {}).sort((a, b) => (a.at || 0) - (b.at || 0));
+  /* 11-29 22:11 망령 「저대로면 스탠딩이 안 되니까 저거 기반으로 누끼 스탠딩을」: 틀 · 흰 바탕을 뗀 실루엣(img/extra/<종류>_st.webp, 밝은 테두리)이 무대에 선다. 초상(칩 · 채팅)은 틀 있는 그림 그대로 */
+  function extraStands(name) {
+    const x = extrasList().find(e => e.name === name);
+    return x ? [{ label: '', src: `img/extra/${x.type}_st.webp`, point: 0 }] : [];
+  }
   function extrasHtml(type) {
     const lb = EXTRA_KINDS.find(k => k[0] === type)[1];
     const rows = extrasList()
