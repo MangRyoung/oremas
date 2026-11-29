@@ -5859,3 +5859,14 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 .seal .sl-t2{font-size:68px;font-weight:900;letter-spacing:.14em;line-height:1.25;white-space:nowrap}
 .seal .sl-t2 i{display:inline-block;font-style:normal;opacity:0;animation:slT2 calc(2.2s + var(--tail)) calc(1.85s + var(--i)*.06s) forwards}
 @keyframes slT2{0%{opacity:0;transform:scale(1.9);filter:blur(6px)}10%{opacity:1;transform:scale(1);filter:none}86%{opacity:1}100%{opacity:0}}
+/* 11-29 엑스트라 창 (rp_ui openExtras) */
+.exkinds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0}
+.exkind{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;background:transparent;border:1px solid var(--line);color:inherit;cursor:pointer;font:inherit;font-size:12px}
+.exkind img{width:100%;aspect-ratio:1;object-fit:cover;background:#fff}
+.exkind.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.exadd input{flex:1;min-width:0}
+.exlist{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px;max-height:40vh;overflow:auto}
+.exrow{display:flex;align-items:center;gap:8px}
+.exrow img{width:36px;height:36px;object-fit:cover;background:#fff;flex:none}
+.exrow input{flex:1;min-width:0}
+@media (max-width:760px){.exkinds{grid-template-columns:repeat(3,minmax(0,1fr))}}

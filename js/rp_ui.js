@@ -1829,6 +1829,126 @@ window.OM_RP_UI = (() => {
     setTimeout(() => document.addEventListener('pointerdown', spkPickOut, true), 0);
   }
   /* ----- 화자 목록: 토큰이 있는 모든 개체 (GM · NPC(관계도) · PC(로스터) · 포켓몬(로스터)). 정리는 rp.spk = {order:[키|'f:폴더id'], folders:{id:{name,keys:[],hid?}}, hidden:{키:1}} — 폴더 hid:1 이면 폴더째 화자 칸 · 고르기 창에서 숨긴다 (10-28) ----- */
+  /* 11-29 망령 「웹툴에 엑스트라 기능 — 맵툴의 엑스트라 토큰처럼 실루엣을 종류별로 두고, 그 자리에서 이름 붙여서 쓸 수 있게」
+    실루엣 여섯(맵툴 캠페인의 엑스트라 토큰 그림, img/extra/). 엑스트라 = rp.extras[id] {id, name, type} — 관계도에는 안 들어가고,
+    화자 칸에 「npc:이름」 으로 뜬다(초상은 app.js portraitOf 가 실루엣으로). 지우면 화자 칸에서만 사라지고 지난 줄은 남는다 */
+  const EXTRA_KINDS = [
+    ['y_male', '젊은 남성'],
+    ['male', '중년 남성'],
+    ['y_female', '젊은 여성'],
+    ['female', '중년 여성'],
+    ['boy', '남자아이'],
+    ['girl', '여자아이']
+  ];
+  const extrasList = () => Object.values((A().ST.state.rp || {}).extras || {}).sort((a, b) => (a.at || 0) - (b.at || 0));
+  function extrasHtml(type) {
+    const lb = EXTRA_KINDS.find(k => k[0] === type)[1];
+    const rows = extrasList()
+      .map(
+        x =>
+          `<div class="exrow"><img src="img/extra/${esc(x.type)}.webp" alt=""><input type="text" data-exn="${esc(x.id)}" value="${esc(x.name)}" maxlength="30" title="이름 바꾸기 (엔터)"><button class="btn sm" data-exs="${esc(x.id)}">이 인물로 말하기</button><button class="btn sm ghost danger" data-exd="${esc(x.id)}" title="화자 칸에서 뺀다 (지난 대사는 남는다)">지우기</button></div>`
+      )
+      .join('');
+    return `<div class="mhead"><h2>엑스트라</h2><span class="small dim" style="margin-left:8px">실루엣을 고르고 이름을 붙이면 화자 칸에 바로 뜬다 · 관계도에는 안 들어간다</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+   <div class="exkinds">${EXTRA_KINDS.map(([k, n]) => `<button type="button" class="exkind ${type === k ? 'on' : ''}" data-exk="${k}"><img src="img/extra/${k}.webp" alt=""><span>${n}</span></button>`).join('')}</div>
+   <div class="row exadd"><input type="text" id="ex_name" placeholder="이름 (비우면 「${esc(lb)}」)" maxlength="30" autocomplete="off"><button class="btn pri" data-exa="add">이 이름으로 쓰기</button></div>
+   <div class="exlist">${rows || '<div class="small dim">아직 없다 — 위에서 실루엣을 고르고 이름을 붙인다</div>'}</div>${extrasList().length > 1 ? '<div class="row"><span class="sp"></span><button class="btn sm ghost danger" data-exa="clear">모두 지우기</button></div>' : ''}`;
+  }
+  function openExtras() {
+    if (!gm()) return;
+    const ST = A().ST;
+    const X = { type: EXTRA_KINDS[0][0] };
+    const byId = id => ((ST.state.rp || {}).extras || {})[id];
+    const taken = n =>
+      extrasList().some(x => x.name === n) ||
+      Object.values((ST.state.graph || {}).nodes || {}).some(x => x.name === n) ||
+      Object.values((ST.state.roster || {}).trainers || {}).some(x => x.name === n);
+    /* 이름을 비우면 「젊은 남성」 · 겹치면 「젊은 남성 2」 … */
+    const nameFor = raw => {
+      if (raw) return raw;
+      const base = EXTRA_KINDS.find(k => k[0] === X.type)[1];
+      if (!taken(base)) return base;
+      let i = 2;
+      while (taken(base + ' ' + i)) i++;
+      return base + ' ' + i;
+    };
+    const md = A().openModal(extrasHtml(X.type));
+    const speak = name => {
+      SPK.key = 'npc:' + name;
+      A().closeModal();
+      A().renderScene();
+      const l = document.getElementById('rpline');
+      if (l) l.focus();
+    };
+    const add = async () => {
+      const n = nameFor(($('#ex_name', md).value || '').trim());
+      if (taken(n)) return A().toast('같은 이름이 이미 있다');
+      const id = 'x' + Date.now().toString(36);
+      await A().set(['rp', 'extras', id], { id, name: n, type: X.type, at: Date.now() });
+      speak(n);
+    };
+    const redraw = () => {
+      md.innerHTML = extrasHtml(X.type);
+      bind();
+      A().renderScene();
+    };
+    const drop = async x => {
+      await A().set(['rp', 'extras', x.id], null);
+      if (SPK.key === 'npc:' + x.name) SPK.key = 'gm';
+    };
+    const rename = async el => {
+      const x = byId(el.dataset.exn);
+      const n = el.value.trim();
+      if (!x || !n || n === x.name) return redraw();
+      if (taken(n)) {
+        A().toast('같은 이름이 이미 있다');
+        return redraw();
+      }
+      const was = x.name;
+      await A().set(['rp', 'extras', x.id, 'name'], n);
+      if (SPK.key === 'npc:' + was) SPK.key = 'npc:' + n;
+      redraw();
+    };
+    function bind() {
+      $('[data-x]', md).onclick = () => A().closeModal();
+      md.querySelectorAll('[data-exk]').forEach(
+        b =>
+          (b.onclick = () => {
+            const keep = $('#ex_name', md).value;
+            X.type = b.dataset.exk;
+            redraw();
+            $('#ex_name', md).value = keep;
+            $('#ex_name', md).focus();
+          })
+      );
+      $('[data-exa="add"]', md).onclick = add;
+      $('#ex_name', md).onkeydown = e => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          add();
+        }
+      };
+      const clr = $('[data-exa="clear"]', md);
+      if (clr)
+        clr.onclick = async () => {
+          if (!confirm(`엑스트라 ${extrasList().length}명을 모두 지울까? (지난 대사는 남는다)`)) return;
+          for (const x of extrasList()) await drop(x);
+          redraw();
+        };
+      md.querySelectorAll('[data-exs]').forEach(b => (b.onclick = () => speak(byId(b.dataset.exs).name)));
+      md.querySelectorAll('[data-exd]').forEach(
+        b =>
+          (b.onclick = async () => {
+            const x = byId(b.dataset.exd);
+            if (x) await drop(x);
+            redraw();
+          })
+      );
+      md.querySelectorAll('[data-exn]').forEach(el => (el.onchange = () => rename(el)));
+    }
+    bind();
+    setTimeout(() => $('#ex_name', md) && $('#ex_name', md).focus(), 30);
+  }
   function allSpeakers() {
     const ST = A().ST;
     const out = [{ key: 'gm', name: 'GM (나레이션)' }];
@@ -1837,6 +1957,8 @@ window.OM_RP_UI = (() => {
       if (trNames.has(n.name) || n.kind === 'org') continue;
       out.push({ key: 'npc:' + n.name, name: n.name, kind: 'npc' });
     }
+    for (const x of extrasList())
+      if (!out.some(o => o.key === 'npc:' + x.name) && !trNames.has(x.name)) out.push({ key: 'npc:' + x.name, name: x.name, kind: 'npc', extra: 1 });
     for (const t of Object.values((ST.state.roster || {}).trainers || {})) out.push({ key: 'as:' + t.name, name: t.name + ' (PC)', kind: 'pc' });
     for (const m of Object.values((ST.state.roster || {}).mons || {})) {
       const t = ((ST.state.roster || {}).trainers || {})[m.tid];
@@ -2002,7 +2124,7 @@ window.OM_RP_UI = (() => {
     for (const id in C.folders) if (!seen.has('f:' + id)) top += fgrp(id, C.folders[id]);
     for (const x of speakers) if (!seen.has(x.key) && !inFolder.has(x.key) && !C.hidden[x.key]) top += chipOf(x.key);
     const sub = '';
-    return `<div class="spkbar top" data-fzone="">${chipOf('gm')}<button class="spk add" data-rp="people" title="인물 — 새 인물 추가 · 모든 인물 · PC · 포켓몬의 이름 · 초상 · 스탠딩 · 메모 · 폴더"><i>👥</i><span>인물</span></button><button class="spk add" data-rp="spkedit" title="고른 인물의 표정·스탠딩"><i>✎</i><span>표정</span></button><button class="spk add" data-rp="spkmgr" title="화자 정리: 숨기기 · 폴더 이름 · 순서"><i>☰</i><span>정리</span></button><span class="spkdrop" data-fnew title="칩을 여기 끌어다 놓으면 새 폴더가 생긴다">＋📁</span>${top}</div>${sub}`;
+    return `<div class="spkbar top" data-fzone="">${chipOf('gm')}<button class="spk add" data-rp="people" title="인물 — 새 인물 추가 · 모든 인물 · PC · 포켓몬의 이름 · 초상 · 스탠딩 · 메모 · 폴더"><i>👥</i><span>인물</span></button><button class="spk add" data-rp="extra" title="엑스트라 — 실루엣(젊은 남성 · 중년 여성 · 아이 …)을 골라 그 자리에서 이름 붙여 쓰기"><i>👤</i><span>엑스트라</span></button><button class="spk add" data-rp="spkedit" title="고른 인물의 표정·스탠딩"><i>✎</i><span>표정</span></button><button class="spk add" data-rp="spkmgr" title="화자 정리: 숨기기 · 폴더 이름 · 순서"><i>☰</i><span>정리</span></button><span class="spkdrop" data-fnew title="칩을 여기 끌어다 놓으면 새 폴더가 생긴다">＋📁</span>${top}</div>${sub}`;
   }
   /* 끌어서 순서 바꾸기 · 폴더에 넣기 (GM) */
   function bindSpkDrag(el) {
@@ -2722,6 +2844,7 @@ window.OM_RP_UI = (() => {
     }
     if (k === 'npcadd') return openPeople('new');
     if (k === 'people') return openPeople();
+    if (k === 'extra') return openExtras();
     if (k === 'spkedit') {
       const key = SPK.key;
       if (key === 'gm' && gm()) return openStands(myGmKey());
