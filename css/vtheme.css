@@ -522,3 +522,10 @@ html[data-vt="mm"] .rpstage{box-shadow:6px 6px 0 #000!important}
 html[data-vt="mm"] .rpstage :is(.btn,.bgname,.bgmw,.stagetags *,.rpbtns *,.typing,.typingslot){box-shadow:none!important;text-shadow:none!important}
 html[data-vt="mm"] .rpstage .daytag{box-shadow:5px 5px 0 rgba(0,0,0,.6)!important}
 html[data-vt="mm"] .rpstage .btn.pri{box-shadow:0 0 0 2px #a3182a!important}
+
+/* ---------- 화이트(wh) — 11-29 망령 「흰색 바탕으로 눈에 피로가 없는 테마도」 ----------
+   칼데아(html[data-vt="cd"]) 겉모습 그대로에 html[data-lt] 를 얹어 화면 전체의 밝기를 뒤집는다(색상은 그대로).
+   그림 · 영상 · 그림을 바탕으로 깐 칸은 한 번 더 뒤집어 원래대로 — 그 안쪽은 다시 뒤집지 않는다. */
+html[data-lt]{filter:invert(1) hue-rotate(180deg);background:#050b16}
+html[data-lt] :is(img,video,canvas,iframe,[style*="url("]){filter:invert(1) hue-rotate(180deg)}
+html[data-lt] :is(img,video,canvas,iframe,[style*="url("]) :is(img,video,canvas,iframe,[style*="url("]){filter:none}
