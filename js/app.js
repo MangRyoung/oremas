@@ -5687,6 +5687,7 @@
     if (!['off', 'with', 'only'].includes(c.oocm)) c.oocm = c.ooc ? 'with' : 'off';
     return c;
   }
+  /* 11-29 망령 「로그 내보내기 할 때 로그 제목 지정하는 기능 없어?」: 「로그 제목」 칸(lg_fn)에 적은 글 = 파일 이름이자 HTML 안의 제목(o.title). 비우면 방 이름 */
   function buildLogHtml(rows, o) {
     const esc2 = x =>
       String(x ?? '')
@@ -5694,7 +5695,7 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
-    const name = (ST.roomRow && ST.roomRow.name) || ST.room;
+    const name = String(o.title || '').trim() || (ST.roomRow && ST.roomRow.name) || ST.room;
     const stamp = new Date().toISOString().slice(0, 10);
     const dark = o.theme !== 'light';
     const C = dark
@@ -5893,7 +5894,7 @@
    <div class="ckr" style="margin-top:8px"><label class="small">포트레이트 <select data-lsv="pav"><option value="0" ${+o.pav === 0 ? 'selected' : ''}>없음</option><option value="28" ${+o.pav === 28 ? 'selected' : ''}>작게</option><option value="36" ${+o.pav === 36 ? 'selected' : ''}>보통</option><option value="52" ${+o.pav === 52 ? 'selected' : ''}>크게</option><option value="72" ${+o.pav === 72 ? 'selected' : ''}>아주 크게</option></select></label><label class="small">모양 <select data-lsv="pshape"><option value="round" ${o.pshape !== 'square' ? 'selected' : ''}>둥글게</option><option value="square" ${o.pshape === 'square' ? 'selected' : ''}>네모</option></select></label></div>
    <div class="ckr" style="margin-top:8px"><label class="small">테마 <select data-lsv="theme"><option value="dark" ${o.theme !== 'light' ? 'selected' : ''}>어둡게</option><option value="light" ${o.theme === 'light' ? 'selected' : ''}>밝게</option></select></label><label class="small">글씨 <select data-lsv="size">${[13, 14, 15, 16, 17, 18, 20].map(v => `<option value="${v}" ${+o.size === v ? 'selected' : ''}>${v}px</option>`).join('')}</select></label></div></section>
  </div></div>
- <div class="lgft"><label class="small lgfn">파일 이름 <input type="text" id="lg_fn" placeholder="비우면 자동 (방 이름_로그_날짜)" maxlength="120"></label>${
+ <div class="lgft"><label class="small lgfn" title="적으면 파일 이름과 HTML 안의 제목이 이 글로 바뀐다">로그 제목 <input type="text" id="lg_fn" placeholder="비우면 자동 (방 이름 · 파일은 방 이름_로그_날짜)" maxlength="120"></label>${
    (window.OM_CONFIG || {}).organizerUrl
      ? `<a class="btn" id="lg_org" target="mangketmon-maker" href="${esc(
          (() => {
@@ -6079,7 +6080,12 @@
         blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/plain;charset=utf-8' });
         fn = `${name}_${c.oocm === 'only' ? '잡담' : '로그'}_${stamp}.txt`;
       } else {
-        blob = new Blob([buildLogHtml(keep, c)], { type: 'text/html;charset=utf-8' });
+        const title = String(($('#lg_fn', m) || {}).value || '')
+          .trim()
+          .replace(/\.(txt|html?)$/i, '');
+        blob = new Blob([buildLogHtml(keep, Object.assign({}, c, { title: title && sub && sub.tag ? `${title} · ${sub.tag}` : title }))], {
+          type: 'text/html;charset=utf-8'
+        });
         fn = `${name}_${c.oocm === 'only' ? '잡담' : '로그'}_${stamp}.html`;
       }
       {
