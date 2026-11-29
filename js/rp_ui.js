@@ -2488,6 +2488,19 @@ window.OM_RP_UI = (() => {
     return charOf(k === 'gm' ? myGmKey() : k);
   }
   /* @등록명 → 그 표정으로 바꾼다 (뒤에 대사가 있으면 바꾸고 바로 말한다) */
+  /* 11-29 망령 「서서 표정 추적에 @진지한 분노 같은 건 안 된다」: 표정 이름에 빈칸이 들어갈 수 있다 —
+    「@」 뒤가 그 인물의 표정 이름으로 시작하면 그중 가장 긴 것, 없으면 예전처럼 빈칸 앞까지. 돌려줌 [표정 이름, 나머지] 또는 null */
+  function atLabel(c, t) {
+    if (!t || t[0] !== '@') return null;
+    const body = t.slice(1);
+    const hit = ((c && c.stands) || [])
+      .map(x => String(x.label || ''))
+      .filter(lb => lb && body.startsWith(lb) && (body.length === lb.length || /[\s"“「『!]/.test(body[lb.length])))
+      .sort((a, b) => b.length - a.length)[0];
+    if (hit) return [hit, body.slice(hit.length).trim()];
+    const m = body.match(/^(\S+)\s*([\s\S]*)$/);
+    return m ? [m[1], m[2].trim()] : null;
+  }
   async function setStandByLabel(c, label) {
     if (!c) return false;
     const i = (c.stands || []).findIndex(s => (s.label || '') === label);
@@ -2554,13 +2567,13 @@ window.OM_RP_UI = (() => {
       const EMO = window.OM_EMO;
       let EM = ''; /* 감정 연출 (js/emote.js): !감정 · 😮 버튼으로 붙인 것 · 표정 이름이 감정 이름이면 저절로 */
       let m;
-      if ((m = t.match(/^@(\S+)\s*([\s\S]*)$/))) {
-        const ok = await setStandByLabel(speakerChar(), m[1]);
+      if ((m = atLabel(speakerChar(), t))) {
+        const ok = await setStandByLabel(speakerChar(), m[0]);
         if (!ok) return;
-        if (EMO) EM = EMO.fromLabel(m[1]);
-        t = m[2].trim();
+        if (EMO) EM = EMO.fromLabel(m[0]);
+        t = m[1];
         if (!t && !(EMO && EMO.parse(t).em)) {
-          A().toast(`표정: ${m[1]}`);
+          A().toast(`표정: ${m[0]}`);
           if (EM) setTimeout(() => emoNow(EM), 120);
           return;
         }
@@ -9352,13 +9365,13 @@ window.OM_RP_UI = (() => {
     let EM = '';
     const c = key === 'gm' ? charOf(myGmKey()) : charOf(key);
     let m;
-    if ((m = t.match(/^@(\S+)\s*([\s\S]*)$/)) && c && (c.stands || []).length) {
-      const ok = await setStandByLabel(c, m[1]);
+    if (c && (c.stands || []).length && (m = atLabel(c, t))) {
+      const ok = await setStandByLabel(c, m[0]);
       if (!ok) return null;
-      if (EMO) EM = EMO.fromLabel(m[1]);
-      t = m[2].trim();
+      if (EMO) EM = EMO.fromLabel(m[0]);
+      t = m[1];
       if (!t) {
-        A().toast(`표정: ${m[1]}`);
+        A().toast(`표정: ${m[0]}`);
         if (EM && c && c.key) setTimeout(() => emoKey(c.key, EM), 120);
         return null;
       }
