@@ -5834,3 +5834,28 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 .firerow.zero .fnm{color:var(--mute)}.firerow.zero .fcnt,.firerow.zero .fcnt b{color:#6b6e76}
 .firerow .btn{white-space:nowrap;flex:none}
 @media (max-width:760px){.modal .firerow{flex-wrap:wrap;row-gap:4px}.modal .firerow b{min-width:0}}
+
+/* ----- 령주 연출 (cutin.js sealLocal) — 11-29 망령. 문양은 cutin.js SEAL_SHAPES 의 path 세 획 ----- */
+.seal{--tail:0s}
+.seal .sl-dim{background:radial-gradient(ellipse at 50% 42%,rgba(120,0,12,.78),rgba(8,0,2,.95) 70%);opacity:0;animation:slDim calc(4.1s + var(--tail)) forwards}
+@keyframes slDim{0%{opacity:0}7%{opacity:1}88%{opacity:1}100%{opacity:0}}
+.seal .sl-glow{position:absolute;left:50%;top:205px;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;background:radial-gradient(circle,rgba(255,40,50,.5),rgba(255,40,50,0) 65%);opacity:0;animation:slGlow calc(3.9s + var(--tail)) .2s forwards}
+@keyframes slGlow{0%{opacity:0;transform:scale(.6)}18%{opacity:1;transform:scale(1)}36%{opacity:.7;transform:scale(1.08)}85%{opacity:.45}100%{opacity:0;transform:scale(1.3)}}
+.seal .sl-mark{position:absolute;left:50%;top:60px;width:290px;height:290px;margin-left:-145px;overflow:visible;opacity:0;animation:slMark calc(3.9s + var(--tail)) .15s forwards}
+@keyframes slMark{0%{opacity:0;transform:scale(1.35)}12%{opacity:1;transform:scale(1)}90%{opacity:1}100%{opacity:0}}
+.seal .sl-mark path{fill:#e3101f;transform-box:fill-box;transform-origin:50% 50%;filter:drop-shadow(0 0 10px rgba(255,40,50,.9))}
+.seal .sl-mark .sl-keep{animation:slPulse 1.1s .7s ease-in-out infinite alternate}
+@keyframes slPulse{from{fill:#e3101f}to{fill:#ff5a5a}}
+.seal .sl-mark .sl-spent{fill:#5a2a2e;opacity:.38;filter:none}
+.seal .sl-mark .sl-burn{animation:slBurn .95s calc(1.5s + var(--b)) cubic-bezier(.3,0,.6,1) forwards}
+@keyframes slBurn{0%{fill:#e3101f}22%{fill:#fff;transform:scale(1.1);filter:drop-shadow(0 0 22px #fff) drop-shadow(0 0 44px #ff3a3a)}60%{fill:#ffd9a0;opacity:.85;transform:scale(1.28);filter:blur(2px) drop-shadow(0 0 30px #ff7a3a)}100%{fill:#5a2a2e;opacity:.3;transform:scale(1);filter:none}}
+.seal .sl-ring{position:absolute;left:50%;top:205px;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;border:5px solid #ff6a6a;opacity:0;animation:slRing .9s 1.6s ease-out both}
+@keyframes slRing{0%{opacity:0;transform:scale(.5)}8%{opacity:1}100%{opacity:0;transform:scale(4.6)}}
+.seal .sl-flash{background:#fff;opacity:0;animation:slFlash .5s 1.55s both}
+@keyframes slFlash{0%{opacity:0}20%{opacity:.85}100%{opacity:0}}
+.seal .sl-txt{position:absolute;left:0;right:0;top:372px;text-align:center;color:#fff;text-shadow:0 0 18px rgba(255,30,40,.95),0 3px 0 #3a0006}
+.seal .sl-t1{font-size:26px;font-weight:700;letter-spacing:.12em;opacity:0;animation:slT1 calc(2.3s + var(--tail)) 1.75s forwards}
+@keyframes slT1{0%{opacity:0;transform:translateY(10px)}14%{opacity:.92;transform:none}86%{opacity:.92}100%{opacity:0}}
+.seal .sl-t2{font-size:68px;font-weight:900;letter-spacing:.14em;line-height:1.25;white-space:nowrap}
+.seal .sl-t2 i{display:inline-block;font-style:normal;opacity:0;animation:slT2 calc(2.2s + var(--tail)) calc(1.85s + var(--i)*.06s) forwards}
+@keyframes slT2{0%{opacity:0;transform:scale(1.9);filter:blur(6px)}10%{opacity:1;transform:scale(1);filter:none}86%{opacity:1}100%{opacity:0}}

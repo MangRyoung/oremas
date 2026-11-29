@@ -2963,6 +2963,28 @@
       renderLog && renderLog();
     };
   }
+  /* 11-29 망령 「/령주 로 화면에만 띄워봐」: 지금 말하는 이(플레이어는 제 자리, GM 은 고른 화자)의 이름으로 령주 연출만 모두에게 띄운다.
+     획수 차감 · 로그는 아직 없다 (마스터당 3획 · NPC 무제한은 다음 단계). */
+  /* 11-29 망령 「메츠, 서서, 아주르에게 어울리는 령주 패턴」: 이름에 이 글이 들어 있으면 그 마스터의 문양 (cutin.js SEAL_SHAPES 의 이름). 없으면 기본 도형 */
+  const SEAL_SHAPE_OF = [
+    [/메츠|레나페/, 'metz'],
+    [/서서/, 'seoseo'],
+    [/아주르|이오나/, 'azure']
+  ];
+  function sealShapeOf(name) {
+    const hit = SEAL_SHAPE_OF.find(row => row[0].test(String(name || '')));
+    return hit ? hit[1] : 'base';
+  }
+  function commandSeal() {
+    if (!ST.role) return toast('/령주 는 자리에 앉은 사람만');
+    if (!window.OM_CUTIN || !window.OM_CUTIN.seal) return;
+    const key = ST.role === 'gm' ? ST.chatAs || 'gm' : ST.seat;
+    const R = window.OM_RP_UI;
+    const c = R && R.charOf ? R.charOf(key) : null;
+    const gmSelf = ST.role === 'gm' && key === 'gm';
+    const name = gmSelf ? '' : c ? c.name : ST.name;
+    window.OM_CUTIN.seal({ name, use: 1, left: 3, shape: sealShapeOf(name) });
+  }
   async function sendChat() {
     const inp = $('#chatIn');
     let t = inp.value.trim();
@@ -3024,7 +3046,9 @@
       } else if (/^\/clear$/.test(t)) {
         if (ST.role !== 'gm') return toast('/clear 는 GM 만');
         await DBS().addLog(ST.room, ST.secret, 'chat', ST.name, { t: '', clear: 1 });
-      } else if (t.startsWith('/')) return toast('모르는 명령이야: /r /gr(GM) /w /as /s /img /clear');
+      } else if (/^\/령주$/.test(t)) {
+        commandSeal();
+      } else if (t.startsWith('/')) return toast('모르는 명령이야: /r /gr(GM) /w /as /s /img /clear /령주');
       else if (ST.role === 'gm' && CHAN.cur !== 'o' && ST.chatAs && ST.chatAs !== 'gm') {
         const R = window.OM_RP_UI;
         const c = R && R.charOf ? R.charOf(ST.chatAs) : null;
