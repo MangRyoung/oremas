@@ -1841,29 +1841,64 @@ window.OM_RP_UI = (() => {
     ['girl', '여자아이']
   ];
   const extrasList = () => Object.values((A().ST.state.rp || {}).extras || {}).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const extraImg = x => x.img || `img/extra/${x.type}.webp`;
   /* 11-29 22:11 망령 「저대로면 스탠딩이 안 되니까 저거 기반으로 누끼 스탠딩을」: 틀 · 흰 바탕을 뗀 실루엣(img/extra/<종류>_st.webp, 밝은 테두리)이 무대에 선다. 초상(칩 · 채팅)은 틀 있는 그림 그대로 */
   function extraStands(name) {
     const x = extrasList().find(e => e.name === name);
-    return x ? [{ label: '', src: `img/extra/${x.type}_st.webp`, point: 0, kind: 'stand' }] : [];
+    return x ? [{ label: '', src: x.st || `img/extra/${x.type}_st.webp`, point: 0, kind: 'stand' }] : [];
+  }
+  /* 11-29 22:16 망령 「여기 추가 예시들」(배포 실루엣 묶음 둘): 실루엣 종류를 방마다 더 올려 쓴다 — rp.exKinds[id] {id, label, img, st}.
+    배포 그림은 2차 배포를 금하는 것이 있어 저장소에 싣지 않고, GM 이 이 방에 올린다(다른 초상 · 스탠딩과 같은 길).
+    올릴 때 한 장으로 둘을 만든다: 초상 = 밝은 바탕 네모(칩 · 채팅), 스탠딩 = 투명 바탕 + 밝은 테두리(어두운 배경에서도 보이게) */
+  const exKinds = () =>
+    EXTRA_KINDS.map(([k, label]) => ({ id: k, label, img: `img/extra/${k}.webp`, st: `img/extra/${k}_st.webp`, built: 1 })).concat(
+      Object.values((A().ST.state.rp || {}).exKinds || {}).sort((a, b) => String(a.label).localeCompare(String(b.label), 'ko', { numeric: true }))
+    );
+  const cvBlob = cv => new Promise(res => cv.toBlob(res, 'image/webp', 0.9));
+  async function silhouetteMake(file) {
+    const bm = await createImageBitmap(file);
+    const pad = 12;
+    const st = document.createElement('canvas');
+    st.width = bm.width + pad * 2;
+    st.height = bm.height + pad;
+    let c = st.getContext('2d');
+    c.shadowColor = '#eceef4';
+    c.shadowBlur = 5;
+    for (let i = 0; i < 4; i++) c.drawImage(bm, pad, pad);
+    c.shadowColor = 'transparent';
+    c.drawImage(bm, pad, pad);
+    const por = document.createElement('canvas');
+    por.width = por.height = 256;
+    c = por.getContext('2d');
+    c.fillStyle = '#eef0f4';
+    c.fillRect(0, 0, 256, 256);
+    const k = 256 / Math.min(bm.width, bm.height);
+    c.drawImage(bm, (256 - bm.width * k) / 2, 0, bm.width * k, bm.height * k);
+    return { img: await upImg(await cvBlob(por), 'exk'), st: await upImg(await cvBlob(st), 'exk_st') };
   }
   function extrasHtml(type) {
-    const lb = EXTRA_KINDS.find(k => k[0] === type)[1];
+    const K = exKinds();
+    const cur = K.find(k => k.id === type) || K[0];
     const rows = extrasList()
       .map(
         x =>
-          `<div class="exrow"><img src="img/extra/${esc(x.type)}.webp" alt=""><input type="text" data-exn="${esc(x.id)}" value="${esc(x.name)}" maxlength="30" title="이름 바꾸기 (엔터)"><button class="btn sm" data-exs="${esc(x.id)}">이 인물로 말하기</button><button class="btn sm ghost danger" data-exd="${esc(x.id)}" title="화자 칸에서 뺀다 (지난 대사는 남는다)">지우기</button></div>`
+          `<div class="exrow"><img src="${esc(extraImg(x))}" alt=""><input type="text" data-exn="${esc(x.id)}" value="${esc(x.name)}" maxlength="30" title="이름 바꾸기 (엔터)"><button class="btn sm" data-exs="${esc(x.id)}">이 인물로 말하기</button><button class="btn sm ghost danger" data-exd="${esc(x.id)}" title="화자 칸에서 뺀다 (지난 대사는 남는다)">지우기</button></div>`
       )
       .join('');
     return `<div class="mhead"><h2>엑스트라</h2><span class="small dim" style="margin-left:8px">실루엣을 고르고 이름을 붙이면 화자 칸에 바로 뜬다 · 관계도에는 안 들어간다</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   <div class="exkinds">${EXTRA_KINDS.map(([k, n]) => `<button type="button" class="exkind ${type === k ? 'on' : ''}" data-exk="${k}"><img src="img/extra/${k}.webp" alt=""><span>${n}</span></button>`).join('')}</div>
-   <div class="row exadd"><input type="text" id="ex_name" placeholder="이름 (비우면 「${esc(lb)}」)" maxlength="30" autocomplete="off"><button class="btn pri" data-exa="add">이 이름으로 쓰기</button></div>
-   <div class="exlist">${rows || '<div class="small dim">아직 없다 — 위에서 실루엣을 고르고 이름을 붙인다</div>'}</div>${extrasList().length > 1 ? '<div class="row"><span class="sp"></span><button class="btn sm ghost danger" data-exa="clear">모두 지우기</button></div>' : ''}`;
+   <div class="exkinds">${K.map(k => `<button type="button" class="exkind ${cur.id === k.id ? 'on' : ''}" data-exk="${esc(k.id)}" title="${esc(k.label)}"><img src="${esc(k.img)}" alt="" loading="lazy"><span>${esc(k.label)}</span>${k.built ? '' : `<u data-exkx="${esc(k.id)}" title="이 실루엣을 목록에서 뺀다">×</u>`}</button>`).join('')}</div>
+   <div class="row exadd"><input type="text" id="ex_name" placeholder="이름 (비우면 「${esc(exDefName(cur))}」)" maxlength="30" autocomplete="off"><button class="btn pri" data-exa="add">이 이름으로 쓰기</button></div>
+   <div class="exlist">${rows || '<div class="small dim">아직 없다 — 위에서 실루엣을 고르고 이름을 붙인다</div>'}</div>${extrasList().length > 1 ? '<div class="row"><span class="sp"></span><button class="btn sm ghost danger" data-exa="clear">모두 지우기</button></div>' : ''}
+   <div class="updz" id="ex_dz"><b>실루엣 더 넣기 — 끌어 놓기</b><span>투명 바탕 PNG · 여러 장 · 폴더째 · 클릭 · 파일 이름이 종류 이름 (이 방에만 올라간다)</span><input type="file" accept="image/*" multiple hidden></div>`;
   }
+  /* 이름을 비웠을 때 붙일 이름: 종류 이름(숫자뿐이면 「엑스트라」) */
+  const exDefName = k => (/^\d+$/.test(String(k.label)) ? '엑스트라' : String(k.label).replace(/\s*\d+$/, '') || '엑스트라');
   function openExtras() {
     if (!gm()) return;
     const ST = A().ST;
     const X = { type: EXTRA_KINDS[0][0] };
     const byId = id => ((ST.state.rp || {}).extras || {})[id];
+    const curKind = () => exKinds().find(k => k.id === X.type) || exKinds()[0];
     const taken = n =>
       extrasList().some(x => x.name === n) ||
       Object.values((ST.state.graph || {}).nodes || {}).some(x => x.name === n) ||
@@ -1871,7 +1906,7 @@ window.OM_RP_UI = (() => {
     /* 이름을 비우면 「젊은 남성」 · 겹치면 「젊은 남성 2」 … */
     const nameFor = raw => {
       if (raw) return raw;
-      const base = EXTRA_KINDS.find(k => k[0] === X.type)[1];
+      const base = exDefName(curKind());
       if (!taken(base)) return base;
       let i = 2;
       while (taken(base + ' ' + i)) i++;
@@ -1889,11 +1924,14 @@ window.OM_RP_UI = (() => {
       const n = nameFor(($('#ex_name', md).value || '').trim());
       if (taken(n)) return A().toast('같은 이름이 이미 있다');
       const id = 'x' + Date.now().toString(36);
-      await A().set(['rp', 'extras', id], { id, name: n, type: X.type, at: Date.now() });
+      const k = curKind();
+      await A().set(['rp', 'extras', id], { id, name: n, type: k.id, img: k.img, st: k.st, at: Date.now() });
       speak(n);
     };
     const redraw = () => {
+      const sc = $('.exkinds', md) ? $('.exkinds', md).scrollTop : 0;
       md.innerHTML = extrasHtml(X.type);
+      $('.exkinds', md).scrollTop = sc;
       bind();
       A().renderScene();
     };
@@ -1914,11 +1952,31 @@ window.OM_RP_UI = (() => {
       if (SPK.key === 'npc:' + was) SPK.key = 'npc:' + n;
       redraw();
     };
+    const addKinds = async fs => {
+      let n = 0;
+      for (const f of fs) {
+        const label = stLabel(f.name).replace(/^실루엣\s*[-_]\s*/, '');
+        if (/읽어\s*주세요|readme/i.test(label)) continue;
+        const made = await silhouetteMake(f);
+        const id = 'k' + Date.now().toString(36) + n;
+        await A().set(['rp', 'exKinds', id], { id, label, img: made.img, st: made.st });
+        n++;
+      }
+      A().toast(`실루엣 ${n}장을 넣었다`);
+      redraw();
+    };
     function bind() {
       $('[data-x]', md).onclick = () => A().closeModal();
+      bindDz(md, '#ex_dz', addKinds, true);
       md.querySelectorAll('[data-exk]').forEach(
         b =>
-          (b.onclick = () => {
+          (b.onclick = async e => {
+            const del = e.target.closest('[data-exkx]');
+            if (del) {
+              await A().set(['rp', 'exKinds', del.dataset.exkx], null);
+              if (X.type === del.dataset.exkx) X.type = EXTRA_KINDS[0][0];
+              return redraw();
+            }
             const keep = $('#ex_name', md).value;
             X.type = b.dataset.exk;
             redraw();

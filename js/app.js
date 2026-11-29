@@ -7065,7 +7065,7 @@
     if (n) return n.img;
     /* 11-29 엑스트라(rp.extras · rp_ui openExtras): 이름 붙여 쓰는 실루엣 인물 */
     const ex = Object.values((ST.state.rp || {}).extras || {}).find(x => x.name === name);
-    return ex ? `img/extra/${ex.type}.webp` : '';
+    return ex ? ex.img || `img/extra/${ex.type}.webp` : '';
   }
   window.OM_APP = {
     chatSty,
