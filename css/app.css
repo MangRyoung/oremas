@@ -5875,8 +5875,9 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 @media (max-width:760px){.exkinds{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* 11-30 망령 「해석 기능 이름 바꾸기」: 방에서 정한 이름이 길어도 카드 단추는 짧게 (… 로 줄임 · 전체 이름은 title) */
 .dexb{max-width:6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+/* 11-30 망령 「거대는 저래버리니 오히려 세로로 너무 길다」: 두 칸 자리를 잡되 카드는 늘리지 않는다(align-self:start) — 그림 높이는 거대 기본 그대로 */
 /* 11-30 망령 「거대한 개체」: 포켓몬 크기 대형(szl) · 거대(szg) — 그림을 이름 · 타입 · HP 줄 뒤까지 깔고(.szhead) 그 위에 얹는다. 거대는 빈 옆 에리어까지(.area.giant) */
-.fgrid .area.giant{grid-row:span 2}
+.fgrid .area.giant{grid-row:span 2;align-self:start}
 .mon.big.szl,.mon.big.szg{flex-direction:column;padding:0 0 8px;gap:0;overflow:hidden}
 .mon.big.szl>.pic,.mon.big.szg>.pic{display:none}
 .mon.big.szl>.minfo,.mon.big.szg>.minfo{flex:1 1 auto;display:flex;flex-direction:column;padding:0}
@@ -5885,8 +5886,7 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 .mon.big.szl{box-shadow:inset 0 0 0 2px #e08a00}
 .mon.big.szg{box-shadow:inset 0 0 0 2px #b3261e,0 0 18px rgba(179,38,30,.45)}
 .szhead{position:relative;flex:none;min-height:210px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:30px 8px 6px;margin-bottom:6px;background:#1a1410 center 15%/cover no-repeat;border-bottom:2px solid #e08a00}
-.szg .szhead{flex:1 1 auto;min-height:280px;background-color:#1a1014;background-position:center 12%;border-bottom-color:#b3261e}
-.area.giant .szg .szhead{min-height:420px}
+.szg .szhead{min-height:290px;background-color:#1a1014;background-position:center 12%;border-bottom-color:#b3261e}
 .szhead::before{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,transparent 40%,rgba(12,6,6,.88) 78%)}
 .szhead>*{position:relative;z-index:1}
 .szhead .nm .nmt{color:#fff;text-shadow:0 1px 3px #000;font-size:19px}.szg .szhead .nm .nmt{font-size:23px}
@@ -5899,4 +5899,4 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 .szhead .szbadge{position:absolute;right:8px;top:6px;padding:2px 8px;border-radius:999px;background:rgba(194,106,0,.92);color:#fff;font-size:11px}
 .szg .szhead .szbadge{top:24px;background:rgba(179,38,30,.9)}
 .mon.big.fainted .szhead{filter:grayscale(1) brightness(.7)}
-@media (max-width:760px){.mon.big.szl,.mon.big.szg{display:flex}.szhead{min-height:130px;padding:24px 6px 5px}.szg .szhead{min-height:170px}.area.giant .szg .szhead{min-height:240px}.szhead .nm .nmt{font-size:15px}.szg .szhead .nm .nmt{font-size:17px}.szhead .sztag{font-size:9px;letter-spacing:2px;left:6px;top:6px}.szg .szhead .sztag{top:22px}.szhead .szbadge{display:none}}
+@media (max-width:760px){.mon.big.szl,.mon.big.szg{display:flex}.szhead{min-height:130px;padding:24px 6px 5px}.szg .szhead{min-height:170px}.szhead .nm .nmt{font-size:15px}.szg .szhead .nm .nmt{font-size:17px}.szhead .sztag{font-size:9px;letter-spacing:2px;left:6px;top:6px}.szg .szhead .sztag{top:22px}.szhead .szbadge{display:none}}
