@@ -5249,10 +5249,70 @@ window.OM_BATTLE_UI = (() => {
         }
       }
     } /* 11-22 추월 · 앞지르기: 대상 쪽 지시를 보고 순서 계산 때 우선도 +0.5 */
+    if (mv) duelKey(o, m, x, mv);
     const pimm = x.pimm || ((m.flags || {}).pursuitImmune ? m.flags.pursuitImmuneBy || '추격 무시' : '');
     if (pimm) o.pimm = pimm;
     if (mv && (isUturn(mv, m) || x.ut || x.uman)) o.ut = 1;
     return o;
+  }
+  /* 12-01 망령 「헬가쪽은 선행질주 특성이랑 비슷해. 다만 서로 상대를 향해 기술을 내보내야 하고, 경쟁은 거기에 분류도 같아야」:
+    글 「서로의 「X」의 「우선도」가 같(다면 · 을 때) (저확률로) 자신의 기술에 「우선도 : +N」」 = 우선도 겨루기.
+    특성(선행질주)은 노린 상대와 우선도가 같으면, 포텐셜은 서로를 노려야 한다. X: 단일기 = 둘 다 1체 기술 · 물리기(특수기) = 둘 다 공격이고 분류가 같음 · 그 밖 = 아무 기술.
+    머리 【동조】 = 노린 상대와 대치 중 · 「『역할』에 임명되어 있을 때」 = 그 역할일 때만. 확률은 배틀 · 턴 · 포켓몬으로 정해지는 굴림(화면마다 같은 값).
+    상대의 대상 · 분류를 알아야 해서, 겨루기 글을 가진 포켓몬이 맞은편에 있을 때만 순서 열쇠에 대상(atg) · 분류(ct) · 1체(one)를 싣는다 */
+  const DUEL_RE =
+    /서로의\s*「([^」(]+)(?:\([^)]*\))?」의\s*「우선도」가\s*같(?:다면|을\s*때)\s*(?:(드물게|저확률|중확률|고확률)(?:로)?\s*)?자신의\s*기술에\s*「우선도\s*[:：]\s*\+?\s*([\d.]+)」/;
+  const DUEL_KIND = { '단일기': 'one', '물리기': 'cat', '특수기': 'cat' };
+  function duelSrc(m) {
+    const L = [{ name: abNm(m), eff: m.abilityEff, ab: 1 }, ...potSrc(m)];
+    for (const q of L) {
+      const eff = String((q && q.eff) || '');
+      const r = eff.match(DUEL_RE);
+      if (!r) continue;
+      const role = (eff.match(/『([^』]+)』에\s*임명되어\s*있을\s*때/) || [])[1] || '';
+      return {
+        n: String(q.name || '').replace(/[『』]/g, ''),
+        k: DUEL_KIND[r[1].trim()] || 'any',
+        pc: r[2] && FX() && FX().percentBase ? FX().percentBase(r[2]) : 100,
+        v: +r[3] || 0.5,
+        mu: q.ab ? 0 : 1,
+        sync: SYNC_RE.test(eff) ? 1 : 0,
+        role
+      };
+    }
+    return null;
+  }
+  function duelKey(o, m, x, mv) {
+    const b = ctx().b;
+    const D = duelSrc(m);
+    const foeDuel = Object.values(b.mons || {}).some(z => z && z.entry && z.hp && z.hp.cur > 0 && !sameT(z, m, b) && duelSrc(z));
+    if (!D && !foeDuel) return;
+    o.one = String(mv.range || '') === '1체' ? 1 : 0;
+    o.ct = mv.cat || '';
+    try {
+      o.atg = tgNow(b, x, m) || [];
+    } catch (e) {
+      o.atg = [];
+    }
+    if (!D) return;
+    const tgt = tselMon(b, o.atg[0]);
+    const roleOk = !D.role || (FX() && FX().roleFams ? rolesOf(m).flatMap(FX().roleFams).includes(FX().roleFam(D.role)) : false);
+    const syncOk = !D.sync || !!(tgt && syncP(b, m).e.has(tgt.id));
+    o.du = { n: D.n, k: D.k, pc: D.pc, v: D.v, mu: D.mu, ok: roleOk && syncOk ? 1 : 0 };
+  }
+  function duelPrioMod(b, s, K, KEYS, slots) {
+    const D = K && K.du;
+    if (!D || !D.ok || !K.mv || K.sw) return null;
+    const z = slots.find(q => q.slot === (K.atg || [])[0]);
+    if (!z || sameT(z.mon, s.mon, b)) return null;
+    const T = KEYS[z.mon.id] || {};
+    if (!T.mv || T.sw) return null;
+    if (D.mu && !(T.atg || []).includes(s.slot)) return null;
+    if ((+T.pr || 0) !== (+K.pr || 0)) return null;
+    if (D.k === 'one' && !(K.one && T.one)) return null;
+    if (D.k === 'cat' && !(K.ct && K.ct !== '변화' && K.ct === T.ct)) return null;
+    if (D.pc < 100 && FX() && FX().detRoll && FX().detRoll(s.mon, { key: 'duel:' + D.n }) > D.pc) return null;
+    return { v: D.v, note: `${s.mon.name} 『${D.n}』 — ${z.mon.name}과(와) 우선도가 같아 우선도 +${D.v}` };
   }
   /* 11-22 망령 「추월이나 앞지르기 같은 건 조건이 충족되면 자동 발동해야」:
     추월 = 【공세】/「단일기」에 「우선도 : +0.5」 — 1체 기술이고 그 대상이 공격을 지시받지 않았을 때(변화기 · 교대 · 행동 없음).
@@ -5260,6 +5320,8 @@ window.OM_BATTLE_UI = (() => {
     상대의 지시를 알아야 해서 순서 계산(computeOrder)이 모든 열쇠를 모은 뒤 더한다. 예전 레디메이드(우선도 +0.5 · 늘 / 이번턴)는 조건이 없어 「손으로」로 돌림 */
   const PRIO_AB = { '추월': 1, '앞지르기': 1 };
   function abPrioMod(b, s, K, KEYS, slots) {
+    const du = duelPrioMod(b, s, K, KEYS, slots);
+    if (du) return du;
     if (!K || !K.ab || !K.mv || K.sw) return null;
     const foeK = sl => {
       const z = slots.find(q => q.slot === sl);
