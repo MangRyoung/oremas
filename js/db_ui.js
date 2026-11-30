@@ -881,10 +881,10 @@ window.OM_DB_UI = (() => {
     LASTP = 0;
   /* 11-07 망령 「캠퍼스 2 는 늘 캠퍼스 1 이랑 같은 상태가 되도록 연동」 → (고른 범위) DB · 설정만.
     따라가는 방의 GM 화면이 들어올 때 · 2분마다 · 창으로 돌아올 때 주 방의 DB(dbx — 레디메이드 · 특성 · 포텐셜 · 소지품 · 기술 · 상태 수정)와
-    방 규칙(rp 의 plBattle · seatOwn · gmHands · bondMode · pct · standCrop)을 그대로 받는다. 배틀 · 채팅 · 자리 · 시트(로스터) · 무대는 각 방 따로.
+    방 규칙(rp 의 plBattle · seatOwn · gmHands · gmReadyEdit · bondMode · pct · standCrop)을 그대로 받는다. 배틀 · 채팅 · 자리 · 시트(로스터) · 무대는 각 방 따로.
     주 방 = rp.follow (방 id · 빈 글이면 끔) → 없으면 세션 노트 캠페인이 이 방을 여러 방(om.rooms)으로 잇고 주 방(om.room)이 다른 방일 때 그 방.
     주 방 GM 이 안 들어와 있어도 같아지게, 받은 DB 위에 제작기 DB 변경(dbedit)을 섞는다 — 같은 행을 같은 규칙으로 섞으니 두 방 결과가 같다 */
-  const FOLLOW_RULES = ['plBattle', 'seatOwn', 'gmHands', 'slotFree', 'noLead', 'bondMode', 'pct', 'standCrop'];
+  const FOLLOW_RULES = ['plBattle', 'seatOwn', 'gmHands', 'gmReadyEdit', 'slotFree', 'noLead', 'bondMode', 'pct', 'standCrop'];
   let FOL = { room: '', at: 0, par: null },
     FOLN = '';
   async function followOf() {
@@ -999,6 +999,7 @@ window.OM_DB_UI = (() => {
       plBattle: '플레이어 배틀 진행',
       seatOwn: '자기 것만',
       gmHands: 'GM 불간섭',
+      gmReadyEdit: 'GM 지시 보충',
       slotFree: '필드 1칸 규칙 끔',
       noLead: '통솔점 · 기술 소켓 없음',
       bondMode: '유대 발동',

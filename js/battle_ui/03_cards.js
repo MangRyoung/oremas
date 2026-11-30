@@ -1220,7 +1220,7 @@
     if (!m || !m.entry || !(+(m.hp || {}).cur > 0)) return false;
     if ((+c.b.phase || 0) !== 0 || c.b.endq) return false;
     if (!(ownT(c, m.tid) || (c.gm && !fairOff(c, m.tid)))) return false;
-    return !(c.ST.state.ready || {})[m.tid];
+    return !(c.ST.state.ready || {})[m.tid] || gmReadyEdit(c);
   }
   function prePotBtn(c, m, n) {
     const cur = cmdNow(m.tid, c.b);
@@ -1256,7 +1256,7 @@
     const b = c.b;
     if ((+b.phase || 0) !== 0 || b.endq) return false;
     if (!(ownT(c, tid) || (c.gm && !fairOff(c, tid)))) return false;
-    return !(c.ST.state.ready || {})[tid];
+    return !(c.ST.state.ready || {})[tid] || gmReadyEdit(c);
   }
   function preUqBtn(c, tid, n) {
     const cur = cmdNow(tid, c.b);

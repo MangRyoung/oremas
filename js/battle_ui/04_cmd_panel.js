@@ -145,6 +145,11 @@
     if ((mv.tags || []).some(t => /유턴/.test(t)) || /유턴/.test(String(mv.tag || ''))) return true;
     return /「유턴」\s*기술|명중\s*후\s*임의\s*교대/.test(String(mv.eff || ''));
   }
+  /* 11-30 망령 「방 설정에 GM 권한일 땐 지시 중에 준비 완료를 누르고도 지시 내역을 변경할 수 있게 — 지시형 등을 묘사할 때 GM 의 읽기가 모자라도 보충」:
+    방 설정 rp.gmReadyEdit 가 켜져 있고 GM 권한(PL 권한 아님)이면, 지시 준비 단계에서 준비 완료한 지시도 고쳐 「저장」할 수 있다 (「타임」을 쓴 때와 같은 길) */
+  function gmReadyEdit(c) {
+    return !!c.gm && !c.fair && (c.ST.state.rp || {}).gmReadyEdit === true && (+c.b.phase || 0) === 0 && !c.b.endq;
+  }
   function cmdPanel(c, ready) {
     const b = c.b;
     const tids = myTrainers(c);
@@ -161,8 +166,9 @@
         const cur = cmdNow(tid, b) || (CMD[tid] = { mons: {}, detail: '', upots: [], turn: +b.turn || 0, fresh: 1 });
         cur.upots = cur.upots || [];
         const UL = uniqList(t);
-        const tmOpen = !!ready[tid] && timeOf(t, +b.turn || 0).sw >= 1 && phase === 0;
-        const locked = !!ready[tid] && !tmOpen;
+        const gmOpen = !!ready[tid] && gmReadyEdit(c);
+        const tmOpen = !gmOpen && !!ready[tid] && timeOf(t, +b.turn || 0).sw >= 1 && phase === 0;
+        const locked = !!ready[tid] && !tmOpen && !gmOpen;
         if (!mons.find(m => m.id === UIC.tab[tid])) UIC.tab[tid] = mons[0].id;
         const m = mons.find(x => x.id === UIC.tab[tid]);
         mons.forEach(mm => {
@@ -204,7 +210,7 @@
         const isSwitch = x.move === 'switch';
         const mvSel = !isSwitch && x.move !== '' ? MVS(m)[+x.move] : null;
         return `<div class="cmdt ${locked ? 'locked' : ''}" data-tid="${tid}">
-    <div class="cmdhead"><b>${esc(t.name)}</b> 지시 ${locked ? '<span class="tag ok">READY</span><span class="small dim">준비 완료 — 바꾸려면 「준비 해제」</span>' : tmOpen ? '<span class="tag ok">READY</span><span class="small" style="color:var(--yel2)">「타임」을 썼으니 고칠 수 있다 — 「저장」하면 반영</span>' : ''}<span class="sp"></span>${phase >= 1 ? `<button class="btn xs" data-act="fire" data-tid="${tid}">포텐셜 발동</button>` : ''}${locked ? '' : `<button class="btn xs ghost" data-act="cmdload" data-tid="${tid}">저장된 지시 불러오기</button>`}</div>
+    <div class="cmdhead"><b>${esc(t.name)}</b> 지시 ${locked ? '<span class="tag ok">READY</span><span class="small dim">준비 완료 — 바꾸려면 「준비 해제」</span>' : gmOpen ? '<span class="tag ok">READY</span><span class="small" style="color:var(--yel2)">GM 보충 — 준비 완료한 채로 고칠 수 있다 · 「저장」하면 반영</span>' : tmOpen ? '<span class="tag ok">READY</span><span class="small" style="color:var(--yel2)">「타임」을 썼으니 고칠 수 있다 — 「저장」하면 반영</span>' : ''}<span class="sp"></span>${phase >= 1 ? `<button class="btn xs" data-act="fire" data-tid="${tid}">포텐셜 발동</button>` : ''}${locked ? '' : `<button class="btn xs ghost" data-act="cmdload" data-tid="${tid}">저장된 지시 불러오기</button>`}</div>
     ${UL.length ? `<div class="upre ${locked ? 'ro' : ''}"><div class="sec">고유 포텐셜 <span class="tag uqt">트레이너</span> <span class="note">선행 입력 — 턴 중 「포텐셜 발동」에서 「선행 발동」 · 공개해도 상대는 모른다</span></div><div class="pool">${UL.map(s => `<div class="oc ${cur.upots.includes(s.p.name) ? 'mine' : ''} ${s.left !== null && s.left <= 0 && !(twoStage(s.p.eff) && preDoneOf(t, s.p.name)) ? 'dis' : ''}" data-upre="${esc(s.p.name)}" title="${esc(String(s.p.eff || '').replace(/<br\s*\/?>/g, ' '))}"><b>${esc(s.p.name)}</b><small>${s.max != null ? pipsL(s) : '횟수 없음'}</small></div>`).join('')}</div>${tselRows(b, t.side, null, cur.upots || [], cur.utg || {}, 'data-utg', tid)}${mselRows(b, t.side, null, cur.upots || [], cur.utm || {}, 'data-utm', tid)}</div>` : ''}
     <div class="tabs2">${mons
       .map(mm => {
@@ -289,7 +295,7 @@
        .join('')}</div></details>
      <div class="row" style="margin-top:6px"><input type="text" data-f="detail" value="${esc(cur.detail)}" placeholder="상세 (포텐셜 선언, 자유 메모)" style="flex:1"></div>
     </div>
-    <div class="cfoot"><div class="sum">${cur.upots.length ? `<div><span class="tag uqt">고유</span> 선행 ${cur.upots.map(n => '『' + esc(n) + '』').join('')}</div>` : ''}${summ}</div>${locked ? '' : `<button class="btn" data-act="cmdsave" data-tid="${tid}">저장</button>`}<button class="btn ${locked ? '' : 'pri'}" data-act="ready" data-tid="${tid}">${locked ? '준비 해제' : '준비 완료'}</button></div></div>`;
+    <div class="cfoot"><div class="sum">${cur.upots.length ? `<div><span class="tag uqt">고유</span> 선행 ${cur.upots.map(n => '『' + esc(n) + '』').join('')}</div>` : ''}${summ}</div>${locked ? '' : `<button class="btn" data-act="cmdsave" data-tid="${tid}">저장</button>`}<button class="btn ${locked || gmOpen ? '' : 'pri'}" data-act="ready" data-tid="${tid}">${locked || gmOpen ? '준비 해제' : '준비 완료'}</button></div></div>`;
       })
       .join('');
     if (!blocks.trim()) return '';
