@@ -3206,6 +3206,8 @@ window.OM_BATTLE_UI = (() => {
   } /* 11-15 임명된 동안 (fx appoint) */
   /* 11-18 망령 「맥 콘 글린의 환상」: 필드 위 누군가의 「「필드 : X」일 때 필드 위의 모든 포켓몬의 「회복」「드레인」 효과가 발동하지 않는다」 — 제작기 fx.noHeal */
   const NOHEAL = (m, kind) => (FX() && FX().noHeal ? FX().noHeal(m, kind, ctx().b) : '');
+  /* 12-01 망령 「회복 반전류」(「필드 : X」일 때 『와일드』 이외의 회복을 대미지로 반전): 반전이면 출처 글, 아니면 '' — 판정은 제작기 fx healInv 한 곳 */
+  const HEALINV = m => (FX() && FX().healInv ? FX().healInv(m, ctx().b) : '');
   /* 회복량 v → [줄인 값, 로그 꼬리] — 레이드 보스 회복 반감(fx healCut) */
   const HEALCUT = (m, v) => {
     const r = FX() && FX().healCut ? FX().healCut(m, v) : null;
@@ -10472,8 +10474,10 @@ window.OM_BATTLE_UI = (() => {
         return out;
       }
       const v = Math.max(1, Math.floor(tgt.hp.max / 3));
-      const nh0 = NOHEAL(tgt, 'heal');
-      const h = nh0 || (tgt.states || {}).HealBlock ? 0 : Math.min(v, tgt.hp.max - tgt.hp.cur);
+      const inv0 = HEALINV(tgt);
+      const nh0 = inv0 ? '' : NOHEAL(tgt, 'heal');
+      const h = inv0 ? -Math.min(v, tgt.hp.cur) : nh0 || (tgt.states || {}).HealBlock ? 0 : Math.min(v, tgt.hp.max - tgt.hp.cur);
+      if (inv0) out.push(`${tgt.name} ${inv0} — 회복이 대미지로 반전`);
       if (nh0) out.push(`${tgt.name} ${nh0} — 회복이 발동하지 않는다`);
       tgt.hp.cur += h;
       const cured = [];
@@ -10482,7 +10486,7 @@ window.OM_BATTLE_UI = (() => {
           delete tgt.states[k];
           cured.push(k);
         }
-      out.push(`${tgt.name} HP +${h} (1/3)${cured.length ? ` · 상태 이상 ${cured.length}개 치유` : ''}`);
+      out.push(`${tgt.name} HP ${h < 0 ? '−' + -h : '+' + h} (1/3)${cured.length ? ` · 상태 이상 ${cured.length}개 치유` : ''}`);
       return out;
     } /* 「능력」(강화 1.5배)은 레디메이드 「주인의 호령 / 능력」이 돈다 */
     /* 4식: 플래그 */
@@ -17337,6 +17341,10 @@ window.OM_BATTLE_UI = (() => {
         const mvo = MVS(k).find(v => v && v.name === lh.move);
         const au = mvo && moveAuto(mvo);
         if (!au || !au.koHeal) continue;
+        if (HEALINV(k)) {
+          A().sysLog(`【기술】 ${k.name} 「${lh.move}」 — ${HEALINV(k)}: 회복이 대미지로 반전 (HP 창에서 손으로)`, 'battle', { mid: k.id });
+          continue;
+        }
         if ((k.states || {}).HealBlock) {
           A().sysLog(`【기술】 ${k.name} 「${lh.move}」 — 「회복봉인」이라 회복하지 못함`, 'battle', { mid: k.id });
           continue;

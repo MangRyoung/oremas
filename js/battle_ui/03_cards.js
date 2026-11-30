@@ -712,6 +712,8 @@
   } /* 11-15 임명된 동안 (fx appoint) */
   /* 11-18 망령 「맥 콘 글린의 환상」: 필드 위 누군가의 「「필드 : X」일 때 필드 위의 모든 포켓몬의 「회복」「드레인」 효과가 발동하지 않는다」 — 제작기 fx.noHeal */
   const NOHEAL = (m, kind) => (FX() && FX().noHeal ? FX().noHeal(m, kind, ctx().b) : '');
+  /* 12-01 망령 「회복 반전류」(「필드 : X」일 때 『와일드』 이외의 회복을 대미지로 반전): 반전이면 출처 글, 아니면 '' — 판정은 제작기 fx healInv 한 곳 */
+  const HEALINV = m => (FX() && FX().healInv ? FX().healInv(m, ctx().b) : '');
   /* 회복량 v → [줄인 값, 로그 꼬리] — 레이드 보스 회복 반감(fx healCut) */
   const HEALCUT = (m, v) => {
     const r = FX() && FX().healCut ? FX().healCut(m, v) : null;

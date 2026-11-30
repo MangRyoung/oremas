@@ -156,6 +156,12 @@ window.OM_ITEMS = (() => {
     if (out.length) lines.push(`${m.name} ${out.join(' · ')}`);
   }
   function heal(m, v, lines, why) {
+    /* 12-01 망령 「회복 반전류」: 반전 글이 걸려 있으면 소지품 회복도 같은 양의 대미지 */
+    const inv = FX() && FX().healInv ? FX().healInv(m) : '';
+    if (inv) {
+      hurt(m, v, lines, `${why} — ${inv}: 회복이 대미지로 반전`);
+      return 0;
+    }
     if ((m.states || {}).HealBlock) {
       lines.push(`${m.name} 「회복봉인」이라 ${why} 회복 못 함`);
       return 0;

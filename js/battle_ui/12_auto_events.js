@@ -653,6 +653,10 @@
         const mvo = MVS(k).find(v => v && v.name === lh.move);
         const au = mvo && moveAuto(mvo);
         if (!au || !au.koHeal) continue;
+        if (HEALINV(k)) {
+          A().sysLog(`【기술】 ${k.name} 「${lh.move}」 — ${HEALINV(k)}: 회복이 대미지로 반전 (HP 창에서 손으로)`, 'battle', { mid: k.id });
+          continue;
+        }
         if ((k.states || {}).HealBlock) {
           A().sysLog(`【기술】 ${k.name} 「${lh.move}」 — 「회복봉인」이라 회복하지 못함`, 'battle', { mid: k.id });
           continue;

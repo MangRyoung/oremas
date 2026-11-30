@@ -137,7 +137,17 @@ window.OM_FIELD = (() => {
     if (stop) FLOOR.hit(m, rf, lines);
     return d;
   };
+  /* 12-01 망령 「회복 반전류」: 반전 글이 걸린 포켓몬의 회복은 같은 양의 대미지 (제작기 fx healInv 가 판정) */
+  const healInvBy = m => {
+    const F = window.OM_FX;
+    return F && F.healInv ? F.healInv(m) : '';
+  };
   const heal = (m, v, lines, why) => {
+    const inv = healInvBy(m);
+    if (inv) {
+      dmg(m, v, lines, `${why} — ${inv}: 회복이 대미지로 반전`);
+      return 0;
+    }
     if (has(m, 'HealBlock')) {
       lines.push(`${m.name} ${why} — 「회복봉인」이라 회복하지 못함`);
       return 0;
