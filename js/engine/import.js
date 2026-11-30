@@ -362,6 +362,7 @@ window.OM_IMPORT = (() => {
       species: d.name || '',
       nick: String(d.nick || '').trim(),
       gender: d.gender || '-',
+      ...(d.size === '대형' || d.size === '거대' ? { size: d.size } : {}) /* 11-30 제작기 포켓몬 크기 — 배틀 카드 모양 */,
       lv: L,
       dist: nz(d.dist),
       mkDist: nz(d.dist),

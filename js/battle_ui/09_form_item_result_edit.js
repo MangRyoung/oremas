@@ -1094,6 +1094,18 @@
       hpFormBusy = false;
     }
   }
+  /* 11-30 망령 「거대한 개체」: 배틀 카드 크기(보통 · 대형 · 거대)를 GM 이 배틀 안에서도 바꾼다 — 제작기 시트 「크기」와 같은 값 */
+  function sizeEditHtml(c, m) {
+    if (!c.mgr) return '';
+    const opts = ['', '대형', '거대'].map(v => `<option value="${v}" ${(m.size || '') === v ? 'selected' : ''}>${v || '보통'}</option>`).join('');
+    return `<div class="row" style="margin:8px 0"><b>크기</b> <select id="esize" title="카드 모양만 바뀐다 (룰은 그대로) — 거대는 같은 편 다음 에리어가 비면 두 칸">${opts}</select></div>`;
+  }
+  function sizeEditSave(md, nm) {
+    const el = $('#esize', md);
+    if (!el) return;
+    if (el.value) nm.size = el.value;
+    else delete nm.size;
+  }
   function openEdit(mid) {
     const c = ctx();
     const b = c.b;
@@ -1134,6 +1146,7 @@
    <div class="row small" style="margin:6px 0"><label><input type="checkbox" id="etemp"> 이번 변경을 임시 랭크로 (턴 종료 때 해제)</label><button class="btn xs ghost" id="erk0">랭크 전부 0</button></div>
    <div class="row" style="margin:8px 0"><b>소지품</b> <input type="text" id="eitem" list="itemlist" value="${esc(m.item || '')}" style="flex:1"><button class="btn sm" id="eitemdb" type="button">DB</button><datalist id="itemlist">${items.map(i => `<option value="${esc(i)}">`).join('')}</datalist>
     ${c.mgr ? `<b>레이드</b> <input type="number" class="n" id="eraid" value="${(m.raid && m.raid.segments) || ''}" placeholder="구간 X" title="최대 HP 를 X 등분한 자리마다 배리어"><span class="small dim">${m.raid && m.raid.segments ? `페이즈 체인지 ${(m.raid.phase || 1) - 1}번 (페이즈 ${m.raid.phase || 1}) · 깨짐 ${m.raid.broken || 0}${raidFloor(m) ? ' · 다음 배리어 ' + raidFloor(m) : ''}${m.raid.brk ? ' · 이번 턴 깨짐' : ''}` : ''}</span>${m.raid && m.raid.segments ? '<button class="btn xs ghost" type="button" id="eraidpc" title="「트리거 : 페이즈 체인지」를 지금 발동 (자신의 부정적인 상태 · 적진 능력치 상승 초기화)">페이즈 체인지</button>' : ''}` : ''}</div>
+    ${sizeEditHtml(c, m)}
    <div class="sec" style="margin-top:10px">걸린 상태</div><div class="ston" id="ston"></div><div class="row" style="margin-top:8px"><b>눌러서 걸기</b><input type="text" id="stq" placeholder="상태 검색 (이름·설명)" style="flex:1"></div>
    <div class="stgroups" id="stgroups">${(sdb.groups || [])
      .map(
@@ -1305,6 +1318,7 @@
         else if (!nm.raid || nm.raid.segments !== X)
           nm.raid = Object.assign({ cure: 1, cstat: 1, rup: 1, rmod: 0, cond: 'cap' }, nm.raid || {}, { segments: X, broken: 0, phase: 1, brk: 0 });
       }
+      sizeEditSave(md, nm);
       if ($('#etemp', md).checked) {
         nm.tempRank = nm.tempRank || {};
         for (const k in delta) nm.tempRank[k] = (+nm.tempRank[k] || 0) + delta[k];

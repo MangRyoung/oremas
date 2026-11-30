@@ -1228,10 +1228,15 @@
     const b = c.b;
     const ent = { left: entered(b, 'left'), right: entered(b, 'right') };
     const ids = { left: ((b.sides || {}).left || {}).trainers || [], right: ((b.sides || {}).right || {}).trainers || [] };
+    const skip = {};
     const cell = (side, a) => {
+      if (skip[side] === a) return '';
       const m = ent[side][a];
       const slot = slotOf(side, a);
-      return `<div class="area ${side} ${m ? '' : 'empty'}" data-slot="${slot}"><div class="alab ${side}">${SIDE_KO[side]} ${a.toUpperCase()}</div>${m ? bigCard(c, m, slot) : `<div class="aempty">빈 자리${c.mgr || ids[side].includes(c.seat) ? '<br><span class="small">벤치에서 「등장」</span>' : ''}</div>`}</div>`;
+      const sp = giantSpan(b, ent[side], a);
+      if (sp) skip[side] = AREAS[AREAS.indexOf(a) + 1];
+      const lab = sp ? `${a.toUpperCase()} · ${skip[side].toUpperCase()}` : a.toUpperCase();
+      return `<div class="area ${side} ${m ? '' : 'empty'}${sp ? ' giant' : ''}" data-slot="${slot}"><div class="alab ${side}">${SIDE_KO[side]} ${lab}</div>${m ? bigCard(c, m, slot, sp ? 2 : 0) : `<div class="aempty">빈 자리${c.mgr || ids[side].includes(c.seat) ? '<br><span class="small">벤치에서 「등장」</span>' : ''}</div>`}</div>`;
     };
     return `<div class="fgrid"><div class="ahead left">${SIDE_KO.left}</div><div class="ahead right">${SIDE_KO.right}</div>${AREAS.slice(0, mode(b))
       .map(a => cell('left', a) + cell('right', a))

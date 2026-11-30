@@ -183,7 +183,37 @@
         .join('')
     );
   }
-  function bigCard(c, m, slot) {
+  /* 11-30 망령 「배틀할 때 거대한 개체를 표현할 방법」 → 1번 안(보이는 것만 · 룰은 그대로): 제작기 포켓몬 크기 대형 · 거대 — 카드 위 그림 띠, 거대는 빈 옆 에리어까지 */
+  const SIZE_LOOK = {
+    대형: { cls: 'szl', tag: 'LARGE' },
+    거대: { cls: 'szg', tag: 'GIANT' }
+  };
+  function sizeLook(m) {
+    return SIZE_LOOK[(m && m.size) || ''] || null;
+  }
+  function sizeCls(m) {
+    const L = sizeLook(m);
+    return L ? L.cls : '';
+  }
+  /* 11-30 망령 「대형은 이름 레벨 타입 HP바 부근까지 이미지를 늘리고 저걸 이미지 위에 띄우게」: 그림을 머리 줄(이름 · 타입 · HP) 뒤까지 깔고 그 위에 얹는다 */
+  function sizeHeadOpen(m, span) {
+    const L = sizeLook(m);
+    if (!L) return '';
+    const bg = m.image ? `background-image:url('${cssu(m.image)}')` : '';
+    const sub = span ? `${L.tag} · 에리어 ${span}칸` : L.tag;
+    return `<div class="szhead" style="${bg}"><i class="sztape"></i><small class="sztag">${sub}</small><span class="szbadge">크기 : ${esc(m.size)}</span>`;
+  }
+  function sizeHeadClose(m) {
+    return sizeLook(m) ? '</div>' : '';
+  }
+  /* 거대: 같은 편 다음 에리어가 비어 있으면 두 칸을 차지해 보인다 — 그 에리어에 누가 등장하면 다시 한 칸 */
+  function giantSpan(b, ent, a) {
+    const i = AREAS.indexOf(a);
+    const nx = AREAS[i + 1];
+    const m = ent[a];
+    return !!(m && m.size === '거대' && nx && i + 1 < mode(b) && !ent[nx]);
+  }
+  function bigCard(c, m, slot, span) {
     m = V(c, m);
     const full = canEdit(c, m);
     const cmd = cmdOf(c.b, m);
@@ -194,9 +224,9 @@
     const isNow = !!(nowM && nowM.id === m.id && m.hp.cur > 0);
     const isWait = !!(nowM && !isNow && ph === 3 && m.hp.cur > 0 && !sameT(nowM, m, c.b));
     const NMB = `${(!full && c.seat) || c.gm ? `<button class="btn xs ghost dexb" data-act="dex" data-mid="${m.id}" title="${esc(A().dexName(0, c.gm ? null : c.seat))} 정보 · 해석">${esc(A().dexName(1, c.gm ? null : c.seat))}</button>` : ''}${full && mode(c.b) >= 2 && m.hp.cur > 0 ? `<button class="btn xs ghost dexb" data-act="areaswap" data-mid="${m.id}" title="같은 편 다른 에리어와 자리 바꾸기 (사이드체인지 등)">⇄ 에리어</button>` : ''}${(!full && c.seat && !sameT(c.seat, m, c.b) && (+c.b.phase || 0) === 0) || (c.gm && !full) ? `<button class="btn xs ghost dexb" data-act="time" data-mid="${m.id}" title="「타임」 — 상대 지시의 꼴 엿보기">타임</button>` : ''}`; /* 11-05 망령: 폰에선 도감·타입 단추를 타입 줄 오른쪽에 (이름 밑 한 줄을 따로 먹지 않게) */
-    return `<div class="mon big ${m.hp.cur <= 0 ? 'fainted' : ''} ${isNow ? 'now' : isWait ? 'wait' : ''}" data-mon="${m.id}"><div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
-   <div class="minfo"><div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty">${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
-   ${hpBar(m, full)}<div class="rks">${(() => {
+    return `<div class="mon big ${sizeCls(m)} ${m.hp.cur <= 0 ? 'fainted' : ''} ${isNow ? 'now' : isWait ? 'wait' : ''}" data-mon="${m.id}"><div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
+   <div class="minfo">${sizeHeadOpen(m, span)}<div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty">${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
+   ${hpBar(m, full)}${sizeHeadClose(m)}<div class="rks">${(() => {
      const o = misagA2Off(c.b, m);
      return o && m.entry
        ? `<span class="rk" style="background:#6b2230;color:#ffd6dc" title="각성체 대가 A-2 — ${esc(o.aw.name)}이(가) 필드에 없어 아군의 역할이 전부 무효">역할 무효 (A-2)</span>`

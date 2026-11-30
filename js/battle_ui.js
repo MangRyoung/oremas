@@ -2182,10 +2182,15 @@ window.OM_BATTLE_UI = (() => {
     const b = c.b;
     const ent = { left: entered(b, 'left'), right: entered(b, 'right') };
     const ids = { left: ((b.sides || {}).left || {}).trainers || [], right: ((b.sides || {}).right || {}).trainers || [] };
+    const skip = {};
     const cell = (side, a) => {
+      if (skip[side] === a) return '';
       const m = ent[side][a];
       const slot = slotOf(side, a);
-      return `<div class="area ${side} ${m ? '' : 'empty'}" data-slot="${slot}"><div class="alab ${side}">${SIDE_KO[side]} ${a.toUpperCase()}</div>${m ? bigCard(c, m, slot) : `<div class="aempty">빈 자리${c.mgr || ids[side].includes(c.seat) ? '<br><span class="small">벤치에서 「등장」</span>' : ''}</div>`}</div>`;
+      const sp = giantSpan(b, ent[side], a);
+      if (sp) skip[side] = AREAS[AREAS.indexOf(a) + 1];
+      const lab = sp ? `${a.toUpperCase()} · ${skip[side].toUpperCase()}` : a.toUpperCase();
+      return `<div class="area ${side} ${m ? '' : 'empty'}${sp ? ' giant' : ''}" data-slot="${slot}"><div class="alab ${side}">${SIDE_KO[side]} ${lab}</div>${m ? bigCard(c, m, slot, sp ? 2 : 0) : `<div class="aempty">빈 자리${c.mgr || ids[side].includes(c.seat) ? '<br><span class="small">벤치에서 「등장」</span>' : ''}</div>`}</div>`;
     };
     return `<div class="fgrid"><div class="ahead left">${SIDE_KO.left}</div><div class="ahead right">${SIDE_KO.right}</div>${AREAS.slice(0, mode(b))
       .map(a => cell('left', a) + cell('right', a))
@@ -2672,7 +2677,37 @@ window.OM_BATTLE_UI = (() => {
         .join('')
     );
   }
-  function bigCard(c, m, slot) {
+  /* 11-30 망령 「배틀할 때 거대한 개체를 표현할 방법」 → 1번 안(보이는 것만 · 룰은 그대로): 제작기 포켓몬 크기 대형 · 거대 — 카드 위 그림 띠, 거대는 빈 옆 에리어까지 */
+  const SIZE_LOOK = {
+    대형: { cls: 'szl', tag: 'LARGE' },
+    거대: { cls: 'szg', tag: 'GIANT' }
+  };
+  function sizeLook(m) {
+    return SIZE_LOOK[(m && m.size) || ''] || null;
+  }
+  function sizeCls(m) {
+    const L = sizeLook(m);
+    return L ? L.cls : '';
+  }
+  /* 11-30 망령 「대형은 이름 레벨 타입 HP바 부근까지 이미지를 늘리고 저걸 이미지 위에 띄우게」: 그림을 머리 줄(이름 · 타입 · HP) 뒤까지 깔고 그 위에 얹는다 */
+  function sizeHeadOpen(m, span) {
+    const L = sizeLook(m);
+    if (!L) return '';
+    const bg = m.image ? `background-image:url('${cssu(m.image)}')` : '';
+    const sub = span ? `${L.tag} · 에리어 ${span}칸` : L.tag;
+    return `<div class="szhead" style="${bg}"><i class="sztape"></i><small class="sztag">${sub}</small><span class="szbadge">크기 : ${esc(m.size)}</span>`;
+  }
+  function sizeHeadClose(m) {
+    return sizeLook(m) ? '</div>' : '';
+  }
+  /* 거대: 같은 편 다음 에리어가 비어 있으면 두 칸을 차지해 보인다 — 그 에리어에 누가 등장하면 다시 한 칸 */
+  function giantSpan(b, ent, a) {
+    const i = AREAS.indexOf(a);
+    const nx = AREAS[i + 1];
+    const m = ent[a];
+    return !!(m && m.size === '거대' && nx && i + 1 < mode(b) && !ent[nx]);
+  }
+  function bigCard(c, m, slot, span) {
     m = V(c, m);
     const full = canEdit(c, m);
     const cmd = cmdOf(c.b, m);
@@ -2683,9 +2718,9 @@ window.OM_BATTLE_UI = (() => {
     const isNow = !!(nowM && nowM.id === m.id && m.hp.cur > 0);
     const isWait = !!(nowM && !isNow && ph === 3 && m.hp.cur > 0 && !sameT(nowM, m, c.b));
     const NMB = `${(!full && c.seat) || c.gm ? `<button class="btn xs ghost dexb" data-act="dex" data-mid="${m.id}" title="${esc(A().dexName(0, c.gm ? null : c.seat))} 정보 · 해석">${esc(A().dexName(1, c.gm ? null : c.seat))}</button>` : ''}${full && mode(c.b) >= 2 && m.hp.cur > 0 ? `<button class="btn xs ghost dexb" data-act="areaswap" data-mid="${m.id}" title="같은 편 다른 에리어와 자리 바꾸기 (사이드체인지 등)">⇄ 에리어</button>` : ''}${(!full && c.seat && !sameT(c.seat, m, c.b) && (+c.b.phase || 0) === 0) || (c.gm && !full) ? `<button class="btn xs ghost dexb" data-act="time" data-mid="${m.id}" title="「타임」 — 상대 지시의 꼴 엿보기">타임</button>` : ''}`; /* 11-05 망령: 폰에선 도감·타입 단추를 타입 줄 오른쪽에 (이름 밑 한 줄을 따로 먹지 않게) */
-    return `<div class="mon big ${m.hp.cur <= 0 ? 'fainted' : ''} ${isNow ? 'now' : isWait ? 'wait' : ''}" data-mon="${m.id}"><div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
-   <div class="minfo"><div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty">${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
-   ${hpBar(m, full)}<div class="rks">${(() => {
+    return `<div class="mon big ${sizeCls(m)} ${m.hp.cur <= 0 ? 'fainted' : ''} ${isNow ? 'now' : isWait ? 'wait' : ''}" data-mon="${m.id}"><div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
+   <div class="minfo">${sizeHeadOpen(m, span)}<div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty">${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
+   ${hpBar(m, full)}${sizeHeadClose(m)}<div class="rks">${(() => {
      const o = misagA2Off(c.b, m);
      return o && m.entry
        ? `<span class="rk" style="background:#6b2230;color:#ffd6dc" title="각성체 대가 A-2 — ${esc(o.aw.name)}이(가) 필드에 없어 아군의 역할이 전부 무효">역할 무효 (A-2)</span>`
@@ -14482,6 +14517,18 @@ window.OM_BATTLE_UI = (() => {
       hpFormBusy = false;
     }
   }
+  /* 11-30 망령 「거대한 개체」: 배틀 카드 크기(보통 · 대형 · 거대)를 GM 이 배틀 안에서도 바꾼다 — 제작기 시트 「크기」와 같은 값 */
+  function sizeEditHtml(c, m) {
+    if (!c.mgr) return '';
+    const opts = ['', '대형', '거대'].map(v => `<option value="${v}" ${(m.size || '') === v ? 'selected' : ''}>${v || '보통'}</option>`).join('');
+    return `<div class="row" style="margin:8px 0"><b>크기</b> <select id="esize" title="카드 모양만 바뀐다 (룰은 그대로) — 거대는 같은 편 다음 에리어가 비면 두 칸">${opts}</select></div>`;
+  }
+  function sizeEditSave(md, nm) {
+    const el = $('#esize', md);
+    if (!el) return;
+    if (el.value) nm.size = el.value;
+    else delete nm.size;
+  }
   function openEdit(mid) {
     const c = ctx();
     const b = c.b;
@@ -14522,6 +14569,7 @@ window.OM_BATTLE_UI = (() => {
    <div class="row small" style="margin:6px 0"><label><input type="checkbox" id="etemp"> 이번 변경을 임시 랭크로 (턴 종료 때 해제)</label><button class="btn xs ghost" id="erk0">랭크 전부 0</button></div>
    <div class="row" style="margin:8px 0"><b>소지품</b> <input type="text" id="eitem" list="itemlist" value="${esc(m.item || '')}" style="flex:1"><button class="btn sm" id="eitemdb" type="button">DB</button><datalist id="itemlist">${items.map(i => `<option value="${esc(i)}">`).join('')}</datalist>
     ${c.mgr ? `<b>레이드</b> <input type="number" class="n" id="eraid" value="${(m.raid && m.raid.segments) || ''}" placeholder="구간 X" title="최대 HP 를 X 등분한 자리마다 배리어"><span class="small dim">${m.raid && m.raid.segments ? `페이즈 체인지 ${(m.raid.phase || 1) - 1}번 (페이즈 ${m.raid.phase || 1}) · 깨짐 ${m.raid.broken || 0}${raidFloor(m) ? ' · 다음 배리어 ' + raidFloor(m) : ''}${m.raid.brk ? ' · 이번 턴 깨짐' : ''}` : ''}</span>${m.raid && m.raid.segments ? '<button class="btn xs ghost" type="button" id="eraidpc" title="「트리거 : 페이즈 체인지」를 지금 발동 (자신의 부정적인 상태 · 적진 능력치 상승 초기화)">페이즈 체인지</button>' : ''}` : ''}</div>
+    ${sizeEditHtml(c, m)}
    <div class="sec" style="margin-top:10px">걸린 상태</div><div class="ston" id="ston"></div><div class="row" style="margin-top:8px"><b>눌러서 걸기</b><input type="text" id="stq" placeholder="상태 검색 (이름·설명)" style="flex:1"></div>
    <div class="stgroups" id="stgroups">${(sdb.groups || [])
      .map(
@@ -14693,6 +14741,7 @@ window.OM_BATTLE_UI = (() => {
         else if (!nm.raid || nm.raid.segments !== X)
           nm.raid = Object.assign({ cure: 1, cstat: 1, rup: 1, rmod: 0, cond: 'cap' }, nm.raid || {}, { segments: X, broken: 0, phase: 1, brk: 0 });
       }
+      sizeEditSave(md, nm);
       if ($('#etemp', md).checked) {
         nm.tempRank = nm.tempRank || {};
         for (const k in delta) nm.tempRank[k] = (+nm.tempRank[k] || 0) + delta[k];
