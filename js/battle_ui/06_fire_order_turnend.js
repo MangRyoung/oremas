@@ -2,6 +2,25 @@
   /* ---------- 【동조】 (11-05 망령): 필드에 같은 『역할』 대치가 성립한 순간 발동 여부를 묻는다 · 대치가 없으면 발동 버튼을 잠근다
     【동조】 구문 대상 「동조아군」 = 동조된 아군, 【동조 (상대)】 「동조상대」 = 동조된 상대 (fx syncPairs). 【동조 (아군)】(기술 대상이 같은 역할일 때 단발)은 여기서 묻지 않는다.
     상태 m.syncOn = 이 포켓몬 기준 대치가 이미 성립해 물어봤다 (새로고침 · 다른 창에서 또 묻지 않게) */
+  /* 12-01 망령 「개선할거 개선」(풍요의 약사 전용 『중생풍요 일법계』 「필드에 있을 때 『주인의 호령 : 회복』을 아군 전체를 대상으로 만든다」): 그 글을 가진 아군이 필드에 있으면 회복 지령이 아군 전체에게 */
+  const HORYEONG_ALL_RE = /『주인의\s*호령\s*[:：]\s*회복』을\s*아군\s*전체를\s*대상/;
+  /* 「주인의 호령 : 회복」 한 명 몫: HP 1/3 회복(반전 · 회복 막힘 · 회복봉인 반영) + 상태 이상 치유 */
+  function horyeongHeal(tgt, out) {
+    const v = Math.max(1, Math.floor(tgt.hp.max / 3));
+    const inv0 = HEALINV(tgt);
+    const nh0 = inv0 ? '' : NOHEAL(tgt, 'heal');
+    const h = inv0 ? -Math.min(v, tgt.hp.cur) : nh0 || (tgt.states || {}).HealBlock ? 0 : Math.min(v, tgt.hp.max - tgt.hp.cur);
+    if (inv0) out.push(`${tgt.name} ${inv0} — 회복이 대미지로 반전`);
+    if (nh0) out.push(`${tgt.name} ${nh0} — 회복이 발동하지 않는다`);
+    tgt.hp.cur += h;
+    const cured = [];
+    for (const k of ['Poison', 'Toxic', 'Burn', 'Paralysis', 'Freeze', 'Sleep'])
+      if ((tgt.states || {})[k]) {
+        delete tgt.states[k];
+        cured.push(k);
+      }
+    out.push(`${tgt.name} HP ${h < 0 ? '−' + -h : '+' + h} (1/3)${cured.length ? ` · 상태 이상 ${cured.length}개 치유` : ''}`);
+  }
   const SYNC_RE = /【동조(?:\s*\(상대\))?】/;
   function syncP(b, m) {
     if (!FX() || !FX().syncPairs) return { a: new Set(), e: new Set(), pairs: [] };
@@ -1477,24 +1496,14 @@
       return out;
     }
     if (/^주인의 호령\s*[:：]\s*회복$/.test(n)) {
-      if (!tgt) {
+      const wide = allies.find(a => a && a.hp && a.hp.cur > 0 && potSrc(a, true).some(q => HORYEONG_ALL_RE.test(String((q && q.eff) || ''))));
+      const list = wide ? allies.filter(a => a && a.hp && a.hp.cur > 0) : tgt ? [tgt] : [];
+      if (!list.length) {
         out.push('「주인의 호령 : 회복」 (대상 없음)');
         return out;
       }
-      const v = Math.max(1, Math.floor(tgt.hp.max / 3));
-      const inv0 = HEALINV(tgt);
-      const nh0 = inv0 ? '' : NOHEAL(tgt, 'heal');
-      const h = inv0 ? -Math.min(v, tgt.hp.cur) : nh0 || (tgt.states || {}).HealBlock ? 0 : Math.min(v, tgt.hp.max - tgt.hp.cur);
-      if (inv0) out.push(`${tgt.name} ${inv0} — 회복이 대미지로 반전`);
-      if (nh0) out.push(`${tgt.name} ${nh0} — 회복이 발동하지 않는다`);
-      tgt.hp.cur += h;
-      const cured = [];
-      for (const k of ['Poison', 'Toxic', 'Burn', 'Paralysis', 'Freeze', 'Sleep'])
-        if ((tgt.states || {})[k]) {
-          delete tgt.states[k];
-          cured.push(k);
-        }
-      out.push(`${tgt.name} HP ${h < 0 ? '−' + -h : '+' + h} (1/3)${cured.length ? ` · 상태 이상 ${cured.length}개 치유` : ''}`);
+      if (wide) out.push(`${wide.name} — 「주인의 호령 : 회복」이 아군 전체로`);
+      for (const one of list) horyeongHeal(one, out);
       return out;
     } /* 「능력」(강화 1.5배)은 레디메이드 「주인의 호령 / 능력」이 돈다 */
     /* 4식: 플래그 */
