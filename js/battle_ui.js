@@ -2679,8 +2679,8 @@ window.OM_BATTLE_UI = (() => {
   }
   /* 11-30 망령 「배틀할 때 거대한 개체를 표현할 방법」 → 1번 안(보이는 것만 · 룰은 그대로): 제작기 포켓몬 크기 대형 · 거대 — 카드 위 그림 띠, 거대는 빈 옆 에리어까지 */
   const SIZE_LOOK = {
-    대형: { cls: 'szl', tag: 'LARGE' },
-    거대: { cls: 'szg', tag: 'GIANT' }
+    대형: { cls: 'szl', tag: 'LARGE', look: 'head' },
+    거대: { cls: 'szg', tag: 'GIANT', look: 'hero' }
   };
   function sizeLook(m) {
     return SIZE_LOOK[(m && m.size) || ''] || null;
@@ -2690,15 +2690,23 @@ window.OM_BATTLE_UI = (() => {
     return L ? L.cls : '';
   }
   /* 11-30 망령 「대형은 이름 레벨 타입 HP바 부근까지 이미지를 늘리고 저걸 이미지 위에 띄우게」: 그림을 머리 줄(이름 · 타입 · HP) 뒤까지 깔고 그 위에 얹는다 */
-  function sizeHeadOpen(m, span) {
+  function sizeHeadOpen(m) {
     const L = sizeLook(m);
-    if (!L) return '';
+    if (!L || L.look !== 'head') return '';
     const bg = m.image ? `background-image:url('${cssu(m.image)}')` : '';
-    const sub = span ? `${L.tag} · 에리어 ${span}칸` : L.tag;
-    return `<div class="szhead" style="${bg}"><i class="sztape"></i><small class="sztag">${sub}</small><span class="szbadge">크기 : ${esc(m.size)}</span>`;
+    return `<div class="szhead" style="${bg}"><small class="sztag">${L.tag}</small><span class="szbadge">크기 : ${esc(m.size)}</span>`;
   }
   function sizeHeadClose(m) {
-    return sizeLook(m) ? '</div>' : '';
+    const L = sizeLook(m);
+    return L && L.look === 'head' ? '</div>' : '';
+  }
+  /* 11-30 망령 「(거대는) 아니 이 버전」 = 처음 예시샷: 카드 위에 큰 그림 칸(이름 · GIANT · 테이프)을 따로 두고, 두 칸이면 그림이 그 높이를 채운다 */
+  function sizeHero(m, span) {
+    const L = sizeLook(m);
+    if (!L || L.look !== 'hero') return '';
+    const bg = m.image ? `background-image:url('${cssu(m.image)}')` : '';
+    const sub = span ? `${L.tag} · 에리어 ${span}칸` : L.tag;
+    return `<div class="szhero" style="${bg}"><i class="sztape"></i><div class="szname"><small>${sub}</small><b>${esc(m.name)}</b></div><span class="szbadge">크기 : ${esc(m.size)}</span></div>`;
   }
   /* 거대: 같은 편 다음 에리어가 비어 있으면 두 칸을 차지해 보인다 — 그 에리어에 누가 등장하면 다시 한 칸 */
   function giantSpan(b, ent, a) {
@@ -2718,8 +2726,8 @@ window.OM_BATTLE_UI = (() => {
     const isNow = !!(nowM && nowM.id === m.id && m.hp.cur > 0);
     const isWait = !!(nowM && !isNow && ph === 3 && m.hp.cur > 0 && !sameT(nowM, m, c.b));
     const NMB = `${(!full && c.seat) || c.gm ? `<button class="btn xs ghost dexb" data-act="dex" data-mid="${m.id}" title="${esc(A().dexName(0, c.gm ? null : c.seat))} 정보 · 해석">${esc(A().dexName(1, c.gm ? null : c.seat))}</button>` : ''}${full && mode(c.b) >= 2 && m.hp.cur > 0 ? `<button class="btn xs ghost dexb" data-act="areaswap" data-mid="${m.id}" title="같은 편 다른 에리어와 자리 바꾸기 (사이드체인지 등)">⇄ 에리어</button>` : ''}${(!full && c.seat && !sameT(c.seat, m, c.b) && (+c.b.phase || 0) === 0) || (c.gm && !full) ? `<button class="btn xs ghost dexb" data-act="time" data-mid="${m.id}" title="「타임」 — 상대 지시의 꼴 엿보기">타임</button>` : ''}`; /* 11-05 망령: 폰에선 도감·타입 단추를 타입 줄 오른쪽에 (이름 밑 한 줄을 따로 먹지 않게) */
-    return `<div class="mon big ${sizeCls(m)} ${m.hp.cur <= 0 ? 'fainted' : ''} ${isNow ? 'now' : isWait ? 'wait' : ''}" data-mon="${m.id}"><div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
-   <div class="minfo">${sizeHeadOpen(m, span)}<div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty">${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
+    return `<div class="mon big ${sizeCls(m)} ${m.hp.cur <= 0 ? 'fainted' : ''} ${isNow ? 'now' : isWait ? 'wait' : ''}" data-mon="${m.id}">${sizeHero(m, span)}<div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
+   <div class="minfo">${sizeHeadOpen(m)}<div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty">${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
    ${hpBar(m, full)}${sizeHeadClose(m)}<div class="rks">${(() => {
      const o = misagA2Off(c.b, m);
      return o && m.entry
