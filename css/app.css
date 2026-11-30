@@ -5878,6 +5878,7 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 /* 11-30 망령 「거대한 개체」: 포켓몬 크기 대형(szl) · 거대(szg).
    대형 = 그림을 이름 · 타입 · HP 줄 뒤까지 깔고(.szhead) 그 위에 얹는다. 거대 = 「아니 이 버전」(처음 예시샷) — 카드 위 큰 그림 칸(.szhero), 두 칸(.area.giant)이면 그림이 높이를 채운다 */
 .fgrid .area.giant{grid-row:span 2}
+.area .alab .szlab{font-style:normal;margin-left:6px;padding:0 6px;background:#b3261e;color:#fff;font-size:10px}
 .mon.big.szl,.mon.big.szg{flex-direction:column;padding:0 0 8px;gap:0;overflow:hidden}
 .mon.big.szl>.pic,.mon.big.szg>.pic{display:none}
 .mon.big.szl>.minfo,.mon.big.szg>.minfo{flex:none;display:flex;flex-direction:column;padding:0}

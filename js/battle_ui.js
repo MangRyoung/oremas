@@ -2189,7 +2189,7 @@ window.OM_BATTLE_UI = (() => {
       const slot = slotOf(side, a);
       const sp = giantSpan(b, ent[side], a);
       if (sp) skip[side] = AREAS[AREAS.indexOf(a) + 1];
-      const lab = sp ? `${a.toUpperCase()} · ${skip[side].toUpperCase()}` : a.toUpperCase();
+      const lab = sp ? `${a.toUpperCase()} · ${skip[side].toUpperCase()} <i class="szlab">거대</i>` : a.toUpperCase();
       return `<div class="area ${side} ${m ? '' : 'empty'}${sp ? ' giant' : ''}" data-slot="${slot}"><div class="alab ${side}">${SIDE_KO[side]} ${lab}</div>${m ? bigCard(c, m, slot, sp ? 2 : 0) : `<div class="aempty">빈 자리${c.mgr || ids[side].includes(c.seat) ? '<br><span class="small">벤치에서 「등장」</span>' : ''}</div>`}</div>`;
     };
     return `<div class="fgrid"><div class="ahead left">${SIDE_KO.left}</div><div class="ahead right">${SIDE_KO.right}</div>${AREAS.slice(0, mode(b))
