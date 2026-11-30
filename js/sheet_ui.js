@@ -2184,7 +2184,8 @@ window.OM_SHEET_UI = (() => {
     const twins = old ? [] : Object.values(r.trainers).filter(x => x && x.id !== trainer.id && (x.mkId || x.id) === tdoc.id && x.priv != null);
     trainer.priv = old && old.priv != null ? !!old.priv : twins.length ? twins.some(x => x.priv) : mkPriv;
     if (old) {
-      for (const k of ['orderStyle', 'commandStyle', 'orderCount', 'orderBase', 'orderPreset', 'orderType']) if (old[k] != null) trainer[k] = old[k];
+      for (const k of ['orderStyle', 'commandStyle', 'orderCount', 'orderBase', 'orderPreset', 'orderType', 'dexName'])
+        if (old[k] != null) trainer[k] = old[k];
       trainer.memo = old.memo;
       if (!(trainer.sps || []).length && Array.isArray(old.sps) && old.sps.length) trainer.sps = old.sps;
       /* 10-25: SP(서포터) — 제작기에 있으면 그것, 없으면 웹툴에서 적은 것을 지킨다 */ const rs = window.OM_ORDERS.resync(trainer);

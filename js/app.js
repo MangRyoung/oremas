@@ -1921,7 +1921,7 @@
   function openMobMenu() {
     const items = [
       ['skillBtn', '스킬 체크'],
-      ['dexBtn', dexName(1)],
+      ['dexBtn', dexName(1, ST.seat)],
       ['ntBtn', '📓 세션 노트'],
       ['dbBtn', 'DB'],
       ['rmBtn', '레디메이드'],
@@ -1981,7 +1981,7 @@
    ${ST.role === 'gm' ? '<span class="badge gm">GM</span>' : ST.role === 'seat' ? `<span class="badge seat">${esc(ST.name)}</span>` : '<span class="badge">관전</span>'}
    <span class="tabs" id="sceneTabs"></span>
    <span class="sp"></span><span id="typingTop" class="typingtop"></span><span id="presence" class="presence" title="지금 접속 중인 사람 · 누르면 전체 목록 (내 이름 바꾸기도 여기서)"></span><span id="conn" class="small muted">○ 연결 중</span>
-   ${ST.role ? `<button class="btn sm ${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? 'pri' : ''}" id="skillBtn">스킬 체크${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? ' !' : ''}</button>${ST.role === 'seat' ? `<button class="btn sm" id="dexBtn" title="${esc(dexName())} · 해석 관리">${esc(dexName(1))}</button>` : ''}` : ''}<button class="btn sm" id="ntBtn" title="세션 노트">📓 노트</button><button class="btn sm" id="dbBtn">DB</button><button class="btn sm" id="rmBtn" title="레디메이드 (자동화 효과 사전)">레디메이드</button><button class="btn sm" id="seatBtn" title="${ST.role === 'gm' ? '자리 관리 — 자리 비우기 · 옮기기 (플레이어 · GM 링크는 ⚙ 설정 → 방 설정 → 방 칸)' : ST.asPlGm ? 'PL 로 볼 자리 고르기' : '자리 고르기'}">자리</button>
+   ${ST.role ? `<button class="btn sm ${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? 'pri' : ''}" id="skillBtn">스킬 체크${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? ' !' : ''}</button>${ST.role === 'seat' ? `<button class="btn sm" id="dexBtn" title="${esc(dexName(0, ST.seat))} · 해석 관리">${esc(dexName(1, ST.seat))}</button>` : ''}` : ''}<button class="btn sm" id="ntBtn" title="세션 노트">📓 노트</button><button class="btn sm" id="dbBtn">DB</button><button class="btn sm" id="rmBtn" title="레디메이드 (자동화 효과 사전)">레디메이드</button><button class="btn sm" id="seatBtn" title="${ST.role === 'gm' ? '자리 관리 — 자리 비우기 · 옮기기 (플레이어 · GM 링크는 ⚙ 설정 → 방 설정 → 방 칸)' : ST.asPlGm ? 'PL 로 볼 자리 고르기' : '자리 고르기'}">자리</button>
    ${
      ST.role === 'gm'
        ? `<button class="btn sm ghost" id="asPlBtn" title="다시 들어가지 않고 권한만 PL 로 — 고른 트레이너 눈으로 본다 (GM 비밀값은 그대로). 고른 자리는 이 브라우저에 기억돼 다음에도 그 자리로 들어온다 · 「GM 으로」를 누르면 잊는다">PL 로</button>`
@@ -7074,9 +7074,11 @@
   });
 
   /* 이름으로 기본 초상 찾기: 그림이 따로 없으면 같은 이름의 로스터 트레이너 → 포켓몬 → 관계도 노드의 그림을 쓴다 */
-  /* 11-30 망령 「포켓몬 도감/데이터 애널라이저처럼 해석 기능의 이름을 바꿀 수 있게」: 방마다 rp.dexName — 단추 · 창 · 로그에 쓰는 이름만 바꾼다 (판정 · 포텐셜 글은 그대로) */
-  function dexName(short) {
-    const n = String((ST.state.rp || {}).dexName || '').trim();
+  /* 11-30 망령 「포켓몬 도감/데이터 애널라이저처럼 해석 기능의 이름을 바꿀 수 있게」: 방마다 rp.dexName — 단추 · 창 · 로그에 쓰는 이름만 바꾼다 (판정 · 포텐셜 글은 그대로)
+    「트레이너가 개별로도 바꿀 수 있게」: tid 를 주면 그 트레이너(roster)의 dexName 이 먼저 */
+  function dexName(short, tid) {
+    const t = tid ? ((ST.state.roster || {}).trainers || {})[tid] : null;
+    const n = String((t && t.dexName) || (ST.state.rp || {}).dexName || '').trim();
     return n || (short ? '도감' : '포켓몬 도감');
   }
   function portraitOf(name, img) {
@@ -7095,6 +7097,7 @@
   }
   window.OM_APP = {
     dexName,
+    renderRoom,
     chatSty,
     logSecs,
     logHides,

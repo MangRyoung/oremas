@@ -7,8 +7,8 @@
 'use strict';
 window.OM_DEX_UI = (() => {
   const A = () => window.OM_APP,
-    /* 11-30 망령 「해석 기능의 이름을 바꿀 수 있게」: 방 설정 rp.dexName (app.js dexName 한 곳) */
-    dexNm = short => A().dexName(short),
+    /* 11-30 망령 「해석 기능의 이름을 바꿀 수 있게」 · 「트레이너가 개별로도」: 해석하는 트레이너(viewer)의 이름 → 방 설정 → 기본 (app.js dexName 한 곳) */
+    dexNm = (short, viewer) => A().dexName(short, viewer),
     S = () => window.OM_STATS,
     B = () => window.OM_BATTLE,
     DB = () => window.OM_DB || {};
@@ -236,7 +236,7 @@ window.OM_DEX_UI = (() => {
     const shown = !!(m.seen || m.entry);
     const nameOk = full || sc.length || shown;
     const md = A()
-      .openModal(`<div class="mhead"><h2>${esc(full ? m.name : has('type') || has('move') || has('trait') || m.seen || m.entry ? m.name : '???')} <span class="small dim">${esc(dexNm(1))} 정보</span></h2><span class="sp"></span>${PV && isEnemy ? '<span class="tag on" title="GM 의 PVP 설정 — 해석 없이 양쪽 도감이 전부 보인다">◆ PVP 공개 중</span>' : ''}${nz ? '<span class="tag" style="background:#5a2330">◆ 노이즈 차단 — 데이터 일부가 손상됨</span>' : ''}${!full && sc.length ? `<span class="tag" style="background:#2b3140;color:#f1c75b">◇ 부분 해석 — ${sc.map(p => (PARTS.find(x => x[0] === p) || [])[1]).join('·')}</span>` : ''}<button class="btn ghost" data-x>닫기</button></div>
+      .openModal(`<div class="mhead"><h2>${esc(full ? m.name : has('type') || has('move') || has('trait') || m.seen || m.entry ? m.name : '???')} <span class="small dim">${esc(dexNm(1, viewer))} 정보</span></h2><span class="sp"></span>${PV && isEnemy ? '<span class="tag on" title="GM 의 PVP 설정 — 해석 없이 양쪽 도감이 전부 보인다">◆ PVP 공개 중</span>' : ''}${nz ? '<span class="tag" style="background:#5a2330">◆ 노이즈 차단 — 데이터 일부가 손상됨</span>' : ''}${!full && sc.length ? `<span class="tag" style="background:#2b3140;color:#f1c75b">◇ 부분 해석 — ${sc.map(p => (PARTS.find(x => x[0] === p) || [])[1]).join('·')}</span>` : ''}<button class="btn ghost" data-x>닫기</button></div>
    <div class="dxhead"><div class="dxpic" style="${m.image && nameOk ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
     <div class="dxinfo"><div class="dxname">${nameOk ? esc(N(m.name)) : '<span class="dim">비공개</span>'}<span class="lv">Lv.${esc(m.lv)}</span>${typeRow()}</div>
      <div class="dxrow"><span class="k">특성</span><span>${trait()}</span></div>${
@@ -255,11 +255,11 @@ window.OM_DEX_UI = (() => {
      </div><div class="dxside"><div class="k">상성</div>${weaks()}</div></div>
    <div class="sec">기술 <span class="note">${has('move') ? (m.moves || []).filter(mv => !mv.hide || G || m.tid === viewer).length + '개' : ''}</span></div>${moves()}
    <div class="sec">포텐셜</div>${pots()}
-   ${isEnemy && PV ? `<div class="card"><div class="sec">해석 <span class="note">PVP 로 공개 중 — 해석하지 않아도 전부 보인다 · 『포켓몬 도감』 남은 ${left}/${maxOf(vt)} 은 그대로 (PVP 를 끄면 해석한 만큼만)</span></div></div>` : ''}
+   ${isEnemy && PV ? `<div class="card"><div class="sec">해석 <span class="note">PVP 로 공개 중 — 해석하지 않아도 전부 보인다 · 『${esc(dexNm(0, viewer))}』 남은 ${left}/${maxOf(vt)} 은 그대로 (PVP 를 끄면 해석한 만큼만)</span></div></div>` : ''}
    ${
      isEnemy && !full
-       ? `<div class="card hit"><div class="sec">해석 <span class="note">『${esc(dexNm())}』 남은 ${left}/${maxOf(vt)} (지시 ${esc((vt.ranks || {})['지시'] || '-')})</span></div>
-    <div class="row" style="flex-wrap:wrap;gap:8px"><span class="small">부분만:</span>${PARTS.map(([k, n]) => `<label class="small"><input type="checkbox" data-part="${k}"> ${n}</label>`).join('')}<span class="small dim">(아무것도 안 고르면 전체)</span><span class="sp"></span><button class="btn pri" data-dex="run" ${left > 0 ? '' : 'disabled'}>『${esc(dexNm())}』 해석</button><button class="btn" data-dex="fx" title="포텐셜 · 효과 · 기술로 하는 해석 — 횟수 없이. 해석 차단에는 막힌다 (정직하게)">데이터 해석 (효과)</button><button class="btn" data-dex="force" title="「해석 차단을 무시」라고 적힌 효과로 하는 해석 — 횟수 없이, 차단을 돌파한다 (정직하게)">강제 해석</button></div></div>`
+       ? `<div class="card hit"><div class="sec">해석 <span class="note">『${esc(dexNm(0, viewer))}』 남은 ${left}/${maxOf(vt)} (지시 ${esc((vt.ranks || {})['지시'] || '-')})</span></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><span class="small">부분만:</span>${PARTS.map(([k, n]) => `<label class="small"><input type="checkbox" data-part="${k}"> ${n}</label>`).join('')}<span class="small dim">(아무것도 안 고르면 전체)</span><span class="sp"></span><button class="btn pri" data-dex="run" ${left > 0 ? '' : 'disabled'}>『${esc(dexNm(0, viewer))}』 해석</button><button class="btn" data-dex="fx" title="포텐셜 · 효과 · 기술로 하는 해석 — 횟수 없이. 해석 차단에는 막힌다 (정직하게)">데이터 해석 (효과)</button><button class="btn" data-dex="force" title="「해석 차단을 무시」라고 적힌 효과로 하는 해석 — 횟수 없이, 차단을 돌파한다 (정직하게)">강제 해석</button></div></div>`
        : ''
    }
    ${isEnemy && !ownI ? `<div class="card"><div class="row" style="gap:8px"><span class="small dim">소지품은 「소지품 해석」으로만 보인다</span><span class="sp"></span><button class="btn" data-dex="item" title="포텐셜 · 특성 · 기술로 하는 소지품 해석 (정직하게)">소지품 해석 (효과)</button></div></div>` : ''}
@@ -313,7 +313,7 @@ window.OM_DEX_UI = (() => {
     if (!m) return;
     const d = dx(viewer);
     const left = maxOf(vt) - d.used;
-    if (!o.free && left <= 0) return A().toast(`『${dexNm()}』 남은 횟수가 없다`);
+    if (!o.free && left <= 0) return A().toast(`『${dexNm(0, viewer)}』 남은 횟수가 없다`);
     if (d.list.includes(mid)) {
       if (!o.via) A().toast('이미 해석한 포켓몬이다');
       return;
@@ -367,7 +367,7 @@ window.OM_DEX_UI = (() => {
     const CN = window.OM_BATTLE_UI && window.OM_BATTLE_UI.concealName;
     const PRV = !!(o.byMid && o.by && CN && CN(o.byMid, o.by));
     A().sysLog(
-      `${o.free ? '「데이터 해석」' : `『${dexNm()}』`} ${tag} ${vt.name} → ${isOpen && got.length === 3 ? m.name : '???'}: ${isOpen ? '해석 성공!' + (why ? ' (' + why + ')' : '') : '차단됨 (' + why + ')'}`,
+      `${o.free ? '「데이터 해석」' : `『${dexNm(0, viewer)}』`} ${tag} ${vt.name} → ${isOpen && got.length === 3 ? m.name : '???'}: ${isOpen ? '해석 성공!' + (why ? ' (' + why + ')' : '') : '차단됨 (' + why + ')'}`,
       'battle',
       PRV ? { gmPriv: 1, conceal: 1, mid: o.byMid } : undefined
     );
@@ -393,7 +393,7 @@ window.OM_DEX_UI = (() => {
       try {
         const nd = window.OM_FX && window.OM_FX.spOf ? window.OM_FX.spOf(m, 'nodex').find(e => e.item) : null;
         if (nd) {
-          A().sysLog(`【${dexNm(1)}】 ${m.name} 「${nd.name}」 — 소지품 해석 차단`, 'battle', { mid: m.id });
+          A().sysLog(`【${dexNm(1, viewer)}】 ${m.name} 「${nd.name}」 — 소지품 해석 차단`, 'battle', { mid: m.id });
           return false;
         }
       } catch (e) {}
@@ -415,10 +415,27 @@ window.OM_DEX_UI = (() => {
     } catch (e) {}
     return true;
   }
+  /* 11-30 망령 「트레이너가 개별로도 바꿀 수 있게」: 해석 관리 창 맨 위 — 이 트레이너의 해석 기능 이름 (roster.trainers[tid].dexName, 비우면 방 설정 이름) */
+  function nameRow(viewer) {
+    const rt = ((A().ST.state.roster || {}).trainers || {})[viewer];
+    if (!rt) return '';
+    return `<div class="row small" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><span>이 트레이너의 해석 기능 이름</span><input type="text" id="dexTn" maxlength="20" placeholder="${esc(A().dexName(0))}" value="${esc(rt.dexName || '')}" style="width:160px"><button class="btn xs pri" data-dm="name">저장</button><span class="dim">비우면 방 설정 이름</span></div>`;
+  }
+  async function saveName(viewer, md) {
+    const v = String((md.querySelector('#dexTn') || {}).value || '')
+      .replace(/[『』「」]/g, '')
+      .trim()
+      .slice(0, 20);
+    if (!(await A().set(['roster', 'trainers', viewer, 'dexName'], v || null))) return A().toast('방 시트에 쓰지 못했다');
+    A().toast(v ? `『${v}』로 바꿨다` : '방 설정 이름으로 되돌렸다');
+    A().closeModal();
+    A().renderRoom();
+    openMgr(viewer);
+  }
   /* 해석 관리 (내 도감) */
   function openMgr(viewer) {
     viewer = viewer || me();
-    if (gm() && !viewer) return A().toast(`GM 은 포켓몬 카드의 「${dexNm(1)}」에서 본다`);
+    if (gm() && !viewer) return A().toast(`GM 은 포켓몬 카드의 「${dexNm(1, viewer)}」에서 본다`);
     const vt = trOf(viewer);
     const d = dx(viewer);
     const b = A().ST.state.battle || {};
@@ -432,9 +449,10 @@ window.OM_DEX_UI = (() => {
     const PV = pvp();
     const md = A()
       .openModal(`<div class="mhead"><h2>해석 관리 · ${esc(vt.name || '')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+   ${nameRow(viewer)}
    ${PV ? '<div class="card" style="margin-bottom:8px"><b>PVP 공개 중</b> <span class="small dim">— GM 의 PVP 설정으로 양쪽 도감이 전부 보인다. 해석 횟수 · 이력은 그대로, PVP 를 끄면 해석한 만큼만 보인다</span></div>' : ''}
-   <div class="row small"><span>『${esc(dexNm())}』 남은 <b>${Math.max(0, maxOf(vt) - d.used)}</b>/${maxOf(vt)} (지시 ${esc((vt.ranks || {})['지시'] || '-')})</span>${gm() ? `<span class="sp"></span><button class="btn xs" data-dm="minus">−1</button><button class="btn xs" data-dm="plus">+1</button>` : ''}</div>
-   <div class="sec">해석 이력 <span class="note">${d.list.length}마리 · 누르면 ${esc(dexNm(1))}</span></div><div class="row" style="flex-wrap:wrap;gap:4px">${d.list.map(mid => `<button class="btn xs" data-dm="open" data-mid="${mid}">${esc((monOf(mid) || {}).name || mid)}</button>`).join('')}${Object.keys(
+   <div class="row small"><span>『${esc(dexNm(0, viewer))}』 남은 <b>${Math.max(0, maxOf(vt) - d.used)}</b>/${maxOf(vt)} (지시 ${esc((vt.ranks || {})['지시'] || '-')})</span>${gm() ? `<span class="sp"></span><button class="btn xs" data-dm="minus">−1</button><button class="btn xs" data-dm="plus">+1</button>` : ''}</div>
+   <div class="sec">해석 이력 <span class="note">${d.list.length}마리 · 누르면 ${esc(dexNm(1, viewer))}</span></div><div class="row" style="flex-wrap:wrap;gap:4px">${d.list.map(mid => `<button class="btn xs" data-dm="open" data-mid="${mid}">${esc((monOf(mid) || {}).name || mid)}</button>`).join('')}${Object.keys(
      d.part
    )
      .map(mid => `<button class="btn xs ghost" data-dm="open" data-mid="${mid}">${esc((monOf(mid) || {}).name || '???')} (부분)</button>`)
@@ -444,7 +462,7 @@ window.OM_DEX_UI = (() => {
        .map(m => {
          const sc = scope(m.id, viewer);
          const full = sc === 'all';
-         return `<div class="firerow"><b>${esc(full || sc.length || m.seen ? m.name : '비공개')}</b>${full ? (PV && !d.list.includes(m.id) ? '<span class="tag on">PVP 공개</span>' : '<span class="tag on">해석 완료</span>') : sc.length ? `<span class="tag">부분 ${sc.map(p => (PARTS.find(x => x[0] === p) || [])[1]).join('·')}</span>` : ''}${d.fwSeen.includes(m.id) ? '<span class="tag" style="background:#5a2330">차단됨</span>' : ''}${(d.items || []).includes(m.id) ? '<span class="tag" title="소지품 해석함">소지품</span>' : ''}<span class="sp"></span><button class="btn xs" data-dm="open" data-mid="${m.id}">${full ? `${esc(dexNm(1))} 열기` : `${esc(dexNm(1))} · 해석`}</button></div>`;
+         return `<div class="firerow"><b>${esc(full || sc.length || m.seen ? m.name : '비공개')}</b>${full ? (PV && !d.list.includes(m.id) ? '<span class="tag on">PVP 공개</span>' : '<span class="tag on">해석 완료</span>') : sc.length ? `<span class="tag">부분 ${sc.map(p => (PARTS.find(x => x[0] === p) || [])[1]).join('·')}</span>` : ''}${d.fwSeen.includes(m.id) ? '<span class="tag" style="background:#5a2330">차단됨</span>' : ''}${(d.items || []).includes(m.id) ? '<span class="tag" title="소지품 해석함">소지품</span>' : ''}<span class="sp"></span><button class="btn xs" data-dm="open" data-mid="${m.id}">${full ? `${esc(dexNm(1, viewer))} 열기` : `${esc(dexNm(1, viewer))} · 해석`}</button></div>`;
        })
        .join('') || '<div class="small dim">배틀에 상대가 없다</div>'
    }</div>`);
@@ -456,6 +474,7 @@ window.OM_DEX_UI = (() => {
             A().closeModal();
             return open(b.dataset.mid, viewer);
           }
+          if (k === 'name') return saveName(viewer, md);
           if (k === 'minus' || k === 'plus') {
             d.used = Math.max(0, (+d.used || 0) + (k === 'minus' ? 1 : -1));
             await A().set(['dex', viewer], d);

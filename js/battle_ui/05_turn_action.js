@@ -1135,7 +1135,7 @@
       case 'intel': {
         if (!(c.gm || ownT(c, d.tid))) return;
         const md = A().openModal(
-          `<div class="mhead"><h2>해석 · 묘수</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div style="display:flex;flex-direction:column;gap:8px"><button class="btn" data-iq="dex">해석 <span class="small dim">${esc(A().dexName(1))} · 데이터 해석</span></button><button class="btn ${myosuGlow(c, d.tid) ? 'pri' : ''}" data-iq="myosu">묘수 <span class="small dim">「타임」 — 상대 지시의 꼴을 엿본다</span></button></div>`
+          `<div class="mhead"><h2>해석 · 묘수</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div style="display:flex;flex-direction:column;gap:8px"><button class="btn" data-iq="dex">해석 <span class="small dim">${esc(A().dexName(1, d.tid))} · 데이터 해석</span></button><button class="btn ${myosuGlow(c, d.tid) ? 'pri' : ''}" data-iq="myosu">묘수 <span class="small dim">「타임」 — 상대 지시의 꼴을 엿본다</span></button></div>`
         );
         md.querySelectorAll('[data-iq]').forEach(
           el =>
