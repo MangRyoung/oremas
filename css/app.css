@@ -5873,3 +5873,5 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 .exrow img{width:36px;height:36px;object-fit:cover;background:#fff;flex:none}
 .exrow input{flex:1;min-width:0}
 @media (max-width:760px){.exkinds{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* 11-30 망령 「해석 기능 이름 바꾸기」: 방에서 정한 이름이 길어도 카드 단추는 짧게 (… 로 줄임 · 전체 이름은 title) */
+.dexb{max-width:6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
