@@ -1921,7 +1921,7 @@
   function openMobMenu() {
     const items = [
       ['skillBtn', '스킬 체크'],
-      ['dexBtn', '도감'],
+      ['dexBtn', dexName(1)],
       ['ntBtn', '📓 세션 노트'],
       ['dbBtn', 'DB'],
       ['rmBtn', '레디메이드'],
@@ -1981,7 +1981,7 @@
    ${ST.role === 'gm' ? '<span class="badge gm">GM</span>' : ST.role === 'seat' ? `<span class="badge seat">${esc(ST.name)}</span>` : '<span class="badge">관전</span>'}
    <span class="tabs" id="sceneTabs"></span>
    <span class="sp"></span><span id="typingTop" class="typingtop"></span><span id="presence" class="presence" title="지금 접속 중인 사람 · 누르면 전체 목록 (내 이름 바꾸기도 여기서)"></span><span id="conn" class="small muted">○ 연결 중</span>
-   ${ST.role ? `<button class="btn sm ${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? 'pri' : ''}" id="skillBtn">스킬 체크${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? ' !' : ''}</button>${ST.role === 'seat' ? '<button class="btn sm" id="dexBtn" title="포켓몬 도감 · 해석 관리">도감</button>' : ''}` : ''}<button class="btn sm" id="ntBtn" title="세션 노트">📓 노트</button><button class="btn sm" id="dbBtn">DB</button><button class="btn sm" id="rmBtn" title="레디메이드 (자동화 효과 사전)">레디메이드</button><button class="btn sm" id="seatBtn" title="${ST.role === 'gm' ? '자리 관리 — 자리 비우기 · 옮기기 (플레이어 · GM 링크는 ⚙ 설정 → 방 설정 → 방 칸)' : ST.asPlGm ? 'PL 로 볼 자리 고르기' : '자리 고르기'}">자리</button>
+   ${ST.role ? `<button class="btn sm ${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? 'pri' : ''}" id="skillBtn">스킬 체크${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? ' !' : ''}</button>${ST.role === 'seat' ? `<button class="btn sm" id="dexBtn" title="${esc(dexName())} · 해석 관리">${esc(dexName(1))}</button>` : ''}` : ''}<button class="btn sm" id="ntBtn" title="세션 노트">📓 노트</button><button class="btn sm" id="dbBtn">DB</button><button class="btn sm" id="rmBtn" title="레디메이드 (자동화 효과 사전)">레디메이드</button><button class="btn sm" id="seatBtn" title="${ST.role === 'gm' ? '자리 관리 — 자리 비우기 · 옮기기 (플레이어 · GM 링크는 ⚙ 설정 → 방 설정 → 방 칸)' : ST.asPlGm ? 'PL 로 볼 자리 고르기' : '자리 고르기'}">자리</button>
    ${
      ST.role === 'gm'
        ? `<button class="btn sm ghost" id="asPlBtn" title="다시 들어가지 않고 권한만 PL 로 — 고른 트레이너 눈으로 본다 (GM 비밀값은 그대로). 고른 자리는 이 브라우저에 기억돼 다음에도 그 자리로 들어온다 · 「GM 으로」를 누르면 잊는다">PL 로</button>`
@@ -6705,6 +6705,7 @@
    <div class="pf-note">상반신이면 스탠딩 그림 맨 위에서 이 % 까지(허리)를 무대 높이에 맞춰 키우고, 그 아래는 무대 밑으로 잘린다. 그림마다 허리 자리가 다르면 「표정 · 스탠딩 편집」의 허리 % 칸에서 그 그림만 따로 맞춘다. 초상 그림은 그대로.</div>`
     );
   })()}
+  ${card('📟', '도감 이름', `<div class="pf-sel"><span class="pf-lb">해석 기능 이름</span><input type="text" id="dexNm" maxlength="20" placeholder="포켓몬 도감" value="${esc(rp.dexName || '')}"><button class="btn xs pri" id="dexNmSave">저장</button></div><div class="pf-note">이 방에서 『포켓몬 도감』이 보이는 이름 — 예: 데이터 애널라이저. 비우면 「포켓몬 도감」. 도감 단추 · 해석 창 · 해석 로그에 이 이름이 나온다 (포텐셜 글 · 판정은 그대로)</div>`)}
   ${card('💞', '유대 발동', `<div class="pf-sel"><span class="pf-lb">PVP 아닐 때</span><select id="bondMode"><option value="">자연스럽게 굴림 (확률대로)</option><option value="gm" ${rp.bondMode === 'gm' ? 'selected' : ''}>GM 이 정함 — 굴림 · 확정 발동 · 발동 안 함 · 행동 뒤로 미룸</option><option value="all" ${rp.bondMode === 'all' ? 'selected' : ''}>모든 빈사에 GM 에게 묻는다 — 쓰러짐 · 유대로 버팀 · 행동 뒤로 미룸</option></select></div><div class="pf-note">『사랑의 유대』 · 『영혼의 유대』처럼 「기술 대미지로 빈사가 되지 않는」 유대 포텐셜. 쓰러질 피해를 받을 때 정한다. 「모든 빈사에」는 유대가 없는 포켓몬도 기술 대미지로 쓰러질 때마다 GM 에게 묻는다. 「행동 뒤로 미룸」은 대미지를 그 포켓몬의 행동이 끝날 때(이미 행동했으면 턴 종료 시) 받는다. PVP 를 켠 배틀은 늘 확률대로 굴리고 시합 중 한 번만 버틴다.</div>`)}
   ${card(
     '🎲',
@@ -6856,6 +6857,18 @@
         sysLog(gh.checked ? '방 설정: GM 도 플레이어의 지시·상태를 건드리지 않는다' : '방 설정: 「GM 불간섭」을 껐다');
         toast(gh.checked ? 'GM 불간섭 켬' : 'GM 불간섭 끔');
       };
+    const dn = $('#dexNmSave', m);
+    if (dn)
+      dn.onclick = async () => {
+        const v = String($('#dexNm', m).value || '')
+          .replace(/[『』「」]/g, '')
+          .trim()
+          .slice(0, 20);
+        await set(['rp', 'dexName'], v || null);
+        sysLog(v ? `방 설정: 해석 기능 이름 → 『${v}』` : '방 설정: 해석 기능 이름을 「포켓몬 도감」으로 되돌렸다');
+        toast(v ? `『${v}』로 바꿨다` : '「포켓몬 도감」으로 되돌렸다');
+        renderRoom();
+      }; /* 11-30 망령 */
     const gre = $('#gmReadyEdit', m);
     if (gre)
       gre.onchange = async () => {
@@ -7061,6 +7074,11 @@
   });
 
   /* 이름으로 기본 초상 찾기: 그림이 따로 없으면 같은 이름의 로스터 트레이너 → 포켓몬 → 관계도 노드의 그림을 쓴다 */
+  /* 11-30 망령 「포켓몬 도감/데이터 애널라이저처럼 해석 기능의 이름을 바꿀 수 있게」: 방마다 rp.dexName — 단추 · 창 · 로그에 쓰는 이름만 바꾼다 (판정 · 포텐셜 글은 그대로) */
+  function dexName(short) {
+    const n = String((ST.state.rp || {}).dexName || '').trim();
+    return n || (short ? '도감' : '포켓몬 도감');
+  }
   function portraitOf(name, img) {
     if (img) return img;
     if (!name) return '';
@@ -7076,6 +7094,7 @@
     return ex ? ex.img || `img/extra/${ex.type}.webp` : '';
   }
   window.OM_APP = {
+    dexName,
     chatSty,
     logSecs,
     logHides,
