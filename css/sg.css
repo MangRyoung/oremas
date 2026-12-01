@@ -46,7 +46,7 @@
 .sgb-pick{display:flex;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--line,#333);cursor:pointer}
 /* 채팅 창이 옆에 붙으면 무대가 좁아진다 — 화면 너비가 아니라 무대 너비로 접는다 */
 @container sgb (max-width:640px){
-  .sgb-main{grid-template-columns:1fr}
+  .sgb-main{grid-template-columns:1fr;grid-template-rows:auto minmax(320px,1fr)}
   .sgb-side{flex-direction:row;overflow-x:auto;overflow-y:hidden}
   .sgb-panel{flex:none;width:210px}
   .sgb-tk{width:40px;height:40px;margin-left:-20px}
