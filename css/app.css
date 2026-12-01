@@ -3856,7 +3856,7 @@ button.tag.solo:hover{border-color:var(--yel2)}
 .bsay.right{right:6px;flex-direction:row-reverse}
 .bsay.center{left:50%;top:10px;bottom:auto;transform:translateX(-50%);max-width:min(80%,640px);animation:bsayInC .25s ease-out}
 .bsay.out{opacity:0;transition:opacity .3s}
-.bsay-st{flex:none;width:calc(clamp(130px,15vw,240px) * var(--bs,1));height:calc(clamp(190px,32vh,380px) * var(--bs,1));max-height:calc(100% - 8px);background:center bottom/contain no-repeat;filter:drop-shadow(4px 3px 0 var(--red)) drop-shadow(0 0 1px rgba(0,0,0,.7));font-style:normal}
+.bsay-st{flex:none;width:calc(clamp(130px,15vw,240px) * var(--bs,1));height:calc(clamp(190px,32vh,380px) * var(--bs,1));max-height:calc(var(--sayh,100vh) - 18px);background:center bottom/contain no-repeat;filter:drop-shadow(4px 3px 0 var(--red)) drop-shadow(0 0 1px rgba(0,0,0,.7));font-style:normal}
 .bsay.left .bsay-st{margin-right:-18px}.bsay.right .bsay-st{margin-left:-18px;transform:scaleX(-1)}
 .bsay-bub{position:relative;flex:0 1 auto;min-width:0;background:#fff;color:#000;padding:10px 16px 12px;margin-bottom:18px;transform:skew(var(--skew,-6deg));box-shadow:5px 5px 0 var(--red);min-width:140px}
 .bsay.right .bsay-bub{box-shadow:-5px 5px 0 var(--blue,#4aa3ff)}
