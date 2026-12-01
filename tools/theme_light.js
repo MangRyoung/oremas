@@ -72,7 +72,6 @@ function common(t) {
   const S = `html[data-vt="${t.key}"]`;
   const c = (name, alpha) => P(...t[name], alpha);
   const tab = `${S} #sceneTabs button[data-s],${S} .tabs button[data-tab]`;
-  const corner = t.cut ? 'clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);' : '';
   return [
     `${S}{--bg:${c('paper')};--bg2:${c('paper2')};--panel:${c('card')};--panel2:${c('card2')};--line:${c('line')};--line2:${c('line2')};--fg:${c('ink')};--fg2:${c('ink2')};--mute:${c('mute')};--red:${c('accent')};--red2:${c('accent2')};--ok:${P(145, 60, 30)};--yel:${P(35, 88, 36)};--yel2:${P(35, 80, 40)};--blue:${P(214, 70, 42)};--skew:0deg;--font:${SANS};--head:${t.head};--lab:${SANS}}`,
     `${S}[data-lt]{background:${c('paper')}}`,
@@ -80,14 +79,14 @@ function common(t) {
     `${S} h1,${S} h2,${S} h3{font-weight:700!important;letter-spacing:0!important}`,
     `${S} .top{background:linear-gradient(${c('card2')},${c('paper2')})!important;border-bottom:${t.cut ? '3px double' : '1px solid'} ${t.cut ? c('accent') : c('line')}!important;box-shadow:0 2px 8px ${c('ink', 0.12)}!important;color:${c('ink')}!important}`,
     `${S} .top .name,${S} .top h1{font-family:${t.head}!important;font-size:24px!important;color:${c('ink')}!important}`,
-    `${S} .btn{${corner}border-radius:${t.radius}px!important;background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important;${t.cut ? `border-left:3px solid ${c('accent')}!important;` : ''}box-shadow:none!important;transform:none!important;font-weight:500;letter-spacing:0!important}`,
+    `${S} .btn{clip-path:none!important;border-radius:${t.radius}px!important;background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important;${t.cut ? `border-left:3px solid ${c('accent')}!important;` : ''}box-shadow:none!important;transform:none!important;font-weight:500;letter-spacing:0!important}`,
     `${S} .btn>*,${S} .tag>*,${S} .badge>*{transform:none!important}`,
     `${S} .tag,${S} .badge{transform:none!important;border-radius:${t.radius}px}`,
     `${S} .btn:hover,${S} .btn.pri{background:${c('accent')}!important;color:${c('card')}!important;border-color:${c('accent')}!important}`,
     `${S} .btn.ghost{background:transparent!important}`,
     `${S} .btn.ghost:hover{background:${c('paper2')}!important;color:${c('ink')}!important;border-color:${c('line2')}!important}`,
     `${S} .modal,${S} .card{border-radius:${t.radius ? t.radius + 2 : 0}px!important;border:1px solid ${c('line')}!important;${t.cut ? `border-top:3px solid ${c('accent')}!important;` : ''}background:${c('card')}!important;color:${c('ink')}!important;box-shadow:0 6px 18px ${c('ink', 0.12)}!important}`,
-    `${tab}{background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line')}!important;border-bottom:3px solid ${c('line2')}!important;border-radius:${t.radius}px ${t.radius}px 0 0!important;transform:none!important;font-family:${SANS}!important;font-weight:500!important;letter-spacing:0!important;box-shadow:none!important}`,
+    `${tab}{background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line')}!important;border-bottom:3px solid ${c('line2')}!important;border-radius:${t.radius}px ${t.radius}px 0 0!important;clip-path:none!important;transform:none!important;font-family:${SANS}!important;font-weight:500!important;letter-spacing:0!important;box-shadow:none!important}`,
     `${S} #sceneTabs button[data-s].on,${S} .tabs button[data-tab].on{background:${c('accent')}!important;color:${c('card')}!important;border-color:${c('accent')}!important}`,
     `${tab}::before,${tab}::after{content:none!important}`,
     `${tab}>*{transform:none!important}`,

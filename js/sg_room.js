@@ -497,9 +497,6 @@ window.OM_SG_UI = (() => {
     const byRoll = !!meta().insight;
     const mods = modsOf(o);
     A().closeModal();
-    try {
-      window.OM_CUTIN.fire({ src: c.image, tag: `오의 · ${o.fx || ''}`, ment: `『${o.n}』`, line: o.desc || '' });
-    } catch (e) {}
     await A().sysLog(
       `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${o.desc ? '\n「' + o.desc + '」' : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 깨기${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
       'battle'
@@ -834,7 +831,17 @@ window.OM_SG_UI = (() => {
     const dy = to.y - from.y;
     return `<i class="sgb-fxline" style="left:${from.x}px;top:${from.y}px;width:${Math.hypot(dx, dy)}px;transform:rotate(${Math.atan2(dy, dx)}rad)"></i><i class="sgb-fxring" style="left:${to.x}px;top:${to.y}px"></i>`;
   }
+  /* 오의 컷인: 화면 가득 — 붉은 붓 띠 · 쓴 닌자의 얼굴 · 오의 이름 · 연출 대사. 포켓몬 쪽 컷인(OM_CUTIN.fire)은 쓰지 않는다 */
+  function ougiCut(fx) {
+    const c = charOf(fx.id) || {};
+    const cut = document.createElement('div');
+    cut.className = 'sgb-cut';
+    cut.innerHTML = `<i class="sgb-cutband"></i><div class="sgb-cutin"><span class="sgb-cutface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span><div class="sgb-cuttext"><small>${esc(c.name || '')} · 오의 · ${esc(fx.tag)}</small><b>『${esc(fx.n)}』</b>${fx.line ? `<em>${esc(fx.line)}</em>` : ''}</div></div>`;
+    document.body.appendChild(cut);
+    setTimeout(() => cut.remove(), FX_TIME.ougi[0] + 300);
+  }
   function stageFx(fx) {
+    if (fx.kind === 'ougi') ougiCut(fx);
     const area = ROOT.querySelector('.sgb-area');
     const from = tokenAt(area, fx.id);
     if (!from) return;
@@ -858,6 +865,7 @@ window.OM_SG_UI = (() => {
       area.classList.remove('flash');
       void area.offsetWidth;
       area.classList.add('flash');
+      setTimeout(() => area.classList.remove('flash'), 600);
       sound('ready');
       shuriken(area);
     }
