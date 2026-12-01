@@ -52,8 +52,8 @@ const FONT_IMPORT =
 /* 12-01 망령 「시노비 테마는 시노비 맞아? 동양풍 닌자다운 감성이 없는데」 → 「배경도 이렇게 어두운 것 보단 좀 도화지랑 묵화 느낌」 「세로쓰기 두루마리 탭 · 먹 튀김 · 수리검 다 해보자」
    시노비 테마는 화이트 테마처럼 html[data-lt](화면 밝기 뒤집기)를 같이 켠다 — 그래서 여기 색은 전부 「뒤집히기 전」 값이다.
    P(색상, 채도, 밝기, 투명도) 에는 화면에 보일(뒤집힌 뒤) 밝기를 적으면 뒤집히기 전 값으로 바꿔 준다.
-   12-01 망령 「글자가 좀 자글자글한 곳이 많네. 이상한 세로 쓰기 하지 말고」: 세로 탭 · 글자 그림자 · 종이결 줄무늬는 뺐다.
-   꾸밈: 한지 바탕 · 먹으로 번진 산 · 붉은 해 · 「忍」 인장 · 붓글씨 제목 · 먹 튀긴 판정 띠. 그림 파일 없이 CSS 로만 */
+   12-01 망령 「글자가 좀 자글자글한 곳이 많네. 이상한 세로 쓰기 하지 말고」: 세로 탭 · 글자 그림자 · 종이결 줄무늬는 뺐다. 「오른쪽 아래 닌자 문구는 칸 위치도 안 맞고 왜 있는지」: 「忍」 인장도 뺐다.
+   꾸밈: 한지 바탕 · 먹으로 번진 산 · 붉은 해 · 붓글씨 제목 · 먹 튀긴 판정 띠. 그림 파일 없이 CSS 로만 */
 /* 화면 = hue-rotate(180deg)(invert(색)) — 채도가 높은 색은 밝기가 그대로 뒤집히지 않는다(주홍이 분홍이 됐다).
    그래서 보일 색에서 거꾸로 셈한다: 뒤집히기 전 = 1 − M·보일 색 (M = hue-rotate 180° 행렬, 두 번 하면 제자리) */
 const HUE180 = [
@@ -83,7 +83,7 @@ const BRUSH = "'Nanum Brush Script','Song Myung',serif";
 const EXTRA = [
   `${SG}[data-lt]{background:${P(42, 48, 90)}}`,
   `${SG} body{background:radial-gradient(circle at 84% 130px,${SEAL} 0 66px,transparent 67px),radial-gradient(circle at 84% 130px,${P(355, 70, 50, 0.16)} 0 150px,transparent 151px),${MOUNTAIN(46, 34, 16, 22, 0.42)},${MOUNTAIN(36, 48, 40, 26, 0.28)},${MOUNTAIN(52, 30, 76, 20, 0.36)},${MOUNTAIN(28, 22, 97, 18, 0.4)},linear-gradient(${PAPER},${P(38, 42, 84)})!important;background-attachment:fixed!important;color:${INK}!important}`,
-  `${SG} body::before{content:'忍';position:fixed;right:26px;bottom:22px;z-index:0;width:84px;height:84px;display:grid;place-items:center;background:${SEAL};color:${P(42, 48, 93)};font:400 66px/1 ${BRUSH};border-radius:7px;box-shadow:inset 0 0 0 3px ${P(42, 48, 93, 0.45)};opacity:.82;pointer-events:none}`,
+  `${SG} body::before{content:none!important}`,
   `${SG} .top{background:linear-gradient(${P(40, 42, 87)},${P(38, 40, 80)})!important;border-bottom:3px double ${SEAL}!important;box-shadow:0 4px 12px ${P(25, 20, 12, 0.22)}!important}`,
   `${SG} .top .name,${SG} .top h1,${SG} h2{font-family:${BRUSH}!important;font-weight:400!important;letter-spacing:.04em!important;color:${INK}!important;text-shadow:2px 2px 0 ${P(355, 70, 45, 0.3)}}`,
   `${SG} .top .name,${SG} .top h1{font-size:30px!important}`,
