@@ -62,14 +62,23 @@
   /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」 → 「응 시노비 전용 모양 가자」: 판정 결과는 포켓몬 쪽 페이즈 띠가 아니라
      시노비 전용 띠(10_fx.js judgeBand — 먹 붓 자국 · 주사위 눈 · 달성치/목표)로 방의 모두에게 띄운다 (battle.sg.fx kind 'judge'). */
   /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
+  /* 시트의 특기를 못 읽을 때 목표값을 묻는다 — 묻는 창이 막힌 브라우저에서는 판정을 그만둔다(멈추지 않게) */
+  function askGoal(skill) {
+    try {
+      const typed = prompt(`《${skill}》 판정 목표값 (시트의 특기를 읽을 수 없어 직접 적어요)`, '7');
+      return typed != null && +typed > 0 ? +typed : null;
+    } catch (e) {
+      A().toast(`《${skill}》 목표값을 물을 수 없어 판정을 건너뛰어요`);
+      return null;
+    }
+  }
   async function judge(id, skill, opt) {
     const c = charOf(id);
     const auto = targetOf(id, skill);
     let goal = opt.goal != null ? opt.goal : auto ? auto.value : null;
     if (goal == null) {
-      const typed = prompt(`《${skill}》 판정 목표값 (시트의 특기를 읽을 수 없어 직접 적어요)`, '7');
-      if (typed == null || !(+typed > 0)) return null;
-      goal = +typed;
+      goal = askGoal(skill);
+      if (goal == null) return null;
     }
     const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
     const emoMod = +c.emoMod || 0;
