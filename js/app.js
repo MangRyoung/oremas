@@ -158,7 +158,8 @@
     phone: 'OM_PHONE_UI',
     bbs: 'OM_BBS_UI',
     tour: 'OM_TOUR',
-    slim: 'OM_SLIM'
+    slim: 'OM_SLIM',
+    sg: 'OM_SG_UI'
   };
   const LAZYP = {};
   function loadScript(src) {
@@ -3563,6 +3564,9 @@
   }
 
   /* ---------- 씬 ---------- */
+  /* 12-01 망령 「웹툴 방을 시노비가미로도」: 방 설정 「시노비가미 방」(rp.sys = 'sg')이면 배틀 탭 자리에 플롯 배틀(js/sg_room.js)이 뜬다 */
+  const sgRoom = () => ((ST.state || {}).rp || {}).sys === 'sg';
+  const viewName = (k, n) => (k === 'battle' && sgRoom() ? '플롯' : n);
   function scene() {
     return ST.state.scene || 'rp';
   }
@@ -3839,7 +3843,7 @@
         VIEWS.filter(([k]) => k !== 'dungeon' || (DGU && ST.role === 'gm'))
           .map(
             ([k, n]) =>
-              `<button data-s="${k}" class="${VIEW === k ? 'on' : ''} ${scene() === k || (k === 'dungeon' && dgOn) ? 'stage' : ''} ${k === 'dungeon' && dgOn && VIEW !== 'dungeon' ? 'dgnew' : ''}" title="${scene() === k ? '지금 무대' : k === 'dungeon' && dgOn ? '던전 탐색 중' : ''}">${n}</button>`
+              `<button data-s="${k}" class="${VIEW === k ? 'on' : ''} ${scene() === k || (k === 'dungeon' && dgOn) ? 'stage' : ''} ${k === 'dungeon' && dgOn && VIEW !== 'dungeon' ? 'dgnew' : ''}" title="${scene() === k ? '지금 무대' : k === 'dungeon' && dgOn ? '던전 탐색 중' : ''}">${viewName(k, n)}</button>`
           )
           .join('') + (ST.role === 'gm' ? `<button class="btn xs ghost" id="stageBtn" title="모두를 이 탭으로 부른다">무대로</button>` : '');
       tabs.querySelectorAll('button[data-s]').forEach(
@@ -3882,8 +3886,10 @@
       return true;
     };
     try {
-      if (VIEW === 'battle') renderBattle(el);
-      else if (VIEW === 'sheet') window.OM_SHEET_UI.render(el);
+      if (VIEW === 'battle') {
+        if (!sgRoom()) renderBattle(el);
+        else if (!lazyView('sg')) window.OM_SG_UI.render(el);
+      } else if (VIEW === 'sheet') window.OM_SHEET_UI.render(el);
       else if (VIEW === 'graph') {
         if (!lazyView('graph')) window.OM_GRAPH_UI.render(el);
       } else if (VIEW === 'calendar') window.OM_CAL_UI.render(el);
@@ -6691,6 +6697,7 @@
    ${sw('gmHands', rp.gmHands === false, 'GM 불간섭 (GM 도 플레이어처럼)', '플레이어가 배틀에 올린 트레이너의 지시 · 준비 · HP · 랭크 · 상태는 그 플레이어만. GM 이 직접 불러온 파티와 NPC 는 GM 이 그대로 지시하고 턴도 진행한다 (자동 처리는 그대로)')}
    ${sw('gmReadyEdit', rp.gmReadyEdit === true, 'GM 은 준비 완료 뒤에도 지시 보충', '지시 준비 단계에서 GM 권한이면 준비 완료한 트레이너의 지시도 고쳐 「저장」할 수 있다 — 지시형 묘사 등 플레이어가 적은 지시를 GM 이 읽기 모자란 데를 채울 때. 배틀 탭 「PL 권한」 중에는 안 된다')}
    ${sw('slotRule', rp.slotFree !== true, '트레이너마다 필드 1칸 (태그 · 3+3)', '한 진영의 트레이너 수와 에리어 수가 같을 때(2명 더블 · 3명 트리플) 트레이너마다 자기 칸 하나만 쓴다 — 남의 칸에는 못 내고, 같은 편이 전멸해야 빈 칸에 낼 수 있다. 끄면 누구든 빈 칸에 낼 수 있다 (NPC 가 3+3 으로 나올 때 등)')}
+   ${sw('sgRoom', rp.sys === 'sg', '시노비가미 방 (플롯 배틀)', '배틀 탭이 시노비가미 플롯 화면으로 바뀐다 — 왼쪽 생명력 패널 · 속도 칸 0~7 · 플롯을 몰래 내고 한꺼번에 공개. 닌자는 이어 둔 세션 노트의 닌자 시트에서 불러온다')}
    ${sw('noLead', rp.noLead === true, '통솔점 · 기술 소켓 없는 방', '이 방의 캠페인은 통솔점 · 기술 소켓 개념을 쓰지 않는다(몽환 세계 등) — 시트 탭의 통솔점 · 할인점 칸을 감추고, 이 방에서는 통솔점 · 기술점을 따지지 않는다')}`
     );
   })()}
@@ -6850,6 +6857,13 @@
         );
         toast(sr.checked ? '필드 1칸 규칙 켬' : '필드 1칸 규칙 끔');
       }; /* 11-24 망령 */
+    const sgSw = $('#sgRoom', m);
+    if (sgSw)
+      sgSw.onchange = async () => {
+        await set(['rp', 'sys'], sgSw.checked ? 'sg' : null);
+        sysLog(sgSw.checked ? '방 설정: 시노비가미 방 — 배틀 탭이 플롯 화면으로 바뀐다' : '방 설정: 시노비가미 방을 껐다');
+        toast(sgSw.checked ? '시노비가미 방 켬' : '시노비가미 방 끔');
+      }; /* 12-01 망령 */
     const gh = $('#gmHands', m);
     if (gh)
       gh.onchange = async () => {

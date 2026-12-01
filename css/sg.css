@@ -1,0 +1,53 @@
+/* 12-01 시노비가미 플롯 배틀 (js/sg_room.js) — 왼쪽 생명력 패널 · 넓은 속도 에리어 · 플롯 줄 */
+.sgb{display:flex;flex-direction:column;gap:8px;height:100%;min-height:0;padding:8px}
+.sgb-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sgb-round{font-family:var(--head,inherit);font-size:18px}
+.sgb-sp{flex:1}
+.sgb-tag{font-size:12px;padding:1px 8px;border:1px solid var(--line2,#555);color:var(--fg2,#ccc);white-space:nowrap}
+.sgb-tag.ok{border-color:var(--ok,#3ddc84);color:var(--ok,#3ddc84)}
+.sgb-tag.out{border-color:var(--red,#e4002b);color:var(--red2,#ff2d55)}
+.sgb-main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:8px;flex:1;min-height:320px}
+.sgb-side{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0}
+.sgb-panel{border:1px solid var(--line,#333);background:var(--panel,#1a1a1a);padding:6px 8px}
+.sgb-panel.mine{border-color:var(--yel,#ffd12e)}
+.sgb-panel.npc{border-left:3px solid var(--red,#e4002b)}
+.sgb-panel.out{opacity:.5}
+.sgb-ph{display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap}
+.sgb-face{width:28px;height:28px;border-radius:50%;flex:none;background:#000 center/cover no-repeat;border:1px solid var(--line2,#555)}
+.sgb-spd{font-family:var(--mono,monospace);font-size:12px;color:var(--yel,#ffd12e)}
+.sgb-lifes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.sgb-life{padding:3px 0;font-size:12px;background:#06250f;border:1px solid var(--ok,#3ddc84);color:var(--ok,#3ddc84);cursor:pointer}
+.sgb-life.ex{background:#101826;border-color:var(--blue,#4aa3ff);color:var(--blue,#4aa3ff)}
+.sgb-life.off{background:#2a060b;border-color:var(--red,#e4002b);color:var(--red2,#ff2d55);text-decoration:line-through}
+.sgb-life:disabled{cursor:default}
+.sgb-hens{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:5px}
+.sgb-hens select{font-size:12px;padding:1px 4px}
+.sgb-hen{display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:0 6px;background:#2a1d00;border:1px solid var(--yel,#ffd12e);color:var(--yel,#ffd12e)}
+.sgb-hen button{background:none;border:0;color:inherit;cursor:pointer;padding:0 2px}
+.sgb-area{position:relative;border:1px solid var(--line2,#555);background:var(--bg2,#141414);overflow:hidden;min-height:320px}
+.sgb-cols{position:absolute;inset:0 0 70px 0;display:flex}
+.sgb-col{flex:1;border-right:1px dashed var(--line,#333);text-align:center;padding-top:6px;color:var(--mute,#8a8a8a)}
+.sgb-col b{font-size:20px}
+.sgb-col.c7{border-right:0}
+.sgb-col.c0{background:rgba(228,0,43,.12)}
+.sgb-col.c7{background:rgba(74,163,255,.12)}
+.sgb-wait{position:absolute;left:0;right:0;bottom:0;height:70px;border-top:1px solid var(--line2,#555);background:var(--panel,#1a1a1a);font-size:11px;color:var(--mute,#8a8a8a);padding:3px 8px}
+.sgb-tk{position:absolute;width:50px;height:50px;margin-left:-25px;border-radius:50%;border:2px solid #fff;background:#333 center/cover no-repeat;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;transition:left .8s ease,top .8s ease;z-index:2}
+.sgb-tk.npc{border-color:var(--red,#e4002b)}
+.sgb-tk.mine{border-color:var(--yel,#ffd12e)}
+.sgb-tk.out{opacity:.35;filter:grayscale(1)}
+.sgb-plots{display:flex;flex-direction:column;gap:6px}
+.sgb-plot{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sgb-pb{width:40px;height:40px;font-size:17px;background:#000;border:1px solid var(--line2,#555);color:var(--fg,#f4f4f4);cursor:pointer}
+.sgb-pb.sel{background:var(--yel,#ffd12e);color:#000;border-color:var(--yel,#ffd12e);font-weight:700}
+.sgb-pb:disabled{opacity:.5;cursor:default}
+.sgb-note{font-size:12px;color:var(--mute,#8a8a8a);padding:4px 2px}
+.sgb-load{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto}
+.sgb-pick{display:flex;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--line,#333);cursor:pointer}
+@media (max-width:760px){
+  .sgb-main{grid-template-columns:1fr}
+  .sgb-side{flex-direction:row;overflow-x:auto;overflow-y:hidden}
+  .sgb-panel{flex:none;width:210px}
+  .sgb-tk{width:40px;height:40px;margin-left:-20px}
+}
+@media (prefers-reduced-motion:reduce){.sgb-tk{transition:none}}
