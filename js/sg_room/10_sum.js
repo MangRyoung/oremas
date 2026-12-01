@@ -1,6 +1,6 @@
   /* ── 조각 10_sum.js — 참전 줄 · 한 장 요약 ── */
   /* 12-01 15:16 망령 「참전 인원의 상태를 플롯 아래쪽에 가로 1렬로 … UI도 좀 더 꾸며」 → 15:30 「요약은 아래쪽 카드가 아니라 왼쪽 자기 정보를 보는 용도 · 아래는 끝까지 공간을 쓰게 해서 정보를 더」:
-     참전 줄 = 닌자마다 패(얼굴 · 이름 · 속도 · 생명력 여섯 칸 · 변조 이름 · 맺은 감정). 화면 너비를 다 쓴다. 내가 다루는 닌자의 패를 누르면 왼쪽 칸에 뜬다(남의 패는 눌러도 아무 일 없음).
+     참전 줄 = 닌자마다 패(얼굴 · 이름 · 속도 · 생명력 여섯 칸 · 변조 이름 · 맺은 감정). 화면 너비를 다 쓴다. 내가 다루는 닌자의 패를 누르면 왼쪽 칸에 뜨고, 이미 떠 있는 패를 또 누르면 한 장 요약(15:55 망령 「본인 캐릭터는 클릭하면 한장 요약」) — 남의 패는 눌러도 아무 일 없음.
      그 닌자가 지금 눌러야 할 것(회피 · 사격전 분야 · 간파)이 있으면 패에 붉은 점. 한 장 요약은 왼쪽 칸의 「📜 한 장 요약」 — 내가 다루는 닌자만 */
   function miniHtml(c, nowId) {
     const able = canEdit(c.id);
@@ -15,7 +15,7 @@
     const urgent = able && panelHtml(c).includes('sgb-evade') ? '<i class="sgb-dot" title="눌러야 할 것이 있어요"></i>' : '';
     const head = `${faceHtml(c)}<span class="sgb-mininame"><b>${esc(c.name)}</b><small>${state}</small></span>${urgent}`;
     const main = able
-      ? `<button type="button" class="sgb-minimain" data-dock="${esc(c.id)}" title="왼쪽 칸에 띄워요">${head}</button>`
+      ? `<button type="button" class="sgb-minimain" ${c.id === nowId ? `data-sum="${esc(c.id)}" title="한 장 요약"` : `data-dock="${esc(c.id)}" title="왼쪽 칸에 띄워요"`}>${head}</button>`
       : `<div class="sgb-minimain">${head}</div>`;
     return `<div class="sgb-mini ${c.id === nowId ? 'on' : ''} ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}">${main}${pipsHtml(c)}<div class="sgb-minilines">${hens}${feels}</div></div>`;
   }

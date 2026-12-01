@@ -300,7 +300,7 @@
       .join('');
     const portrait = `<button type="button" class="sgb-portrait" data-sum="${esc(c.id)}" title="한 장 요약" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(c.name.slice(0, 1))}</button>`;
     const buttons = `<button type="button" class="btn xs pri" data-judgeopen="${esc(c.id)}" title="판정 · 명중 · 감정 맺기 · 거처 얻기 · 비밀 얻기">🎲 판정</button><button type="button" class="btn xs" data-act="${esc(c.id)}|ninpo" title="인법 · 오의 · 정보 넘기기">인법</button>`;
-    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}">${portrait}<div class="sgb-rpbody"><div class="sgb-ninhead"><b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span>${buttons}</div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div></div>`;
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}">${portrait}<div class="sgb-rpbody"><div class="sgb-ninhead"><button type="button" class="sgb-namebtn" data-sum="${esc(c.id)}" title="한 장 요약">${esc(c.name)}</button>${hens}<span class="sgb-sp"></span>${buttons}</div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div></div>`;
   }
   function drawRpBar() {
     watchFx();
