@@ -3,11 +3,11 @@
    방 설정 「시노비가미 방」(rp.sys = 'sg')이면 배틀 탭 자리에 이 화면이 뜬다 (늦게 부르는 모듈 OM_LAZY.sg).
    12-01 망령 「체력 칸은 왼쪽에 세로로 · 에리어 칸은 넓직하게 · 플롯 배치하면 토큰이 거기로 이동 · 평소엔 1~6 만, 0 과 7 은 인법 · 오의 · GM 조작으로만」.
    담는 곳 (SQL 을 안 바꾸고 좌석 권한 규칙에 맞춘 자리):
-     battle.sg                {round, phase:'plot'|'open', field, hen:[변조 표]}   — GM 이 쓴다
+     battle.sg                {round, phase:'plot'|'open', field, hen:[상태이상 표]}   — GM 이 쓴다
      battle.trainers.<id>.sg  {kind, life:{분야:false=잃음}, ex, exLost, hencho:[], pos:0~7|null, out}  — 닌자 한 명. 그 자리 PL 도 쓴다
      ready.<id>               = 플롯을 낸 라운드 (모두에게 보이는 「냈음」 표시)
      비밀(om_secret)          PL = kind 'cmd' · id = 자리 {sg:{r, plot}} / GM = kind 'sgplot' · id 'gm' {r, plots:{id:n}} — 공개 전에는 본인과 GM 만 읽는다
-   닌자는 이어 둔 세션 노트 캠페인의 닌자 시트(pc.sg · sgnp · GM 이면 sgn)에서 불러온다. 변조 표는 제작기 문서 표의 sgdb/hencho_* . */
+   닌자는 이어 둔 세션 노트 캠페인의 닌자 시트(pc.sg · sgnp · GM 이면 sgn)에서 불러온다. 상태이상 표는 제작기 문서 표의 sgdb/hencho_* . */
 'use strict';
 window.OM_SG_UI = (() => {
   const A = () => window.OM_APP;

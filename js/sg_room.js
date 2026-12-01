@@ -4,11 +4,11 @@
    방 설정 「시노비가미 방」(rp.sys = 'sg')이면 배틀 탭 자리에 이 화면이 뜬다 (늦게 부르는 모듈 OM_LAZY.sg).
    12-01 망령 「체력 칸은 왼쪽에 세로로 · 에리어 칸은 넓직하게 · 플롯 배치하면 토큰이 거기로 이동 · 평소엔 1~6 만, 0 과 7 은 인법 · 오의 · GM 조작으로만」.
    담는 곳 (SQL 을 안 바꾸고 좌석 권한 규칙에 맞춘 자리):
-     battle.sg                {round, phase:'plot'|'open', field, hen:[변조 표]}   — GM 이 쓴다
+     battle.sg                {round, phase:'plot'|'open', field, hen:[상태이상 표]}   — GM 이 쓴다
      battle.trainers.<id>.sg  {kind, life:{분야:false=잃음}, ex, exLost, hencho:[], pos:0~7|null, out}  — 닌자 한 명. 그 자리 PL 도 쓴다
      ready.<id>               = 플롯을 낸 라운드 (모두에게 보이는 「냈음」 표시)
      비밀(om_secret)          PL = kind 'cmd' · id = 자리 {sg:{r, plot}} / GM = kind 'sgplot' · id 'gm' {r, plots:{id:n}} — 공개 전에는 본인과 GM 만 읽는다
-   닌자는 이어 둔 세션 노트 캠페인의 닌자 시트(pc.sg · sgnp · GM 이면 sgn)에서 불러온다. 변조 표는 제작기 문서 표의 sgdb/hencho_* . */
+   닌자는 이어 둔 세션 노트 캠페인의 닌자 시트(pc.sg · sgnp · GM 이면 sgn)에서 불러온다. 상태이상 표는 제작기 문서 표의 sgdb/hencho_* . */
 'use strict';
 window.OM_SG_UI = (() => {
   const A = () => window.OM_APP;
@@ -145,7 +145,7 @@ window.OM_SG_UI = (() => {
     if (!list.length) return A().toast('세션 노트에 닌자 시트가 없어요');
     const have = new Set(chars().map(c => c.id));
     const m = A().openModal(
-      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 변조를 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 변조가 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${have.has(x.id) ? ' · 이미 있음' : ''}</small></label>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
+      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 상태이상을 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 상태이상이 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${have.has(x.id) ? ' · 이미 있음' : ''}</small></label>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
     );
     m.querySelector('[data-x]').onclick = () => A().closeModal();
     m.querySelector('#sgbLoadGo').onclick = async () => {
@@ -165,11 +165,10 @@ window.OM_SG_UI = (() => {
           })
         ]);
       }
-      if (!(meta().hen || []).length) {
-        try {
-          ops.push([['battle', 'sg', 'hen'], await henchoTable()]);
-        } catch (e) {}
-      }
+      /* 12-01 20:51 용어를 새 번역으로 바꾸며: 방에 남은 옛 표(표 이름 「변조표」)가 굴림과 안 맞게 되므로, 불러올 때마다 DB 의 상태이상 표를 다시 받는다 */
+      try {
+        ops.push([['battle', 'sg', 'hen'], await henchoTable()]);
+      } catch (e) {}
       ops.push([['battle', 'sg', 'used'], null]);
       if (!meta().round) ops.push([['battle', 'sg', 'round'], 1], [['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'field'], '평지']);
       await A().setMany(ops);
@@ -263,7 +262,7 @@ window.OM_SG_UI = (() => {
   }
 
   /* ── 조각 04_judge.js — 시트 읽기 · 목표값 · 2D6 판정 · 효과음 ── */
-  /* ----- 판정 · 인법 · 오의 · 변조 자동화 (12-01 망령 「다음 작업 계속」) -----
+  /* ----- 판정 · 인법 · 오의 · 상태이상 자동화 (12-01 망령 「다음 작업 계속」) -----
      목표값 계산은 세션 노트의 js/sg_db.js(NT_SG_DB)를 그대로 불러 쓴다 (OM_LAZY.sgdb — 특기표 · 거리 계산을 두 벌 두지 않는다).
      시트(특기 · 인법 · 오의)는 방 상태에 넣지 않고 이어 둔 노트에서 읽어 이 브라우저에만 둔다: GM 은 온 시트, PL 은 공개 쪽 + 자기 것 */
   const X = () => window.NT_SG_DB;
@@ -379,14 +378,14 @@ window.OM_SG_UI = (() => {
   const rerollLabel = (base, why, dice) => [base, `${dice ? '주사위 바꿈' : '다시 굴림'}(${why})`].filter(Boolean).join(' · ');
   /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). 다시 굴릴 수 있는 판정(asking 이고 실패)은 결과로 생기는 줄(대미지)을 카드에 안 적고 roll.open 으로 알린다 */
   /* 12-01 19:34 망령 「얘넨 자동화 되지 않나?」: 판정 때 접근전 1(중상류 dmg_on_judge — 명중 · 정보 · 감정 판정) · 펌블 때 접근전 1(불덩어리류 fumble_up)도
-     전장 펌블 대미지와 함께 실제로 건다(roll.wound · roll.fire — 걸린 변조 수만큼, judge 가 meleeDamage 로) */
+     전장 펌블 대미지와 함께 실제로 건다(roll.wound · roll.fire — 걸린 상태이상 수만큼, judge 가 meleeDamage 로) */
   function judgeOutcome(ctx, roll) {
     const c = ctx.c;
     const lines = [];
     if (roll.wound) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 ${roll.wound}`);
     if (roll.fire) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 ${roll.fire}`);
     if (roll.fallDmg) lines.push(`전장 ${meta().field} — 펌블: ${c.name} 접근전 대미지 ${roll.fallDmg}`);
-    if (roll.special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
+    if (roll.special) lines.push('스페셜 — 생명력 1점 또는 상태이상 하나 회복');
     return lines;
   }
   async function rollJudge(ctx, label, asking, dice) {
@@ -588,7 +587,7 @@ window.OM_SG_UI = (() => {
     }
     card.innerHTML = rerollCardHtml(ask);
   }
-  /* 12-01 18:28 망령 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 판정을 굴리기 직전의 모습(REDO_KEYS · REDO_ROOM — 생명력 · 변조 · 걸린 대미지 · 회피 대기 · 정보 · 감정 …)을
+  /* 12-01 18:28 망령 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 판정을 굴리기 직전의 모습(REDO_KEYS · REDO_ROOM — 생명력 · 상태이상 · 걸린 대미지 · 회피 대기 · 정보 · 감정 …)을
      굴린 쪽 화면이 기억해 두고(REDO), 방에는 「가장 최근 판정」만 적는다(battle.sg.lastJudge {t, id, tag, round}). 신통환 · 둔갑부를 누르면 그 모습으로 되돌린 뒤 판정과 뒤따르는 처리를 다시 한다.
      누른 쪽과 굴린 쪽 화면이 다르면 방에 청을 적고(battle.sg.redo) 굴린 쪽 화면이 받아 처리한다 — REDO_ANSWER 안에 답이 없으면 못 되돌렸다고 알린다.
      소지품(쓴 닌구가 돌아오면 안 된다) · 행동 끝 표시 · 자리(플롯)는 되돌리지 않는다. 채팅에 적힌 줄은 남고 「↩ 되돌림」 줄이 붙는다 */
@@ -780,8 +779,8 @@ window.OM_SG_UI = (() => {
     return used;
   }
   /* 12-01 망령 「개선할건 개선 하도록」: 인법 효과 글에서 대미지를 읽어 회피 실패 때 생명력 칸까지 처리한다.
-     무엇을 읽을지는 세션 노트 sg_db.js 의 ninpoAuto(자동화 구문 · 없으면 효과 글)가 정한다 — 대미지 · 변조 · 회피/명중 보정.
-     접근전 = 1D6 으로 분야(이미 잃은 분야면 남은 것 중 무작위 · 없으면 추가 생명력), 집단전 = 변조표 굴림, 사격전 = 공격한 쪽이 고른다(shotDamage) */
+     무엇을 읽을지는 세션 노트 sg_db.js 의 ninpoAuto(자동화 구문 · 없으면 효과 글)가 정한다 — 대미지 · 상태이상 · 회피/명중 보정.
+     접근전 = 1D6 으로 분야(이미 잃은 분야면 남은 것 중 무작위 · 없으면 추가 생명력), 집단전 = 상태이상 표 굴림, 사격전 = 공격한 쪽이 고른다(shotDamage) */
   async function rollHencho(id, table) {
     const roll = d6();
     const h = (meta().hen || []).find(x => x.table === table && +x.no === roll);
@@ -909,7 +908,7 @@ window.OM_SG_UI = (() => {
   }
   /* 12-01 17:06 망령 「같은 플롯일 땐 공격 처리가 즉시 적용되는게 아니라 플롯에서 다 행동 끝나면 동시 적용 처리 되는 룰도」:
      때린 닌자와 같은 속도 칸에 다른 닌자가 있으면(동시 행동) 대미지를 바로 넣지 않고 방에 모아 둔다(battle.sg.held) —
-     GM 이 위 띠의 「동시 행동 끝」을 누르면(또는 다음 라운드로 넘어갈 때) 한꺼번에 들어간다. 집단전 대미지(변조표 굴림)도 같이 미뤄진다. 오의에 딸린 변조 · 인법의 다른 효과는 미루지 않는다 */
+     GM 이 위 띠의 「동시 행동 끝」을 누르면(또는 다음 라운드로 넘어갈 때) 한꺼번에 들어간다. 집단전 대미지(상태이상 표 굴림)도 같이 미뤄진다. 오의에 딸린 상태이상 · 인법의 다른 효과는 미루지 않는다 */
   /* 12-01 18:11 망령 「개선할거 다 시작」(514 개선점 5): 닌자마다 이번 라운드 「행동 끝」(sg.acted) — 공격 인법 · 오의를 쓰면 저절로 켜지고 내 칸 머리의 단추로도 켜고 끈다.
      같은 속도의 닌자가 모두 행동을 끝내면 모아 둔 대미지가 저절로 들어가고, 그 뒤에 생기는 대미지(늦은 회피 실패)는 바로 든다 */
   const speedGroup = pos => chars().filter(t => !t.out && t.pos === pos);
@@ -943,7 +942,7 @@ window.OM_SG_UI = (() => {
   async function dealDamage(id, list, byId) {
     for (const d of list || []) {
       if (d.kind === '접근전') await meleeDamage(id, d.n);
-      else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) await rollHencho(id, '변조표');
+      else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) await rollHencho(id, '상태이상 표');
       else await shotDamage(id, d.n, byId);
     }
   }
@@ -965,22 +964,22 @@ window.OM_SG_UI = (() => {
     for (const name of c.pend.hencho || []) if (henOf(name).n) addHencho(c.id, name);
   }
   /* ── 조각 06_ougi.js — 오의: 깨기 · 간파 · 개조 · 효과 ── */
-  /* 오의 깨기: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
+  /* 오의 파훼: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
   async function breakOugi(id) {
     const now = meta().ougiNow;
     await judge(id, now.skill, {
       kind: 'etc',
       mod: now.breakMod,
-      label: `오의 깨기 (${now.from} 『${now.n}』)`,
+      label: `오의 파훼 (${now.from} 『${now.n}』)`,
       then: r => r.ok && brokeOugi(id, now)
     });
   }
   async function brokeOugi(id, now) {
-    A().sysLog(`【오의 깨기】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
+    A().sysLog(`【오의 파훼】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
     await A().set(['battle', 'sg', 'ougiNow'], null);
   }
   /* 12-01 망령 「오의에 간파 판정 필요한 케이스도 있으니 체크 나름으론 본다고 바로 습득할 순 없게」
-     오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 깨기 단추는 아는 닌자에게만 뜬다.
+     오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 파훼 단추는 아는 닌자에게만 뜬다.
      12-01 15:15 망령 「공용 설정으로 할게 아니라, 오의마다 간파 판정을 요구하게 하는 것을 개별로 설정」: 시트의 오의 줄에 「간파 판정이 필요해요」(insight)를 켠 오의만 —
      보는 것만으로는 못 얻고, 쓰인 오의(battle.sg.peek)에 간파 판정(지정특기)을 성공해야 얻는다. 방 전체 스위치(battle.sg.insight)는 없앴다 */
   const knows = (key, id) => !!((meta().know || {})[key] || {})[id];
@@ -996,8 +995,8 @@ window.OM_SG_UI = (() => {
     if (r.ok) A().sysLog(`${charOf(id).name} — 『${peek.n}』의 오의 정보를 얻었어요`, 'battle');
   }
   /* 12-01 망령 「오의 숫자는 맞긴 한데. 우리 개조룰 있잖아. 개조 적용도 되게 해줘 자동화면 더 좋지」
-     오의 효과 기본값(OUGI_FX)에 시트의 강점 · 약점(개조)을 얹는다. 자동으로 처리하는 개조는 MOD_AUTO 표에 —
-       breakMod 오의 깨기 보정 · add 대미지 더하기 · less 대미지 줄이기 · hencho 무작위 변조 · maxUse 쓸 수 있는 횟수 · lifeMax 남은 생명력이 이 이하일 때만
+     오의 효과 기본값(OUGI_FX)에 시트의 강점 · 결점(개조)을 얹는다. 자동으로 처리하는 개조는 MOD_AUTO 표에 —
+       breakMod 오의 파훼 보정 · add 대미지 더하기 · less 대미지 줄이기 · hencho 무작위 상태이상 · maxUse 쓸 수 있는 횟수 · lifeMax 남은 생명력이 이 이하일 때만
        only 이 분류만 대상 · range 사거리(속도 차) 더하기/빼기 · maxTargets 고를 수 있는 상대 수 · healFrom 불사신 회복을 「이 값 − 쓴 횟수」로 · healLess 회복 줄이기 · guard 절대방어 경감 더하기/빼기 · payLife 쓴 횟수만큼 생명력 소비
      표에 없는 개조는 DB 의 효과 글을 채팅에 그대로 띄워 사람이 처리한다 */
   const OUGI_FX = {
@@ -1103,7 +1102,7 @@ window.OM_SG_UI = (() => {
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
   }
   async function ougiHit(now, target) {
-    /* 18:11 (514 개선점 5): 오의에 딸린 변조(변조표 굴림 = 집단전 1점과 같은 처리)도 대미지와 함께 넘겨 동시 행동이면 같이 미뤄지게 */
+    /* 18:11 (514 개선점 5): 오의에 딸린 상태이상(상태이상 표 굴림 = 집단전 1점과 같은 처리)도 대미지와 함께 넘겨 동시 행동이면 같이 미뤄지게 */
     const list = (now.dmg || []).concat(now.hencho ? [{ kind: '집단전', n: 1 }] : []);
     if (!list.length) return;
     await A().sysLog(`『${now.n}』 → ${charOf(target).name}`, 'battle');
@@ -1126,7 +1125,7 @@ window.OM_SG_UI = (() => {
     const mods = modsOf(o);
     A().closeModal();
     await A().sysLog(
-      `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${o.desc ? '\n「' + o.desc + '」' : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 깨기${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
+      `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${o.desc ? '\n「' + o.desc + '」' : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 파훼${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
       'battle'
     );
     await A().setMany([
@@ -1147,7 +1146,7 @@ window.OM_SG_UI = (() => {
      본인 것(own:)은 GM 화면에만 뜬다 — 정보 판정에 성공한 사람에게 내용을 전해 주는 용도. 값은 「종류:나머지」, 처리는 GIVE 표 */
   const givers = (id, to) => (to ? [to] : chars().map(t => t.id)).filter(t => t !== id && t !== 'gm');
   const ougiText = art =>
-    `오의 『${art.n}』 — ${art.fx || ''} · 지정특기 《${art.skill || ''}》${art.str ? ' · 강점 ' + art.str : ''}${art.weak ? ' · 약점 ' + art.weak : ''}${art.desc ? '\n' + art.desc : ''}`;
+    `오의 『${art.n}』 — ${art.fx || ''} · 지정특기 《${art.skill || ''}》${art.str ? ' · 강점 ' + art.str : ''}${art.weak ? ' · 결점 ' + art.weak : ''}${art.desc ? '\n' + art.desc : ''}`;
   async function tellInfo(c, to, label, text) {
     const body = text || '(내용은 GM 이 전해 주세요)';
     if (!to) return A().sysLog(`【정보 공개】 ${c.name} — ${label}\n${body}`, 'battle');
@@ -1658,8 +1657,8 @@ window.OM_SG_UI = (() => {
     ]);
     A().sysLog(`【${tag || '유언'}】 ${c.name} → ${to.name}: 「${itemName}」 ${moved}개를 넘겼어요`, 'battle');
   }
-  /* ── 조각 08_hencho.js — 변조 걸기 · 풀기 · 라운드/사이클 끝 ── */
-  /* 변조를 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 변조는 막을 것을 뽑아 locks 에 적는다 */
+  /* ── 조각 08_hencho.js — 상태이상 걸기 · 풀기 · 라운드/사이클 끝 ── */
+  /* 상태이상을 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 상태이상은 막을 것을 뽑아 locks 에 적는다 */
   const LOCK_POOL = {
     skill_lock: sheet => sheet.skills || [],
     ninpo_lock: sheet => (sheet.ninpo || []).map(n => n.n),
@@ -1674,7 +1673,7 @@ window.OM_SG_UI = (() => {
     const ops = [[path(id, 'hencho'), (c.hencho || []).concat(name)]];
     if (what) ops.push([path(id, 'locks'), (c.locks || []).concat({ h: name, what })]);
     A().setMany(ops);
-    A().sysLog(`${c.name} — 변조 「${name}」${what ? ` → ${what} 봉인` : pool ? ' (막을 것은 시트를 보고 정해 주세요)' : ''}`, 'battle');
+    A().sysLog(`${c.name} — 상태이상 「${name}」${what ? ` → ${what} 봉인` : pool ? ' (막을 것은 시트를 보고 정해 주세요)' : ''}`, 'battle');
   }
   function removeHencho(id, index) {
     const c = charOf(id);
@@ -1686,7 +1685,7 @@ window.OM_SG_UI = (() => {
     ]);
   }
   /* 라운드 끝: 맹독(홀수) · 기아(짝수) — 걸린 수만큼 1D6 */
-  /* 12-01 19:34 망령 「맹독 기아는 본인이 감소」: 걸리면 생명력 1점을 본인이 고른다 — 고르기 창(shot)을 본인 몫으로 건다(by = 자기, label = 변조 이름) */
+  /* 12-01 19:34 망령 「맹독 기아는 본인이 감소」: 걸리면 생명력 1점을 본인이 고른다 — 고르기 창(shot)을 본인 몫으로 건다(by = 자기, label = 상태이상 이름) */
   function roundEndRolls() {
     const lines = [];
     const ops = [];
@@ -1717,7 +1716,7 @@ window.OM_SG_UI = (() => {
     await A().sysLog(`전장 ${meta().field} — 1D6 = ${roll} / 지난 라운드 ${round()} → ${hit ? '모두 접근전 대미지 1' : '무사'}`, 'battle');
     if (hit) for (const c of chars().filter(x => !x.out && x.pos != null)) await meleeDamage(c.id, 1);
   }
-  /* 사이클 끝(GM): 회복 특기가 있는 변조마다 회복 판정 — 성공하면 그 변조가 풀린다 */
+  /* 사이클 끝(GM): 회복 특기가 있는 상태이상마다 회복 판정 — 성공하면 그 상태이상이 풀린다 */
   async function cycleEnd() {
     for (const c of chars()) {
       for (const name of [...new Set(c.hencho || [])]) {
@@ -1735,7 +1734,7 @@ window.OM_SG_UI = (() => {
     ]);
   }
   /* 12-01 15:40 망령 「변조는 왜 목록이 안나오게 하고 저딴 리스트 형식으로 … 변조 버튼을 누르면 효과가 생긴 목록들 중에서 누를 수 있게」:
-     「＋ 변조」 → 변조 카드 창(그림 · 이름 · 효과 글 · 회복 특기). 위에 변조표 · 전국변조표 굴리기 */
+     「＋ 상태이상」 → 상태이상 카드 창(그림 · 이름 · 효과 글 · 회복 특기). 위에 상태이상 표 · 전국 상태이상 표 굴리기 */
   function openHenPicker(id) {
     const c = charOf(id);
     const tables = [...new Set((meta().hen || []).map(h => h.table).filter(Boolean))];
@@ -1747,7 +1746,7 @@ window.OM_SG_UI = (() => {
       )
       .join('');
     const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — 변조 걸기</h2><span class="sp"></span>${rolls}<button class="btn ghost" data-x>닫기</button></div><div class="sgb-cards">${cards || '<div class="sgb-note">변조 자료를 못 읽었어요.</div>'}</div>`
+      `<div class="mhead"><h2>${esc(c.name)} — 상태이상 걸기</h2><span class="sp"></span>${rolls}<button class="btn ghost" data-x>닫기</button></div><div class="sgb-cards">${cards || '<div class="sgb-note">상태이상 자료를 못 읽었어요.</div>'}</div>`
     );
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -1759,10 +1758,10 @@ window.OM_SG_UI = (() => {
   }
   /* 소지품 한 개 쓰기 · 얻기 — 줄 번호는 기본 닌구 셋을 앞에 세운 목록(withBasics) 기준. 0개가 된 것은 지우되 기본 닌구 셋은 0개로 남는다 */
   /* 12-01 16:31 망령 「소지품은 누르면 사용처리 되게」 「소지품 세개는 자동화도 해두고」: 이름을 누르면 하나 쓰고 기록에 남긴다.
-     기본 닌구 셋은 효과까지(ITEM_AUTO) — 병량환 = 잃은 분야나 변조 하나를 골라 회복 / 신통환 = 내가 방금 굴린 판정 / 둔갑부 = 다른 닌자가 방금 굴린 판정을 되돌리고 다시 굴림(04_reroll redoJudge — 방에서 가장 최근 판정 하나만).
+     기본 닌구 셋은 효과까지(ITEM_AUTO) — 병량환 = 잃은 분야나 상태이상 하나를 골라 회복 / 신통환 = 내가 방금 굴린 판정 / 둔갑부 = 다른 닌자가 방금 굴린 판정을 되돌리고 다시 굴림(04_reroll redoJudge — 방에서 가장 최근 판정 하나만).
      효과 글은 감우 기억값 — 망령 확인 필요 */
   const ITEM_NOTES = {
-    병량환: '생명력 1점이나 변조 하나를 회복',
+    병량환: '생명력 1점이나 상태이상 하나를 회복',
     신통환: '자기 판정의 주사위를 다시 굴림',
     둔갑부: '상대 판정의 주사위를 다시 굴리게 함'
   };
@@ -1774,9 +1773,9 @@ window.OM_SG_UI = (() => {
     const hens = (c.hencho || []).map(
       (h, i) => `<button type="button" class="btn" data-healhen="${i}">${henOf(h).icon || ''} ${esc(h)} 풀기</button>`
     );
-    if (!lost.length && !hens.length) return A().toast('회복할 생명력도 변조도 없어요');
+    if (!lost.length && !hens.length) return A().toast('회복할 생명력도 상태이상도 없어요');
     const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — 병량환</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">생명력 1점이나 변조 하나를 골라 회복해요.</div><div class="sgb-actline">${lost.concat(hens).join('')}</div></div>`
+      `<div class="mhead"><h2>${esc(c.name)} — 병량환</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">생명력 1점이나 상태이상 하나를 골라 회복해요.</div><div class="sgb-actline">${lost.concat(hens).join('')}</div></div>`
     );
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -1786,7 +1785,7 @@ window.OM_SG_UI = (() => {
         A().set(path(id, 'life', b.dataset.healfield), null);
         return A().sysLog(`${c.name} — 병량환: ${b.dataset.healfield} 생명력 회복`, 'battle');
       }
-      A().sysLog(`${c.name} — 병량환: 변조 ${(c.hencho || [])[+b.dataset.healhen]} 풀림`, 'battle');
+      A().sysLog(`${c.name} — 병량환: 상태이상 ${(c.hencho || [])[+b.dataset.healhen]} 풀림`, 'battle');
       removeHencho(id, +b.dataset.healhen);
     });
   }
@@ -1843,12 +1842,12 @@ window.OM_SG_UI = (() => {
   }
   /* ── 조각 09_draw.js — 그리기: 패널 · 플롯 띠 · 토큰 ── */
   /* ----- 그리기 ----- */
-  /* 12-01 망령 「변조도 단순 리스트업 해두니까 효과도 잘 모르겠고」: 걸린 변조마다 효과 글 · 회복 특기를 패널에 한 줄씩 */
+  /* 12-01 망령 「변조도 단순 리스트업 해두니까 효과도 잘 모르겠고」: 걸린 상태이상마다 효과 글 · 회복 특기를 패널에 한 줄씩 */
   function henLineHtml(name) {
     const d = henOf(name);
     return `<div><b>${esc((d.icon || '') + ' ' + name)}</b> ${esc(d.fx || '효과 글이 없어요')}${d.cure ? ` <i>회복 《${esc(d.cure)}》</i>` : ''}</div>`;
   }
-  /* 12-01 망령 「변조는 커서 올리면 효과 뜨게」: 카드 · 요약의 변조 칩 한 벌 — 커서를 올리면(누르면) 효과 글 · 회복 특기가 말풍선으로 뜬다(showHenTip) */
+  /* 12-01 망령 「변조는 커서 올리면 효과 뜨게」: 카드 · 요약의 상태이상 칩 한 벌 — 커서를 올리면(누르면) 효과 글 · 회복 특기가 말풍선으로 뜬다(showHenTip) */
   function henChipHtml(name) {
     const d = henOf(name);
     const tip = `${d.fx || '효과 글이 없어요'}${d.cure ? ` — 회복 《${d.cure}》` : ''}`;
@@ -1888,11 +1887,11 @@ window.OM_SG_UI = (() => {
     const hens = (c.hencho || [])
       .map((h, i) => {
         const d = henOf(h);
-        return `<span class="sgb-hen" title="${esc(d.fx || '')}"><button type="button" data-heninfo="${esc(h)}">${esc(d.icon || '')} ${esc(h)}</button>${E ? `<button type="button" data-hdel="${esc(c.id)}|${i}" aria-label="변조 빼기">×</button>` : ''}</span>`;
+        return `<span class="sgb-hen" title="${esc(d.fx || '')}"><button type="button" data-heninfo="${esc(h)}">${esc(d.icon || '')} ${esc(h)}</button>${E ? `<button type="button" data-hdel="${esc(c.id)}|${i}" aria-label="상태이상 빼기">×</button>` : ''}</span>`;
       })
       .join('');
     const henAdd = E
-      ? `<button type="button" class="sgb-item add" data-henpick="${esc(c.id)}" title="변조 걸기 — 효과를 보고 골라요">＋ 변조</button>`
+      ? `<button type="button" class="sgb-item add" data-henpick="${esc(c.id)}" title="상태이상 걸기 — 효과를 보고 골라요">＋ 상태이상</button>`
       : '';
     const speed =
       isGm() && phase() === 'open'
@@ -1936,7 +1935,7 @@ window.OM_SG_UI = (() => {
     const now = meta().ougiNow;
     const breaker =
       now && now.id !== c.id && E && !c.out && knows(now.id + '|' + now.n, c.id)
-        ? `<button type="button" class="btn xs sgb-evade" data-break="${esc(c.id)}">오의 깨기 《${esc(now.skill)}》</button>`
+        ? `<button type="button" class="btn xs sgb-evade" data-break="${esc(c.id)}">오의 파훼 《${esc(now.skill)}》</button>`
         : '';
     const peek = meta().peek;
     const peekBtn =
@@ -2242,7 +2241,7 @@ window.OM_SG_UI = (() => {
     await A().setMany(ops);
     A().sysLog(`【장면 끝】 ${scene.n}의 ${scene.kind} 장면`, 'battle');
   }
-  /* 사이클 끝(GM): 변조 회복 판정(cycleEnd)을 돌린 뒤 다음 사이클로 — 마지막 사이클이면 클라이맥스 페이즈를 알린다 */
+  /* 사이클 끝(GM): 상태이상 회복 판정(cycleEnd)을 돌린 뒤 다음 사이클로 — 마지막 사이클이면 클라이맥스 페이즈를 알린다 */
   async function nextCycle() {
     await cycleEnd();
     const last = cycleNow() >= cycleMax();
@@ -2514,7 +2513,7 @@ window.OM_SG_UI = (() => {
     `<button type="button" class="sgb-chip" data-fieldpick title="전장 — 누르면 전장마다의 효과를 봐요${isGm() ? ' · 바꿔요 · 만들어요' : ''}">${esc(fieldOf(fieldNow()).icon || '🏯')} ${esc(fieldNow())}<small>${esc(fieldOf(fieldNow()).note)}</small></button>`;
   /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」 → 15:13 (고르기 목록 그림) 「이것도 개선 좀」:
      위 띠에는 사이클 칩 · 장면 칩만 두고, 누르면 창에서 고른다 — 사이클 창(지금 몇 번째 · 모두 몇 사이클 · 사이클 끝) / 장면 창(주인 카드마다 드라마 · 전투, 장면 끝).
-     사이클을 손으로 맞출 때는 변조 회복 판정을 하지 않는다(판정은 「사이클 끝」만) */
+     사이클을 손으로 맞출 때는 상태이상 회복 판정을 하지 않는다(판정은 「사이클 끝」만) */
   async function setCycle(next) {
     await A().setMany([
       [['battle', 'sg', 'cycle'], next],
@@ -2527,7 +2526,7 @@ window.OM_SG_UI = (() => {
       list.map(n => `<button type="button" class="sgb-num ${n === now ? 'on' : ''}" data-${key}="${n}">${n}</button>`).join('');
     const current = Array.from({ length: cycleMax() }, (unused, i) => i + 1);
     const modal = A().openModal(
-      `<div class="mhead"><h2>사이클</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-actline"><b class="small">지금</b>${numbers(current, meta().climax ? 0 : cycleNow(), 'cycleset')}<span class="sgb-sp"></span><b class="small">모두</b>${numbers([2, 3, 4, 5, 6], cycleMax(), 'cyclemax')}</div><div class="sgb-note">숫자를 눌러 맞추면 판정 없이 그 사이클로 가요.</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-cycleend title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복 판정</button></div>`
+      `<div class="mhead"><h2>사이클</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-actline"><b class="small">지금</b>${numbers(current, meta().climax ? 0 : cycleNow(), 'cycleset')}<span class="sgb-sp"></span><b class="small">모두</b>${numbers([2, 3, 4, 5, 6], cycleMax(), 'cyclemax')}</div><div class="sgb-note">숫자를 눌러 맞추면 판정 없이 그 사이클로 가요.</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-cycleend title="상태이상마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 상태이상 회복 판정</button></div>`
     );
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -2582,7 +2581,7 @@ window.OM_SG_UI = (() => {
   }
   /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장.
      12-01 망령 「RP 씬에서 감정맺기 기능도 제대로 지원하고 있는거 맞아?」「감정 맺은거 기록해둔 다음 자기가 보기도 편해야 … 아래 띠지도 포켓몬과는 달리 시노비 전용이 필요」:
-     RP 아래 띠(#rpu_me) 바로 위에 닌자 카드 줄 — 내가 다루는 닌자마다 생명력 여섯 칸 · 변조 · 맺은 감정(± 감정 수정) · 받은 감정 · 얻은 정보 · 「행동」(판정 · 감정 맺기 · 정보 창).
+     RP 아래 띠(#rpu_me) 바로 위에 닌자 카드 줄 — 내가 다루는 닌자마다 생명력 여섯 칸 · 상태이상 · 맺은 감정(± 감정 수정) · 받은 감정 · 얻은 정보 · 「행동」(판정 · 감정 맺기 · 정보 창).
      포켓몬용 「화자로 PC 를 고르면…」 칸은 숨긴다(css .sgb-on) */
   let RP_BAR = null;
   let RP_CARDS = null;
@@ -2595,7 +2594,7 @@ window.OM_SG_UI = (() => {
     return `<div class="sgb-pips">${pips}${extra}</div>`;
   }
   /* 12-01 15:40 망령 「이 카드도. 이미지를 왼쪽에 초상 넣는 곳을 두고 · 감정 맺기 거처 얻기 비밀 얻기는 판정으로 묶고 · 행동은 인법으로 · HP 는 더 적절한 자리에 · 클릭해서 한장 요약」:
-     왼쪽 초상(누르면 한 장 요약) / 오른쪽 첫 줄 이름 · 변조 · 「판정」「인법」 / 둘째 줄 생명력 여섯 칸 / 셋째 줄 맺은 감정(→) · 받은 감정(←) · 얻은 정보 */
+     왼쪽 초상(누르면 한 장 요약) / 오른쪽 첫 줄 이름 · 상태이상 · 「판정」「인법」 / 둘째 줄 생명력 여섯 칸 / 셋째 줄 맺은 감정(→) · 받은 감정(←) · 얻은 정보 */
   /* 12-01 19:23 망령 「보스나 적대 닌자가 있을 수 있으니까 저기에 뜨게, 안뜨게, GM만 뜨게 설정 개별로」: 닌자마다 RP 카드 줄에 보일지(sg.card) —
      없음 = 기본(자기 닌자 + GM 에게) · all = 모두에게(남의 것은 보기만) · gm = GM 에게만 · none = 아무에게도. GM 이 플롯 화면 닌자 칸의 「카드」 단추로 돌려 가며 정한다 */
   const CARD_ORDER = ['', 'all', 'gm', 'none'];
@@ -2779,7 +2778,7 @@ window.OM_SG_UI = (() => {
   }
   /* ── 조각 10_sum.js — 참전 줄 · 한 장 요약 ── */
   /* 12-01 15:16 망령 「참전 인원의 상태를 플롯 아래쪽에 가로 1렬로 … UI도 좀 더 꾸며」 → 15:30 「요약은 아래쪽 카드가 아니라 왼쪽 자기 정보를 보는 용도 · 아래는 끝까지 공간을 쓰게 해서 정보를 더」:
-     참전 줄 = 닌자마다 패(얼굴 · 이름 · 속도 · 생명력 여섯 칸 · 변조 이름 · 맺은 감정). 화면 너비를 다 쓴다. 내가 다루는 닌자의 패를 누르면 왼쪽 칸에 뜨고, 이미 떠 있는 패를 또 누르면 한 장 요약(15:55 망령 「본인 캐릭터는 클릭하면 한장 요약」) — 남의 패는 눌러도 아무 일 없음.
+     참전 줄 = 닌자마다 패(얼굴 · 이름 · 속도 · 생명력 여섯 칸 · 상태이상 이름 · 맺은 감정). 화면 너비를 다 쓴다. 내가 다루는 닌자의 패를 누르면 왼쪽 칸에 뜨고, 이미 떠 있는 패를 또 누르면 한 장 요약(15:55 망령 「본인 캐릭터는 클릭하면 한장 요약」) — 남의 패는 눌러도 아무 일 없음.
      그 닌자가 지금 눌러야 할 것(회피 · 사격전 분야 · 간파)이 있으면 패에 붉은 점. 한 장 요약은 왼쪽 칸의 「📜 한 장 요약」 — 내가 다루는 닌자만 */
   function miniHtml(c, nowId) {
     const able = canEdit(c.id);
@@ -2864,7 +2863,7 @@ window.OM_SG_UI = (() => {
     openSummary(id, 'bg');
   }
   /* 12-01 16:42 망령 (요약 그림) 「여기서 회복 기능이나 소지품 소모도 있긴 해야 할듯」 · 16:43 「여기서도 인법 쓸 수 있게」:
-     요약 머리 아래에 상태 패널(panelHtml — 생명력 칸 · 변조 · 소지품)을 그대로 두고, 인법 · 오의 카드마다 「쓰기」(행동 창을 그 탭으로 연다).
+     요약 머리 아래에 상태 패널(panelHtml — 생명력 칸 · 상태이상 · 소지품)을 그대로 두고, 인법 · 오의 카드마다 「쓰기」(행동 창을 그 탭으로 연다).
      단추는 플롯 화면과 같은 onClick 이 처리하고, 요약이 그대로 떠 있으면 바뀐 값으로 다시 그린다 */
   function openSummary(id, tabKey) {
     if (!canEdit(id)) return;
@@ -2909,7 +2908,7 @@ window.OM_SG_UI = (() => {
   }
 
   /* ----- 누르기 ----- */
-  /* 12-01 16:38 망령 「포트 말고 뭐 빈칸 아무거나 클릭해도 한장 요약 가게」: 내 닌자 카드는 단추가 아닌 빈 곳을 눌러도 요약이 열린다(변조 칩은 말풍선이라 뺀다) */
+  /* 12-01 16:38 망령 「포트 말고 뭐 빈칸 아무거나 클릭해도 한장 요약 가게」: 내 닌자 카드는 단추가 아닌 빈 곳을 눌러도 요약이 열린다(상태이상 칩은 말풍선이라 뺀다) */
   /* 12-01 17:03 망령 「GM은 토큰을 클릭하는걸로 화자를 바꿀 수 있으면」: 플롯 칸의 토큰을 누르면 그 닌자(같은 이름의 인물 화자)로 말한다 — GM 만 */
   function speakAs(id) {
     const c = charOf(id);

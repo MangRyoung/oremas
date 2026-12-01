@@ -1,5 +1,5 @@
   /* ── 조각 04_judge.js — 시트 읽기 · 목표값 · 2D6 판정 · 효과음 ── */
-  /* ----- 판정 · 인법 · 오의 · 변조 자동화 (12-01 망령 「다음 작업 계속」) -----
+  /* ----- 판정 · 인법 · 오의 · 상태이상 자동화 (12-01 망령 「다음 작업 계속」) -----
      목표값 계산은 세션 노트의 js/sg_db.js(NT_SG_DB)를 그대로 불러 쓴다 (OM_LAZY.sgdb — 특기표 · 거리 계산을 두 벌 두지 않는다).
      시트(특기 · 인법 · 오의)는 방 상태에 넣지 않고 이어 둔 노트에서 읽어 이 브라우저에만 둔다: GM 은 온 시트, PL 은 공개 쪽 + 자기 것 */
   const X = () => window.NT_SG_DB;
@@ -115,14 +115,14 @@
   const rerollLabel = (base, why, dice) => [base, `${dice ? '주사위 바꿈' : '다시 굴림'}(${why})`].filter(Boolean).join(' · ');
   /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). 다시 굴릴 수 있는 판정(asking 이고 실패)은 결과로 생기는 줄(대미지)을 카드에 안 적고 roll.open 으로 알린다 */
   /* 12-01 19:34 망령 「얘넨 자동화 되지 않나?」: 판정 때 접근전 1(중상류 dmg_on_judge — 명중 · 정보 · 감정 판정) · 펌블 때 접근전 1(불덩어리류 fumble_up)도
-     전장 펌블 대미지와 함께 실제로 건다(roll.wound · roll.fire — 걸린 변조 수만큼, judge 가 meleeDamage 로) */
+     전장 펌블 대미지와 함께 실제로 건다(roll.wound · roll.fire — 걸린 상태이상 수만큼, judge 가 meleeDamage 로) */
   function judgeOutcome(ctx, roll) {
     const c = ctx.c;
     const lines = [];
     if (roll.wound) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 ${roll.wound}`);
     if (roll.fire) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 ${roll.fire}`);
     if (roll.fallDmg) lines.push(`전장 ${meta().field} — 펌블: ${c.name} 접근전 대미지 ${roll.fallDmg}`);
-    if (roll.special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
+    if (roll.special) lines.push('스페셜 — 생명력 1점 또는 상태이상 하나 회복');
     return lines;
   }
   async function rollJudge(ctx, label, asking, dice) {

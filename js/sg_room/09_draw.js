@@ -1,11 +1,11 @@
   /* ── 조각 09_draw.js — 그리기: 패널 · 플롯 띠 · 토큰 ── */
   /* ----- 그리기 ----- */
-  /* 12-01 망령 「변조도 단순 리스트업 해두니까 효과도 잘 모르겠고」: 걸린 변조마다 효과 글 · 회복 특기를 패널에 한 줄씩 */
+  /* 12-01 망령 「변조도 단순 리스트업 해두니까 효과도 잘 모르겠고」: 걸린 상태이상마다 효과 글 · 회복 특기를 패널에 한 줄씩 */
   function henLineHtml(name) {
     const d = henOf(name);
     return `<div><b>${esc((d.icon || '') + ' ' + name)}</b> ${esc(d.fx || '효과 글이 없어요')}${d.cure ? ` <i>회복 《${esc(d.cure)}》</i>` : ''}</div>`;
   }
-  /* 12-01 망령 「변조는 커서 올리면 효과 뜨게」: 카드 · 요약의 변조 칩 한 벌 — 커서를 올리면(누르면) 효과 글 · 회복 특기가 말풍선으로 뜬다(showHenTip) */
+  /* 12-01 망령 「변조는 커서 올리면 효과 뜨게」: 카드 · 요약의 상태이상 칩 한 벌 — 커서를 올리면(누르면) 효과 글 · 회복 특기가 말풍선으로 뜬다(showHenTip) */
   function henChipHtml(name) {
     const d = henOf(name);
     const tip = `${d.fx || '효과 글이 없어요'}${d.cure ? ` — 회복 《${d.cure}》` : ''}`;
@@ -45,11 +45,11 @@
     const hens = (c.hencho || [])
       .map((h, i) => {
         const d = henOf(h);
-        return `<span class="sgb-hen" title="${esc(d.fx || '')}"><button type="button" data-heninfo="${esc(h)}">${esc(d.icon || '')} ${esc(h)}</button>${E ? `<button type="button" data-hdel="${esc(c.id)}|${i}" aria-label="변조 빼기">×</button>` : ''}</span>`;
+        return `<span class="sgb-hen" title="${esc(d.fx || '')}"><button type="button" data-heninfo="${esc(h)}">${esc(d.icon || '')} ${esc(h)}</button>${E ? `<button type="button" data-hdel="${esc(c.id)}|${i}" aria-label="상태이상 빼기">×</button>` : ''}</span>`;
       })
       .join('');
     const henAdd = E
-      ? `<button type="button" class="sgb-item add" data-henpick="${esc(c.id)}" title="변조 걸기 — 효과를 보고 골라요">＋ 변조</button>`
+      ? `<button type="button" class="sgb-item add" data-henpick="${esc(c.id)}" title="상태이상 걸기 — 효과를 보고 골라요">＋ 상태이상</button>`
       : '';
     const speed =
       isGm() && phase() === 'open'
@@ -93,7 +93,7 @@
     const now = meta().ougiNow;
     const breaker =
       now && now.id !== c.id && E && !c.out && knows(now.id + '|' + now.n, c.id)
-        ? `<button type="button" class="btn xs sgb-evade" data-break="${esc(c.id)}">오의 깨기 《${esc(now.skill)}》</button>`
+        ? `<button type="button" class="btn xs sgb-evade" data-break="${esc(c.id)}">오의 파훼 《${esc(now.skill)}》</button>`
         : '';
     const peek = meta().peek;
     const peekBtn =

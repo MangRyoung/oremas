@@ -1,5 +1,5 @@
-  /* ── 조각 08_hencho.js — 변조 걸기 · 풀기 · 라운드/사이클 끝 ── */
-  /* 변조를 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 변조는 막을 것을 뽑아 locks 에 적는다 */
+  /* ── 조각 08_hencho.js — 상태이상 걸기 · 풀기 · 라운드/사이클 끝 ── */
+  /* 상태이상을 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 상태이상은 막을 것을 뽑아 locks 에 적는다 */
   const LOCK_POOL = {
     skill_lock: sheet => sheet.skills || [],
     ninpo_lock: sheet => (sheet.ninpo || []).map(n => n.n),
@@ -14,7 +14,7 @@
     const ops = [[path(id, 'hencho'), (c.hencho || []).concat(name)]];
     if (what) ops.push([path(id, 'locks'), (c.locks || []).concat({ h: name, what })]);
     A().setMany(ops);
-    A().sysLog(`${c.name} — 변조 「${name}」${what ? ` → ${what} 봉인` : pool ? ' (막을 것은 시트를 보고 정해 주세요)' : ''}`, 'battle');
+    A().sysLog(`${c.name} — 상태이상 「${name}」${what ? ` → ${what} 봉인` : pool ? ' (막을 것은 시트를 보고 정해 주세요)' : ''}`, 'battle');
   }
   function removeHencho(id, index) {
     const c = charOf(id);
@@ -26,7 +26,7 @@
     ]);
   }
   /* 라운드 끝: 맹독(홀수) · 기아(짝수) — 걸린 수만큼 1D6 */
-  /* 12-01 19:34 망령 「맹독 기아는 본인이 감소」: 걸리면 생명력 1점을 본인이 고른다 — 고르기 창(shot)을 본인 몫으로 건다(by = 자기, label = 변조 이름) */
+  /* 12-01 19:34 망령 「맹독 기아는 본인이 감소」: 걸리면 생명력 1점을 본인이 고른다 — 고르기 창(shot)을 본인 몫으로 건다(by = 자기, label = 상태이상 이름) */
   function roundEndRolls() {
     const lines = [];
     const ops = [];
@@ -57,7 +57,7 @@
     await A().sysLog(`전장 ${meta().field} — 1D6 = ${roll} / 지난 라운드 ${round()} → ${hit ? '모두 접근전 대미지 1' : '무사'}`, 'battle');
     if (hit) for (const c of chars().filter(x => !x.out && x.pos != null)) await meleeDamage(c.id, 1);
   }
-  /* 사이클 끝(GM): 회복 특기가 있는 변조마다 회복 판정 — 성공하면 그 변조가 풀린다 */
+  /* 사이클 끝(GM): 회복 특기가 있는 상태이상마다 회복 판정 — 성공하면 그 상태이상이 풀린다 */
   async function cycleEnd() {
     for (const c of chars()) {
       for (const name of [...new Set(c.hencho || [])]) {
@@ -75,7 +75,7 @@
     ]);
   }
   /* 12-01 15:40 망령 「변조는 왜 목록이 안나오게 하고 저딴 리스트 형식으로 … 변조 버튼을 누르면 효과가 생긴 목록들 중에서 누를 수 있게」:
-     「＋ 변조」 → 변조 카드 창(그림 · 이름 · 효과 글 · 회복 특기). 위에 변조표 · 전국변조표 굴리기 */
+     「＋ 상태이상」 → 상태이상 카드 창(그림 · 이름 · 효과 글 · 회복 특기). 위에 상태이상 표 · 전국 상태이상 표 굴리기 */
   function openHenPicker(id) {
     const c = charOf(id);
     const tables = [...new Set((meta().hen || []).map(h => h.table).filter(Boolean))];
@@ -87,7 +87,7 @@
       )
       .join('');
     const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — 변조 걸기</h2><span class="sp"></span>${rolls}<button class="btn ghost" data-x>닫기</button></div><div class="sgb-cards">${cards || '<div class="sgb-note">변조 자료를 못 읽었어요.</div>'}</div>`
+      `<div class="mhead"><h2>${esc(c.name)} — 상태이상 걸기</h2><span class="sp"></span>${rolls}<button class="btn ghost" data-x>닫기</button></div><div class="sgb-cards">${cards || '<div class="sgb-note">상태이상 자료를 못 읽었어요.</div>'}</div>`
     );
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -99,10 +99,10 @@
   }
   /* 소지품 한 개 쓰기 · 얻기 — 줄 번호는 기본 닌구 셋을 앞에 세운 목록(withBasics) 기준. 0개가 된 것은 지우되 기본 닌구 셋은 0개로 남는다 */
   /* 12-01 16:31 망령 「소지품은 누르면 사용처리 되게」 「소지품 세개는 자동화도 해두고」: 이름을 누르면 하나 쓰고 기록에 남긴다.
-     기본 닌구 셋은 효과까지(ITEM_AUTO) — 병량환 = 잃은 분야나 변조 하나를 골라 회복 / 신통환 = 내가 방금 굴린 판정 / 둔갑부 = 다른 닌자가 방금 굴린 판정을 되돌리고 다시 굴림(04_reroll redoJudge — 방에서 가장 최근 판정 하나만).
+     기본 닌구 셋은 효과까지(ITEM_AUTO) — 병량환 = 잃은 분야나 상태이상 하나를 골라 회복 / 신통환 = 내가 방금 굴린 판정 / 둔갑부 = 다른 닌자가 방금 굴린 판정을 되돌리고 다시 굴림(04_reroll redoJudge — 방에서 가장 최근 판정 하나만).
      효과 글은 감우 기억값 — 망령 확인 필요 */
   const ITEM_NOTES = {
-    병량환: '생명력 1점이나 변조 하나를 회복',
+    병량환: '생명력 1점이나 상태이상 하나를 회복',
     신통환: '자기 판정의 주사위를 다시 굴림',
     둔갑부: '상대 판정의 주사위를 다시 굴리게 함'
   };
@@ -114,9 +114,9 @@
     const hens = (c.hencho || []).map(
       (h, i) => `<button type="button" class="btn" data-healhen="${i}">${henOf(h).icon || ''} ${esc(h)} 풀기</button>`
     );
-    if (!lost.length && !hens.length) return A().toast('회복할 생명력도 변조도 없어요');
+    if (!lost.length && !hens.length) return A().toast('회복할 생명력도 상태이상도 없어요');
     const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — 병량환</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">생명력 1점이나 변조 하나를 골라 회복해요.</div><div class="sgb-actline">${lost.concat(hens).join('')}</div></div>`
+      `<div class="mhead"><h2>${esc(c.name)} — 병량환</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">생명력 1점이나 상태이상 하나를 골라 회복해요.</div><div class="sgb-actline">${lost.concat(hens).join('')}</div></div>`
     );
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -126,7 +126,7 @@
         A().set(path(id, 'life', b.dataset.healfield), null);
         return A().sysLog(`${c.name} — 병량환: ${b.dataset.healfield} 생명력 회복`, 'battle');
       }
-      A().sysLog(`${c.name} — 병량환: 변조 ${(c.hencho || [])[+b.dataset.healhen]} 풀림`, 'battle');
+      A().sysLog(`${c.name} — 병량환: 상태이상 ${(c.hencho || [])[+b.dataset.healhen]} 풀림`, 'battle');
       removeHencho(id, +b.dataset.healhen);
     });
   }

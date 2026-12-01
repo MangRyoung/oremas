@@ -1,20 +1,20 @@
   /* ── 조각 06_ougi.js — 오의: 깨기 · 간파 · 개조 · 효과 ── */
-  /* 오의 깨기: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
+  /* 오의 파훼: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
   async function breakOugi(id) {
     const now = meta().ougiNow;
     await judge(id, now.skill, {
       kind: 'etc',
       mod: now.breakMod,
-      label: `오의 깨기 (${now.from} 『${now.n}』)`,
+      label: `오의 파훼 (${now.from} 『${now.n}』)`,
       then: r => r.ok && brokeOugi(id, now)
     });
   }
   async function brokeOugi(id, now) {
-    A().sysLog(`【오의 깨기】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
+    A().sysLog(`【오의 파훼】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
     await A().set(['battle', 'sg', 'ougiNow'], null);
   }
   /* 12-01 망령 「오의에 간파 판정 필요한 케이스도 있으니 체크 나름으론 본다고 바로 습득할 순 없게」
-     오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 깨기 단추는 아는 닌자에게만 뜬다.
+     오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 파훼 단추는 아는 닌자에게만 뜬다.
      12-01 15:15 망령 「공용 설정으로 할게 아니라, 오의마다 간파 판정을 요구하게 하는 것을 개별로 설정」: 시트의 오의 줄에 「간파 판정이 필요해요」(insight)를 켠 오의만 —
      보는 것만으로는 못 얻고, 쓰인 오의(battle.sg.peek)에 간파 판정(지정특기)을 성공해야 얻는다. 방 전체 스위치(battle.sg.insight)는 없앴다 */
   const knows = (key, id) => !!((meta().know || {})[key] || {})[id];
@@ -30,8 +30,8 @@
     if (r.ok) A().sysLog(`${charOf(id).name} — 『${peek.n}』의 오의 정보를 얻었어요`, 'battle');
   }
   /* 12-01 망령 「오의 숫자는 맞긴 한데. 우리 개조룰 있잖아. 개조 적용도 되게 해줘 자동화면 더 좋지」
-     오의 효과 기본값(OUGI_FX)에 시트의 강점 · 약점(개조)을 얹는다. 자동으로 처리하는 개조는 MOD_AUTO 표에 —
-       breakMod 오의 깨기 보정 · add 대미지 더하기 · less 대미지 줄이기 · hencho 무작위 변조 · maxUse 쓸 수 있는 횟수 · lifeMax 남은 생명력이 이 이하일 때만
+     오의 효과 기본값(OUGI_FX)에 시트의 강점 · 결점(개조)을 얹는다. 자동으로 처리하는 개조는 MOD_AUTO 표에 —
+       breakMod 오의 파훼 보정 · add 대미지 더하기 · less 대미지 줄이기 · hencho 무작위 상태이상 · maxUse 쓸 수 있는 횟수 · lifeMax 남은 생명력이 이 이하일 때만
        only 이 분류만 대상 · range 사거리(속도 차) 더하기/빼기 · maxTargets 고를 수 있는 상대 수 · healFrom 불사신 회복을 「이 값 − 쓴 횟수」로 · healLess 회복 줄이기 · guard 절대방어 경감 더하기/빼기 · payLife 쓴 횟수만큼 생명력 소비
      표에 없는 개조는 DB 의 효과 글을 채팅에 그대로 띄워 사람이 처리한다 */
   const OUGI_FX = {
@@ -137,7 +137,7 @@
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
   }
   async function ougiHit(now, target) {
-    /* 18:11 (514 개선점 5): 오의에 딸린 변조(변조표 굴림 = 집단전 1점과 같은 처리)도 대미지와 함께 넘겨 동시 행동이면 같이 미뤄지게 */
+    /* 18:11 (514 개선점 5): 오의에 딸린 상태이상(상태이상 표 굴림 = 집단전 1점과 같은 처리)도 대미지와 함께 넘겨 동시 행동이면 같이 미뤄지게 */
     const list = (now.dmg || []).concat(now.hencho ? [{ kind: '집단전', n: 1 }] : []);
     if (!list.length) return;
     await A().sysLog(`『${now.n}』 → ${charOf(target).name}`, 'battle');
@@ -160,7 +160,7 @@
     const mods = modsOf(o);
     A().closeModal();
     await A().sysLog(
-      `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${o.desc ? '\n「' + o.desc + '」' : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 깨기${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
+      `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${o.desc ? '\n「' + o.desc + '」' : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 파훼${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
       'battle'
     );
     await A().setMany([

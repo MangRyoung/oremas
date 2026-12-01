@@ -31,7 +31,7 @@
     await A().setMany(ops);
     A().sysLog(`【장면 끝】 ${scene.n}의 ${scene.kind} 장면`, 'battle');
   }
-  /* 사이클 끝(GM): 변조 회복 판정(cycleEnd)을 돌린 뒤 다음 사이클로 — 마지막 사이클이면 클라이맥스 페이즈를 알린다 */
+  /* 사이클 끝(GM): 상태이상 회복 판정(cycleEnd)을 돌린 뒤 다음 사이클로 — 마지막 사이클이면 클라이맥스 페이즈를 알린다 */
   async function nextCycle() {
     await cycleEnd();
     const last = cycleNow() >= cycleMax();
@@ -303,7 +303,7 @@
     `<button type="button" class="sgb-chip" data-fieldpick title="전장 — 누르면 전장마다의 효과를 봐요${isGm() ? ' · 바꿔요 · 만들어요' : ''}">${esc(fieldOf(fieldNow()).icon || '🏯')} ${esc(fieldNow())}<small>${esc(fieldOf(fieldNow()).note)}</small></button>`;
   /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」 → 15:13 (고르기 목록 그림) 「이것도 개선 좀」:
      위 띠에는 사이클 칩 · 장면 칩만 두고, 누르면 창에서 고른다 — 사이클 창(지금 몇 번째 · 모두 몇 사이클 · 사이클 끝) / 장면 창(주인 카드마다 드라마 · 전투, 장면 끝).
-     사이클을 손으로 맞출 때는 변조 회복 판정을 하지 않는다(판정은 「사이클 끝」만) */
+     사이클을 손으로 맞출 때는 상태이상 회복 판정을 하지 않는다(판정은 「사이클 끝」만) */
   async function setCycle(next) {
     await A().setMany([
       [['battle', 'sg', 'cycle'], next],
@@ -316,7 +316,7 @@
       list.map(n => `<button type="button" class="sgb-num ${n === now ? 'on' : ''}" data-${key}="${n}">${n}</button>`).join('');
     const current = Array.from({ length: cycleMax() }, (unused, i) => i + 1);
     const modal = A().openModal(
-      `<div class="mhead"><h2>사이클</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-actline"><b class="small">지금</b>${numbers(current, meta().climax ? 0 : cycleNow(), 'cycleset')}<span class="sgb-sp"></span><b class="small">모두</b>${numbers([2, 3, 4, 5, 6], cycleMax(), 'cyclemax')}</div><div class="sgb-note">숫자를 눌러 맞추면 판정 없이 그 사이클로 가요.</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-cycleend title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복 판정</button></div>`
+      `<div class="mhead"><h2>사이클</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-actline"><b class="small">지금</b>${numbers(current, meta().climax ? 0 : cycleNow(), 'cycleset')}<span class="sgb-sp"></span><b class="small">모두</b>${numbers([2, 3, 4, 5, 6], cycleMax(), 'cyclemax')}</div><div class="sgb-note">숫자를 눌러 맞추면 판정 없이 그 사이클로 가요.</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-cycleend title="상태이상마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 상태이상 회복 판정</button></div>`
     );
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -371,7 +371,7 @@
   }
   /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장.
      12-01 망령 「RP 씬에서 감정맺기 기능도 제대로 지원하고 있는거 맞아?」「감정 맺은거 기록해둔 다음 자기가 보기도 편해야 … 아래 띠지도 포켓몬과는 달리 시노비 전용이 필요」:
-     RP 아래 띠(#rpu_me) 바로 위에 닌자 카드 줄 — 내가 다루는 닌자마다 생명력 여섯 칸 · 변조 · 맺은 감정(± 감정 수정) · 받은 감정 · 얻은 정보 · 「행동」(판정 · 감정 맺기 · 정보 창).
+     RP 아래 띠(#rpu_me) 바로 위에 닌자 카드 줄 — 내가 다루는 닌자마다 생명력 여섯 칸 · 상태이상 · 맺은 감정(± 감정 수정) · 받은 감정 · 얻은 정보 · 「행동」(판정 · 감정 맺기 · 정보 창).
      포켓몬용 「화자로 PC 를 고르면…」 칸은 숨긴다(css .sgb-on) */
   let RP_BAR = null;
   let RP_CARDS = null;
@@ -384,7 +384,7 @@
     return `<div class="sgb-pips">${pips}${extra}</div>`;
   }
   /* 12-01 15:40 망령 「이 카드도. 이미지를 왼쪽에 초상 넣는 곳을 두고 · 감정 맺기 거처 얻기 비밀 얻기는 판정으로 묶고 · 행동은 인법으로 · HP 는 더 적절한 자리에 · 클릭해서 한장 요약」:
-     왼쪽 초상(누르면 한 장 요약) / 오른쪽 첫 줄 이름 · 변조 · 「판정」「인법」 / 둘째 줄 생명력 여섯 칸 / 셋째 줄 맺은 감정(→) · 받은 감정(←) · 얻은 정보 */
+     왼쪽 초상(누르면 한 장 요약) / 오른쪽 첫 줄 이름 · 상태이상 · 「판정」「인법」 / 둘째 줄 생명력 여섯 칸 / 셋째 줄 맺은 감정(→) · 받은 감정(←) · 얻은 정보 */
   /* 12-01 19:23 망령 「보스나 적대 닌자가 있을 수 있으니까 저기에 뜨게, 안뜨게, GM만 뜨게 설정 개별로」: 닌자마다 RP 카드 줄에 보일지(sg.card) —
      없음 = 기본(자기 닌자 + GM 에게) · all = 모두에게(남의 것은 보기만) · gm = GM 에게만 · none = 아무에게도. GM 이 플롯 화면 닌자 칸의 「카드」 단추로 돌려 가며 정한다 */
   const CARD_ORDER = ['', 'all', 'gm', 'none'];
