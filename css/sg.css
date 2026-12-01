@@ -374,3 +374,19 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-skills .lost{opacity:.4;text-decoration:line-through}
 .sgb-skills>b[data-field]{cursor:default}
 .sgb-skills>b.pick{background:var(--red,#e4002b);color:#fff}
+/* 12-01 플롯 칸 무대 — 옅은 배경 · 전장 빛깔 · 속도 칸 아래 스탠딩 · 토큰 크기(대형 · 거대) */
+.sgb-stage{position:absolute;inset:0 0 70px 0;background:center/cover no-repeat;opacity:.34;pointer-events:none}
+.sgb-area::before{content:'';position:absolute;inset:0 0 70px 0;pointer-events:none;z-index:1}
+.sgb-area[data-field='수중']::before{background:linear-gradient(rgba(60,140,220,.16),rgba(20,70,150,.34))}
+.sgb-area[data-field='고소']::before{background:linear-gradient(rgba(190,215,245,.3),transparent 55%)}
+.sgb-area[data-field='악천후']::before{background:repeating-linear-gradient(105deg,rgba(190,210,255,.14) 0 2px,transparent 2px 16px),rgba(50,60,85,.26)}
+.sgb-area[data-field='혼잡']::before{background:radial-gradient(ellipse at 50% 100%,rgba(255,190,90,.28),transparent 70%)}
+.sgb-area[data-field='위험지대']::before{background:linear-gradient(transparent 45%,rgba(228,70,20,.34))}
+.sgb-cols{z-index:2}
+.sgb-stand{position:absolute;bottom:70px;height:min(48%,300px);max-width:22%;object-fit:contain;object-position:bottom;transform:translateX(-50%);pointer-events:none;z-index:3;transition:left .45s ease;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}
+.sgb-stand.szl{height:min(60%,380px);max-width:28%}
+.sgb-stand.szg{height:min(74%,480px);max-width:36%}
+.sgb-tk.szl{width:72px;height:72px;margin-left:-36px;font-size:22px}
+.sgb-tk.szg{width:100px;height:100px;margin-left:-50px;font-size:30px;border-width:3px}
+.sgb-hen{cursor:help}
+.sgb-tip{position:fixed;z-index:9999;max-width:320px;padding:7px 10px;border:1px solid var(--line2,#555);background:var(--panel,#1a1a1a);color:var(--fg,#eee);font-size:12.5px;line-height:1.55;box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:none}

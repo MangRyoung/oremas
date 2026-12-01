@@ -232,8 +232,10 @@
         `<label class="sgb-actline"><b class="small">${label}</b><input type="number" data-f="${key}" value="${+f[key] || 0}" style="width:70px"></label>`
     ).join('');
     const modal = A().openModal(
-      `<div class="mhead"><h2>${f.n ? '전장 고치기' : '전장 만들기'}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><input type="text" data-f="icon" value="${esc(f.icon || '🏯')}" style="width:56px;text-align:center" title="그림 글자"><input type="text" data-f="n" value="${esc(f.n || '')}" placeholder="전장 이름" style="flex:1;min-width:140px"></div>${numbers}<label class="sgb-actline"><input type="checkbox" data-f="roundRoll" ${f.roundRoll ? 'checked' : ''}><span>라운드 끝마다 1D6 — 지난 라운드 수 이하면 모두 접근전 대미지 1</span></label><div class="sgb-actline"><input type="text" data-f="memo" value="${esc(f.memo || '')}" placeholder="그 밖의 효과(글로만 보여요 · 자동으로 들지 않아요)" style="flex:1"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-f="save">저장</button></div></div>`
+      `<div class="mhead"><h2>${f.n ? '전장 고치기' : '전장 만들기'}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><input type="text" data-f="icon" value="${esc(f.icon || '🏯')}" style="width:56px;text-align:center" title="그림 글자"><input type="text" data-f="n" value="${esc(f.n || '')}" placeholder="전장 이름" style="flex:1;min-width:140px"></div>${numbers}<label class="sgb-actline"><input type="checkbox" data-f="roundRoll" ${f.roundRoll ? 'checked' : ''}><span>라운드 끝마다 1D6 — 지난 라운드 수 이하면 모두 접근전 대미지 1</span></label><div class="sgb-actline"><input type="text" data-f="memo" value="${esc(f.memo || '')}" placeholder="그 밖의 효과(글로만 보여요 · 자동으로 들지 않아요)" style="flex:1"></div><div class="sgb-actline"><input type="text" data-f="bg" value="${esc(f.bg || '')}" placeholder="플롯 칸 배경 그림 주소(비우면 RP 배경)" style="flex:1"><button type="button" class="btn" data-f="bgnow" title="지금 RP 배경 그림을 이 전장의 배경으로">지금 RP 배경</button></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-f="save">저장</button></div></div>`
     );
+    modal.querySelector('[data-f="bgnow"]').onclick = () =>
+      (modal.querySelector('[data-f="bg"]').value = ((A().ST.state.rp || {}).bg || {}).src || '');
     modal.querySelector('[data-f="save"]').onclick = () => saveField(modal, index);
   }
   async function saveField(modal, index) {
@@ -242,6 +244,7 @@
       n: value('n').value.trim(),
       icon: value('icon').value.trim() || '🏯',
       memo: value('memo').value.trim(),
+      bg: value('bg').value.trim(),
       roundRoll: value('roundRoll').checked
     };
     FIELD_KEYS.forEach(([key]) => (made[key] = +value(key).value || 0));
@@ -354,9 +357,7 @@
   /* 12-01 15:40 망령 「이 카드도. 이미지를 왼쪽에 초상 넣는 곳을 두고 · 감정 맺기 거처 얻기 비밀 얻기는 판정으로 묶고 · 행동은 인법으로 · HP 는 더 적절한 자리에 · 클릭해서 한장 요약」:
      왼쪽 초상(누르면 한 장 요약) / 오른쪽 첫 줄 이름 · 변조 · 「판정」「인법」 / 둘째 줄 생명력 여섯 칸 / 셋째 줄 맺은 감정(→) · 받은 감정(←) · 얻은 정보 */
   function ninjaCardHtml(c) {
-    const hens = (c.hencho || [])
-      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
-      .join('');
+    const hens = (c.hencho || []).map(henChipHtml).join('');
     const got = chars()
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
@@ -367,6 +368,7 @@
   }
   function drawRpBar() {
     watchFx();
+    watchHenTip();
     if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
     if (RP_CARDS && RP_CARDS.isConnected)
       RP_CARDS.innerHTML = chars()

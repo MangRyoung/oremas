@@ -5,9 +5,7 @@
   function miniHtml(c, nowId) {
     const able = canEdit(c.id);
     const state = c.out ? '탈락' : phase() === 'plot' ? (ready(c.id) ? '플롯 냄' : '플롯 중') : c.pos == null ? '대기' : `속도 ${c.pos}`;
-    const hens = (c.hencho || [])
-      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
-      .join('');
+    const hens = (c.hencho || []).map(henChipHtml).join('');
     const feels = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))
       .map(([otherId, name]) => `<span class="sgb-emo">→ ${esc(charOf(otherId).name)} · ${esc(name)}</span>`)
@@ -57,9 +55,7 @@
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
     const head = [sheet.school, sheet.sub, sheet.rank, sheet.cover, sheet.belief].filter(Boolean).map(metaHtml).join('');
-    const hens = (c.hencho || [])
-      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
-      .join('');
+    const hens = (c.hencho || []).map(henChipHtml).join('');
     const face = `<span class="sgb-sumface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
     const modal = A().openModal(
       `<div class="sgb-sum"><div class="sgb-sumhead">${face}<div><h2>${esc(c.name)}</h2><div class="sgb-ninhead">${head}${hens}</div>${pipsHtml(c)}</div><span class="sgb-sp"></span><button class="btn ghost" data-x>닫기</button></div>${sumBlock('감정', sumFeelHtml(c))}${infoHtml(c)}${sumSheetHtml(id, sheet)}</div>`

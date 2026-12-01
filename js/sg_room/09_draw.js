@@ -5,6 +5,33 @@
     const d = henOf(name);
     return `<div><b>${esc((d.icon || '') + ' ' + name)}</b> ${esc(d.fx || '효과 글이 없어요')}${d.cure ? ` <i>회복 《${esc(d.cure)}》</i>` : ''}</div>`;
   }
+  /* 12-01 망령 「변조는 커서 올리면 효과 뜨게」: 카드 · 요약의 변조 칩 한 벌 — 커서를 올리면(누르면) 효과 글 · 회복 특기가 말풍선으로 뜬다(showHenTip) */
+  function henChipHtml(name) {
+    const d = henOf(name);
+    const tip = `${d.fx || '효과 글이 없어요'}${d.cure ? ` — 회복 《${d.cure}》` : ''}`;
+    return `<span class="sgb-meta sgb-hen" tabindex="0" data-hentip="${esc(tip)}">${d.icon || ''} ${esc(name)}</span>`;
+  }
+  function showHenTip(chip) {
+    document.querySelectorAll('.sgb-tip').forEach(tip => tip.remove());
+    if (!chip) return;
+    const tip = document.createElement('div');
+    tip.className = 'sgb-tip';
+    tip.textContent = chip.dataset.hentip;
+    document.body.appendChild(tip);
+    const at = chip.getBoundingClientRect();
+    const size = tip.getBoundingClientRect();
+    tip.style.left = Math.max(6, Math.min(window.innerWidth - size.width - 6, at.left)) + 'px';
+    tip.style.top = (at.top - size.height - 6 < 6 ? at.bottom + 6 : at.top - size.height - 6) + 'px';
+  }
+  let henTipOn = false;
+  function watchHenTip() {
+    if (henTipOn) return;
+    henTipOn = true;
+    const chipOf = e => (e.target.closest ? e.target.closest('.sgb-hen') : null);
+    document.addEventListener('mouseover', e => showHenTip(chipOf(e)));
+    document.addEventListener('focusin', e => showHenTip(chipOf(e)));
+    document.addEventListener('click', e => showHenTip(chipOf(e)));
+  }
   function panelHtml(c) {
     const E = canEdit(c.id);
     const boxes = FIELDS.map(
@@ -67,7 +94,7 @@
         : '';
     const applyNow = now && now.id === c.id && E ? `<button type="button" class="btn xs pri" data-ougigo>오의 효과 적용</button>` : '';
     const gmBtn = isGm()
-      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
+      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
     return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
@@ -90,6 +117,50 @@
     return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
+  /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 크기(sg.size) — 토큰 · 스탠딩이 같이 커진다(보이는 것만 · 룰은 그대로) */
+  const TOKEN_SIZES = { 대형: { cls: 'szl', px: 72 }, 거대: { cls: 'szg', px: 100 } };
+  const SIZE_ORDER = ['', '대형', '거대'];
+  const sizeOf = c => TOKEN_SIZES[c.size] || { cls: '', px: 50 };
+  /* 12-01 망령 「플롯 쪽에서 스탠딩 띄울 공간」 「지형에 따라 배경이 바뀌면」: 플롯 칸 뒤에 옅은 배경(만든 전장의 그림 → 없으면 RP 배경)과 전장 빛깔,
+     플롯이 공개되면 닌자마다 자기 속도 칸 아래에 스탠딩이 선다. 스탠딩은 이름이 같은 RP 화자(인물 · 트레이너)의 지금 표정을 따른다 */
+  function standOf(c) {
+    const state = A().ST.state;
+    const same = x => x && x.name === c.name;
+    const who = Object.values((state.graph || {}).nodes || {}).find(same) || Object.values((state.roster || {}).trainers || {}).find(same);
+    const stand = who && (who.stands || [])[+who.standActive || 0];
+    return (stand && stand.src) || '';
+  }
+  function drawStage(area) {
+    let stage = area.querySelector('.sgb-stage');
+    if (!stage) {
+      stage = document.createElement('div');
+      stage.className = 'sgb-stage';
+      area.prepend(stage);
+    }
+    const image = fieldOf(fieldNow()).bg || ((A().ST.state.rp || {}).bg || {}).src || '';
+    stage.style.backgroundImage = image ? `url('${cssu(image)}')` : '';
+    area.dataset.field = fieldNow();
+  }
+  function placeStands(area, list) {
+    const shown = list.filter(c => c.pos != null && !c.out && standOf(c));
+    const keep = new Set(shown.map(c => c.id));
+    area.querySelectorAll('.sgb-stand').forEach(img => {
+      if (!keep.has(img.dataset.id)) img.remove();
+    });
+    shown.forEach(c => {
+      let img = area.querySelector(`.sgb-stand[data-id="${CSS.escape(c.id)}"]`);
+      if (!img) {
+        img = document.createElement('img');
+        img.dataset.id = c.id;
+        img.alt = '';
+        area.appendChild(img);
+      }
+      if (img.getAttribute('src') !== standOf(c)) img.src = standOf(c);
+      const same = shown.filter(x => x.pos === c.pos);
+      img.className = `sgb-stand ${sizeOf(c).cls}`;
+      img.style.left = (c.pos + 0.5) * 12.5 + (same.indexOf(c) - (same.length - 1) / 2) * 5 + '%';
+    });
+  }
   function placeTokens(area) {
     const L = chars();
     const keep = new Set(L.map(c => c.id));
@@ -102,26 +173,25 @@
       let tk = area.querySelector(`.sgb-tk[data-id="${CSS.escape(c.id)}"]`);
       if (!tk) {
         tk = document.createElement('div');
-        tk.className = 'sgb-tk';
         tk.dataset.id = c.id;
         area.appendChild(tk);
       }
       tk.title = c.name;
       tk.textContent = c.image ? '' : c.name.slice(0, 1);
       tk.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
-      tk.classList.toggle('out', !!c.out);
-      tk.classList.toggle('npc', c.kind !== '닌자');
-      tk.classList.toggle('mine', mine(c.id));
+      tk.className = `sgb-tk ${c.pos == null ? '' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
       if (c.pos == null) {
         tk.style.left = ((waiting.indexOf(c) + 0.5) / Math.max(waiting.length, 4)) * 100 + '%';
         tk.style.top = 'calc(100% - 58px)';
       } else {
-        const row = stack[c.pos] || 0;
-        stack[c.pos] = row + 1;
+        const top = stack[c.pos] || 40;
+        stack[c.pos] = top + sizeOf(c).px + 8;
         tk.style.left = (c.pos + 0.5) * 12.5 + '%';
-        tk.style.top = 40 + row * 58 + 'px';
+        tk.style.top = top + 'px';
       }
     });
+    drawStage(area);
+    placeStands(area, L);
   }
   let ROOT = null;
   function draw() {

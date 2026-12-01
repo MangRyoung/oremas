@@ -1162,6 +1162,33 @@ window.OM_SG_UI = (() => {
     const d = henOf(name);
     return `<div><b>${esc((d.icon || '') + ' ' + name)}</b> ${esc(d.fx || '효과 글이 없어요')}${d.cure ? ` <i>회복 《${esc(d.cure)}》</i>` : ''}</div>`;
   }
+  /* 12-01 망령 「변조는 커서 올리면 효과 뜨게」: 카드 · 요약의 변조 칩 한 벌 — 커서를 올리면(누르면) 효과 글 · 회복 특기가 말풍선으로 뜬다(showHenTip) */
+  function henChipHtml(name) {
+    const d = henOf(name);
+    const tip = `${d.fx || '효과 글이 없어요'}${d.cure ? ` — 회복 《${d.cure}》` : ''}`;
+    return `<span class="sgb-meta sgb-hen" tabindex="0" data-hentip="${esc(tip)}">${d.icon || ''} ${esc(name)}</span>`;
+  }
+  function showHenTip(chip) {
+    document.querySelectorAll('.sgb-tip').forEach(tip => tip.remove());
+    if (!chip) return;
+    const tip = document.createElement('div');
+    tip.className = 'sgb-tip';
+    tip.textContent = chip.dataset.hentip;
+    document.body.appendChild(tip);
+    const at = chip.getBoundingClientRect();
+    const size = tip.getBoundingClientRect();
+    tip.style.left = Math.max(6, Math.min(window.innerWidth - size.width - 6, at.left)) + 'px';
+    tip.style.top = (at.top - size.height - 6 < 6 ? at.bottom + 6 : at.top - size.height - 6) + 'px';
+  }
+  let henTipOn = false;
+  function watchHenTip() {
+    if (henTipOn) return;
+    henTipOn = true;
+    const chipOf = e => (e.target.closest ? e.target.closest('.sgb-hen') : null);
+    document.addEventListener('mouseover', e => showHenTip(chipOf(e)));
+    document.addEventListener('focusin', e => showHenTip(chipOf(e)));
+    document.addEventListener('click', e => showHenTip(chipOf(e)));
+  }
   function panelHtml(c) {
     const E = canEdit(c.id);
     const boxes = FIELDS.map(
@@ -1224,7 +1251,7 @@ window.OM_SG_UI = (() => {
         : '';
     const applyNow = now && now.id === c.id && E ? `<button type="button" class="btn xs pri" data-ougigo>오의 효과 적용</button>` : '';
     const gmBtn = isGm()
-      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
+      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
     return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
@@ -1247,6 +1274,50 @@ window.OM_SG_UI = (() => {
     return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
+  /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 크기(sg.size) — 토큰 · 스탠딩이 같이 커진다(보이는 것만 · 룰은 그대로) */
+  const TOKEN_SIZES = { 대형: { cls: 'szl', px: 72 }, 거대: { cls: 'szg', px: 100 } };
+  const SIZE_ORDER = ['', '대형', '거대'];
+  const sizeOf = c => TOKEN_SIZES[c.size] || { cls: '', px: 50 };
+  /* 12-01 망령 「플롯 쪽에서 스탠딩 띄울 공간」 「지형에 따라 배경이 바뀌면」: 플롯 칸 뒤에 옅은 배경(만든 전장의 그림 → 없으면 RP 배경)과 전장 빛깔,
+     플롯이 공개되면 닌자마다 자기 속도 칸 아래에 스탠딩이 선다. 스탠딩은 이름이 같은 RP 화자(인물 · 트레이너)의 지금 표정을 따른다 */
+  function standOf(c) {
+    const state = A().ST.state;
+    const same = x => x && x.name === c.name;
+    const who = Object.values((state.graph || {}).nodes || {}).find(same) || Object.values((state.roster || {}).trainers || {}).find(same);
+    const stand = who && (who.stands || [])[+who.standActive || 0];
+    return (stand && stand.src) || '';
+  }
+  function drawStage(area) {
+    let stage = area.querySelector('.sgb-stage');
+    if (!stage) {
+      stage = document.createElement('div');
+      stage.className = 'sgb-stage';
+      area.prepend(stage);
+    }
+    const image = fieldOf(fieldNow()).bg || ((A().ST.state.rp || {}).bg || {}).src || '';
+    stage.style.backgroundImage = image ? `url('${cssu(image)}')` : '';
+    area.dataset.field = fieldNow();
+  }
+  function placeStands(area, list) {
+    const shown = list.filter(c => c.pos != null && !c.out && standOf(c));
+    const keep = new Set(shown.map(c => c.id));
+    area.querySelectorAll('.sgb-stand').forEach(img => {
+      if (!keep.has(img.dataset.id)) img.remove();
+    });
+    shown.forEach(c => {
+      let img = area.querySelector(`.sgb-stand[data-id="${CSS.escape(c.id)}"]`);
+      if (!img) {
+        img = document.createElement('img');
+        img.dataset.id = c.id;
+        img.alt = '';
+        area.appendChild(img);
+      }
+      if (img.getAttribute('src') !== standOf(c)) img.src = standOf(c);
+      const same = shown.filter(x => x.pos === c.pos);
+      img.className = `sgb-stand ${sizeOf(c).cls}`;
+      img.style.left = (c.pos + 0.5) * 12.5 + (same.indexOf(c) - (same.length - 1) / 2) * 5 + '%';
+    });
+  }
   function placeTokens(area) {
     const L = chars();
     const keep = new Set(L.map(c => c.id));
@@ -1259,26 +1330,25 @@ window.OM_SG_UI = (() => {
       let tk = area.querySelector(`.sgb-tk[data-id="${CSS.escape(c.id)}"]`);
       if (!tk) {
         tk = document.createElement('div');
-        tk.className = 'sgb-tk';
         tk.dataset.id = c.id;
         area.appendChild(tk);
       }
       tk.title = c.name;
       tk.textContent = c.image ? '' : c.name.slice(0, 1);
       tk.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
-      tk.classList.toggle('out', !!c.out);
-      tk.classList.toggle('npc', c.kind !== '닌자');
-      tk.classList.toggle('mine', mine(c.id));
+      tk.className = `sgb-tk ${c.pos == null ? '' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
       if (c.pos == null) {
         tk.style.left = ((waiting.indexOf(c) + 0.5) / Math.max(waiting.length, 4)) * 100 + '%';
         tk.style.top = 'calc(100% - 58px)';
       } else {
-        const row = stack[c.pos] || 0;
-        stack[c.pos] = row + 1;
+        const top = stack[c.pos] || 40;
+        stack[c.pos] = top + sizeOf(c).px + 8;
         tk.style.left = (c.pos + 0.5) * 12.5 + '%';
-        tk.style.top = 40 + row * 58 + 'px';
+        tk.style.top = top + 'px';
       }
     });
+    drawStage(area);
+    placeStands(area, L);
   }
   let ROOT = null;
   function draw() {
@@ -1645,8 +1715,10 @@ window.OM_SG_UI = (() => {
         `<label class="sgb-actline"><b class="small">${label}</b><input type="number" data-f="${key}" value="${+f[key] || 0}" style="width:70px"></label>`
     ).join('');
     const modal = A().openModal(
-      `<div class="mhead"><h2>${f.n ? '전장 고치기' : '전장 만들기'}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><input type="text" data-f="icon" value="${esc(f.icon || '🏯')}" style="width:56px;text-align:center" title="그림 글자"><input type="text" data-f="n" value="${esc(f.n || '')}" placeholder="전장 이름" style="flex:1;min-width:140px"></div>${numbers}<label class="sgb-actline"><input type="checkbox" data-f="roundRoll" ${f.roundRoll ? 'checked' : ''}><span>라운드 끝마다 1D6 — 지난 라운드 수 이하면 모두 접근전 대미지 1</span></label><div class="sgb-actline"><input type="text" data-f="memo" value="${esc(f.memo || '')}" placeholder="그 밖의 효과(글로만 보여요 · 자동으로 들지 않아요)" style="flex:1"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-f="save">저장</button></div></div>`
+      `<div class="mhead"><h2>${f.n ? '전장 고치기' : '전장 만들기'}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><input type="text" data-f="icon" value="${esc(f.icon || '🏯')}" style="width:56px;text-align:center" title="그림 글자"><input type="text" data-f="n" value="${esc(f.n || '')}" placeholder="전장 이름" style="flex:1;min-width:140px"></div>${numbers}<label class="sgb-actline"><input type="checkbox" data-f="roundRoll" ${f.roundRoll ? 'checked' : ''}><span>라운드 끝마다 1D6 — 지난 라운드 수 이하면 모두 접근전 대미지 1</span></label><div class="sgb-actline"><input type="text" data-f="memo" value="${esc(f.memo || '')}" placeholder="그 밖의 효과(글로만 보여요 · 자동으로 들지 않아요)" style="flex:1"></div><div class="sgb-actline"><input type="text" data-f="bg" value="${esc(f.bg || '')}" placeholder="플롯 칸 배경 그림 주소(비우면 RP 배경)" style="flex:1"><button type="button" class="btn" data-f="bgnow" title="지금 RP 배경 그림을 이 전장의 배경으로">지금 RP 배경</button></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-f="save">저장</button></div></div>`
     );
+    modal.querySelector('[data-f="bgnow"]').onclick = () =>
+      (modal.querySelector('[data-f="bg"]').value = ((A().ST.state.rp || {}).bg || {}).src || '');
     modal.querySelector('[data-f="save"]').onclick = () => saveField(modal, index);
   }
   async function saveField(modal, index) {
@@ -1655,6 +1727,7 @@ window.OM_SG_UI = (() => {
       n: value('n').value.trim(),
       icon: value('icon').value.trim() || '🏯',
       memo: value('memo').value.trim(),
+      bg: value('bg').value.trim(),
       roundRoll: value('roundRoll').checked
     };
     FIELD_KEYS.forEach(([key]) => (made[key] = +value(key).value || 0));
@@ -1767,9 +1840,7 @@ window.OM_SG_UI = (() => {
   /* 12-01 15:40 망령 「이 카드도. 이미지를 왼쪽에 초상 넣는 곳을 두고 · 감정 맺기 거처 얻기 비밀 얻기는 판정으로 묶고 · 행동은 인법으로 · HP 는 더 적절한 자리에 · 클릭해서 한장 요약」:
      왼쪽 초상(누르면 한 장 요약) / 오른쪽 첫 줄 이름 · 변조 · 「판정」「인법」 / 둘째 줄 생명력 여섯 칸 / 셋째 줄 맺은 감정(→) · 받은 감정(←) · 얻은 정보 */
   function ninjaCardHtml(c) {
-    const hens = (c.hencho || [])
-      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
-      .join('');
+    const hens = (c.hencho || []).map(henChipHtml).join('');
     const got = chars()
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
@@ -1780,6 +1851,7 @@ window.OM_SG_UI = (() => {
   }
   function drawRpBar() {
     watchFx();
+    watchHenTip();
     if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
     if (RP_CARDS && RP_CARDS.isConnected)
       RP_CARDS.innerHTML = chars()
@@ -1820,9 +1892,7 @@ window.OM_SG_UI = (() => {
   function miniHtml(c, nowId) {
     const able = canEdit(c.id);
     const state = c.out ? '탈락' : phase() === 'plot' ? (ready(c.id) ? '플롯 냄' : '플롯 중') : c.pos == null ? '대기' : `속도 ${c.pos}`;
-    const hens = (c.hencho || [])
-      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
-      .join('');
+    const hens = (c.hencho || []).map(henChipHtml).join('');
     const feels = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))
       .map(([otherId, name]) => `<span class="sgb-emo">→ ${esc(charOf(otherId).name)} · ${esc(name)}</span>`)
@@ -1872,9 +1942,7 @@ window.OM_SG_UI = (() => {
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
     const head = [sheet.school, sheet.sub, sheet.rank, sheet.cover, sheet.belief].filter(Boolean).map(metaHtml).join('');
-    const hens = (c.hencho || [])
-      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
-      .join('');
+    const hens = (c.hencho || []).map(henChipHtml).join('');
     const face = `<span class="sgb-sumface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
     const modal = A().openModal(
       `<div class="sgb-sum"><div class="sgb-sumhead">${face}<div><h2>${esc(c.name)}</h2><div class="sgb-ninhead">${head}${hens}</div>${pipsHtml(c)}</div><span class="sgb-sp"></span><button class="btn ghost" data-x>닫기</button></div>${sumBlock('감정', sumFeelHtml(c))}${infoHtml(c)}${sumSheetHtml(id, sheet)}</div>`
@@ -1978,6 +2046,10 @@ window.OM_SG_UI = (() => {
     }
     if (D.item) return changeItem(...D.item.split('|'));
     if (D.itemadd) return openItemAdd(D.itemadd);
+    if (D.size) {
+      const c = chars().find(x => x.id === D.size);
+      return A().set(path(D.size, 'size'), SIZE_ORDER[(SIZE_ORDER.indexOf(c.size || '') + 1) % SIZE_ORDER.length] || null);
+    }
     if (D.out) {
       const c = chars().find(x => x.id === D.out);
       A().set(path(D.out, 'out'), !c.out);

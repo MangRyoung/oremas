@@ -90,6 +90,10 @@
     }
     if (D.item) return changeItem(...D.item.split('|'));
     if (D.itemadd) return openItemAdd(D.itemadd);
+    if (D.size) {
+      const c = chars().find(x => x.id === D.size);
+      return A().set(path(D.size, 'size'), SIZE_ORDER[(SIZE_ORDER.indexOf(c.size || '') + 1) % SIZE_ORDER.length] || null);
+    }
     if (D.out) {
       const c = chars().find(x => x.id === D.out);
       A().set(path(D.out, 'out'), !c.out);
