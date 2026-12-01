@@ -714,6 +714,9 @@
     }
     return null;
   }
+  /* 12-01 망령 「코칭이 왜 자기 자신 포함되어 있어?」: 범위 「아군 전체」라도 자신에게는 걸리지 않는 기술 — 글에 「자신을 제외」가 있거나(드래곤옐) 이 표에 든 것 */
+  const ALLY_ALL_NO_SELF = ['코칭'];
+  const allyAllNoSelf = mv => ALLY_ALL_NO_SELF.includes(String(mv.name || '').trim()) || /자신을\s*제외/.test(String(mv.eff || ''));
   function defaultTargets(b, mid, moveIdx) {
     const m = b.mons[mid];
     if (!m || moveIdx === '' || moveIdx === 'switch') return [];
@@ -730,6 +733,7 @@
       allies = slots.filter(s => sameT(s.mon, m, b) && s.mon.id !== mid);
     if (r === '자신') return my ? [my.slot] : [];
     if (r === '상대 전체' || r === '적진') return enemies.map(s => s.slot);
+    if (r === '아군 전체' && allyAllNoSelf(mv)) return allies.map(s => s.slot);
     if (r === '아군 전체' || r === '자진') return slots.filter(s => sameT(s.mon, m, b)).map(s => s.slot);
     if (r === '자신 이외') return slots.filter(s => s.mon.id !== mid).map(s => s.slot);
     if (r === '전체' || r === '필드 전체') return slots.map(s => s.slot);
