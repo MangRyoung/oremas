@@ -57,6 +57,7 @@
 }
 @media (prefers-reduced-motion:reduce){.sgb-tk{transition:none}}
 .sgb-henfx{font-size:11px;line-height:1.45;color:var(--mute,#8a8a8a);margin-top:3px}
+.sgb-henfx>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sgb-henfx b{color:var(--yel,#ffd12e);font-weight:500}
 .sgb-henfx i{font-style:normal;opacity:.8}
 .sgb-locks{font-size:11px;color:var(--yel,#ffd12e);margin-top:3px}
