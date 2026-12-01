@@ -111,7 +111,7 @@ function lightBubbles(S, c) {
 /* 12-01 망령 「오른쪽 테마 글자 조정」: 강조색 바탕에 흰 글씨(#fff)를 박아 둔 칸(채팅 머리띠 · 고른 탭 · GM 꼬리표 …)은 밝기를 뒤집으면 검은 글씨가 돼 안 읽혔다.
    그런 규칙을 그 폴더의 css 에서 찾아 글씨를 종이 빛으로 돌려놓는다. 단추(.btn) · 말풍선(.bub)은 테마가 따로 칠하므로 뺀다.
    고른 것을 하나씩 따로 적는다 — :is() 로 묶으면 세기가 올라가 vtheme.css 의 html[data-lt] 손질(턴 칸 · 좌측 이름표)을 덮는다 */
-const ACCENT_BG = /background(-color)?:\s*var\(--red2?\)/;
+const ACCENT_BG = /background(-color)?:\s*var\(--red2?[,)]/;
 const WHITE_INK = /(^|[;{\s])color:\s*#fff(fff)?\b/;
 const MADE = ['shinobi.css', 'white.css'];
 function onAccentSelectors(dir) {
