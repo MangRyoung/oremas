@@ -159,31 +159,118 @@
     if (row) return applySceneRow(table, row, roll);
     A().sysLog(`【장면표】 🎲 ${table.name} 2D6 = ${roll} → 그 눈의 줄이 표에 없어요`, 'battle');
   }
-  function sceneTableSelect() {
+  /* 12-01 망령 「장소는 효과도 안보여주고 저렇게 투박하게 리스트업 해가지고 되겠어?」: 장면표 · 전장을 고르는 목록(select)을 그림 · 효과가 보이는 카드 창으로.
+     장면표 카드 = 배경 그림 · 2D6 눈 · 장면 이름 · BGM · 전환 메시지 / 전장 카드 = 그림 글자 · 이름 · 자동으로 드는 효과 */
+  function sceneCardHtml(table, row, index) {
+    const art = row.bg ? `<i class="sgb-cardart" style="background-image:url('${cssu(row.bg)}')"></i>` : '<i class="sgb-cardart none">배경 없음</i>';
+    const bgm = row.bgm ? `<small>♪ ${esc(row.bgmTitle || 'BGM')}</small>` : '';
+    return `<button type="button" class="sgb-card" data-scenerow="${esc(table.id)}|${index}">${art}<b>${row.no ? `<em>${esc(row.no)}</em>` : ''}${esc(row.n || '(이름 없음)')}</b>${bgm}${row.msg ? `<span>${esc(row.msg)}</span>` : ''}</button>`;
+  }
+  function openScenePicker() {
     const tables = SCENES.tables || [];
-    if (!tables.length) return '<button class="btn sm ghost" data-scenereload title="세션 노트의 장면표를 다시 읽어요">장면표 읽기</button>';
-    const groups = tables
+    const body = tables
       .map(
         t =>
-          `<optgroup label="${esc(t.name)}"><option value="${esc(t.id)}|@">🎲 2D6 으로 굴리기</option>${t.rows.map((r, i) => `<option value="${esc(t.id)}|${i}">${esc((r.no ? r.no + ' · ' : '') + (r.n || '(이름 없음)'))}</option>`).join('')}</optgroup>`
+          `<div class="sgb-cardhead"><b>${esc(t.name)}</b><button type="button" class="btn sm pri" data-scenerow="${esc(t.id)}|@">🎲 2D6 으로 굴리기</button></div><div class="sgb-cards">${t.rows.map((row, i) => sceneCardHtml(t, row, i)).join('')}</div>`
       )
       .join('');
-    return `<select data-scenerow title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요"><option value="">장면표</option>${groups}</select><button class="btn sm ghost" data-scenereload title="세션 노트의 장면표를 다시 읽어요">↻</button>`;
+    const empty = '<div class="sgb-note">이어 둔 세션 노트 캠페인에 장면표가 없어요 — 세션 노트 시트 탭 「장면표」에서 만들어요.</div>';
+    const modal = A().openModal(
+      `<div class="mhead"><h2>장면표</h2><span class="sp"></span><button class="btn sm ghost" data-scenereload>↻ 다시 읽기</button><button class="btn ghost" data-x>닫기</button></div>${body || empty}`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.scenereload != null) return loadSceneTables(true).then(openScenePicker);
+      if (!b.dataset.scenerow) return;
+      A().closeModal();
+      pickSceneRow(b.dataset.scenerow);
+    });
+  }
+  const fieldNow = () => meta().field || '평지';
+  function openFieldPicker() {
+    const cards = BATTLEFIELDS.map(
+      f =>
+        `<button type="button" class="sgb-card field ${f === fieldNow() ? 'on' : ''}" data-fieldset="${f}" ${isGm() ? '' : 'disabled'}><i class="sgb-cardart none">${FIELD_FX[f].icon}</i><b>${f}</b><span>${esc(FIELD_FX[f].note)}</span></button>`
+    ).join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>전장</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">전장 효과는 전투 중(플롯이 공개된 뒤)에만 자동으로 들어요.${isGm() ? '' : ' 전장은 GM 이 고릅니다.'}</div><div class="sgb-cards">${cards}</div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button[data-fieldset]');
+      if (!b || !isGm()) return;
+      A().closeModal();
+      A().set(['battle', 'sg', 'field'], b.dataset.fieldset);
+      A().sysLog(`【전장】 ${b.dataset.fieldset} — ${FIELD_FX[b.dataset.fieldset].note}`, 'battle');
+    });
+  }
+  const fieldChipHtml = () =>
+    `<button type="button" class="sgb-chip" data-fieldpick title="전장 — 누르면 전장마다의 효과를 봐요${isGm() ? ' · 바꿔요' : ''}">${FIELD_FX[fieldNow()].icon} ${esc(fieldNow())}<small>${esc(FIELD_FX[fieldNow()].note)}</small></button>`;
+  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」: 사이클을 손으로 앞뒤로 맞추고(변조 회복 판정 없이), 열려 있는 장면의 주인 · 종류를 바꾼다 */
+  async function stepCycle(step) {
+    const next = Math.min(cycleMax(), Math.max(1, cycleNow() + step));
+    if (next === cycleNow() && !meta().climax) return;
+    await A().setMany([
+      [['battle', 'sg', 'cycle'], next],
+      [['battle', 'sg', 'climax'], null]
+    ]);
+    A().sysLog(`【사이클】 ${next} / ${cycleMax()} (으)로 맞췄어요`, 'battle');
+  }
+  async function changeScene(value) {
+    const [id, kind] = value.split('|');
+    const owner = id === 'gm' ? { name: '마스터' } : charOf(id);
+    await A().set(['battle', 'sg', 'scene'], Object.assign({}, meta().scene, { id, n: owner.name, kind }));
+    A().sysLog(`【장면】 ${owner.name}의 ${kind} 장면으로 바꿨어요`, 'battle');
+  }
+  /* 장면 주인 고르기 줄 — picked = 지금 고른 「주인|종류」 */
+  function sceneOwnerOptions(owners, picked) {
+    return owners
+      .map(o =>
+        SCENE_KINDS.map(kind => {
+          const value = `${o.id}|${kind}`;
+          return `<option value="${esc(value)}" ${value === picked ? 'selected' : ''}>${esc(o.name)} — ${kind} 장면</option>`;
+        }).join('')
+      )
+      .join('');
+  }
+  function sceneNowHtml(scene) {
+    if (!scene) return '<span class="sgb-tag">장면 사이</span>';
+    const place = scene.place ? `<span class="sgb-tag ok">📍 ${esc(scene.place)}</span>` : '';
+    if (!isGm()) return `<span class="sgb-tag ok">${esc(scene.n)}의 ${esc(scene.kind)} 장면</span>${place}`;
+    const everyone = chars()
+      .map(c => ({ id: c.id, name: c.name }))
+      .concat({ id: 'gm', name: '마스터' });
+    return `<select data-scenechange title="지금 장면의 주인 · 종류 — 바꾸면 그대로 고쳐져요">${sceneOwnerOptions(everyone, `${scene.id}|${scene.kind}`)}</select>${place}`;
   }
   function mainBarHtml() {
     const scene = meta().scene;
     const head = meta().climax ? '클라이맥스' : `사이클 ${cycleNow()} / ${cycleMax()}`;
-    const now = scene
-      ? `<span class="sgb-tag ok">${esc(scene.n)}의 ${esc(scene.kind)} 장면${scene.place ? ' · ' + esc(scene.place) : ''}</span>`
-      : '<span class="sgb-tag">장면 사이</span>';
-    if (!isGm()) return `<b class="sgb-round">${head}</b>${now}`;
+    if (!isGm()) return `<b class="sgb-round">${head}</b>${sceneNowHtml(scene)}`;
     const owners = chars()
       .filter(c => !sceneDone(c.id))
       .map(c => ({ id: c.id, name: c.name }))
       .concat({ id: 'gm', name: '마스터' });
     const starter = scene
-      ? `${sceneTableSelect()}<button class="btn sm pri" data-sceneend>장면 끝</button>`
-      : `<select data-scene title="장면을 가질 사람 — 이번 사이클에 이미 장면을 가진 닌자는 빠져요"><option value="">＋ 장면 시작</option>${owners.map(o => SCENE_KINDS.map(kind => `<option value="${esc(o.id)}|${kind}">${esc(o.name)} — ${kind} 장면</option>`).join('')).join('')}</select>`;
+      ? `<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button><button class="btn sm pri" data-sceneend>장면 끝</button>`
+      : `<select data-scene title="장면을 가질 사람 — 이번 사이클에 이미 장면을 가진 닌자는 빠져요"><option value="">＋ 장면 시작</option>${sceneOwnerOptions(owners, '')}</select>`;
     const max = `<select data-cyclemax title="모두 몇 사이클">${[2, 3, 4, 5, 6].map(n => `<option ${n === cycleMax() ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
-    return `<b class="sgb-round">${head}</b>${max}${now}${starter}<button class="btn sm ghost" data-cycle title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복</button><i class="sgb-brk"></i>`;
+    const step = `<button class="btn xs ghost" data-cyclestep="-1" title="사이클을 하나 앞으로 (판정 없이)">◀</button><button class="btn xs ghost" data-cyclestep="1" title="사이클을 하나 뒤로 (판정 없이)">▶</button>`;
+    return `<b class="sgb-round">${head}</b>${step}${max}${sceneNowHtml(scene)}${starter}<button class="btn sm ghost" data-cycle title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복</button>`;
+  }
+  /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장 */
+  let RP_BAR = null;
+  function drawRpBar() {
+    if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
+  }
+  function rpBar(el) {
+    RP_BAR = el.querySelector(':scope > .sgb-rpbar');
+    if (!RP_BAR) {
+      RP_BAR = document.createElement('div');
+      RP_BAR.className = 'sgb-bar sgb-rpbar';
+      RP_BAR.addEventListener('click', onClick);
+      RP_BAR.addEventListener('change', onChange);
+      el.prepend(RP_BAR);
+    }
+    drawRpBar();
+    if (isGm()) loadSceneTables(false);
   }

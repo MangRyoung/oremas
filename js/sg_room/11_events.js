@@ -25,7 +25,9 @@
     if (D.next != null) return nextRound(false);
     if (D.cycle != null) return nextCycle();
     if (D.sceneend != null) return endScene();
-    if (D.scenereload != null) return loadSceneTables(true);
+    if (D.scenepick != null) return openScenePicker();
+    if (D.fieldpick != null) return openFieldPicker();
+    if (D.cyclestep) return stepCycle(+D.cyclestep);
     if (D.emopick) {
       const [id, name] = D.emopick.split('|');
       return pickEmotion(id, name);
@@ -104,13 +106,12 @@
     const t = e.target;
     const D = t.dataset;
     if (D.scene != null) return t.value ? startScene(t.value) : null;
-    if (D.scenerow != null) return t.value ? pickSceneRow(t.value) : null;
+    if (D.scenechange != null) return changeScene(t.value);
     if (D.cyclemax != null) return A().set(['battle', 'sg', 'cycleMax'], +t.value);
-    if (D.field != null) return A().set(['battle', 'sg', 'field'], t.value);
     if (D.insightmode != null) return A().set(['battle', 'sg', 'insight'], t.checked || null);
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
     if (D.hadd && t.value) return t.value[0] === '@' ? rollHencho(D.hadd, t.value.slice(1)) : addHencho(D.hadd, t.value);
   }
 
-  return { render };
+  return { render, rpBar };
 })();

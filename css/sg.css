@@ -142,3 +142,23 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 .sgb-emopick{display:inline-flex;align-items:center;gap:4px;font-size:12px}
 .sgb-mod{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg2,#ccc)}
 .sgb-mod input{width:52px;padding:1px 4px;font-size:12px}
+/* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서」「장소는 효과도 안보여주고 저렇게 투박하게」: RP 화면 장면 띠 · 전장 칩 · 장면표 / 전장 카드 창 */
+.scene>.sgb-rpbar{padding:6px 10px;margin:0 0 6px;border:1px solid var(--line,#333);background:var(--panel,#1a1a1a)}
+.sgb-bar select{font-size:13px;padding:2px 6px;max-width:220px}
+.sgb-chip{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;padding:2px 10px;border:1px solid var(--line2,#555);border-radius:999px;background:var(--panel2,#222);color:var(--fg,#eee);cursor:pointer}
+.sgb-chip small{font-size:11.5px;color:var(--fg2,#ccc);font-weight:400}
+.sgb-chip:hover{border-color:var(--yel,#ffd12e)}
+.sgb-cardhead{display:flex;align-items:center;gap:10px;margin:12px 0 6px}
+.sgb-cardhead b{font-family:var(--head,inherit);font-size:16px;flex:1}
+.sgb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.sgb-card{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:0 0 8px;text-align:left;font:inherit;color:var(--fg,#eee);background:var(--panel2,#222);border:1px solid var(--line,#333);cursor:pointer;overflow:hidden}
+.sgb-card:hover:not(:disabled),.sgb-card.on{border-color:var(--yel,#ffd12e);box-shadow:0 0 0 1px var(--yel,#ffd12e)}
+.sgb-card:disabled{cursor:default}
+.sgb-card>b,.sgb-card>small,.sgb-card>span{padding:0 8px}
+.sgb-card>b{font-size:14px;display:flex;align-items:center;gap:6px}
+.sgb-card>b em{font-style:normal;font-size:12px;min-width:22px;text-align:center;padding:0 4px;background:var(--red,#e4002b);color:#fff}
+.sgb-card>small{font-size:11.5px;color:var(--fg2,#ccc)}
+.sgb-card>span{font-size:12px;color:var(--fg2,#ccc);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-weight:400}
+.sgb-cardart{display:block;height:84px;background:var(--bg2,#111) center/cover no-repeat;margin-bottom:5px}
+.sgb-cardart.none{display:grid;place-items:center;font-style:normal;font-size:12px;color:var(--mute,#888)}
+.sgb-card.field .sgb-cardart{height:56px;font-size:30px}

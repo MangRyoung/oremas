@@ -3580,6 +3580,15 @@
   /* ---------- 씬 ---------- */
   /* 12-01 망령 「웹툴 방을 시노비가미로도」: 방 설정 「시노비가미 방」(rp.sys = 'sg')이면 배틀 탭 자리에 플롯 배틀(js/sg_room.js)이 뜬다 */
   const sgRoom = () => ((ST.state || {}).rp || {}).sys === 'sg';
+  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」: 시노비가미 방이면 RP 화면 맨 위에 장면 띠(js/sg_room 의 rpBar)를 얹는다 */
+  function sgRpBar(el) {
+    const old = el.querySelector(':scope > .sgb-rpbar');
+    if (!sgRoom()) return old && old.remove();
+    ensure('sg').then(
+      () => VIEW === 'rp' && sgRoom() && window.OM_SG_UI.rpBar(el),
+      () => {}
+    );
+  }
   const viewName = (k, n) => (k === 'battle' && sgRoom() ? '플롯' : n);
   function scene() {
     return ST.state.scene || 'rp';
@@ -3914,7 +3923,10 @@
       } else if (VIEW === 'report') window.OM_REPORT_UI.render(el);
       else if (VIEW === 'guide') {
         if (!lazyView('guide')) window.OM_GUIDE_UI.render(el);
-      } else window.OM_RP_UI.render(el);
+      } else {
+        window.OM_RP_UI.render(el);
+        sgRpBar(el);
+      }
     } catch (err) {
       console.error(err);
       const n = (VIEWS.find(x => x[0] === VIEW) || [0, VIEW])[1];

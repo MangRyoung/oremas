@@ -18,12 +18,12 @@ window.OM_SG_UI = (() => {
   /* 12-01 망령 「전부 다」(전장 효과): 전장마다의 자동 효과 — evade 회피 판정 보정 · fumble 펌블치 더하기 · fumbleDmg 펌블하면 접근전 대미지 · range 공격 인법 간격 더하기 ·
      roundRoll 라운드 끝에 1D6 이 지난 라운드 수 이하면 모두 접근전 대미지 1. 숫자는 감우 기억값 — 망령 확인 필요 */
   const FIELD_FX = {
-    평지: { note: '효과 없음' },
-    수중: { evade: -2, note: '회피 판정 −2' },
-    고소: { fumbleDmg: 1, note: '펌블하면 접근전 대미지 1' },
-    악천후: { range: 1, note: '공격 인법 간격 +1' },
-    혼잡: { fumble: 1, note: '펌블치 +1' },
-    위험지대: { roundRoll: true, note: '라운드 끝 1D6 ≤ 지난 라운드 수면 모두 접근전 대미지 1' }
+    평지: { icon: '🌾', note: '효과 없음' },
+    수중: { icon: '🌊', evade: -2, note: '회피 판정 −2' },
+    고소: { icon: '⛰', fumbleDmg: 1, note: '펌블하면 접근전 대미지 1' },
+    악천후: { icon: '⛈', range: 1, note: '공격 인법 간격 +1' },
+    혼잡: { icon: '👥', fumble: 1, note: '펌블치 +1' },
+    위험지대: { icon: '☠', roundRoll: true, note: '라운드 끝 1D6 ≤ 지난 라운드 수면 모두 접근전 대미지 1' }
   };
   const MY = { round: -1, plots: {}, loaded: '' }; /* 이번 라운드에 내가 고른 플롯 (공개 전에는 이 브라우저와 비밀 칸에만) */
   const battle = () => A().ST.state.battle || {};

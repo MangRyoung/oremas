@@ -86,12 +86,7 @@
     const gm = isGm()
       ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<label class="sgb-many" title="켜면 오의를 보는 것만으로는 정보를 못 얻고, 간파 판정에 성공해야 얻어요"><input type="checkbox" data-insightmode ${meta().insight ? 'checked' : ''}> 오의는 간파 판정으로</label><button class="btn sm ghost" data-end>전투 끝</button>`
       : '';
-    const field = isGm()
-      ? `<select data-field title="전장">${BATTLEFIELDS.map(f => `<option ${f === (meta().field || '평지') ? 'selected' : ''}>${f}</option>`).join('')}</select>`
-      : `<span class="sgb-tag">전장 · ${esc(meta().field || '평지')}</span>`;
-    const fieldNote =
-      (meta().field || '평지') !== '평지' ? `<span class="sgb-tag" title="전투 중에만 들어요">${esc(FIELD_FX[meta().field].note)}</span>` : '';
-    return `${mainBarHtml()}${isGm() ? '' : '<i class="sgb-brk"></i>'}<b class="sgb-round">라운드 ${round()}</b>${field}${fieldNote}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
+    return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   function placeTokens(area) {
@@ -129,6 +124,7 @@
   }
   let ROOT = null;
   function draw() {
+    drawRpBar();
     if (!ROOT || !ROOT.isConnected) return;
     const L = chars();
     ROOT.querySelector('.sgb-bar').innerHTML = toolbarHtml();
