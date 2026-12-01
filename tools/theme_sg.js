@@ -73,21 +73,38 @@ const EXTRA = [
   `${SG} .sgb-tk{border-radius:0;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);border:0;outline:2px solid #d8343f;background-color:#2a1418}`,
   `${SG} .sgb-round{font-family:'Nanum Brush Script','Song Myung',serif;font-size:26px}`
 ];
+/* 맨 바깥 규칙 단위로 자른다 (여러 줄에 걸친 규칙 · @keyframes 도 한 덩이) — 줄 단위로 자르면 괄호가 깨진다 */
+function blocks(css) {
+  const out = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === '{') depth++;
+    else if (css[i] === '}' && --depth === 0) {
+      out.push(css.slice(start, i + 1).trim());
+      start = i + 1;
+    }
+  }
+  return out;
+}
 function build(dir) {
-  const src = fs.readFileSync(path.join(dir, 'css/chaldea.css'), 'utf8');
-  const rules = src
-    .split('\n')
-    .filter(line => line.includes('data-vt="cd"') && !/emblem/.test(line))
-    .map(line =>
-      line
+  const src = fs
+    .readFileSync(path.join(dir, 'css/chaldea.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/@import[^;]+;/g, '');
+  const frames = [...src.matchAll(/@keyframes\s+([\w-]+)/g)].map(m => m[1]);
+  const rules = blocks(src)
+    .filter(block => !/emblem/.test(block))
+    .map(block =>
+      frames
+        .reduce((text, name) => text.replace(new RegExp('\\b' + name + '\\b', 'g'), 'sg_' + name), block)
         .replace(/data-vt="cd"/g, 'data-vt="sg"')
         .replace(/#([0-9a-fA-F]{6})\b/g, (m, h) => '#' + (HEX[h.toLowerCase()] || h))
         .replace(/rgba\((\d+),\s*(\d+),\s*(\d+)/g, (m, r, g, b) => 'rgba(' + (RGB[`${r},${g},${b}`] || `${r},${g},${b}`))
         .replace(/Rajdhani,'Gothic A1'(,sans-serif)?/g, "'Song Myung','Noto Serif KR',serif")
-        .replace(/--cd:/g, '--sgc:')
     );
   const head = `${FONT_IMPORT}\n/* ⚠ 만들어지는 파일 — 시노비(sg) 테마. 웹툴 저장소의 tools/theme_sg.js 가 css/chaldea.css 에서 만든다 (직접 고치지 않는다) */\n`;
   fs.writeFileSync(path.join(dir, 'css/shinobi.css'), head + rules.join('\n') + '\n' + EXTRA.join('\n') + '\n');
-  console.log(dir, '→ css/shinobi.css', rules.length, '줄');
+  console.log(dir, '→ css/shinobi.css', rules.length, '덩이');
 }
 (process.argv.slice(2).length ? process.argv.slice(2) : ['.']).forEach(build);
