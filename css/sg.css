@@ -68,3 +68,4 @@
 @keyframes sgbHurt{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
 @keyframes sgbBlink{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.sgb-area.flash::after,.sgb-tk.hurt,.sgb-evade{animation:none}}
+.sgb-many{display:inline-flex;align-items:center;gap:3px;font-size:12px;border:1px solid var(--line,#333);padding:1px 6px;cursor:pointer}
