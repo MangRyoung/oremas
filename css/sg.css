@@ -323,8 +323,6 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-ninfx.clamp.open{display:block}
 .sgb-nin{padding:5px 8px}
 .sgb-skills{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line,#333);border:1px solid var(--line2,#555)}
-.sgb-skillhead{display:contents}
-.sgb-skillhead b{background:var(--fg,#eee);color:var(--bg,#000);font-size:12px;text-align:center;padding:2px 0}
 .sgb-skills button{display:flex;align-items:center;justify-content:space-between;gap:2px;min-width:0;padding:2px 4px;border:0;background:var(--panel,#1a1a1a);color:var(--fg2,#ccc);font:inherit;font-size:11.5px;cursor:pointer;text-align:left}
 .sgb-skills button span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sgb-skills button b{flex:none;font-size:11px;opacity:.7}
@@ -366,3 +364,8 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-rollbar>:not(b){flex:none}
 .sgb-rollbar .sgb-mod input{width:40px}
 .sgb-rollbar .btn{padding-left:10px;padding-right:10px}
+/* 12-01 15:59 망령 「특기분야 사이의 공백 갭」: 특기표는 갭 · 분야 · 갭 · … · 갭 열세 줄. 빈 갭은 바탕 빛, 메운 갭은 특기 빛 */
+.sgb-skills{grid-template-columns:7px repeat(6,minmax(0,1fr) 7px);background:var(--line,#333)}
+.sgb-skills>b{background:var(--fg,#eee);color:var(--bg,#000);font-size:12px;text-align:center;padding:2px 0}
+.sgb-skills i.gap{background:var(--bg2,#111)}
+.sgb-skills i.gap.fill{background:var(--yel,#ffd12e);opacity:.55}

@@ -33,10 +33,7 @@
   function targetOf(id, skill) {
     const sheet = sheetOf(id);
     if (!sheet || !X() || !(sheet.skills || []).length) return null;
-    const gaps = X().fieldGaps(sheet.field);
-    (sheet.gapsX || []).forEach((v, i) => {
-      if (v) gaps[i] = true;
-    });
+    const gaps = skillGaps(sheet);
     const locked = lockedOf(charOf(id), 'skill_lock');
     return X().target(
       skill,
