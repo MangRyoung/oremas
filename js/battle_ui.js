@@ -22264,6 +22264,30 @@ window.OM_BATTLE_UI = (() => {
       }
     } catch (e) {}
   }
+  /* 12-01 망령 「쉬프트업 자동화 안되있네 해둬」: 기술 글 「턴 종료 시까지 아군의 「스피드」를 강화(1.5배)한다」 — 맞은 아군에게 이번 턴 스피드 배율을 건다 (감싸기 coverFire 와 같은 길 · 행동 순서는 스피드가 바뀌면 저절로 다시 선다) */
+  const SHIFT_UP_RE = /턴\s*종료\s*시까지\s*아군의\s*「\s*스피드\s*」\s*를\s*강화\s*\(\s*(\d+(?:\.\d+)?)\s*배\s*\)/;
+  async function shiftUpFire(mid, R) {
+    try {
+      const hit = R && !R.check && R.mv ? String(R.mv.eff || '').match(SHIFT_UP_RE) : null;
+      if (!hit) return;
+      const b = ctx().b;
+      for (const r of R.targets || []) {
+        const id = r && r.def && r.def.id;
+        const t = id && b.mons[id];
+        if (!t || !t.entry || t.hp.cur <= 0) continue;
+        if (r.acc && r.acc.hit === false) continue;
+        await fireAuto(id, 'pot', R.mv.name, {
+          auto: { name: R.mv.name, src: 'move', ops: [{ k: 'mult', tgt: 'self', stats: { speed: +hit[1] }, temp: 1 }] },
+          quiet: true,
+          noRoll: true,
+          force: true,
+          head: `【기술】 ${(b.mons[mid] || {}).name || ''} 『${R.mv.name}』 → ${t.name} — 이번 턴 스피드 ×${hit[1]}`
+        });
+      }
+    } catch (e) {
+      console.warn('쉬프트업', e);
+    }
+  }
   const ACTFX = {}; /* 11-07 「행동한 뒤」 자동 — mid|포텐셜 → 건 턴 */
   function openAttack(mid, opt) {
     opt = opt || {};
@@ -26051,6 +26075,7 @@ ${(() => {
           )
         );
       await coverFire(mid, RESULT);
+      await shiftUpFire(mid, RESULT);
       if (!RF) {
         await chainAfterAct(mid);
         await mvModAfter(mid, RESULT);
