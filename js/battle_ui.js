@@ -3206,8 +3206,38 @@ window.OM_BATTLE_UI = (() => {
   } /* 11-15 임명된 동안 (fx appoint) */
   /* 11-18 망령 「맥 콘 글린의 환상」: 필드 위 누군가의 「「필드 : X」일 때 필드 위의 모든 포켓몬의 「회복」「드레인」 효과가 발동하지 않는다」 — 제작기 fx.noHeal */
   const NOHEAL = (m, kind) => (FX() && FX().noHeal ? FX().noHeal(m, kind, ctx().b) : '');
-  /* 12-01 망령 「회복 반전류」(「필드 : X」일 때 『와일드』 이외의 회복을 대미지로 반전): 반전이면 출처 글, 아니면 '' — 판정은 제작기 fx healInv 한 곳 */
-  const HEALINV = m => (FX() && FX().healInv ? FX().healInv(m, ctx().b) : '');
+  /* 12-01 망령 「능력반전처럼 회복반전도 상태변화로」: 「회복반전」 상태면 '「회복반전」', 아니면 '' (회복봉인과 같이면 회복 자체가 없어 '') — 판정은 제작기 fx healInv 한 곳 */
+  const HEALINV = m => (FX() && FX().healInv ? FX().healInv(m) : '');
+  /* 반전된 회복(드레인 · 쓰러뜨려 회복)을 같은 양의 대미지로 깎는다 — 빈사 처리(entry 비우기)는 부르는 쪽 */
+  function healInvCut(m, v, lines, why) {
+    const d = Math.min(v, m.hp.cur);
+    m.hp.latest = m.hp.cur;
+    m.hp.cur -= d;
+    lines.push(`${m.name} ${why} — ${HEALINV(m)}: 회복이 대미지로 반전 −${d} → ${m.hp.cur}/${m.hp.max}`);
+  }
+  /* 지시 창의 대상 칸 위에 띄우는 안내 줄 (착란 · 난동부리기) */
+  function randTgtNote(m, x) {
+    const st = (m && m.states) || {};
+    let txt = '';
+    if (st.Derange) txt = '「착란」 — 공격할 때 자신을 뺀 필드 위 전체에서 랜덤으로 고른다 (아군 포함 · 고른 대상은 듣지 않는다)';
+    else if (st.Thrash)
+      txt = `「난동부리기」 — ${x.tman ? '손으로 고른 대상으로 때린다' : '공격할 때 적진에서 랜덤으로 고른다 · 대상을 누르면 손으로 정한다'}`;
+    return txt ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">${txt}</div>` : '';
+  }
+  /* 드레인 회복량: 가한 대미지의 n/d (큰뿌리 1.3배) */
+  function drainAmount(m, dealt, fracStr) {
+    const [p, q] = fracStr.split('/').map(Number);
+    const v = Math.max(1, Math.floor((dealt * p) / q));
+    return HAS(m, '큰뿌리') ? Math.floor(v * 1.3) : v;
+  }
+  /* 대상이 랜덤이 되는 상태. 12-01 망령 「착란 — 난동부리기처럼 대상이 랜덤(아군도 포함)」: 착란은 자신을 뺀 필드 위 전체에서 고르고 손으로 고른 대상도 듣지 않는다 ·
+     난동부리기는 적진에서(지시에서 손으로 고른 대상이 있으면 그대로). 돌려줌 {ko, all} 또는 null */
+  function randTgtState(m, x) {
+    const st = (m && m.states) || {};
+    if (st.Derange) return { ko: '착란', all: 1 };
+    if (st.Thrash && !(x && x.tman)) return { ko: '난동부리기', all: 0 };
+    return null;
+  }
   /* 회복량 v → [줄인 값, 로그 꼬리] — 레이드 보스 회복 반감(fx healCut) */
   const HEALCUT = (m, v) => {
     const r = FX() && FX().healCut ? FX().healCut(m, v) : null;
@@ -4267,7 +4297,7 @@ window.OM_BATTLE_UI = (() => {
            }${mvSel ? `<div class="mef">${esc(mvSel.eff || '')}${mvSel.tag && mvSel.tag !== '-' ? ` <span class="dim">[${esc(mvSel.tag)}]</span>` : ''}</div>` : ''}
       ${
         mvSel
-          ? `<div class="sec">대상 <span class="note">범위 ${esc(mvSel.range)} — 누르면 바꿀 수 있다</span></div>${(m.states || {}).Thrash ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">「난동부리기」 — ${x.tman ? '손으로 고른 대상으로 때린다' : '공격할 때 적진에서 랜덤으로 고른다 · 대상을 누르면 손으로 정한다'}</div>` : ''}${board(
+          ? `<div class="sec">대상 <span class="note">범위 ${esc(mvSel.range)} — 누르면 바꿀 수 있다</span></div>${randTgtNote(m, x)}${board(
               b,
               m.side,
               slot => x.targets.includes(slot),
@@ -10109,14 +10139,12 @@ window.OM_BATTLE_UI = (() => {
       return `${t.name} · ${m.name} (${slotName(b, m.side + '_' + m.entry).replace(/<[^>]+>/g, '')}): 「교대」 → ${monName(b, x.switch)}`;
     if (x.move === '' || x.move == null) return `${t.name} · ${m.name}: (행동 없음)`;
     const mv = MVS(m)[+x.move] || {};
-    const thr =
-      (m.states || {}).Thrash &&
-      !x.tman &&
-      mv.cat !== '변화' &&
-      !/전체|적진|자진|자신/.test(String(mv.range || '')); /* 10-26: 난동부리기면 대상은 공격할 때 랜덤 */
+    /* 10-26: 난동부리기면 대상은 공격할 때 랜덤 · 12-01 착란도(아군 포함) */
+    const rts = randTgtState(m, x);
+    const thr = rts && mv.cat !== '변화' && !/전체|적진|자진|자신/.test(String(mv.range || ''));
     return `${t.name} · ${m.name} (${SIDE_KO[m.side]} ${String(m.entry).toUpperCase()}): 「${mv.name || '?'}」 ${mv.type || ''}·${mv.cat || ''} · 위력 ${mv.pow || '-'} · 명중 ${mv.acc || '-'}${mv.range && mv.range !== '-' ? ' · 범위 ' + mv.range : ''}${A().contactOf(mv) === 'O' ? ' · 접촉' : ''}${mv.prio ? ' · 우선도 ' + mv.prio : ''}${
       thr
-        ? ' → 적진에서 랜덤 (「난동부리기」)'
+        ? ` → ${rts.all ? '랜덤 (아군 포함)' : '적진에서 랜덤'} (「${rts.ko}」)`
         : x.targets && x.targets.length
           ? ' → ' +
             tgNow(b, x, m)
@@ -17341,6 +17369,14 @@ window.OM_BATTLE_UI = (() => {
   }
   const LAST_AREA =
     {}; /* 11-09 감우 56: 포켓몬마다 마지막으로 서 있던 에리어 — 저장 길에 따라 쓰러진 자리(koA)가 안 남을 때 【퇴장 (빈사)】의 정면 · 다음 등장 자리 */
+  /* 12-01 「회복반전」: 쓰러뜨려 회복(koHeal)도 같은 양의 대미지가 된다 — 그걸로 쓰러지면 빈사 */
+  async function koHealInv(b0, nb, kk, move, v) {
+    const lines = [];
+    healInvCut(kk, v, lines, `「${move}」 쓰러뜨려 회복`);
+    if (kk.hp.cur <= 0) kk.entry = '';
+    if (await saveBattle(b0, nb, undefined, { n: kk.name, s: move, img: kk.image || '' }))
+      A().sysLog(`【기술】 ${lines.join(' ')}${kk.hp.cur <= 0 ? ' 빈사!' : ''}`, 'battle', { mid: kk.id, img: kk.image || '' });
+  }
   async function faintWatch() {
     const c = ctx();
     const b = c.b;
@@ -17412,10 +17448,6 @@ window.OM_BATTLE_UI = (() => {
         const mvo = MVS(k).find(v => v && v.name === lh.move);
         const au = mvo && moveAuto(mvo);
         if (!au || !au.koHeal) continue;
-        if (HEALINV(k)) {
-          A().sysLog(`【기술】 ${k.name} 「${lh.move}」 — ${HEALINV(k)}: 회복이 대미지로 반전 (HP 창에서 손으로)`, 'battle', { mid: k.id });
-          continue;
-        }
         if ((k.states || {}).HealBlock) {
           A().sysLog(`【기술】 ${k.name} 「${lh.move}」 — 「회복봉인」이라 회복하지 못함`, 'battle', { mid: k.id });
           continue;
@@ -17431,6 +17463,10 @@ window.OM_BATTLE_UI = (() => {
         const b0 = snap(),
           nb = snap(b0);
         const kk = nb.mons[k.id];
+        if (HEALINV(kk)) {
+          await koHealInv(b0, nb, kk, lh.move, Math.max(1, Math.floor((kk.hp.max * p) / q)));
+          continue;
+        }
         const v = Math.min(kk.hp.max - kk.hp.cur, HEALCUT(kk, Math.max(1, Math.floor((kk.hp.max * p) / q)))[0]);
         kk.hp.latest = kk.hp.cur;
         kk.hp.cur += v;
@@ -22335,11 +22371,12 @@ window.OM_BATTLE_UI = (() => {
           lostNote = `<div class="small" style="color:var(--yel2);margin:2px 0 4px">지시한 대상(${esc(nm)})이 쓰러져 있다 — 다른 대상을 골라 줘</div>`;
       }
     }
-    /* 10-23 망령: 「난동부리기」 — 대상은 적진에서 랜덤 (지시에서 손으로 고른 대상이 있으면 그대로). 같은 턴에 창을 다시 열어도 같은 대상 */
+    /* 10-23 망령: 「난동부리기」 — 대상은 적진에서 랜덤 (지시에서 손으로 고른 대상이 있으면 그대로). 같은 턴에 창을 다시 열어도 같은 대상 · 12-01 「착란」은 자신을 뺀 전체에서(randTgtState) */
     let thrNote = '';
-    if ((atk.states || {}).Thrash && !x.tman) {
+    const rts = randTgtState(atk, x);
+    if (rts) {
       const mv0 = MVS(atk)[defMoveIdx];
-      const foes = slots.filter(z => !sameT(z.mon, atk, b));
+      const foes = slots.filter(z => (rts.all ? z.mon.id !== atk.id : !sameT(z.mon, atk, b)));
       const multi = /전체|적진|자진|자신/.test(String((mv0 || {}).range || ''));
       if (mv0 && mv0.cat !== '변화' && !multi && foes.length) {
         const tk = mid + ':' + (+b.turn || 0);
@@ -22350,7 +22387,7 @@ window.OM_BATTLE_UI = (() => {
         }
         T0 = [pick.slot];
         lostNote = '';
-        thrNote = `<div class="small" style="color:var(--yel2);margin:2px 0 4px">「난동부리기」 — 적진에서 랜덤으로 ${esc(pick.mon.name)}(을)를 골랐다 · 눌러서 바꿀 수 있다</div>`;
+        thrNote = `<div class="small" style="color:var(--yel2);margin:2px 0 4px">「${rts.ko}」 — ${rts.all ? '자신을 뺀 필드 위 전체' : '적진'}에서 랜덤으로 ${esc(pick.mon.name)}(을)를 골랐다 · 눌러서 바꿀 수 있다</div>`;
       }
     }
     if (opt.targets && opt.targets.length) T0 = opt.targets.filter(sl => slots.some(z => z.slot === sl));
@@ -23334,7 +23371,7 @@ window.OM_BATTLE_UI = (() => {
         !ACCKEEP &&
         $('#achk', md).checked &&
         F() &&
-        ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion'].some(k => (atk.states || {})[k] && k !== opt.skipSt)
+        ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion', 'Derange'].some(k => (atk.states || {})[k] && k !== opt.skipSt)
       ) {
         const am = JSON.parse(JSON.stringify(atk));
         const r = F().actionCheck(am, {
@@ -25311,10 +25348,9 @@ ${(() => {
           if (AU.drain && ckx('drain') && dealtD > 0 && dA.hp.cur > 0) {
             if ((dA.states || {}).HealBlock) lines.push(`${dA.name} 「회복봉인」이라 드레인 없음`);
             else if (NOHEAL(dA, 'drain')) lines.push(`${dA.name} ${NOHEAL(dA, 'drain')} — 드레인이 발동하지 않는다`);
+            else if (HEALINV(dA)) healInvCut(dA, drainAmount(dA, dealtD, AU.drain), lines, `드레인 (예상 대미지 ${dealtD}의 ${AU.drain})`);
             else {
-              const [p, q] = AU.drain.split('/').map(Number);
-              let v = Math.max(1, Math.floor((dealtD * p) / q));
-              if (HAS(dA, '큰뿌리')) v = Math.floor(v * 1.3);
+              const v = drainAmount(dA, dealtD, AU.drain);
               const [hv, hx] = HEALCUT(dA, v);
               const h = Math.min(hv, dA.hp.max - dA.hp.cur);
               dA.hp.latest = dA.hp.cur;

@@ -1055,14 +1055,12 @@
       return `${t.name} · ${m.name} (${slotName(b, m.side + '_' + m.entry).replace(/<[^>]+>/g, '')}): 「교대」 → ${monName(b, x.switch)}`;
     if (x.move === '' || x.move == null) return `${t.name} · ${m.name}: (행동 없음)`;
     const mv = MVS(m)[+x.move] || {};
-    const thr =
-      (m.states || {}).Thrash &&
-      !x.tman &&
-      mv.cat !== '변화' &&
-      !/전체|적진|자진|자신/.test(String(mv.range || '')); /* 10-26: 난동부리기면 대상은 공격할 때 랜덤 */
+    /* 10-26: 난동부리기면 대상은 공격할 때 랜덤 · 12-01 착란도(아군 포함) */
+    const rts = randTgtState(m, x);
+    const thr = rts && mv.cat !== '변화' && !/전체|적진|자진|자신/.test(String(mv.range || ''));
     return `${t.name} · ${m.name} (${SIDE_KO[m.side]} ${String(m.entry).toUpperCase()}): 「${mv.name || '?'}」 ${mv.type || ''}·${mv.cat || ''} · 위력 ${mv.pow || '-'} · 명중 ${mv.acc || '-'}${mv.range && mv.range !== '-' ? ' · 범위 ' + mv.range : ''}${A().contactOf(mv) === 'O' ? ' · 접촉' : ''}${mv.prio ? ' · 우선도 ' + mv.prio : ''}${
       thr
-        ? ' → 적진에서 랜덤 (「난동부리기」)'
+        ? ` → ${rts.all ? '랜덤 (아군 포함)' : '적진에서 랜덤'} (「${rts.ko}」)`
         : x.targets && x.targets.length
           ? ' → ' +
             tgNow(b, x, m)

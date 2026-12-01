@@ -1143,11 +1143,12 @@
           lostNote = `<div class="small" style="color:var(--yel2);margin:2px 0 4px">지시한 대상(${esc(nm)})이 쓰러져 있다 — 다른 대상을 골라 줘</div>`;
       }
     }
-    /* 10-23 망령: 「난동부리기」 — 대상은 적진에서 랜덤 (지시에서 손으로 고른 대상이 있으면 그대로). 같은 턴에 창을 다시 열어도 같은 대상 */
+    /* 10-23 망령: 「난동부리기」 — 대상은 적진에서 랜덤 (지시에서 손으로 고른 대상이 있으면 그대로). 같은 턴에 창을 다시 열어도 같은 대상 · 12-01 「착란」은 자신을 뺀 전체에서(randTgtState) */
     let thrNote = '';
-    if ((atk.states || {}).Thrash && !x.tman) {
+    const rts = randTgtState(atk, x);
+    if (rts) {
       const mv0 = MVS(atk)[defMoveIdx];
-      const foes = slots.filter(z => !sameT(z.mon, atk, b));
+      const foes = slots.filter(z => (rts.all ? z.mon.id !== atk.id : !sameT(z.mon, atk, b)));
       const multi = /전체|적진|자진|자신/.test(String((mv0 || {}).range || ''));
       if (mv0 && mv0.cat !== '변화' && !multi && foes.length) {
         const tk = mid + ':' + (+b.turn || 0);
@@ -1158,7 +1159,7 @@
         }
         T0 = [pick.slot];
         lostNote = '';
-        thrNote = `<div class="small" style="color:var(--yel2);margin:2px 0 4px">「난동부리기」 — 적진에서 랜덤으로 ${esc(pick.mon.name)}(을)를 골랐다 · 눌러서 바꿀 수 있다</div>`;
+        thrNote = `<div class="small" style="color:var(--yel2);margin:2px 0 4px">「${rts.ko}」 — ${rts.all ? '자신을 뺀 필드 위 전체' : '적진'}에서 랜덤으로 ${esc(pick.mon.name)}(을)를 골랐다 · 눌러서 바꿀 수 있다</div>`;
       }
     }
     if (opt.targets && opt.targets.length) T0 = opt.targets.filter(sl => slots.some(z => z.slot === sl));
@@ -2142,7 +2143,7 @@
         !ACCKEEP &&
         $('#achk', md).checked &&
         F() &&
-        ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion'].some(k => (atk.states || {})[k] && k !== opt.skipSt)
+        ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion', 'Derange'].some(k => (atk.states || {})[k] && k !== opt.skipSt)
       ) {
         const am = JSON.parse(JSON.stringify(atk));
         const r = F().actionCheck(am, {
@@ -4119,10 +4120,9 @@ ${(() => {
           if (AU.drain && ckx('drain') && dealtD > 0 && dA.hp.cur > 0) {
             if ((dA.states || {}).HealBlock) lines.push(`${dA.name} 「회복봉인」이라 드레인 없음`);
             else if (NOHEAL(dA, 'drain')) lines.push(`${dA.name} ${NOHEAL(dA, 'drain')} — 드레인이 발동하지 않는다`);
+            else if (HEALINV(dA)) healInvCut(dA, drainAmount(dA, dealtD, AU.drain), lines, `드레인 (예상 대미지 ${dealtD}의 ${AU.drain})`);
             else {
-              const [p, q] = AU.drain.split('/').map(Number);
-              let v = Math.max(1, Math.floor((dealtD * p) / q));
-              if (HAS(dA, '큰뿌리')) v = Math.floor(v * 1.3);
+              const v = drainAmount(dA, dealtD, AU.drain);
               const [hv, hx] = HEALCUT(dA, v);
               const h = Math.min(hv, dA.hp.max - dA.hp.cur);
               dA.hp.latest = dA.hp.cur;

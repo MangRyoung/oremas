@@ -156,7 +156,7 @@ window.OM_ITEMS = (() => {
     if (out.length) lines.push(`${m.name} ${out.join(' · ')}`);
   }
   function heal(m, v, lines, why) {
-    /* 12-01 망령 「회복 반전류」: 반전 글이 걸려 있으면 소지품 회복도 같은 양의 대미지 */
+    /* 12-01 망령 「회복반전도 상태변화로」: 「회복반전」 상태면 소지품 회복도 같은 양의 대미지 (회복봉인과 같이면 반전 없음) */
     const inv = FX() && FX().healInv ? FX().healInv(m) : '';
     if (inv) {
       hurt(m, v, lines, `${why} — ${inv}: 회복이 대미지로 반전`);

@@ -138,7 +138,7 @@ async function attack(H, W, mid, idx, targets, o) {
   const out = { mv: mv.name, lines: [], hits: [], fail: '' };
   /* 행동 판정 (창의 「행동 판정」 칸 — 시뮬은 늘 켠다) */
   let chk = null;
-  if (F && ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion'].some(k => (atk0.states || {})[k])) {
+  if (F && ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion', 'Derange'].some(k => (atk0.states || {})[k])) {
     let am = JSON.parse(JSON.stringify(atk0));
     let r = F.actionCheck(am);
     if (
@@ -786,9 +786,10 @@ async function attack(H, W, mid, idx, targets, o) {
         const [p, q] = MAU.drain.split('/').map(Number);
         let v = Math.max(1, Math.floor((dealt * p) / q));
         if (FN.IT(dA) === '큰뿌리') v = Math.floor(v * 1.3);
-        const h = Math.min(v, dA.hp.max - dA.hp.cur);
+        /* 12-01 「회복반전」: 드레인도 같은 양의 대미지 */
+        const h = (dA.states || {}).HealInv ? -Math.min(v, dA.hp.cur) : Math.min(v, dA.hp.max - dA.hp.cur);
         dA.hp.cur += h;
-        lines.push(`${dA.name} 드레인 +${h}`);
+        lines.push(`${dA.name} 드레인 ${h < 0 ? '반전 −' + -h : '+' + h}`);
       }
     }
     if (MAU.selfFaint && a.hp.cur > 0) {

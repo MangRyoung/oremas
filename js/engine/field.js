@@ -137,7 +137,7 @@ window.OM_FIELD = (() => {
     if (stop) FLOOR.hit(m, rf, lines);
     return d;
   };
-  /* 12-01 망령 「회복 반전류」: 반전 글이 걸린 포켓몬의 회복은 같은 양의 대미지 (제작기 fx healInv 가 판정) */
+  /* 12-01 망령 「회복반전도 상태변화로」: 「회복반전」 상태인 포켓몬의 회복은 같은 양의 대미지 (제작기 fx healInv 가 판정 — 회복봉인과 같이면 반전 없음) */
   const healInvBy = m => {
     const F = window.OM_FX;
     return F && F.healInv ? F.healInv(m) : '';
@@ -309,6 +309,18 @@ window.OM_FIELD = (() => {
     }
   }; /* 11-08: 잠듦 깨는 턴 (m.wakeT) */
 
+  /* 12-01 망령 「착란 — 턴 수는 혼란과 비슷」: 착란 N턴 = 착란 상태로 행동하는 횟수 N. 대상은 공격 창을 열 때 이미 골랐으므로 여기서는 세기만 한다(1000 이상은 줄이지 않는다) */
+  function tickDerange(m, st, dec, lines) {
+    if (!st.Derange) return;
+    const left = dec('Derange', +st.Derange || 1);
+    if (left <= 0) {
+      clearState(m, 'Derange');
+      lines.push(`${m.name}의 착란이 풀렸다!`);
+    } else {
+      m.states.Derange = left;
+      if (left < 1000) lines.push(`${m.name} 「착란」 남은 ${left}턴`);
+    }
+  }
   /* ----- 행동 판정 (check_attack): 풀죽음 → 잠듦 → 마비 → 얼음 → 헤롱헤롱 → 혼란. 돌려줌 {ok, selfHit, lines} ----- */
   function actionCheck(m, o) {
     o = o || {};
@@ -419,6 +431,7 @@ window.OM_FIELD = (() => {
         if (left < 1000) lines.push(`${m.name} 「혼란」 남은 ${left}턴`);
       }
     }
+    tickDerange(m, st, dec, lines);
     return { ok: failed === 0, selfHit: failed === 2, lines };
   }
   /* 혼란 자작 대미지: 위력 40 노말 물리, 상성·랭크 무시 (공격/방어 실수치만) */

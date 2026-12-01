@@ -247,7 +247,7 @@
            }${mvSel ? `<div class="mef">${esc(mvSel.eff || '')}${mvSel.tag && mvSel.tag !== '-' ? ` <span class="dim">[${esc(mvSel.tag)}]</span>` : ''}</div>` : ''}
       ${
         mvSel
-          ? `<div class="sec">대상 <span class="note">범위 ${esc(mvSel.range)} — 누르면 바꿀 수 있다</span></div>${(m.states || {}).Thrash ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">「난동부리기」 — ${x.tman ? '손으로 고른 대상으로 때린다' : '공격할 때 적진에서 랜덤으로 고른다 · 대상을 누르면 손으로 정한다'}</div>` : ''}${board(
+          ? `<div class="sec">대상 <span class="note">범위 ${esc(mvSel.range)} — 누르면 바꿀 수 있다</span></div>${randTgtNote(m, x)}${board(
               b,
               m.side,
               slot => x.targets.includes(slot),

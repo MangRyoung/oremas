@@ -712,8 +712,38 @@
   } /* 11-15 임명된 동안 (fx appoint) */
   /* 11-18 망령 「맥 콘 글린의 환상」: 필드 위 누군가의 「「필드 : X」일 때 필드 위의 모든 포켓몬의 「회복」「드레인」 효과가 발동하지 않는다」 — 제작기 fx.noHeal */
   const NOHEAL = (m, kind) => (FX() && FX().noHeal ? FX().noHeal(m, kind, ctx().b) : '');
-  /* 12-01 망령 「회복 반전류」(「필드 : X」일 때 『와일드』 이외의 회복을 대미지로 반전): 반전이면 출처 글, 아니면 '' — 판정은 제작기 fx healInv 한 곳 */
-  const HEALINV = m => (FX() && FX().healInv ? FX().healInv(m, ctx().b) : '');
+  /* 12-01 망령 「능력반전처럼 회복반전도 상태변화로」: 「회복반전」 상태면 '「회복반전」', 아니면 '' (회복봉인과 같이면 회복 자체가 없어 '') — 판정은 제작기 fx healInv 한 곳 */
+  const HEALINV = m => (FX() && FX().healInv ? FX().healInv(m) : '');
+  /* 반전된 회복(드레인 · 쓰러뜨려 회복)을 같은 양의 대미지로 깎는다 — 빈사 처리(entry 비우기)는 부르는 쪽 */
+  function healInvCut(m, v, lines, why) {
+    const d = Math.min(v, m.hp.cur);
+    m.hp.latest = m.hp.cur;
+    m.hp.cur -= d;
+    lines.push(`${m.name} ${why} — ${HEALINV(m)}: 회복이 대미지로 반전 −${d} → ${m.hp.cur}/${m.hp.max}`);
+  }
+  /* 지시 창의 대상 칸 위에 띄우는 안내 줄 (착란 · 난동부리기) */
+  function randTgtNote(m, x) {
+    const st = (m && m.states) || {};
+    let txt = '';
+    if (st.Derange) txt = '「착란」 — 공격할 때 자신을 뺀 필드 위 전체에서 랜덤으로 고른다 (아군 포함 · 고른 대상은 듣지 않는다)';
+    else if (st.Thrash)
+      txt = `「난동부리기」 — ${x.tman ? '손으로 고른 대상으로 때린다' : '공격할 때 적진에서 랜덤으로 고른다 · 대상을 누르면 손으로 정한다'}`;
+    return txt ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">${txt}</div>` : '';
+  }
+  /* 드레인 회복량: 가한 대미지의 n/d (큰뿌리 1.3배) */
+  function drainAmount(m, dealt, fracStr) {
+    const [p, q] = fracStr.split('/').map(Number);
+    const v = Math.max(1, Math.floor((dealt * p) / q));
+    return HAS(m, '큰뿌리') ? Math.floor(v * 1.3) : v;
+  }
+  /* 대상이 랜덤이 되는 상태. 12-01 망령 「착란 — 난동부리기처럼 대상이 랜덤(아군도 포함)」: 착란은 자신을 뺀 필드 위 전체에서 고르고 손으로 고른 대상도 듣지 않는다 ·
+     난동부리기는 적진에서(지시에서 손으로 고른 대상이 있으면 그대로). 돌려줌 {ko, all} 또는 null */
+  function randTgtState(m, x) {
+    const st = (m && m.states) || {};
+    if (st.Derange) return { ko: '착란', all: 1 };
+    if (st.Thrash && !(x && x.tman)) return { ko: '난동부리기', all: 0 };
+    return null;
+  }
   /* 회복량 v → [줄인 값, 로그 꼬리] — 레이드 보스 회복 반감(fx healCut) */
   const HEALCUT = (m, v) => {
     const r = FX() && FX().healCut ? FX().healCut(m, v) : null;

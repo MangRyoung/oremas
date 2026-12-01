@@ -582,6 +582,14 @@
   }
   const LAST_AREA =
     {}; /* 11-09 감우 56: 포켓몬마다 마지막으로 서 있던 에리어 — 저장 길에 따라 쓰러진 자리(koA)가 안 남을 때 【퇴장 (빈사)】의 정면 · 다음 등장 자리 */
+  /* 12-01 「회복반전」: 쓰러뜨려 회복(koHeal)도 같은 양의 대미지가 된다 — 그걸로 쓰러지면 빈사 */
+  async function koHealInv(b0, nb, kk, move, v) {
+    const lines = [];
+    healInvCut(kk, v, lines, `「${move}」 쓰러뜨려 회복`);
+    if (kk.hp.cur <= 0) kk.entry = '';
+    if (await saveBattle(b0, nb, undefined, { n: kk.name, s: move, img: kk.image || '' }))
+      A().sysLog(`【기술】 ${lines.join(' ')}${kk.hp.cur <= 0 ? ' 빈사!' : ''}`, 'battle', { mid: kk.id, img: kk.image || '' });
+  }
   async function faintWatch() {
     const c = ctx();
     const b = c.b;
@@ -653,10 +661,6 @@
         const mvo = MVS(k).find(v => v && v.name === lh.move);
         const au = mvo && moveAuto(mvo);
         if (!au || !au.koHeal) continue;
-        if (HEALINV(k)) {
-          A().sysLog(`【기술】 ${k.name} 「${lh.move}」 — ${HEALINV(k)}: 회복이 대미지로 반전 (HP 창에서 손으로)`, 'battle', { mid: k.id });
-          continue;
-        }
         if ((k.states || {}).HealBlock) {
           A().sysLog(`【기술】 ${k.name} 「${lh.move}」 — 「회복봉인」이라 회복하지 못함`, 'battle', { mid: k.id });
           continue;
@@ -672,6 +676,10 @@
         const b0 = snap(),
           nb = snap(b0);
         const kk = nb.mons[k.id];
+        if (HEALINV(kk)) {
+          await koHealInv(b0, nb, kk, lh.move, Math.max(1, Math.floor((kk.hp.max * p) / q)));
+          continue;
+        }
         const v = Math.min(kk.hp.max - kk.hp.cur, HEALCUT(kk, Math.max(1, Math.floor((kk.hp.max * p) / q)))[0]);
         kk.hp.latest = kk.hp.cur;
         kk.hp.cur += v;
