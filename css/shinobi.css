@@ -120,7 +120,6 @@ html[data-vt="sg"]{--cdf:'Chakra Petch','IBM Plex Sans KR','Noto Sans KR',sans-s
 html[data-vt="sg"] ::-webkit-scrollbar{width:8px;height:8px}
 html[data-vt="sg"] ::-webkit-scrollbar-track{background:rgba(10,8,9,.6)}
 html[data-vt="sg"] ::-webkit-scrollbar-thumb{background:rgba(255,159,170,.45);border:1px solid rgba(240,230,210,.35)}
-html[data-vt="sg"] body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483000;background:repeating-linear-gradient(180deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);mix-blend-mode:screen}
 html[data-vt="sg"] .top:not(.spkbar){position:relative}
 html[data-vt="sg"] .top:not(.spkbar)::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,159,170,.95) 45%,#fff 50%,rgba(255,159,170,.95) 55%,transparent) 0 0/40% 100% no-repeat;animation:sg_cdscan 6s linear infinite}
 @keyframes sg_cdscan{from{background-position:-40% 0}to{background-position:140% 0}}

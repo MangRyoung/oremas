@@ -144,7 +144,7 @@ function build(dir) {
     .replace(/@import[^;]+;/g, '');
   const frames = [...src.matchAll(/@keyframes\s+([\w-]+)/g)].map(m => m[1]);
   const rules = blocks(src)
-    .filter(block => !/emblem/.test(block))
+    .filter(block => !/emblem|body::after/.test(block)) /* 문장 그림 · 화면 전체 주사선(밝기를 뒤집으면 글자 위에 줄이 진다)은 뺀다 */
     .map(block =>
       frames
         .reduce((text, name) => text.replace(new RegExp('\\b' + name + '\\b', 'g'), 'sg_' + name), block)
