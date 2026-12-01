@@ -406,10 +406,10 @@ window.OM_SHEET_UI = (() => {
     const t = trs[UI.tid];
     const fchip = (v, lab, n) =>
       `<button type="button" class="tfold ${F === v ? 'on' : ''}" data-tfold="${esc(v)}" ${c.gm && v !== '*' && v !== '' && v !== '@야생' ? 'draggable="true" title="끌어서 폴더 순서 바꾸기 · 시트 탭을 여기 놓으면 이 폴더로"' : ''}>${v === '*' || v === '' ? '' : '<i class="fic" aria-hidden="true"></i>'}${esc(lab)} <span class="n">${n}</span></button>`;
-    /* 11-08 망령 「모두 동기화 버튼 만들어」: 지금 고른 폴더 칩(전체면 전부)에 있는 제작기 트레이너 — 야생 · 「+ 새 트레이너」 시트는 뺀다 */
+    /* 11-08 망령 「모두 동기화 버튼 만들어」: 지금 고른 폴더 칩(전체면 전부)에 있는 제작기 트레이너 — 「+ 새 트레이너」 시트는 뺀다 · 12-01 야생은 제작기에서 온 것(mkId)만 넣는다 */
     const syncIds = shown.filter(id => {
       const x = trs[id];
-      return x && !x.wild && x.src !== 'new' && (x.src === 'maker' || !!x.mkId);
+      return x && x.src !== 'new' && (x.wild ? !!x.mkId : x.src === 'maker' || !!x.mkId);
     });
     UI.syncIds = syncIds;
     let lastF = null;
@@ -2261,6 +2261,23 @@ window.OM_SHEET_UI = (() => {
     return commitTrainer(await prepTrainer(tdoc, pokeDocs, keep, asId));
   }
   /* 11-08 망령 「눌러도 아무것도 안 뜨니 뭘 알 수가 없네 — 변경 전에 뭐가 바뀌는지 보고하고 수락하게」: 가져오기를 준비(prepTrainer) · 쓰기(commitTrainer)로 나누고, 이미 있는 트레이너를 갱신할 땐 바뀌는 것(syncDiff)을 먼저 보여 준다 */
+  /* 12-01 망령 「야생 애들은 포트나 포텐셜이 제대로 안 불러와진 것 같은데 — 동기화 문제?」 → 「1번(제작기에서 온 야생도 동기화)」:
+    제작기 「던전 생성」으로 만든 야생(t.wild + mkId)은 가져온 때의 사본이라 제작기에서 고친 포트 · 포텐셜이 안 들어왔다 — 동기화 대상에 넣는다.
+    야생 시트의 꼴은 지킨다: 야생 · NPC · 던전 소속(wdg) 그대로, 포켓몬 id 는 던전이 만든 「트레이너id + m + 순번」(6체까지) 그대로, 보스 · 역할은 포텐셜 이름으로 다시 */
+  function wildKeep(trainer, mons, old) {
+    trainer.kind = 'npc';
+    trainer.wild = true;
+    if (old.wdg) trainer.wdg = old.wdg;
+    mons.splice(6);
+    trainer.pids = mons.map((m, i) => {
+      const names = (m.pots || []).map(p => p && p.name).filter(Boolean);
+      m.id = trainer.id + 'm' + i;
+      m.tid = trainer.id;
+      m.boss = names.includes('와일드 보스');
+      m.role = names.find(n => /^와일드( 보스)?$/.test(n)) || m.role || '';
+      return m.id;
+    });
+  }
   async function prepTrainer(tdoc, pokeDocs, keep, asId) {
     if (window.OM_DB_UI && window.OM_DB_UI.ensureMaker) await window.OM_DB_UI.ensureMaker();
     const c = ctx();
@@ -2274,6 +2291,8 @@ window.OM_SHEET_UI = (() => {
       trainer.id = asId;
       for (const m of mons) m.tid = asId;
     }
+    const wildOld = asId ? (c.r.trainers || {})[asId] : null;
+    if (wildOld && wildOld.wild) wildKeep(trainer, mons, wildOld);
     const r0 = JSON.parse(JSON.stringify(c.r));
     r0.trainers = r0.trainers || {};
     r0.mons = r0.mons || {};
@@ -2423,6 +2442,7 @@ window.OM_SHEET_UI = (() => {
       }
       r.mons[m.id] = m;
     }
+    if (trainer.wild) trainer.folderName = '';
     r.trainers[trainer.id] = trainer;
     return { r0, r, trainer, mons, old };
   }
@@ -2430,9 +2450,9 @@ window.OM_SHEET_UI = (() => {
     const { r0, r, trainer, mons, old } = P;
     /* 바뀐 칸만 쓴다 (점검 2-4) — GM 도 로스터를 통째로 쓰지 않는다. 그림을 올리는 사이 남이 고친 시트가 지워지지 않게 */
     await A().setMany(A().diffOps(['roster'], r0, r, 3));
-    await ensureNode(trainer);
+    if (!trainer.wild) await ensureNode(trainer);
     try {
-      if (window.OM_RP_UI && window.OM_RP_UI.autoFolder) await window.OM_RP_UI.autoFolder(trainer.id);
+      if (!trainer.wild && window.OM_RP_UI && window.OM_RP_UI.autoFolder) await window.OM_RP_UI.autoFolder(trainer.id);
     } catch (e) {
       console.warn('화자 폴더', e);
     } /* 화자 칩: 트레이너 폴더로 묶기 */
