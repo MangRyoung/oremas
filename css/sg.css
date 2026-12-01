@@ -418,3 +418,9 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-tk{cursor:pointer}
 .sgb-tk.dead{opacity:.5;filter:grayscale(1) brightness(.6)}
 .sgb-tk.dead::after{content:'✝';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;color:#fff;text-shadow:0 0 6px #000}
+/* 12-01 17:19 망령 「이름 길이에 따라 칸 밀림 현상」: 내 칸 머리는 한 줄 — 이름이 길면 말줄임, 단추는 줄지 않는다 */
+.sgb-side .sgb-ph{flex-wrap:nowrap;gap:4px}
+.sgb-side .sgb-ph>b{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgb-side .sgb-ph>.sgb-sp{display:none}
+.sgb-side .sgb-ph>:is(button,select,.sgb-tag,.sgb-face){flex:none}
+.sgb-side .sgb-ph>.btn.xs{padding-left:6px;padding-right:6px}
