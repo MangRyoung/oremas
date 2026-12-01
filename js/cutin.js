@@ -144,7 +144,8 @@ window.OM_CUTIN = (() => {
   /* 효과음 덧대기 (10-23 망령): 파일 없이 브라우저에서 바로 만든다 — VS 충돌 순간 「쾅」 · 혼자일 때 글자 박히는 「탁」. 효과음 끄기 · 음량 설정을 따른다 */
   let AC = null,
     MX = null;
-  function synth(kind) {
+  /* 12-01 망령 「효과음 너무 크다 좀 줄이도록」: scale = 이 소리만 작게(0~1) — 시노비 플롯 화면이 0.3 으로 부른다 */
+  function synth(kind, scale) {
     try {
       if (window.OM_PREFS && window.OM_PREFS.get().seMute) return;
       {
@@ -158,6 +159,7 @@ window.OM_CUTIN = (() => {
       try {
         v = +(localStorage.getItem('om_vol_se') ?? 0.7);
       } catch (e) {}
+      v *= scale > 0 ? scale : 1;
       if (!(v > 0)) return;
       if (!AC) {
         AC = new (window.AudioContext || window.webkitAudioContext)();

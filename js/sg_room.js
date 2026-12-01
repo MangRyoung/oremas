@@ -254,7 +254,7 @@ window.OM_SG_UI = (() => {
   const d6 = () => 1 + Math.floor(Math.random() * 6);
   const sound = kind => {
     try {
-      window.OM_CUTIN.synth(kind);
+      window.OM_CUTIN.synth(kind, 0.3);
     } catch (e) {}
   };
   /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
