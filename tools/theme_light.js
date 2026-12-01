@@ -23,10 +23,15 @@ function hslRgb(hue, sat, light) {
 }
 const P = (hue, sat, light, alpha) => `rgba(${before(hslRgb(hue, sat, light)).join(',')},${alpha == null ? 1 : alpha})`;
 
-const FONTS = "@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&display=swap');";
 const SANS = "'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif";
 const SERIF = "'Noto Serif KR','Noto Sans KR',serif";
-/* 테마 하나의 생김새 — 색은 전부 화면에 보일 색으로 적는다 */
+const PRETENDARD = "'Pretendard Variable',Pretendard,'Noto Sans KR',system-ui,sans-serif";
+const FONT_NOTO = "@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;600;700&display=swap');";
+const FONT_PRETENDARD =
+  "@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');";
+/* 테마 하나의 생김새 — 색은 전부 화면에 보일 색으로 적는다.
+   12-01 망령 「테마별 글씨체 굵기랑 … 폰트도 좀」: 글꼴과 굵기도 테마마다 따로 — fonts(실어 올 글꼴) · body(본문) · head(제목) · button(단추 · 탭) 글꼴,
+   weight = 제목 · 단추 · 꼬리표(.tag · label · th) 굵기. 굵기는 실어 온 굵기 안에서만 고른다(없는 굵기는 가장자리가 자글거린다) */
 const THEMES = {
   shinobi: {
     key: 'sg',
@@ -41,7 +46,11 @@ const THEMES = {
     line2: [28, 20, 40],
     accent: [355, 70, 43],
     accent2: [355, 72, 50],
+    fonts: FONT_NOTO,
+    body: SANS,
     head: SERIF,
+    button: SERIF,
+    weight: { head: 700, button: 600, label: 500 },
     radius: 0,
     cut: true
   },
@@ -58,7 +67,11 @@ const THEMES = {
     line2: [220, 10, 58],
     accent: [214, 78, 44],
     accent2: [214, 80, 52],
-    head: SANS,
+    fonts: FONT_PRETENDARD,
+    body: PRETENDARD,
+    head: PRETENDARD,
+    button: PRETENDARD,
+    weight: { head: 700, button: 600, label: 600 },
     radius: 6,
     cut: false
   }
@@ -69,50 +82,84 @@ const BLOT = `radial-gradient(ellipse 46% 60% at 50% 50%,${P(25, 20, 8, 0.92)} 0
 const MOUNTAIN = (width, height, at, light, alpha) => `radial-gradient(ellipse ${width}% ${height}% at ${at}% 100%,${P(215, 12, light, alpha)} 0 55%,transparent 100%)`;
 /* 12-01 망령 「진하게 칠해져있는 글자는 … 너무 진하거나 자글거리잖아」: 밝은 테마에서는 설정의 꾸밈 글꼴(Black Han Sans · Do Hyeon)을 쓰지 않는다 —
    --font · --head · --lab 을 !important 로 덮고(설정은 html 의 style 로 들어오므로), 굵기는 실어 온 굵기(700)까지만. 없는 굵기를 흉내 내면 글자 가장자리가 자글거린다 */
-function lightType(S) {
+function lightType(S, t) {
   return [
     `${S} *{-webkit-text-stroke:0!important;font-synthesis-weight:none}`,
-    `${S} :is(b,strong,h1,h2,h3,h4,button,.btn,.tag,label,summary,th){font-weight:700!important}`,
-    `${S} :is(button,.btn){letter-spacing:0!important;font-family:${SANS}!important}`
+    `${S} :is(b,strong){font-weight:700!important}`,
+    `${S} :is(h1,h2,h3,h4){font-family:${t.head}!important;font-weight:${t.weight.head}!important;letter-spacing:0!important}`,
+    `${S} :is(button,.btn){font-family:${t.button}!important;font-weight:${t.weight.button}!important;letter-spacing:0!important}`,
+    `${S} :is(.tag,label,summary,th){font-weight:${t.weight.label}!important}`
   ];
 }
+/* 화자 색을 직접 넣은 말풍선(style 에 background)은 vtheme.css 가 한 번 더 뒤집어 제 색으로 보여 준다 → 테마 색을 덮어쓰면 검은 말풍선이 된다. 그런 말풍선은 건드리지 않는다 */
+const PLAIN = ':not([style*="background"])';
 /* 12-01 망령 「한장 요약, 화이트 테마, 말풍선 뭐 다 개선」: 채팅 말풍선 — 어두운 테마의 흰 말풍선이 밝기를 뒤집으면 검게 나오던 것을 종이 빛 말풍선으로 */
 function lightBubbles(S, c) {
   const paperBubble = `background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important;box-shadow:none!important`;
   return [
-    `${S} .msg .bub{${paperBubble}}`,
-    `${S} .msg .bub .who{color:${c('mute')}!important}`,
-    `${S} .msg.me .bub{background:${c('accent')}!important;color:${P(0, 0, 100)}!important;border-color:${c('accent')}!important}`,
-    `${S} .msg.me .bub .who{color:${P(0, 0, 92)}!important}`,
-    `${S} .msg:is(.battle,.dice,.whisper) .bub{background:${c('card2')}!important;color:${c('ink')}!important;border:1px solid ${c('line')}!important;box-shadow:none!important}`,
+    `${S} .msg .bub${PLAIN}{${paperBubble}}`,
+    `${S} .msg .bub${PLAIN} .who{color:${c('mute')}!important}`,
+    `${S} .msg.me .bub${PLAIN}{background:${c('accent')}!important;color:${P(0, 0, 100)}!important;border-color:${c('accent')}!important}`,
+    `${S} .msg.me .bub${PLAIN} .who{color:${P(0, 0, 92)}!important}`,
+    `${S} .msg:is(.battle,.dice,.whisper) .bub${PLAIN}{background:${c('card2')}!important;color:${c('ink')}!important;border:1px solid ${c('line')}!important;box-shadow:none!important}`,
     `${S} .msg.sys .bub{background:transparent!important;border:0!important;color:${c('mute')}!important}`,
-    `${S} .msg.narr .bub{color:${c('ink2')}!important}`,
-    `${S} .msg.me.narr .bub{color:${P(0, 0, 96)}!important}`,
+    `${S} .msg.narr .bub${PLAIN}{color:${c('ink2')}!important}`,
+    `${S} .msg.me.narr .bub${PLAIN}{color:${P(0, 0, 96)}!important}`,
     `${S} .inbox input,${S} #chatIn{background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important}`
   ];
 }
+/* 12-01 망령 「오른쪽 테마 글자 조정」: 강조색 바탕에 흰 글씨(#fff)를 박아 둔 칸(채팅 머리띠 · 고른 탭 · GM 꼬리표 …)은 밝기를 뒤집으면 검은 글씨가 돼 안 읽혔다.
+   그런 규칙을 그 폴더의 css 에서 찾아 글씨를 종이 빛으로 돌려놓는다. 단추(.btn) · 말풍선(.bub)은 테마가 따로 칠하므로 뺀다.
+   고른 것을 하나씩 따로 적는다 — :is() 로 묶으면 세기가 올라가 vtheme.css 의 html[data-lt] 손질(턴 칸 · 좌측 이름표)을 덮는다 */
+const ACCENT_BG = /background(-color)?:\s*var\(--red2?\)/;
+const WHITE_INK = /(^|[;{\s])color:\s*#fff(fff)?\b/;
+const MADE = ['shinobi.css', 'white.css'];
+function onAccentSelectors(dir) {
+  const cssDir = path.join(dir, 'css');
+  const found = new Set();
+  for (const file of fs.readdirSync(cssDir).filter(name => name.endsWith('.css') && !MADE.includes(name))) {
+    const text = fs.readFileSync(path.join(cssDir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, selectors, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!ACCENT_BG.test(body) || !WHITE_INK.test(body)) continue;
+      for (const one of selectors.split(',').map(x => x.trim())) {
+        if (one && !/data-vt|\.btn|\.bub|^@|^html|^:root/.test(one)) found.add(one);
+      }
+    }
+  }
+  return [...found];
+}
+function onAccent(S, c, dir) {
+  const paper = c('card');
+  return [
+    ...onAccentSelectors(dir).map(one => `${S} ${one}{color:${paper}!important}`),
+    `${S} .btn:is(.on,.arm){background:${c('accent')}!important;color:${paper}!important;border-color:${c('accent')}!important}`,
+    `${S} .phone .ptitle .pname{font-weight:700!important}`,
+    `${S} .phone .ptitle .btn{background:transparent!important;color:${paper}!important;border-color:${c('card', 0.55)}!important}`,
+    `${S} .phone .ptitle .btn:hover{background:${c('card', 0.2)}!important}`
+  ];
+}
 /* 두 테마가 같이 쓰는 규칙 */
-function common(t) {
+function common(t, dir) {
   const S = `html[data-vt="${t.key}"]`;
   const c = (name, alpha) => P(...t[name], alpha);
   const tab = `${S} #sceneTabs button[data-s],${S} .tabs button[data-tab]`;
   return [
-    `${S}{--bg:${c('paper')};--bg2:${c('paper2')};--panel:${c('card')};--panel2:${c('card2')};--line:${c('line')};--line2:${c('line2')};--fg:${c('ink')};--fg2:${c('ink2')};--mute:${c('mute')};--red:${c('accent')};--red2:${c('accent2')};--ok:${P(145, 60, 30)};--yel:${P(35, 88, 36)};--yel2:${P(35, 80, 40)};--blue:${P(214, 70, 42)};--skew:0deg;--font:${SANS}!important;--head:${t.head}!important;--lab:${SANS}!important}`,
-    ...lightType(S),
+    `${S}{--bg:${c('paper')};--bg2:${c('paper2')};--panel:${c('card')};--panel2:${c('card2')};--line:${c('line')};--line2:${c('line2')};--fg:${c('ink')};--fg2:${c('ink2')};--mute:${c('mute')};--red:${c('accent')};--red2:${c('accent2')};--ok:${P(145, 60, 30)};--yel:${P(35, 88, 36)};--yel2:${P(35, 80, 40)};--blue:${P(214, 70, 42)};--skew:0deg;--font:${t.body}!important;--head:${t.head}!important;--lab:${t.body}!important}`,
+    ...lightType(S, t),
     ...lightBubbles(S, c),
+    ...onAccent(S, c, dir),
     `${S}[data-lt]{background:${c('paper')}}`,
     `${S} *{text-shadow:none!important}`,
-    `${S} h1,${S} h2,${S} h3{font-weight:700!important;letter-spacing:0!important}`,
     `${S} .top{background:linear-gradient(${c('card2')},${c('paper2')})!important;border-bottom:${t.cut ? '3px double' : '1px solid'} ${t.cut ? c('accent') : c('line')}!important;box-shadow:0 2px 8px ${c('ink', 0.12)}!important;color:${c('ink')}!important}`,
     `${S} .top .name,${S} .top h1{font-family:${t.head}!important;font-size:24px!important;color:${c('ink')}!important}`,
-    `${S} .btn{clip-path:none!important;border-radius:${t.radius}px!important;background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important;${t.cut ? `border-left:3px solid ${c('accent')}!important;` : ''}box-shadow:none!important;transform:none!important;font-weight:500;letter-spacing:0!important}`,
+    `${S} .btn{clip-path:none!important;border-radius:${t.radius}px!important;background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important;${t.cut ? `border-left:3px solid ${c('accent')}!important;` : ''}box-shadow:none!important;transform:none!important}`,
     `${S} .btn>*,${S} .tag>*,${S} .badge>*{transform:none!important}`,
     `${S} .tag,${S} .badge{transform:none!important;border-radius:${t.radius}px}`,
     `${S} .btn:hover,${S} .btn.pri{background:${c('accent')}!important;color:${c('card')}!important;border-color:${c('accent')}!important}`,
     `${S} .btn.ghost{background:transparent!important}`,
     `${S} .btn.ghost:hover{background:${c('paper2')}!important;color:${c('ink')}!important;border-color:${c('line2')}!important}`,
     `${S} .modal,${S} .card{border-radius:${t.radius ? t.radius + 2 : 0}px!important;border:1px solid ${c('line')}!important;${t.cut ? `border-top:3px solid ${c('accent')}!important;` : ''}background:${c('card')}!important;color:${c('ink')}!important;box-shadow:0 6px 18px ${c('ink', 0.12)}!important}`,
-    `${tab}{background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line')}!important;border-bottom:3px solid ${c('line2')}!important;border-radius:${t.radius}px ${t.radius}px 0 0!important;clip-path:none!important;transform:none!important;font-family:${SANS}!important;font-weight:500!important;letter-spacing:0!important;box-shadow:none!important}`,
+    `${tab}{background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line')}!important;border-bottom:3px solid ${c('line2')}!important;border-radius:${t.radius}px ${t.radius}px 0 0!important;clip-path:none!important;transform:none!important;box-shadow:none!important}`,
     `${S} #sceneTabs button[data-s].on,${S} .tabs button[data-tab].on{background:${c('accent')}!important;color:${c('card')}!important;border-color:${c('accent')}!important}`,
     `${tab}::before,${tab}::after{content:none!important}`,
     `${tab}>*{transform:none!important}`,
@@ -142,9 +189,9 @@ function whiteOnly(t) {
   return [`html[data-vt="${t.key}"] body{background:${P(...t.paper)}!important}`];
 }
 function build(dir) {
-  const head = name => `${FONTS}\n/* ⚠ 만들어지는 파일 — ${name} 테마. 웹툴 저장소의 tools/theme_light.js 가 만든다 (직접 고치지 않는다) */\n`;
-  fs.writeFileSync(path.join(dir, 'css/shinobi.css'), head('시노비(sg)') + common(THEMES.shinobi).concat(shinobiOnly(THEMES.shinobi)).join('\n') + '\n');
-  fs.writeFileSync(path.join(dir, 'css/white.css'), head('화이트(wh)') + common(THEMES.white).concat(whiteOnly(THEMES.white)).join('\n') + '\n');
+  const head = (name, t) => `${t.fonts}\n/* ⚠ 만들어지는 파일 — ${name} 테마. 웹툴 저장소의 tools/theme_light.js 가 만든다 (직접 고치지 않는다) */\n`;
+  fs.writeFileSync(path.join(dir, 'css/shinobi.css'), head('시노비(sg)', THEMES.shinobi) + common(THEMES.shinobi, dir).concat(shinobiOnly(THEMES.shinobi)).join('\n') + '\n');
+  fs.writeFileSync(path.join(dir, 'css/white.css'), head('화이트(wh)', THEMES.white) + common(THEMES.white, dir).concat(whiteOnly(THEMES.white)).join('\n') + '\n');
   console.log(dir, '→ css/shinobi.css · css/white.css');
 }
 (process.argv.slice(2).length ? process.argv.slice(2) : ['.']).forEach(build);

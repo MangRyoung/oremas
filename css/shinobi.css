@@ -1,31 +1,92 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;600;700&display=swap');
 /* ⚠ 만들어지는 파일 — 시노비(sg) 테마. 웹툴 저장소의 tools/theme_light.js 가 만든다 (직접 고치지 않는다) */
 html[data-vt="sg"]{--bg:rgba(28,20,3,1);--bg2:rgba(39,29,8,1);--panel:rgba(16,12,1,1);--panel2:rgba(32,23,6,1);--line:rgba(111,92,73,1);--line2:rgba(169,148,129,1);--fg:rgba(233,225,219,1);--fg2:rgba(205,191,181,1);--mute:rgba(164,149,136,1);--red:rgba(255,155,168,1);--red2:rgba(255,139,154,1);--ok:rgba(88,179,126,1);--yel:rgba(203,135,41,1);--yel2:rgba(192,124,28,1);--blue:rgba(108,173,255,1);--skew:0deg;--font:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif!important;--head:'Noto Serif KR','Noto Sans KR',serif!important;--lab:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif!important}
 html[data-vt="sg"] *{-webkit-text-stroke:0!important;font-synthesis-weight:none}
-html[data-vt="sg"] :is(b,strong,h1,h2,h3,h4,button,.btn,.tag,label,summary,th){font-weight:700!important}
-html[data-vt="sg"] :is(button,.btn){letter-spacing:0!important;font-family:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif!important}
-html[data-vt="sg"] .msg .bub{background:rgba(16,12,1,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(169,148,129,1)!important;box-shadow:none!important}
-html[data-vt="sg"] .msg .bub .who{color:rgba(164,149,136,1)!important}
-html[data-vt="sg"] .msg.me .bub{background:rgba(255,155,168,1)!important;color:rgba(0,0,0,1)!important;border-color:rgba(255,155,168,1)!important}
-html[data-vt="sg"] .msg.me .bub .who{color:rgba(20,20,20,1)!important}
-html[data-vt="sg"] .msg:is(.battle,.dice,.whisper) .bub{background:rgba(32,23,6,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(111,92,73,1)!important;box-shadow:none!important}
+html[data-vt="sg"] :is(b,strong){font-weight:700!important}
+html[data-vt="sg"] :is(h1,h2,h3,h4){font-family:'Noto Serif KR','Noto Sans KR',serif!important;font-weight:700!important;letter-spacing:0!important}
+html[data-vt="sg"] :is(button,.btn){font-family:'Noto Serif KR','Noto Sans KR',serif!important;font-weight:600!important;letter-spacing:0!important}
+html[data-vt="sg"] :is(.tag,label,summary,th){font-weight:500!important}
+html[data-vt="sg"] .msg .bub:not([style*="background"]){background:rgba(16,12,1,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(169,148,129,1)!important;box-shadow:none!important}
+html[data-vt="sg"] .msg .bub:not([style*="background"]) .who{color:rgba(164,149,136,1)!important}
+html[data-vt="sg"] .msg.me .bub:not([style*="background"]){background:rgba(255,155,168,1)!important;color:rgba(0,0,0,1)!important;border-color:rgba(255,155,168,1)!important}
+html[data-vt="sg"] .msg.me .bub:not([style*="background"]) .who{color:rgba(20,20,20,1)!important}
+html[data-vt="sg"] .msg:is(.battle,.dice,.whisper) .bub:not([style*="background"]){background:rgba(32,23,6,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(111,92,73,1)!important;box-shadow:none!important}
 html[data-vt="sg"] .msg.sys .bub{background:transparent!important;border:0!important;color:rgba(164,149,136,1)!important}
-html[data-vt="sg"] .msg.narr .bub{color:rgba(205,191,181,1)!important}
-html[data-vt="sg"] .msg.me.narr .bub{color:rgba(10,10,10,1)!important}
+html[data-vt="sg"] .msg.narr .bub:not([style*="background"]){color:rgba(205,191,181,1)!important}
+html[data-vt="sg"] .msg.me.narr .bub:not([style*="background"]){color:rgba(10,10,10,1)!important}
 html[data-vt="sg"] .inbox input,html[data-vt="sg"] #chatIn{background:rgba(16,12,1,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(169,148,129,1)!important}
+html[data-vt="sg"] .badge.gm{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .tag.me{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .side::before{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .bstat .turn{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .area .alab{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .stc.abn{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .olab{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .ivs button.on{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .tlab.weak{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .caltoday{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .ccell.today{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .phone .pbar{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .phone .ptitle{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .stname{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .loc .ln{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .mml .no{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .lb .no{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .eq{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .onum{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .ph-badge{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .ph-msg.me .ph-bub{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .mbadge{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .ctabs button.on{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .rpbtns .rpspkbtn{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .pf-tabs button.on{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .potsum .psg.fire b{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .potsum .psg.fire{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .potsum .psf{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .cdd{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .qbx i[data-e=del]:hover{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .mmp b{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .sgb.del:hover{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .gd-tag{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .gd-scr{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .gd-pin{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .gd-items li>i{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .gcn .ic{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .gcn u:hover{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .gno em{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .endq .olab{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .lgtabs button.on{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .rmt-go{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .vhead b{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .ooctab em{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .cfd.now{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .cupdd.on{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .ddaytag.on{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .sn-att button{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .shme{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .ppsti u{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .spkp-fd{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .bspk-fd{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .bspk-row .spk .bspk-x:hover{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .bdlt.over{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .cmdfab[data-badge]:not([data-badge=""])::after{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .gmk-tab.on{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .btn:is(.on,.arm){background:rgba(255,155,168,1)!important;color:rgba(16,12,1,1)!important;border-color:rgba(255,155,168,1)!important}
+html[data-vt="sg"] .phone .ptitle .pname{font-weight:700!important}
+html[data-vt="sg"] .phone .ptitle .btn{background:transparent!important;color:rgba(16,12,1,1)!important;border-color:rgba(16,12,1,0.55)!important}
+html[data-vt="sg"] .phone .ptitle .btn:hover{background:rgba(16,12,1,0.2)!important}
 html[data-vt="sg"][data-lt]{background:rgba(28,20,3,1)}
 html[data-vt="sg"] *{text-shadow:none!important}
-html[data-vt="sg"] h1,html[data-vt="sg"] h2,html[data-vt="sg"] h3{font-weight:700!important;letter-spacing:0!important}
 html[data-vt="sg"] .top{background:linear-gradient(rgba(32,23,6,1),rgba(39,29,8,1))!important;border-bottom:3px double rgba(255,155,168,1)!important;box-shadow:0 2px 8px rgba(233,225,219,0.12)!important;color:rgba(233,225,219,1)!important}
 html[data-vt="sg"] .top .name,html[data-vt="sg"] .top h1{font-family:'Noto Serif KR','Noto Sans KR',serif!important;font-size:24px!important;color:rgba(233,225,219,1)!important}
-html[data-vt="sg"] .btn{clip-path:none!important;border-radius:0px!important;background:rgba(16,12,1,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(169,148,129,1)!important;border-left:3px solid rgba(255,155,168,1)!important;box-shadow:none!important;transform:none!important;font-weight:500;letter-spacing:0!important}
+html[data-vt="sg"] .btn{clip-path:none!important;border-radius:0px!important;background:rgba(16,12,1,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(169,148,129,1)!important;border-left:3px solid rgba(255,155,168,1)!important;box-shadow:none!important;transform:none!important}
 html[data-vt="sg"] .btn>*,html[data-vt="sg"] .tag>*,html[data-vt="sg"] .badge>*{transform:none!important}
 html[data-vt="sg"] .tag,html[data-vt="sg"] .badge{transform:none!important;border-radius:0px}
 html[data-vt="sg"] .btn:hover,html[data-vt="sg"] .btn.pri{background:rgba(255,155,168,1)!important;color:rgba(16,12,1,1)!important;border-color:rgba(255,155,168,1)!important}
 html[data-vt="sg"] .btn.ghost{background:transparent!important}
 html[data-vt="sg"] .btn.ghost:hover{background:rgba(39,29,8,1)!important;color:rgba(233,225,219,1)!important;border-color:rgba(169,148,129,1)!important}
 html[data-vt="sg"] .modal,html[data-vt="sg"] .card{border-radius:0px!important;border:1px solid rgba(111,92,73,1)!important;border-top:3px solid rgba(255,155,168,1)!important;background:rgba(16,12,1,1)!important;color:rgba(233,225,219,1)!important;box-shadow:0 6px 18px rgba(233,225,219,0.12)!important}
-html[data-vt="sg"] #sceneTabs button[data-s],html[data-vt="sg"] .tabs button[data-tab]{background:rgba(16,12,1,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(111,92,73,1)!important;border-bottom:3px solid rgba(169,148,129,1)!important;border-radius:0px 0px 0 0!important;clip-path:none!important;transform:none!important;font-family:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif!important;font-weight:500!important;letter-spacing:0!important;box-shadow:none!important}
+html[data-vt="sg"] #sceneTabs button[data-s],html[data-vt="sg"] .tabs button[data-tab]{background:rgba(16,12,1,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(111,92,73,1)!important;border-bottom:3px solid rgba(169,148,129,1)!important;border-radius:0px 0px 0 0!important;clip-path:none!important;transform:none!important;box-shadow:none!important}
 html[data-vt="sg"] #sceneTabs button[data-s].on,html[data-vt="sg"] .tabs button[data-tab].on{background:rgba(255,155,168,1)!important;color:rgba(16,12,1,1)!important;border-color:rgba(255,155,168,1)!important}
 html[data-vt="sg"] #sceneTabs button[data-s],html[data-vt="sg"] .tabs button[data-tab]::before,html[data-vt="sg"] #sceneTabs button[data-s],html[data-vt="sg"] .tabs button[data-tab]::after{content:none!important}
 html[data-vt="sg"] #sceneTabs button[data-s],html[data-vt="sg"] .tabs button[data-tab]>*{transform:none!important}
