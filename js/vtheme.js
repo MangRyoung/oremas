@@ -33,7 +33,8 @@ window.OM_VT = (() => {
   const show = v => {
     const h = document.documentElement;
     h.setAttribute('data-vt', v === 'wh' ? 'cd' : v);
-    if (v === 'wh') h.setAttribute('data-lt', '1');
+    /* 12-01 망령 「도화지랑 묵화 느낌」: 시노비(sg)도 밝기를 뒤집어 한지 바탕으로 쓴다 (css/shinobi.css 의 색은 뒤집히기 전 값) */
+    if (v === 'wh' || v === 'sg') h.setAttribute('data-lt', '1');
     else h.removeAttribute('data-lt');
   };
   const set = v => {

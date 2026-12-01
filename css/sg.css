@@ -69,3 +69,6 @@
 @keyframes sgbBlink{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.sgb-area.flash::after,.sgb-tk.hurt,.sgb-evade{animation:none}}
 .sgb-many{display:inline-flex;align-items:center;gap:3px;font-size:12px;border:1px solid var(--line,#333);padding:1px 6px;cursor:pointer}
+.sgb-shu{position:absolute;left:-40px;width:34px;height:34px;z-index:3;pointer-events:none;background:var(--fg,#f4f4f4);clip-path:polygon(50% 0,60% 38%,100% 50%,60% 62%,50% 100%,40% 62%,0 50%,40% 38%);animation:sgbShu .75s cubic-bezier(.3,.1,.4,1) both}
+@keyframes sgbShu{from{left:-40px;transform:rotate(0)}to{left:calc(100% + 40px);transform:rotate(1080deg)}}
+@media (prefers-reduced-motion:reduce){.sgb-shu{display:none}}

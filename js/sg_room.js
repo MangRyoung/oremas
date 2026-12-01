@@ -262,6 +262,7 @@ window.OM_SG_UI = (() => {
       window.OM_CUTIN.synth(kind, 0.12);
     } catch (e) {}
   };
+  /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」: 판정 결과는 페이즈 띠(OM_CUTIN.phase — 방의 모두에게)로도 띄운다. 시노비 테마에서는 그 띠가 먹 튀긴 붓글씨로 보인다 (css/shinobi.css). */
   /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
   async function judge(id, skill, opt) {
     const c = charOf(id);
@@ -290,6 +291,9 @@ window.OM_SG_UI = (() => {
     if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     A().sysLog(lines.join('\n'), 'battle');
     sound(fumble ? 'down' : special ? 'up' : ok ? 'ready' : 'back');
+    try {
+      window.OM_CUTIN.phase(verdict, `${c.name} 《${skill}》`, true);
+    } catch (e) {}
     return { ok, fumble, special };
   }
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
@@ -801,6 +805,18 @@ window.OM_SG_UI = (() => {
     loadSheets();
   }
   /* 12-01 망령 「이펙트나 효과음은?」: 상태가 바뀐 것을 보고 이 화면에서 울린다 — 플롯 공개(번쩍 + 쾅) · 생명력을 잃음(패널 흔들림 + 타격음) */
+  /* 12-01 망령 「플롯 공개 때 수리검 연출」: 에리어를 가로지르는 수리검 여섯 개 — 1초 뒤에 치운다 */
+  function shuriken(area) {
+    area.querySelectorAll('.sgb-shu').forEach(x => x.remove());
+    for (let k = 0; k < 6; k++) {
+      const star = document.createElement('i');
+      star.className = 'sgb-shu';
+      star.style.top = 8 + k * 14 + '%';
+      star.style.animationDelay = k * 0.07 + 's';
+      area.appendChild(star);
+      setTimeout(() => star.remove(), 1400);
+    }
+  }
   const SEEN = { phase: '', life: {} };
   const lifeLeft = c => FIELDS.filter(f => (c.life || {})[f] !== false).length + (+c.ex || 0) - (+c.exLost || 0);
   function effects(L) {
@@ -810,6 +826,7 @@ window.OM_SG_UI = (() => {
       void area.offsetWidth;
       area.classList.add('flash');
       sound('ready');
+      shuriken(area);
     }
     SEEN.phase = phase();
     for (const c of L) {
