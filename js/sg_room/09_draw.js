@@ -198,13 +198,24 @@
     const html = now && canEdit(now.id) && phase() === 'open' && now.pos != null && !now.out ? rulerHtml(now) : '';
     if (ruler.innerHTML !== html) ruler.innerHTML = html;
   }
+  /* 12-01 16:55 망령 「포켓몬 쪽 처럼 화자 기능이 있어야 GM이 RP하기 편할 것」: 위 띠 아래에 배틀 화자 줄(rp_ui bspkHtml — 화자 칩 · 인물 추가 · 스탠딩 크기)을 그대로. GM 만.
+     내용이 같으면 다시 그리지 않는다(펼친 창 · 고르던 것이 안 날아가게) */
+  function drawSpeakers() {
+    const slot = ROOT.querySelector('.sgb-spk');
+    const html = isGm() ? window.OM_RP_UI.bspkHtml() : '';
+    if (slot.dataset.html !== html) {
+      slot.dataset.html = html;
+      slot.innerHTML = html;
+    }
+    window.OM_RP_UI.bspkBind(ROOT);
+  }
   let ROOT = null;
   function draw() {
     drawRpBar();
     if (!ROOT || !ROOT.isConnected) return;
     const L = chars();
     ROOT.querySelector('.sgb-bar').innerHTML = toolbarHtml();
-    window.OM_RP_UI.bspkBind(ROOT);
+    drawSpeakers();
     const now = sideChar(L);
     drawSide(now);
     ROOT.querySelector('.sgb-row').innerHTML = L.map(c => miniHtml(c, now && now.id)).join('');

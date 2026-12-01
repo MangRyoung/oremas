@@ -405,3 +405,5 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-emoedit>.sgb-actline{margin-top:5px}
 .sgb-sum .sgb-panel{margin:8px 0}
 .sgb-sum .sgb-ph>.sgb-face,.sgb-sum .sgb-ph>b,.sgb-sum .sgb-ph select{display:none}
+.scene>.sgb>.sgb-spk{flex:none}
+.sgb-spk:empty{display:none}
