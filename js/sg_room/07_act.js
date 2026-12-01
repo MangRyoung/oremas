@@ -230,7 +230,7 @@
     /* 12-01 17:19 망령 「최후의 일격은 서포트+공격 인법 조합 가능해」: 서포트 인법은 써도 이어지고, 공격 인법을 쓰면 그 뒤 사망 */
     const last = !!charOf(id).lastStrike && ((sheetOf(id) || {}).ninpo || [])[+index].type === '공격';
     useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') }).then(
-      () => last && die(id, '최후의 일격을 날렸어요')
+      used => used && last && die(id, '최후의 일격을 날렸어요')
     );
   }
   function clickOugi(root, id, button) {

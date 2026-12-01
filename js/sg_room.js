@@ -253,6 +253,9 @@ window.OM_SG_UI = (() => {
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
     if (end) chars().forEach(c => c.dead || ops.push([path(c.id, 'out'), false]));
+    /* 12-01 17:52 점검: 전투가 끝나면 그 전투에서만 쓰던 것(마지막 판정 · 손으로 고친 펌블치 · 걸려 있던 대미지 · 고르기)을 치운다 */
+    if (end) ops.push([['battle', 'sg', 'last'], null]);
+    if (end) chars().forEach(c => ops.push([path(c.id, 'fumbleMod'), null], [path(c.id, 'hurt'), null], [path(c.id, 'shot'), null]));
     await A().setMany(ops);
     A().sysLog(end ? '【전투 종료】' : `【라운드 ${round() + 1}】 플롯을 정해 주세요`, 'battle');
   }
@@ -472,15 +475,17 @@ window.OM_SG_UI = (() => {
   const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
   /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다.
      12-01 망령 「범위계 인법들은 여러 타겟 지정 가능하도록. 명중은 한번만 굴리고, 명중 보정과 회피 보정도 넣을 수 있어야」:
-     targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade, special, cost} 는 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것 · cost = 코스트 감소, 16:59) */
+     targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. 돌려줌 = 실제로 썼는지(코스트가 모자라 못 썼으면 false — 최후의 일격의 사망 처리가 이것을 본다). mods = {hit, evade, special, cost} 는 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것 · cost = 코스트 감소, 16:59) */
   async function useNinpo(id, index, targetIds, mods) {
     const c = charOf(id);
     const n = (sheetOf(id).ninpo || [])[index];
     const targets = (targetIds || []).map(charOf).filter(Boolean);
     const less = Math.min(costOf(n), Math.max(0, +(mods || {}).cost || 0));
     const cost = costOf(n) - less;
-    if (cost && !c.lastStrike && c.pos != null && (+c.cost || 0) + cost > c.pos)
-      return A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 플롯은 ${c.pos}`);
+    if (cost && !c.lastStrike && c.pos != null && (+c.cost || 0) + cost > c.pos) {
+      A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 플롯은 ${c.pos}`);
+      return false;
+    }
     A().closeModal();
     if (cost && !c.lastStrike) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
     A().sysLog(
@@ -496,7 +501,7 @@ window.OM_SG_UI = (() => {
       tag: n.type || '',
       line: n.memo || ''
     });
-    if (!X() || !X().POS[n.skill]) return;
+    if (!X() || !X().POS[n.skill]) return true;
     const auto = X().ninpoAuto(n);
     const r = await judge(id, n.skill, {
       kind: n.type === '공격' ? 'hit' : 'etc',
@@ -504,9 +509,10 @@ window.OM_SG_UI = (() => {
       special: mods.special,
       label: n.type === '공격' ? '명중' : ''
     });
-    if (!r || !r.ok || n.type !== '공격' || !targets.length) return;
+    if (!r || !r.ok || n.type !== '공격' || !targets.length) return true;
     const pend = { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: mods.evade };
     await A().setMany(targets.map(t => [path(t.id, 'pend'), pend]));
+    return true;
   }
   /* 12-01 망령 「개선할건 개선 하도록」: 인법 효과 글에서 대미지를 읽어 회피 실패 때 생명력 칸까지 처리한다.
      무엇을 읽을지는 세션 노트 sg_db.js 의 ninpoAuto(자동화 구문 · 없으면 효과 글)가 정한다 — 대미지 · 변조 · 회피/명중 보정.
@@ -1054,7 +1060,7 @@ window.OM_SG_UI = (() => {
     /* 12-01 17:19 망령 「최후의 일격은 서포트+공격 인법 조합 가능해」: 서포트 인법은 써도 이어지고, 공격 인법을 쓰면 그 뒤 사망 */
     const last = !!charOf(id).lastStrike && ((sheetOf(id) || {}).ninpo || [])[+index].type === '공격';
     useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') }).then(
-      () => last && die(id, '최후의 일격을 날렸어요')
+      used => used && last && die(id, '최후의 일격을 날렸어요')
     );
   }
   function clickOugi(root, id, button) {
