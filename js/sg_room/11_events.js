@@ -89,6 +89,7 @@
       return removeHencho(id, +index);
     }
     if (D.item) return changeItem(...D.item.split('|'));
+    if (D.itemuse) return useItem(...D.itemuse.split('|'));
     if (D.itemadd) return openItemAdd(D.itemadd);
     if (D.size) {
       const c = chars().find(x => x.id === D.size);

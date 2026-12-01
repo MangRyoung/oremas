@@ -9386,6 +9386,19 @@ window.OM_RP_UI = (() => {
     if (key && key.startsWith('pm:')) return 'center';
     return 'center';
   }
+  /* 12-01 망령 「두명 까진 동시에 나오게」: 시노비 플롯 대사창은 진영이 아니라 자리 둘(왼쪽 · 오른쪽)을 번갈아 쓴다 —
+     이미 서 있는 사람은 제자리, 새 사람은 빈 자리(없으면 더 오래된 쪽)에 선다 */
+  const BSAY_DUO = { left: null, right: null };
+  function bsayDuoSide(key) {
+    const shown = slot => !!(BSAY.el && BSAY.el.querySelector(`.bsay.${slot}`));
+    const sides = ['left', 'right'];
+    const mine = sides.find(slot => BSAY_DUO[slot] && BSAY_DUO[slot].key === key && shown(slot));
+    const free = sides.find(slot => !shown(slot));
+    const oldest = sides.slice().sort((a, b) => (BSAY_DUO[a] || { at: 0 }).at - (BSAY_DUO[b] || { at: 0 }).at)[0];
+    const side = mine || free || oldest;
+    BSAY_DUO[side] = { key, at: Date.now() };
+    return side;
+  }
   /* 12-01 망령 「저기 반칸을 RP쪽의 스탠딩 대사 나오게」: 시노비 플롯 화면은 플롯 칸 아래 절반(.sgb-saybox)이 대사창 자리 */
   function bsayPlace() {
     const L = BSAY.el;
@@ -9421,7 +9434,7 @@ window.OM_RP_UI = (() => {
       const c = key && key !== 'gm' ? SXo(charOf(key)) : null;
       const name = c ? c.name : d.as || (d.from === 'gm' ? d.gmn || 'GM' : row.who || '');
       const narr = window.OM_LINE ? !!window.OM_LINE(d).narr : false;
-      const side = key === 'gm' || !key ? 'center' : bsaySide(key, name);
+      const side = key === 'gm' || !key ? 'center' : document.querySelector('#scene .sgb-saybox') ? bsayDuoSide(key) : bsaySide(key, name);
       const img = key === 'gm' ? standSrc(gc) : c ? standSrc(c) || c.img : '';
       if (!BSAY.el) {
         BSAY.el = document.createElement('div');

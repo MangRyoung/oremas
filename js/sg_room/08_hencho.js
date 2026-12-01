@@ -90,6 +90,68 @@
     });
   }
   /* 소지품 한 개 쓰기 · 얻기 — 줄 번호는 기본 닌구 셋을 앞에 세운 목록(withBasics) 기준. 0개가 된 것은 지우되 기본 닌구 셋은 0개로 남는다 */
+  /* 12-01 16:31 망령 「소지품은 누르면 사용처리 되게」 「소지품 세개는 자동화도 해두고」: 이름을 누르면 하나 쓰고 기록에 남긴다.
+     기본 닌구 셋은 효과까지(ITEM_AUTO) — 병량환 = 잃은 분야나 변조 하나를 골라 회복 / 신통환 = 내 마지막 판정 다시 굴림 / 둔갑부 = 고른 상대의 마지막 판정 다시 굴림.
+     효과 글은 감우 기억값 — 망령 확인 필요 */
+  const ITEM_NOTES = {
+    병량환: '생명력 1점이나 변조 하나를 회복',
+    신통환: '자기 판정의 주사위를 다시 굴림',
+    둔갑부: '상대 판정의 주사위를 다시 굴리게 함'
+  };
+  function openHealPick(id) {
+    const c = charOf(id);
+    const lost = FIELDS.filter(f => (c.life || {})[f] === false).map(
+      f => `<button type="button" class="btn" data-healfield="${f}">${f} 회복</button>`
+    );
+    const hens = (c.hencho || []).map(
+      (h, i) => `<button type="button" class="btn" data-healhen="${i}">${henOf(h).icon || ''} ${esc(h)} 풀기</button>`
+    );
+    if (!lost.length && !hens.length) return A().toast('회복할 생명력도 변조도 없어요');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 병량환</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">생명력 1점이나 변조 하나를 골라 회복해요.</div><div class="sgb-actline">${lost.concat(hens).join('')}</div></div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.x != null) return;
+      A().closeModal();
+      if (b.dataset.healfield) {
+        A().set(path(id, 'life', b.dataset.healfield), null);
+        return A().sysLog(`${c.name} — 병량환: ${b.dataset.healfield} 생명력 회복`, 'battle');
+      }
+      A().sysLog(`${c.name} — 병량환: 변조 ${(c.hencho || [])[+b.dataset.healhen]} 풀림`, 'battle');
+      removeHencho(id, +b.dataset.healhen);
+    });
+  }
+  function openRerollPick(id) {
+    const foes = chars().filter(t => t.id !== id && !t.out && (meta().last || {})[t.id]);
+    if (!foes.length) return A().toast('다시 굴리게 할 상대의 판정이 아직 없어요');
+    const cards = foes
+      .map(
+        t =>
+          `<button type="button" class="btn" data-rerollof="${esc(t.id)}">${esc(t.name)} 《${esc(meta().last[t.id].skill)}》${esc(meta().last[t.id].label)}</button>`
+      )
+      .join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>둔갑부 — 누구의 판정을 다시 굴리게 할까요</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline">${cards}</div></div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button[data-rerollof]');
+      if (!b) return;
+      A().closeModal();
+      rejudge(b.dataset.rerollof, `${charOf(id).name}의 둔갑부`);
+    });
+  }
+  const ITEM_AUTO = { 병량환: openHealPick, 신통환: id => rejudge(id, '신통환'), 둔갑부: openRerollPick };
+  async function useItem(id, index) {
+    const c = charOf(id);
+    const list = withBasics(c.items);
+    const item = list[+index];
+    if (!item || !+item.c) return;
+    const next = list.map((it, k) => (k === +index ? { n: it.n, c: +it.c - 1 } : it)).filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n));
+    await A().set(path(id, 'items'), next);
+    await A().sysLog(`${c.name} — 「${item.n}」 사용${ITEM_NOTES[item.n] ? ` (${ITEM_NOTES[item.n]})` : ''} · 남은 ${+item.c - 1}개`, 'battle');
+    if (ITEM_AUTO[item.n]) ITEM_AUTO[item.n](id);
+  }
   function changeItem(id, index, step) {
     const c = charOf(id);
     const list = withBasics(c.items);

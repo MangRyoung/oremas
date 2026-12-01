@@ -96,6 +96,18 @@
       return null;
     }
   }
+  /* 12-01 망령 「소지품 세개는 자동화도 해두고」: 닌자마다 마지막 판정(특기 · 목표 · 수정)을 방에 적어 둔다(battle.sg.last) —
+     신통환 · 둔갑부가 그 판정을 같은 조건으로 다시 굴린다(rejudge). 먼저 굴린 결과로 이미 든 대미지 · 변조는 되돌리지 않는다(GM 이 손으로) */
+  const REROLL_MARK = / · 다시 굴림.*$/;
+  async function rejudge(id, why) {
+    const last = (meta().last || {})[id];
+    if (!last) return A().toast('다시 굴릴 판정이 아직 없어요');
+    return judge(
+      id,
+      last.skill,
+      Object.assign({}, last, { special: last.special == null ? undefined : last.special, label: `${last.label} · 다시 굴림(${why})` })
+    );
+  }
   async function judge(id, skill, opt) {
     const c = charOf(id);
     const auto = targetOf(id, skill);
@@ -145,6 +157,15 @@
     };
     A().sysLog(lines.join('\n'), 'battle', { sgj: card });
     if (fallDmg) await meleeDamage(id, fallDmg);
+    await A().set(['battle', 'sg', 'last', id], {
+      skill,
+      goal,
+      mod: mod - ambition,
+      kind: opt.kind || '',
+      label: (opt.label || '').replace(REROLL_MARK, ''),
+      calm: !!opt.calm,
+      special: opt.special == null ? null : opt.special
+    });
     await A().set(['battle', 'sg', 'fx'], {
       t: Date.now(),
       kind: 'judge',

@@ -60,7 +60,7 @@
     const items = withBasics(c.items)
       .map(
         (it, i) =>
-          `<span class="sgb-item ${+it.c ? '' : 'none'}">${esc(it.n)} <b>${+it.c || 0}</b>${E ? `<button type="button" data-item="${esc(c.id)}|${i}|-1" aria-label="하나 쓰기">−</button><button type="button" data-item="${esc(c.id)}|${i}|1" aria-label="하나 더">＋</button>` : ''}</span>`
+          `<span class="sgb-item ${+it.c ? '' : 'none'}">${E && +it.c ? `<button type="button" class="sgb-itemuse" data-itemuse="${esc(c.id)}|${i}" title="누르면 하나 써요${ITEM_NOTES[it.n] ? ' — ' + ITEM_NOTES[it.n] : ''}">${esc(it.n)}</button>` : esc(it.n)} <b>${+it.c || 0}</b>${E ? `<button type="button" data-item="${esc(c.id)}|${i}|-1" aria-label="하나 쓰기">−</button><button type="button" data-item="${esc(c.id)}|${i}|1" aria-label="하나 더">＋</button>` : ''}</span>`
       )
       .join('');
     const itemAdd = E
@@ -118,9 +118,10 @@
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 토큰 크기(sg.size) — 보이는 것만 · 룰은 그대로 */
-  const TOKEN_SIZES = { 대형: { cls: 'szl', px: 72 }, 거대: { cls: 'szg', px: 100 } };
+  const TOKEN_SIZES = { 대형: { cls: 'szl', px: 100 }, 거대: { cls: 'szg', px: 132 } };
   const SIZE_ORDER = ['', '대형', '거대'];
-  const sizeOf = c => TOKEN_SIZES[c.size] || { cls: '', px: 50 };
+  /* 16:31 망령 「토큰들이 좀 작으니까 대형을 기본 사이즈로 하고 거대를 대형 사이즈로」: 보통 72 · 대형 100 · 거대 132 */
+  const sizeOf = c => TOKEN_SIZES[c.size] || { cls: '', px: 72 };
   /* 12-01 망령 「지형에 따라 배경이 바뀌면」 → 16:18 「반칸을 RP쪽의 스탠딩 대사 나오게」: 플롯 칸 뒤에 옅은 배경(만든 전장의 그림 → 없으면 RP 배경)과 전장 빛깔.
      스탠딩 · 대사는 배틀 대사창(rp_ui battleSay)이 플롯 칸 아래 절반(.sgb-saybox)에 띄운다 — 여기서 따로 그리지 않는다 */
   function drawStage(area) {
@@ -152,7 +153,7 @@
       tk.title = c.name;
       tk.textContent = c.image ? '' : c.name.slice(0, 1);
       tk.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
-      tk.className = `sgb-tk ${c.pos == null ? '' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
+      tk.className = `sgb-tk ${c.pos == null ? 'wait' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
       if (c.pos == null) {
         tk.style.left = ((waiting.indexOf(c) + 0.5) / Math.max(waiting.length, 4)) * 100 + '%';
         tk.style.top = 'calc(100% - 58px)';
@@ -165,13 +166,16 @@
     });
     drawStage(area);
   }
-  /* 12-01 망령 「조우 가시성을 올려줄 요소」 → 16:16 「안한거 다 해봐」: 간격 자 — 내 닌자의 공격 인법이 닿는 속도 칸을 간격마다 띠 하나로(대기 띠 바로 위).
+  /* 12-01 망령 「조우 가시성을 올려줄 요소」 → 16:16 「안한거 다 해봐」: 간격 자 — 내 닌자의 공격 인법 · 상대를 고르는 오의(16:30 「오의가 안나오는 듯」)가 닿는 속도 칸을 간격마다 띠 하나로(대기 띠 바로 위).
      내가 다루는 닌자의 것만 그린다(인법은 시트에서 읽으므로 남의 것은 애초에 안 나온다) */
   function rulerHtml(c) {
     const byRange = {};
     ((sheetOf(c.id) || {}).ninpo || [])
       .filter(n => n.type === '공격' && rangeOf(n) != null)
       .forEach(n => (byRange[rangeOf(n)] = (byRange[rangeOf(n)] || []).concat(n.n)));
+    ((sheetOf(c.id) || {}).ougi || [])
+      .filter(o => (OUGI_FX[o.fx] || {}).target)
+      .forEach(o => (byRange[ougiRange(o)] = (byRange[ougiRange(o)] || []).concat(`『${o.n}』`)));
     const reach = range => chars().filter(t => t.id !== c.id && !t.out && t.pos != null && Math.abs(t.pos - c.pos) <= range);
     return Object.keys(byRange)
       .map(Number)

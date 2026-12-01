@@ -349,6 +349,18 @@ window.OM_SG_UI = (() => {
       return null;
     }
   }
+  /* 12-01 망령 「소지품 세개는 자동화도 해두고」: 닌자마다 마지막 판정(특기 · 목표 · 수정)을 방에 적어 둔다(battle.sg.last) —
+     신통환 · 둔갑부가 그 판정을 같은 조건으로 다시 굴린다(rejudge). 먼저 굴린 결과로 이미 든 대미지 · 변조는 되돌리지 않는다(GM 이 손으로) */
+  const REROLL_MARK = / · 다시 굴림.*$/;
+  async function rejudge(id, why) {
+    const last = (meta().last || {})[id];
+    if (!last) return A().toast('다시 굴릴 판정이 아직 없어요');
+    return judge(
+      id,
+      last.skill,
+      Object.assign({}, last, { special: last.special == null ? undefined : last.special, label: `${last.label} · 다시 굴림(${why})` })
+    );
+  }
   async function judge(id, skill, opt) {
     const c = charOf(id);
     const auto = targetOf(id, skill);
@@ -398,6 +410,15 @@ window.OM_SG_UI = (() => {
     };
     A().sysLog(lines.join('\n'), 'battle', { sgj: card });
     if (fallDmg) await meleeDamage(id, fallDmg);
+    await A().set(['battle', 'sg', 'last', id], {
+      skill,
+      goal,
+      mod: mod - ambition,
+      kind: opt.kind || '',
+      label: (opt.label || '').replace(REROLL_MARK, ''),
+      calm: !!opt.calm,
+      special: opt.special == null ? null : opt.special
+    });
     await A().set(['battle', 'sg', 'fx'], {
       t: Date.now(),
       kind: 'judge',
@@ -650,8 +671,9 @@ window.OM_SG_UI = (() => {
     return '';
   }
   /* 오의로 고를 수 있는 상대: 사거리(기본 + 늘이기 − 사거리저하) 안 · 요마한정이면 요마만. 속도를 모르면(플롯 전) 거르지 않는다 */
+  const ougiRange = o => ((OUGI_FX[o.fx] || {}).range || 0) + modSum(o, 'range');
   function ougiFoes(c, o, others) {
-    const range = ((OUGI_FX[o.fx] || {}).range || 0) + modSum(o, 'range');
+    const range = ougiRange(o);
     const only = modHas(o, 'only');
     return others.filter(t => (!only || t.kind === MOD_AUTO[only].only) && (c.pos == null || t.pos == null || Math.abs(t.pos - c.pos) <= range));
   }
@@ -1139,6 +1161,68 @@ window.OM_SG_UI = (() => {
     });
   }
   /* 소지품 한 개 쓰기 · 얻기 — 줄 번호는 기본 닌구 셋을 앞에 세운 목록(withBasics) 기준. 0개가 된 것은 지우되 기본 닌구 셋은 0개로 남는다 */
+  /* 12-01 16:31 망령 「소지품은 누르면 사용처리 되게」 「소지품 세개는 자동화도 해두고」: 이름을 누르면 하나 쓰고 기록에 남긴다.
+     기본 닌구 셋은 효과까지(ITEM_AUTO) — 병량환 = 잃은 분야나 변조 하나를 골라 회복 / 신통환 = 내 마지막 판정 다시 굴림 / 둔갑부 = 고른 상대의 마지막 판정 다시 굴림.
+     효과 글은 감우 기억값 — 망령 확인 필요 */
+  const ITEM_NOTES = {
+    병량환: '생명력 1점이나 변조 하나를 회복',
+    신통환: '자기 판정의 주사위를 다시 굴림',
+    둔갑부: '상대 판정의 주사위를 다시 굴리게 함'
+  };
+  function openHealPick(id) {
+    const c = charOf(id);
+    const lost = FIELDS.filter(f => (c.life || {})[f] === false).map(
+      f => `<button type="button" class="btn" data-healfield="${f}">${f} 회복</button>`
+    );
+    const hens = (c.hencho || []).map(
+      (h, i) => `<button type="button" class="btn" data-healhen="${i}">${henOf(h).icon || ''} ${esc(h)} 풀기</button>`
+    );
+    if (!lost.length && !hens.length) return A().toast('회복할 생명력도 변조도 없어요');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 병량환</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">생명력 1점이나 변조 하나를 골라 회복해요.</div><div class="sgb-actline">${lost.concat(hens).join('')}</div></div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.x != null) return;
+      A().closeModal();
+      if (b.dataset.healfield) {
+        A().set(path(id, 'life', b.dataset.healfield), null);
+        return A().sysLog(`${c.name} — 병량환: ${b.dataset.healfield} 생명력 회복`, 'battle');
+      }
+      A().sysLog(`${c.name} — 병량환: 변조 ${(c.hencho || [])[+b.dataset.healhen]} 풀림`, 'battle');
+      removeHencho(id, +b.dataset.healhen);
+    });
+  }
+  function openRerollPick(id) {
+    const foes = chars().filter(t => t.id !== id && !t.out && (meta().last || {})[t.id]);
+    if (!foes.length) return A().toast('다시 굴리게 할 상대의 판정이 아직 없어요');
+    const cards = foes
+      .map(
+        t =>
+          `<button type="button" class="btn" data-rerollof="${esc(t.id)}">${esc(t.name)} 《${esc(meta().last[t.id].skill)}》${esc(meta().last[t.id].label)}</button>`
+      )
+      .join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>둔갑부 — 누구의 판정을 다시 굴리게 할까요</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline">${cards}</div></div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button[data-rerollof]');
+      if (!b) return;
+      A().closeModal();
+      rejudge(b.dataset.rerollof, `${charOf(id).name}의 둔갑부`);
+    });
+  }
+  const ITEM_AUTO = { 병량환: openHealPick, 신통환: id => rejudge(id, '신통환'), 둔갑부: openRerollPick };
+  async function useItem(id, index) {
+    const c = charOf(id);
+    const list = withBasics(c.items);
+    const item = list[+index];
+    if (!item || !+item.c) return;
+    const next = list.map((it, k) => (k === +index ? { n: it.n, c: +it.c - 1 } : it)).filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n));
+    await A().set(path(id, 'items'), next);
+    await A().sysLog(`${c.name} — 「${item.n}」 사용${ITEM_NOTES[item.n] ? ` (${ITEM_NOTES[item.n]})` : ''} · 남은 ${+item.c - 1}개`, 'battle');
+    if (ITEM_AUTO[item.n]) ITEM_AUTO[item.n](id);
+  }
   function changeItem(id, index, step) {
     const c = charOf(id);
     const list = withBasics(c.items);
@@ -1234,7 +1318,7 @@ window.OM_SG_UI = (() => {
     const items = withBasics(c.items)
       .map(
         (it, i) =>
-          `<span class="sgb-item ${+it.c ? '' : 'none'}">${esc(it.n)} <b>${+it.c || 0}</b>${E ? `<button type="button" data-item="${esc(c.id)}|${i}|-1" aria-label="하나 쓰기">−</button><button type="button" data-item="${esc(c.id)}|${i}|1" aria-label="하나 더">＋</button>` : ''}</span>`
+          `<span class="sgb-item ${+it.c ? '' : 'none'}">${E && +it.c ? `<button type="button" class="sgb-itemuse" data-itemuse="${esc(c.id)}|${i}" title="누르면 하나 써요${ITEM_NOTES[it.n] ? ' — ' + ITEM_NOTES[it.n] : ''}">${esc(it.n)}</button>` : esc(it.n)} <b>${+it.c || 0}</b>${E ? `<button type="button" data-item="${esc(c.id)}|${i}|-1" aria-label="하나 쓰기">−</button><button type="button" data-item="${esc(c.id)}|${i}|1" aria-label="하나 더">＋</button>` : ''}</span>`
       )
       .join('');
     const itemAdd = E
@@ -1292,9 +1376,10 @@ window.OM_SG_UI = (() => {
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 토큰 크기(sg.size) — 보이는 것만 · 룰은 그대로 */
-  const TOKEN_SIZES = { 대형: { cls: 'szl', px: 72 }, 거대: { cls: 'szg', px: 100 } };
+  const TOKEN_SIZES = { 대형: { cls: 'szl', px: 100 }, 거대: { cls: 'szg', px: 132 } };
   const SIZE_ORDER = ['', '대형', '거대'];
-  const sizeOf = c => TOKEN_SIZES[c.size] || { cls: '', px: 50 };
+  /* 16:31 망령 「토큰들이 좀 작으니까 대형을 기본 사이즈로 하고 거대를 대형 사이즈로」: 보통 72 · 대형 100 · 거대 132 */
+  const sizeOf = c => TOKEN_SIZES[c.size] || { cls: '', px: 72 };
   /* 12-01 망령 「지형에 따라 배경이 바뀌면」 → 16:18 「반칸을 RP쪽의 스탠딩 대사 나오게」: 플롯 칸 뒤에 옅은 배경(만든 전장의 그림 → 없으면 RP 배경)과 전장 빛깔.
      스탠딩 · 대사는 배틀 대사창(rp_ui battleSay)이 플롯 칸 아래 절반(.sgb-saybox)에 띄운다 — 여기서 따로 그리지 않는다 */
   function drawStage(area) {
@@ -1326,7 +1411,7 @@ window.OM_SG_UI = (() => {
       tk.title = c.name;
       tk.textContent = c.image ? '' : c.name.slice(0, 1);
       tk.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
-      tk.className = `sgb-tk ${c.pos == null ? '' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
+      tk.className = `sgb-tk ${c.pos == null ? 'wait' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
       if (c.pos == null) {
         tk.style.left = ((waiting.indexOf(c) + 0.5) / Math.max(waiting.length, 4)) * 100 + '%';
         tk.style.top = 'calc(100% - 58px)';
@@ -1339,13 +1424,16 @@ window.OM_SG_UI = (() => {
     });
     drawStage(area);
   }
-  /* 12-01 망령 「조우 가시성을 올려줄 요소」 → 16:16 「안한거 다 해봐」: 간격 자 — 내 닌자의 공격 인법이 닿는 속도 칸을 간격마다 띠 하나로(대기 띠 바로 위).
+  /* 12-01 망령 「조우 가시성을 올려줄 요소」 → 16:16 「안한거 다 해봐」: 간격 자 — 내 닌자의 공격 인법 · 상대를 고르는 오의(16:30 「오의가 안나오는 듯」)가 닿는 속도 칸을 간격마다 띠 하나로(대기 띠 바로 위).
      내가 다루는 닌자의 것만 그린다(인법은 시트에서 읽으므로 남의 것은 애초에 안 나온다) */
   function rulerHtml(c) {
     const byRange = {};
     ((sheetOf(c.id) || {}).ninpo || [])
       .filter(n => n.type === '공격' && rangeOf(n) != null)
       .forEach(n => (byRange[rangeOf(n)] = (byRange[rangeOf(n)] || []).concat(n.n)));
+    ((sheetOf(c.id) || {}).ougi || [])
+      .filter(o => (OUGI_FX[o.fx] || {}).target)
+      .forEach(o => (byRange[ougiRange(o)] = (byRange[ougiRange(o)] || []).concat(`『${o.n}』`)));
     const reach = range => chars().filter(t => t.id !== c.id && !t.out && t.pos != null && Math.abs(t.pos - c.pos) <= range);
     return Object.keys(byRange)
       .map(Number)
@@ -2066,6 +2154,7 @@ window.OM_SG_UI = (() => {
       return removeHencho(id, +index);
     }
     if (D.item) return changeItem(...D.item.split('|'));
+    if (D.itemuse) return useItem(...D.itemuse.split('|'));
     if (D.itemadd) return openItemAdd(D.itemadd);
     if (D.size) {
       const c = chars().find(x => x.id === D.size);

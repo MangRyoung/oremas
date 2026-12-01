@@ -82,8 +82,9 @@
     return '';
   }
   /* 오의로 고를 수 있는 상대: 사거리(기본 + 늘이기 − 사거리저하) 안 · 요마한정이면 요마만. 속도를 모르면(플롯 전) 거르지 않는다 */
+  const ougiRange = o => ((OUGI_FX[o.fx] || {}).range || 0) + modSum(o, 'range');
   function ougiFoes(c, o, others) {
-    const range = ((OUGI_FX[o.fx] || {}).range || 0) + modSum(o, 'range');
+    const range = ougiRange(o);
     const only = modHas(o, 'only');
     return others.filter(t => (!only || t.kind === MOD_AUTO[only].only) && (c.pos == null || t.pos == null || Math.abs(t.pos - c.pos) <= range));
   }

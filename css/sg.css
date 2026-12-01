@@ -36,7 +36,7 @@
 .sgb-col.sgc0{background:rgba(228,0,43,.12)}
 .sgb-col.sgc7{background:rgba(74,163,255,.12)}
 .sgb-wait{position:absolute;left:0;right:0;bottom:0;height:70px;border-top:1px solid var(--line2,#555);background:var(--panel,#1a1a1a);font-size:11px;color:var(--mute,#8a8a8a);padding:3px 8px}
-.sgb-tk{position:absolute;width:50px;height:50px;margin-left:-25px;border-radius:50%;border:2px solid #fff;background:#333 center/cover no-repeat;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;transition:left .8s ease,top .8s ease;z-index:2}
+.sgb-tk{position:absolute;width:72px;height:72px;margin-left:-36px;font-size:22px;border-radius:50%;border:2px solid #fff;background:#333 center/cover no-repeat;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;transition:left .8s ease,top .8s ease;z-index:2}
 .sgb-tk.npc{border-color:var(--red,#e4002b)}
 .sgb-tk.mine{border-color:var(--yel,#ffd12e)}
 .sgb-tk.out{opacity:.35;filter:grayscale(1)}
@@ -53,7 +53,7 @@
   .sgb-main{grid-template-columns:1fr;grid-template-rows:auto minmax(320px,1fr)}
   .sgb-side{flex-direction:row;overflow-x:auto;overflow-y:hidden}
   .sgb-panel{flex:none;width:210px}
-  .sgb-tk{width:40px;height:40px;margin-left:-20px}
+  .sgb-tk{width:52px;height:52px;margin-left:-26px}
 }
 @media (prefers-reduced-motion:reduce){.sgb-tk{transition:none}}
 .sgb-henfx{font-size:11px;line-height:1.45;color:var(--mute,#8a8a8a);margin-top:3px}
@@ -383,8 +383,8 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-area[data-field='혼잡']::before{background:radial-gradient(ellipse at 50% 100%,rgba(255,190,90,.28),transparent 70%)}
 .sgb-area[data-field='위험지대']::before{background:linear-gradient(transparent 45%,rgba(228,70,20,.34))}
 .sgb-cols{z-index:2}
-.sgb-tk.szl{width:72px;height:72px;margin-left:-36px;font-size:22px}
-.sgb-tk.szg{width:100px;height:100px;margin-left:-50px;font-size:30px;border-width:3px}
+.sgb-tk.szl{width:100px;height:100px;margin-left:-50px;font-size:30px;border-width:3px}
+.sgb-tk.szg{width:132px;height:132px;margin-left:-66px;font-size:38px;border-width:3px}
 .sgb-hen{cursor:help}
 .sgb-tip{position:fixed;z-index:9999;max-width:320px;padding:7px 10px;border:1px solid var(--line2,#555);background:var(--panel,#1a1a1a);color:var(--fg,#eee);font-size:12.5px;line-height:1.55;box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:none}
 /* 12-01 간격 자 — 내 공격 인법이 닿는 속도 칸 */
@@ -394,3 +394,6 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-rule span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;opacity:.85}
 .sgb-rule i{flex:none;font-style:normal;font-weight:700}
 .sgb-saybox{position:absolute;left:0;right:0;bottom:70px;height:72%;pointer-events:none}
+.sgb-itemuse{all:unset;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.sgb-itemuse:hover,.sgb-itemuse:focus-visible{color:var(--yel,#ffd12e)}
+.sgb-tk.wait{width:50px;height:50px;margin-left:-25px;font-size:16px}
