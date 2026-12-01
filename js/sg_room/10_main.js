@@ -296,10 +296,10 @@
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
       .join('');
-    const none = !Object.keys(c.emo || {}).length && !got ? '<small class="sgb-rpnone">아직 맺은 감정이 없어요</small>' : '';
-    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${none}${infoHtml(c)}</div>`;
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div>`;
   }
   function drawRpBar() {
+    watchFx();
     if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
     if (RP_CARDS && RP_CARDS.isConnected)
       RP_CARDS.innerHTML = chars()

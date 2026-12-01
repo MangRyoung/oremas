@@ -1210,6 +1210,7 @@ window.OM_SG_UI = (() => {
   function stageFx(fx) {
     if (fx.kind === 'judge') return judgeBand(fx);
     if (fx.kind === 'ougi') ougiCut(fx);
+    if (!ROOT || !ROOT.isConnected) return;
     const area = ROOT.querySelector('.sgb-area');
     const from = tokenAt(area, fx.id);
     if (!from) return;
@@ -1241,6 +1242,13 @@ window.OM_SG_UI = (() => {
   }
   const SEEN = { phase: '', life: {}, fx: null };
   const lifeLeft = c => FIELDS.filter(f => (c.life || {})[f] !== false).length + (+c.ex || 0) - (+c.exLost || 0);
+  /* 12-01 15:25 망령 「RP 에선 다이스 굴림 이펙트가 안보이는 것 같기도?」: 연출 줄(battle.sg.fx)을 보는 일을 따로 떼어, 배틀 탭(effects)과 RP 띠(drawRpBar) 둘 다에서 부른다 —
+     판정 띠 · 오의 컷인은 화면 전체에 뜨는 것이라 RP 탭에서도 나오고, 속도 에리어 위에 그리는 줄 · 고리만 배틀 탭에서 */
+  function watchFx() {
+    const fx = meta().fx;
+    if (fx && SEEN.fx != null && fx.t !== SEEN.fx) stageFx(fx);
+    SEEN.fx = fx ? fx.t : 0;
+  }
   function effects(L) {
     if (SEEN.phase === 'plot' && phase() === 'open') {
       const area = ROOT.querySelector('.sgb-area');
@@ -1252,9 +1260,7 @@ window.OM_SG_UI = (() => {
       shuriken(area);
     }
     SEEN.phase = phase();
-    const fx = meta().fx;
-    if (fx && SEEN.fx != null && fx.t !== SEEN.fx) stageFx(fx);
-    SEEN.fx = fx ? fx.t : 0;
+    watchFx();
     for (const c of L) {
       const now = lifeLeft(c);
       if (SEEN.life[c.id] != null && now < SEEN.life[c.id]) {
@@ -1562,10 +1568,10 @@ window.OM_SG_UI = (() => {
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
       .join('');
-    const none = !Object.keys(c.emo || {}).length && !got ? '<small class="sgb-rpnone">아직 맺은 감정이 없어요</small>' : '';
-    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${none}${infoHtml(c)}</div>`;
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div>`;
   }
   function drawRpBar() {
+    watchFx();
     if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
     if (RP_CARDS && RP_CARDS.isConnected)
       RP_CARDS.innerHTML = chars()

@@ -300,3 +300,9 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
   .sgb-main{display:flex;flex-direction:column-reverse;gap:8px}
   .scene>.sgb>.sgb-row{order:0}
 }
+/* 12-01 15:25 망령 「저렇게 줄이 늘어나버리면 rp 칸이 너무 좁아지는 것 같아」: RP 아래 닌자 카드는 한 줄로만(넘치면 옆으로 굴림) · 카드 키를 낮춘다 */
+.sgb-rpcards{display:flex;grid-template-columns:none;overflow-x:auto;gap:6px;margin:4px 0;padding-bottom:2px}
+.sgb-rpcards>.sgb-rpcard{flex:0 0 auto;min-width:210px;max-width:340px;padding:4px 8px;gap:3px}
+.sgb-rpcard .sgb-ninhead .sgb-face{width:24px;height:24px}
+.sgb-rpcard .sgb-ninhead>b{font-size:13.5px}
+.sgb-rpcard .sgb-pips i{width:20px;height:20px;font-size:11px}
