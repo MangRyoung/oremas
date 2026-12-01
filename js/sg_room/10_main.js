@@ -100,6 +100,8 @@
     await judge(id, skill, { kind: 'info', mod, calm: true, label: `정보 (${t.name}의 ${what})`, then: r => r.ok && infoGot(c, t, what) });
   }
   async function infoGot(c, t, what) {
+    const truth = what === '비밀' ? mundaneTruth(t) : null;
+    if (truth) return truthOut(c, t, truth);
     await A().set(path(c.id, 'info', t.id, what), true);
     notePerson(c.id, t.name, { [INFO_FIELD[what]]: true });
     const secret = what === '비밀' ? (sheetOf(t.id) || {}).secret || '' : '';

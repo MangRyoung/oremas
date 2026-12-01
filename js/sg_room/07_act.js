@@ -144,7 +144,8 @@
     ['hit', '명중', false],
     ['emo', '감정 맺기', true],
     ['거처', '거처 얻기', true],
-    ['비밀', '비밀 얻기', true]
+    ['비밀', '비밀 얻기', true],
+    [MUNDANE_MODE, '일반인 공격', true]
   ];
   const statHtml = (label, value) => `<span class="sgb-stat"><small>${label}</small>${value}</span>`;
   /* 12-01 15:40 망령 「위에 줄을 제대로 줄여. 늘어나지 않게 해」: 머리 줄은 한 줄 — 이름은 넘치면 말줄임, 수치 칸은 옆으로 나란히 */
@@ -188,10 +189,12 @@
   }
   function judgePaneHtml(c, others) {
     const first = ((sheetOf(c.id) || {}).skills || [])[0] || (X() ? X().SKILLS[0][0] : '');
-    const modes = JUDGE_MODES.map(
-      ([value, label], i) =>
-        `<label><input type="radio" name="sgbMode_${esc(c.id)}" data-f="mode" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
-    ).join('');
+    const modes = JUDGE_MODES.filter(row => row[0] !== MUNDANE_MODE || isMundane(c))
+      .map(
+        ([value, label], i) =>
+          `<label><input type="radio" name="sgbMode_${esc(c.id)}" data-f="mode" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
+      )
+      .join('');
     const people = others.map((t, i) => targetChipHtml(t, `type="radio" name="sgbTo_${esc(c.id)}" data-f="to" ${i ? '' : 'checked'}`)).join('');
     return `<div class="sgb-actline"><span class="sgb-seg">${modes}</span><span class="sgb-to" data-f="torow" hidden><b class="small">상대</b>${people || '<small class="muted">없음</small>'}</span></div><input type="hidden" data-f="skill" value="${esc(first)}">${skillTableHtml(c.id, first)}<div class="sgb-actline sgb-rollbar"><b data-f="skillname">《${esc(first)}》</b><span class="sgb-tag ok" data-f="goal"></span><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="roll">🎲 굴리기</button></div>${bonusRowHtml(c)}`;
   }
@@ -338,6 +341,7 @@
       if (JUDGE_MODES.find(row => row[0] === mode)[2] && !targetId) return A().toast('상대를 골라 주세요');
       done();
       if (mode === 'emo') return emoJudge(id, targetId, skill, mod);
+      if (mode === MUNDANE_MODE) return mundaneAttack(id, targetId, skill, mod);
       if (mode === 'etc' || mode === 'hit') return judge(id, skill, { kind: mode, mod });
       return infoJudge(id, targetId, mode, skill, mod);
     });

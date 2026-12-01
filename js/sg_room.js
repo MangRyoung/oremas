@@ -920,7 +920,11 @@ window.OM_SG_UI = (() => {
     const forms = (c.forms || []).map(formText).join('\n');
     const taint = (c.taint || []).length ? `부정: ${c.taint.join(' · ')}\n` : '';
     if (c.yoma) tags.push(`<span class="sgb-tag out" title="${esc(taint + forms)}">👹 요마화 · 이형 ${(c.forms || []).length}</span>`);
-    else if (canYoma(c))
+    if (!c.yoma && (c.forms || []).length && canEdit(c.id))
+      tags.push(
+        `<button type="button" class="sgb-tag" data-control="${esc(c.id)}" title="제어 판정 — 요마화를 한 세션의 끝에 굴려요">제어 판정</button>`
+      );
+    if (!c.yoma && canYoma(c))
       tags.push(
         `<button type="button" class="sgb-tag" data-yoma="${esc(c.id)}" title="${esc(taint + (forms || '요마화 — 생명력 칸 하나를 부정으로 바꾸고 이형 표를 굴려요'))}">요마화</button>`
       );
@@ -954,6 +958,87 @@ window.OM_SG_UI = (() => {
     if (made) lines.push(`🎲 이형 표 ${made.no} → ${formText(made)}`);
     if (forms.length > 1) lines.push(`발현한 이형: ${forms.map(formText).join(' / ')}`);
     A().sysLog(lines.join('\n'), 'battle');
+  }
+  /* 12-01 21:33 망령 「계속 계속 해~~」 — 일반인의 공격(규칙 19.03.01): 판정 종류 「일반인 공격」 — 아무 특기로 명중 판정, 맞으면 상대가 같은 특기로 회피,
+     실패하면 접근전 대미지 1점(명중이 스페셜이면 1D6점). 공개된 전투에서는 예측치와 같은 속도 · 속도 0 의 상대만 */
+  const MUNDANE_MODE = 'mundane';
+  async function mundaneAttack(id, targetId, skill, mod) {
+    const c = charOf(id);
+    const t = charOf(targetId);
+    if (phase() === 'open' && t.pos != null && !canReach(c, t, null))
+      return A().toast(`${t.name}은(는) 예측치(${c.guess})와 속도가 달라 노릴 수 없어요`);
+    await judge(id, skill, {
+      kind: 'hit',
+      mod,
+      label: `명중 (일반인의 공격 → ${t.name})`,
+      then: r =>
+        r.ok
+          ? A().set(path(t.id, 'pend'), {
+              skill,
+              from: c.name,
+              by: id,
+              n: '일반인의 공격',
+              dmg: [{ kind: '접근전', n: r.special ? d6() : 1 }],
+              hencho: [],
+              mod: 0
+            })
+          : null
+    });
+  }
+  /* 일반인의 【비밀】을 얻었을 때(규칙 19.02.01): 【비밀】과 아직 안 밝혀진 페르소나의 【진실】 가운데 무작위 — 【진실】이 나오면 확산 정보라 방에 알리고, 【비밀】은 얻지 못한다.
+     돌려줌 = 밝혀진 페르소나 줄(온 시트를 가진 화면) · true(내용을 모르는 화면 — 숨은 수만 안다) · null(【비밀】 쪽) */
+  function mundaneTruth(t) {
+    const sheet = sheetOf(t.id) || {};
+    const rows = (sheet.persona || []).filter(p => !p.pub);
+    const hidden = rows.length || +(sheet.hid || {}).persona || 0;
+    if (!isMundane(t) || !hidden) return null;
+    const pick = Math.floor(Math.random() * (hidden + 1));
+    return pick ? rows[pick - 1] || true : null;
+  }
+  function truthOut(c, t, truth) {
+    const what = truth.n ? `「${truth.n}」${truth.type ? ` (${truth.type})` : ''}\n${truth.fx || ''}` : '페르소나의 【진실】 하나';
+    A().sysLog(
+      `【진실 공개】 ${c.name} → ${t.name}: ${what}\n확산 정보예요 — GM 이 세션 노트 시트에서 그 페르소나를 공개로 바꿔 주세요. 【비밀】은 얻지 못했어요`,
+      'battle'
+    );
+  }
+  /* 제어 판정(규칙 24.04.02): 요마화를 한 PC 가 세션 끝에 — 2D6 으로 요술 분야의 특기를 무작위로 정해 판정. 가진 이형 수만큼 −, 쓴 공적점만큼 +.
+     성공하면 부정을 원하는 만큼 회복(남긴 부정 수만큼 이형을 남김), 실패하면 요마가 된다 — 결과는 알리기만 하고 시트는 사람이 고친다 */
+  const SORCERY_COL = 5;
+  function openControl(id) {
+    const c = charOf(id);
+    const forms = (c.forms || []).length;
+    const modal = A().openModal(
+      `<h3>제어 판정 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">요술 분야에서 2D6 으로 고른 특기로 판정해요. 이형 ${forms}개 → −${forms}. 판정 전에 쓴 공적점 1점마다 +1.</div><label class="row" style="gap:8px;align-items:center">쓸 공적점 <input type="number" data-controlmerit min="0" max="99" value="0" style="width:70px"></label><div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button type="button" class="btn" data-x>닫기</button><button type="button" class="btn pri" data-controlgo>굴리기</button></div>`
+    );
+    modal.querySelector('[data-controlgo]').onclick = () => {
+      const merit = Math.max(0, +modal.querySelector('[data-controlmerit]').value || 0);
+      A().closeModal();
+      controlJudge(id, merit);
+    };
+  }
+  async function controlJudge(id, merit) {
+    const c = charOf(id);
+    const forms = (c.forms || []).length;
+    const pick = d6() + d6();
+    const skill = X().SKILLS[pick - 2][SORCERY_COL];
+    A().sysLog(
+      `【제어 판정】 ${c.name} — 2D6 = ${pick} → 《${skill}》 · 이형 ${forms}개 −${forms}${merit ? ` · 공적점 ${merit}점 +${merit}` : ''}`,
+      'battle'
+    );
+    await judge(id, skill, {
+      kind: 'etc',
+      calm: true,
+      mod: merit - forms,
+      label: '제어 판정',
+      then: r =>
+        A().sysLog(
+          r.ok
+            ? `${c.name} — 제어 성공: 부정을 원하는 만큼 회복할 수 있어요(남긴 부정 수만큼 이형이 남아요)`
+            : `${c.name} — 제어 실패: 완전히 요마로 변해요(이후 NPC 요마)`,
+          'battle'
+        )
+    });
   }
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
@@ -1551,7 +1636,8 @@ window.OM_SG_UI = (() => {
     ['hit', '명중', false],
     ['emo', '감정 맺기', true],
     ['거처', '거처 얻기', true],
-    ['비밀', '비밀 얻기', true]
+    ['비밀', '비밀 얻기', true],
+    [MUNDANE_MODE, '일반인 공격', true]
   ];
   const statHtml = (label, value) => `<span class="sgb-stat"><small>${label}</small>${value}</span>`;
   /* 12-01 15:40 망령 「위에 줄을 제대로 줄여. 늘어나지 않게 해」: 머리 줄은 한 줄 — 이름은 넘치면 말줄임, 수치 칸은 옆으로 나란히 */
@@ -1595,10 +1681,12 @@ window.OM_SG_UI = (() => {
   }
   function judgePaneHtml(c, others) {
     const first = ((sheetOf(c.id) || {}).skills || [])[0] || (X() ? X().SKILLS[0][0] : '');
-    const modes = JUDGE_MODES.map(
-      ([value, label], i) =>
-        `<label><input type="radio" name="sgbMode_${esc(c.id)}" data-f="mode" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
-    ).join('');
+    const modes = JUDGE_MODES.filter(row => row[0] !== MUNDANE_MODE || isMundane(c))
+      .map(
+        ([value, label], i) =>
+          `<label><input type="radio" name="sgbMode_${esc(c.id)}" data-f="mode" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
+      )
+      .join('');
     const people = others.map((t, i) => targetChipHtml(t, `type="radio" name="sgbTo_${esc(c.id)}" data-f="to" ${i ? '' : 'checked'}`)).join('');
     return `<div class="sgb-actline"><span class="sgb-seg">${modes}</span><span class="sgb-to" data-f="torow" hidden><b class="small">상대</b>${people || '<small class="muted">없음</small>'}</span></div><input type="hidden" data-f="skill" value="${esc(first)}">${skillTableHtml(c.id, first)}<div class="sgb-actline sgb-rollbar"><b data-f="skillname">《${esc(first)}》</b><span class="sgb-tag ok" data-f="goal"></span><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="roll">🎲 굴리기</button></div>${bonusRowHtml(c)}`;
   }
@@ -1745,6 +1833,7 @@ window.OM_SG_UI = (() => {
       if (JUDGE_MODES.find(row => row[0] === mode)[2] && !targetId) return A().toast('상대를 골라 주세요');
       done();
       if (mode === 'emo') return emoJudge(id, targetId, skill, mod);
+      if (mode === MUNDANE_MODE) return mundaneAttack(id, targetId, skill, mod);
       if (mode === 'etc' || mode === 'hit') return judge(id, skill, { kind: mode, mod });
       return infoJudge(id, targetId, mode, skill, mod);
     });
@@ -2572,6 +2661,8 @@ window.OM_SG_UI = (() => {
     await judge(id, skill, { kind: 'info', mod, calm: true, label: `정보 (${t.name}의 ${what})`, then: r => r.ok && infoGot(c, t, what) });
   }
   async function infoGot(c, t, what) {
+    const truth = what === '비밀' ? mundaneTruth(t) : null;
+    if (truth) return truthOut(c, t, truth);
     await A().set(path(c.id, 'info', t.id, what), true);
     notePerson(c.id, t.name, { [INFO_FIELD[what]]: true });
     const secret = what === '비밀' ? (sheetOf(t.id) || {}).secret || '' : '';
@@ -3208,6 +3299,7 @@ window.OM_SG_UI = (() => {
     if (D.fieldpick != null) return openFieldPicker();
     if (D.regpick != null) return nextReg();
     if (D.yoma) return openYoma(D.yoma);
+    if (D.control) return openControl(D.control);
     if (D.waveoff) return clearWave(D.waveoff);
     if (D.recall) return openRecall(D.recall);
     if (D.emopick) {
