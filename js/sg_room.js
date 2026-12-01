@@ -190,13 +190,250 @@ window.OM_SG_UI = (() => {
       .map(c => `${c.name} ${plots[c.id]}`)
       .join(' · ');
     A().sysLog(`【플롯 공개】 라운드 ${round()} — ${line}`, 'battle');
+    try {
+      window.OM_CUTIN.phase('플롯 공개', `라운드 ${round()}`, true);
+    } catch (e) {}
   }
   async function nextRound(end) {
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
+    chars().forEach(c => ops.push([path(c.id, 'cost'), null], [path(c.id, 'pend'), null]));
+    if (!end) roundEndRolls();
+    else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
     if (end) chars().forEach(c => ops.push([path(c.id, 'out'), false]));
     await A().setMany(ops);
     A().sysLog(end ? '【전투 종료】' : `【라운드 ${round() + 1}】 플롯을 정해 주세요`, 'battle');
+  }
+
+  /* ----- 판정 · 인법 · 오의 · 변조 자동화 (12-01 망령 「다음 작업 계속」) -----
+     목표값 계산은 세션 노트의 js/sg_db.js(NT_SG_DB)를 그대로 불러 쓴다 (OM_LAZY.sgdb — 특기표 · 거리 계산을 두 벌 두지 않는다).
+     시트(특기 · 인법 · 오의)는 방 상태에 넣지 않고 이어 둔 노트에서 읽어 이 브라우저에만 둔다: GM 은 온 시트, PL 은 공개 쪽 + 자기 것 */
+  const X = () => window.NT_SG_DB;
+  const SHEETS = { key: '', map: {} };
+  async function loadSheets() {
+    const key =
+      A().ST.room +
+      '|' +
+      chars()
+        .map(c => c.id)
+        .join(',');
+    if (SHEETS.key === key || !chars().length) return;
+    SHEETS.key = key;
+    try {
+      const camp = await window.OM_NOTES.linked();
+      const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pc', 'pcp', 'sgn', 'sgnp']);
+      const pick = (kind, id) => (docs.find(d => d.kind === kind && d.id === id) || {}).data || null;
+      for (const c of chars()) {
+        SHEETS.map[c.id] = (pick('pcp', c.id) || {}).sg || pick('sgn', c.id) || (pick('pc', c.id) || {}).sg || pick('sgnp', c.id) || null;
+      }
+    } catch (e) {}
+    draw();
+  }
+  const sheetOf = id => SHEETS.map[id] || null;
+  const charOf = id => chars().find(c => c.id === id);
+  const henCount = (c, auto) => (c.hencho || []).filter(h => henOf(h).auto === auto).length;
+  const lockedOf = (c, auto) => (c.locks || []).filter(l => henOf(l.h).auto === auto).map(l => l.what);
+  /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1 */
+  const fumbleOf = c => (phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up');
+  function targetOf(id, skill) {
+    const sheet = sheetOf(id);
+    if (!sheet || !X() || !(sheet.skills || []).length) return null;
+    const gaps = X().fieldGaps(sheet.field);
+    (sheet.gapsX || []).forEach((v, i) => {
+      if (v) gaps[i] = true;
+    });
+    const locked = lockedOf(charOf(id), 'skill_lock');
+    return X().target(
+      skill,
+      sheet.skills.filter(k => !locked.includes(k)),
+      gaps,
+      sheet.wrap
+    );
+  }
+  const d6 = () => 1 + Math.floor(Math.random() * 6);
+  const sound = kind => {
+    try {
+      window.OM_CUTIN.synth(kind);
+    } catch (e) {}
+  };
+  /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
+  async function judge(id, skill, opt) {
+    const c = charOf(id);
+    const auto = targetOf(id, skill);
+    let goal = opt.goal != null ? opt.goal : auto ? auto.value : null;
+    if (goal == null) {
+      const typed = prompt(`《${skill}》 판정 목표값 (시트의 특기를 읽을 수 없어 직접 적어요)`, '7');
+      if (typed == null || !(+typed > 0)) return null;
+      goal = +typed;
+    }
+    const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
+    const mod = (+opt.mod || 0) + ambition;
+    const a = d6();
+    const b = d6();
+    const fumble = a + b <= fumbleOf(c);
+    const special = !fumble && a + b >= 12;
+    const ok = !fumble && (special || a + b + mod >= goal);
+    const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
+    const via = auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '';
+    const lines = [
+      `【판정】 ${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}${via} — 2D6(${a}+${b})${mod ? (mod > 0 ? '+' : '') + mod : ''} = ${a + b + mod} / 목표 ${goal} · 펌블치 ${fumbleOf(c)} → ${verdict}`
+    ];
+    if (['hit', 'info', 'emo'].includes(opt.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
+    if (fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
+    if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
+    A().sysLog(lines.join('\n'), 'battle');
+    sound(fumble ? 'down' : special ? 'up' : ok ? 'hit' : 'back');
+    return { ok, fumble, special };
+  }
+  const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
+  const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range : null);
+  /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다 */
+  async function useNinpo(id, index, targetId) {
+    const c = charOf(id);
+    const n = (sheetOf(id).ninpo || [])[index];
+    const t = targetId ? charOf(targetId) : null;
+    const cost = costOf(n);
+    if (cost && c.pos != null && (+c.cost || 0) + cost > c.pos)
+      return A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 플롯은 ${c.pos}`);
+    A().closeModal();
+    if (cost) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
+    A().sysLog(
+      `【인법】 ${c.name}${t ? ' → ' + t.name : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'})\n${n.fx || ''}`,
+      'battle'
+    );
+    if (!X() || !X().POS[n.skill]) return;
+    const r = await judge(id, n.skill, { kind: n.type === '공격' ? 'hit' : 'etc', label: n.type === '공격' ? '명중' : '' });
+    if (r && r.ok && t && n.type === '공격') await A().set(path(t.id, 'pend'), { skill: n.skill, from: c.name, n: n.n });
+  }
+  async function evade(id) {
+    const c = charOf(id);
+    const r = await judge(id, c.pend.skill, { kind: 'etc', label: `회피 (${c.pend.from} 「${c.pend.n}」)` });
+    if (!r) return;
+    await A().set(path(id, 'pend'), null);
+    if (!r.ok) A().sysLog(`${c.name} — 회피 실패. 「${c.pend.n}」의 효과를 받아요 (생명력 칸을 눌러 주세요)`, 'battle');
+  }
+  /* 오의: 컷인 + 채팅. 한 번 본 오의는 다음부터 「오의 깨기」를 알린다 (battle.sg.seen) */
+  async function useOugi(id, index) {
+    const c = charOf(id);
+    const o = (sheetOf(id).ougi || [])[index];
+    const key = id + '|' + o.n;
+    const seen = !!(meta().seen || {})[key];
+    A().closeModal();
+    try {
+      window.OM_CUTIN.fire({ src: c.image, tag: `오의 · ${o.fx || ''}`, ment: `『${o.n}』`, line: o.desc || '' });
+    } catch (e) {}
+    A().sysLog(
+      `【오의】 ${c.name} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${o.str ? ' · 강점 ' + o.str : ''}${o.weak ? ' · 약점 ' + o.weak : ''}${seen ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill || ''}》 판정으로 오의 깨기` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
+      'battle'
+    );
+    if (!seen) await A().set(['battle', 'sg', 'seen', key], true);
+  }
+  function openAct(id) {
+    const c = charOf(id);
+    const sheet = sheetOf(id) || {};
+    const skills = X() ? X().SKILLS.flat() : [];
+    const curse = lockedOf(c, 'ninpo_lock');
+    const foes = n => {
+      const range = rangeOf(n);
+      return chars().filter(t => t.id !== id && !t.out && (c.pos == null || t.pos == null || range == null || Math.abs(t.pos - c.pos) <= range));
+    };
+    const ninpo = (sheet.ninpo || [])
+      .map((n, i) => {
+        const locked = curse.includes(n.n);
+        const goal = X() && X().POS[n.skill] ? targetOf(id, n.skill) : null;
+        const who =
+          n.type === '공격'
+            ? foes(n)
+                .map(t => `<button type="button" class="btn xs" data-ninpo="${i}|${esc(t.id)}" ${locked ? 'disabled' : ''}>→ ${esc(t.name)}</button>`)
+                .join('') || '<small class="muted">간격 안에 상대가 없어요</small>'
+            : n.type === '장비'
+              ? '<small class="muted">장비 — 늘 적용</small>'
+              : `<button type="button" class="btn xs" data-ninpo="${i}|" ${locked ? 'disabled' : ''}>쓰기</button>`;
+        return `<div class="sgb-nin ${locked ? 'locked' : ''}"><div><b>${esc(n.n)}</b> <span class="sgb-tag">${esc(n.type || '')}</span> <small class="muted">《${esc(n.skill || '없음')}》 · 간격 ${esc(n.range || '없음')} · 코스트 ${esc(n.cost || '없음')}${goal ? ` · 목표 ${goal.value}` : ''}${locked ? ' · 🧿 저주로 봉인' : ''}</small></div><div class="small">${esc(n.fx || '')}</div><div class="row" style="gap:4px;margin-top:3px">${who}</div></div>`;
+      })
+      .join('');
+    const ougi = (sheet.ougi || [])
+      .map(
+        (o, i) =>
+          `<div class="sgb-nin"><b>『${esc(o.n)}』</b> <span class="sgb-tag">${esc(o.fx || '')}</span> <small class="muted">《${esc(o.skill || '')}》</small> <button type="button" class="btn xs pri" data-ougi="${i}">오의 쓰기</button></div>`
+      )
+      .join('');
+    const m = A().openModal(
+      `<h3>${esc(c.name)} — 행동</h3><div class="small muted" style="margin-bottom:8px">속도 ${c.pos == null ? '대기' : c.pos} · 이번 라운드 코스트 ${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''} · 펌블치 ${fumbleOf(c)}</div>
+      <div class="row" style="gap:6px;margin-bottom:10px"><select id="sgbSkill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><select id="sgbKind"><option value="etc">그 밖의 판정</option><option value="hit">명중 판정</option><option value="info">정보 판정</option><option value="emo">감정 판정</option></select><input type="number" id="sgbMod" value="0" style="width:64px" title="보정"><button class="btn sm pri" id="sgbRoll">판정 굴리기</button></div>
+      <div class="sgb-acts">${ninpo || '<div class="small muted">읽을 수 있는 인법이 없어요 — 시트에서 비공개로 둔 인법은 본인과 GM 화면에만 나와요.</div>'}${ougi}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button></div>`
+    );
+    m.querySelector('[data-x]').onclick = () => A().closeModal();
+    m.querySelector('#sgbRoll').onclick = () =>
+      judge(id, m.querySelector('#sgbSkill').value, { kind: m.querySelector('#sgbKind').value, mod: +m.querySelector('#sgbMod').value || 0 });
+    m.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.ninpo != null) {
+        const [index, targetId] = b.dataset.ninpo.split('|');
+        useNinpo(id, +index, targetId);
+      } else if (b.dataset.ougi != null) useOugi(id, +b.dataset.ougi);
+    });
+  }
+  /* 변조를 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 변조는 막을 것을 뽑아 locks 에 적는다 */
+  const LOCK_POOL = {
+    skill_lock: sheet => sheet.skills || [],
+    ninpo_lock: sheet => (sheet.ninpo || []).map(n => n.n),
+    emo_lock: sheet => (sheet.persons || []).filter(p => p.emo).map(p => `${p.n}에게 ${p.emo}`)
+  };
+  function addHencho(id, name) {
+    const c = charOf(id);
+    const pool = LOCK_POOL[henOf(name).auto];
+    const taken = (c.locks || []).map(l => l.what);
+    const left = pool ? pool(sheetOf(id) || {}).filter(x => !taken.includes(x)) : [];
+    const what = left.length ? left[Math.floor(Math.random() * left.length)] : '';
+    const ops = [[path(id, 'hencho'), (c.hencho || []).concat(name)]];
+    if (what) ops.push([path(id, 'locks'), (c.locks || []).concat({ h: name, what })]);
+    A().setMany(ops);
+    A().sysLog(`${c.name} — 변조 「${name}」${what ? ` → ${what} 봉인` : pool ? ' (막을 것은 시트를 보고 정해 주세요)' : ''}`, 'battle');
+  }
+  function removeHencho(id, index) {
+    const c = charOf(id);
+    const name = (c.hencho || [])[index];
+    const lockAt = (c.locks || []).findIndex(l => l.h === name);
+    A().setMany([
+      [path(id, 'hencho'), (c.hencho || []).filter((_, k) => k !== index)],
+      [path(id, 'locks'), (c.locks || []).filter((_, k) => k !== lockAt)]
+    ]);
+  }
+  /* 라운드 끝: 맹독(홀수) · 기아(짝수) — 걸린 수만큼 1D6 */
+  function roundEndRolls() {
+    const lines = [];
+    for (const c of chars().filter(x => !x.out)) {
+      for (const [auto, odd, label] of [
+        ['round_odd', 1, '☠ 맹독'],
+        ['round_even', 0, '🍚 기아']
+      ]) {
+        for (let k = 0; k < henCount(c, auto); k++) {
+          const roll = d6();
+          lines.push(`${label} — ${c.name} 1D6 = ${roll} → ${roll % 2 === odd ? '생명력 1점 감소 (칸을 눌러 주세요)' : '무사'}`);
+        }
+      }
+    }
+    if (lines.length) A().sysLog(lines.join('\n'), 'battle');
+  }
+  /* 사이클 끝(GM): 회복 특기가 있는 변조마다 회복 판정 — 성공하면 그 변조가 풀린다 */
+  async function cycleEnd() {
+    for (const c of chars()) {
+      for (const name of [...new Set(c.hencho || [])]) {
+        const h = henOf(name);
+        if (h.when === 'scene' || !h.cure) continue;
+        const r = await judge(c.id, h.cure, { kind: 'etc', label: `${h.icon || ''} ${name} 회복` });
+        if (r && r.ok) {
+          const cur = charOf(c.id);
+          await A().setMany([
+            [path(c.id, 'hencho'), (cur.hencho || []).filter(x => x !== name)],
+            [path(c.id, 'locks'), (cur.locks || []).filter(l => l.h !== name)]
+          ]);
+        }
+      }
+    }
   }
 
   /* ----- 그리기 ----- */
@@ -239,10 +476,14 @@ window.OM_SG_UI = (() => {
       : phase() === 'plot' && ready(c.id)
         ? '<span class="sgb-tag ok">플롯 냄</span>'
         : '';
+    const locks = (c.locks || []).length ? `<div class="sgb-locks">봉인 · ${c.locks.map(l => esc(l.what)).join(' · ')}</div>` : '';
+    const act = E && !c.out ? `<button type="button" class="btn xs pri" data-act="${esc(c.id)}">행동</button>` : '';
+    const pend =
+      c.pend && E ? `<button type="button" class="btn xs sgb-evade" data-evade="${esc(c.id)}">회피 판정 《${esc(c.pend.skill)}》</button>` : '';
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${locks}<div class="row sgb-actrow">${act}${pend}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -257,7 +498,7 @@ window.OM_SG_UI = (() => {
     const L = chars().filter(c => !c.out);
     const n = L.filter(c => ready(c.id)).length;
     const gm = isGm()
-      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<button class="btn sm ghost" data-end>전투 끝</button>`
+      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<button class="btn sm ghost" data-cycle title="변조마다 회복 특기로 판정해서 성공하면 풀어요">사이클 끝 · 변조 회복</button><button class="btn sm ghost" data-end>전투 끝</button>`
       : '';
     const field = isGm()
       ? `<select data-field title="전장">${BATTLEFIELDS.map(f => `<option ${f === (meta().field || '평지') ? 'selected' : ''}>${f}</option>`).join('')}</select>`
@@ -308,6 +549,34 @@ window.OM_SG_UI = (() => {
       `<div class="sgb-note">${isGm() ? '「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : 'GM 이 닌자를 불러오면 여기에 나와요.'}</div>`;
     ROOT.querySelector('.sgb-plots').innerHTML = plotBarHtml();
     placeTokens(ROOT.querySelector('.sgb-area'));
+    effects(L);
+    loadSheets();
+  }
+  /* 12-01 망령 「이펙트나 효과음은?」: 상태가 바뀐 것을 보고 이 화면에서 울린다 — 플롯 공개(번쩍 + 쾅) · 생명력을 잃음(패널 흔들림 + 타격음) */
+  const SEEN = { phase: '', life: {} };
+  const lifeLeft = c => FIELDS.filter(f => (c.life || {})[f] !== false).length + (+c.ex || 0) - (+c.exLost || 0);
+  function effects(L) {
+    if (SEEN.phase === 'plot' && phase() === 'open') {
+      const area = ROOT.querySelector('.sgb-area');
+      area.classList.remove('flash');
+      void area.offsetWidth;
+      area.classList.add('flash');
+      sound('slam');
+    }
+    SEEN.phase = phase();
+    for (const c of L) {
+      const now = lifeLeft(c);
+      if (SEEN.life[c.id] != null && now < SEEN.life[c.id]) {
+        const face = ROOT.querySelector(`.sgb-tk[data-id="${CSS.escape(c.id)}"]`);
+        if (face) {
+          face.classList.remove('hurt');
+          void face.offsetWidth;
+          face.classList.add('hurt');
+        }
+        sound(now <= 0 ? 'down' : 'dmg');
+      }
+      SEEN.life[c.id] = now;
+    }
   }
   function render(el) {
     if (!el.querySelector(':scope > .sgb')) {
@@ -318,6 +587,10 @@ window.OM_SG_UI = (() => {
     }
     draw();
     loadMine();
+    if (!X())
+      A()
+        .ensure('sgdb')
+        .then(draw, () => {});
   }
 
   /* ----- 누르기 ----- */
@@ -328,6 +601,9 @@ window.OM_SG_UI = (() => {
     if (D.load != null) return openLoad();
     if (D.reveal != null) return reveal();
     if (D.next != null) return nextRound(false);
+    if (D.cycle != null) return cycleEnd();
+    if (D.act) return openAct(D.act);
+    if (D.evade) return evade(D.evade);
     if (D.end != null) return confirm('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.') && nextRound(true);
     if (D.plot) {
       const [id, n] = D.plot.split('|');
@@ -347,12 +623,8 @@ window.OM_SG_UI = (() => {
       return A().set(path(id, 'exLost'), +i >= (+c.ex || 0) - lost ? lost - 1 : lost + 1);
     }
     if (D.hdel) {
-      const [id, i] = D.hdel.split('|');
-      const c = chars().find(x => x.id === id);
-      return A().set(
-        path(id, 'hencho'),
-        (c.hencho || []).filter((_, k) => k !== +i)
-      );
+      const [id, index] = D.hdel.split('|');
+      return removeHencho(id, +index);
     }
     if (D.item) {
       const [id, i, d] = D.item.split('|');
@@ -380,11 +652,7 @@ window.OM_SG_UI = (() => {
     const D = t.dataset;
     if (D.field != null) return A().set(['battle', 'sg', 'field'], t.value);
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
-    if (D.hadd && t.value) {
-      const c = chars().find(x => x.id === D.hadd);
-      A().set(path(D.hadd, 'hencho'), (c.hencho || []).concat(t.value));
-      A().sysLog(`${c.name} — 변조 「${t.value}」`, 'battle');
-    }
+    if (D.hadd && t.value) addHencho(D.hadd, t.value);
   }
 
   return { render };

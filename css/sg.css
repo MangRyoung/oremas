@@ -56,3 +56,15 @@
   .sgb-tk{width:40px;height:40px;margin-left:-20px}
 }
 @media (prefers-reduced-motion:reduce){.sgb-tk{transition:none}}
+.sgb-locks{font-size:11px;color:var(--yel,#ffd12e);margin-top:3px}
+.sgb-actrow{gap:4px;margin-top:5px}
+.sgb-evade{border-color:var(--yel,#ffd12e)!important;color:var(--yel,#ffd12e)!important;animation:sgbBlink 1s steps(2) infinite}
+.sgb-acts{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+.sgb-nin{border:1px solid var(--line,#333);padding:5px 8px}
+.sgb-nin.locked{opacity:.5}
+.sgb-area.flash::after{content:'';position:absolute;inset:0;background:#fff;pointer-events:none;animation:sgbFlash .5s ease-out forwards}
+.sgb-tk.hurt{animation:sgbHurt .45s}
+@keyframes sgbFlash{from{opacity:.55}to{opacity:0}}
+@keyframes sgbHurt{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@keyframes sgbBlink{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.sgb-area.flash::after,.sgb-tk.hurt,.sgb-evade{animation:none}}

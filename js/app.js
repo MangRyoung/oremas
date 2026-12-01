@@ -159,7 +159,8 @@
     bbs: 'OM_BBS_UI',
     tour: 'OM_TOUR',
     slim: 'OM_SLIM',
-    sg: 'OM_SG_UI'
+    sg: 'OM_SG_UI',
+    sgdb: 'NT_SG_DB' /* 세션 노트 저장소의 js/sg_db.js — 특기표 · 목표값 계산을 그대로 쓴다 */
   };
   const LAZYP = {};
   function loadScript(src) {

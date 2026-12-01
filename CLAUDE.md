@@ -39,5 +39,6 @@
   - `sim/lib/webtool.js` `NAMES`: 시뮬이 이름으로 꺼내 쓰는 battle_ui 안쪽 함수 · 상수. **이름을 바꾸거나 지우기 전에 여기서 검색.** (eslint 가 「안 쓴다」고 해도 여기 있으면 쓰는 것 — 예: `semiOf`)
   - `sim/lib/env.js` `SRC_PATCH`: 제작기 `fx.js` 의 `function rmAll()` 과 `const r = rm(key) || …` 줄. **못 찾아도 조용히 넘어가므로** 그 두 줄을 고치면 정규식이 아직 맞는지 꼭 확인.
   - `sim/lib/fetch.js` 는 `js/config.js` 를 글자로 읽는다 → `config.js` 는 정렬하지 않는다(`.prettierignore`).
+- **시노비가미 방**(`js/sg_room.js` · 방 설정 `rp.sys = 'sg'`): 특기표 · 목표값 계산은 세션 노트 저장소의 `js/sg_db.js` 를 그대로 불러 쓴다(`index.html` 의 `OM_LAZY.sgdb` — 세션 노트에서 그 파일의 판 번호를 올리면 여기도 올린다). 시노비 테마 `css/shinobi.css` 는 `node tools/theme_sg.js . ../mangketmon-notes` 가 `css/chaldea.css` 에서 만드는 파일이라 직접 고치지 않는다.
 - `sim/ui/index.html` 안의 스크립트도 같은 모양으로 쓴다.
 - 웹툴과 세션 노트가 같이 쓰는 기능을 고치면 세션 노트 쪽도 같이 맞춘다. 룰 정정은 시뮬에도 반영한다.
