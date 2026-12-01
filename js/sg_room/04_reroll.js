@@ -112,6 +112,7 @@
     const ninjas = Object.fromEntries(chars().map(c => [c.id, pickKeys(c, keysOf(c))]));
     REDO = { t: Date.now(), again, snap: { room: pickKeys(meta(), REDO_ROOM), ninjas } };
     await A().set(['battle', 'sg', 'lastJudge'], { t: REDO.t, id, tag, round: round() });
+    return REDO.t;
   }
   function restoreOps(snap) {
     const changed = (now, then) => JSON.stringify(now == null ? null : now) !== JSON.stringify(then);
@@ -133,17 +134,19 @@
     if (item === '둔갑부' && last.id === id) return '둔갑부는 다른 닌자가 방금 굴린 판정에만 써요';
     return '';
   }
-  async function runRedo(why) {
+  async function runRedo(why, dice) {
     const redo = REDO;
     REDO = null;
     await A().setMany(restoreOps(redo.snap).concat([[['battle', 'sg', 'redo'], null]]));
-    A().sysLog(`↩ ${meta().lastJudge.tag} — 판정 결과를 되돌리고 다시 굴려요 (${why})`, 'battle');
-    return redo.again(why);
+    const how = dice ? `주사위를 ${dice.join(' · ')}(으)로 바꿔요` : '다시 굴려요';
+    A().sysLog(`↩ ${meta().lastJudge.tag} — 판정 결과를 되돌리고 ${how} (${why})`, 'battle');
+    return redo.again(why, dice);
   }
-  async function redoJudge(id, why) {
+  /* dice 를 주면 다시 굴리지 않고 그 눈으로 판정을 다시 한다(주사위 바꾸기) */
+  async function redoJudge(id, why, dice) {
     const last = meta().lastJudge;
-    if (REDO && REDO.t === last.t) return runRedo(why);
-    await A().set(['battle', 'sg', 'redo'], { t: last.t, why });
+    if (REDO && REDO.t === last.t) return runRedo(why, dice);
+    await A().set(['battle', 'sg', 'redo'], { t: last.t, why, dice: dice || null });
     setTimeout(() => {
       if ((meta().redo || {}).t !== last.t) return;
       A().set(['battle', 'sg', 'redo'], null);
@@ -152,5 +155,35 @@
   }
   function watchRedo() {
     const asked = meta().redo;
-    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why);
+    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why, asked.dice);
   }
+  /* 12-01 19:05 망령 「주사위 클릭하면 변경할 수 있게」: 판정 카드의 주사위를 누르면 눈(1~6)을 고르는 창 — 고르면 그 판정의 결과를 되돌리고 바꾼 눈으로 다시 판정한다(뒤 처리까지 · redoJudge).
+     닌구와 같은 틀이라 방에서 가장 최근 판정 · 같은 라운드 · REDO_LIMIT 안에서만. GM 과 자리에 앉은 PL 이 누를 수 있다. 카드는 채팅 어디에나 뜨므로 문서에 한 번만 단다 */
+  function openDie(card) {
+    const [t, index, a, b] = card.split('|');
+    const last = meta().lastJudge;
+    if (!isGm() && !A().ST.seat) return A().toast('주사위는 GM 과 자리에 앉은 사람만 바꿀 수 있어요');
+    if (!last || String(last.t) !== t || last.round !== round() || Date.now() - last.t > REDO_LIMIT) {
+      return A().toast('주사위는 방금 굴린 판정만 바꿀 수 있어요 (가장 최근 판정 · 3분 안)');
+    }
+    const faces = [1, 2, 3, 4, 5, 6]
+      .map(n => `<button type="button" class="btn ${n === +[a, b][+index] ? 'pri' : ''}" data-dieto="${n}">${n}</button>`)
+      .join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>주사위 눈 바꾸기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">${esc(last.tag)} — ${+index + 1}번째 주사위. 바꾸면 이 판정의 결과를 되돌리고 바꾼 눈으로 다시 처리해요.</div><div class="sgb-actline">${faces}</div></div>`
+    );
+    modal.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      A().closeModal();
+      if (!button.dataset.dieto) return;
+      const dice = [+a, +b];
+      dice[+index] = +button.dataset.dieto;
+      const who = isGm() ? 'GM' : (charOf(A().ST.seat) || {}).name || 'PL';
+      redoJudge(last.id, who, dice);
+    });
+  }
+  document.addEventListener('click', e => {
+    const die = e.target.closest('[data-sgdie]');
+    if (die) openDie(die.dataset.sgdie);
+  });

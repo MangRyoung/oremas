@@ -373,8 +373,8 @@ window.OM_SG_UI = (() => {
   }
   /* 12-01 망령 「소지품 세개는 자동화도 해두고」 · 18:28 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 방에서 가장 최근에 굴린 판정 하나를 적어 두고(04_reroll noteJudge),
      신통환 · 둔갑부를 누르면 그 판정이 낸 결과를 되돌린 뒤 같은 조건으로 다시 굴려 뒤따르는 처리(opt.then)까지 다시 한다 */
-  const REROLL_MARK = /(?: · )?다시 굴림.*$/;
-  const rerollLabel = (base, why) => [base, `다시 굴림(${why})`].filter(Boolean).join(' · ');
+  const REROLL_MARK = /(?: · )?(?:다시 굴림|주사위 바꿈).*$/;
+  const rerollLabel = (base, why, dice) => [base, `${dice ? '주사위 바꿈' : '다시 굴림'}(${why})`].filter(Boolean).join(' · ');
   /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). 다시 굴릴 수 있는 판정(asking 이고 실패)은 결과로 생기는 줄(대미지)을 카드에 안 적고 roll.open 으로 알린다 */
   function judgeOutcome(ctx, roll) {
     const c = ctx.c;
@@ -385,10 +385,9 @@ window.OM_SG_UI = (() => {
     if (roll.special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     return lines;
   }
-  async function rollJudge(ctx, label, asking) {
+  async function rollJudge(ctx, label, asking, dice) {
     const c = ctx.c;
-    const a = d6();
-    const b = d6();
+    const [a, b] = dice || [d6(), d6()];
     const fumble = a + b <= ctx.fumbleAt;
     const special = !fumble && a + b >= ctx.specialAt;
     const ok = !fumble && (special || a + b + ctx.mod >= ctx.goal);
@@ -401,6 +400,7 @@ window.OM_SG_UI = (() => {
     const head = `【판정】 ${tag}${ctx.via} — 2D6(${a}+${b})${modText} = ${total} / 목표 ${ctx.goal} · 펌블치 ${ctx.fumbleAt}${ctx.specialAt !== 12 ? ` · 스페셜치 ${ctx.specialAt}` : ''} → ${verdict}`;
     const notes = ctx.notes.concat(roll.open ? [] : judgeOutcome(ctx, roll));
     const card = {
+      t: ctx.t,
       name: c.name,
       img: c.image || '',
       skill: ctx.skill,
@@ -445,10 +445,13 @@ window.OM_SG_UI = (() => {
     const label = opt.label || '';
     const tag = `${c.name} 《${skill}》${label ? ' ' + label : ''}`;
     const base = label.replace(REROLL_MARK, '');
-    await noteJudge(id, tag, why => judge(id, skill, Object.assign({}, opt, { goal, label: rerollLabel(base, why) })));
+    const judgeId = await noteJudge(id, tag, (why, dice) =>
+      judge(id, skill, Object.assign({}, opt, { goal, dice: dice || null, label: rerollLabel(base, why, dice) }))
+    );
     if (emoMod) await A().set(path(id, 'emoMod'), null);
     if (stageMod) await A().set(path(id, 'stageMod'), null);
     const ctx = {
+      t: judgeId,
       c,
       skill,
       goal,
@@ -460,7 +463,7 @@ window.OM_SG_UI = (() => {
       via: auto && auto.none ? ' (쓸 수 있는 특기 없음)' : auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '',
       notes
     };
-    let roll = await rollJudge(ctx, label, canReroll(id));
+    let roll = await rollJudge(ctx, label, canReroll(id), opt.dice);
     while (roll.open && (await askReroll(id, tag, roll.line))) {
       roll = await rollJudge(ctx, rerollLabel(base, '신통환'), canReroll(id));
     }
@@ -475,6 +478,12 @@ window.OM_SG_UI = (() => {
      누구의 《특기》 무슨 판정 / 주사위 두 눈 · 셈 = 달성치 · 목표 / 결과 낙관(성공 먹빛 · 스페셜 금빛 · 실패 흐린 먹 · 펌블 주홍) / 펌블치 · 스페셜치 · 덧붙는 줄 */
   const JUDGE_SEAL = { 성공: 'ok', 스페셜: 'special', 실패: 'fail', 펌블: 'fumble' };
   const JUDGE_DICE = '⚀⚁⚂⚃⚄⚅';
+  /* 12-01 19:05 망령 「주사위를 조작할 수 있는 인법도 은근 있으니까 (판정 방해도) — 주사위 클릭하면 변경할 수 있게」: 카드의 주사위 눈은 단추 —
+     누르면 눈을 고르는 창(04_reroll openDie). 판정 번호(t)가 없는 옛 카드는 글자 그대로 */
+  const dieHtml = (j, i) =>
+    j.t
+      ? `<button type="button" class="sgj-die" data-sgdie="${esc(j.t)}|${i}|${j.dice.join('|')}" title="눌러서 눈을 바꿔요">${JUDGE_DICE[j.dice[i] - 1]}</button>`
+      : JUDGE_DICE[j.dice[i] - 1];
   function logCard(data) {
     const j = data.sgj;
     const [a, b] = j.dice;
@@ -484,7 +493,7 @@ window.OM_SG_UI = (() => {
       .join(' · ');
     const face = j.img ? `<span class="sgb-face" style="background-image:url('${cssu(j.img)}')"></span>` : '';
     const notes = (j.notes || []).map(line => `<div class="sgj-note">${esc(line)}</div>`).join('');
-    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${JUDGE_DICE[a - 1]}${JUDGE_DICE[b - 1]}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}</div>${notes}</div>`;
+    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${dieHtml(j, 0)}${dieHtml(j, 1)}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}</div>${notes}</div>`;
   }
   /* ── 조각 04_reroll.js — 다시 굴림 묻기: 신통환 · 둔갑부 ── */
   /* 12-01 망령 「응」(판정을 굴린 직후 쓸 수 있는 사람 화면에 「다시 굴릴까요」를 띄우고, 그동안 결과 적용을 멈춘다):
@@ -600,6 +609,7 @@ window.OM_SG_UI = (() => {
     const ninjas = Object.fromEntries(chars().map(c => [c.id, pickKeys(c, keysOf(c))]));
     REDO = { t: Date.now(), again, snap: { room: pickKeys(meta(), REDO_ROOM), ninjas } };
     await A().set(['battle', 'sg', 'lastJudge'], { t: REDO.t, id, tag, round: round() });
+    return REDO.t;
   }
   function restoreOps(snap) {
     const changed = (now, then) => JSON.stringify(now == null ? null : now) !== JSON.stringify(then);
@@ -621,17 +631,19 @@ window.OM_SG_UI = (() => {
     if (item === '둔갑부' && last.id === id) return '둔갑부는 다른 닌자가 방금 굴린 판정에만 써요';
     return '';
   }
-  async function runRedo(why) {
+  async function runRedo(why, dice) {
     const redo = REDO;
     REDO = null;
     await A().setMany(restoreOps(redo.snap).concat([[['battle', 'sg', 'redo'], null]]));
-    A().sysLog(`↩ ${meta().lastJudge.tag} — 판정 결과를 되돌리고 다시 굴려요 (${why})`, 'battle');
-    return redo.again(why);
+    const how = dice ? `주사위를 ${dice.join(' · ')}(으)로 바꿔요` : '다시 굴려요';
+    A().sysLog(`↩ ${meta().lastJudge.tag} — 판정 결과를 되돌리고 ${how} (${why})`, 'battle');
+    return redo.again(why, dice);
   }
-  async function redoJudge(id, why) {
+  /* dice 를 주면 다시 굴리지 않고 그 눈으로 판정을 다시 한다(주사위 바꾸기) */
+  async function redoJudge(id, why, dice) {
     const last = meta().lastJudge;
-    if (REDO && REDO.t === last.t) return runRedo(why);
-    await A().set(['battle', 'sg', 'redo'], { t: last.t, why });
+    if (REDO && REDO.t === last.t) return runRedo(why, dice);
+    await A().set(['battle', 'sg', 'redo'], { t: last.t, why, dice: dice || null });
     setTimeout(() => {
       if ((meta().redo || {}).t !== last.t) return;
       A().set(['battle', 'sg', 'redo'], null);
@@ -640,8 +652,38 @@ window.OM_SG_UI = (() => {
   }
   function watchRedo() {
     const asked = meta().redo;
-    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why);
+    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why, asked.dice);
   }
+  /* 12-01 19:05 망령 「주사위 클릭하면 변경할 수 있게」: 판정 카드의 주사위를 누르면 눈(1~6)을 고르는 창 — 고르면 그 판정의 결과를 되돌리고 바꾼 눈으로 다시 판정한다(뒤 처리까지 · redoJudge).
+     닌구와 같은 틀이라 방에서 가장 최근 판정 · 같은 라운드 · REDO_LIMIT 안에서만. GM 과 자리에 앉은 PL 이 누를 수 있다. 카드는 채팅 어디에나 뜨므로 문서에 한 번만 단다 */
+  function openDie(card) {
+    const [t, index, a, b] = card.split('|');
+    const last = meta().lastJudge;
+    if (!isGm() && !A().ST.seat) return A().toast('주사위는 GM 과 자리에 앉은 사람만 바꿀 수 있어요');
+    if (!last || String(last.t) !== t || last.round !== round() || Date.now() - last.t > REDO_LIMIT) {
+      return A().toast('주사위는 방금 굴린 판정만 바꿀 수 있어요 (가장 최근 판정 · 3분 안)');
+    }
+    const faces = [1, 2, 3, 4, 5, 6]
+      .map(n => `<button type="button" class="btn ${n === +[a, b][+index] ? 'pri' : ''}" data-dieto="${n}">${n}</button>`)
+      .join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>주사위 눈 바꾸기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">${esc(last.tag)} — ${+index + 1}번째 주사위. 바꾸면 이 판정의 결과를 되돌리고 바꾼 눈으로 다시 처리해요.</div><div class="sgb-actline">${faces}</div></div>`
+    );
+    modal.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      A().closeModal();
+      if (!button.dataset.dieto) return;
+      const dice = [+a, +b];
+      dice[+index] = +button.dataset.dieto;
+      const who = isGm() ? 'GM' : (charOf(A().ST.seat) || {}).name || 'PL';
+      redoJudge(last.id, who, dice);
+    });
+  }
+  document.addEventListener('click', e => {
+    const die = e.target.closest('[data-sgdie]');
+    if (die) openDie(die.dataset.sgdie);
+  });
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
   const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };

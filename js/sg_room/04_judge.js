@@ -111,8 +111,8 @@
   }
   /* 12-01 망령 「소지품 세개는 자동화도 해두고」 · 18:28 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 방에서 가장 최근에 굴린 판정 하나를 적어 두고(04_reroll noteJudge),
      신통환 · 둔갑부를 누르면 그 판정이 낸 결과를 되돌린 뒤 같은 조건으로 다시 굴려 뒤따르는 처리(opt.then)까지 다시 한다 */
-  const REROLL_MARK = /(?: · )?다시 굴림.*$/;
-  const rerollLabel = (base, why) => [base, `다시 굴림(${why})`].filter(Boolean).join(' · ');
+  const REROLL_MARK = /(?: · )?(?:다시 굴림|주사위 바꿈).*$/;
+  const rerollLabel = (base, why, dice) => [base, `${dice ? '주사위 바꿈' : '다시 굴림'}(${why})`].filter(Boolean).join(' · ');
   /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). 다시 굴릴 수 있는 판정(asking 이고 실패)은 결과로 생기는 줄(대미지)을 카드에 안 적고 roll.open 으로 알린다 */
   function judgeOutcome(ctx, roll) {
     const c = ctx.c;
@@ -123,10 +123,9 @@
     if (roll.special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     return lines;
   }
-  async function rollJudge(ctx, label, asking) {
+  async function rollJudge(ctx, label, asking, dice) {
     const c = ctx.c;
-    const a = d6();
-    const b = d6();
+    const [a, b] = dice || [d6(), d6()];
     const fumble = a + b <= ctx.fumbleAt;
     const special = !fumble && a + b >= ctx.specialAt;
     const ok = !fumble && (special || a + b + ctx.mod >= ctx.goal);
@@ -139,6 +138,7 @@
     const head = `【판정】 ${tag}${ctx.via} — 2D6(${a}+${b})${modText} = ${total} / 목표 ${ctx.goal} · 펌블치 ${ctx.fumbleAt}${ctx.specialAt !== 12 ? ` · 스페셜치 ${ctx.specialAt}` : ''} → ${verdict}`;
     const notes = ctx.notes.concat(roll.open ? [] : judgeOutcome(ctx, roll));
     const card = {
+      t: ctx.t,
       name: c.name,
       img: c.image || '',
       skill: ctx.skill,
@@ -183,10 +183,13 @@
     const label = opt.label || '';
     const tag = `${c.name} 《${skill}》${label ? ' ' + label : ''}`;
     const base = label.replace(REROLL_MARK, '');
-    await noteJudge(id, tag, why => judge(id, skill, Object.assign({}, opt, { goal, label: rerollLabel(base, why) })));
+    const judgeId = await noteJudge(id, tag, (why, dice) =>
+      judge(id, skill, Object.assign({}, opt, { goal, dice: dice || null, label: rerollLabel(base, why, dice) }))
+    );
     if (emoMod) await A().set(path(id, 'emoMod'), null);
     if (stageMod) await A().set(path(id, 'stageMod'), null);
     const ctx = {
+      t: judgeId,
       c,
       skill,
       goal,
@@ -198,7 +201,7 @@
       via: auto && auto.none ? ' (쓸 수 있는 특기 없음)' : auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '',
       notes
     };
-    let roll = await rollJudge(ctx, label, canReroll(id));
+    let roll = await rollJudge(ctx, label, canReroll(id), opt.dice);
     while (roll.open && (await askReroll(id, tag, roll.line))) {
       roll = await rollJudge(ctx, rerollLabel(base, '신통환'), canReroll(id));
     }
@@ -213,6 +216,12 @@
      누구의 《특기》 무슨 판정 / 주사위 두 눈 · 셈 = 달성치 · 목표 / 결과 낙관(성공 먹빛 · 스페셜 금빛 · 실패 흐린 먹 · 펌블 주홍) / 펌블치 · 스페셜치 · 덧붙는 줄 */
   const JUDGE_SEAL = { 성공: 'ok', 스페셜: 'special', 실패: 'fail', 펌블: 'fumble' };
   const JUDGE_DICE = '⚀⚁⚂⚃⚄⚅';
+  /* 12-01 19:05 망령 「주사위를 조작할 수 있는 인법도 은근 있으니까 (판정 방해도) — 주사위 클릭하면 변경할 수 있게」: 카드의 주사위 눈은 단추 —
+     누르면 눈을 고르는 창(04_reroll openDie). 판정 번호(t)가 없는 옛 카드는 글자 그대로 */
+  const dieHtml = (j, i) =>
+    j.t
+      ? `<button type="button" class="sgj-die" data-sgdie="${esc(j.t)}|${i}|${j.dice.join('|')}" title="눌러서 눈을 바꿔요">${JUDGE_DICE[j.dice[i] - 1]}</button>`
+      : JUDGE_DICE[j.dice[i] - 1];
   function logCard(data) {
     const j = data.sgj;
     const [a, b] = j.dice;
@@ -222,5 +231,5 @@
       .join(' · ');
     const face = j.img ? `<span class="sgb-face" style="background-image:url('${cssu(j.img)}')"></span>` : '';
     const notes = (j.notes || []).map(line => `<div class="sgj-note">${esc(line)}</div>`).join('');
-    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${JUDGE_DICE[a - 1]}${JUDGE_DICE[b - 1]}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}</div>${notes}</div>`;
+    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${dieHtml(j, 0)}${dieHtml(j, 1)}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}</div>${notes}</div>`;
   }

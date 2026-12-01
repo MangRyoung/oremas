@@ -442,3 +442,6 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-askrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .sgb-askrow b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 @media (max-width:640px){.sgb-ask{left:8px;right:8px;bottom:8px;width:auto;max-width:none}}
+/* 12-01 19:05 망령 「주사위 클릭하면 변경할 수 있게」: 판정 카드의 주사위 눈은 단추 — 모양은 글자 그대로, 올리면 밑줄 빛 */
+.sgj-die{all:unset;cursor:pointer;font:inherit;line-height:1;border-radius:4px}
+.sgj-die:hover,.sgj-die:focus-visible{background:rgba(127,127,127,.25);outline:1px solid var(--acc,#c8553d)}
