@@ -55,6 +55,7 @@
     if (D.act) return loadMods().then(() => openAct(...D.act.split('|')));
     if (D.evade) return evade(D.evade);
     if (D.shot) return openShot(D.shot);
+    if (D.hurt) return openHurt(D.hurt);
     if (D.break) return breakOugi(D.break);
     if (D.insight) return insight(D.insight);
     if (D.ougigo != null) {

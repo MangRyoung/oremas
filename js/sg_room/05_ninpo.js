@@ -4,18 +4,19 @@
   const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
   /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다.
      12-01 망령 「범위계 인법들은 여러 타겟 지정 가능하도록. 명중은 한번만 굴리고, 명중 보정과 회피 보정도 넣을 수 있어야」:
-     targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade, special} 은 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것) */
+     targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade, special, cost} 는 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것 · cost = 코스트 감소, 16:59) */
   async function useNinpo(id, index, targetIds, mods) {
     const c = charOf(id);
     const n = (sheetOf(id).ninpo || [])[index];
     const targets = (targetIds || []).map(charOf).filter(Boolean);
-    const cost = costOf(n);
+    const less = Math.min(costOf(n), Math.max(0, +(mods || {}).cost || 0));
+    const cost = costOf(n) - less;
     if (cost && c.pos != null && (+c.cost || 0) + cost > c.pos)
       return A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 플롯은 ${c.pos}`);
     A().closeModal();
     if (cost) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
     A().sysLog(
-      `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
+      `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'}${less ? ` − ${less}` : ''})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
       'battle'
     );
     await A().set(['battle', 'sg', 'fx'], {
@@ -48,9 +49,28 @@
     await A().sysLog(`🎲 ${table} 1D6 = ${roll}${h ? ` → ${h.icon} ${h.n}` : ''}`, 'battle');
     if (h) addHencho(id, h.n);
   }
+  /* 12-01 16:58 망령 「접근전 대미지도 받는 사람이 받게 해둬」: 접근전 대미지는 바로 깎지 않고 맞은 닌자에 점수만 걸어 둔다(sg.hurt) —
+     받는 쪽(그 자리의 PL, 자리가 비었으면 GM) 화면에 창이 떠서 직접 1D6 을 굴린다(openHurt → rollMelee) */
+  async function meleeDamage(id, points) {
+    const c = charOf(id);
+    await A().set(path(id, 'hurt'), (+c.hurt || 0) + points);
+    A().sysLog(`${c.name} — 접근전 대미지 ${points}점: ${c.name} 쪽이 1D6 을 굴려 주세요`, 'battle');
+  }
+  function openHurt(id) {
+    const c = charOf(id);
+    const modal = A().openModal(
+      `<h3>접근전 대미지 ${+c.hurt}점 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">1D6 을 ${+c.hurt}번 굴려 나온 분야의 생명력을 잃어요. 이미 잃은 분야가 나오면 남은 분야에서 직접 골라요.</div>${skillTableHtml(id, '')}<div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" data-x>나중에</button><button class="btn pri" data-hurtroll>🎲 1D6 굴리기</button></div>`
+    );
+    modal.querySelector('[data-hurtroll]').onclick = () => {
+      A().closeModal();
+      rollMelee(id);
+    };
+  }
   /* 12-01 망령 「굴려서 겹치면 골라야 되니까 띄워야 된다」: 접근전 1D6 이 이미 잃은 분야면 맞은 쪽이 남은 분야에서 고른다 —
      사격전과 같은 고르기 창(shot, 고르는 사람 = 맞은 닌자 · melee 표시). 다른 사람이 고를 사격전이 이미 걸려 있을 때만 무작위로 정한다 */
-  async function meleeDamage(id, points) {
+  async function rollMelee(id) {
+    const points = +charOf(id).hurt || 0;
+    await A().set(path(id, 'hurt'), null);
     for (let k = 0; k < points; k++) {
       const c = charOf(id);
       const alive = FIELDS.filter(f => (c.life || {})[f] !== false);
@@ -79,11 +99,18 @@
   /* 고를 분야가 생기면 고르는 사람 화면에 창이 바로 뜬다(같은 건은 한 번만 — 닫았으면 내 칸의 단추로 다시 연다) */
   const SHOT_ASKED = new Set();
   function askShots(list) {
-    const mineToPick = c => c.shot && !c.out && (mine(c.shot.by) || (isGm() && !seated(c.shot.by)));
-    const next = list.find(c => mineToPick(c) && !SHOT_ASKED.has(`${c.id}|${round()}|${c.shot.n}|${c.shot.by}`));
-    if (!next) return;
-    SHOT_ASKED.add(`${next.id}|${round()}|${next.shot.n}|${next.shot.by}`);
-    openShot(next.id);
+    const myTurn = id => mine(id) || (isGm() && !seated(id));
+    const asks = list
+      .filter(c => !c.out)
+      .flatMap(c => [
+        +c.hurt && myTurn(c.id) ? { key: `${c.id}|${round()}|hurt|${c.hurt}`, open: () => openHurt(c.id) } : null,
+        c.shot && myTurn(c.shot.by) ? { key: `${c.id}|${round()}|${c.shot.n}|${c.shot.by}`, open: () => openShot(c.id) } : null
+      ])
+      .filter(Boolean);
+    const next = asks.find(ask => !SHOT_ASKED.has(ask.key));
+    if (!next || document.querySelector('.modalbg')) return;
+    SHOT_ASKED.add(next.key);
+    next.open();
   }
   function openShot(id) {
     const c = charOf(id);

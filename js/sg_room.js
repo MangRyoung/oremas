@@ -284,9 +284,12 @@ window.OM_SG_UI = (() => {
   const charOf = id => chars().find(c => c.id === id);
   const henCount = (c, auto) => (c.hencho || []).filter(h => henOf(h).auto === auto).length;
   const lockedOf = (c, auto) => (c.locks || []).filter(l => henOf(l.h).auto === auto).map(l => l.what);
-  /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1 */
+  /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1, 손으로 고친 만큼(fumbleMod — 행동 칸 머리에서) */
   const fumbleOf = (c, calm) =>
-    (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up') + (calm ? 0 : +fieldFx().fumble || 0);
+    (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) +
+    henCount(c, 'fumble_up') +
+    (calm ? 0 : +fieldFx().fumble || 0) +
+    (+c.fumbleMod || 0);
   function targetOf(id, skill) {
     const sheet = sheetOf(id);
     if (!sheet || !X() || !(sheet.skills || []).length) return null;
@@ -315,7 +318,6 @@ window.OM_SG_UI = (() => {
     support: ['sfx/ba/SE_Magic_01.mp3', 0.35],
     hit: ['sfx/ba/SE_Hit_07.mp3', 0.45],
     ougi: ['sfx/ba/SE_Henshin_03.mp3', 0.45],
-    ougiHit: ['sfx/pk/Punch_Heavy.mp3', 0.5],
     reveal: ['sfx/ba/SE_CardDraw_01.mp3', 0.5]
   };
   /* 12-01 15:47 망령 「효과음이 좀 겹쳐 들리는 문제」: 소리를 한 번에 하나씩 — 앞 소리가 시작한 지 0.45초가 안 됐으면 그 뒤로 미뤄 차례대로 울린다.
@@ -331,9 +333,16 @@ window.OM_SG_UI = (() => {
       audio.play().catch(() => {});
     } catch (e) {}
   }
+  /* 12-01 16:56 망령 「오의 효과음 뭔가 이거저거 겹치는거 같은데?」: 오의는 컷인 소리 하나만 — 그 뒤 2.5초는 다른 소리를 내지 않고,
+     타격 소리는 대미지가 여러 점이어도 1.5초에 한 번만(SOUND_REST) */
+  const SOUND_REST = { hit: 1500 };
+  const OUGI_QUIET = 2500;
+  let quietUntil = 0;
   const sound = name => {
     const now = Date.now();
-    if (!SOUNDS[name] || now - (lastSound[name] || 0) < 300) return;
+    if (!SOUNDS[name] || now - (lastSound[name] || 0) < (SOUND_REST[name] || 300)) return;
+    if (name !== 'ougi' && now < quietUntil) return;
+    if (name === 'ougi') quietUntil = now + OUGI_QUIET;
     lastSound[name] = now;
     const wait = Math.max(0, soundFreeAt - now);
     if (wait > SOUND_GAP * 2) return;
@@ -455,18 +464,19 @@ window.OM_SG_UI = (() => {
   const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
   /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다.
      12-01 망령 「범위계 인법들은 여러 타겟 지정 가능하도록. 명중은 한번만 굴리고, 명중 보정과 회피 보정도 넣을 수 있어야」:
-     targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade, special} 은 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것) */
+     targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade, special, cost} 는 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것 · cost = 코스트 감소, 16:59) */
   async function useNinpo(id, index, targetIds, mods) {
     const c = charOf(id);
     const n = (sheetOf(id).ninpo || [])[index];
     const targets = (targetIds || []).map(charOf).filter(Boolean);
-    const cost = costOf(n);
+    const less = Math.min(costOf(n), Math.max(0, +(mods || {}).cost || 0));
+    const cost = costOf(n) - less;
     if (cost && c.pos != null && (+c.cost || 0) + cost > c.pos)
       return A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 플롯은 ${c.pos}`);
     A().closeModal();
     if (cost) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
     A().sysLog(
-      `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
+      `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'}${less ? ` − ${less}` : ''})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
       'battle'
     );
     await A().set(['battle', 'sg', 'fx'], {
@@ -499,9 +509,28 @@ window.OM_SG_UI = (() => {
     await A().sysLog(`🎲 ${table} 1D6 = ${roll}${h ? ` → ${h.icon} ${h.n}` : ''}`, 'battle');
     if (h) addHencho(id, h.n);
   }
+  /* 12-01 16:58 망령 「접근전 대미지도 받는 사람이 받게 해둬」: 접근전 대미지는 바로 깎지 않고 맞은 닌자에 점수만 걸어 둔다(sg.hurt) —
+     받는 쪽(그 자리의 PL, 자리가 비었으면 GM) 화면에 창이 떠서 직접 1D6 을 굴린다(openHurt → rollMelee) */
+  async function meleeDamage(id, points) {
+    const c = charOf(id);
+    await A().set(path(id, 'hurt'), (+c.hurt || 0) + points);
+    A().sysLog(`${c.name} — 접근전 대미지 ${points}점: ${c.name} 쪽이 1D6 을 굴려 주세요`, 'battle');
+  }
+  function openHurt(id) {
+    const c = charOf(id);
+    const modal = A().openModal(
+      `<h3>접근전 대미지 ${+c.hurt}점 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">1D6 을 ${+c.hurt}번 굴려 나온 분야의 생명력을 잃어요. 이미 잃은 분야가 나오면 남은 분야에서 직접 골라요.</div>${skillTableHtml(id, '')}<div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" data-x>나중에</button><button class="btn pri" data-hurtroll>🎲 1D6 굴리기</button></div>`
+    );
+    modal.querySelector('[data-hurtroll]').onclick = () => {
+      A().closeModal();
+      rollMelee(id);
+    };
+  }
   /* 12-01 망령 「굴려서 겹치면 골라야 되니까 띄워야 된다」: 접근전 1D6 이 이미 잃은 분야면 맞은 쪽이 남은 분야에서 고른다 —
      사격전과 같은 고르기 창(shot, 고르는 사람 = 맞은 닌자 · melee 표시). 다른 사람이 고를 사격전이 이미 걸려 있을 때만 무작위로 정한다 */
-  async function meleeDamage(id, points) {
+  async function rollMelee(id) {
+    const points = +charOf(id).hurt || 0;
+    await A().set(path(id, 'hurt'), null);
     for (let k = 0; k < points; k++) {
       const c = charOf(id);
       const alive = FIELDS.filter(f => (c.life || {})[f] !== false);
@@ -530,11 +559,18 @@ window.OM_SG_UI = (() => {
   /* 고를 분야가 생기면 고르는 사람 화면에 창이 바로 뜬다(같은 건은 한 번만 — 닫았으면 내 칸의 단추로 다시 연다) */
   const SHOT_ASKED = new Set();
   function askShots(list) {
-    const mineToPick = c => c.shot && !c.out && (mine(c.shot.by) || (isGm() && !seated(c.shot.by)));
-    const next = list.find(c => mineToPick(c) && !SHOT_ASKED.has(`${c.id}|${round()}|${c.shot.n}|${c.shot.by}`));
-    if (!next) return;
-    SHOT_ASKED.add(`${next.id}|${round()}|${next.shot.n}|${next.shot.by}`);
-    openShot(next.id);
+    const myTurn = id => mine(id) || (isGm() && !seated(id));
+    const asks = list
+      .filter(c => !c.out)
+      .flatMap(c => [
+        +c.hurt && myTurn(c.id) ? { key: `${c.id}|${round()}|hurt|${c.hurt}`, open: () => openHurt(c.id) } : null,
+        c.shot && myTurn(c.shot.by) ? { key: `${c.id}|${round()}|${c.shot.n}|${c.shot.by}`, open: () => openShot(c.id) } : null
+      ])
+      .filter(Boolean);
+    const next = asks.find(ask => !SHOT_ASKED.has(ask.key));
+    if (!next || document.querySelector('.modalbg')) return;
+    SHOT_ASKED.add(next.key);
+    next.open();
   }
   function openShot(id) {
     const c = charOf(id);
@@ -797,9 +833,12 @@ window.OM_SG_UI = (() => {
     const modBox = (key, label, value) =>
       `<label class="sgb-mod">${label} <input type="number" data-ninmod="${index}|${key}" value="${+value || 0}"></label>`;
     const preset = +auto.hitMod || +auto.evadeMod || ninpoSpecial(c, auto) !== 12;
-    const modRow = rolls
-      ? `<details class="sgb-mods" ${preset ? 'open' : ''}><summary>보정</summary>${modBox('hit', attack ? '명중' : '판정', auto.hitMod)}${attack ? modBox('evade', '회피', auto.evadeMod) : ''}${modBox('special', '스페셜치', ninpoSpecial(c, auto))}</details>`
+    const rollMods = rolls
+      ? `${modBox('hit', attack ? '명중' : '판정', auto.hitMod)}${attack ? modBox('evade', '회피', auto.evadeMod) : ''}${modBox('special', '스페셜치', ninpoSpecial(c, auto))}`
       : '';
+    const costMod = costOf(n) ? modBox('cost', '코스트 감소', 0) : '';
+    const modRow =
+      rollMods || costMod ? `<details class="sgb-mods" ${preset ? 'open' : ''}><summary>보정</summary>${rollMods}${costMod}</details>` : '';
     const label = !attack ? '쓰기' : cap > 1 && cap < 99 ? `쓰기 (${cap}명까지)` : '쓰기';
     return `${picks}<span class="sgb-sp"></span>${modRow}<button type="button" class="btn sm pri" data-ninpo="${index}|${cap}" ${locked ? 'disabled' : ''}>${label}</button>`;
   }
@@ -839,9 +878,13 @@ window.OM_SG_UI = (() => {
   ];
   const statHtml = (label, value) => `<span class="sgb-stat"><small>${label}</small>${value}</span>`;
   /* 12-01 15:40 망령 「위에 줄을 제대로 줄여. 늘어나지 않게 해」: 머리 줄은 한 줄 — 이름은 넘치면 말줄임, 수치 칸은 옆으로 나란히 */
+  /* 12-01 16:59 망령 「코스트 펌블 스페셜치 같은 경우는 클릭해서 바꿀 수 있게」: 머리의 세 값은 눌러서 고치는 칸 — 코스트 = 이번 라운드에 쓴 양,
+     펌블 = 지금 펌블치(고친 만큼이 fumbleMod 로 남아 속도 · 전장이 바뀌어도 따라간다), 스페셜 = 이 닌자의 스페셜치 */
   function actHeadHtml(c) {
+    const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${c.pos != null ? '/' + c.pos : ''}</label>`;
+    const fumble = `<label class="sgb-stat" title="펌블치 — 눌러서 고쳐요(인법 · 배경 효과 등)"><small>펌블</small><input type="number" data-f="fumble" min="2" max="12" value="${fumbleOf(c)}"></label>`;
     const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
-    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${statHtml('코스트', `${+c.cost || 0}${c.pos != null ? '/' + c.pos : ''}`)}${statHtml('펌블', fumbleOf(c))}${special}</div>`;
+    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
   }
   /* 12-01 15:40 망령 「판정 표를 첨부시키고 좀 더 시각적으로 … 특기는 특기표 칸 칠해둔걸 보여줘야 … 판정 값은 어떻게 편하게 보라고?」:
      특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
@@ -968,7 +1011,7 @@ window.OM_SG_UI = (() => {
     if (!picked.length && root.querySelector(`[data-ninpick="${index}"]`)) return A().toast('상대를 한 명 이상 골라 주세요');
     if (picked.length > +cap) return A().toast(`이 인법은 ${cap}명까지만 고를 수 있어요`);
     const modOf = key => +(root.querySelector(`[data-ninmod="${index}|${key}"]`) || {}).value || 0;
-    useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null });
+    useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') });
   }
   function clickOugi(root, id, button) {
     if (button.dataset.ougi != null) return useOugi(id, +button.dataset.ougi.split('|')[0], []);
@@ -1017,6 +1060,17 @@ window.OM_SG_UI = (() => {
     const field = name => root.querySelector(`[data-f="${name}"]`);
     showActTab(root, '', onlyTab);
     bindJudge(root.querySelector('[data-actpane="judge"]'), id, done);
+    field('cost').onchange = e => {
+      const value = Math.max(0, +e.target.value || 0);
+      A().set(path(id, 'cost'), value || null);
+      A().sysLog(`${charOf(id).name} — 이번 라운드 코스트 ${value}`, 'battle');
+    };
+    field('fumble').onchange = e => {
+      const c = charOf(id);
+      const value = Math.min(12, Math.max(2, +e.target.value || 2));
+      A().set(path(id, 'fumbleMod'), value - (fumbleOf(c) - (+c.fumbleMod || 0)) || null);
+      A().sysLog(`${c.name} — 펌블치 ${value}`, 'battle');
+    };
     field('special').onchange = e => {
       const value = Math.min(12, Math.max(2, +e.target.value || 12));
       A().set(path(id, 'special'), value === 12 ? null : value);
@@ -1336,6 +1390,8 @@ window.OM_SG_UI = (() => {
           ? '<span class="sgb-tag">장면 가짐</span>'
           : '';
     const henLines = (c.hencho || []).length ? `<div class="sgb-henfx">${[...new Set(c.hencho)].map(henLineHtml).join('')}</div>` : '';
+    const hurtBtn =
+      +c.hurt && !c.out && E ? `<button type="button" class="btn xs sgb-evade" data-hurt="${esc(c.id)}">접근전 ${+c.hurt}점 — 굴리기</button>` : '';
     const shot =
       c.shot && !c.out && (isGm() || mine(c.shot.by))
         ? `<button type="button" class="btn xs sgb-evade" data-shot="${esc(c.id)}">${shotKind(c)} ${+c.shot.n}점 — 분야 고르기</button>`
@@ -1358,7 +1414,7 @@ window.OM_SG_UI = (() => {
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -1557,7 +1613,7 @@ window.OM_SG_UI = (() => {
       layer.className = `sgb-fx ${fx.kind} ${fx.tag === '공격' || fx.kind === 'ougi' ? 'hit' : 'aid'}`;
       layer.innerHTML = `${fx.kind === 'ougi' ? `<i class="sgb-fxsun" style="left:${from.x}px;top:${from.y}px"></i>` : ''}${targets.map(to => fxStroke(from, to)).join('') || `<i class="sgb-fxring self" style="left:${from.x}px;top:${from.y}px"></i>`}<div class="sgb-fxname"><small>${esc(fx.kind === 'ougi' ? '오의 · ' + fx.tag : '인법 · ' + fx.tag)}</small><b>${esc(fx.n)}</b>${fx.line ? `<em>${esc(String(fx.line).split('\n')[0].slice(0, 60))}</em>` : ''}</div>`;
       area.appendChild(layer);
-      sound(fx.kind === 'ougi' ? 'ougiHit' : fx.tag === '공격' ? 'swing' : 'support');
+      if (fx.kind !== 'ougi') sound(fx.tag === '공격' ? 'swing' : 'support');
       setTimeout(() => layer.remove(), length);
     }, wait);
   }
@@ -2167,6 +2223,7 @@ window.OM_SG_UI = (() => {
     if (D.act) return loadMods().then(() => openAct(...D.act.split('|')));
     if (D.evade) return evade(D.evade);
     if (D.shot) return openShot(D.shot);
+    if (D.hurt) return openHurt(D.hurt);
     if (D.break) return breakOugi(D.break);
     if (D.insight) return insight(D.insight);
     if (D.ougigo != null) {

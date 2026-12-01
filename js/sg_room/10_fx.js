@@ -67,7 +67,7 @@
       layer.className = `sgb-fx ${fx.kind} ${fx.tag === '공격' || fx.kind === 'ougi' ? 'hit' : 'aid'}`;
       layer.innerHTML = `${fx.kind === 'ougi' ? `<i class="sgb-fxsun" style="left:${from.x}px;top:${from.y}px"></i>` : ''}${targets.map(to => fxStroke(from, to)).join('') || `<i class="sgb-fxring self" style="left:${from.x}px;top:${from.y}px"></i>`}<div class="sgb-fxname"><small>${esc(fx.kind === 'ougi' ? '오의 · ' + fx.tag : '인법 · ' + fx.tag)}</small><b>${esc(fx.n)}</b>${fx.line ? `<em>${esc(String(fx.line).split('\n')[0].slice(0, 60))}</em>` : ''}</div>`;
       area.appendChild(layer);
-      sound(fx.kind === 'ougi' ? 'ougiHit' : fx.tag === '공격' ? 'swing' : 'support');
+      if (fx.kind !== 'ougi') sound(fx.tag === '공격' ? 'swing' : 'support');
       setTimeout(() => layer.remove(), length);
     }, wait);
   }

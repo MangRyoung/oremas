@@ -9030,6 +9030,13 @@ window.OM_RP_UI = (() => {
   /* 배틀 중인 트레이너 · 포켓몬 (필드에 나온 포켓몬 먼저) — 화자 키로 */
   function battleSpkKeys(have) {
     const b = A().ST.state.battle || {};
+    /* 12-01 16:55 망령 「포켓몬 쪽 처럼 화자 기능이 있어야 GM이 RP하기 편할 것」 → 16:59 「시노비가미일 땐 전장에 나와있는 애들이어야지」:
+       시노비 방의 필드 = 탈락하지 않은 닌자(같은 이름의 인물 화자). 포켓몬 · 벤치 칸은 없다 */
+    const ninjas = Object.values(b.trainers || {}).filter(x => x && x.sg);
+    if (ninjas.length) {
+      const front = ninjas.filter(t => !t.sg.out).map(t => 'npc:' + t.name);
+      return { keys: front, field: new Set(front), front, bench: [] };
+    }
     const out = [];
     const bench = [];
     const field = new Set();
@@ -9048,8 +9055,6 @@ window.OM_RP_UI = (() => {
           } else bench.push(k);
         }
       }
-    /* 12-01 16:55 망령 「포켓몬 쪽 처럼 화자 기능이 있어야 GM이 RP하기 편할 것」: 시노비 방은 진영 목록이 없다 — 닌자마다 같은 이름의 인물 화자를 앞 칸에 */
-    for (const t of Object.values(b.trainers || {}).filter(x => x && x.sg)) out.push('npc:' + t.name);
     /* 11-27 망령 「트레이너랑 필드에 있는 애들이 우선적으로」: front = 트레이너 + 필드 위 포켓몬 · bench = 나머지 (keys 는 둘을 이은 것) */
     const front = [...new Set(out)];
     const rest = [...new Set(bench)].filter(k => !front.includes(k));

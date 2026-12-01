@@ -27,9 +27,12 @@
   const charOf = id => chars().find(c => c.id === id);
   const henCount = (c, auto) => (c.hencho || []).filter(h => henOf(h).auto === auto).length;
   const lockedOf = (c, auto) => (c.locks || []).filter(l => henOf(l.h).auto === auto).map(l => l.what);
-  /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1 */
+  /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1, 손으로 고친 만큼(fumbleMod — 행동 칸 머리에서) */
   const fumbleOf = (c, calm) =>
-    (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up') + (calm ? 0 : +fieldFx().fumble || 0);
+    (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) +
+    henCount(c, 'fumble_up') +
+    (calm ? 0 : +fieldFx().fumble || 0) +
+    (+c.fumbleMod || 0);
   function targetOf(id, skill) {
     const sheet = sheetOf(id);
     if (!sheet || !X() || !(sheet.skills || []).length) return null;
@@ -58,7 +61,6 @@
     support: ['sfx/ba/SE_Magic_01.mp3', 0.35],
     hit: ['sfx/ba/SE_Hit_07.mp3', 0.45],
     ougi: ['sfx/ba/SE_Henshin_03.mp3', 0.45],
-    ougiHit: ['sfx/pk/Punch_Heavy.mp3', 0.5],
     reveal: ['sfx/ba/SE_CardDraw_01.mp3', 0.5]
   };
   /* 12-01 15:47 망령 「효과음이 좀 겹쳐 들리는 문제」: 소리를 한 번에 하나씩 — 앞 소리가 시작한 지 0.45초가 안 됐으면 그 뒤로 미뤄 차례대로 울린다.
@@ -74,9 +76,16 @@
       audio.play().catch(() => {});
     } catch (e) {}
   }
+  /* 12-01 16:56 망령 「오의 효과음 뭔가 이거저거 겹치는거 같은데?」: 오의는 컷인 소리 하나만 — 그 뒤 2.5초는 다른 소리를 내지 않고,
+     타격 소리는 대미지가 여러 점이어도 1.5초에 한 번만(SOUND_REST) */
+  const SOUND_REST = { hit: 1500 };
+  const OUGI_QUIET = 2500;
+  let quietUntil = 0;
   const sound = name => {
     const now = Date.now();
-    if (!SOUNDS[name] || now - (lastSound[name] || 0) < 300) return;
+    if (!SOUNDS[name] || now - (lastSound[name] || 0) < (SOUND_REST[name] || 300)) return;
+    if (name !== 'ougi' && now < quietUntil) return;
+    if (name === 'ougi') quietUntil = now + OUGI_QUIET;
     lastSound[name] = now;
     const wait = Math.max(0, soundFreeAt - now);
     if (wait > SOUND_GAP * 2) return;

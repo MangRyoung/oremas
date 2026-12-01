@@ -49,9 +49,12 @@
     const modBox = (key, label, value) =>
       `<label class="sgb-mod">${label} <input type="number" data-ninmod="${index}|${key}" value="${+value || 0}"></label>`;
     const preset = +auto.hitMod || +auto.evadeMod || ninpoSpecial(c, auto) !== 12;
-    const modRow = rolls
-      ? `<details class="sgb-mods" ${preset ? 'open' : ''}><summary>보정</summary>${modBox('hit', attack ? '명중' : '판정', auto.hitMod)}${attack ? modBox('evade', '회피', auto.evadeMod) : ''}${modBox('special', '스페셜치', ninpoSpecial(c, auto))}</details>`
+    const rollMods = rolls
+      ? `${modBox('hit', attack ? '명중' : '판정', auto.hitMod)}${attack ? modBox('evade', '회피', auto.evadeMod) : ''}${modBox('special', '스페셜치', ninpoSpecial(c, auto))}`
       : '';
+    const costMod = costOf(n) ? modBox('cost', '코스트 감소', 0) : '';
+    const modRow =
+      rollMods || costMod ? `<details class="sgb-mods" ${preset ? 'open' : ''}><summary>보정</summary>${rollMods}${costMod}</details>` : '';
     const label = !attack ? '쓰기' : cap > 1 && cap < 99 ? `쓰기 (${cap}명까지)` : '쓰기';
     return `${picks}<span class="sgb-sp"></span>${modRow}<button type="button" class="btn sm pri" data-ninpo="${index}|${cap}" ${locked ? 'disabled' : ''}>${label}</button>`;
   }
@@ -91,9 +94,13 @@
   ];
   const statHtml = (label, value) => `<span class="sgb-stat"><small>${label}</small>${value}</span>`;
   /* 12-01 15:40 망령 「위에 줄을 제대로 줄여. 늘어나지 않게 해」: 머리 줄은 한 줄 — 이름은 넘치면 말줄임, 수치 칸은 옆으로 나란히 */
+  /* 12-01 16:59 망령 「코스트 펌블 스페셜치 같은 경우는 클릭해서 바꿀 수 있게」: 머리의 세 값은 눌러서 고치는 칸 — 코스트 = 이번 라운드에 쓴 양,
+     펌블 = 지금 펌블치(고친 만큼이 fumbleMod 로 남아 속도 · 전장이 바뀌어도 따라간다), 스페셜 = 이 닌자의 스페셜치 */
   function actHeadHtml(c) {
+    const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${c.pos != null ? '/' + c.pos : ''}</label>`;
+    const fumble = `<label class="sgb-stat" title="펌블치 — 눌러서 고쳐요(인법 · 배경 효과 등)"><small>펌블</small><input type="number" data-f="fumble" min="2" max="12" value="${fumbleOf(c)}"></label>`;
     const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
-    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${statHtml('코스트', `${+c.cost || 0}${c.pos != null ? '/' + c.pos : ''}`)}${statHtml('펌블', fumbleOf(c))}${special}</div>`;
+    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
   }
   /* 12-01 15:40 망령 「판정 표를 첨부시키고 좀 더 시각적으로 … 특기는 특기표 칸 칠해둔걸 보여줘야 … 판정 값은 어떻게 편하게 보라고?」:
      특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
@@ -220,7 +227,7 @@
     if (!picked.length && root.querySelector(`[data-ninpick="${index}"]`)) return A().toast('상대를 한 명 이상 골라 주세요');
     if (picked.length > +cap) return A().toast(`이 인법은 ${cap}명까지만 고를 수 있어요`);
     const modOf = key => +(root.querySelector(`[data-ninmod="${index}|${key}"]`) || {}).value || 0;
-    useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null });
+    useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') });
   }
   function clickOugi(root, id, button) {
     if (button.dataset.ougi != null) return useOugi(id, +button.dataset.ougi.split('|')[0], []);
@@ -269,6 +276,17 @@
     const field = name => root.querySelector(`[data-f="${name}"]`);
     showActTab(root, '', onlyTab);
     bindJudge(root.querySelector('[data-actpane="judge"]'), id, done);
+    field('cost').onchange = e => {
+      const value = Math.max(0, +e.target.value || 0);
+      A().set(path(id, 'cost'), value || null);
+      A().sysLog(`${charOf(id).name} — 이번 라운드 코스트 ${value}`, 'battle');
+    };
+    field('fumble').onchange = e => {
+      const c = charOf(id);
+      const value = Math.min(12, Math.max(2, +e.target.value || 2));
+      A().set(path(id, 'fumbleMod'), value - (fumbleOf(c) - (+c.fumbleMod || 0)) || null);
+      A().sysLog(`${c.name} — 펌블치 ${value}`, 'battle');
+    };
     field('special').onchange = e => {
       const value = Math.min(12, Math.max(2, +e.target.value || 12));
       A().set(path(id, 'special'), value === 12 ? null : value);
