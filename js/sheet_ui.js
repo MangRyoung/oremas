@@ -76,6 +76,36 @@ window.OM_PNGFIX = (() => {
   }
   return pngFix;
 })();
+/* 12-01 20:18 망령 「PNG로 저장할 땐 현재 테마를 안 따라가고 망각으로 고정되는 것 같은데 · 기존 포켓몬 쪽도」: 밝은 테마(화이트 · 시노비)는 화면 전체를 뒤집어 보여 주는 것
+   (html[data-lt] 의 filter)인데 html2canvas 가 filter 를 못 읽어 뒤집기 전(어두운) 빛깔로 찍혔다 — 찍은 그림(shot)을 같은 식(invert 1 → hue-rotate 180°)으로 뒤집고,
+   화면에서 되뒤집어 보이던 그림 칸(초상 등 — 계산된 filter 에 invert 가 있는 것)은 찍힌 그대로 다시 덮는다. 세션 노트 cardshot.js 의 flipLight 와 같은 식.
+   el = 찍은 요소, scale = html2canvas 에 준 배율. 어두운 테마면 shot 을 그대로 돌려준다 */
+window.OM_PNGLIGHT = (shot, el, scale) => {
+  if (!document.documentElement.hasAttribute('data-lt')) return shot;
+  const base = el.getBoundingClientRect();
+  const boxes = [...el.querySelectorAll('*')]
+    .filter(node => /invert/.test(getComputedStyle(node).filter))
+    .map(node => node.getBoundingClientRect())
+    .map(box => [(box.left - base.left + el.scrollLeft) * scale, (box.top - base.top + el.scrollTop) * scale, box.width * scale, box.height * scale]);
+  const out = document.createElement('canvas');
+  out.width = shot.width;
+  out.height = shot.height;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(shot, 0, 0);
+  const image = ctx.getImageData(0, 0, out.width, out.height);
+  const px = image.data;
+  for (let k = 0; k < px.length; k += 4) {
+    const r = 255 - px[k];
+    const g = 255 - px[k + 1];
+    const b = 255 - px[k + 2];
+    px[k] = -0.574 * r + 1.43 * g + 0.144 * b;
+    px[k + 1] = 0.426 * r + 0.43 * g + 0.144 * b;
+    px[k + 2] = 0.426 * r + 1.43 * g - 0.856 * b;
+  }
+  ctx.putImageData(image, 0, 0);
+  boxes.forEach(([x, y, w, h]) => w > 0 && h > 0 && ctx.drawImage(shot, x, y, w, h, x, y, w, h));
+  return out;
+};
 window.OM_SHEET_UI = (() => {
   const A = () => window.OM_APP,
     S = () => window.OM_STATS,
@@ -2887,7 +2917,7 @@ window.OM_SHEET_UI = (() => {
           sc.onerror = () => no(new Error('html2canvas 를 불러오지 못했다'));
           document.head.appendChild(sc);
         });
-      return window.html2canvas(el, {
+      const raw = await window.html2canvas(el, {
         backgroundColor: '#141414',
         scale: 2,
         useCORS: true,
@@ -2897,6 +2927,7 @@ window.OM_SHEET_UI = (() => {
           } catch (e) {}
         }
       });
+      return window.OM_PNGLIGHT(raw, el, 2);
     };
     $('[data-opng]', md).onclick = async () => {
       try {

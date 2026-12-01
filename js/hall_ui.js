@@ -687,7 +687,7 @@ window.OM_HALL_UI = (() => {
     document.body.appendChild(host);
     try {
       await h2c();
-      const cv = await window.html2canvas(box, {
+      const raw = await window.html2canvas(box, {
         backgroundColor: '#141414',
         scale: 2,
         useCORS: true,
@@ -697,6 +697,7 @@ window.OM_HALL_UI = (() => {
           } catch (e) {}
         }
       });
+      const cv = window.OM_PNGLIGHT ? window.OM_PNGLIGHT(raw, box, 2) : raw;
       const name =
         String(h.t || '전당')
           .replace(/[\\/:*?"<>|]/g, '_')
