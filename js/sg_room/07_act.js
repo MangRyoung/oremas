@@ -97,14 +97,10 @@
   /* 12-01 16:59 망령 「코스트 펌블 스페셜치 같은 경우는 클릭해서 바꿀 수 있게」: 머리의 세 값은 눌러서 고치는 칸 — 코스트 = 이번 라운드에 쓴 양,
      펌블 = 지금 펌블치(고친 만큼이 fumbleMod 로 남아 속도 · 전장이 바뀌어도 따라간다), 스페셜 = 이 닌자의 스페셜치 */
   function actHeadHtml(c) {
-    const acted =
-      phase() === 'open' && c.pos != null
-        ? `<button type="button" class="btn xs ${c.acted ? 'pri' : ''}" data-acted="${esc(c.id)}" title="이번 라운드 행동을 끝냈는지 — 같은 속도가 모두 끝나면 모아 둔 대미지가 들어가요">${c.acted ? '행동 끝 ✓' : '행동 끝'}</button>`
-        : '';
     const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${c.pos != null ? '/' + c.pos : ''}</label>`;
     const fumble = `<label class="sgb-stat" title="펌블치 — 눌러서 고쳐요(인법 · 배경 효과 등)"><small>펌블</small><input type="number" data-f="fumble" min="2" max="12" value="${fumbleOf(c)}"></label>`;
     const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
-    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}${acted}</div>`;
+    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
   }
   /* 12-01 15:40 망령 「판정 표를 첨부시키고 좀 더 시각적으로 … 특기는 특기표 칸 칠해둔걸 보여줘야 … 판정 값은 어떻게 편하게 보라고?」:
      특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
@@ -186,6 +182,11 @@
       .join('');
     return `<div class="sgb-actline"><select data-f="info">${kinds}${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><span class="small">을(를)</span><select data-f="giveto"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><span class="sgb-sp"></span><button type="button" class="btn sm pri" data-f="give">넘기기</button></div><div class="small muted">한 사람에게만 넘기면 내용은 귓속말로 가고, 「넘겼다」는 사실만 모두에게 보여요.</div>`;
   }
+  /* 「행동 끝」 단추 — 머리 줄이 넘치지 않게 탭 줄 오른쪽 끝에 둔다(18:11 넓은 화면에서 머리 줄이 밀리는 것을 보고 옮김) */
+  const actedHtml = c =>
+    phase() === 'open' && c.pos != null
+      ? `<span class="sgb-sp"></span><button type="button" class="btn xs sgb-actedbtn ${c.acted ? 'pri' : ''}" data-acted="${esc(c.id)}" title="이번 라운드 행동을 끝냈는지 — 같은 속도가 모두 끝나면 모아 둔 대미지가 들어가요">${c.acted ? '행동 끝 ✓' : '행동 끝'}</button>`
+      : '';
   function actHtml(id) {
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
@@ -207,7 +208,7 @@
     const tabs = ACT_TABS.map(
       ([key, label]) => `<button type="button" data-acttab="${key}">${label}${count[key] ? ` <small>${count[key]}</small>` : ''}</button>`
     ).join('');
-    return `${actHeadHtml(c)}<div class="sgb-tabs">${tabs}</div>${ACT_TABS.map(([key]) => `<div class="sgb-pane" data-actpane="${key}">${panes[key]}</div>`).join('')}`;
+    return `${actHeadHtml(c)}<div class="sgb-tabs">${tabs}${actedHtml(c)}</div>${ACT_TABS.map(([key]) => `<div class="sgb-pane" data-actpane="${key}">${panes[key]}</div>`).join('')}`;
   }
   /* 고른 탭만 보이게 — 고른 적이 없으면 전투 중에는 인법, 아니면 판정. only 를 주면 그 탭으로(창을 그 탭으로 열 때 — 고른 탭 기억은 안 바꾼다) */
   function showActTab(root, picked, only) {

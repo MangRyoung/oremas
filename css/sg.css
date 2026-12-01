@@ -434,3 +434,4 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-cutsub{font-size:clamp(13px,1.8vw,18px)!important;letter-spacing:.24em!important;opacity:.95}
 .sgb-cutface.art{width:min(34vw,340px);height:min(26vw,250px);border-radius:6px;background-position:center 25%}
 @media (max-width:640px){.sgb-cutface.art{width:130px;height:110px}}
+.sgb-tabs>.sgb-actedbtn{align-self:center;white-space:nowrap}
