@@ -95,3 +95,16 @@ html:not(#_) .phone-modal .phone-dev .ph-smsin .btn{width:36px;height:36px;paddi
 html:not(#_) .phone-modal .ph-mb{max-width:100%;min-width:0}
 html:not(#_) .phone-modal .ph-msg:not(.me){max-width:86%}
 html:not(#_) .phone-modal .ph-bub{overflow-wrap:break-word;word-break:keep-all}
+/* 12-01 19:14 망령 「누구의 휴대폰 … 목록으로 나오게 하자」: 고르는 단추 + 휴대폰 안 목록(얼굴 · 이름 · 묶음 이름 · 이름 찾기). 목록이 열려 있으면 앱 · 최근 문자는 숨긴다 */
+html:not(#_) .phone-modal .ph-ownbtn{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--pl);color:var(--pt);border:1px solid var(--pg,#2fb36b);border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer;text-align:left}
+html:not(#_) .phone-modal .ph-ownbtn i{font-style:normal;opacity:.7}
+html:not(#_) .phone-modal .ph-ownlist{display:flex;flex-direction:column;gap:8px;margin:0 4px 8px;padding:8px;background:var(--pp);border-radius:12px;max-height:60vh;overflow:auto}
+html:not(#_) .phone-modal .ph-ownlist input{background:var(--pl);color:var(--pt);border:0;border-radius:8px;padding:6px 10px;font-size:13px}
+html:not(#_) .phone-modal .ph-owng{display:flex;flex-direction:column;gap:2px}
+html:not(#_) .phone-modal .ph-owng[hidden],html:not(#_) .phone-modal .ph-ownrow[hidden]{display:none}
+html:not(#_) .phone-modal .ph-owng>small{font-size:11px;color:var(--pm);padding:2px 4px}
+html:not(#_) .phone-modal .ph-ownrow{display:flex;align-items:center;gap:10px;padding:5px 8px;background:none;border:0;border-radius:10px;color:var(--pt);font-size:13.5px;cursor:pointer;text-align:left}
+html:not(#_) .phone-modal .ph-ownrow:hover,html:not(#_) .phone-modal .ph-ownrow.on{background:var(--pl)}
+html:not(#_) .phone-modal .ph-ownrow .ph-av{width:34px;height:34px;flex:none}
+html:not(#_) .phone-modal .ph-ownrow b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html:not(#_) .phone-modal .ph-wall.ph-picking>.ph-apps,html:not(#_) .phone-modal .ph-wall.ph-picking>.ph-sec3,html:not(#_) .phone-modal .ph-wall.ph-picking>.ph-recent{display:none}

@@ -32,7 +32,7 @@ window.OM_PHONE_UI = (() => {
   const trs = () => (A().ST.state.roster || {}).trainers || {};
   const G = () => A().ST.state.graph || { nodes: {}, edges: {} };
   const cal = () => A().ST.state.calendar || {};
-  const PH = { screen: 'home', tid: '', tab: '', draft: {}, cq: '' };
+  const PH = { screen: 'home', tid: '', tab: '', draft: {}, cq: '', ownOpen: false };
   /* 이 휴대폰의 주인: 좌석이면 내 트레이너, GM 이면 고른 트레이너 */
   function owner() {
     const T = trs();
@@ -222,8 +222,52 @@ window.OM_PHONE_UI = (() => {
   }
   /* ----- 홈 ----- */
   /* 10-31 망령 「제작기(세션 노트) 폰 UI 이쁘네, 웹툴도 이런 느낌으로」: 프로필 머리(초상 · 이름 · 파티 코드) → 둥근 앱 4칸 → 최근 문자 줄. 모양은 css/phone3.css */
-  function home(t) {
+  /* 12-01 19:14 망령 「누구의 휴대폰 기능 리스트 업이라 별론데 목록으로 나오게 하자」: 고르는 칸(select) 대신 단추 → 휴대폰 안에 얼굴 · 이름 목록(이름 찾기 칸).
+     묶음은 전과 같다(11-04 망령 「화자처럼 정리」): 시트 폴더(시트 탭과 같은 이름 · 순서)마다 · 던전 야생 시트는 뺀다(골라 둔 것만 남김) · 관계도 인물은 맨 아래 */
+  function ownerGroups() {
     const T = trs();
+    const folderOf = x => String(x.sfold != null ? x.sfold : x.folderName || '').trim();
+    const order = Array.isArray((A().ST.state.roster || {}).sfo) ? A().ST.state.roster.sfo : [];
+    const list = Object.values(T)
+      .filter(x => !x.wild || x.id === PH.tid)
+      .sort((a, b) => (a.ord || 0) - (b.ord || 0));
+    const folders = [...new Set(list.map(folderOf))].sort(
+      (a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0) || (order.indexOf(a) + 1 || 1e4) - (order.indexOf(b) + 1 || 1e4) || a.localeCompare(b)
+    );
+    const groups = folders.map(f => ({
+      label: f || '미분류',
+      items: list.filter(x => folderOf(x) === f).map(x => ({ id: x.id, name: x.name, image: x.image }))
+    }));
+    const nodes = Object.values(G().nodes || {})
+      .filter(n => !Object.values(T).some(x => x.name === n.name))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+      .map(n => ({ id: 'n:' + n.id, name: n.name, image: n.img }));
+    return nodes.length ? groups.concat({ label: '관계도 인물', items: nodes }) : groups;
+  }
+  function ownerPickHtml() {
+    const groups = ownerGroups()
+      .map(
+        g =>
+          `<div class="ph-owng"><small>${esc(g.label)}</small>${g.items
+            .map(
+              x =>
+                `<button type="button" class="ph-ownrow ${x.id === PH.tid ? 'on' : ''}" data-phown="${esc(x.id)}" data-name="${esc(x.name)}">${av(x.name, x.image, '')}<b>${esc(x.name)}</b></button>`
+            )
+            .join('')}</div>`
+      )
+      .join('');
+    return `<div class="ph-ownlist"><input type="text" id="phOwnQ" placeholder="이름 찾기" autocomplete="off">${groups}</div>`;
+  }
+  /* 이름 찾기: 다시 그리지 않고(글자 칸이 놓이지 않게) 줄 · 묶음을 숨긴다 */
+  function ownerFilter(md, text) {
+    const word = text.trim().toLowerCase();
+    md.querySelectorAll('.ph-owng').forEach(group => {
+      const rows = [...group.querySelectorAll('.ph-ownrow')];
+      rows.forEach(row => (row.hidden = !!word && !row.dataset.name.toLowerCase().includes(word)));
+      group.hidden = rows.every(row => row.hidden);
+    });
+  }
+  function home(t) {
     const un = unreadAll();
     const apps = [
       ['contacts', '📞', '연락처', 1],
@@ -244,38 +288,11 @@ window.OM_PHONE_UI = (() => {
       .filter(x => x.L.length)
       .sort((a, b) => b.L[b.L.length - 1].id - a.L[a.L.length - 1].id)
       .slice(0, 3);
-    return `<div class="ph-wall ph-wall3">
+    return `<div class="ph-wall ph-wall3 ${gm() && PH.ownOpen ? 'ph-picking' : ''}">
    <div class="ph-me">${av(t ? t.name : '', t && t.image, 'big')}<div class="ph-mei"><b>${esc(t ? t.name : '—')}</b><small>${t && t.npc ? esc(KINDN[t.kind] || 'NPC') + ' · 관계도' : code ? '파티 코드 ' + esc(code) : '파티 코드 없음'}</small><small class="ph-when">${esc(when)}</small></div></div>
    ${
      gm()
-       ? `<div class="ph-owner"><span>누구의 휴대폰</span><select id="phOwner">${(() => {
-           /* 11-04 망령 「GM 휴대폰 목록도 인원 많아지면 … 화자처럼 정리」: 시트 폴더(시트 탭과 같은 이름 · 순서)마다 묶음 · 던전 야생 시트는 뺀다(골라 둔 것만 남김) · 관계도 인물은 맨 아래 묶음 */
-           const fo = x => String(x.sfold != null ? x.sfold : x.folderName || '').trim();
-           const FO = Array.isArray((A().ST.state.roster || {}).sfo) ? A().ST.state.roster.sfo : [];
-           const L = Object.values(T)
-             .filter(x => !x.wild || x.id === PH.tid)
-             .sort((a, b) => (a.ord || 0) - (b.ord || 0));
-           const gs = [...new Set(L.map(fo))].sort(
-             (a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0) || (FO.indexOf(a) + 1 || 1e4) - (FO.indexOf(b) + 1 || 1e4) || a.localeCompare(b)
-           );
-           const opt = x => `<option value="${x.id}" ${x.id === PH.tid ? 'selected' : ''}>${esc(x.name)}</option>`;
-           const nn = Object.values(G().nodes || {})
-             .filter(n => !Object.values(T).some(x => x.name === n.name))
-             .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-           return (
-             gs
-               .map(
-                 g =>
-                   `<optgroup label="${esc(g || '미분류')}">${L.filter(x => fo(x) === g)
-                     .map(opt)
-                     .join('')}</optgroup>`
-               )
-               .join('') +
-             (nn.length
-               ? `<optgroup label="관계도 인물">${nn.map(n => `<option value="n:${esc(n.id)}" ${'n:' + n.id === PH.tid ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</optgroup>`
-               : '')
-           );
-         })()}</select></div>`
+       ? `<div class="ph-owner"><span>누구의 휴대폰</span><button type="button" id="phOwner" class="ph-ownbtn">${esc(t ? t.name : '고르기')} <i>${PH.ownOpen ? '▴' : '▾'}</i></button></div>${PH.ownOpen ? ownerPickHtml() : ''}`
        : ''
    }
    <div class="ph-apps">${apps.map(([k, ic, n, on, bd]) => `<button class="ph-app ${on ? '' : 'off'}" data-ph="${on ? k : ''}" ${on ? '' : 'title="아직 준비 중"'}><i>${ic}${bd ? `<em class="ph-badge">${bd}</em>` : ''}</i><span>${n}</span></button>`).join('')}</div>
@@ -1697,15 +1714,23 @@ window.OM_PHONE_UI = (() => {
     );
     const own = $('#phOwner', md);
     if (own)
-      own.onchange = () => {
-        PH.tid = own.value;
+      own.onclick = () => {
+        PH.ownOpen = !PH.ownOpen;
         re();
-        const st = md.querySelector('.ph-status span');
-        if (st) {
-          const o = owner();
-          st.textContent = o ? o.name : '—';
-        }
       };
+    const ownQ = $('#phOwnQ', md);
+    if (ownQ) ownQ.oninput = () => ownerFilter(md, ownQ.value);
+    md.querySelectorAll('[data-phown]').forEach(
+      row =>
+        (row.onclick = () => {
+          PH.tid = row.dataset.phown;
+          PH.ownOpen = false;
+          re();
+          const st = md.querySelector('.ph-status span');
+          const o = owner();
+          if (st) st.textContent = o ? o.name : '—';
+        })
+    );
     const sh = $('#ph_share', md);
     if (sh)
       sh.onchange = async () => {
