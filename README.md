@@ -32,6 +32,14 @@ GitHub Pages 정적 사이트 + Supabase(제작기와 같은 프로젝트). 설�
 | (fx) | 레디메이드 자동화 4파일(`states.js` · `readymade.js` · `fx.js` · `fx_ui.js`)은 제작기 `https://mangryoung.github.io/mangketmon-maker/js/fx/` 에서 불러온다 (`index.html`). 고칠 때는 **제작기 저장소 `js/fx/` 만** 고친다. 이 저장소의 `data/states.js` · `data/readymade.js` · `js/engine/fx.js` · `js/fx_ui.js` 는 예전 사본이라 쓰지 않는다 |
 | `supabase/schema.sql` | 테이블·정책·RPC 함수 |
 
+## 시노비가미 방 (2026-12-01)
+
+방 설정 ⚔ 「시노비가미 방 (플롯 배틀)」을 켜면 배틀 탭이 「플롯」으로 바뀐다 (`js/sg_room.js` · `css/sg.css` · 늦게 부름). 채팅 · RP · 시트 탭은 그대로.
+- 닌자는 이어 둔 세션 노트 캠페인(룰 시스템 = 시노비가미)의 닌자 시트에서 「닌자 불러오기」. 변조 표는 공유 DB(`sgdb`)에서.
+- 흐름: 플롯 1~6 을 몰래 정하기 → GM 「한꺼번에 공개」(토큰이 속도 칸으로) → 패널 「행동」(판정 · 인법 · 오의) → 「다음 라운드」. 0 · 7 칸은 GM 이 패널에서 옮긴다.
+- 자동: 목표값(특기표 거리) · 펌블치(속도 · 불덩어리) · 코스트 · 간격 · 회피 넘기기 · 접근전 대미지(1D6 분야) · 집단전(변조표) · 변조 봉인 뽑기 · 맹독/기아 · 사이클 끝 회복 판정 · 오의 컷인/오의 깨기.
+- 특기표 · 목표값 계산은 세션 노트 저장소의 `js/sg_db.js` 를 그대로 불러 쓴다 (`index.html` `OM_LAZY.sgdb`).
+
 ## 처음 설정 (한 번만)
 
 1. **Supabase SQL** — 대시보드 *SQL Editor* 에 `supabase/schema.sql` 전체를 붙여 넣고 Run. (제작기 `docs` 테이블은 건드리지 않는다.) schema.sql 이 바뀔 때마다 다시 Run 한다 (몇 번 돌려도 안전). 2026-10-20: `om_jset`(중간 키 자동 생성) 이 없으면 RP·지도·덱 저장이 조용히 사라진다.

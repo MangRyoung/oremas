@@ -197,6 +197,7 @@ window.OM_SG_UI = (() => {
   async function nextRound(end) {
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
     chars().forEach(c => ops.push([path(c.id, 'cost'), null], [path(c.id, 'pend'), null]));
+    ops.push([['battle', 'sg', 'ougiNow'], null]);
     if (!end) roundEndRolls();
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
@@ -304,14 +305,60 @@ window.OM_SG_UI = (() => {
     );
     if (!X() || !X().POS[n.skill]) return;
     const r = await judge(id, n.skill, { kind: n.type === '공격' ? 'hit' : 'etc', label: n.type === '공격' ? '명중' : '' });
-    if (r && r.ok && t && n.type === '공격') await A().set(path(t.id, 'pend'), { skill: n.skill, from: c.name, n: n.n });
+    if (r && r.ok && t && n.type === '공격') await A().set(path(t.id, 'pend'), { skill: n.skill, from: c.name, n: n.n, dmg: damageOf(n.fx) });
+  }
+  /* 12-01 망령 「개선할건 개선 하도록」: 인법 효과 글에서 대미지를 읽어 회피 실패 때 생명력 칸까지 처리한다.
+     접근전 = 1D6 으로 분야(이미 잃은 분야면 남은 것 중 무작위 · 없으면 추가 생명력), 집단전 = 변조표 굴림, 사격전 = 공격한 쪽이 고르므로 줄만 띄운다 */
+  const DAMAGE = [
+    ['접근전', /접근전\s*대미지를?\s*(\d)점/],
+    ['사격전', /사격전\s*대미지를?\s*(\d)점/],
+    ['집단전', /집단전\s*대미지를?\s*(\d)점/]
+  ];
+  const damageOf = text => DAMAGE.map(([kind, re]) => ({ kind, n: +((String(text || '').match(re) || [])[1] || 0) })).filter(d => d.n);
+  function rollHencho(id, table) {
+    const roll = d6();
+    const h = (meta().hen || []).find(x => x.table === table && +x.no === roll);
+    A().sysLog(`🎲 ${table} 1D6 = ${roll}${h ? ` → ${h.icon} ${h.n}` : ''}`, 'battle');
+    if (h) addHencho(id, h.n);
+  }
+  async function meleeDamage(id, points) {
+    for (let k = 0; k < points; k++) {
+      const c = charOf(id);
+      const alive = FIELDS.filter(f => (c.life || {})[f] !== false);
+      const rolled = FIELDS[d6() - 1];
+      const field = alive.includes(rolled) ? rolled : alive[Math.floor(Math.random() * alive.length)];
+      if (field) await A().set(path(id, 'life', field), false);
+      else if ((+c.ex || 0) - (+c.exLost || 0) > 0) await A().set(path(id, 'exLost'), (+c.exLost || 0) + 1);
+      A().sysLog(
+        `${c.name} — 접근전 대미지: 1D6 → ${rolled}${field && field !== rolled ? `(이미 잃음) → ${field}` : ''}${field ? ' 생명력 잃음' : ' · 남은 분야 없음'}`,
+        'battle'
+      );
+    }
+  }
+  async function applyDamage(id, list) {
+    for (const d of list || []) {
+      if (d.kind === '접근전') await meleeDamage(id, d.n);
+      else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) rollHencho(id, '변조표');
+      else A().sysLog(`${charOf(id).name} — 사격전 대미지 ${d.n}점: 공격한 쪽이 고른 분야 칸을 눌러 주세요`, 'battle');
+    }
   }
   async function evade(id) {
     const c = charOf(id);
     const r = await judge(id, c.pend.skill, { kind: 'etc', label: `회피 (${c.pend.from} 「${c.pend.n}」)` });
     if (!r) return;
     await A().set(path(id, 'pend'), null);
-    if (!r.ok) A().sysLog(`${c.name} — 회피 실패. 「${c.pend.n}」의 효과를 받아요 (생명력 칸을 눌러 주세요)`, 'battle');
+    if (r.ok) return;
+    A().sysLog(`${c.name} — 회피 실패. 「${c.pend.n}」의 효과를 받아요`, 'battle');
+    await applyDamage(id, c.pend.dmg);
+  }
+  /* 오의 깨기: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
+  async function breakOugi(id) {
+    const now = meta().ougiNow;
+    const r = await judge(id, now.skill, { kind: 'etc', label: `오의 깨기 (${now.from} 『${now.n}』)` });
+    if (r && r.ok) {
+      A().sysLog(`【오의 깨기】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
+      await A().set(['battle', 'sg', 'ougiNow'], null);
+    }
   }
   /* 오의: 컷인 + 채팅. 한 번 본 오의는 다음부터 「오의 깨기」를 알린다 (battle.sg.seen) */
   async function useOugi(id, index) {
@@ -327,7 +374,10 @@ window.OM_SG_UI = (() => {
       `【오의】 ${c.name} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${o.str ? ' · 강점 ' + o.str : ''}${o.weak ? ' · 약점 ' + o.weak : ''}${seen ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill || ''}》 판정으로 오의 깨기` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
       'battle'
     );
-    if (!seen) await A().set(['battle', 'sg', 'seen', key], true);
+    await A().setMany([
+      [['battle', 'sg', 'seen', key], true],
+      [['battle', 'sg', 'ougiNow'], seen && X() && X().POS[o.skill] ? { id, from: c.name, n: o.n, skill: o.skill } : null]
+    ]);
   }
   function openAct(id) {
     const c = charOf(id);
@@ -455,7 +505,7 @@ window.OM_SG_UI = (() => {
       })
       .join('');
     const henAdd = E
-      ? `<select data-hadd="${esc(c.id)}"><option value="">＋ 변조</option>${(meta().hen || []).map(h => `<option value="${esc(h.n)}">${esc(h.icon + ' ' + h.n)}</option>`).join('')}</select>`
+      ? `<select data-hadd="${esc(c.id)}"><option value="">＋ 변조</option><option value="@변조표">🎲 변조표 굴리기</option><option value="@전국변조표">🎲 전국변조표 굴리기</option>${(meta().hen || []).map(h => `<option value="${esc(h.n)}">${esc(h.icon + ' ' + h.n)}</option>`).join('')}</select>`
       : '';
     const speed =
       isGm() && phase() === 'open'
@@ -481,10 +531,15 @@ window.OM_SG_UI = (() => {
     const act = E && !c.out ? `<button type="button" class="btn xs pri" data-act="${esc(c.id)}">행동</button>` : '';
     const pend =
       c.pend && E ? `<button type="button" class="btn xs sgb-evade" data-evade="${esc(c.id)}">회피 판정 《${esc(c.pend.skill)}》</button>` : '';
+    const now = meta().ougiNow;
+    const breaker =
+      now && now.id !== c.id && E && !c.out
+        ? `<button type="button" class="btn xs sgb-evade" data-break="${esc(c.id)}">오의 깨기 《${esc(now.skill)}》</button>`
+        : '';
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${locks}<div class="row sgb-actrow">${act}${pend}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${locks}<div class="row sgb-actrow">${act}${pend}${breaker}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -605,6 +660,7 @@ window.OM_SG_UI = (() => {
     if (D.cycle != null) return cycleEnd();
     if (D.act) return openAct(D.act);
     if (D.evade) return evade(D.evade);
+    if (D.break) return breakOugi(D.break);
     if (D.end != null) return confirm('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.') && nextRound(true);
     if (D.plot) {
       const [id, n] = D.plot.split('|');
@@ -653,7 +709,7 @@ window.OM_SG_UI = (() => {
     const D = t.dataset;
     if (D.field != null) return A().set(['battle', 'sg', 'field'], t.value);
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
-    if (D.hadd && t.value) addHencho(D.hadd, t.value);
+    if (D.hadd && t.value) return t.value[0] === '@' ? rollHencho(D.hadd, t.value.slice(1)) : addHencho(D.hadd, t.value);
   }
 
   return { render };
