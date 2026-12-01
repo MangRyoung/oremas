@@ -125,7 +125,8 @@
       held && isGm()
         ? `<button class="btn sm pri sgb-evade" data-heldgo title="같은 속도의 행동이 다 끝났으면 눌러요 — 미뤄 둔 대미지가 한꺼번에 들어가요">동시 행동 끝 · 대미지 ${held}건</button>`
         : '';
-    return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
+    /* 12-01 19:21 망령 「도안 싸이클 장면을 차라리 오른쪽에 놓자」: 왼쪽에 라운드 · 전장 · 플롯, 오른쪽에 도안 · 사이클 · 장면(도안은 GM 에게만 보인다 — mainBarHtml) 그 뒤에 단추들 */
+    return `<b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${mainBarHtml()}<i class="sgb-brk"></i>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 토큰 크기(sg.size) — 보이는 것만 · 룰은 그대로 */

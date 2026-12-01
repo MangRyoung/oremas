@@ -51,7 +51,7 @@
       ? `<div class="sgb-actline"><b class="small">소지품 넘기기</b><select data-f="willitem">${items.map(it => `<option value="${esc(it.n)}">${esc(it.n)} ${+it.c}개</option>`).join('')}</select><span class="small">을(를)</span><select data-f="willto">${toOptions}</select><button type="button" class="btn pri" data-will="item">넘기고 사망</button></div>`
       : '';
     const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — 유언</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">하나만 남길 수 있어요. 누르면 바로 사망 처리돼요.</div><div class="sgb-actline"><b class="small">정보 넘기기</b></div>${givePaneHtml(sheetOf(id) || {}, others).replace('data-f="give"', 'data-will="info"')}${itemLine}<div class="sgb-actline"><b class="small">남기는 말</b><input type="text" data-f="willtext" placeholder="마지막으로 남기는 말" style="flex:1;min-width:160px"><button type="button" class="btn pri" data-will="text">남기고 사망</button></div></div>`
+      `<div class="mhead"><h2>${esc(c.name)} — 유언</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">하나만 남길 수 있어요. 누르면 바로 사망 처리돼요.</div><div class="sgb-actline"><b class="small">정보 넘기기</b></div>${givePaneHtml(c, sheetOf(id) || {}, others, true).replace('data-f="give"', 'data-will="info"')}${itemLine}<div class="sgb-actline"><b class="small">남기는 말</b><input type="text" data-f="willtext" placeholder="마지막으로 남기는 말" style="flex:1;min-width:160px"><button type="button" class="btn pri" data-will="text">남기고 사망</button></div></div>`
     );
     const field = name => modal.querySelector(`[data-f="${name}"]`);
     modal.addEventListener('click', async e => {
@@ -60,12 +60,13 @@
       const kind = b.dataset.will;
       if (kind === 'text' && !field('willtext').value.trim()) return A().toast('남길 말을 적어 주세요');
       const picked = {
-        info: field('info').value,
-        giveto: field('giveto').value,
+        info: (field('info') || {}).value || '',
+        giveto: (field('giveto') || {}).value || '',
         item: (field('willitem') || {}).value,
         to: (field('willto') || {}).value,
         text: field('willtext').value.trim()
       };
+      if (kind === 'info' && !picked.info) return A().toast('넘길 정보가 없어요');
       A().closeModal();
       if (kind === 'info') await giveInfo(id, picked.info, picked.giveto);
       if (kind === 'item') await handOver(id, picked.item, picked.to);
@@ -73,19 +74,24 @@
       die(id, '유언을 남겼어요');
     });
   }
-  async function handOver(id, itemName, toId) {
+  /* count 를 주면 그만큼만(평소 넘기기는 1개), 안 주면 가진 것 전부(유언). tag 는 기록 머리말 */
+  async function handOver(id, itemName, toId, count, tag) {
     const c = charOf(id);
     const to = charOf(toId);
     const giverItems = withBasics(c.items);
-    const count = +(giverItems.find(it => it.n === itemName) || {}).c || 0;
-    if (!to || !count) return;
+    const have = +(giverItems.find(it => it.n === itemName) || {}).c || 0;
+    const moved = Math.min(have, count || have);
+    if (!to || !moved) return;
     const theirs = withBasics(to.items);
     const merged = theirs.some(it => it.n === itemName)
-      ? theirs.map(it => (it.n === itemName ? { n: it.n, c: (+it.c || 0) + count } : it))
-      : theirs.concat({ n: itemName, c: count });
+      ? theirs.map(it => (it.n === itemName ? { n: it.n, c: (+it.c || 0) + moved } : it))
+      : theirs.concat({ n: itemName, c: moved });
     await A().setMany([
-      [path(id, 'items'), giverItems.map(it => (it.n === itemName ? { n: it.n, c: 0 } : it)).filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n))],
+      [
+        path(id, 'items'),
+        giverItems.map(it => (it.n === itemName ? { n: it.n, c: have - moved } : it)).filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n))
+      ],
       [path(toId, 'items'), merged]
     ]);
-    A().sysLog(`【유언】 ${c.name} → ${to.name}: 「${itemName}」 ${count}개를 넘겼어요`, 'battle');
+    A().sysLog(`【${tag || '유언'}】 ${c.name} → ${to.name}: 「${itemName}」 ${moved}개를 넘겼어요`, 'battle');
   }

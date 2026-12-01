@@ -1097,25 +1097,79 @@ window.OM_SG_UI = (() => {
     if (now.targets.length) await setActed(id, true);
   }
   /* ── 조각 07_act.js — 정보 넘기기 · 행동 창 ── */
-  /* 정보 넘기기: 비밀 · 거처 · 오의를 모두에게(채팅) 또는 한 사람에게(귓속말). 귓속말일 때는 「넘겼다」는 사실만 모두에게 보인다 */
-  async function giveInfo(id, what, to) {
-    const c = charOf(id);
-    const sheet = sheetOf(id) || {};
-    const art = (sheet.ougi || []).find(o => what === '오의:' + o.n);
-    const text = art
-      ? `오의 『${art.n}』 — ${art.fx || ''} · 지정특기 《${art.skill || ''}》${art.str ? ' · 강점 ' + art.str : ''}${art.weak ? ' · 약점 ' + art.weak : ''}${art.desc ? '\n' + art.desc : ''}`
-      : what === '비밀'
-        ? `비밀 — ${sheet.secret || '(시트에 비밀이 비어 있어요)'}`
-        : '거처를 알려 줬어요';
-    const label = art ? '오의 정보' : what;
-    if (art)
-      await A().setMany(
-        (to ? [to] : chars().map(t => t.id)).filter(t => t !== id && t !== 'gm').map(t => [['battle', 'sg', 'know', id + '|' + art.n, t], true])
-      );
-    if (!to) return A().sysLog(`【정보 공개】 ${c.name}의 ${label}\n${text}`, 'battle');
+  /* 12-01 19:20 망령 「자기 비밀/거처/오의 는 못 넘겨요. 자기가 가지고 있는 비밀/거처/오의 정보를 넘길 수 있고. 넘기기에 닌구, 프라이즈도 가능하게」:
+     넘길 수 있는 것(giveOptions) = 내가 얻은 남의 거처 · 비밀(sg.info) · 내가 아는 남의 오의 정보(battle.sg.know) · 내 소지품(닌구 · 프라이즈 — 한 개씩, 닌자 한 명에게).
+     받은 쪽에도 「얻은 정보」가 적힌다. 비밀 · 오의의 내용 글은 이 화면이 그 시트를 읽을 수 있을 때(GM 등)만 같이 가고, 못 읽으면 GM 이 전해 달라고 적는다.
+     본인 것(own:)은 GM 화면에만 뜬다 — 정보 판정에 성공한 사람에게 내용을 전해 주는 용도. 값은 「종류:나머지」, 처리는 GIVE 표 */
+  const givers = (id, to) => (to ? [to] : chars().map(t => t.id)).filter(t => t !== id && t !== 'gm');
+  const ougiText = art =>
+    `오의 『${art.n}』 — ${art.fx || ''} · 지정특기 《${art.skill || ''}》${art.str ? ' · 강점 ' + art.str : ''}${art.weak ? ' · 약점 ' + art.weak : ''}${art.desc ? '\n' + art.desc : ''}`;
+  async function tellInfo(c, to, label, text) {
+    const body = text || '(내용은 GM 이 전해 주세요)';
+    if (!to) return A().sysLog(`【정보 공개】 ${c.name} — ${label}\n${body}`, 'battle');
     const toName = to === 'gm' ? 'GM' : (charOf(to) || {}).name || to;
-    await S().addLog(A().ST.room, A().ST.secret, 'whisper', c.name, { t: `【${c.name}의 ${label}】\n${text}`, to, toName });
+    await S().addLog(A().ST.room, A().ST.secret, 'whisper', c.name, { t: `【${c.name} → ${label}】\n${body}`, to, toName });
     A().sysLog(`${c.name} → ${toName} : ${label}을(를) 넘겼어요`, 'battle');
+  }
+  const GIVE = {
+    async info(c, rest, to) {
+      const [targetId, what] = rest.split('|');
+      const target = charOf(targetId) || { name: targetId };
+      await A().setMany(
+        givers(c.id, to)
+          .filter(t => t !== targetId)
+          .map(t => [path(t, 'info', targetId, what), true])
+      );
+      const secret = what === '비밀' ? (sheetOf(targetId) || {}).secret || '' : '거처를 알려 줬어요';
+      return tellInfo(c, to, `${target.name}의 ${what}`, what === '비밀' && secret ? `비밀 — ${secret}` : secret);
+    },
+    async ougi(c, rest, to) {
+      const [ownerId, name] = rest.split('|');
+      const owner = charOf(ownerId) || { name: ownerId };
+      const art = ((sheetOf(ownerId) || {}).ougi || []).find(o => o.n === name);
+      await A().setMany(
+        givers(c.id, to)
+          .filter(t => t !== ownerId)
+          .map(t => [['battle', 'sg', 'know', rest, t], true])
+      );
+      return tellInfo(c, to, `${owner.name}의 오의 『${name}』 정보`, art ? ougiText(art) : '');
+    },
+    item(c, name, to) {
+      if (!to || to === 'gm') return A().toast('소지품은 닌자 한 명을 골라 넘겨요');
+      return handOver(c.id, name, to, 1, '넘기기');
+    },
+    async own(c, what, to) {
+      const sheet = sheetOf(c.id) || {};
+      const art = (sheet.ougi || []).find(o => what === '오의|' + o.n);
+      if (art) await A().setMany(givers(c.id, to).map(t => [['battle', 'sg', 'know', c.id + '|' + art.n, t], true]));
+      const text = art ? ougiText(art) : what === '비밀' ? `비밀 — ${sheet.secret || '(시트에 비밀이 비어 있어요)'}` : '거처를 알려 줬어요';
+      return tellInfo(c, to, art ? `${c.name}의 오의 『${art.n}』 정보` : `${c.name}의 ${what}`, text);
+    }
+  };
+  function giveInfo(id, value, to) {
+    const cut = value.indexOf(':');
+    if (cut < 0) return A().toast('넘길 것을 골라 주세요');
+    return GIVE[value.slice(0, cut)](charOf(id), value.slice(cut + 1), to);
+  }
+  function giveOptions(c, sheet, noItems) {
+    const name = id => (charOf(id) || {}).name || id;
+    const infos = Object.entries(c.info || {}).flatMap(([targetId, got]) =>
+      INFO_KINDS.filter(what => (got || {})[what]).map(what => [`info:${targetId}|${what}`, `${name(targetId)}의 ${what}`])
+    );
+    const ougis = Object.entries(meta().know || {})
+      .filter(([key, who]) => (who || {})[c.id] && !key.startsWith(c.id + '|'))
+      .map(([key]) => [`ougi:${key}`, `${name(key.split('|')[0])}의 오의 『${key.split('|').slice(1).join('|')}』 정보`]);
+    const items = noItems
+      ? []
+      : withBasics(c.items)
+          .filter(it => +it.c > 0)
+          .map(it => [`item:${it.n}`, `소지품 「${it.n}」 1개`]);
+    const own = isGm()
+      ? INFO_KINDS.map(what => [`own:${what}`, `(GM 전달) 본인의 ${what}`]).concat(
+          (sheet.ougi || []).map(o => [`own:오의|${o.n}`, `(GM 전달) 본인의 오의 『${o.n}』`])
+        )
+      : [];
+    return infos.concat(ougis, items, own);
   }
   /* 12-01 망령 「오의 … 각각의 효과도 보여줘야」: 행동 창 오의 줄에 효과 풀이(sg_db OUGI_INFO)와 개조마다의 효과 글 */
   function ougiInfoHtml(o) {
@@ -1179,7 +1233,7 @@ window.OM_SG_UI = (() => {
     ['judge', '🎲 판정'],
     ['ninpo', '인법'],
     ['ougi', '오의'],
-    ['give', '정보 넘기기']
+    ['give', '넘기기']
   ];
   /* 12-01 15:40 망령 「감정 맺기 거처 얻기 비밀 얻기는 그냥 판정으로 묶어서 고를 수 있게」: 판정 종류 = [값, 이름, 상대를 고르는가].
      판정 · 명중은 그냥 굴리고(judge), 감정 맺기는 emoJudge, 거처 · 비밀 얻기는 infoJudge */
@@ -1274,11 +1328,11 @@ window.OM_SG_UI = (() => {
       .join('');
     return `<div class="sgb-nin ougi" ${decoStyle(ougiDeco(o))}><div class="sgb-ninhead">${decoLeadHtml(ougiDeco(o))}<b>『${esc(o.n)}』</b>${decoSubHtml(ougiDeco(o))}<span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
   }
-  function givePaneHtml(sheet, others) {
-    const kinds = INFO_KINDS.map(what => `<option>${what}</option>`)
-      .reverse()
-      .join('');
-    return `<div class="sgb-actline"><select data-f="info">${kinds}${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><span class="small">을(를)</span><select data-f="giveto"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><span class="sgb-sp"></span><button type="button" class="btn sm pri" data-f="give">넘기기</button></div><div class="small muted">한 사람에게만 넘기면 내용은 귓속말로 가고, 「넘겼다」는 사실만 모두에게 보여요.</div>`;
+  function givePaneHtml(c, sheet, others, noItems) {
+    const options = giveOptions(c, sheet, noItems);
+    if (!options.length)
+      return '<div class="sgb-note">넘길 것이 아직 없어요 — 얻은 거처 · 비밀 · 오의 정보와 소지품을 넘길 수 있어요(내 비밀 · 거처 · 오의는 넘길 수 없어요).</div>';
+    return `<div class="sgb-actline"><select data-f="info">${options.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select><span class="small">을(를)</span><select data-f="giveto"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><span class="sgb-sp"></span><button type="button" class="btn sm pri" data-f="give">넘기기</button></div><div class="sgb-note">한 사람에게만 넘기면 내용은 귓속말로 가고, 「넘겼다」는 사실만 모두에게 보여요. 소지품은 닌자 한 명을 골라 넘겨요.</div>`;
   }
   /* 「행동 끝」 단추 — 머리 줄이 넘치지 않게 탭 줄 오른쪽 끝에 둔다(18:11 넓은 화면에서 머리 줄이 밀리는 것을 보고 옮김) */
   const actedHtml = c =>
@@ -1300,7 +1354,7 @@ window.OM_SG_UI = (() => {
       judge: judgePaneHtml(c, others),
       ninpo: ninpo || '<div class="sgb-note">읽을 수 있는 인법이 없어요 — 시트에서 비공개로 둔 인법은 본인과 GM 화면에만 나와요.</div>',
       ougi: ougi || '<div class="sgb-note">읽을 수 있는 오의가 없어요.</div>',
-      give: givePaneHtml(sheet, others)
+      give: givePaneHtml(c, sheet, others)
     };
     const count = { ninpo: (sheet.ninpo || []).length, ougi: (sheet.ougi || []).length };
     const tabs = ACT_TABS.map(
@@ -1503,7 +1557,7 @@ window.OM_SG_UI = (() => {
       ? `<div class="sgb-actline"><b class="small">소지품 넘기기</b><select data-f="willitem">${items.map(it => `<option value="${esc(it.n)}">${esc(it.n)} ${+it.c}개</option>`).join('')}</select><span class="small">을(를)</span><select data-f="willto">${toOptions}</select><button type="button" class="btn pri" data-will="item">넘기고 사망</button></div>`
       : '';
     const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — 유언</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">하나만 남길 수 있어요. 누르면 바로 사망 처리돼요.</div><div class="sgb-actline"><b class="small">정보 넘기기</b></div>${givePaneHtml(sheetOf(id) || {}, others).replace('data-f="give"', 'data-will="info"')}${itemLine}<div class="sgb-actline"><b class="small">남기는 말</b><input type="text" data-f="willtext" placeholder="마지막으로 남기는 말" style="flex:1;min-width:160px"><button type="button" class="btn pri" data-will="text">남기고 사망</button></div></div>`
+      `<div class="mhead"><h2>${esc(c.name)} — 유언</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">하나만 남길 수 있어요. 누르면 바로 사망 처리돼요.</div><div class="sgb-actline"><b class="small">정보 넘기기</b></div>${givePaneHtml(c, sheetOf(id) || {}, others, true).replace('data-f="give"', 'data-will="info"')}${itemLine}<div class="sgb-actline"><b class="small">남기는 말</b><input type="text" data-f="willtext" placeholder="마지막으로 남기는 말" style="flex:1;min-width:160px"><button type="button" class="btn pri" data-will="text">남기고 사망</button></div></div>`
     );
     const field = name => modal.querySelector(`[data-f="${name}"]`);
     modal.addEventListener('click', async e => {
@@ -1512,12 +1566,13 @@ window.OM_SG_UI = (() => {
       const kind = b.dataset.will;
       if (kind === 'text' && !field('willtext').value.trim()) return A().toast('남길 말을 적어 주세요');
       const picked = {
-        info: field('info').value,
-        giveto: field('giveto').value,
+        info: (field('info') || {}).value || '',
+        giveto: (field('giveto') || {}).value || '',
         item: (field('willitem') || {}).value,
         to: (field('willto') || {}).value,
         text: field('willtext').value.trim()
       };
+      if (kind === 'info' && !picked.info) return A().toast('넘길 정보가 없어요');
       A().closeModal();
       if (kind === 'info') await giveInfo(id, picked.info, picked.giveto);
       if (kind === 'item') await handOver(id, picked.item, picked.to);
@@ -1525,21 +1580,26 @@ window.OM_SG_UI = (() => {
       die(id, '유언을 남겼어요');
     });
   }
-  async function handOver(id, itemName, toId) {
+  /* count 를 주면 그만큼만(평소 넘기기는 1개), 안 주면 가진 것 전부(유언). tag 는 기록 머리말 */
+  async function handOver(id, itemName, toId, count, tag) {
     const c = charOf(id);
     const to = charOf(toId);
     const giverItems = withBasics(c.items);
-    const count = +(giverItems.find(it => it.n === itemName) || {}).c || 0;
-    if (!to || !count) return;
+    const have = +(giverItems.find(it => it.n === itemName) || {}).c || 0;
+    const moved = Math.min(have, count || have);
+    if (!to || !moved) return;
     const theirs = withBasics(to.items);
     const merged = theirs.some(it => it.n === itemName)
-      ? theirs.map(it => (it.n === itemName ? { n: it.n, c: (+it.c || 0) + count } : it))
-      : theirs.concat({ n: itemName, c: count });
+      ? theirs.map(it => (it.n === itemName ? { n: it.n, c: (+it.c || 0) + moved } : it))
+      : theirs.concat({ n: itemName, c: moved });
     await A().setMany([
-      [path(id, 'items'), giverItems.map(it => (it.n === itemName ? { n: it.n, c: 0 } : it)).filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n))],
+      [
+        path(id, 'items'),
+        giverItems.map(it => (it.n === itemName ? { n: it.n, c: have - moved } : it)).filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n))
+      ],
       [path(toId, 'items'), merged]
     ]);
-    A().sysLog(`【유언】 ${c.name} → ${to.name}: 「${itemName}」 ${count}개를 넘겼어요`, 'battle');
+    A().sysLog(`【${tag || '유언'}】 ${c.name} → ${to.name}: 「${itemName}」 ${moved}개를 넘겼어요`, 'battle');
   }
   /* ── 조각 08_hencho.js — 변조 걸기 · 풀기 · 라운드/사이클 끝 ── */
   /* 변조를 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 변조는 막을 것을 뽑아 locks 에 적는다 */
@@ -1843,7 +1903,8 @@ window.OM_SG_UI = (() => {
       held && isGm()
         ? `<button class="btn sm pri sgb-evade" data-heldgo title="같은 속도의 행동이 다 끝났으면 눌러요 — 미뤄 둔 대미지가 한꺼번에 들어가요">동시 행동 끝 · 대미지 ${held}건</button>`
         : '';
-    return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
+    /* 12-01 19:21 망령 「도안 싸이클 장면을 차라리 오른쪽에 놓자」: 왼쪽에 라운드 · 전장 · 플롯, 오른쪽에 도안 · 사이클 · 장면(도안은 GM 에게만 보인다 — mainBarHtml) 그 뒤에 단추들 */
+    return `<b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${mainBarHtml()}<i class="sgb-brk"></i>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 토큰 크기(sg.size) — 보이는 것만 · 룰은 그대로 */
@@ -2179,7 +2240,10 @@ window.OM_SG_UI = (() => {
   }
   async function infoGot(c, t, what) {
     await A().set(path(c.id, 'info', t.id, what), true);
-    A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요. ${t.name} 쪽이나 GM 이 「정보 넘기기」로 내용을 전해 주세요`, 'battle');
+    const secret = what === '비밀' ? (sheetOf(t.id) || {}).secret || '' : '';
+    if (secret) await S().addLog(A().ST.room, A().ST.secret, 'whisper', t.name, { t: `【${t.name}의 비밀】\n${secret}`, to: c.id, toName: c.name });
+    if (secret || what !== '비밀') return A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요${secret ? ' (내용은 귓속말로)' : ''}`, 'battle');
+    A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요. GM 이 「넘기기」의 (GM 전달)로 내용을 전해 주세요`, 'battle');
   }
   const emoSign = name => (EMOTIONS.some(pair => pair[0] === name) ? 1 : -1);
   async function sendEmoMod(id, otherId) {
@@ -2834,16 +2898,21 @@ window.OM_SG_UI = (() => {
       return draw();
     }
     if (D.plotgo) return ready(D.plotgo) ? A().set(['ready', D.plotgo], null) : submitPlot(D.plotgo);
+    /* 12-01 19:20 망령 「부위 대미지 입었을 때랑 회복했을 때 로그가 나왔으면」: 칸을 손으로 눌러 바꾼 것도 기록에 남긴다(자동으로 든 대미지 · 병량환은 원래 남는다) */
     if (D.life) {
       const [id, f] = D.life.split('|');
       const c = chars().find(x => x.id === id);
-      return A().set(path(id, 'life', f), (c.life || {})[f] === false ? null : false);
+      const back = (c.life || {})[f] === false;
+      A().sysLog(`${c.name} — ${f} ${back ? '회복' : '잃음'} (칸을 눌러 바꿈)`, 'battle');
+      return A().set(path(id, 'life', f), back ? null : false);
     }
     if (D.exlost) {
       const [id, i] = D.exlost.split('|');
       const c = chars().find(x => x.id === id);
       const lost = +c.exLost || 0;
-      return A().set(path(id, 'exLost'), +i >= (+c.ex || 0) - lost ? lost - 1 : lost + 1);
+      const back = +i >= (+c.ex || 0) - lost;
+      A().sysLog(`${c.name} — 추가 생명력 1 ${back ? '회복' : '잃음'} (칸을 눌러 바꿈)`, 'battle');
+      return A().set(path(id, 'exLost'), back ? lost - 1 : lost + 1);
     }
     if (D.heninfo != null) {
       const d = henOf(D.heninfo);

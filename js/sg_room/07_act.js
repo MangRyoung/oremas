@@ -1,23 +1,77 @@
   /* ── 조각 07_act.js — 정보 넘기기 · 행동 창 ── */
-  /* 정보 넘기기: 비밀 · 거처 · 오의를 모두에게(채팅) 또는 한 사람에게(귓속말). 귓속말일 때는 「넘겼다」는 사실만 모두에게 보인다 */
-  async function giveInfo(id, what, to) {
-    const c = charOf(id);
-    const sheet = sheetOf(id) || {};
-    const art = (sheet.ougi || []).find(o => what === '오의:' + o.n);
-    const text = art
-      ? `오의 『${art.n}』 — ${art.fx || ''} · 지정특기 《${art.skill || ''}》${art.str ? ' · 강점 ' + art.str : ''}${art.weak ? ' · 약점 ' + art.weak : ''}${art.desc ? '\n' + art.desc : ''}`
-      : what === '비밀'
-        ? `비밀 — ${sheet.secret || '(시트에 비밀이 비어 있어요)'}`
-        : '거처를 알려 줬어요';
-    const label = art ? '오의 정보' : what;
-    if (art)
-      await A().setMany(
-        (to ? [to] : chars().map(t => t.id)).filter(t => t !== id && t !== 'gm').map(t => [['battle', 'sg', 'know', id + '|' + art.n, t], true])
-      );
-    if (!to) return A().sysLog(`【정보 공개】 ${c.name}의 ${label}\n${text}`, 'battle');
+  /* 12-01 19:20 망령 「자기 비밀/거처/오의 는 못 넘겨요. 자기가 가지고 있는 비밀/거처/오의 정보를 넘길 수 있고. 넘기기에 닌구, 프라이즈도 가능하게」:
+     넘길 수 있는 것(giveOptions) = 내가 얻은 남의 거처 · 비밀(sg.info) · 내가 아는 남의 오의 정보(battle.sg.know) · 내 소지품(닌구 · 프라이즈 — 한 개씩, 닌자 한 명에게).
+     받은 쪽에도 「얻은 정보」가 적힌다. 비밀 · 오의의 내용 글은 이 화면이 그 시트를 읽을 수 있을 때(GM 등)만 같이 가고, 못 읽으면 GM 이 전해 달라고 적는다.
+     본인 것(own:)은 GM 화면에만 뜬다 — 정보 판정에 성공한 사람에게 내용을 전해 주는 용도. 값은 「종류:나머지」, 처리는 GIVE 표 */
+  const givers = (id, to) => (to ? [to] : chars().map(t => t.id)).filter(t => t !== id && t !== 'gm');
+  const ougiText = art =>
+    `오의 『${art.n}』 — ${art.fx || ''} · 지정특기 《${art.skill || ''}》${art.str ? ' · 강점 ' + art.str : ''}${art.weak ? ' · 약점 ' + art.weak : ''}${art.desc ? '\n' + art.desc : ''}`;
+  async function tellInfo(c, to, label, text) {
+    const body = text || '(내용은 GM 이 전해 주세요)';
+    if (!to) return A().sysLog(`【정보 공개】 ${c.name} — ${label}\n${body}`, 'battle');
     const toName = to === 'gm' ? 'GM' : (charOf(to) || {}).name || to;
-    await S().addLog(A().ST.room, A().ST.secret, 'whisper', c.name, { t: `【${c.name}의 ${label}】\n${text}`, to, toName });
+    await S().addLog(A().ST.room, A().ST.secret, 'whisper', c.name, { t: `【${c.name} → ${label}】\n${body}`, to, toName });
     A().sysLog(`${c.name} → ${toName} : ${label}을(를) 넘겼어요`, 'battle');
+  }
+  const GIVE = {
+    async info(c, rest, to) {
+      const [targetId, what] = rest.split('|');
+      const target = charOf(targetId) || { name: targetId };
+      await A().setMany(
+        givers(c.id, to)
+          .filter(t => t !== targetId)
+          .map(t => [path(t, 'info', targetId, what), true])
+      );
+      const secret = what === '비밀' ? (sheetOf(targetId) || {}).secret || '' : '거처를 알려 줬어요';
+      return tellInfo(c, to, `${target.name}의 ${what}`, what === '비밀' && secret ? `비밀 — ${secret}` : secret);
+    },
+    async ougi(c, rest, to) {
+      const [ownerId, name] = rest.split('|');
+      const owner = charOf(ownerId) || { name: ownerId };
+      const art = ((sheetOf(ownerId) || {}).ougi || []).find(o => o.n === name);
+      await A().setMany(
+        givers(c.id, to)
+          .filter(t => t !== ownerId)
+          .map(t => [['battle', 'sg', 'know', rest, t], true])
+      );
+      return tellInfo(c, to, `${owner.name}의 오의 『${name}』 정보`, art ? ougiText(art) : '');
+    },
+    item(c, name, to) {
+      if (!to || to === 'gm') return A().toast('소지품은 닌자 한 명을 골라 넘겨요');
+      return handOver(c.id, name, to, 1, '넘기기');
+    },
+    async own(c, what, to) {
+      const sheet = sheetOf(c.id) || {};
+      const art = (sheet.ougi || []).find(o => what === '오의|' + o.n);
+      if (art) await A().setMany(givers(c.id, to).map(t => [['battle', 'sg', 'know', c.id + '|' + art.n, t], true]));
+      const text = art ? ougiText(art) : what === '비밀' ? `비밀 — ${sheet.secret || '(시트에 비밀이 비어 있어요)'}` : '거처를 알려 줬어요';
+      return tellInfo(c, to, art ? `${c.name}의 오의 『${art.n}』 정보` : `${c.name}의 ${what}`, text);
+    }
+  };
+  function giveInfo(id, value, to) {
+    const cut = value.indexOf(':');
+    if (cut < 0) return A().toast('넘길 것을 골라 주세요');
+    return GIVE[value.slice(0, cut)](charOf(id), value.slice(cut + 1), to);
+  }
+  function giveOptions(c, sheet, noItems) {
+    const name = id => (charOf(id) || {}).name || id;
+    const infos = Object.entries(c.info || {}).flatMap(([targetId, got]) =>
+      INFO_KINDS.filter(what => (got || {})[what]).map(what => [`info:${targetId}|${what}`, `${name(targetId)}의 ${what}`])
+    );
+    const ougis = Object.entries(meta().know || {})
+      .filter(([key, who]) => (who || {})[c.id] && !key.startsWith(c.id + '|'))
+      .map(([key]) => [`ougi:${key}`, `${name(key.split('|')[0])}의 오의 『${key.split('|').slice(1).join('|')}』 정보`]);
+    const items = noItems
+      ? []
+      : withBasics(c.items)
+          .filter(it => +it.c > 0)
+          .map(it => [`item:${it.n}`, `소지품 「${it.n}」 1개`]);
+    const own = isGm()
+      ? INFO_KINDS.map(what => [`own:${what}`, `(GM 전달) 본인의 ${what}`]).concat(
+          (sheet.ougi || []).map(o => [`own:오의|${o.n}`, `(GM 전달) 본인의 오의 『${o.n}』`])
+        )
+      : [];
+    return infos.concat(ougis, items, own);
   }
   /* 12-01 망령 「오의 … 각각의 효과도 보여줘야」: 행동 창 오의 줄에 효과 풀이(sg_db OUGI_INFO)와 개조마다의 효과 글 */
   function ougiInfoHtml(o) {
@@ -81,7 +135,7 @@
     ['judge', '🎲 판정'],
     ['ninpo', '인법'],
     ['ougi', '오의'],
-    ['give', '정보 넘기기']
+    ['give', '넘기기']
   ];
   /* 12-01 15:40 망령 「감정 맺기 거처 얻기 비밀 얻기는 그냥 판정으로 묶어서 고를 수 있게」: 판정 종류 = [값, 이름, 상대를 고르는가].
      판정 · 명중은 그냥 굴리고(judge), 감정 맺기는 emoJudge, 거처 · 비밀 얻기는 infoJudge */
@@ -176,11 +230,11 @@
       .join('');
     return `<div class="sgb-nin ougi" ${decoStyle(ougiDeco(o))}><div class="sgb-ninhead">${decoLeadHtml(ougiDeco(o))}<b>『${esc(o.n)}』</b>${decoSubHtml(ougiDeco(o))}<span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
   }
-  function givePaneHtml(sheet, others) {
-    const kinds = INFO_KINDS.map(what => `<option>${what}</option>`)
-      .reverse()
-      .join('');
-    return `<div class="sgb-actline"><select data-f="info">${kinds}${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><span class="small">을(를)</span><select data-f="giveto"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><span class="sgb-sp"></span><button type="button" class="btn sm pri" data-f="give">넘기기</button></div><div class="small muted">한 사람에게만 넘기면 내용은 귓속말로 가고, 「넘겼다」는 사실만 모두에게 보여요.</div>`;
+  function givePaneHtml(c, sheet, others, noItems) {
+    const options = giveOptions(c, sheet, noItems);
+    if (!options.length)
+      return '<div class="sgb-note">넘길 것이 아직 없어요 — 얻은 거처 · 비밀 · 오의 정보와 소지품을 넘길 수 있어요(내 비밀 · 거처 · 오의는 넘길 수 없어요).</div>';
+    return `<div class="sgb-actline"><select data-f="info">${options.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select><span class="small">을(를)</span><select data-f="giveto"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><span class="sgb-sp"></span><button type="button" class="btn sm pri" data-f="give">넘기기</button></div><div class="sgb-note">한 사람에게만 넘기면 내용은 귓속말로 가고, 「넘겼다」는 사실만 모두에게 보여요. 소지품은 닌자 한 명을 골라 넘겨요.</div>`;
   }
   /* 「행동 끝」 단추 — 머리 줄이 넘치지 않게 탭 줄 오른쪽 끝에 둔다(18:11 넓은 화면에서 머리 줄이 밀리는 것을 보고 옮김) */
   const actedHtml = c =>
@@ -202,7 +256,7 @@
       judge: judgePaneHtml(c, others),
       ninpo: ninpo || '<div class="sgb-note">읽을 수 있는 인법이 없어요 — 시트에서 비공개로 둔 인법은 본인과 GM 화면에만 나와요.</div>',
       ougi: ougi || '<div class="sgb-note">읽을 수 있는 오의가 없어요.</div>',
-      give: givePaneHtml(sheet, others)
+      give: givePaneHtml(c, sheet, others)
     };
     const count = { ninpo: (sheet.ninpo || []).length, ougi: (sheet.ougi || []).length };
     const tabs = ACT_TABS.map(

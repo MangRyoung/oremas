@@ -84,16 +84,21 @@
       return draw();
     }
     if (D.plotgo) return ready(D.plotgo) ? A().set(['ready', D.plotgo], null) : submitPlot(D.plotgo);
+    /* 12-01 19:20 망령 「부위 대미지 입었을 때랑 회복했을 때 로그가 나왔으면」: 칸을 손으로 눌러 바꾼 것도 기록에 남긴다(자동으로 든 대미지 · 병량환은 원래 남는다) */
     if (D.life) {
       const [id, f] = D.life.split('|');
       const c = chars().find(x => x.id === id);
-      return A().set(path(id, 'life', f), (c.life || {})[f] === false ? null : false);
+      const back = (c.life || {})[f] === false;
+      A().sysLog(`${c.name} — ${f} ${back ? '회복' : '잃음'} (칸을 눌러 바꿈)`, 'battle');
+      return A().set(path(id, 'life', f), back ? null : false);
     }
     if (D.exlost) {
       const [id, i] = D.exlost.split('|');
       const c = chars().find(x => x.id === id);
       const lost = +c.exLost || 0;
-      return A().set(path(id, 'exLost'), +i >= (+c.ex || 0) - lost ? lost - 1 : lost + 1);
+      const back = +i >= (+c.ex || 0) - lost;
+      A().sysLog(`${c.name} — 추가 생명력 1 ${back ? '회복' : '잃음'} (칸을 눌러 바꿈)`, 'battle');
+      return A().set(path(id, 'exLost'), back ? lost - 1 : lost + 1);
     }
     if (D.heninfo != null) {
       const d = henOf(D.heninfo);
