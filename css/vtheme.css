@@ -207,9 +207,9 @@ html[data-vt="p4"] .mebar .btn.pri{background:#111!important;color:#ffe100!impor
 .vtsw.compact .vtcur{display:inline-flex;align-items:center;gap:3px;border:1px solid rgba(255,255,255,.25)}
 html[data-vt="p4"] .vtsw.compact .vtcur{border-color:#111;color:#111}
 .vtsw.compact .vtcur i{font-style:normal;font-size:9px;opacity:.7}
-.vtsw.compact .vtmenu{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:60;flex-direction:column;background:#111;border:1px solid rgba(255,255,255,.3);box-shadow:3px 3px 0 #000;min-width:56px}
+.vtsw.compact .vtmenu{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:60;flex-direction:column;background:#111;border:1px solid rgba(255,255,255,.3);box-shadow:3px 3px 0 #000;min-width:84px}
 .vtsw.compact.open .vtmenu{display:flex}
-html[data-vt] .top .vtsw.compact .vtmenu button,.vtsw.compact .vtmenu button{color:#fff!important;text-align:left;padding:8px 12px}
+html[data-vt] .top .vtsw.compact .vtmenu button,.vtsw.compact .vtmenu button{color:#fff!important;text-align:left;padding:8px 12px;white-space:nowrap}
 .vtsw.compact .vtmenu button:hover{background:rgba(255,255,255,.12)}
 
 /* ===== 튜토리얼 탭 (guide_ui.js) — 10-28 망령: P3 · P4 에서도 그 테마 모양으로. P5 는 원래 모습 그대로 ===== */

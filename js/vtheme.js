@@ -10,8 +10,9 @@ window.OM_VT = (() => {
       ['p4', 'P4'],
       ['mm', '망각'],
       ['cd', '칼데아'],
-      ['wh', '화이트']
-    ]; /* 11-04 망령: 칼데아(cd) — css/chaldea.css, 세션 노트와 같은 키 · 예전 cdn(칼데아 밤)은 cd 로 읽는다 */
+      ['wh', '화이트'],
+      ['sg', '시노비']
+    ]; /* 11-04 망령: 칼데아(cd) — css/chaldea.css, 세션 노트와 같은 키 · 예전 cdn(칼데아 밤)은 cd 로 읽는다. 12-01 시노비(sg) — css/shinobi.css (tools/theme_sg.js 가 칼데아에서 만든다) */
   /* 10-24 망령: 기본을 P4 로 — 그 전에 골라 둔 테마도 한 번만 P4 로 돌려 놓는다 (그 뒤 고른 건 그대로) */
   try {
     if (localStorage.getItem(K + '_d') !== 'p4') {
