@@ -376,11 +376,13 @@ window.OM_SG_UI = (() => {
   const REROLL_MARK = /(?: · )?(?:다시 굴림|주사위 바꿈).*$/;
   const rerollLabel = (base, why, dice) => [base, `${dice ? '주사위 바꿈' : '다시 굴림'}(${why})`].filter(Boolean).join(' · ');
   /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). 다시 굴릴 수 있는 판정(asking 이고 실패)은 결과로 생기는 줄(대미지)을 카드에 안 적고 roll.open 으로 알린다 */
+  /* 12-01 19:34 망령 「얘넨 자동화 되지 않나?」: 판정 때 접근전 1(중상류 dmg_on_judge — 명중 · 정보 · 감정 판정) · 펌블 때 접근전 1(불덩어리류 fumble_up)도
+     전장 펌블 대미지와 함께 실제로 건다(roll.wound · roll.fire — 걸린 변조 수만큼, judge 가 meleeDamage 로) */
   function judgeOutcome(ctx, roll) {
     const c = ctx.c;
     const lines = [];
-    if (['hit', 'info', 'emo'].includes(ctx.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
-    if (roll.fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
+    if (roll.wound) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 ${roll.wound}`);
+    if (roll.fire) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 ${roll.fire}`);
     if (roll.fallDmg) lines.push(`전장 ${meta().field} — 펌블: ${c.name} 접근전 대미지 ${roll.fallDmg}`);
     if (roll.special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     return lines;
@@ -392,7 +394,16 @@ window.OM_SG_UI = (() => {
     const special = !fumble && a + b >= ctx.specialAt;
     const ok = !fumble && (special || a + b + ctx.mod >= ctx.goal);
     const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
-    const roll = { ok, fumble, special, verdict, open: asking && !ok, fallDmg: fumble && !ctx.calm ? +fieldFx().fumbleDmg || 0 : 0 };
+    const roll = {
+      ok,
+      fumble,
+      special,
+      verdict,
+      open: asking && !ok,
+      fallDmg: fumble && !ctx.calm ? +fieldFx().fumbleDmg || 0 : 0,
+      wound: ['hit', 'info', 'emo'].includes(ctx.kind) ? henCount(c, 'dmg_on_judge') : 0,
+      fire: fumble ? henCount(c, 'fumble_up') : 0
+    };
     const total = a + b + ctx.mod;
     const modText = ctx.mod ? (ctx.mod > 0 ? '+' : '') + ctx.mod : '';
     const tag = `${c.name} 《${ctx.skill}》${label ? ' ' + label : ''}`;
@@ -469,7 +480,8 @@ window.OM_SG_UI = (() => {
     }
     const after = roll.open ? judgeOutcome(ctx, roll) : [];
     if (after.length) A().sysLog(after.join('\n'), 'battle');
-    if (roll.fallDmg) await meleeDamage(id, roll.fallDmg);
+    const selfDamage = roll.wound + roll.fire + roll.fallDmg;
+    if (selfDamage) await meleeDamage(id, selfDamage);
     const result = { ok: roll.ok, fumble: roll.fumble, special: roll.special };
     if (opt.then) await opt.then(result);
     return result;
@@ -809,7 +821,7 @@ window.OM_SG_UI = (() => {
     await A().set(path(id, 'shot'), { n: (+(c.shot || {}).n || 0) + points, by: byId || '', from: by ? by.name : '' });
     A().sysLog(`${c.name} — 사격전 대미지 ${points}점: ${by ? by.name + ' 쪽이' : '공격한 쪽이'} 잃을 분야를 골라 주세요`, 'battle');
   }
-  const shotKind = c => (c.shot && c.shot.melee ? '접근전' : '사격전');
+  const shotKind = c => (c.shot && c.shot.label) || (c.shot && c.shot.melee ? '접근전' : '사격전');
   /* 고를 분야가 생기면 고르는 사람 화면에 창이 바로 뜬다(같은 건은 한 번만 — 닫았으면 내 칸의 단추로 다시 연다) */
   /* 생명력이 다 떨어졌고(걸린 대미지 · 고르기가 없고) 아직 탈락 처리를 안 한 닌자 — 08_fall 의 창을 띄울 때 */
   const fallen = c => !c.out && !c.lastStrike && !+c.hurt && !c.shot && lifeLeft(c) === 0;
@@ -1629,20 +1641,28 @@ window.OM_SG_UI = (() => {
     ]);
   }
   /* 라운드 끝: 맹독(홀수) · 기아(짝수) — 걸린 수만큼 1D6 */
+  /* 12-01 19:34 망령 「맹독 기아는 본인이 감소」: 걸리면 생명력 1점을 본인이 고른다 — 고르기 창(shot)을 본인 몫으로 건다(by = 자기, label = 변조 이름) */
   function roundEndRolls() {
     const lines = [];
+    const ops = [];
     for (const c of chars().filter(x => !x.out)) {
+      const hits = [];
       for (const [auto, odd, label] of [
         ['round_odd', 1, '☠ 맹독'],
         ['round_even', 0, '🍚 기아']
       ]) {
         for (let k = 0; k < henCount(c, auto); k++) {
           const roll = d6();
-          lines.push(`${label} — ${c.name} 1D6 = ${roll} → ${roll % 2 === odd ? '생명력 1점 감소 (칸을 눌러 주세요)' : '무사'}`);
+          const hit = roll % 2 === odd;
+          if (hit) hits.push(label.slice(2));
+          lines.push(`${label} — ${c.name} 1D6 = ${roll} → ${hit ? '생명력 1점 감소 (본인이 분야를 골라요)' : '무사'}`);
         }
       }
+      if (hits.length)
+        ops.push([path(c.id, 'shot'), { n: (+(c.shot || {}).n || 0) + hits.length, by: c.id, from: c.name, label: [...new Set(hits)].join(' · ') }]);
     }
     if (lines.length) A().sysLog(lines.join('\n'), 'battle');
+    if (ops.length) A().setMany(ops);
   }
   /* 라운드 끝: 전장 위험지대(와 같은 효과를 넣은 만든 전장) — 1D6 이 지난 라운드 수 이하면 남아 있는 모두가 접근전 대미지 1 */
   async function fieldRoundRoll() {

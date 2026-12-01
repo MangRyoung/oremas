@@ -26,20 +26,28 @@
     ]);
   }
   /* 라운드 끝: 맹독(홀수) · 기아(짝수) — 걸린 수만큼 1D6 */
+  /* 12-01 19:34 망령 「맹독 기아는 본인이 감소」: 걸리면 생명력 1점을 본인이 고른다 — 고르기 창(shot)을 본인 몫으로 건다(by = 자기, label = 변조 이름) */
   function roundEndRolls() {
     const lines = [];
+    const ops = [];
     for (const c of chars().filter(x => !x.out)) {
+      const hits = [];
       for (const [auto, odd, label] of [
         ['round_odd', 1, '☠ 맹독'],
         ['round_even', 0, '🍚 기아']
       ]) {
         for (let k = 0; k < henCount(c, auto); k++) {
           const roll = d6();
-          lines.push(`${label} — ${c.name} 1D6 = ${roll} → ${roll % 2 === odd ? '생명력 1점 감소 (칸을 눌러 주세요)' : '무사'}`);
+          const hit = roll % 2 === odd;
+          if (hit) hits.push(label.slice(2));
+          lines.push(`${label} — ${c.name} 1D6 = ${roll} → ${hit ? '생명력 1점 감소 (본인이 분야를 골라요)' : '무사'}`);
         }
       }
+      if (hits.length)
+        ops.push([path(c.id, 'shot'), { n: (+(c.shot || {}).n || 0) + hits.length, by: c.id, from: c.name, label: [...new Set(hits)].join(' · ') }]);
     }
     if (lines.length) A().sysLog(lines.join('\n'), 'battle');
+    if (ops.length) A().setMany(ops);
   }
   /* 라운드 끝: 전장 위험지대(와 같은 효과를 넣은 만든 전장) — 1D6 이 지난 라운드 수 이하면 남아 있는 모두가 접근전 대미지 1 */
   async function fieldRoundRoll() {

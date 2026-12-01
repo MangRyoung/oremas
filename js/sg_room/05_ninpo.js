@@ -123,7 +123,7 @@
     await A().set(path(id, 'shot'), { n: (+(c.shot || {}).n || 0) + points, by: byId || '', from: by ? by.name : '' });
     A().sysLog(`${c.name} — 사격전 대미지 ${points}점: ${by ? by.name + ' 쪽이' : '공격한 쪽이'} 잃을 분야를 골라 주세요`, 'battle');
   }
-  const shotKind = c => (c.shot && c.shot.melee ? '접근전' : '사격전');
+  const shotKind = c => (c.shot && c.shot.label) || (c.shot && c.shot.melee ? '접근전' : '사격전');
   /* 고를 분야가 생기면 고르는 사람 화면에 창이 바로 뜬다(같은 건은 한 번만 — 닫았으면 내 칸의 단추로 다시 연다) */
   /* 생명력이 다 떨어졌고(걸린 대미지 · 고르기가 없고) 아직 탈락 처리를 안 한 닌자 — 08_fall 의 창을 띄울 때 */
   const fallen = c => !c.out && !c.lastStrike && !+c.hurt && !c.shot && lifeLeft(c) === 0;
