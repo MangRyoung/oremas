@@ -676,6 +676,21 @@ window.OM_SG_UI = (() => {
     const label = !attack ? '쓰기' : cap > 1 ? `고른 상대에게 쓰기${cap < 99 ? ` (${cap}명까지)` : ''}` : '이 상대에게 쓰기';
     return `${picks}${modRow}<button type="button" class="btn xs pri" data-ninpo="${index}|${cap}" ${locked ? 'disabled' : ''}>${label}</button>`;
   }
+  /* 12-01 망령 「감정 수정이나 연출 수정 넣기도 · 좀 편하게 할 수 있도록」: 행동 창의 「받는 수정」 줄 — 이 닌자에게 감정을 가진 닌자마다 단추(플러스 감정 +1 · 마이너스 감정 −1),
+     GM 에게는 「연출 ＋1」. 누르면 다음 판정에 얹힐 값(emoMod · stageMod)에 바로 쌓이고 줄 끝의 합계가 바뀐다 — 이 창에서 굴리는 판정 · 인법 모두에 들어간다 */
+  function bonusRowHtml(c) {
+    const givers = chars().filter(t => t.id !== c.id && !t.out && (t.emo || {})[c.id] && (isGm() || mine(t.id)));
+    const emoBtns = givers
+      .map(t => {
+        const sign = emoSign(t.emo[c.id]);
+        return `<button type="button" class="btn xs" data-bonusemo="${esc(t.id)}|${sign}">${esc(t.name)} · ${esc(t.emo[c.id])} ${sign > 0 ? '＋1' : '−1'}</button>`;
+      })
+      .join('');
+    const stageBtn = isGm() ? '<button type="button" class="btn xs" data-bonusstage>연출 ＋1</button>' : '';
+    if (!emoBtns && !stageBtn) return '';
+    const now = (+c.emoMod || 0) + (+c.stageMod || 0);
+    return `<div class="row sgb-give" style="gap:6px;margin-bottom:10px;flex-wrap:wrap"><b class="small">받는 수정</b>${emoBtns}${stageBtn}<span class="sgb-tag ok" id="sgbBonusNow" data-now="${now}">다음 판정 ${now > 0 ? '+' : ''}${now}</span></div>`;
+  }
   function openAct(id) {
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
@@ -728,6 +743,7 @@ window.OM_SG_UI = (() => {
     const m = A().openModal(
       `<h3>${esc(c.name)} — 행동</h3><div class="small muted" style="margin-bottom:8px">속도 ${c.pos == null ? '대기' : c.pos} · 이번 라운드 코스트 ${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''} · 펌블치 ${fumbleOf(c)} · <label class="sgb-mod">스페셜치 <input type="number" id="sgbSpecial" min="2" max="12" value="${specialOf(c)}" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"></label></div>
       <div class="row" style="gap:6px;margin-bottom:10px"><select id="sgbSkill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><select id="sgbKind"><option value="etc">그 밖의 판정</option><option value="hit">명중 판정</option><option value="info">정보 판정</option><option value="emo">감정 판정</option></select><input type="number" id="sgbMod" value="0" style="width:64px" title="보정"><button class="btn sm pri" id="sgbRoll">판정 굴리기</button></div>
+      ${bonusRowHtml(c)}
       ${emoRow}
       <div class="sgb-acts">${ninpo || '<div class="small muted">읽을 수 있는 인법이 없어요 — 시트에서 비공개로 둔 인법은 본인과 GM 화면에만 나와요.</div>'}${ougi}</div>
       ${infoRow}
@@ -765,7 +781,15 @@ window.OM_SG_UI = (() => {
     m.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.dataset.ninpo != null) {
+      if (b.dataset.bonusemo != null || b.dataset.bonusstage != null) {
+        const step = b.dataset.bonusemo != null ? +b.dataset.bonusemo.split('|')[1] : 1;
+        const label = m.querySelector('#sgbBonusNow');
+        const now = +label.dataset.now + step;
+        label.dataset.now = now;
+        label.textContent = `다음 판정 ${now > 0 ? '+' : ''}${now}`;
+        if (b.dataset.bonusemo != null) sendEmoMod(b.dataset.bonusemo.split('|')[0], id);
+        else giveStageMod(id, 1);
+      } else if (b.dataset.ninpo != null) {
         const [index, cap] = b.dataset.ninpo.split('|');
         const picked = [...m.querySelectorAll(`[data-ninpick="${index}"]:checked`)].map(x => x.value);
         if (!picked.length && m.querySelector(`[data-ninpick="${index}"]`)) return A().toast('상대를 한 명 이상 골라 주세요');
