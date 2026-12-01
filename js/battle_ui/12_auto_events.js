@@ -3037,6 +3037,18 @@
     await A().set(['battle', 'mons', m.id, 'raid'], x.raid);
     m.raid = x.raid;
   }
+  /* 12-01 망령 「하이 블로커 2번 효과 통상 교대 때 자동화 안 돼?」: 줄 고르기(선택:) 효과의 「② 등장(통상 교대) …」 줄은 그 방식으로 나왔을 때 저절로 건다 —
+    라벨의 「등장(방식)」 괄호에 이번 등장 방식(통상 교대 · 임의 교대 · 죽어내밀기 · 선발 …)이 들어 있는 줄의 구문만 모은다 */
+  function entryChoiceOps(a, how) {
+    const want = String(how || '').replace(/\s/g, '');
+    if (!want || !a || !a.ops || a.ops.length !== 1 || a.ops[0].k !== 'choice') return [];
+    return (a.ops[0].opts || [])
+      .filter(o => {
+        const h = String((o && o.label) || '').match(/등장\s*\(([^)]+)\)/);
+        return !!h && !/상대/.test(h[1]) && h[1].replace(/\s/g, '').includes(want);
+      })
+      .flatMap(o => o.ops || []);
+  }
   async function autoOnEntry(mid, o2) {
     o2 = o2 || {};
     const c = ctx();
@@ -3126,6 +3138,8 @@
             await A().set(['battle', 'mons', mid, 'fxDone'], d);
           }
         }
+        const eo = o2.passiveOnly ? [] : entryChoiceOps(a, o2.how);
+        if (eo.length) await fireAuto(mid, kind, name, { quiet: true, noRoll: true, gmPriv: GP, auto: { ops: eo, text: a.text } });
         continue;
       }
       if (

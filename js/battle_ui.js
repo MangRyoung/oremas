@@ -5223,10 +5223,24 @@ window.OM_BATTLE_UI = (() => {
   /* 행동 순서에서 이 포켓몬 차례가 왔나 (지금 · 지난 차례) */
   /* 11-11 두 단계 고유 ②: 턴 개시 때 ① 을 쓴(preDone 이번 턴) 트레이너가 선행 입력한 ② 를 저절로 발동 — 고른 기술(utm)이 공개된다 */
   /* 12-01 망령 「선언 지정 했다는데 왜 안뜬다는거야?」: 턴 개시 순간에 저장된 선언이 없어도 끝내지 않는다 — 「턴 진행 ▶」 마다 다시 보고(late), 그 사이 저장된 선언이 있으면 그때 발동 */
+  /* 12-01 망령 「이번에도 … 안떴다는데?」: 진행하는 화면이 직접 모는 트레이너(GM 이 모는 NPC 등)는 지시 창에서 ② 를 고르고 「저장」 · 「준비 완료」 없이 턴을 여는 일이 많다 —
+    이 화면의 지시 창에 ② 선언이 있으면 읽기 전에 먼저 저장한다 (자리 주인이 있는 트레이너의 지시는 건드리지 않는다) */
+  async function twoStageSaveMine(c) {
+    const b = c.b;
+    for (const tid of myTrainers(c)) {
+      if (c.gm && seatOwned(c, tid)) continue;
+      const t = (b.trainers || {})[tid];
+      const cur = cmdNow(tid, b);
+      if (!t || !cur) continue;
+      const declared = (t.unique || []).some(u => u && u.name && twoStage(u.eff) && preDoneOf(t, u.name) && (cur.upots || []).includes(u.name));
+      if (declared) await saveCmd(tid, true);
+    }
+  }
   async function twoStageStart(late) {
     const c = ctx();
     if (!c.mgr || !c.ST.secret) return;
     const b = c.b;
+    await twoStageSaveMine(c);
     let rows = [];
     try {
       rows = await DBS().secretGet(c.ST.room, c.ST.secret, 'cmd');
@@ -5240,11 +5254,15 @@ window.OM_BATTLE_UI = (() => {
       for (const u of t.unique || []) {
         if (!u || !u.name || !twoStage(u.eff) || !preDoneOf(t, u.name)) continue;
         if (!up.includes(u.name)) {
-          if (!late)
+          if (!late) {
+            const found = !r
+              ? '이번 턴에 저장된 지시가 없다'
+              : `저장된 지시의 고유 선행: ${up.length ? up.map(n => '『' + n + '』').join(' ') : '없음'}`;
             A().sysLog(
-              `【고유】 ${t.name} 『${u.name}』 ② — 저장된 선행 입력(기술 선언)이 아직 없다. 지시 창에서 ② 를 고르고 「저장」하면 다음 「턴 진행 ▶」 때 발동한다`,
+              `【고유】 ${t.name} 『${u.name}』 ② — 저장된 선행 입력(기술 선언)이 아직 없다 (${found}). 지시 창에서 ② 를 고르고 「저장」하면 다음 「턴 진행 ▶」 때 발동한다`,
               'battle'
             );
+          }
           continue;
         }
         if ((((ctx().b.cmds || {})[tid] || {}).fired || {})._t && ((ctx().b.cmds[tid].fired._t || {}).pot || {})['u:' + u.name]) continue;
@@ -19875,6 +19893,18 @@ window.OM_BATTLE_UI = (() => {
     await A().set(['battle', 'mons', m.id, 'raid'], x.raid);
     m.raid = x.raid;
   }
+  /* 12-01 망령 「하이 블로커 2번 효과 통상 교대 때 자동화 안 돼?」: 줄 고르기(선택:) 효과의 「② 등장(통상 교대) …」 줄은 그 방식으로 나왔을 때 저절로 건다 —
+    라벨의 「등장(방식)」 괄호에 이번 등장 방식(통상 교대 · 임의 교대 · 죽어내밀기 · 선발 …)이 들어 있는 줄의 구문만 모은다 */
+  function entryChoiceOps(a, how) {
+    const want = String(how || '').replace(/\s/g, '');
+    if (!want || !a || !a.ops || a.ops.length !== 1 || a.ops[0].k !== 'choice') return [];
+    return (a.ops[0].opts || [])
+      .filter(o => {
+        const h = String((o && o.label) || '').match(/등장\s*\(([^)]+)\)/);
+        return !!h && !/상대/.test(h[1]) && h[1].replace(/\s/g, '').includes(want);
+      })
+      .flatMap(o => o.ops || []);
+  }
   async function autoOnEntry(mid, o2) {
     o2 = o2 || {};
     const c = ctx();
@@ -19964,6 +19994,8 @@ window.OM_BATTLE_UI = (() => {
             await A().set(['battle', 'mons', mid, 'fxDone'], d);
           }
         }
+        const eo = o2.passiveOnly ? [] : entryChoiceOps(a, o2.how);
+        if (eo.length) await fireAuto(mid, kind, name, { quiet: true, noRoll: true, gmPriv: GP, auto: { ops: eo, text: a.text } });
         continue;
       }
       if (
