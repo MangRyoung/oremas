@@ -158,5 +158,5 @@ html[data-vt="sg"] ::-webkit-scrollbar-thumb{background:#5a1a20;border:2px solid
 html[data-vt="sg"] ::-webkit-scrollbar-track{background:#0b0a0b}
 html[data-vt="sg"] .sgb-area,html[data-vt="sg"] .sgsheet{background:linear-gradient(rgba(12,9,10,.86),rgba(12,9,10,.86)),radial-gradient(circle at 50% 100%,transparent 11px,rgba(240,230,210,.045) 11px 12px,transparent 12px 15px,rgba(240,230,210,.045) 15px 16px,transparent 16px 19px,rgba(240,230,210,.045) 19px 20px,transparent 20px) 0 0/40px 20px,radial-gradient(circle at 50% 100%,transparent 11px,rgba(240,230,210,.045) 11px 12px,transparent 12px 15px,rgba(240,230,210,.045) 15px 16px,transparent 16px 19px,rgba(240,230,210,.045) 19px 20px,transparent 20px) 20px 10px/40px 20px!important;border:1px solid rgba(240,230,210,.4)!important}
 html[data-vt="sg"] .sgb-col b{font-family:'Nanum Brush Script','Song Myung',serif;font-size:30px;color:#f1e9dc}
-html[data-vt="sg"] .sgb-tk{border-radius:4px;transform:rotate(45deg);border-color:#f1e9dc;box-shadow:0 0 0 2px #0b0a0b,0 0 14px rgba(216,52,63,.55)}
+html[data-vt="sg"] .sgb-tk{border-radius:0;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);border:0;outline:2px solid #d8343f;background-color:#2a1418}
 html[data-vt="sg"] .sgb-round{font-family:'Nanum Brush Script','Song Myung',serif;font-size:26px}

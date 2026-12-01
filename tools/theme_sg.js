@@ -70,7 +70,7 @@ const EXTRA = [
   `${SG} ::-webkit-scrollbar-track{background:#0b0a0b}`,
   `${SG} .sgb-area,${SG} .sgsheet{background:linear-gradient(rgba(12,9,10,.86),rgba(12,9,10,.86)),${WAVE} 0 0/40px 20px,${WAVE} 20px 10px/40px 20px!important;border:1px solid rgba(240,230,210,.4)!important}`,
   `${SG} .sgb-col b{font-family:'Nanum Brush Script','Song Myung',serif;font-size:30px;color:#f1e9dc}`,
-  `${SG} .sgb-tk{border-radius:4px;transform:rotate(45deg);border-color:#f1e9dc;box-shadow:0 0 0 2px #0b0a0b,0 0 14px rgba(216,52,63,.55)}`,
+  `${SG} .sgb-tk{border-radius:0;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);border:0;outline:2px solid #d8343f;background-color:#2a1418}`,
   `${SG} .sgb-round{font-family:'Nanum Brush Script','Song Myung',serif;font-size:26px}`
 ];
 function build(dir) {
