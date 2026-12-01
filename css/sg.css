@@ -214,3 +214,8 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 @media (prefers-reduced-motion:reduce){.sgb-slash,.sgb-slash::before,.sgb-slash::after{animation:none!important}.sgb-slash::before,.sgb-slash::after{transform:rotate(var(--sgb-rot,-38deg))}}
 .sgb-rpactor{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .sgb-rpactor .sgb-emos{margin-top:0}
+/* 아래 행동 칸이 눌려 찌그러지지 않게: 칸은 제 높이를 지키고, 화면이 모자라면 플롯 화면 전체가 세로로 굴러간다 */
+.scene>.sgb{overflow-y:auto}
+.scene>.sgb>.sgb-main{flex:1 0 320px}
+.scene>.sgb>:is(.sgb-bar,.sgb-plots,.sgb-dock){flex:none}
+.sgb-dock{max-height:none;overflow:visible}
