@@ -234,7 +234,7 @@ window.OM_SG_UI = (() => {
   const henCount = (c, auto) => (c.hencho || []).filter(h => henOf(h).auto === auto).length;
   const lockedOf = (c, auto) => (c.locks || []).filter(l => henOf(l.h).auto === auto).map(l => l.what);
   /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1 */
-  const fumbleOf = c => (phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up');
+  const fumbleOf = (c, calm) => (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up');
   function targetOf(id, skill) {
     const sheet = sheetOf(id);
     if (!sheet || !X() || !(sheet.skills || []).length) return null;
@@ -256,7 +256,7 @@ window.OM_SG_UI = (() => {
       window.OM_CUTIN.synth(kind);
     } catch (e) {}
   };
-  /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
+  /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
   async function judge(id, skill, opt) {
     const c = charOf(id);
     const auto = targetOf(id, skill);
@@ -270,13 +270,14 @@ window.OM_SG_UI = (() => {
     const mod = (+opt.mod || 0) + ambition;
     const a = d6();
     const b = d6();
-    const fumble = a + b <= fumbleOf(c);
+    const fumbleAt = fumbleOf(c, opt.calm);
+    const fumble = a + b <= fumbleAt;
     const special = !fumble && a + b >= 12;
     const ok = !fumble && (special || a + b + mod >= goal);
     const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
     const via = auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '';
     const lines = [
-      `【판정】 ${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}${via} — 2D6(${a}+${b})${mod ? (mod > 0 ? '+' : '') + mod : ''} = ${a + b + mod} / 목표 ${goal} · 펌블치 ${fumbleOf(c)} → ${verdict}`
+      `【판정】 ${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}${via} — 2D6(${a}+${b})${mod ? (mod > 0 ? '+' : '') + mod : ''} = ${a + b + mod} / 목표 ${goal} · 펌블치 ${fumbleAt} → ${verdict}`
     ];
     if (['hit', 'info', 'emo'].includes(opt.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
     if (fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
@@ -424,7 +425,7 @@ window.OM_SG_UI = (() => {
       for (const name of [...new Set(c.hencho || [])]) {
         const h = henOf(name);
         if (h.when === 'scene' || !h.cure) continue;
-        const r = await judge(c.id, h.cure, { kind: 'etc', label: `${h.icon || ''} ${name} 회복` });
+        const r = await judge(c.id, h.cure, { kind: 'etc', calm: true, label: `${h.icon || ''} ${name} 회복` });
         if (r && r.ok) {
           const cur = charOf(c.id);
           await A().setMany([
