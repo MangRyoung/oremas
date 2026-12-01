@@ -53,7 +53,7 @@
   .sgb-main{grid-template-columns:1fr;grid-template-rows:auto minmax(320px,1fr)}
   .sgb-side{flex-direction:row;overflow-x:auto;overflow-y:hidden}
   .sgb-panel{flex:none;width:210px}
-  .sgb-tk{width:52px;height:52px;margin-left:-26px}
+  .sgb-tk{width:40px;height:40px;margin-left:-20px;font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){.sgb-tk{transition:none}}
 .sgb-henfx{font-size:11px;line-height:1.45;color:var(--mute,#8a8a8a);margin-top:3px}
@@ -435,3 +435,5 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-cutface.art{width:min(34vw,340px);height:min(26vw,250px);border-radius:6px;background-position:center 25%}
 @media (max-width:640px){.sgb-cutface.art{width:130px;height:110px}}
 .sgb-tabs>.sgb-actedbtn{align-self:center;white-space:nowrap}
+/* 12-01 18:11 점검(휴대폰 375px): 속도 칸이 42px 라 큰 토큰이 옆 칸과 겹친다 — 좁은 화면에서는 크기 단계도 줄인다 */
+@media (max-width:640px){.sgb-tk.szl{width:52px;height:52px;margin-left:-26px;font-size:18px}.sgb-tk.szg{width:64px;height:64px;margin-left:-32px;font-size:22px}}
