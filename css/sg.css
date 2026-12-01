@@ -355,3 +355,8 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-sum .sgb-pane{max-height:none}
 .sgb-namebtn{font:inherit;font-size:13.5px;font-weight:700;padding:0;border:0;background:none;color:inherit;cursor:pointer;white-space:nowrap}
 .sgb-namebtn:hover{text-decoration:underline}
+/* 12-01 15:56 망령 「스페셜이 살짝 끝이 잘리는 듯」: 숫자 칸의 올림 · 내림 화살표를 없애고 칸을 넓힌다 */
+.sgb-acthead .sgb-stat input{width:26px;-moz-appearance:textfield;appearance:textfield}
+.sgb-acthead .sgb-stat input::-webkit-inner-spin-button,.sgb-acthead .sgb-stat input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.sgb-acthead .sgb-stat{padding:1px 5px;gap:3px}
+.sgb-acthead .sgb-stat small{font-size:10px}
