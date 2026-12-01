@@ -315,10 +315,10 @@ window.OM_SG_UI = (() => {
     ['집단전', /집단전\s*대미지를?\s*(\d)점/]
   ];
   const damageOf = text => DAMAGE.map(([kind, re]) => ({ kind, n: +((String(text || '').match(re) || [])[1] || 0) })).filter(d => d.n);
-  function rollHencho(id, table) {
+  async function rollHencho(id, table) {
     const roll = d6();
     const h = (meta().hen || []).find(x => x.table === table && +x.no === roll);
-    A().sysLog(`🎲 ${table} 1D6 = ${roll}${h ? ` → ${h.icon} ${h.n}` : ''}`, 'battle');
+    await A().sysLog(`🎲 ${table} 1D6 = ${roll}${h ? ` → ${h.icon} ${h.n}` : ''}`, 'battle');
     if (h) addHencho(id, h.n);
   }
   async function meleeDamage(id, points) {
@@ -338,7 +338,7 @@ window.OM_SG_UI = (() => {
   async function applyDamage(id, list) {
     for (const d of list || []) {
       if (d.kind === '접근전') await meleeDamage(id, d.n);
-      else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) rollHencho(id, '변조표');
+      else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) await rollHencho(id, '변조표');
       else A().sysLog(`${charOf(id).name} — 사격전 대미지 ${d.n}점: 공격한 쪽이 고른 분야 칸을 눌러 주세요`, 'battle');
     }
   }
@@ -361,23 +361,62 @@ window.OM_SG_UI = (() => {
     }
   }
   /* 오의: 컷인 + 채팅. 한 번 본 오의는 다음부터 「오의 깨기」를 알린다 (battle.sg.seen) */
-  async function useOugi(id, index) {
+  /* 12-01 망령 「개선 개선 개선」: 오의 효과별 처리. 숫자는 감우가 기억으로 적은 기본값 — 룰북과 다르면 이 표만 고친다.
+     target = 상대를 고르는가 · dmg = 상대가 받는 대미지 · self = 쓴 사람에게 띄우는 안내 */
+  const OUGI_FX = {
+    크리티컬히트: { target: true, dmg: [{ kind: '접근전', n: 4 }] },
+    범위공격: { target: true, dmg: [{ kind: '사격전', n: 2 }] },
+    불사신: { self: c => `불사신 — 1D6 = ${d6()} (이 오의를 쓴 횟수만큼 빼고) 생명력을 회복해요. 칸을 눌러 주세요 (${c.name})` },
+    절대방어: { self: () => '절대방어 — 받은 생명력 감소를 4점까지 줄여요. 꺼진 칸을 다시 눌러 되돌려 주세요' },
+    완전성공: { self: () => '완전성공 — 이 판정은 굴리지 않고 성공(달성치 10)이에요' },
+    판정방해: { self: () => '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요' }
+  };
+  /* 오의 효과를 실제로 적용 — 처음 보는 오의는 바로, 이미 본 오의는 깨기 판정을 기다렸다가 쓴 쪽이 「오의 효과 적용」을 누른다 */
+  async function ougiEffect(now) {
+    const fx = OUGI_FX[now.fx] || {};
+    const c = charOf(now.id);
+    if (fx.self) A().sysLog(fx.self(c), 'battle');
+    if (fx.dmg && now.target && charOf(now.target)) {
+      A().sysLog(`『${now.n}』 → ${charOf(now.target).name}`, 'battle');
+      await applyDamage(now.target, fx.dmg);
+    }
+  }
+  async function useOugi(id, index, targetId) {
     const c = charOf(id);
     const o = (sheetOf(id).ougi || [])[index];
     const key = id + '|' + o.n;
     const seen = !!(meta().seen || {})[key];
+    const now = { id, from: c.name, n: o.n, skill: o.skill, fx: o.fx, target: targetId || '' };
+    const canBreak = seen && X() && X().POS[o.skill];
     A().closeModal();
     try {
       window.OM_CUTIN.fire({ src: c.image, tag: `오의 · ${o.fx || ''}`, ment: `『${o.n}』`, line: o.desc || '' });
     } catch (e) {}
-    A().sysLog(
-      `【오의】 ${c.name} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${o.str ? ' · 강점 ' + o.str : ''}${o.weak ? ' · 약점 ' + o.weak : ''}${seen ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill || ''}》 판정으로 오의 깨기` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
+    await A().sysLog(
+      `【오의】 ${c.name} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${o.str ? ' · 강점 ' + o.str : ''}${o.weak ? ' · 약점 ' + o.weak : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 깨기. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
       'battle'
     );
     await A().setMany([
       [['battle', 'sg', 'seen', key], true],
-      [['battle', 'sg', 'ougiNow'], seen && X() && X().POS[o.skill] ? { id, from: c.name, n: o.n, skill: o.skill } : null]
+      [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
     ]);
+    if (!canBreak) await ougiEffect(now);
+  }
+  /* 정보 넘기기: 비밀 · 거처 · 오의를 모두에게(채팅) 또는 한 사람에게(귓속말). 귓속말일 때는 「넘겼다」는 사실만 모두에게 보인다 */
+  async function giveInfo(id, what, to) {
+    const c = charOf(id);
+    const sheet = sheetOf(id) || {};
+    const art = (sheet.ougi || []).find(o => what === '오의:' + o.n);
+    const text = art
+      ? `오의 『${art.n}』 — ${art.fx || ''} · 지정특기 《${art.skill || ''}》${art.str ? ' · 강점 ' + art.str : ''}${art.weak ? ' · 약점 ' + art.weak : ''}${art.desc ? '\n' + art.desc : ''}`
+      : what === '비밀'
+        ? `비밀 — ${sheet.secret || '(시트에 비밀이 비어 있어요)'}`
+        : '거처를 알려 줬어요';
+    const label = art ? '오의 정보' : what;
+    if (!to) return A().sysLog(`【정보 공개】 ${c.name}의 ${label}\n${text}`, 'battle');
+    const toName = to === 'gm' ? 'GM' : (charOf(to) || {}).name || to;
+    await S().addLog(A().ST.room, A().ST.secret, 'whisper', c.name, { t: `【${c.name}의 ${label}】\n${text}`, to, toName });
+    A().sysLog(`${c.name} → ${toName} : ${label}을(를) 넘겼어요`, 'battle');
   }
   function openAct(id) {
     const c = charOf(id);
@@ -403,18 +442,27 @@ window.OM_SG_UI = (() => {
         return `<div class="sgb-nin ${locked ? 'locked' : ''}"><div><b>${esc(n.n)}</b> <span class="sgb-tag">${esc(n.type || '')}</span> <small class="muted">《${esc(n.skill || '없음')}》 · 간격 ${esc(n.range || '없음')} · 코스트 ${esc(n.cost || '없음')}${goal ? ` · 목표 ${goal.value}` : ''}${locked ? ' · 🧿 저주로 봉인' : ''}</small></div><div class="small">${esc(n.fx || '')}</div><div class="row" style="gap:4px;margin-top:3px">${who}</div></div>`;
       })
       .join('');
+    const others = chars().filter(t => t.id !== id && !t.out);
     const ougi = (sheet.ougi || [])
-      .map(
-        (o, i) =>
-          `<div class="sgb-nin"><b>『${esc(o.n)}』</b> <span class="sgb-tag">${esc(o.fx || '')}</span> <small class="muted">《${esc(o.skill || '')}》</small> <button type="button" class="btn xs pri" data-ougi="${i}">오의 쓰기</button></div>`
-      )
+      .map((o, i) => {
+        const btns = (OUGI_FX[o.fx] || {}).target
+          ? others.map(t => `<button type="button" class="btn xs pri" data-ougi="${i}|${esc(t.id)}">→ ${esc(t.name)}</button>`).join('')
+          : `<button type="button" class="btn xs pri" data-ougi="${i}|">오의 쓰기</button>`;
+        return `<div class="sgb-nin"><b>『${esc(o.n)}』</b> <span class="sgb-tag">${esc(o.fx || '')}</span> <small class="muted">《${esc(o.skill || '')}》</small><div class="row" style="gap:4px;margin-top:3px">${btns}</div></div>`;
+      })
       .join('');
+    const infoRow = `<div class="row sgb-give" style="gap:6px;margin-top:10px"><b class="small">정보 넘기기</b><select id="sgbInfo"><option>비밀</option><option>거처</option>${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><select id="sgbTo"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><button class="btn sm" id="sgbGive">넘기기</button></div>`;
     const m = A().openModal(
       `<h3>${esc(c.name)} — 행동</h3><div class="small muted" style="margin-bottom:8px">속도 ${c.pos == null ? '대기' : c.pos} · 이번 라운드 코스트 ${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''} · 펌블치 ${fumbleOf(c)}</div>
       <div class="row" style="gap:6px;margin-bottom:10px"><select id="sgbSkill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><select id="sgbKind"><option value="etc">그 밖의 판정</option><option value="hit">명중 판정</option><option value="info">정보 판정</option><option value="emo">감정 판정</option></select><input type="number" id="sgbMod" value="0" style="width:64px" title="보정"><button class="btn sm pri" id="sgbRoll">판정 굴리기</button></div>
       <div class="sgb-acts">${ninpo || '<div class="small muted">읽을 수 있는 인법이 없어요 — 시트에서 비공개로 둔 인법은 본인과 GM 화면에만 나와요.</div>'}${ougi}</div>
+      ${infoRow}
       <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button></div>`
     );
+    m.querySelector('#sgbGive').onclick = () => {
+      giveInfo(id, m.querySelector('#sgbInfo').value, m.querySelector('#sgbTo').value);
+      A().closeModal();
+    };
     m.querySelector('[data-x]').onclick = () => A().closeModal();
     m.querySelector('#sgbRoll').onclick = () =>
       judge(id, m.querySelector('#sgbSkill').value, { kind: m.querySelector('#sgbKind').value, mod: +m.querySelector('#sgbMod').value || 0 });
@@ -424,7 +472,10 @@ window.OM_SG_UI = (() => {
       if (b.dataset.ninpo != null) {
         const [index, targetId] = b.dataset.ninpo.split('|');
         useNinpo(id, +index, targetId);
-      } else if (b.dataset.ougi != null) useOugi(id, +b.dataset.ougi);
+      } else if (b.dataset.ougi != null) {
+        const [index, targetId] = b.dataset.ougi.split('|');
+        useOugi(id, +index, targetId);
+      }
     });
   }
   /* 변조를 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 변조는 막을 것을 뽑아 locks 에 적는다 */
@@ -536,10 +587,11 @@ window.OM_SG_UI = (() => {
       now && now.id !== c.id && E && !c.out
         ? `<button type="button" class="btn xs sgb-evade" data-break="${esc(c.id)}">오의 깨기 《${esc(now.skill)}》</button>`
         : '';
+    const applyNow = now && now.id === c.id && E ? `<button type="button" class="btn xs pri" data-ougigo>오의 효과 적용</button>` : '';
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${locks}<div class="row sgb-actrow">${act}${pend}${breaker}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${locks}<div class="row sgb-actrow">${act}${pend}${breaker}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -661,6 +713,12 @@ window.OM_SG_UI = (() => {
     if (D.act) return openAct(D.act);
     if (D.evade) return evade(D.evade);
     if (D.break) return breakOugi(D.break);
+    if (D.ougigo != null) {
+      const now = meta().ougiNow;
+      return A()
+        .set(['battle', 'sg', 'ougiNow'], null)
+        .then(() => ougiEffect(now));
+    }
     if (D.end != null) return confirm('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.') && nextRound(true);
     if (D.plot) {
       const [id, n] = D.plot.split('|');
