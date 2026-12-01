@@ -1045,7 +1045,8 @@ window.OM_SG_UI = (() => {
     if (!picked.length && root.querySelector(`[data-ninpick="${index}"]`)) return A().toast('상대를 한 명 이상 골라 주세요');
     if (picked.length > +cap) return A().toast(`이 인법은 ${cap}명까지만 고를 수 있어요`);
     const modOf = key => +(root.querySelector(`[data-ninmod="${index}|${key}"]`) || {}).value || 0;
-    const last = !!charOf(id).lastStrike;
+    /* 12-01 17:19 망령 「최후의 일격은 서포트+공격 인법 조합 가능해」: 서포트 인법은 써도 이어지고, 공격 인법을 쓰면 그 뒤 사망 */
+    const last = !!charOf(id).lastStrike && ((sheetOf(id) || {}).ninpo || [])[+index].type === '공격';
     useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') }).then(
       () => last && die(id, '최후의 일격을 날렸어요')
     );
@@ -1166,12 +1167,12 @@ window.OM_SG_UI = (() => {
   }
   /* ── 조각 08_fall.js — 생명력 0: 행동불능 · 유언 · 최후의 일격 ── */
   /* 12-01 17:13 망령 「(유언 · 최후의 일격 · 사망 처리) 자동화 추가 해두자구」: 생명력(추가 생명력까지)이 0 이 되면 그 닌자를 다루는 사람 화면에 창이 뜬다 —
-     행동불능(전투 탈락) / 사망 · 유언(정보 넘기기 · 소지품 넘기기 · 말 남기기 가운데 하나) / 사망 · 최후의 일격(코스트 없이 공격 인법을 한 번 쓰고 사망).
+     행동불능(전투 탈락) / 사망 · 유언(정보 넘기기 · 소지품 넘기기 · 말 남기기 가운데 하나) / 사망 · 최후의 일격(코스트 없이 서포트 인법 + 공격 인법 한 번 — 공격 인법을 쓰면 사망. 17:19 망령 「서포트+공격 인법 조합 가능」).
      사망은 sg.dead(탈락도 같이 켠다 — 전투가 끝나도 돌아오지 않는다). 룰 글은 감우 기억값 — 망령 확인 필요 */
   const FALL_CHOICES = [
     ['out', '🩹', '행동불능', '이 전투에서 탈락해요. 죽지는 않아요.'],
     ['will', '📜', '사망 · 유언', '죽으면서 하나를 남겨요 — 정보 넘기기 · 소지품 넘기기 · 남기는 말.'],
-    ['strike', '⚔', '사망 · 최후의 일격', '코스트 없이 공격 인법을 한 번 쓰고 죽어요.']
+    ['strike', '⚔', '사망 · 최후의 일격', '코스트 없이 서포트 인법을 곁들여 공격 인법을 한 번 쓰고 죽어요.']
   ];
   async function die(id, how) {
     const c = charOf(id);
@@ -1203,7 +1204,7 @@ window.OM_SG_UI = (() => {
   }
   async function startLastStrike(id) {
     await A().set(path(id, 'lastStrike'), true);
-    A().sysLog(`【최후의 일격】 ${charOf(id).name} — 코스트 없이 공격 인법을 한 번 써요`, 'battle');
+    A().sysLog(`【최후의 일격】 ${charOf(id).name} — 코스트 없이 서포트 인법을 곁들일 수 있고, 공격 인법을 쓰면 끝나요`, 'battle');
     await loadMods();
     openAct(id, 'ninpo');
   }
