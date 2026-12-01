@@ -2653,12 +2653,20 @@ window.OM_BATTLE_UI = (() => {
     dodgeOnce: '주인의 칙령',
     nullify: '파계',
     rebirth: '윤회의 법계',
-    protect: '기술 방어'
+    protect: '기술 방어',
+    protectAtk: '공격 방어'
   };
+  /* 12-01 「공격 방어」: 방어 표시(protect · protectAtk)는 건 턴에만 보이고, 공격 방어면 「기술 방어」 딱지 대신 「공격 방어」 */
+  function flagShown(m, k) {
+    const turn = +ctx().b.turn || 0;
+    if (k === 'protectAtk') return m.flags[k] === turn;
+    if (k === 'protect') return m.flags[k] === turn && m.flags.protectAtk !== turn;
+    return true;
+  }
   function flagChips(m) {
     return (
       Object.keys(m.flags || {})
-        .filter(k => m.flags[k] && FLAG_KO[k] && (k !== 'protect' || m.flags[k] === (+ctx().b.turn || 0)))
+        .filter(k => m.flags[k] && FLAG_KO[k] && flagShown(m, k))
         .map(k => `<span class="rk flag">${esc(FLAG_KO[k] || k)}</span>`)
         .join('') +
       (m.prioDown ? '<span class="rk flag" title="아이스번 — 다음 기술 우선도 −1">우선도 −1</span>' : '') +
@@ -21600,6 +21608,30 @@ window.OM_BATTLE_UI = (() => {
     const ch = Math.pow(1 / 3, k);
     return Math.random() < ch ? '' : `연속으로 내보내 (성공 ${Math.round(ch * 1000) / 10}% 판정 실패)`;
   }
+  /* 12-01 망령 「정신으로 방어가 변화기에도 터지는 오류 — 비슷한 계통 기술들 다시 점검해」: 방어 기술은 두 갈래다.
+    「기술 방어」(방어 · 판별 · 토치카 · 니들가드) = 모든 기술을 막는다 · 「공격 방어」와 「자신에 대한 공격을 방어한다」(킹실드 · 블로킹 · 버블가드 · 정신으로방어 · 살금살금막기 · 팬텀가드 · 마룻바닥세워막기 …) = 공격기만 막고 변화기는 통과.
+    공격 방어로 건 「방어」 상태는 flags.protectAtk(= 건 턴)로 표시해 두고, 막을지 볼 때 변화기면 건너뛴다 (상태 창에서 손으로 건 「방어」는 표시가 없으니 모든 기술을 막는다) */
+  const PROT_ATK_RE = /「공격 방어」\s*상태|자신에 대한 공격을 방어한다/;
+  const protAtkOnly = mv => PROT_ATK_RE.test(String((mv || {}).eff || ''));
+  const protStops = (def, mv) => !(mv.cat === '변화' && ((def && def.flags) || {}).protectAtk === (+(ctx().b || {}).turn || 0));
+  function protMark(m, turn, atkOnly) {
+    const flags = Object.assign({}, m.flags || {}, { protect: turn });
+    if (atkOnly) flags.protectAtk = turn;
+    else delete flags.protectAtk;
+    m.flags = flags;
+    m.states = Object.assign({}, m.states || {}, { Protect: 1 });
+  }
+  /* 마룻바닥세워막기 「아군 전체를 「공격 방어」 상태로 만든다」: 자기 편 필드 포켓몬 모두(자신 포함)에게 공격 방어 */
+  const PROT_TEAM_RE = /아군 전체를\s*「공격 방어」\s*상태로 만든다/;
+  function protTeamApply(nb, user, mv, lines) {
+    if (!PROT_TEAM_RE.test(String((mv || {}).eff || ''))) return;
+    const turn = +nb.turn || 0;
+    for (const m of Object.values(nb.mons || {})) {
+      if (!m || !m.entry || !(m.hp && m.hp.cur > 0) || !sameT(m, user, nb)) continue;
+      protMark(m, turn, true);
+      lines.push(`${m.name} 「공격 방어」 — 이번 턴 상대의 공격기를 막는다`);
+    }
+  }
   const protMove = mv =>
     /「(기술|공격) 방어」\s*상태가 된다|자신에 대한 공격을 방어한다/.test(
       String((mv || {}).eff || '')
@@ -23573,7 +23605,7 @@ window.OM_BATTLE_UI = (() => {
         const k = atk.protectLast === t0 - 1 ? +atk.protectN || 0 : 0;
         const ch = Math.pow(1 / 3, k);
         const rl = Math.random();
-        PR = { ok: rl < ch, chance: Math.round(ch * 1000) / 10, k };
+        PR = { ok: rl < ch, chance: Math.round(ch * 1000) / 10, k, atkOnly: protAtkOnly(mv) };
       }
       const PBY = protBypass(mv);
       const NX = !RF && FX() && FX().nextOf ? FX().nextOf(atk) : [];
@@ -23931,7 +23963,7 @@ window.OM_BATTLE_UI = (() => {
         /* 11-11 망령 「방어 상태를 해제해도 기술 방어가 여전히 유지」: 「방어」 상태(states.Protect)만 본다 — 기술 방어를 쓰면 상태와 flags.protect 를 같이 걸고, 상태 창에서 풀면 막기도 풀린다 */
         /* 11-23 망령 「기술의 반사」: 공격 기술을 반사하는 상대 — 이미 반사된 기술 · 「반무적」일 때 받은 기술은 반사하지 않는다. 적용하면 반사한 쪽의 추가 행동(반사 공격)이 다음 칸에 선다 */ const reflH =
           def !== atk && !RF && mv.cat !== '변화' && !sameT(def, atk, b) && def.hp.cur > 0 && !SM ? bncOf(def, mv, moveTypes) : null;
-        const protBlock = def !== atk && !BYP && !!(def.states || {}).Protect && def.hp.cur > 0;
+        const protBlock = def !== atk && !BYP && !!(def.states || {}).Protect && def.hp.cur > 0 && protStops(def, mv);
         /* 11-07: 상태 DB 「방어」(Protect)도 같은 막기 */ const accRoll0 = () =>
           protBlock
             ? { prot: 1, sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${def.name} 「기술 방어」 — 기술을 막았다` }
@@ -25049,11 +25081,14 @@ ${(() => {
         const a = nb.mons[mid];
         const t0 = +nb.turn || 0;
         if (RESULT.protect.ok) {
-          a.flags = Object.assign({}, a.flags || {}, { protect: t0 });
-          a.states = Object.assign({}, a.states || {}, { Protect: 1 });
+          protMark(a, t0, RESULT.protect.atkOnly);
           a.protectLast = t0;
           a.protectN = RESULT.protect.k + 1;
-          lines.push(`${a.name} 「기술 방어」 — 이번 턴 상대의 기술을 막는다`);
+          lines.push(
+            RESULT.protect.atkOnly
+              ? `${a.name} 「공격 방어」 — 이번 턴 상대의 공격기를 막는다 (변화기는 통과)`
+              : `${a.name} 「기술 방어」 — 이번 턴 상대의 기술을 막는다`
+          );
         } else {
           if (a.flags) delete a.flags.protect;
           a.protectLast = null;
@@ -25061,11 +25096,13 @@ ${(() => {
           lines.push(`${a.name} 「기술 방어」 실패 (연속 사용)`);
         }
       }
+      protTeamApply(nb, nb.mons[mid], RESULT.mv, lines);
       for (const r of RESULT.targets) {
         if (!(r.pclear || (RESULT.bypass === 'clear' && !noPierce(r.def)))) continue;
         const d = nb.mons[r.def.id];
         if (r.acc.hit && d && ((d.flags && d.flags.protect != null) || (d.states || {}).Protect)) {
           if (d.flags) delete d.flags.protect;
+          if (d.flags) delete d.flags.protectAtk;
           if (d.states) delete d.states.Protect;
           lines.push(`${d.name} 「기술 방어」 해제 — 『${RESULT.mv.name}』`);
         }

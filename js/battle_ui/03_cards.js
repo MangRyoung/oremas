@@ -153,12 +153,20 @@
     dodgeOnce: '주인의 칙령',
     nullify: '파계',
     rebirth: '윤회의 법계',
-    protect: '기술 방어'
+    protect: '기술 방어',
+    protectAtk: '공격 방어'
   };
+  /* 12-01 「공격 방어」: 방어 표시(protect · protectAtk)는 건 턴에만 보이고, 공격 방어면 「기술 방어」 딱지 대신 「공격 방어」 */
+  function flagShown(m, k) {
+    const turn = +ctx().b.turn || 0;
+    if (k === 'protectAtk') return m.flags[k] === turn;
+    if (k === 'protect') return m.flags[k] === turn && m.flags.protectAtk !== turn;
+    return true;
+  }
   function flagChips(m) {
     return (
       Object.keys(m.flags || {})
-        .filter(k => m.flags[k] && FLAG_KO[k] && (k !== 'protect' || m.flags[k] === (+ctx().b.turn || 0)))
+        .filter(k => m.flags[k] && FLAG_KO[k] && flagShown(m, k))
         .map(k => `<span class="rk flag">${esc(FLAG_KO[k] || k)}</span>`)
         .join('') +
       (m.prioDown ? '<span class="rk flag" title="아이스번 — 다음 기술 우선도 −1">우선도 −1</span>' : '') +
