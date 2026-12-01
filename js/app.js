@@ -1268,6 +1268,7 @@
         PATCH.last = Date.now();
         if (p && p.t === 'hello') onHello(p);
         if (window.OM_RP_UI && p && p.t === 'typing') window.OM_RP_UI.onTyping(p);
+        if (p && p.t === 'wh' && ST.role) pollWhispers();
         if (window.OM_CUTIN && p && p.t === 'cutin') window.OM_CUTIN.onEvent(p);
         if (window.OM_EMO && p && p.t === 'emo' && VIEW === 'rp') window.OM_EMO.onEvent(p);
         if (window.OM_HALL_UI && p && p.t === 'hall') window.OM_HALL_UI.onEvent(p);
@@ -1319,7 +1320,7 @@
       pollWhispers();
       ST.wtimer = setInterval(() => {
         if (document.visibilityState === 'visible') pollWhispers();
-      }, 4000);
+      }, WHISPER_POLL_MS);
     } /* 10-28 이그레스: 숨겨진 창은 쉰다 (다시 보이면 resync 가 한 번 읽는다) */
     if (!ST.role && !ST.asPlGm) openSeatPicker();
     if (window.OM_NOTES && window.OM_NOTES.afterOpen) window.OM_NOTES.afterOpen();
@@ -1722,6 +1723,9 @@
     if (me && d.from === me) return true;
     return !ST.asPlGm;
   }
+  /* 12-02 망령 「줄일 방도가 어떻게 없나」(전송량): 귓속말은 4초마다 묻던 것(하루 18,000건)을 「보낸 쪽이 쏘는 신호(ev · t:'wh')가 오면 읽기」로 —
+    신호를 놓쳤을 때(옛 판 화면이 보낸 것 · 끊긴 사이)를 위해 45초마다 한 번은 그대로 묻는다 */
+  const WHISPER_POLL_MS = 45000;
   async function pollWhispers() {
     try {
       const ws = await DBS().whispers(ST.room, ST.secret, ST.lastWhisper);
@@ -7173,6 +7177,7 @@
     dupItems,
     dupItemText,
     logFill,
+    pollWhispers,
     bchOpen,
     selfLog,
     splitLog,

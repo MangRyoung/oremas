@@ -1015,12 +1015,27 @@ window.OM_DB_UI = (() => {
   }
   const followName = () => FOLN;
   /* 11-06 망령 「제작기 카드에서 회복」: 제작기에서 회복(pcond src 'maker')한 포켓몬을 방 시트(로스터)에도 — GM 화면만, pullMaker 와 같은 때 */
+  /* 12-02 망령 「줄일 방도가 어떻게 없나」(전송량): 창에 초점이 올 때마다 pcond 문서를 통째로 읽고 있었다(하루 3,650건 · 날짜 조건 없이) —
+    ① 숨은 창은 쉬고 2분에 한 번만 ② 어디까지 봤는지(pcSeen)를 이 브라우저에도 적어 둔다(방 상태에 안 남는 방이 있어 매번 처음부터 읽었다) */
   let PCP = false;
+  let PC_LAST = 0;
+  const PC_GAP_MS = 120000;
+  const pcSeenKey = () => 'om_pcseen_' + (A().ST.room || '');
+  function pcSeenGet() {
+    let local = '';
+    try {
+      local = localStorage.getItem(pcSeenKey()) || '';
+    } catch (e) {}
+    const room = A().ST.state.pcSeen || '';
+    return (room > local ? room : local) || null;
+  }
   async function pullCond() {
     if (PCP || A().ST.role !== 'gm' || !A().ST.room || !window.OM_STORE || !window.OM_STORE.makerDocsSince) return;
+    if (document.visibilityState === 'hidden' || Date.now() - PC_LAST < PC_GAP_MS) return;
     PCP = true;
+    PC_LAST = Date.now();
     try {
-      const since = A().ST.state.pcSeen || null;
+      const since = pcSeenGet();
       const rows = await window.OM_STORE.makerDocsSince('pcond', since);
       if (!rows.length) return;
       const R = (A().ST.state.roster || {}).mons || {};
@@ -1039,7 +1054,12 @@ window.OM_DB_UI = (() => {
         names.push(rm.name || r.id);
       }
       const at = maxAt(rows);
-      if (at) ops.push([['pcSeen'], at]);
+      if (at) {
+        ops.push([['pcSeen'], at]);
+        try {
+          localStorage.setItem(pcSeenKey(), at);
+        } catch (e) {}
+      }
       if (ops.length) await A().setMany(ops);
       if (names.length) {
         A().toast(`제작기에서 회복한 ${names.length}체를 시트에 반영했다`);

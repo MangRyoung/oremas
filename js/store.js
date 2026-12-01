@@ -227,12 +227,17 @@ window.OM_STORE = (() => {
     if (r.error) throw err(r.error);
     return (r.data || []).reverse();
   }
+  /* 12-02 전송량: 귓속말(kind whisper)을 쓰면 방에 신호(t:'wh')를 쏘고 내 화면도 바로 읽는다 — 받는 쪽은 그 신호로 읽는다(app.pollWhispers) */
   /* 10-26 덱 시험: 내가 쓴 로그가 실시간으로 되돌아오지 않아 화면에서 빠지는 일이 잦았다 — 쓰고 나면 2.5초 뒤 서버를 한 번 더 읽어 채운다 (app.logFill) */
   async function addLog(room, secret, kind, who, data) {
     return rpc('om_log_add', { p_room: room, p_secret: secret, p_kind: kind, p_who: who, p_data: data || {} }).then(r => {
       try {
         const A = window.OM_APP;
         if (A && A.logFill) A.logFill();
+        if (kind === 'whisper') {
+          broadcast({ t: 'wh' });
+          if (A && A.pollWhispers) A.pollWhispers();
+        }
       } catch (e) {}
       return r;
     });
