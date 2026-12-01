@@ -257,6 +257,10 @@ window.OM_SG_UI = (() => {
       sheet.wrap
     );
   }
+  /* 12-01 망령 「스페셜치도 좀 정할 수 있음 좋겠네 그거 건드리는 인법이 의외로 많기도 하고」: 닌자마다 스페셜치(special · 기본 12)를 행동 창에서 정하고,
+     인법을 쓸 때는 그 값에 자동화 구문(스페셜11 · 스페셜-1)을 얹은 값을 칸에서 다시 고칠 수 있다 */
+  const specialOf = c => +c.special || 12;
+  const ninpoSpecial = (c, auto) => (auto.special != null ? Math.min(auto.special, specialOf(c)) : specialOf(c)) + (+auto.specialMod || 0);
   const d6 = () => 1 + Math.floor(Math.random() * 6);
   /* 12-01 망령 「여전히 효과음 너무큰데? 특히 날카로운 그거」: 합성음을 0.12 배로, 0.4초 안에 겹치는 소리는 건너뛴다. 날카로운 타격음(hit)은 쓰지 않는다 */
   let lastSound = 0;
@@ -285,12 +289,13 @@ window.OM_SG_UI = (() => {
     const b = d6();
     const fumbleAt = fumbleOf(c, opt.calm);
     const fumble = a + b <= fumbleAt;
-    const special = !fumble && a + b >= 12;
+    const specialAt = opt.special != null ? opt.special : specialOf(c);
+    const special = !fumble && a + b >= specialAt;
     const ok = !fumble && (special || a + b + mod >= goal);
     const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
     const via = auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '';
     const lines = [
-      `【판정】 ${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}${via} — 2D6(${a}+${b})${mod ? (mod > 0 ? '+' : '') + mod : ''} = ${a + b + mod} / 목표 ${goal} · 펌블치 ${fumbleAt} → ${verdict}`
+      `【판정】 ${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}${via} — 2D6(${a}+${b})${mod ? (mod > 0 ? '+' : '') + mod : ''} = ${a + b + mod} / 목표 ${goal} · 펌블치 ${fumbleAt}${specialAt !== 12 ? ` · 스페셜치 ${specialAt}` : ''} → ${verdict}`
     ];
     if (['hit', 'info', 'emo'].includes(opt.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
     if (fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
@@ -313,7 +318,7 @@ window.OM_SG_UI = (() => {
   const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range : null);
   /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다.
      12-01 망령 「범위계 인법들은 여러 타겟 지정 가능하도록. 명중은 한번만 굴리고, 명중 보정과 회피 보정도 넣을 수 있어야」:
-     targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade} 는 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것) */
+     targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade, special} 은 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것) */
   async function useNinpo(id, index, targetIds, mods) {
     const c = charOf(id);
     const n = (sheetOf(id).ninpo || [])[index];
@@ -338,7 +343,12 @@ window.OM_SG_UI = (() => {
     });
     if (!X() || !X().POS[n.skill]) return;
     const auto = X().ninpoAuto(n);
-    const r = await judge(id, n.skill, { kind: n.type === '공격' ? 'hit' : 'etc', mod: mods.hit, label: n.type === '공격' ? '명중' : '' });
+    const r = await judge(id, n.skill, {
+      kind: n.type === '공격' ? 'hit' : 'etc',
+      mod: mods.hit,
+      special: mods.special,
+      label: n.type === '공격' ? '명중' : ''
+    });
     if (!r || !r.ok || n.type !== '공격' || !targets.length) return;
     const pend = { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: mods.evade };
     await A().setMany(targets.map(t => [path(t.id, 'pend'), pend]));
@@ -601,27 +611,33 @@ window.OM_SG_UI = (() => {
     return `<div class="small">${esc(info ? info[1] : '')}</div>${mods.length ? `<div class="small muted">${mods.join('')}</div>` : ''}`;
   }
   /* 12-01 망령 「범위계 인법들은 여러 타겟 지정 … 명중 보정과 회피 보정도 넣을 수 있어야」: 인법 줄의 쓰기 칸 —
-     공격 인법은 간격 안 상대를 체크로 여럿 고르고(한 명뿐이면 미리 체크), 지정특기가 있으면 명중(판정) 보정 · 공격이면 회피 보정 칸. 처음 값은 자동화 구문이 읽은 것 */
-  function ninpoUseHtml(n, index, foes, locked) {
+     공격 인법은 간격 안 상대를 고르고, 지정특기가 있으면 명중(판정) 보정 · 공격이면 회피 보정 · 스페셜치 칸. 처음 값은 자동화 구문이 읽은 것.
+     12-01 망령 「범위계가 아닌 인법은 한 명만」: 자동화 구문에 범위가 없으면 한 명만(동그라미 고르기), 범위N 이면 N명까지 · 범위면 원하는 만큼(체크) */
+  function ninpoUseHtml(c, n, index, foes, locked) {
     if (n.type === '장비') return '<small class="muted">장비 — 늘 적용</small>';
     const attack = n.type === '공격';
     if (attack && !foes.length) return '<small class="muted">간격 안에 상대가 없어요</small>';
     const auto = X() ? X().ninpoAuto(n) : {};
+    const cap = +auto.many || 1;
     const rolls = X() && X().POS[n.skill];
+    const checked = foes.length === 1 || cap >= foes.length;
     const picks = attack
       ? foes
           .map(
             t =>
-              `<label class="sgb-many"><input type="checkbox" data-ninpick="${index}" value="${esc(t.id)}" ${foes.length === 1 ? 'checked' : ''}> ${esc(t.name)}</label>`
+              `<label class="sgb-many"><input type="${cap > 1 ? 'checkbox' : 'radio'}" name="sgbNin${index}" data-ninpick="${index}" value="${esc(t.id)}" ${checked ? 'checked' : ''}> ${esc(t.name)}</label>`
           )
           .join('')
       : '';
     const modBox = (key, label, value) =>
       `<label class="sgb-mod">${label} <input type="number" data-ninmod="${index}|${key}" value="${+value || 0}"></label>`;
     const modRow = rolls
-      ? modBox('hit', attack ? '명중 보정' : '판정 보정', auto.hitMod) + (attack ? modBox('evade', '회피 보정', auto.evadeMod) : '')
+      ? modBox('hit', attack ? '명중 보정' : '판정 보정', auto.hitMod) +
+        (attack ? modBox('evade', '회피 보정', auto.evadeMod) : '') +
+        modBox('special', '스페셜치', ninpoSpecial(c, auto))
       : '';
-    return `${picks}${modRow}<button type="button" class="btn xs pri" data-ninpo="${index}" ${locked ? 'disabled' : ''}>${attack ? '고른 상대에게 쓰기' : '쓰기'}</button>`;
+    const label = !attack ? '쓰기' : cap > 1 ? `고른 상대에게 쓰기${cap < 99 ? ` (${cap}명까지)` : ''}` : '이 상대에게 쓰기';
+    return `${picks}${modRow}<button type="button" class="btn xs pri" data-ninpo="${index}|${cap}" ${locked ? 'disabled' : ''}>${label}</button>`;
   }
   function openAct(id) {
     const c = charOf(id);
@@ -636,7 +652,7 @@ window.OM_SG_UI = (() => {
       .map((n, i) => {
         const locked = curse.includes(n.n);
         const goal = X() && X().POS[n.skill] ? targetOf(id, n.skill) : null;
-        const who = ninpoUseHtml(n, i, foes(n), locked);
+        const who = ninpoUseHtml(c, n, i, foes(n), locked);
         return `<div class="sgb-nin ${locked ? 'locked' : ''}"><div><b>${esc(n.n)}</b> <span class="sgb-tag">${esc(n.type || '')}</span> <small class="muted">《${esc(n.skill || '없음')}》 · 간격 ${esc(n.range || '없음')} · 코스트 ${esc(n.cost || '없음')}${goal ? ` · 목표 ${goal.value}` : ''}${locked ? ' · 🧿 저주로 봉인' : ''}</small></div><div class="small">${esc(n.fx || '')}</div><div class="row" style="gap:4px;margin-top:3px;flex-wrap:wrap;align-items:center">${who}</div></div>`;
       })
       .join('');
@@ -673,7 +689,7 @@ window.OM_SG_UI = (() => {
       ? `<div class="row sgb-give" style="gap:6px;margin-bottom:10px"><b class="small">감정 판정</b><select id="sgbEmoTo">${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select><button class="btn sm" id="sgbEmoGo" title="위에서 고른 특기 · 보정으로 굴려요. 성공하면 감정표를 굴려요">감정 맺기</button></div>`
       : '';
     const m = A().openModal(
-      `<h3>${esc(c.name)} — 행동</h3><div class="small muted" style="margin-bottom:8px">속도 ${c.pos == null ? '대기' : c.pos} · 이번 라운드 코스트 ${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''} · 펌블치 ${fumbleOf(c)}</div>
+      `<h3>${esc(c.name)} — 행동</h3><div class="small muted" style="margin-bottom:8px">속도 ${c.pos == null ? '대기' : c.pos} · 이번 라운드 코스트 ${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''} · 펌블치 ${fumbleOf(c)} · <label class="sgb-mod">스페셜치 <input type="number" id="sgbSpecial" min="2" max="12" value="${specialOf(c)}" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"></label></div>
       <div class="row" style="gap:6px;margin-bottom:10px"><select id="sgbSkill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><select id="sgbKind"><option value="etc">그 밖의 판정</option><option value="hit">명중 판정</option><option value="info">정보 판정</option><option value="emo">감정 판정</option></select><input type="number" id="sgbMod" value="0" style="width:64px" title="보정"><button class="btn sm pri" id="sgbRoll">판정 굴리기</button></div>
       ${emoRow}
       <div class="sgb-acts">${ninpo || '<div class="small muted">읽을 수 있는 인법이 없어요 — 시트에서 비공개로 둔 인법은 본인과 GM 화면에만 나와요.</div>'}${ougi}</div>
@@ -685,6 +701,11 @@ window.OM_SG_UI = (() => {
       A().closeModal();
     };
     m.querySelector('[data-x]').onclick = () => A().closeModal();
+    m.querySelector('#sgbSpecial').onchange = e => {
+      const value = Math.min(12, Math.max(2, +e.target.value || 12));
+      A().set(path(id, 'special'), value === 12 ? null : value);
+      A().sysLog(`${c.name} — 스페셜치 ${value}`, 'battle');
+    };
     if (emoRow)
       m.querySelector('#sgbEmoGo').onclick = () => {
         const targetId = m.querySelector('#sgbEmoTo').value;
@@ -699,11 +720,12 @@ window.OM_SG_UI = (() => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.ninpo != null) {
-        const index = b.dataset.ninpo;
+        const [index, cap] = b.dataset.ninpo.split('|');
         const picked = [...m.querySelectorAll(`[data-ninpick="${index}"]:checked`)].map(x => x.value);
         if (!picked.length && m.querySelector(`[data-ninpick="${index}"]`)) return A().toast('상대를 한 명 이상 골라 주세요');
+        if (picked.length > +cap) return A().toast(`이 인법은 ${cap}명까지만 고를 수 있어요`);
         const modOf = key => +(m.querySelector(`[data-ninmod="${index}|${key}"]`) || {}).value || 0;
-        useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade') });
+        useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null });
       } else if (b.dataset.ougi != null) {
         const [index, targetId] = b.dataset.ougi.split('|');
         useOugi(id, +index, targetId ? [targetId] : []);

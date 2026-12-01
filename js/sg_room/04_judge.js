@@ -44,6 +44,10 @@
       sheet.wrap
     );
   }
+  /* 12-01 망령 「스페셜치도 좀 정할 수 있음 좋겠네 그거 건드리는 인법이 의외로 많기도 하고」: 닌자마다 스페셜치(special · 기본 12)를 행동 창에서 정하고,
+     인법을 쓸 때는 그 값에 자동화 구문(스페셜11 · 스페셜-1)을 얹은 값을 칸에서 다시 고칠 수 있다 */
+  const specialOf = c => +c.special || 12;
+  const ninpoSpecial = (c, auto) => (auto.special != null ? Math.min(auto.special, specialOf(c)) : specialOf(c)) + (+auto.specialMod || 0);
   const d6 = () => 1 + Math.floor(Math.random() * 6);
   /* 12-01 망령 「여전히 효과음 너무큰데? 특히 날카로운 그거」: 합성음을 0.12 배로, 0.4초 안에 겹치는 소리는 건너뛴다. 날카로운 타격음(hit)은 쓰지 않는다 */
   let lastSound = 0;
@@ -72,12 +76,13 @@
     const b = d6();
     const fumbleAt = fumbleOf(c, opt.calm);
     const fumble = a + b <= fumbleAt;
-    const special = !fumble && a + b >= 12;
+    const specialAt = opt.special != null ? opt.special : specialOf(c);
+    const special = !fumble && a + b >= specialAt;
     const ok = !fumble && (special || a + b + mod >= goal);
     const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
     const via = auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '';
     const lines = [
-      `【판정】 ${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}${via} — 2D6(${a}+${b})${mod ? (mod > 0 ? '+' : '') + mod : ''} = ${a + b + mod} / 목표 ${goal} · 펌블치 ${fumbleAt} → ${verdict}`
+      `【판정】 ${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}${via} — 2D6(${a}+${b})${mod ? (mod > 0 ? '+' : '') + mod : ''} = ${a + b + mod} / 목표 ${goal} · 펌블치 ${fumbleAt}${specialAt !== 12 ? ` · 스페셜치 ${specialAt}` : ''} → ${verdict}`
     ];
     if (['hit', 'info', 'emo'].includes(opt.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
     if (fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
