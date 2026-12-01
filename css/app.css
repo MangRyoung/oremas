@@ -4829,6 +4829,8 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .memon .medet{cursor:pointer}.memon .medet:hover{border-color:var(--yel2);color:var(--yel2)}
 .memon .mecomp.on{background:var(--yel2);border-color:var(--yel2);color:#000;font-weight:700}
 .mebar .mebtns{display:grid;grid-template-columns:repeat(3,auto);gap:4px;align-content:center}
+/* 12-01 19:09 망령 「시노비에선 아래 띠지가 2칸 잡아 먹을 이유가 없으니까 1칸으로」: 시노비가미 방(.mebar.sgbar)은 소지 포켓몬 줄이 없어 단추를 한 줄로 */
+.mebar.sgbar .mebtns{display:flex;flex-wrap:wrap}
 .memon.comp i{border-color:var(--yel2);box-shadow:0 0 0 2px var(--yel2)}
 /* 10-29 스킬 체크 창: 자유 판정 · 손패 줄 */
 .skfree{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0 2px;font-size:12px;align-items:center}
