@@ -3532,6 +3532,8 @@ window.OM_RP_UI = (() => {
     const name = String(key).replace(/^npc:/, '');
     const g = ST.state.graph || {};
     const ids = Object.keys(g.nodes || {}).filter(id => (g.nodes[id] || {}).name === name && g.nodes[id].kind !== 'org');
+    const extra = extrasList().find(x => x.name === name);
+    if (!ids.length && extra) return dropExtraSpeaker(key, extra);
     if (await hideNotesPerson(key, name, ids)) return true;
     const lines = Object.entries(g.edges || {}).filter(([, ed]) => ids.includes(ed.a) || ids.includes(ed.b));
     if (
@@ -3542,13 +3544,26 @@ window.OM_RP_UI = (() => {
       return false;
     for (const [eid] of lines) await A().set(['graph', 'edges', eid], null);
     for (const id of ids) await A().set(['graph', 'nodes', id], null);
+    await forgetSpeaker(key);
+    A().toast(`${name} 를 지웠다`);
+    return true;
+  }
+  /* 화자 줄 · 폴더 · 숨김 목록에서 그 화자 열쇠를 걷는다 (인물 · 엑스트라를 지운 뒤) */
+  async function forgetSpeaker(key) {
     const C = spkConf();
     C.order = C.order.filter(y => y !== key);
     for (const f of Object.values(C.folders)) f.keys = (f.keys || []).filter(y => y !== key);
     delete C.hidden[key];
     await saveSpk(C);
     if (SPK.key === key) SPK.key = 'gm';
-    A().toast(`${name} 를 지웠다`);
+  }
+  /* 12-01 15:49 망령 「추가한 엑스트라 지우려니까 안되네」: 엑스트라(rp.extras)는 관계도에 없는 인물이라, 화자 정리 · 화자 칩의 「지우기」(ppDelNpc)가 관계도만 뒤지고 아무것도 못 지웠다
+     → 관계도에 없는 이름이 엑스트라면 엑스트라를 지운다 */
+  async function dropExtraSpeaker(key, extra) {
+    if (!(await askOk(`엑스트라 「${extra.name}」 를 지울까? (지난 대사는 남는다)`))) return false;
+    await A().set(['rp', 'extras', extra.id], null);
+    await forgetSpeaker(key);
+    A().toast(`${extra.name} 를 지웠다`);
     return true;
   }
   /* 화자 칩 우클릭(폰은 길게 누르기) 메뉴 — GM */
