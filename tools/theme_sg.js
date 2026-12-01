@@ -53,7 +53,22 @@ const FONT_IMPORT =
    시노비 테마는 화이트 테마처럼 html[data-lt](화면 밝기 뒤집기)를 같이 켠다 — 그래서 여기 색은 전부 「뒤집히기 전」 값이다.
    P(색상, 채도, 밝기, 투명도) 에는 화면에 보일(뒤집힌 뒤) 밝기를 적으면 뒤집히기 전 값으로 바꿔 준다.
    꾸밈: 한지 바탕 · 먹으로 번진 산 · 붉은 해 · 「忍」 인장 · 붓글씨 제목 · 족자 모양 세로 탭 · 먹 튀긴 판정 띠. 그림 파일 없이 CSS 로만 */
-const P = (hue, sat, light, alpha) => (alpha == null ? `hsl(${hue},${sat}%,${100 - light}%)` : `hsla(${hue},${sat}%,${100 - light}%,${alpha})`);
+/* 화면 = hue-rotate(180deg)(invert(색)) — 채도가 높은 색은 밝기가 그대로 뒤집히지 않는다(주홍이 분홍이 됐다).
+   그래서 보일 색에서 거꾸로 셈한다: 뒤집히기 전 = 1 − M·보일 색 (M = hue-rotate 180° 행렬, 두 번 하면 제자리) */
+const HUE180 = [
+  [-0.574, 1.43, 0.144],
+  [0.426, 0.43, 0.144],
+  [0.426, 1.43, -0.856]
+];
+const before = rgb => HUE180.map(row => Math.round(Math.min(1, Math.max(0, 1 - row.reduce((sum, k, i) => sum + (k * rgb[i]) / 255, 0))) * 255));
+function hslRgb(hue, sat, light) {
+  const s = sat / 100;
+  const l = light / 100;
+  const k = n => (n + hue / 30) % 12;
+  const f = n => l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0), f(8), f(4)].map(v => Math.round(v * 255));
+}
+const P = (hue, sat, light, alpha) => `rgba(${before(hslRgb(hue, sat, light)).join(',')},${alpha == null ? 1 : alpha})`;
 const PAPER = P(42, 48, 90);
 const INK = P(25, 25, 11);
 const SEAL = P(355, 70, 43);
@@ -79,7 +94,7 @@ const EXTRA = [
   `${SG} ::-webkit-scrollbar{width:10px;height:10px}`,
   `${SG} ::-webkit-scrollbar-thumb{background:${P(25, 20, 38)};border:2px solid ${P(40, 40, 86)}}`,
   `${SG} ::-webkit-scrollbar-track{background:${P(40, 40, 86)}}`,
-  `@media (min-width:900px){${TAB}{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.12em;padding:10px 5px!important;min-height:76px;height:auto!important;background:${P(42, 50, 94)}!important;color:${INK}!important;border:1px solid ${P(25, 20, 20, 0.5)}!important;border-top:6px solid ${P(25, 20, 16)}!important;border-bottom:6px solid ${P(25, 20, 16)}!important;border-radius:0!important;transform:none!important;font-family:'Song Myung',serif!important;font-size:15px!important;box-shadow:2px 3px 0 ${P(25, 20, 15, 0.2)}!important}${SG} #sceneTabs button[data-s].on,${SG} .tabs button[data-tab].on{background:${P(355, 68, 44)}!important;color:${P(42, 50, 95)}!important}${TAB}>*{transform:none!important}}`,
+  `@media (min-width:720px){${TAB}{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.12em;padding:10px 5px!important;min-height:76px;height:auto!important;background:${P(42, 50, 94)}!important;color:${INK}!important;border:1px solid ${P(25, 20, 20, 0.5)}!important;border-top:6px solid ${P(25, 20, 16)}!important;border-bottom:6px solid ${P(25, 20, 16)}!important;border-radius:0!important;transform:none!important;font-family:'Song Myung',serif!important;font-size:15px!important;box-shadow:2px 3px 0 ${P(25, 20, 15, 0.2)}!important}${SG} #sceneTabs button[data-s].on,${SG} .tabs button[data-tab].on{background:${P(355, 68, 44)}!important;color:${P(42, 50, 95)}!important}${TAB}>*{transform:none!important}}`,
   `${SG} .phov .phin{position:relative;background:none!important;border:0!important;box-shadow:none!important;transform:rotate(-4deg)!important;padding:26px 70px!important;color:${P(42, 50, 95)}!important}`,
   `${SG} .phov .phin::before{content:'';position:absolute;inset:-14px -46px;z-index:-1;background:${BLOT}}`,
   `${SG} .phov .pht{font-family:${BRUSH}!important;font-size:54px!important;letter-spacing:.06em!important}`,
@@ -111,6 +126,11 @@ function warm(hex) {
   const light = top / 255;
   return [light * 1.0, light * 0.82, light * 0.52].map(v => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join('');
 }
+/* 칼데아의 시안(강조색) 자리에 넣을 주홍 — 보일 색으로 적고 뒤집히기 전 값으로 바꿔 표에 넣는다 */
+const ACCENT_HEX = { '5fd2ff': [179, 32, 43], '7fe0ff': [200, 50, 60], '9be7ff': [217, 85, 96] };
+const ACCENT_RGB = { '95,210,255': [179, 32, 43], '127,224,255': [200, 50, 60], '110,190,255': [170, 40, 50], '60,170,255': [150, 30, 40] };
+for (const key in ACCENT_HEX) HEX[key] = before(ACCENT_HEX[key]).map(v => v.toString(16).padStart(2, '0')).join('');
+for (const key in ACCENT_RGB) RGB[key] = before(ACCENT_RGB[key]).join(',');
 function build(dir) {
   const src = fs
     .readFileSync(path.join(dir, 'css/chaldea.css'), 'utf8')
