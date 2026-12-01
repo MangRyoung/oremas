@@ -1,0 +1,125 @@
+/* 12-01 망령 「시노비 테마 · 도화지랑 묵화 느낌」 「화이트 테마도 칼데아 파생이 아니라 제대로」 「여전히 자글한 글자가 좀 있는거 같은데 칼데아를 참고하지 말도록 해」
+   밝은 테마 둘(시노비 sg · 화이트 wh)의 css 를 만든다:  node tools/theme_light.js . ../mangketmon-notes  →  css/shinobi.css · css/white.css
+   칼데아 테마는 쓰지 않는다. 기본 화면(css/app.css)의 색 변수 · 글꼴 변수만 바꾸고, 단추 · 탭 · 창 모양을 얹는다.
+   두 테마 모두 html[data-lt](화면 밝기 뒤집기 — css/vtheme.css)를 같이 켠다. 색을 직접 적어 둔 칸까지 한꺼번에 밝아지게 하려는 것이라, 여기 색은 전부 「뒤집히기 전」 값이다:
+   P(색상, 채도, 밝기, 투명도) 에 화면에 보일 색을 적으면 뒤집히기 전 값으로 바꿔 준다.
+   글자가 자글자글해 보이던 것들(한 굵기뿐인 글꼴을 억지로 굵게 · 기울인 단추 · 글자 그림자 · 화면 전체 줄무늬)은 쓰지 않는다. 만들어진 css 는 직접 고치지 않는다. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+/* 화면 = hue-rotate(180deg)(invert(색)). 보일 색에서 거꾸로 셈한다: 뒤집히기 전 = 1 − M·보일 색 (M = hue-rotate 180° 행렬, 두 번 하면 제자리) */
+const HUE180 = [
+  [-0.574, 1.43, 0.144],
+  [0.426, 0.43, 0.144],
+  [0.426, 1.43, -0.856]
+];
+const before = rgb => HUE180.map(row => Math.round(Math.min(1, Math.max(0, 1 - row.reduce((sum, k, i) => sum + (k * rgb[i]) / 255, 0))) * 255));
+function hslRgb(hue, sat, light) {
+  const s = sat / 100;
+  const l = light / 100;
+  const k = n => (n + hue / 30) % 12;
+  const f = n => l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0), f(8), f(4)].map(v => Math.round(v * 255));
+}
+const P = (hue, sat, light, alpha) => `rgba(${before(hslRgb(hue, sat, light)).join(',')},${alpha == null ? 1 : alpha})`;
+
+const FONTS = "@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&display=swap');";
+const SANS = "'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif";
+const SERIF = "'Noto Serif KR','Noto Sans KR',serif";
+/* 테마 하나의 생김새 — 색은 전부 화면에 보일 색으로 적는다 */
+const THEMES = {
+  shinobi: {
+    key: 'sg',
+    paper: [42, 48, 90],
+    paper2: [40, 44, 86],
+    card: [42, 50, 94],
+    card2: [40, 45, 89],
+    ink: [25, 25, 11],
+    ink2: [25, 20, 24],
+    mute: [28, 14, 40],
+    line: [30, 20, 62],
+    line2: [28, 20, 40],
+    accent: [355, 70, 43],
+    accent2: [355, 72, 50],
+    head: SERIF,
+    radius: 0,
+    cut: true
+  },
+  white: {
+    key: 'wh',
+    paper: [220, 18, 96],
+    paper2: [220, 16, 93],
+    card: [0, 0, 100],
+    card2: [220, 20, 97],
+    ink: [220, 18, 13],
+    ink2: [220, 12, 28],
+    mute: [220, 8, 44],
+    line: [220, 12, 80],
+    line2: [220, 10, 58],
+    accent: [214, 78, 44],
+    accent2: [214, 80, 52],
+    head: SANS,
+    radius: 6,
+    cut: false
+  }
+};
+const WAVE_LINE = P(215, 10, 25, 0.1);
+const WAVE = `radial-gradient(circle at 50% 100%,transparent 11px,${WAVE_LINE} 11px 12px,transparent 12px 15px,${WAVE_LINE} 15px 16px,transparent 16px 19px,${WAVE_LINE} 19px 20px,transparent 20px)`;
+const BLOT = `radial-gradient(ellipse 46% 60% at 50% 50%,${P(25, 20, 8, 0.92)} 0 60%,transparent 62%),radial-gradient(circle at 12% 30%,${P(25, 20, 8, 0.85)} 0 9px,transparent 10px),radial-gradient(circle at 90% 68%,${P(25, 20, 8, 0.85)} 0 12px,transparent 13px),radial-gradient(circle at 80% 14%,${P(25, 20, 8, 0.8)} 0 5px,transparent 6px),radial-gradient(circle at 20% 84%,${P(25, 20, 8, 0.8)} 0 6px,transparent 7px)`;
+const MOUNTAIN = (width, height, at, light, alpha) => `radial-gradient(ellipse ${width}% ${height}% at ${at}% 100%,${P(215, 12, light, alpha)} 0 55%,transparent 100%)`;
+/* 두 테마가 같이 쓰는 규칙 */
+function common(t) {
+  const S = `html[data-vt="${t.key}"]`;
+  const c = (name, alpha) => P(...t[name], alpha);
+  const tab = `${S} #sceneTabs button[data-s],${S} .tabs button[data-tab]`;
+  const corner = t.cut ? 'clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);' : '';
+  return [
+    `${S}{--bg:${c('paper')};--bg2:${c('paper2')};--panel:${c('card')};--panel2:${c('card2')};--line:${c('line')};--line2:${c('line2')};--fg:${c('ink')};--fg2:${c('ink2')};--mute:${c('mute')};--red:${c('accent')};--red2:${c('accent2')};--ok:${P(145, 60, 30)};--yel:${P(35, 88, 36)};--yel2:${P(35, 80, 40)};--blue:${P(214, 70, 42)};--skew:0deg;--font:${SANS};--head:${t.head};--lab:${SANS}}`,
+    `${S}[data-lt]{background:${c('paper')}}`,
+    `${S} *{text-shadow:none!important}`,
+    `${S} h1,${S} h2,${S} h3{font-weight:700!important;letter-spacing:0!important}`,
+    `${S} .top{background:linear-gradient(${c('card2')},${c('paper2')})!important;border-bottom:${t.cut ? '3px double' : '1px solid'} ${t.cut ? c('accent') : c('line')}!important;box-shadow:0 2px 8px ${c('ink', 0.12)}!important;color:${c('ink')}!important}`,
+    `${S} .top .name,${S} .top h1{font-family:${t.head}!important;font-size:24px!important;color:${c('ink')}!important}`,
+    `${S} .btn{${corner}border-radius:${t.radius}px!important;background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important;${t.cut ? `border-left:3px solid ${c('accent')}!important;` : ''}box-shadow:none!important;transform:none!important;font-weight:500;letter-spacing:0!important}`,
+    `${S} .btn>*,${S} .tag>*,${S} .badge>*{transform:none!important}`,
+    `${S} .tag,${S} .badge{transform:none!important;border-radius:${t.radius}px}`,
+    `${S} .btn:hover,${S} .btn.pri{background:${c('accent')}!important;color:${c('card')}!important;border-color:${c('accent')}!important}`,
+    `${S} .btn.ghost{background:transparent!important}`,
+    `${S} .btn.ghost:hover{background:${c('paper2')}!important;color:${c('ink')}!important;border-color:${c('line2')}!important}`,
+    `${S} .modal,${S} .card{border-radius:${t.radius ? t.radius + 2 : 0}px!important;border:1px solid ${c('line')}!important;${t.cut ? `border-top:3px solid ${c('accent')}!important;` : ''}background:${c('card')}!important;color:${c('ink')}!important;box-shadow:0 6px 18px ${c('ink', 0.12)}!important}`,
+    `${tab}{background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line')}!important;border-bottom:3px solid ${c('line2')}!important;border-radius:${t.radius}px ${t.radius}px 0 0!important;transform:none!important;font-family:${SANS}!important;font-weight:500!important;letter-spacing:0!important;box-shadow:none!important}`,
+    `${S} #sceneTabs button[data-s].on,${S} .tabs button[data-tab].on{background:${c('accent')}!important;color:${c('card')}!important;border-color:${c('accent')}!important}`,
+    `${tab}::before,${tab}::after{content:none!important}`,
+    `${tab}>*{transform:none!important}`,
+    `${S} ::selection{background:${c('accent')};color:${c('card')}}`,
+    `${S} ::-webkit-scrollbar{width:10px;height:10px}`,
+    `${S} ::-webkit-scrollbar-thumb{background:${c('line2')};border:2px solid ${c('paper2')};border-radius:${t.radius}px}`,
+    `${S} ::-webkit-scrollbar-track{background:${c('paper2')}}`
+  ];
+}
+/* 시노비만: 한지 바탕 · 먹으로 번진 산 · 붉은 해 · 먹 튀긴 판정 띠 · 물결 무늬 에리어 */
+function shinobiOnly(t) {
+  const S = `html[data-vt="${t.key}"]`;
+  const seal = P(...t.accent);
+  return [
+    `${S} body{background:radial-gradient(circle at 84% 130px,${seal} 0 66px,transparent 67px),radial-gradient(circle at 84% 130px,${P(355, 70, 50, 0.16)} 0 150px,transparent 151px),${MOUNTAIN(46, 34, 16, 22, 0.42)},${MOUNTAIN(36, 48, 40, 26, 0.28)},${MOUNTAIN(52, 30, 76, 20, 0.36)},${MOUNTAIN(28, 22, 97, 18, 0.4)},linear-gradient(${P(...t.paper)},${P(38, 42, 84)})!important;background-attachment:fixed!important}`,
+    `${S} .phov .phin{position:relative;background:none!important;border:0!important;box-shadow:none!important;transform:rotate(-4deg)!important;padding:26px 70px!important;color:${P(42, 50, 95)}!important}`,
+    `${S} .phov .phin::before{content:'';position:absolute;inset:-14px -46px;z-index:-1;background:${BLOT}}`,
+    `${S} .phov .pht{font-family:${SERIF}!important;font-weight:700!important;font-size:44px!important}`,
+    `${S} .phov .phs{color:${P(42, 50, 88)}!important}`,
+    `${S} .sgb-area{background:linear-gradient(${P(42, 50, 93, 0.9)},${P(42, 50, 93, 0.9)}),${WAVE} 0 0/40px 20px,${WAVE} 20px 10px/40px 20px!important}`,
+    `${S} .sgb-col b,${S} .sgb-round{font-family:${SERIF};font-weight:700}`,
+    `${S} .sgb-tk{border-radius:0;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);border:0}`
+  ];
+}
+/* 화이트만: 무늬 없는 담백한 바탕 */
+function whiteOnly(t) {
+  return [`html[data-vt="${t.key}"] body{background:${P(...t.paper)}!important}`];
+}
+function build(dir) {
+  const head = name => `${FONTS}\n/* ⚠ 만들어지는 파일 — ${name} 테마. 웹툴 저장소의 tools/theme_light.js 가 만든다 (직접 고치지 않는다) */\n`;
+  fs.writeFileSync(path.join(dir, 'css/shinobi.css'), head('시노비(sg)') + common(THEMES.shinobi).concat(shinobiOnly(THEMES.shinobi)).join('\n') + '\n');
+  fs.writeFileSync(path.join(dir, 'css/white.css'), head('화이트(wh)') + common(THEMES.white).concat(whiteOnly(THEMES.white)).join('\n') + '\n');
+  console.log(dir, '→ css/shinobi.css · css/white.css');
+}
+(process.argv.slice(2).length ? process.argv.slice(2) : ['.']).forEach(build);

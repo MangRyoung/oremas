@@ -12,7 +12,7 @@ window.OM_VT = (() => {
       ['cd', '칼데아'],
       ['wh', '화이트'],
       ['sg', '시노비']
-    ]; /* 11-04 망령: 칼데아(cd) — css/chaldea.css, 세션 노트와 같은 키 · 예전 cdn(칼데아 밤)은 cd 로 읽는다. 12-01 시노비(sg) — css/shinobi.css (tools/theme_sg.js 가 칼데아에서 만든다) */
+    ]; /* 11-04 망령: 칼데아(cd) — css/chaldea.css, 세션 노트와 같은 키 · 예전 cdn(칼데아 밤)은 cd 로 읽는다. 12-01 시노비(sg) — css/shinobi.css (tools/theme_light.js 가 만든다) */
   /* 10-24 망령: 기본을 P4 로 — 그 전에 골라 둔 테마도 한 번만 P4 로 돌려 놓는다 (그 뒤 고른 건 그대로) */
   try {
     if (localStorage.getItem(K + '_d') !== 'p4') {
@@ -32,7 +32,7 @@ window.OM_VT = (() => {
   /* 11-29 망령 「흰색 바탕으로 눈에 피로가 없는 테마도 — 제작기 · 웹툴 · 세션 노트 셋 다」: 화이트(wh) = 칼데아 자리에 html[data-lt] 를 얹어 화면 색을 뒤집는다 (css/vtheme.css 맨 아래) */
   const show = v => {
     const h = document.documentElement;
-    h.setAttribute('data-vt', v === 'wh' ? 'cd' : v);
+    h.setAttribute('data-vt', v); /* 12-01 망령 「화이트 테마도 칼데아 파생이 아니라 제대로」: 화이트(wh)는 이제 제 css(css/white.css)를 쓴다 — 칼데아 자리를 빌리지 않는다 */
     /* 12-01 망령 「도화지랑 묵화 느낌」: 시노비(sg)도 밝기를 뒤집어 한지 바탕으로 쓴다 (css/shinobi.css 의 색은 뒤집히기 전 값) */
     if (v === 'wh' || v === 'sg') h.setAttribute('data-lt', '1');
     else h.removeAttribute('data-lt');
