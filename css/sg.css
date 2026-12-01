@@ -105,3 +105,6 @@
 @keyframes sgbCutIn{0%{opacity:0;transform:translate(60px,-50%)}22%,80%{opacity:1;transform:translateY(-50%)}100%{opacity:0;transform:translate(-40px,-50%)}}
 @media (max-width:640px){.sgb-cutface{width:96px;height:96px;font-size:36px}.sgb-cutin{gap:14px}.sgb-cutband{height:170px;margin-top:-85px}}
 .sgb-fxname em{font-style:normal;font-size:13px;opacity:.9;max-width:86%;text-align:center}
+/* 밝게 뒤집는 테마(html[data-lt])에서는 #000 이 흰 글씨로 보인다 — 붉은 띠 위 글씨 */
+html[data-lt] .sgb-cuttext,html[data-lt] .sgb-fx.ougi .sgb-fxname{color:#000}
+.sgb-tk{z-index:5}
