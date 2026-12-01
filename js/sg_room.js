@@ -1568,7 +1568,42 @@ window.OM_SG_UI = (() => {
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
       .join('');
-    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div>`;
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs" data-emoopen="${esc(c.id)}" title="상대와 특기를 골라 감정 판정을 굴려요">💞 감정 맺기</button><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div>`;
+  }
+  /* 12-01 15:26 망령 「아래 닌자 카드에서 감정 맺기 기능이 있어야 되는거 아냐?」: 카드의 「💞 감정 맺기」 — 상대(얼굴 알약) · 특기(목표값 미리 보기) · 보정만 고르는 작은 창.
+     굴리면 감정 판정(emoJudge) → 성공하면 감정표를 굴리고 두 사람 카드에 고르기 단추가 뜬다 */
+  function openEmo(id) {
+    const c = charOf(id);
+    const others = chars().filter(t => t.id !== id && !t.out);
+    if (!others.length) return A().toast('감정을 맺을 상대가 없어요');
+    const skills = X() ? X().SKILLS.flat() : [];
+    const people = others
+      .map(
+        (t, i) =>
+          `<label class="sgb-pill"><input type="radio" name="sgbEmoWith" data-f="to" value="${esc(t.id)}" ${i ? '' : 'checked'}>${faceHtml(t)}${esc(t.name)}</label>`
+      )
+      .join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 감정 맺기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><b class="small">상대</b>${people}</div><div class="sgb-actline"><b class="small">특기</b><select data-f="skill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-tag ok" data-f="goal"></span><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="go">🎲 감정 판정 굴리기</button></div>${bonusRowHtml(c)}</div>`
+    );
+    const field = name => modal.querySelector(`[data-f="${name}"]`);
+    const showGoal = () => {
+      const goal = X() && X().POS[field('skill').value] ? targetOf(id, field('skill').value) : null;
+      field('goal').textContent = goal ? `목표 ${goal.value}` : '목표 직접 입력';
+    };
+    showGoal();
+    field('skill').onchange = showGoal;
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.bonusemo != null || b.dataset.bonusstage != null) return addBonus(modal, id, b);
+      if (b.dataset.f !== 'go') return;
+      const targetId = modal.querySelector('[data-f="to"]:checked').value;
+      const skill = field('skill').value;
+      const mod = +field('mod').value || 0;
+      A().closeModal();
+      emoJudge(id, targetId, skill, mod);
+    });
   }
   function drawRpBar() {
     watchFx();
@@ -1684,6 +1719,7 @@ window.OM_SG_UI = (() => {
     if (D.sceneend != null) return endScene();
     if (D.scenepick != null) return openScenePicker();
     if (D.sum) return openSummary(D.sum);
+    if (D.emoopen) return openEmo(D.emoopen);
     if (D.dock) {
       ACT_VIEW.dockId = D.dock;
       return draw();
