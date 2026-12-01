@@ -398,3 +398,8 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-itemuse:hover,.sgb-itemuse:focus-visible{color:var(--yel,#ffd12e)}
 .sgb-tk.wait{width:50px;height:50px;margin-left:-25px;font-size:16px}
 [data-cardsum]{cursor:pointer}
+.sgb-emoedit{flex:1 1 100%}
+.sgb-emoedit>summary{display:inline-flex;gap:6px;align-items:center;cursor:pointer;list-style:none}
+.sgb-emoedit>summary::-webkit-details-marker{display:none}
+.sgb-emoedit>summary small{opacity:.7;text-decoration:underline dotted}
+.sgb-emoedit>.sgb-actline{margin-top:5px}

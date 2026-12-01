@@ -52,10 +52,6 @@
       const [id, otherId] = D.emomod.split('|');
       return sendEmoMod(id, otherId);
     }
-    if (D.emodel) {
-      const [id, otherId] = D.emodel.split('|');
-      return A().set(path(id, 'emo', otherId), null);
-    }
     if (D.act) return loadMods().then(() => openAct(...D.act.split('|')));
     if (D.evade) return evade(D.evade);
     if (D.shot) return openShot(D.shot);

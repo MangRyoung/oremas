@@ -42,16 +42,32 @@
     const tabs = SUM_TABS.map(([key, label], i) => `<button type="button" class="${i ? '' : 'on'}" data-sumtab="${key}">${label}</button>`).join('');
     return `${sumBlock('사명', mission)}<div class="sgb-tabs sgb-sumtabs">${tabs}</div>${SUM_TABS.map(([key], i) => `<div class="sgb-pane" data-sumpane="${key}" ${i ? 'hidden' : ''}>${panes[key]}</div>`).join('')}`;
   }
+  /* 12-01 16:42 망령 「감정 지우기는 아래쪽 카드에선 따로 필요 없지 싶고 대신 감정/배경 칸에서 감정의 종류 바꾸기는 있는 편이」:
+     맺은 감정(→)은 요약의 「감정 · 배경」 탭에서 펼쳐 종류를 바꾸거나 지운다. 받은 감정(←)은 상대의 것이라 보기만 */
+  function feelEditHtml(c, otherId, name) {
+    const choices = EMOTIONS.map(pair =>
+      pair
+        .map(kind => `<button type="button" class="btn xs ${kind === name ? 'pri' : ''}" data-emoset="${esc(otherId)}|${kind}">${kind}</button>`)
+        .join('')
+    ).join('<i class="sgb-brk"></i>');
+    return `<details class="sgb-emoedit"><summary class="sgb-emo">→ ${esc(charOf(otherId).name)} · ${esc(name)} <small>바꾸기</small></summary><div class="sgb-actline">${choices}<i class="sgb-brk"></i><button type="button" class="btn xs ghost" data-emoset="${esc(otherId)}|">감정 지우기</button></div></details>`;
+  }
   function sumFeelHtml(c) {
     const gave = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))
-      .map(([otherId, name]) => `<span class="sgb-emo">→ ${esc(charOf(otherId).name)} · ${esc(name)}</span>`);
+      .map(([otherId, name]) => feelEditHtml(c, otherId, name));
     const got = chars()
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`);
     return gave.concat(got).length ? `<div class="sgb-emos">${gave.concat(got).join('')}</div>` : '';
   }
-  function openSummary(id) {
+  async function setFeel(id, otherId, kind) {
+    const c = charOf(id);
+    await A().set(path(id, 'emo', otherId), kind || null);
+    A().sysLog(`${c.name} — ${charOf(otherId).name}에 대한 감정: ${c.emo[otherId]} → ${kind || '지움'}`, 'battle');
+    openSummary(id, 'bg');
+  }
+  function openSummary(id, tabKey) {
     if (!canEdit(id)) return;
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
@@ -61,10 +77,15 @@
     const modal = A().openModal(
       `<div class="sgb-sum"><div class="sgb-sumhead">${face}<div><h2>${esc(c.name)}</h2><div class="sgb-ninhead">${head}${hens}</div>${pipsHtml(c)}</div><span class="sgb-sp"></span><button class="btn ghost" data-x>닫기</button></div>${infoHtml(c)}${sumSheetHtml(id, sheet, sumFeelHtml(c))}</div>`
     );
+    const showTab = key => {
+      modal.querySelectorAll('[data-sumtab]').forEach(b => b.classList.toggle('on', b.dataset.sumtab === key));
+      modal.querySelectorAll('[data-sumpane]').forEach(pane => (pane.hidden = pane.dataset.sumpane !== key));
+    };
+    if (tabKey) showTab(tabKey);
     modal.addEventListener('click', e => {
+      const feel = e.target.closest('[data-emoset]');
+      if (feel) return setFeel(id, ...feel.dataset.emoset.split('|'));
       const tab = e.target.closest('[data-sumtab]');
-      if (!tab) return;
-      modal.querySelectorAll('[data-sumtab]').forEach(b => b.classList.toggle('on', b === tab));
-      modal.querySelectorAll('[data-sumpane]').forEach(pane => (pane.hidden = pane.dataset.sumpane !== tab.dataset.sumtab));
+      if (tab) showTab(tab.dataset.sumtab);
     });
   }
