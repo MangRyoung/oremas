@@ -4194,6 +4194,21 @@ button.tag.solo:hover{border-color:var(--yel2)}
 .dg-card h4 small{font:700 10px sans-serif;letter-spacing:.18em;color:var(--mute)}
 .dg-card p{margin:4px 0;color:var(--fg2)}
 .dg-memo{border-left:3px solid var(--line2);padding-left:8px}
+.dg-card-open{cursor:pointer}.dg-card-open:hover{border-color:var(--dg-acc)}
+.dg-dt{font-size:13px;line-height:1.6;color:var(--fg)}
+.dg-dt-map{display:block;width:100%;max-height:46vh;margin:8px 0;border:1px solid var(--line);background:var(--panel)}
+.dg-dt-map line{stroke:var(--mute);stroke-width:4}
+.dg-dt-map circle{stroke:rgba(0,0,0,.35);stroke-width:2}
+.dg-dt-map circle.st{stroke:var(--fg);stroke-width:5}
+.dg-dt-map text{text-anchor:middle;fill:var(--fg)}
+.dg-dt-map text.ic{font-size:24px;dominant-baseline:central;fill:#10141c}
+.dg-dt-map text.nm{font-size:17px}
+.dg-dt-list{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
+.dg-dt-row{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border:1px solid var(--line)}
+.dg-dt-ic{flex:none;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:#10141c}
+.dg-dt-body{flex:1;min-width:0}
+.dg-dt-body small{color:var(--mute);margin-right:6px}
+.dg-dt-body p{margin:4px 0 0;color:var(--fg2);white-space:pre-wrap}
 .dg-chip{display:inline-block;margin:2px 4px 2px 0;padding:1px 8px;border:1px solid var(--line);font-size:11px;color:var(--fg2)}
 .dg-chip.on{border-color:var(--dg-acc);color:#fff}
 .dg-ico{display:inline-grid;place-items:center;width:30px;height:30px;flex:none;background:var(--c,#555);color:#05060a;font-size:16px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}

@@ -617,6 +617,59 @@ window.OM_DG_UI = (() => {
     ];
   }
   /* 던전이 꺼져 있을 때 (GM 만 보는 화면): 준비한 던전 목록 · 진입 · 관리 */
+  /* 12-01 망령 「여기서 각 던전 클릭하면 상세를 볼 수 있게 해줘야지」: 목록의 던전 칸을 누르면 상세 창 — 지도 한 장 + 방 목록.
+    GM 은 전부(메모 · 조우 · 스킬 체크 · 단서 · 보상), 그 밖의 사람은 이미 공개된 방의 이름 · 종류만 (안개 속 방은 수만 센다) */
+  function detailMapSVG(d, rooms) {
+    const rs = R(d);
+    const shown = new Set(rooms.map(([id]) => id));
+    const lines = links(d)
+      .filter(([a, b]) => shown.has(a) && shown.has(b))
+      .map(([a, b]) => `<line x1="${+rs[a].x || 0}" y1="${+rs[a].y || 0}" x2="${+rs[b].x || 0}" y2="${+rs[b].y || 0}"/>`)
+      .join('');
+    const nodes = rooms
+      .map(([id, r]) => {
+        const t = ty(r.t);
+        return `<g transform="translate(${+r.x || 0} ${+r.y || 0})"><circle r="26" fill="${t.c}"${id === d.st ? ' class="st"' : ''}/><text class="ic">${t.ic}</text><text class="nm" y="46">${H(String(r.n || '').slice(0, 10))}</text></g>`;
+      })
+      .join('');
+    return `<svg class="dg-dt-map" viewBox="0 0 1000 640">${lines}${nodes}</svg>`;
+  }
+  function detailMarks(r) {
+    const out = [];
+    if (r.e || r.w || r.mk)
+      out.push(`조우${r.e ? ' · ' + H(((RO().trainers || {})[r.e] || {}).name || '') : ''}${r.eh ? ' (숨김)' : ''}${r.c ? ' — 끝남' : ''}`);
+    if (r.sk) out.push(`스킬 체크 · ${H(r.sk.label || r.sk.name || r.sk.stat || '')} 목표 ${+r.sk.target || '?'}`);
+    if (r.cl) out.push(`단서 · ${H(r.cl.t || '')}`);
+    if (r.rw) out.push(`보상 · ${H(r.rw.memo || r.rw.flag || '')}`);
+    if (r.rk) out.push('휴식');
+    return out;
+  }
+  function detailRowHTML(id, r, d, isGm) {
+    const t = ty(r.t);
+    const marks = isGm ? detailMarks(r) : [];
+    return `<div class="dg-dt-row"><span class="dg-dt-ic" style="background:${t.c}">${t.ic}</span><div class="dg-dt-body"><b>${H(r.n || '')}</b> <small>${t.k}${id === d.st ? ' · 시작' : ''}${isGm && !r.s ? ' · 안개' : ''}</small>${marks.map(x => `<span class="dg-chip">${x}</span>`).join('')}${isGm && r.m ? `<p>${H(r.m)}</p>` : ''}</div></div>`;
+  }
+  function openDetail(id) {
+    const d = all()[id];
+    if (!d) return;
+    const isGm = gm();
+    const every = Object.entries(R(d));
+    const rooms = isGm ? every : every.filter(([, r]) => r.s);
+    const hidden = every.length - rooms.length;
+    const chips = [
+      d.o ? '주인 · ' + H(d.o) : '',
+      d.a ? H(d.a) : '',
+      d.d ? '기한 · ' + H(d.d) : '',
+      `방 ${every.length}개`,
+      alOn(d) ? '경계도 있음' : '경계도 없음'
+    ]
+      .filter(Boolean)
+      .map(x => `<span class="dg-chip">${x}</span>`)
+      .join('');
+    A().openModal(
+      `<div class="mhead"><h2>${H(d.n || '이름 없는 던전')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="dg dg-dt"><div>${chips}</div>${rooms.length ? detailMapSVG(d, rooms) : ''}<div class="dg-dt-list">${rooms.map(([rid, r]) => detailRowHTML(rid, r, d, isGm)).join('') || '<p class="small dim">아직 공개된 방이 없다.</p>'}</div>${hidden ? `<p class="small dim">안개 속 방 ${hidden}개 — 들어가거나 GM 이 공개하면 보인다.</p>` : ''}</div>`
+    );
+  }
   function idleHTML() {
     const ds = Object.entries(all());
     return `<div class="dg dg-idle"><div class="dg-idle-head"><div><small>DUNGEON</small><h2>던전</h2><p>방을 이어 붙인 지도 위를 일행이 한 칸씩 나아간다. 안개 속 방은 GM 이 공개하거나 일행이 들어가야 보인다. 진입하면 모두의 RP 무대가 던전 방 화면으로 바뀌고(스탠딩 · 대사는 그대로), 이 탭에서 큰 지도와 GM 조작을 한다. 지도 핀에 던전을 걸어 두면 핀에서 바로 진입할 수 있다.</p></div><div class="dg-acts"><button class="btn sm pri" data-a="manage">🛠 던전 관리</button></div></div>
@@ -626,7 +679,7 @@ window.OM_DG_UI = (() => {
            .map(([id, d]) => {
              const o = startOptions(d);
              const n = Object.keys(R(d)).length;
-             return `<div class="dg-card"><h4>${H(d.n || '이름 없는 던전')} <small>방 ${n}개</small></h4>${d.o ? `<span class="dg-chip">주인 · ${H(d.o)}</span>` : ''}${d.a ? `<span class="dg-chip">${H(d.a)}</span>` : ''}${d.d ? `<span class="dg-chip on">기한 · ${H(d.d)}</span>` : ''}${mapLoc(id)}<div class="dg-acts">${o.map(([r, l]) => `<button class="btn sm pri" data-a="enter" data-v="${H(id)}" data-s="${H(r)}">⚔ ${H(l)}</button>`).join('') || '<span class="small dim">방이 없다 — 던전 관리에서 만든다</span>'}</div></div>`;
+             return `<div class="dg-card dg-card-open" data-a="detail" data-v="${H(id)}" title="누르면 상세"><h4>${H(d.n || '이름 없는 던전')} <small>방 ${n}개</small></h4>${d.o ? `<span class="dg-chip">주인 · ${H(d.o)}</span>` : ''}${d.a ? `<span class="dg-chip">${H(d.a)}</span>` : ''}${d.d ? `<span class="dg-chip on">기한 · ${H(d.d)}</span>` : ''}${mapLoc(id)}<div class="dg-acts">${o.map(([r, l]) => `<button class="btn sm pri" data-a="enter" data-v="${H(id)}" data-s="${H(r)}">⚔ ${H(l)}</button>`).join('') || '<span class="small dim">방이 없다 — 던전 관리에서 만든다</span>'}</div></div>`;
            })
            .join('')}</div>`
        : `<div class="dg-card"><p>아직 던전이 없다. <b>던전 관리</b>에서 새로 만들거나 <b>샘플 던전</b>으로 시작해 봐.</p></div>`
@@ -1332,6 +1385,7 @@ window.OM_DG_UI = (() => {
       return;
     }
     if (k === 'walk') return walkPick(v);
+    if (k === 'detail') return openDetail(v);
     if (!gm()) return;
     if (k === 'ptset' && d) return ptSet(d);
     if (k === 'manage') {
