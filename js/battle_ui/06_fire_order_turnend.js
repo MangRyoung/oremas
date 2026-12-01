@@ -20,6 +20,10 @@
         cured.push(k);
       }
     out.push(`${tgt.name} HP ${h < 0 ? '−' + -h : '+' + h} (1/3)${cured.length ? ` · 상태 이상 ${cured.length}개 치유` : ''}`);
+    if (tgt.hp.cur <= 0) {
+      tgt.entry = '';
+      out.push(`${tgt.name}은(는) 쓰러졌다!`);
+    }
   }
   const SYNC_RE = /【동조(?:\s*\(상대\))?】/;
   function syncP(b, m) {
