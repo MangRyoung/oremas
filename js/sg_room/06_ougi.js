@@ -43,23 +43,24 @@
     판정방해: { note: '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요' },
     추가인법: { note: '추가인법 — 정해 둔 인법을 써요' }
   };
+  /* 12-01 20:40 망령 「새 시트로 통째로 교체」: 개조 이름을 개정판 번역(시노비 DB 의 오의 개조 목록)대로 — 운명 → 고정하기, 사거리저하 → 사정거리 저하, 나머지는 띄어쓰기 */
   const MOD_AUTO = {
     감추기: { breakMod: -2 },
     자르기: { add: 1 },
     쏘기: { add: 1 },
-    위력저하: { less: 1 },
+    '위력 저하': { less: 1 },
     흩트리기: { hencho: true },
-    횟수제한: { maxUse: 2 },
-    발동조건: { lifeMax: 3 },
-    요마한정: { only: '요마' },
+    '횟수 제한': { maxUse: 2 },
+    '발동 조건': { lifeMax: 3 },
+    '요마 한정': { only: '요마' },
     늘이기: { range: 1 },
-    사거리저하: { range: -1 },
-    인원한정: { maxTargets: 2 },
-    운명: { healFrom: 5 },
-    회복저하: { healLess: 2 },
+    '사정거리 저하': { range: -1 },
+    '인원 한정': { maxTargets: 2 },
+    고정하기: { healFrom: 5 },
+    '회복 저하': { healLess: 2 },
     펼치기: { guard: 1 },
-    방어저하: { guard: -1 },
-    생명소비: { payLife: true }
+    '방어 저하': { guard: -1 },
+    '생명 소비': { payLife: true }
   };
   const MODS = { rows: null };
   async function loadMods() {

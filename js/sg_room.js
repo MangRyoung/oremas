@@ -247,7 +247,9 @@ window.OM_SG_UI = (() => {
     await releaseHeld();
     if (!end) await fieldRoundRoll();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
-    chars().forEach(c => ops.push([path(c.id, 'cost'), null], [path(c.id, 'pend'), null], [path(c.id, 'acted'), null]));
+    chars().forEach(c =>
+      ops.push([path(c.id, 'cost'), null], [path(c.id, 'usedNin'), null], [path(c.id, 'pend'), null], [path(c.id, 'acted'), null])
+    );
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'peek'], null]);
     if (!end) roundEndRolls();
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
@@ -604,6 +606,7 @@ window.OM_SG_UI = (() => {
     'stageMod',
     'info',
     'cost',
+    'usedNin',
     'out',
     'dead',
     'lastStrike'
@@ -702,7 +705,26 @@ window.OM_SG_UI = (() => {
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
   /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다 */
   const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
-  /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다.
+  /* 12-01 20:36 망령 「이것들도 보충 해둬」 — 규칙 자료 H 명세 「전투 코스트」: 플롯 때는 쓴 코스트 합계가 6 이하, 플롯 공개 뒤에는 플롯 때 쓴 것까지 합쳐 지금 플롯치 이하.
+     코스트 없음 · 0 인 인법은 이미 넘었어도 쓸 수 있다. 상한을 올리는 효과는 모두 더한다(costUp — 행동 칸 머리의 「상한 +」에 적는다). 전투 밖(속도가 없음)은 따지지 않는다 */
+  const PLOT_COST_MAX = 6;
+  function costLimit(c) {
+    const base = meta().phase === 'plot' ? PLOT_COST_MAX : c.pos;
+    return base == null ? null : base + (+c.costUp || 0);
+  }
+  /* H 명세 「같은 이름 인법 제한」: 공격 · 서포트 인법은 라운드마다 한 번. 【연격】처럼 인법 효과로 다시 쓰는 경우가 먼저라, 막지 않고 한 번 알린 뒤 5초 안에 다시 누르면 쓴다 */
+  const ONCE_TYPES = ['공격', '서포트'];
+  const REUSE_MS = 5000;
+  const REUSE = { key: '', at: 0 };
+  const usedThisRound = (c, n) => ONCE_TYPES.includes(n.type) && (c.usedNin || []).includes(n.n);
+  function reuseAsked(id, n) {
+    const key = id + '|' + n.n;
+    const again = REUSE.key === key && Date.now() - REUSE.at < REUSE_MS;
+    REUSE.key = again ? '' : key;
+    REUSE.at = Date.now();
+    return again;
+  }
+  /* 인법 쓰기: 코스트(costLimit) · 같은 이름 제한 · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다.
      12-01 망령 「범위계 인법들은 여러 타겟 지정 가능하도록. 명중은 한번만 굴리고, 명중 보정과 회피 보정도 넣을 수 있어야」:
      targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. 돌려줌 = 실제로 썼는지(코스트가 모자라 못 썼으면 false — 최후의 일격의 사망 처리가 이것을 본다). mods = {hit, evade, special, cost} 는 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것 · cost = 코스트 감소, 16:59) */
   async function useNinpo(id, index, targetIds, mods) {
@@ -711,12 +733,20 @@ window.OM_SG_UI = (() => {
     const targets = (targetIds || []).map(charOf).filter(Boolean);
     const less = Math.min(costOf(n), Math.max(0, +(mods || {}).cost || 0));
     const cost = costOf(n) - less;
-    if (cost && !c.lastStrike && c.pos != null && (+c.cost || 0) + cost > c.pos) {
-      A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 플롯은 ${c.pos}`);
+    const limit = costLimit(c);
+    if (cost && !c.lastStrike && limit != null && (+c.cost || 0) + cost > limit) {
+      A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 쓸 수 있는 것은 ${limit}까지예요`);
+      return false;
+    }
+    if (!c.lastStrike && usedThisRound(c, n) && !reuseAsked(id, n)) {
+      A().toast(`「${n.n}」은 이번 라운드에 이미 썼어요 — 【연격】처럼 효과로 다시 쓰는 것이면 한 번 더 눌러 주세요`);
       return false;
     }
     A().closeModal();
-    if (cost && !c.lastStrike) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
+    const ops = [];
+    if (cost && !c.lastStrike) ops.push([path(id, 'cost'), (+c.cost || 0) + cost]);
+    if (ONCE_TYPES.includes(n.type) && limit != null && !usedThisRound(c, n)) ops.push([path(id, 'usedNin'), (c.usedNin || []).concat(n.n)]);
+    if (ops.length) await A().setMany(ops);
     A().sysLog(
       `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'}${less ? ` − ${less}` : ''})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
       'battle'
@@ -979,23 +1009,24 @@ window.OM_SG_UI = (() => {
     판정방해: { note: '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요' },
     추가인법: { note: '추가인법 — 정해 둔 인법을 써요' }
   };
+  /* 12-01 20:40 망령 「새 시트로 통째로 교체」: 개조 이름을 개정판 번역(시노비 DB 의 오의 개조 목록)대로 — 운명 → 고정하기, 사거리저하 → 사정거리 저하, 나머지는 띄어쓰기 */
   const MOD_AUTO = {
     감추기: { breakMod: -2 },
     자르기: { add: 1 },
     쏘기: { add: 1 },
-    위력저하: { less: 1 },
+    '위력 저하': { less: 1 },
     흩트리기: { hencho: true },
-    횟수제한: { maxUse: 2 },
-    발동조건: { lifeMax: 3 },
-    요마한정: { only: '요마' },
+    '횟수 제한': { maxUse: 2 },
+    '발동 조건': { lifeMax: 3 },
+    '요마 한정': { only: '요마' },
     늘이기: { range: 1 },
-    사거리저하: { range: -1 },
-    인원한정: { maxTargets: 2 },
-    운명: { healFrom: 5 },
-    회복저하: { healLess: 2 },
+    '사정거리 저하': { range: -1 },
+    '인원 한정': { maxTargets: 2 },
+    고정하기: { healFrom: 5 },
+    '회복 저하': { healLess: 2 },
     펼치기: { guard: 1 },
-    방어저하: { guard: -1 },
-    생명소비: { payLife: true }
+    '방어 저하': { guard: -1 },
+    '생명 소비': { payLife: true }
   };
   const MODS = { rows: null };
   async function loadMods() {
@@ -1262,7 +1293,7 @@ window.OM_SG_UI = (() => {
   /* 12-01 16:59 망령 「코스트 펌블 스페셜치 같은 경우는 클릭해서 바꿀 수 있게」: 머리의 세 값은 눌러서 고치는 칸 — 코스트 = 이번 라운드에 쓴 양,
      펌블 = 지금 펌블치(고친 만큼이 fumbleMod 로 남아 속도 · 전장이 바뀌어도 따라간다), 스페셜 = 이 닌자의 스페셜치 */
   function actHeadHtml(c) {
-    const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${c.pos != null ? '/' + c.pos : ''}</label>`;
+    const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${costLimit(c) != null ? '/' + costLimit(c) : ''}</label><label class="sgb-stat" title="코스트 상한을 올리는 효과의 합 — 여러 효과는 모두 더해요"><small>상한 +</small><input type="number" data-f="costUp" min="0" max="20" value="${+c.costUp || 0}"></label>`;
     const fumble = `<label class="sgb-stat" title="펌블치 — 눌러서 고쳐요(인법 · 배경 효과 등)"><small>펌블</small><input type="number" data-f="fumble" min="2" max="12" value="${fumbleOf(c)}"></label>`;
     const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
     return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
@@ -1309,7 +1340,15 @@ window.OM_SG_UI = (() => {
   const metaHtml = text => `<span class="sgb-meta">${esc(text)}</span>`;
   function ninpoCardHtml(c, n, index, foes, locked) {
     const goal = X() && X().POS[n.skill] ? targetOf(c.id, n.skill) : null;
-    const metas = [`《${n.skill || '없음'}》`, `간격 ${n.range || '없음'}`, `코스트 ${n.cost || '없음'}`].map(metaHtml).join('');
+    const metas = [
+      `《${n.skill || '없음'}》`,
+      `간격 ${n.range || '없음'}`,
+      `코스트 ${n.cost || '없음'}`,
+      usedThisRound(c, n) ? '이번 라운드 사용함' : ''
+    ]
+      .filter(Boolean)
+      .map(metaHtml)
+      .join('');
     return `<div class="sgb-nin ${NINPO_KIND[n.type] || ''} ${locked ? 'locked' : ''}"><div class="sgb-ninhead"><b>${esc(n.n)}</b><span class="sgb-tag">${esc(n.type || '')}</span>${metas}${goal ? `<span class="sgb-meta goal">목표 ${goal.value}</span>` : ''}${locked ? '<span class="sgb-meta">🧿 저주로 봉인</span>' : ''}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${esc(n.fx || '')}</div><div class="sgb-ninuse">${ninpoUseHtml(c, n, index, foes, locked)}</div></div>`;
   }
   function ougiUseHtml(c, o, index, others) {
@@ -1454,6 +1493,11 @@ window.OM_SG_UI = (() => {
       const value = Math.max(0, +e.target.value || 0);
       A().set(path(id, 'cost'), value || null);
       A().sysLog(`${charOf(id).name} — 이번 라운드 코스트 ${value}`, 'battle');
+    };
+    field('costUp').onchange = e => {
+      const value = Math.max(0, +e.target.value || 0);
+      A().set(path(id, 'costUp'), value || null);
+      A().sysLog(`${charOf(id).name} — 코스트 상한 +${value}`, 'battle');
     };
     field('fumble').onchange = e => {
       const c = charOf(id);

@@ -95,6 +95,7 @@
     'stageMod',
     'info',
     'cost',
+    'usedNin',
     'out',
     'dead',
     'lastStrike'
