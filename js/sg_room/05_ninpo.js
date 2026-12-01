@@ -66,7 +66,7 @@
       from: c.name,
       by: id,
       n: n.n,
-      dmg: yomaDmg(c, n, auto.dmg),
+      dmg: auto.dmg,
       hencho: auto.hencho,
       mod: (+mods.evade || 0) + formSum(c, 'evade')
     };

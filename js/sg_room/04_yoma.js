@@ -30,35 +30,80 @@
   }
   /* 요마화(규칙 24.04): 생명력 칸 하나를 「부정」으로 — 잃은 것으로 치고 taint 에 적어 둔다. 그 장면 동안 요마화(yoma)이고, 요마화 중에는 생명력과 상관없이 특기를 모두 쓴다(targetOf).
      요마화할 때마다 이형 표 1D6(이미 가진 이형이면 다시 굴린다) — 가진 이형(forms)은 요마화할 때마다 모두 발현한다. 전투가 끝나면 요마화는 풀리고 부정 · 이형은 남는다.
-     자동으로 들어가는 이형: 4 코스트 상한 +3 · 5 【접근전 공격】 대미지 2 · 6 이 닌자의 공격에 대한 회피 · 오의 파훼 −1. 1~3 의 요마 인법은 이름만 알린다(시트에 직접 넣는다).
-     세션 끝의 제어 판정 · 부정 회복은 자동화하지 않았다 */
+     12-01 22:04 망령 「신 이형 표」: 1 이령태 · 2 흉신태 · 3 신화태(요마 인법표 1D6 — 눈마다 인법 둘 가운데 하나를 고른다) · 4 공격태(공격 요마 인법표 1D6) ·
+     5 업마태(코스트 상한 +3) · 6 불시태(이 닌자의 공격에 대한 회피 · 오의 파훼 −1). 5 · 6 만 자동으로 들어가고, 요마 인법은 이름만 알린다(시트에 직접 넣는다).
+     공격 요마 인법표의 0 「강맹한 위력」은 1D6 으로 안 나오는 눈이라 표에 넣지 않았다(쓰려면 시트에 직접). 세션 끝의 부정 회복은 자동화하지 않았다 */
   const FORM_TABLE = [
-    { ninpo: ['부루부루', '카미가쿠시', '요스즈메', '사냥개', '오우마가토키', '쿄고츠'] },
-    { ninpo: ['노부스마', '츠쿠모가미', '미코시', '코다마', '누에', '나마하게'] },
-    { ninpo: ['햐쿠메', '돈코우', '아라하바키', '원령', '오니비', '히루코'] },
-    { text: '코스트 상한 = 플롯치 + 3 · 장비 인법 【뒤흔드는 소리】 습득', costUp: 3 },
-    { text: '【접근전 공격】의 접근전 대미지가 2점', melee: 2 },
-    { text: '이 닌자의 공격에 대한 회피 판정 · 오의 파훼 판정에 −1', evade: -1 }
+    {
+      name: '이령태',
+      ninpo: [
+        ['오우마가토키', '우츠로부네'],
+        ['카미카쿠시', '꿈 포식'],
+        ['쿄고츠', '금빛 체모'],
+        ['코다마', '새끼줄 뱀'],
+        ['츠쿠모가미', '코콘'],
+        ['나마하게', '삼시']
+      ]
+    },
+    {
+      name: '흉신태',
+      ninpo: [
+        ['아라하바키', '아카지타'],
+        ['오니비', '다이다라'],
+        ['원령', '하쿠멘'],
+        ['돈코우', '쟈미'],
+        ['햐쿠메', '키타이'],
+        ['히루코', '이와하다']
+      ]
+    },
+    {
+      name: '신화태',
+      ninpo: [
+        ['누에', '슈노반'],
+        ['노부스마', '오사카베'],
+        ['부루부루', '모노노케'],
+        ['미코시', '카미마이'],
+        ['요스즈메', '메쿠라베'],
+        ['사냥개', '오이테케']
+      ]
+    },
+    { name: '공격태', ninpo: [['검은 손'], ['업의 활'], ['괴질'], ['몰살'], ['정령의 바람'], ['뇌수']] },
+    { name: '업마태', text: '코스트 상한 = 플롯치 + 3 · 장비 인법 【뒤흔드는 소리】 습득', costUp: 3 },
+    { name: '불시태', text: '이 닌자의 공격에 대한 회피 판정 · 오의 파훼 판정에 −1', evade: -1 }
   ];
   const YOMA_BG = '마인';
-  const MELEE_BASIC = '접근전공격';
-  const formText = f => (f.n ? `요마 인법 【${f.n}】` : FORM_TABLE[f.no - 1].text);
-  const formKey = f => f.no + ':' + (f.n || '');
+  const formText = f => {
+    const row = FORM_TABLE[f.no - 1];
+    return `${row.name} — ${f.n ? `요마 인법 【${f.n}】` : row.text || '요마 인법'}`;
+  };
+  const formKey = f => f.no + ':' + (f.row || '');
   const formSum = (c, key) => (c.yoma ? (c.forms || []).reduce((sum, f) => sum + (+FORM_TABLE[f.no - 1][key] || 0), 0) : 0);
-  /* 요마화한 닌자가 【접근전 공격】을 쓰면 대미지를 이형 5 의 값으로 */
-  function yomaDmg(c, n, dmg) {
-    const melee = formSum(c, 'melee');
-    if (!melee || String(n.n || '').replace(/\s/g, '') !== MELEE_BASIC) return dmg;
-    return [{ kind: '접근전', n: melee }];
-  }
+  /* 이형 표를 굴린다 → { no, row, options } (row · options 는 요마 인법표가 있는 이형만). 이미 가진 이형(같은 눈 · 같은 줄)이면 다시 굴린다 */
   function rollForm(have) {
     for (let tries = 0; tries < 60; tries++) {
       const no = d6();
-      const row = FORM_TABLE[no - 1];
-      const made = row.ninpo ? { no, n: row.ninpo[d6() - 1] } : { no };
+      const table = FORM_TABLE[no - 1].ninpo;
+      const row = table ? d6() : 0;
+      const made = table ? { no, row, options: table[row - 1] } : { no };
       if (!have.some(f => formKey(f) === formKey(made))) return made;
     }
     return null;
+  }
+  /* 요마 인법표의 한 눈에 인법이 둘이면 창에서 하나를 고른다 → 고른 이름 (하나뿐이면 그 이름 · 창을 그냥 닫으면 첫째) */
+  function pickFormNinpo(c, made) {
+    const options = made.options || [];
+    if (options.length < 2) return Promise.resolve(options[0] || '');
+    return new Promise(done => {
+      const modal = A().openModal(
+        `<h3>${esc(FORM_TABLE[made.no - 1].name)} — 요마 인법 고르기 (${esc(c.name)})</h3><div class="small muted" style="margin-bottom:8px">요마 인법표 ${made.row} — 둘 가운데 하나를 골라요.</div><div class="row" style="gap:6px;flex-wrap:wrap">${options.map(name => `<button type="button" class="btn sm" data-formnin="${esc(name)}">【${esc(name)}】</button>`).join('')}</div>`
+      );
+      modal.addEventListener('click', e => {
+        const b = e.target.closest('[data-formnin]');
+        if (!b) return;
+        A().closeModal();
+        done(b.dataset.formnin);
+      });
+    });
   }
   const canYoma = c => !c.yoma && !c.out && canEdit(c.id) && (isGm() || ((sheetOf(c.id) || {}).bg || []).some(b => b.n === YOMA_BG));
   /* 패널 이름 옆 꼬리표: 종자의 주인 · 일반인의 예측치 · 요마화(누르면 이형 목록이 풍선으로) · 요마화 단추 */
@@ -97,7 +142,8 @@
   }
   async function becomeYoma(id, field) {
     const c = charOf(id);
-    const made = rollForm(c.forms || []);
+    const rolled = rollForm(c.forms || []);
+    const made = rolled && Object.assign({ no: rolled.no }, rolled.row ? { row: rolled.row, n: await pickFormNinpo(c, rolled) } : {});
     const forms = (c.forms || []).concat(made ? [made] : []);
     await A().setMany([
       [path(id, 'life', field), false],
@@ -106,7 +152,7 @@
       [path(id, 'forms'), forms]
     ]);
     const lines = [`👹 【요마화】 ${c.name} — 「${field}」 생명력이 부정이 됐어요`];
-    if (made) lines.push(`🎲 이형 표 ${made.no} → ${formText(made)}`);
+    if (made) lines.push(`🎲 이형 표 ${made.no}${made.row ? ` · 요마 인법표 ${made.row}` : ''} → ${formText(made)}`);
     if (forms.length > 1) lines.push(`발현한 이형: ${forms.map(formText).join(' / ')}`);
     A().sysLog(lines.join('\n'), 'battle');
   }
