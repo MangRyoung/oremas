@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Song+Myung&family=Nanum+Brush+Script&family=IBM+Plex+Mono:wght@400;500&display=swap');
 /* ⚠ 만들어지는 파일 — 시노비(sg) 테마. 웹툴 저장소의 tools/theme_sg.js 가 css/chaldea.css 에서 만든다 (직접 고치지 않는다) */
 html[data-vt="sg"]{--bg:#0b0a0b;--bg2:#121011;--panel:rgba(20,15,16,.92);--panel2:#1b1517;--line:rgba(240,230,210,.3);--line2:rgba(240,230,210,.62);--fg:#f1e9dc;--fg2:#d6c9b4;--mute:#a39683;--red:#d8343f;--red2:#ef5a62;--blue:#d8343f;--sgc:#d8343f}
 html[data-vt="sg"] .vtsw button.on{background:#d8343f;color:#160b0c}
@@ -142,3 +142,21 @@ html[data-vt="sg"] .msg.me .bub{color:#160b0c;font-weight:500;box-shadow:2px 2px
 html[data-vt="sg"] .msg.me .bub .who{color:#4a1c24;font-weight:700}
 html[data-vt="sg"] .msg.me.narr .bub{color:#35181e}
 html[data-vt="sg"] .msg.me .bub a{color:#52161f}
+html[data-vt="sg"] body{background:radial-gradient(circle at 86% 120px,rgba(216,52,63,.5) 0 84px,rgba(216,52,63,.14) 85px 150px,transparent 151px),radial-gradient(900px 500px at 12% 108%,rgba(20,15,16,.0) 0,rgba(0,0,0,.55) 100%),radial-gradient(circle at 50% 100%,transparent 11px,rgba(240,230,210,.045) 11px 12px,transparent 12px 15px,rgba(240,230,210,.045) 15px 16px,transparent 16px 19px,rgba(240,230,210,.045) 19px 20px,transparent 20px) 0 0/40px 20px,radial-gradient(circle at 50% 100%,transparent 11px,rgba(240,230,210,.045) 11px 12px,transparent 12px 15px,rgba(240,230,210,.045) 15px 16px,transparent 16px 19px,rgba(240,230,210,.045) 19px 20px,transparent 20px) 20px 10px/40px 20px,linear-gradient(#0d0b0c,#080607)!important;background-attachment:fixed!important}
+html[data-vt="sg"] body::before{content:'忍';position:fixed;right:22px;bottom:10px;z-index:0;font:400 190px/1 'Nanum Brush Script','Song Myung',serif;color:rgba(216,52,63,.1);pointer-events:none;text-shadow:0 0 40px rgba(216,52,63,.12)}
+html[data-vt="sg"] .top{background:linear-gradient(#0b0909,#161012)!important;border-bottom:3px double #d8343f!important;box-shadow:0 6px 18px rgba(0,0,0,.6),inset 0 -8px 12px -8px rgba(216,52,63,.35)!important}
+html[data-vt="sg"] .top .name,html[data-vt="sg"] .top h1,html[data-vt="sg"] h2{font-family:'Nanum Brush Script','Song Myung',serif!important;font-weight:400!important;letter-spacing:.04em!important;color:#faf4e8!important;text-shadow:2px 2px 0 rgba(216,52,63,.45)}
+html[data-vt="sg"] .top .name,html[data-vt="sg"] .top h1{font-size:30px!important}
+html[data-vt="sg"] .btn{clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);border-radius:0!important;border:1px solid rgba(240,230,210,.45)!important;border-left:3px solid #d8343f!important;box-shadow:none!important;transform:none!important}
+html[data-vt="sg"] .btn>*{transform:none!important}
+html[data-vt="sg"] .btn:hover{background:#d8343f!important;color:#fff7ef!important}
+html[data-vt="sg"] .btn.pri{background:#b3202b!important;color:#fff7ef!important;border-color:#f1e9dc!important}
+html[data-vt="sg"] .modal,html[data-vt="sg"] .card{border-radius:0!important;border:1px solid rgba(240,230,210,.4)!important;border-top:3px solid #d8343f!important;background:linear-gradient(rgba(26,20,22,.97),rgba(14,10,11,.97))!important;box-shadow:6px 6px 0 rgba(0,0,0,.55)!important}
+html[data-vt="sg"] ::selection{background:#d8343f;color:#fff}
+html[data-vt="sg"] ::-webkit-scrollbar{width:10px;height:10px}
+html[data-vt="sg"] ::-webkit-scrollbar-thumb{background:#5a1a20;border:2px solid #0b0a0b}
+html[data-vt="sg"] ::-webkit-scrollbar-track{background:#0b0a0b}
+html[data-vt="sg"] .sgb-area,html[data-vt="sg"] .sgsheet{background:linear-gradient(rgba(12,9,10,.86),rgba(12,9,10,.86)),radial-gradient(circle at 50% 100%,transparent 11px,rgba(240,230,210,.045) 11px 12px,transparent 12px 15px,rgba(240,230,210,.045) 15px 16px,transparent 16px 19px,rgba(240,230,210,.045) 19px 20px,transparent 20px) 0 0/40px 20px,radial-gradient(circle at 50% 100%,transparent 11px,rgba(240,230,210,.045) 11px 12px,transparent 12px 15px,rgba(240,230,210,.045) 15px 16px,transparent 16px 19px,rgba(240,230,210,.045) 19px 20px,transparent 20px) 20px 10px/40px 20px!important;border:1px solid rgba(240,230,210,.4)!important}
+html[data-vt="sg"] .sgb-col b{font-family:'Nanum Brush Script','Song Myung',serif;font-size:30px;color:#f1e9dc}
+html[data-vt="sg"] .sgb-tk{border-radius:4px;transform:rotate(45deg);border-color:#f1e9dc;box-shadow:0 0 0 2px #0b0a0b,0 0 14px rgba(216,52,63,.55)}
+html[data-vt="sg"] .sgb-round{font-family:'Nanum Brush Script','Song Myung',serif;font-size:26px}
