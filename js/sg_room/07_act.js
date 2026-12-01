@@ -125,7 +125,7 @@
     const gap = at => `<i class="gap ${gaps[at % 6] ? 'fill' : ''}"></i>`;
     const cell = (name, column) => {
       const goal = targetOf(id, name);
-      return `<button type="button" class="${owned.has(name) ? 'own' : ''} ${name === picked ? 'on' : ''} ${lost(column)}" data-skill="${esc(name)}"><span>${esc(name)}</span>${goal ? `<b>${goal.value}</b>` : ''}</button>`;
+      return `<button type="button" class="${owned.has(name) && !lost(column) ? 'own' : ''} ${name === picked ? 'on' : ''} ${lost(column)}" data-skill="${esc(name)}"><span>${esc(name)}</span>${goal ? `<b>${goal.value}</b>` : ''}</button>`;
     };
     const line = cells => cells.map((html, i) => gap(i) + html).join('') + gap(6);
     return `<div class="sgb-skills">${line(FIELDS.map((f, i) => `<b class="${lost(i)}" data-field="${f}">${f}</b>`))}${X()

@@ -292,14 +292,18 @@ window.OM_SG_UI = (() => {
     henCount(c, 'fumble_up') +
     (calm ? 0 : +fieldFx().fumble || 0) +
     (+c.fumbleMod || 0);
+  /* 12-01 17:08 망령 「부위 소실에 의한 판정치 변경 안되고 있는거 아님?」: 생명력을 잃은 분야의 특기는 가진 것으로 치지 않는다 —
+     목표값은 남은 분야의 특기에서만 센다(마비로 막힌 특기도 뺀다) */
   function targetOf(id, skill) {
     const sheet = sheetOf(id);
     if (!sheet || !X() || !(sheet.skills || []).length) return null;
     const gaps = skillGaps(sheet);
-    const locked = lockedOf(charOf(id), 'skill_lock');
+    const c = charOf(id) || {};
+    const locked = lockedOf(c, 'skill_lock');
+    const fieldLost = k => X().POS[k] && (c.life || {})[FIELDS[X().POS[k][1]]] === false;
     return X().target(
       skill,
-      sheet.skills.filter(k => !locked.includes(k)),
+      sheet.skills.filter(k => !locked.includes(k) && !fieldLost(k)),
       gaps,
       sheet.wrap
     );
@@ -936,7 +940,7 @@ window.OM_SG_UI = (() => {
     const gap = at => `<i class="gap ${gaps[at % 6] ? 'fill' : ''}"></i>`;
     const cell = (name, column) => {
       const goal = targetOf(id, name);
-      return `<button type="button" class="${owned.has(name) ? 'own' : ''} ${name === picked ? 'on' : ''} ${lost(column)}" data-skill="${esc(name)}"><span>${esc(name)}</span>${goal ? `<b>${goal.value}</b>` : ''}</button>`;
+      return `<button type="button" class="${owned.has(name) && !lost(column) ? 'own' : ''} ${name === picked ? 'on' : ''} ${lost(column)}" data-skill="${esc(name)}"><span>${esc(name)}</span>${goal ? `<b>${goal.value}</b>` : ''}</button>`;
     };
     const line = cells => cells.map((html, i) => gap(i) + html).join('') + gap(6);
     return `<div class="sgb-skills">${line(FIELDS.map((f, i) => `<b class="${lost(i)}" data-field="${f}">${f}</b>`))}${X()

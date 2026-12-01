@@ -33,14 +33,18 @@
     henCount(c, 'fumble_up') +
     (calm ? 0 : +fieldFx().fumble || 0) +
     (+c.fumbleMod || 0);
+  /* 12-01 17:08 망령 「부위 소실에 의한 판정치 변경 안되고 있는거 아님?」: 생명력을 잃은 분야의 특기는 가진 것으로 치지 않는다 —
+     목표값은 남은 분야의 특기에서만 센다(마비로 막힌 특기도 뺀다) */
   function targetOf(id, skill) {
     const sheet = sheetOf(id);
     if (!sheet || !X() || !(sheet.skills || []).length) return null;
     const gaps = skillGaps(sheet);
-    const locked = lockedOf(charOf(id), 'skill_lock');
+    const c = charOf(id) || {};
+    const locked = lockedOf(c, 'skill_lock');
+    const fieldLost = k => X().POS[k] && (c.life || {})[FIELDS[X().POS[k][1]]] === false;
     return X().target(
       skill,
-      sheet.skills.filter(k => !locked.includes(k)),
+      sheet.skills.filter(k => !locked.includes(k) && !fieldLost(k)),
       gaps,
       sheet.wrap
     );
