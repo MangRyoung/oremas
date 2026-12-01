@@ -293,3 +293,10 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
   .sgb-main{grid-template-columns:1fr;grid-template-rows:auto minmax(320px,1fr)}
   .sgb-side{flex-direction:column;overflow:visible}
 }
+/* 왼쪽 칸이 길어져도 겹치지 않게: 가운데 줄은 제 키만큼 자라고, 좁은 무대에서는 속도 에리어 → 참전 줄 → 내 칸 차례로 쌓는다 */
+.scene>.sgb>.sgb-main{flex:1 0 auto}
+.sgb-main>.sgb-area{align-self:start;min-height:360px}
+@container sgb (max-width:640px){
+  .sgb-main{display:flex;flex-direction:column-reverse;gap:8px}
+  .scene>.sgb>.sgb-row{order:0}
+}
