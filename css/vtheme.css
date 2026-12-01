@@ -535,6 +535,13 @@ html[data-lt] :is(img,video,canvas,iframe,[style*="url("],[style*="background:#"
 /* 11-29 19:40 망령 「파랑 + 검은 글씨 존은 회색 언저리로 · 벤치 소지 포켓몬의 검은 바탕은 회색으로 · 시트 포켓몬 상세의 갈색 창도 회색 언저리로」
    (아래 색은 뒤집히기 전 값 — #3b3f46 은 밝은 회색, #fff 는 검은 글씨가 된다. 좌측 표시는 왼쪽 파란 띠로 남긴다) */
 html[data-lt] :is(.bstat .turn,.bcol.left .sname,.ahead.left,.alab.left,.eq){background:#3b3f46!important;color:#fff!important;text-shadow:none!important}
+/* 12-01 20:32 망령 「시노비랑 화이트 테마 턴 안보여」: 턴 칸의 「TURN」 글자(.tlab)는 상성 딱지와 이름이 같아 제 빛깔(#444)을 따로 가져서, 밝게 뒤집힌 화면에서 바탕에 묻혔다 — 칸의 글자색을 따르게 */
+html[data-lt] .bstat .turn .tlab{color:#fff!important}
+/* 12-01 20:33 망령 「도감/타임 쪽도」: 포켓몬 카드(.mon)는 밝은 테마에서 되뒤집혀 본디 밝은 카드로 보이는데, 테마가 단추 글자를 밝은 빛(뒤집힐 것을 셈한 값)으로 정해
+   속이 빈 단추(도감 · 타임 · ⇄ 에리어)의 글자가 밝은 카드에 묻혔다 — 카드 안의 빈 단추는 본디 빛깔(어두운 글자)로.
+   오른쪽 에리어 딱지(우측 A · B)도 분홍 바탕에 밝은 글자라 흐렸다 — 위 머리띠(우측)처럼 어두운 글자로 */
+html[data-lt] .mon .btn.ghost{color:#222!important;border-color:#777!important}
+html[data-lt] .area .alab.right{color:#fff!important}
 html[data-lt] :is(.bcol.left .sname,.ahead.left,.alab.left){box-shadow:inset 5px 0 0 #4aa3ff!important}
 html[data-lt] .mon{background:#e3e5e9!important}
 html[data-lt] .pportrait{background:#dfe2e7!important}
