@@ -199,6 +199,7 @@
     if (emoMod) notes.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
     if (stageMod) notes.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
     if (recallMod) notes.push(`회상 장면 +${recallMod} 이 들어갔어요`);
+    if (slumpMod(c)) notes.push(`펌블 표 — 이 사이클 판정 ${slumpMod(c)}`);
     const label = opt.label || '';
     const tag = `${c.name} 《${skill}》${label ? ' ' + label : ''}`;
     const waved = waveFail(c, tag, opt.calm);
@@ -220,7 +221,7 @@
       goal,
       kind: opt.kind || '',
       calm: !!opt.calm,
-      mod: (+opt.mod || 0) + ambition + emoMod + stageMod + recallMod,
+      mod: (+opt.mod || 0) + ambition + emoMod + stageMod + recallMod + slumpMod(c),
       fumbleAt: fumbleOf(c, opt.calm),
       specialAt: opt.special != null ? opt.special : specialOf(c),
       via: auto && auto.none ? ' (쓸 수 있는 특기 없음)' : auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '',

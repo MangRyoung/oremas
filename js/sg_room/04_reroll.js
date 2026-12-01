@@ -96,6 +96,7 @@
     'recallMod',
     'recalled',
     'wave',
+    'slump',
     'yoma',
     'forms',
     'taint',
