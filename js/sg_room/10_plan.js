@@ -31,7 +31,10 @@
       .map(([key, name]) => {
         const events = (plan.events || {})[key] || [];
         const lines = events
-          .map(event => `<div class="sgb-ninfx pre"><b>${esc(event.n || '')}</b>${event.text ? ' — ' + esc(event.text) : ''}</div>`)
+          .map(
+            (event, i) =>
+              `<div class="sgb-actline"><span class="sgb-ninfx pre" style="flex:1"><b>${esc(event.n || '')}</b>${event.text ? ' — ' + esc(event.text) : ''}</span><button type="button" class="btn xs" data-planevent="${key}|${i}" title="일어날 일(이름)만 채팅에 내요 — GM 메모는 안 나가요">채팅에 내기</button></div>`
+          )
           .join('');
         return `<div class="sgb-nin ${key === planNowKey() ? 'ougi' : ''}"><div class="sgb-ninhead"><b>${name}</b>${key === planNowKey() ? '<span class="sgb-tag ok">지금</span>' : ''}</div>${lines || '<div class="small muted">적어 둔 이벤트가 없어요</div>'}</div>`;
       })
@@ -63,13 +66,26 @@
       return A().toast(e.message);
     }
     const boxes = planBoxHtml(plan, 'prizes', '프라이즈') + planBoxHtml(plan, 'enigmas', '에니그마');
+    /* 17:52 점검: 도안의 사이클 수와 방의 사이클 수가 다르면 맞추는 단추 */
+    const cycleFix =
+      (+plan.cycles || 3) !== cycleMax()
+        ? `<div class="sgb-actline"><span class="small">도안은 ${+plan.cycles || 3}사이클, 이 방은 ${cycleMax()}사이클이에요.</span><button type="button" class="btn xs pri" data-plancycle="${+plan.cycles || 3}">방을 ${+plan.cycles || 3}사이클로 맞추기</button></div>`
+        : '';
     const modal = A().openModal(
-      `<div class="mhead"><h2>도안${plan.title ? ' — ' + esc(plan.title) : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">GM 만 보는 창이에요. 고치기는 세션 노트의 「시나리오 → 도안」에서.</div>${sumBlock('핸드아웃', planHandHtml(plan))}${sumBlock('페이즈 이벤트', planEventsHtml(plan))}${sumBlock('프라이즈 · 에니그마', boxes)}`
+      `<div class="mhead"><h2>도안${plan.title ? ' — ' + esc(plan.title) : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">GM 만 보는 창이에요. 고치기는 세션 노트의 「시나리오 → 도안」에서.</div>${cycleFix}${sumBlock('핸드아웃', planHandHtml(plan))}${sumBlock('페이즈 이벤트', planEventsHtml(plan))}${sumBlock('프라이즈 · 에니그마', boxes)}`
     );
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.planhand) return sendHandout(plan, b.dataset.planhand);
+      if (b.dataset.plancycle) {
+        A().closeModal();
+        return A().set(['battle', 'sg', 'cycleMax'], +b.dataset.plancycle);
+      }
+      if (b.dataset.planevent) {
+        const [key, index] = b.dataset.planevent.split('|');
+        return A().sysLog(`【이벤트】 ${((plan.events || {})[key] || [])[+index].n || ''}`, 'battle');
+      }
       if (!b.dataset.planshow) return;
       const [listKey, i] = b.dataset.planshow.split('|');
       const row = plan[listKey][+i];
