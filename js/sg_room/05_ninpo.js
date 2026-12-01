@@ -148,7 +148,30 @@
       );
     };
   }
+  /* 12-01 17:06 망령 「같은 플롯일 땐 공격 처리가 즉시 적용되는게 아니라 플롯에서 다 행동 끝나면 동시 적용 처리 되는 룰도」:
+     때린 닌자와 같은 속도 칸에 다른 닌자가 있으면(동시 행동) 대미지를 바로 넣지 않고 방에 모아 둔다(battle.sg.held) —
+     GM 이 위 띠의 「동시 행동 끝」을 누르면(또는 다음 라운드로 넘어갈 때) 한꺼번에 들어간다. 집단전 대미지(변조표 굴림)도 같이 미뤄진다. 오의에 딸린 변조 · 인법의 다른 효과는 미루지 않는다 */
+  const actsTogether = byId => {
+    const by = charOf(byId);
+    return !!by && phase() === 'open' && by.pos != null && chars().some(t => t.id !== byId && !t.out && t.pos === by.pos);
+  };
   async function applyDamage(id, list, byId) {
+    if (!(list || []).length) return;
+    if (!actsTogether(byId)) return dealDamage(id, list, byId);
+    await A().set(['battle', 'sg', 'held'], (meta().held || []).concat({ id, list, by: byId }));
+    A().sysLog(
+      `동시 행동(속도 ${charOf(byId).pos}) — ${charOf(id).name}이(가) 받을 ${list.map(d => `${d.kind} ${d.n}점`).join(' · ')}은 이 속도의 행동이 다 끝난 뒤에 들어가요`,
+      'battle'
+    );
+  }
+  async function releaseHeld() {
+    const held = meta().held || [];
+    if (!held.length) return;
+    await A().set(['battle', 'sg', 'held'], null);
+    A().sysLog(`【동시 행동 끝】 미뤄 둔 대미지 ${held.length}건이 들어가요`, 'battle');
+    for (const h of held) if (charOf(h.id)) await dealDamage(h.id, h.list, h.by);
+  }
+  async function dealDamage(id, list, byId) {
     for (const d of list || []) {
       if (d.kind === '접근전') await meleeDamage(id, d.n);
       else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) await rollHencho(id, '변조표');

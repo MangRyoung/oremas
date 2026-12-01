@@ -88,6 +88,7 @@ window.OM_SG_UI = (() => {
     exLost: +sheet.exLost || 0,
     hencho: sheet.hencho || [],
     items: sheetItems(full || sheet),
+    size: sheet.size || null,
     pos: null,
     out: false
   });
@@ -243,6 +244,7 @@ window.OM_SG_UI = (() => {
     } catch (e) {}
   }
   async function nextRound(end) {
+    await releaseHeld();
     if (!end) await fieldRoundRoll();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
     chars().forEach(c => ops.push([path(c.id, 'cost'), null], [path(c.id, 'pend'), null]));
@@ -608,7 +610,30 @@ window.OM_SG_UI = (() => {
       );
     };
   }
+  /* 12-01 17:06 망령 「같은 플롯일 땐 공격 처리가 즉시 적용되는게 아니라 플롯에서 다 행동 끝나면 동시 적용 처리 되는 룰도」:
+     때린 닌자와 같은 속도 칸에 다른 닌자가 있으면(동시 행동) 대미지를 바로 넣지 않고 방에 모아 둔다(battle.sg.held) —
+     GM 이 위 띠의 「동시 행동 끝」을 누르면(또는 다음 라운드로 넘어갈 때) 한꺼번에 들어간다. 집단전 대미지(변조표 굴림)도 같이 미뤄진다. 오의에 딸린 변조 · 인법의 다른 효과는 미루지 않는다 */
+  const actsTogether = byId => {
+    const by = charOf(byId);
+    return !!by && phase() === 'open' && by.pos != null && chars().some(t => t.id !== byId && !t.out && t.pos === by.pos);
+  };
   async function applyDamage(id, list, byId) {
+    if (!(list || []).length) return;
+    if (!actsTogether(byId)) return dealDamage(id, list, byId);
+    await A().set(['battle', 'sg', 'held'], (meta().held || []).concat({ id, list, by: byId }));
+    A().sysLog(
+      `동시 행동(속도 ${charOf(byId).pos}) — ${charOf(id).name}이(가) 받을 ${list.map(d => `${d.kind} ${d.n}점`).join(' · ')}은 이 속도의 행동이 다 끝난 뒤에 들어가요`,
+      'battle'
+    );
+  }
+  async function releaseHeld() {
+    const held = meta().held || [];
+    if (!held.length) return;
+    await A().set(['battle', 'sg', 'held'], null);
+    A().sysLog(`【동시 행동 끝】 미뤄 둔 대미지 ${held.length}건이 들어가요`, 'battle');
+    for (const h of held) if (charOf(h.id)) await dealDamage(h.id, h.list, h.by);
+  }
+  async function dealDamage(id, list, byId) {
     for (const d of list || []) {
       if (d.kind === '접근전') await meleeDamage(id, d.n);
       else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) await rollHencho(id, '변조표');
@@ -1434,7 +1459,12 @@ window.OM_SG_UI = (() => {
     const gm = isGm()
       ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<button class="btn sm ghost" data-end>전투 끝</button>`
       : '';
-    return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
+    const held = (meta().held || []).length;
+    const heldBtn =
+      held && isGm()
+        ? `<button class="btn sm pri sgb-evade" data-heldgo title="같은 속도의 행동이 다 끝났으면 눌러요 — 미뤄 둔 대미지가 한꺼번에 들어가요">동시 행동 끝 · 대미지 ${held}건</button>`
+        : '';
+    return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 토큰 크기(sg.size) — 보이는 것만 · 룰은 그대로 */
@@ -2207,6 +2237,7 @@ window.OM_SG_UI = (() => {
     if (D.load != null) return openLoad();
     if (D.reveal != null) return reveal();
     if (D.next != null) return nextRound(false);
+    if (D.heldgo != null) return releaseHeld();
     if (D.cyclepick != null) return openCycle();
     if (D.sceneowner != null) return openSceneOwner();
     if (D.sceneend != null) return endScene();

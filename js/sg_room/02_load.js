@@ -33,6 +33,7 @@
     exLost: +sheet.exLost || 0,
     hencho: sheet.hencho || [],
     items: sheetItems(full || sheet),
+    size: sheet.size || null,
     pos: null,
     out: false
   });
