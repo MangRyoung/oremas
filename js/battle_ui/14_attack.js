@@ -2143,7 +2143,7 @@
         !ACCKEEP &&
         $('#achk', md).checked &&
         F() &&
-        ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion', 'Derange'].some(k => (atk.states || {})[k] && k !== opt.skipSt)
+        ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion'].some(k => (atk.states || {})[k] && k !== opt.skipSt)
       ) {
         const am = JSON.parse(JSON.stringify(atk));
         const r = F().actionCheck(am, {
