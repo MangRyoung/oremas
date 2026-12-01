@@ -240,12 +240,14 @@ window.OM_SG_UI = (() => {
       .map(c => `${c.name} ${plots[c.id]}`)
       .join(' · ');
     A().sysLog(`【플롯 공개】 라운드 ${round()} — ${line}`, 'battle');
+    bossRevealLog();
     try {
       window.OM_CUTIN.phase('플롯 공개', `라운드 ${round()}`, true);
     } catch (e) {}
   }
   async function nextRound(end) {
     await releaseHeld();
+    if (!end) await bossRoundEnd();
     if (!end) await fieldRoundRoll();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
     chars().forEach(c =>
@@ -933,6 +935,7 @@ window.OM_SG_UI = (() => {
       tags.push(
         `<button type="button" class="sgb-tag" data-yoma="${esc(c.id)}" title="${esc(taint + (forms || '요마화 — 생명력 칸 하나를 부정으로 바꾸고 이형 표를 굴려요'))}">요마화</button>`
       );
+    tags.push(bossTagHtml(c));
     return tags.join('');
   }
   function openYoma(id) {
@@ -1044,6 +1047,34 @@ window.OM_SG_UI = (() => {
           'battle'
         )
     });
+  }
+  /* 12-01 21:45 망령 「남은거 계속 계 속 해」 — 보스 요마(규칙 24.02): GM 이 상태이상 줄의 꼬리표를 누를 때마다 없음 → 폭위 1 → 폭위 2 → 군세(boss).
+     폭위 n = 속도 0 처리가 끝난 뒤의 추가 공격 n회(중급요마 1 · 상급요마 2)를 플롯 공개 때 알리고, 라운드가 끝날 때도 상태이상 회복 판정을 한다(08_hencho cureRolls).
+     군세 = 라운드 끝에 원군을 알린다. 추가 공격 자체와 원군 · 친위대를 내보내는 것은 GM 이 한다 */
+  const BOSS_MODES = ['', '폭위 1', '폭위 2', '군세'];
+  const bossRage = c => (/^폭위/.test(c.boss || '') ? +c.boss.split(' ')[1] : 0);
+  const bossTagHtml = c => {
+    if (!isGm()) return c.boss ? `<span class="sgb-tag out">보스 · ${esc(c.boss)}</span>` : '';
+    if (!c.boss && c.kind !== '요마') return '';
+    return `<button type="button" class="sgb-tag ${c.boss ? 'out' : ''}" data-boss="${esc(c.id)}" title="보스 요마 — 누를 때마다 없음 → 폭위 1(중급요마) → 폭위 2(상급요마) → 군세">${c.boss ? '보스 · ' + esc(c.boss) : '보스 아님'}</button>`;
+  };
+  async function nextBoss(id) {
+    const c = charOf(id);
+    const next = BOSS_MODES[(BOSS_MODES.indexOf(c.boss || '') + 1) % BOSS_MODES.length];
+    await A().set(path(id, 'boss'), next || null);
+    A().sysLog(`${c.name} — ${next ? '보스 요마: ' + next : '보스 표시를 뗐어요'}`, 'battle');
+  }
+  function bossRevealLog() {
+    const lines = chars()
+      .filter(c => !c.out && bossRage(c))
+      .map(c => `폭위 — ${c.name}: 속도 0 처리가 끝난 뒤 추가 공격 ${bossRage(c)}회 (코스트 · 같은 이름 제한은 그대로 · 오의는 못 써요)`);
+    if (lines.length) A().sysLog(lines.join('\n'), 'battle');
+  }
+  async function bossRoundEnd() {
+    for (const c of chars().filter(x => !x.out && x.boss)) {
+      if (bossRage(c)) await cureRolls(c);
+      else A().sysLog(`군세 — ${c.name}: 자신 말고 동료가 3명 이하면 정해 둔 저급요마 1명을 원군으로 참가시킬 수 있어요`, 'battle');
+    }
   }
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
@@ -2073,14 +2104,15 @@ window.OM_SG_UI = (() => {
     if (hit) for (const c of chars().filter(x => !x.out && x.pos != null)) await meleeDamage(c.id, 1);
   }
   /* 사이클 끝(GM): 회복 특기가 있는 상태이상마다 회복 판정 — 성공하면 그 상태이상이 풀린다 */
-  async function cycleEnd() {
-    for (const c of chars()) {
-      for (const name of [...new Set(c.hencho || [])]) {
-        const h = henOf(name);
-        if (h.when === 'scene' || !h.cure) continue;
-        await judge(c.id, h.cure, { kind: 'etc', calm: true, label: `${h.icon || ''} ${name} 회복`, then: r => r.ok && cureHencho(c.id, name) });
-      }
+  async function cureRolls(c) {
+    for (const name of [...new Set(c.hencho || [])]) {
+      const h = henOf(name);
+      if (h.when === 'scene' || !h.cure) continue;
+      await judge(c.id, h.cure, { kind: 'etc', calm: true, label: `${h.icon || ''} ${name} 회복`, then: r => r.ok && cureHencho(c.id, name) });
     }
+  }
+  async function cycleEnd() {
+    for (const c of chars()) await cureRolls(c);
   }
   function cureHencho(id, name) {
     const cur = charOf(id);
@@ -3305,6 +3337,7 @@ window.OM_SG_UI = (() => {
     if (D.regpick != null) return nextReg();
     if (D.yoma) return openYoma(D.yoma);
     if (D.control) return openControl(D.control);
+    if (D.boss) return nextBoss(D.boss);
     if (D.waveoff) return clearWave(D.waveoff);
     if (D.recall) return openRecall(D.recall);
     if (D.emopick) {

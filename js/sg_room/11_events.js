@@ -55,6 +55,7 @@
     if (D.regpick != null) return nextReg();
     if (D.yoma) return openYoma(D.yoma);
     if (D.control) return openControl(D.control);
+    if (D.boss) return nextBoss(D.boss);
     if (D.waveoff) return clearWave(D.waveoff);
     if (D.recall) return openRecall(D.recall);
     if (D.emopick) {

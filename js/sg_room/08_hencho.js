@@ -58,14 +58,15 @@
     if (hit) for (const c of chars().filter(x => !x.out && x.pos != null)) await meleeDamage(c.id, 1);
   }
   /* 사이클 끝(GM): 회복 특기가 있는 상태이상마다 회복 판정 — 성공하면 그 상태이상이 풀린다 */
-  async function cycleEnd() {
-    for (const c of chars()) {
-      for (const name of [...new Set(c.hencho || [])]) {
-        const h = henOf(name);
-        if (h.when === 'scene' || !h.cure) continue;
-        await judge(c.id, h.cure, { kind: 'etc', calm: true, label: `${h.icon || ''} ${name} 회복`, then: r => r.ok && cureHencho(c.id, name) });
-      }
+  async function cureRolls(c) {
+    for (const name of [...new Set(c.hencho || [])]) {
+      const h = henOf(name);
+      if (h.when === 'scene' || !h.cure) continue;
+      await judge(c.id, h.cure, { kind: 'etc', calm: true, label: `${h.icon || ''} ${name} 회복`, then: r => r.ok && cureHencho(c.id, name) });
     }
+  }
+  async function cycleEnd() {
+    for (const c of chars()) await cureRolls(c);
   }
   function cureHencho(id, name) {
     const cur = charOf(id);

@@ -58,12 +58,14 @@
       .map(c => `${c.name} ${plots[c.id]}`)
       .join(' · ');
     A().sysLog(`【플롯 공개】 라운드 ${round()} — ${line}`, 'battle');
+    bossRevealLog();
     try {
       window.OM_CUTIN.phase('플롯 공개', `라운드 ${round()}`, true);
     } catch (e) {}
   }
   async function nextRound(end) {
     await releaseHeld();
+    if (!end) await bossRoundEnd();
     if (!end) await fieldRoundRoll();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
     chars().forEach(c =>

@@ -78,6 +78,7 @@
       tags.push(
         `<button type="button" class="sgb-tag" data-yoma="${esc(c.id)}" title="${esc(taint + (forms || '요마화 — 생명력 칸 하나를 부정으로 바꾸고 이형 표를 굴려요'))}">요마화</button>`
       );
+    tags.push(bossTagHtml(c));
     return tags.join('');
   }
   function openYoma(id) {
@@ -189,4 +190,32 @@
           'battle'
         )
     });
+  }
+  /* 12-01 21:45 망령 「남은거 계속 계 속 해」 — 보스 요마(규칙 24.02): GM 이 상태이상 줄의 꼬리표를 누를 때마다 없음 → 폭위 1 → 폭위 2 → 군세(boss).
+     폭위 n = 속도 0 처리가 끝난 뒤의 추가 공격 n회(중급요마 1 · 상급요마 2)를 플롯 공개 때 알리고, 라운드가 끝날 때도 상태이상 회복 판정을 한다(08_hencho cureRolls).
+     군세 = 라운드 끝에 원군을 알린다. 추가 공격 자체와 원군 · 친위대를 내보내는 것은 GM 이 한다 */
+  const BOSS_MODES = ['', '폭위 1', '폭위 2', '군세'];
+  const bossRage = c => (/^폭위/.test(c.boss || '') ? +c.boss.split(' ')[1] : 0);
+  const bossTagHtml = c => {
+    if (!isGm()) return c.boss ? `<span class="sgb-tag out">보스 · ${esc(c.boss)}</span>` : '';
+    if (!c.boss && c.kind !== '요마') return '';
+    return `<button type="button" class="sgb-tag ${c.boss ? 'out' : ''}" data-boss="${esc(c.id)}" title="보스 요마 — 누를 때마다 없음 → 폭위 1(중급요마) → 폭위 2(상급요마) → 군세">${c.boss ? '보스 · ' + esc(c.boss) : '보스 아님'}</button>`;
+  };
+  async function nextBoss(id) {
+    const c = charOf(id);
+    const next = BOSS_MODES[(BOSS_MODES.indexOf(c.boss || '') + 1) % BOSS_MODES.length];
+    await A().set(path(id, 'boss'), next || null);
+    A().sysLog(`${c.name} — ${next ? '보스 요마: ' + next : '보스 표시를 뗐어요'}`, 'battle');
+  }
+  function bossRevealLog() {
+    const lines = chars()
+      .filter(c => !c.out && bossRage(c))
+      .map(c => `폭위 — ${c.name}: 속도 0 처리가 끝난 뒤 추가 공격 ${bossRage(c)}회 (코스트 · 같은 이름 제한은 그대로 · 오의는 못 써요)`);
+    if (lines.length) A().sysLog(lines.join('\n'), 'battle');
+  }
+  async function bossRoundEnd() {
+    for (const c of chars().filter(x => !x.out && x.boss)) {
+      if (bossRage(c)) await cureRolls(c);
+      else A().sysLog(`군세 — ${c.name}: 자신 말고 동료가 3명 이하면 정해 둔 저급요마 1명을 원군으로 참가시킬 수 있어요`, 'battle');
+    }
   }
