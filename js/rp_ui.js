@@ -9386,10 +9386,13 @@ window.OM_RP_UI = (() => {
     if (key && key.startsWith('pm:')) return 'center';
     return 'center';
   }
+  /* 12-01 망령 「저기 반칸을 RP쪽의 스탠딩 대사 나오게」: 시노비 플롯 화면은 플롯 칸 아래 절반(.sgb-saybox)이 대사창 자리 */
   function bsayPlace() {
     const L = BSAY.el;
     if (!L) return;
-    const f = matchMedia('(max-width:760px)').matches ? document.getElementById('scene') : document.querySelector('#scene .stadium');
+    const f = matchMedia('(max-width:760px)').matches
+      ? document.getElementById('scene')
+      : document.querySelector('#scene .stadium, #scene .sgb-saybox');
     if (!f || A().view !== 'battle') {
       L.style.display = 'none';
       return;

@@ -1286,22 +1286,15 @@ window.OM_SG_UI = (() => {
     const gm = isGm()
       ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<button class="btn sm ghost" data-end>전투 끝</button>`
       : '';
-    return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
+    return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
-  /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 크기(sg.size) — 토큰 · 스탠딩이 같이 커진다(보이는 것만 · 룰은 그대로) */
+  /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 토큰 크기(sg.size) — 보이는 것만 · 룰은 그대로 */
   const TOKEN_SIZES = { 대형: { cls: 'szl', px: 72 }, 거대: { cls: 'szg', px: 100 } };
   const SIZE_ORDER = ['', '대형', '거대'];
   const sizeOf = c => TOKEN_SIZES[c.size] || { cls: '', px: 50 };
-  /* 12-01 망령 「플롯 쪽에서 스탠딩 띄울 공간」 「지형에 따라 배경이 바뀌면」: 플롯 칸 뒤에 옅은 배경(만든 전장의 그림 → 없으면 RP 배경)과 전장 빛깔,
-     플롯이 공개되면 닌자마다 자기 속도 칸 아래에 스탠딩이 선다. 스탠딩은 이름이 같은 RP 화자(인물 · 트레이너)의 지금 표정을 따른다 */
-  function standOf(c) {
-    const state = A().ST.state;
-    const same = x => x && x.name === c.name;
-    const who = Object.values((state.graph || {}).nodes || {}).find(same) || Object.values((state.roster || {}).trainers || {}).find(same);
-    const stand = who && (who.stands || [])[+who.standActive || 0];
-    return (stand && stand.src) || '';
-  }
+  /* 12-01 망령 「지형에 따라 배경이 바뀌면」 → 16:18 「반칸을 RP쪽의 스탠딩 대사 나오게」: 플롯 칸 뒤에 옅은 배경(만든 전장의 그림 → 없으면 RP 배경)과 전장 빛깔.
+     스탠딩 · 대사는 배틀 대사창(rp_ui battleSay)이 플롯 칸 아래 절반(.sgb-saybox)에 띄운다 — 여기서 따로 그리지 않는다 */
   function drawStage(area) {
     let stage = area.querySelector('.sgb-stage');
     if (!stage) {
@@ -1312,26 +1305,6 @@ window.OM_SG_UI = (() => {
     const image = fieldOf(fieldNow()).bg || ((A().ST.state.rp || {}).bg || {}).src || '';
     stage.style.backgroundImage = image ? `url('${cssu(image)}')` : '';
     area.dataset.field = fieldNow();
-  }
-  function placeStands(area, list) {
-    const shown = list.filter(c => c.pos != null && !c.out && standOf(c));
-    const keep = new Set(shown.map(c => c.id));
-    area.querySelectorAll('.sgb-stand').forEach(img => {
-      if (!keep.has(img.dataset.id)) img.remove();
-    });
-    shown.forEach(c => {
-      let img = area.querySelector(`.sgb-stand[data-id="${CSS.escape(c.id)}"]`);
-      if (!img) {
-        img = document.createElement('img');
-        img.dataset.id = c.id;
-        img.alt = '';
-        area.appendChild(img);
-      }
-      if (img.getAttribute('src') !== standOf(c)) img.src = standOf(c);
-      const same = shown.filter(x => x.pos === c.pos);
-      img.className = `sgb-stand ${sizeOf(c).cls}`;
-      img.style.left = (c.pos + 0.5) * 12.5 + (same.indexOf(c) - (same.length - 1) / 2) * 5 + '%';
-    });
   }
   function placeTokens(area) {
     const L = chars();
@@ -1363,7 +1336,6 @@ window.OM_SG_UI = (() => {
       }
     });
     drawStage(area);
-    placeStands(area, L);
   }
   /* 12-01 망령 「조우 가시성을 올려줄 요소」 → 16:16 「안한거 다 해봐」: 간격 자 — 내 닌자의 공격 인법이 닿는 속도 칸을 간격마다 띠 하나로(대기 띠 바로 위).
      내가 다루는 닌자의 것만 그린다(인법은 시트에서 읽으므로 남의 것은 애초에 안 나온다) */
@@ -1400,6 +1372,7 @@ window.OM_SG_UI = (() => {
     if (!ROOT || !ROOT.isConnected) return;
     const L = chars();
     ROOT.querySelector('.sgb-bar').innerHTML = toolbarHtml();
+    window.OM_RP_UI.bspkBind(ROOT);
     const now = sideChar(L);
     drawSide(now);
     ROOT.querySelector('.sgb-row').innerHTML = L.map(c => miniHtml(c, now && now.id)).join('');
@@ -2003,7 +1976,7 @@ window.OM_SG_UI = (() => {
   /* ── 조각 11_events.js — render · 누르기 ── */
   function render(el) {
     if (!el.querySelector(':scope > .sgb')) {
-      el.innerHTML = `<div class="sgb"><div class="sgb-bar"></div><div class="sgb-main"><div class="sgb-side"></div><div class="sgb-area"><div class="sgb-cols">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<div class="sgb-col sgc${n}"><b>${n}</b></div>`).join('')}</div><div class="sgb-wait">플롯 전 대기</div></div></div><div class="sgb-row"></div><div class="sgb-plots"></div></div>`;
+      el.innerHTML = `<div class="sgb"><div class="sgb-bar"></div><div class="sgb-main"><div class="sgb-side"></div><div class="sgb-area"><div class="sgb-cols">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<div class="sgb-col sgc${n}"><b>${n}</b></div>`).join('')}</div><div class="sgb-saybox"></div><div class="sgb-wait">플롯 전 대기</div></div></div><div class="sgb-row"></div><div class="sgb-plots"></div></div>`;
       ROOT = el.querySelector('.sgb');
       ROOT.addEventListener('click', onClick);
       ROOT.addEventListener('change', onChange);

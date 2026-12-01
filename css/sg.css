@@ -383,9 +383,6 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-area[data-field='혼잡']::before{background:radial-gradient(ellipse at 50% 100%,rgba(255,190,90,.28),transparent 70%)}
 .sgb-area[data-field='위험지대']::before{background:linear-gradient(transparent 45%,rgba(228,70,20,.34))}
 .sgb-cols{z-index:2}
-.sgb-stand{position:absolute;bottom:70px;height:min(48%,300px);max-width:22%;object-fit:contain;object-position:bottom;transform:translateX(-50%);pointer-events:none;z-index:3;transition:left .45s ease;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}
-.sgb-stand.szl{height:min(60%,380px);max-width:28%}
-.sgb-stand.szg{height:min(74%,480px);max-width:36%}
 .sgb-tk.szl{width:72px;height:72px;margin-left:-36px;font-size:22px}
 .sgb-tk.szg{width:100px;height:100px;margin-left:-50px;font-size:30px;border-width:3px}
 .sgb-hen{cursor:help}
@@ -396,3 +393,4 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-rule b{flex:none}
 .sgb-rule span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;opacity:.85}
 .sgb-rule i{flex:none;font-style:normal;font-weight:700}
+.sgb-saybox{position:absolute;left:0;right:0;bottom:70px;height:52%;pointer-events:none}
