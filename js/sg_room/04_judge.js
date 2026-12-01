@@ -28,11 +28,16 @@
   const henCount = (c, auto) => (c.hencho || []).filter(h => henOf(h).auto === auto).length;
   const lockedOf = (c, auto) => (c.locks || []).filter(l => henOf(l.h).auto === auto).map(l => l.what);
   /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1, 손으로 고친 만큼(fumbleMod — 행동 칸 머리에서) */
+  /* 규칙 4.03.02 「펌블치는 12 이상이 되지 않는다」 → 11 에서 멈춘다 */
+  const FUMBLE_MAX = 11;
   const fumbleOf = (c, calm) =>
-    (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) +
-    henCount(c, 'fumble_up') +
-    (calm ? 0 : +fieldFx().fumble || 0) +
-    (+c.fumbleMod || 0);
+    Math.min(
+      FUMBLE_MAX,
+      (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) +
+        henCount(c, 'fumble_up') +
+        (calm ? 0 : +fieldFx().fumble || 0) +
+        (+c.fumbleMod || 0)
+    );
   /* 12-01 17:08 망령 「부위 소실에 의한 판정치 변경 안되고 있는거 아님?」: 생명력을 잃은 분야의 특기는 가진 것으로 치지 않는다 —
      목표값은 남은 분야의 특기에서만 센다(마비로 막힌 특기도 뺀다) */
   /* 12-01 18:59 망령 「특기가 하나도 없으면 난이도 12라고 쳐둬」: 쓸 수 있는 특기가 하나도 없으면(안 가졌거나, 잃은 분야 · 봉인으로 다 막혔거나) 목표값 12 —
@@ -44,7 +49,8 @@
     const gaps = skillGaps(sheet);
     const c = charOf(id) || {};
     const locked = lockedOf(c, 'skill_lock');
-    const fieldLost = k => X().POS[k] && (c.life || {})[FIELDS[X().POS[k][1]]] === false;
+    /* 에너미로 만든 시트(flat)의 생명력은 분야에 매이지 않는다(규칙 25.01) — 분야를 잃어도 특기는 그대로 쓴다 */
+    const fieldLost = k => !sheet.flat && X().POS[k] && (c.life || {})[FIELDS[X().POS[k][1]]] === false;
     const usable = (sheet.skills || []).filter(k => !locked.includes(k) && !fieldLost(k));
     return usable.length ? X().target(skill, usable, gaps, sheet.wrap) : NO_SKILL_GOAL;
   }
