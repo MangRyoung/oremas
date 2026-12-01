@@ -4773,6 +4773,8 @@ window.OM_BATTLE_UI = (() => {
   /* 12-01 망령 「코칭이 왜 자기 자신 포함되어 있어?」: 범위 「아군 전체」라도 자신에게는 걸리지 않는 기술 — 글에 「자신을 제외」가 있거나(드래곤옐) 이 표에 든 것 */
   const ALLY_ALL_NO_SELF = ['코칭'];
   const allyAllNoSelf = mv => ALLY_ALL_NO_SELF.includes(String(mv.name || '').trim()) || /자신을\s*제외/.test(String(mv.eff || ''));
+  /* 12-01 망령 「코칭이 아군에게 빗나감 0/0」: 자기 편에 거는 변화기(범위 아군 전체 · 자진 · 아군)는 「전체기」 막기(와이드가드 · 너럭바위 · 프렌드쉽)의 대상이 아니다 */
+  const allyAidMove = mv => mv.cat === '변화' && /^(아군 전체|자진|아군)$/.test(String(mv.range || '').trim());
   function defaultTargets(b, mid, moveIdx) {
     const m = b.mons[mid];
     if (!m || moveIdx === '' || moveIdx === 'switch') return [];
@@ -23783,9 +23785,10 @@ window.OM_BATTLE_UI = (() => {
         /* 와이드가드(「전체기 방어」): 그 진영이 받는 전체기(대상 2체 이상 · 범위가 전체인 기술)를 막는다 — 같은 편 전체기도 */ const wideBlock =
           def !== atk &&
           +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 &&
+          !allyAidMove(mv) &&
           (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
         /* 11-22 망령 「특성 엔진 처리」: 너럭바위 = 【방호】/아군이 「타입 : 바위」일 때 아군 전체에 대한 「전체기」를 무효화 (그 편 필드에 너럭바위 + 다른 바위 타입 아군) · 프렌드쉽 = 아군에 대한 「전체기」가 반드시 빗나간다 (같은 편끼리 맞는 전체기) */
-        const SPRD = multiTarget || /전체|자신\s*이외/.test(String(mv.range || ''));
+        const SPRD = !allyAidMove(mv) && (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
         const rockH =
           def !== atk && SPRD && !moldOn(atk, mv)
             ? abOnField(b, '너럭바위', def, true).find(h =>
@@ -24504,7 +24507,7 @@ window.OM_BATTLE_UI = (() => {
                 ? '필중'
                 : r.acc.hit
                   ? `명중 ${r.acc.roll}/${r.acc.target}${r.acc.end100 ? ' (『버텨라!』 회피율 0 — 명중률 100)' : ''}`
-                  : `빗나감 ${r.acc.roll}/${r.acc.target}`;
+                  : `빗나감 ${r.acc.roll}/${r.acc.target}${!r.acc.target && r.acc.note ? ` (${r.acc.note})` : ''}`;
           if (!r.acc.hit) return `→ ${V(c, r.def).name}: ${hit}`;
           /* 10-27 제보: 급소 아님도 굴림 숫자를 남긴다 (오류 확인용) — 터지면 「급소!」, 아니면 「급소 ✗」. 변화기는 적지 않는다 */ const cr = r.dmg
             ? r.hits

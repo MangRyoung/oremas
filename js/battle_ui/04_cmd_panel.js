@@ -717,6 +717,8 @@
   /* 12-01 망령 「코칭이 왜 자기 자신 포함되어 있어?」: 범위 「아군 전체」라도 자신에게는 걸리지 않는 기술 — 글에 「자신을 제외」가 있거나(드래곤옐) 이 표에 든 것 */
   const ALLY_ALL_NO_SELF = ['코칭'];
   const allyAllNoSelf = mv => ALLY_ALL_NO_SELF.includes(String(mv.name || '').trim()) || /자신을\s*제외/.test(String(mv.eff || ''));
+  /* 12-01 망령 「코칭이 아군에게 빗나감 0/0」: 자기 편에 거는 변화기(범위 아군 전체 · 자진 · 아군)는 「전체기」 막기(와이드가드 · 너럭바위 · 프렌드쉽)의 대상이 아니다 */
+  const allyAidMove = mv => mv.cat === '변화' && /^(아군 전체|자진|아군)$/.test(String(mv.range || '').trim());
   function defaultTargets(b, mid, moveIdx) {
     const m = b.mons[mid];
     if (!m || moveIdx === '' || moveIdx === 'switch') return [];
