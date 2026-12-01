@@ -86,7 +86,9 @@ function lightBubbles(S, c) {
     `${S} .msg.me .bub .who{color:${P(0, 0, 92)}!important}`,
     `${S} .msg:is(.battle,.dice,.whisper) .bub{background:${c('card2')}!important;color:${c('ink')}!important;border:1px solid ${c('line')}!important;box-shadow:none!important}`,
     `${S} .msg.sys .bub{background:transparent!important;border:0!important;color:${c('mute')}!important}`,
-    `${S} .msg.narr .bub{color:${c('ink2')}!important}`
+    `${S} .msg.narr .bub{color:${c('ink2')}!important}`,
+    `${S} .msg.me.narr .bub{color:${P(0, 0, 96)}!important}`,
+    `${S} .inbox input,${S} #chatIn{background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important}`
   ];
 }
 /* 두 테마가 같이 쓰는 규칙 */

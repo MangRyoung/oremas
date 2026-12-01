@@ -11,6 +11,8 @@ html[data-vt="sg"] .msg.me .bub .who{color:rgba(20,20,20,1)!important}
 html[data-vt="sg"] .msg:is(.battle,.dice,.whisper) .bub{background:rgba(32,23,6,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(111,92,73,1)!important;box-shadow:none!important}
 html[data-vt="sg"] .msg.sys .bub{background:transparent!important;border:0!important;color:rgba(164,149,136,1)!important}
 html[data-vt="sg"] .msg.narr .bub{color:rgba(205,191,181,1)!important}
+html[data-vt="sg"] .msg.me.narr .bub{color:rgba(10,10,10,1)!important}
+html[data-vt="sg"] .inbox input,html[data-vt="sg"] #chatIn{background:rgba(16,12,1,1)!important;color:rgba(233,225,219,1)!important;border:1px solid rgba(169,148,129,1)!important}
 html[data-vt="sg"][data-lt]{background:rgba(28,20,3,1)}
 html[data-vt="sg"] *{text-shadow:none!important}
 html[data-vt="sg"] h1,html[data-vt="sg"] h2,html[data-vt="sg"] h3{font-weight:700!important;letter-spacing:0!important}
