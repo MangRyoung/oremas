@@ -32,7 +32,11 @@
      요마화할 때마다 이형 표 1D6(이미 가진 이형이면 다시 굴린다) — 가진 이형(forms)은 요마화할 때마다 모두 발현한다. 전투가 끝나면 요마화는 풀리고 부정 · 이형은 남는다.
      12-01 22:04 망령 「신 이형 표」: 1 이령태 · 2 흉신태 · 3 신화태(요마 인법표 1D6 — 눈마다 인법 둘 가운데 하나를 고른다) · 4 공격태(공격 요마 인법표 1D6) ·
      5 업마태(코스트 상한 +3) · 6 불시태(이 닌자의 공격에 대한 회피 · 오의 파훼 −1). 5 · 6 만 자동으로 들어가고, 요마 인법은 이름만 알린다(시트에 직접 넣는다).
-     공격 요마 인법표의 0 「강맹한 위력」은 1D6 으로 안 나오는 눈이라 표에 넣지 않았다(쓰려면 시트에 직접). 세션 끝의 부정 회복은 자동화하지 않았다 */
+     12-01 22:22 망령 「공격태가 나오면 공격태 표의 주사위가 뭐가 나오든 A의 강맹한 위력을 선택 가능」: 공격태는 눈마다 【강맹한 위력】(옛 이형 표의 접근전 공격 대미지 증가를 인법으로 옮긴 것) / 굴린 인법.
+     【강맹한 위력】을 고른 닌자는 요마화 중 【접근전 공격】의 접근전 대미지가 2점(yomaDmg). 세션 끝의 부정 회복은 자동화하지 않았다 */
+  const FORM_MIGHT = '강맹한 위력';
+  const MIGHT_MELEE = 2;
+  const MELEE_BASIC = '접근전공격';
   const FORM_TABLE = [
     {
       name: '이령태',
@@ -67,7 +71,17 @@
         ['사냥개', '오이테케']
       ]
     },
-    { name: '공격태', ninpo: [['검은 손'], ['업의 활'], ['괴질'], ['몰살'], ['정령의 바람'], ['뇌수']] },
+    {
+      name: '공격태',
+      ninpo: [
+        [FORM_MIGHT, '검은 손'],
+        [FORM_MIGHT, '업의 활'],
+        [FORM_MIGHT, '괴질'],
+        [FORM_MIGHT, '몰살'],
+        [FORM_MIGHT, '정령의 바람'],
+        [FORM_MIGHT, '뇌수']
+      ]
+    },
     { name: '업마태', text: '코스트 상한 = 플롯치 + 3 · 장비 인법 【뒤흔드는 소리】 습득', costUp: 3 },
     { name: '불시태', text: '이 닌자의 공격에 대한 회피 판정 · 오의 파훼 판정에 −1', evade: -1 }
   ];
@@ -78,6 +92,12 @@
   };
   const formKey = f => f.no + ':' + (f.row || '');
   const formSum = (c, key) => (c.yoma ? (c.forms || []).reduce((sum, f) => sum + (+FORM_TABLE[f.no - 1][key] || 0), 0) : 0);
+  /* 요마화한 닌자가 【강맹한 위력】을 가졌으면 【접근전 공격】의 대미지를 2점으로 */
+  function yomaDmg(c, n, dmg) {
+    const might = c.yoma && (c.forms || []).some(f => f.n === FORM_MIGHT);
+    if (!might || String(n.n || '').replace(/\s/g, '') !== MELEE_BASIC) return dmg;
+    return [{ kind: '접근전', n: MIGHT_MELEE }];
+  }
   /* 이형 표를 굴린다 → { no, row, options } (row · options 는 요마 인법표가 있는 이형만). 이미 가진 이형(같은 눈 · 같은 줄)이면 다시 굴린다 */
   function rollForm(have) {
     for (let tries = 0; tries < 60; tries++) {
