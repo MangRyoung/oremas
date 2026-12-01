@@ -55,16 +55,16 @@
       for (const name of [...new Set(c.hencho || [])]) {
         const h = henOf(name);
         if (h.when === 'scene' || !h.cure) continue;
-        const r = await judge(c.id, h.cure, { kind: 'etc', calm: true, label: `${h.icon || ''} ${name} 회복` });
-        if (r && r.ok) {
-          const cur = charOf(c.id);
-          await A().setMany([
-            [path(c.id, 'hencho'), (cur.hencho || []).filter(x => x !== name)],
-            [path(c.id, 'locks'), (cur.locks || []).filter(l => l.h !== name)]
-          ]);
-        }
+        await judge(c.id, h.cure, { kind: 'etc', calm: true, label: `${h.icon || ''} ${name} 회복`, then: r => r.ok && cureHencho(c.id, name) });
       }
     }
+  }
+  function cureHencho(id, name) {
+    const cur = charOf(id);
+    return A().setMany([
+      [path(id, 'hencho'), (cur.hencho || []).filter(x => x !== name)],
+      [path(id, 'locks'), (cur.locks || []).filter(l => l.h !== name)]
+    ]);
   }
   /* 12-01 15:40 망령 「변조는 왜 목록이 안나오게 하고 저딴 리스트 형식으로 … 변조 버튼을 누르면 효과가 생긴 목록들 중에서 누를 수 있게」:
      「＋ 변조」 → 변조 카드 창(그림 · 이름 · 효과 글 · 회복 특기). 위에 변조표 · 전국변조표 굴리기 */

@@ -41,7 +41,7 @@
     const sub = deco.sub ? `<small class="sgb-cutsub">${esc(deco.sub)}</small>` : '';
     cut.innerHTML = `<i class="sgb-cutband"></i>${mark}<div class="sgb-cutin">${face}<div class="sgb-cuttext"><small>${esc(c.name || '')} · 오의 · ${esc(fx.tag)}</small><b>『${esc(fx.n)}』</b>${sub}${fx.line ? `<em>${esc(fx.line)}</em>` : ''}</div></div>`;
     document.body.appendChild(cut);
-    sound('ougi');
+    sound('ougi', deco.se);
     setTimeout(() => cut.remove(), FX_TIME.ougi[0] + 300);
   }
   /* 12-01 망령 「응 시노비 전용 모양 가자」: 판정 결과 띠 — 화면 위쪽에 먹 붓 자국, 그 위에 주사위 두 눈 · 누구의 무슨 판정 · 결과 · 달성치/목표.

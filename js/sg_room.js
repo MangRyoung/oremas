@@ -334,10 +334,10 @@ window.OM_SG_UI = (() => {
   const lastSound = {};
   const SOUND_GAP = 450;
   let soundFreeAt = 0;
-  function playSound(name) {
+  function playSound(name, file) {
     try {
       if (window.OM_PREFS && window.OM_PREFS.get().seMute) return;
-      const audio = new Audio(SOUNDS[name][0]);
+      const audio = new Audio(file || SOUNDS[name][0]);
       audio.volume = Math.min(1, Math.max(0, +(localStorage.getItem('om_vol_se') ?? 0.7) * SOUNDS[name][1]));
       audio.play().catch(() => {});
     } catch (e) {}
@@ -347,7 +347,7 @@ window.OM_SG_UI = (() => {
   const SOUND_REST = { hit: 1500 };
   const OUGI_QUIET = 2500;
   let quietUntil = 0;
-  const sound = name => {
+  const sound = (name, file) => {
     const now = Date.now();
     if (!SOUNDS[name] || now - (lastSound[name] || 0) < (SOUND_REST[name] || 300)) return;
     if (name !== 'ougi' && now < quietUntil) return;
@@ -356,7 +356,7 @@ window.OM_SG_UI = (() => {
     const wait = Math.max(0, soundFreeAt - now);
     if (wait > SOUND_GAP * 2) return;
     soundFreeAt = now + wait + SOUND_GAP;
-    setTimeout(() => playSound(name), wait);
+    setTimeout(() => playSound(name, file), wait);
   };
   /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」 → 「응 시노비 전용 모양 가자」: 판정 결과는 포켓몬 쪽 페이즈 띠가 아니라
      시노비 전용 띠(10_fx.js judgeBand — 먹 붓 자국 · 주사위 눈 · 달성치/목표)로 방의 모두에게 띄운다 (battle.sg.fx kind 'judge'). */
@@ -965,7 +965,14 @@ window.OM_SG_UI = (() => {
   /* 오의로 고를 수 있는 상대: 사거리(기본 + 늘이기 − 사거리저하) 안 · 요마한정이면 요마만. 속도를 모르면(플롯 전) 거르지 않는다 */
   /* 12-01 17:20 망령 「세션노트 / 웹툴 둘 다 오의는 좀 꾸미기 가능하게」 → 17:26 「둘 다」: 시트 오의 줄의 꾸밈(tint 빛깔 · mark 문양 · sub 부제 · cut 컷인 그림)을
      카드와 컷인이 같이 읽는다. 컷인에는 연출 줄(battle.sg.fx.deco)로 실어 보내 시트를 못 읽는 사람 화면에도 같은 모습으로 뜬다 */
-  const ougiDeco = o => ({ tint: (X() && X().OUGI_TINTS[o.tint]) || '', mark: o.mark || '', sub: o.sub || '', cut: o.cut || '' });
+  /* 12-01 18:40 망령 「8 해야할 일 다 하렴」(오의마다 효과음 · 빛깔 직접 고르기): 빛깔은 sg_db ougiTint(직접 적은 색이 먼저), 효과음은 sg_db OUGI_SOUNDS 의 이름 → 파일(없으면 기본 컷인 소리) */
+  const ougiDeco = o => ({
+    tint: (X() && X().ougiTint(o)) || '',
+    mark: o.mark || '',
+    sub: o.sub || '',
+    cut: o.cut || '',
+    se: (X() && X().OUGI_SOUNDS[o.se]) || ''
+  });
   const decoStyle = deco => (deco.tint ? `style="--oc:${esc(deco.tint)}"` : '');
   const decoLeadHtml = deco => (deco.mark ? `<i class="sgb-omark">${esc(deco.mark)}</i>` : '');
   const decoSubHtml = deco => (deco.sub ? `<small class="sgb-osub">${esc(deco.sub)}</small>` : '');
@@ -1543,16 +1550,16 @@ window.OM_SG_UI = (() => {
       for (const name of [...new Set(c.hencho || [])]) {
         const h = henOf(name);
         if (h.when === 'scene' || !h.cure) continue;
-        const r = await judge(c.id, h.cure, { kind: 'etc', calm: true, label: `${h.icon || ''} ${name} 회복` });
-        if (r && r.ok) {
-          const cur = charOf(c.id);
-          await A().setMany([
-            [path(c.id, 'hencho'), (cur.hencho || []).filter(x => x !== name)],
-            [path(c.id, 'locks'), (cur.locks || []).filter(l => l.h !== name)]
-          ]);
-        }
+        await judge(c.id, h.cure, { kind: 'etc', calm: true, label: `${h.icon || ''} ${name} 회복`, then: r => r.ok && cureHencho(c.id, name) });
       }
     }
+  }
+  function cureHencho(id, name) {
+    const cur = charOf(id);
+    return A().setMany([
+      [path(id, 'hencho'), (cur.hencho || []).filter(x => x !== name)],
+      [path(id, 'locks'), (cur.locks || []).filter(l => l.h !== name)]
+    ]);
   }
   /* 12-01 15:40 망령 「변조는 왜 목록이 안나오게 하고 저딴 리스트 형식으로 … 변조 버튼을 누르면 효과가 생긴 목록들 중에서 누를 수 있게」:
      「＋ 변조」 → 변조 카드 창(그림 · 이름 · 효과 글 · 회복 특기). 위에 변조표 · 전국변조표 굴리기 */
@@ -1945,7 +1952,7 @@ window.OM_SG_UI = (() => {
     const sub = deco.sub ? `<small class="sgb-cutsub">${esc(deco.sub)}</small>` : '';
     cut.innerHTML = `<i class="sgb-cutband"></i>${mark}<div class="sgb-cutin">${face}<div class="sgb-cuttext"><small>${esc(c.name || '')} · 오의 · ${esc(fx.tag)}</small><b>『${esc(fx.n)}』</b>${sub}${fx.line ? `<em>${esc(fx.line)}</em>` : ''}</div></div>`;
     document.body.appendChild(cut);
-    sound('ougi');
+    sound('ougi', deco.se);
     setTimeout(() => cut.remove(), FX_TIME.ougi[0] + 300);
   }
   /* 12-01 망령 「응 시노비 전용 모양 가자」: 판정 결과 띠 — 화면 위쪽에 먹 붓 자국, 그 위에 주사위 두 눈 · 누구의 무슨 판정 · 결과 · 달성치/목표.

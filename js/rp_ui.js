@@ -387,10 +387,11 @@ window.OM_RP_UI = (() => {
             name: n.name,
             img: A().portraitOf(n.name, n.img),
             stands: n.stands || [],
-            active: n.standActive || 0,
+            active: ninjaTwin(name) ? ST.state.battle.trainers[ninjaTwin(name)].standActive || 0 : n.standActive || 0,
             scale: n.standScale || 0,
             kind: 'npc',
-            id: n.id
+            id: n.id,
+            twin: ninjaTwin(name)
           }
         : { key, name, img: A().portraitOf(name, ''), stands: extraStands(name), active: 0, kind: 'npc', id: '', chipImg: 1 };
     }
@@ -401,6 +402,14 @@ window.OM_RP_UI = (() => {
   /* 12-01 16:48 망령 「시노비 세션 노트 시트쪽에 스탠딩 기능이 없는거야? @ 해도 감정 추적이 안되는데」: 시노비 닌자(battle.trainers[id].sg)는 로스터 트레이너가 아니라
      자리에 앉은 PL 의 화자가 비어 있었다 — 닌자도 화자로 읽는다. 스탠딩은 시트에서 불러온 것(trainers[id].stands), 없으면 이름이 같은 관계도 인물의 것.
      표정 번호는 닌자 쪽(standActive)에 적는다(kind 'sg') */
+  /* 12-01 18:40 망령 「8 해야할 일 다 하렴」(화자 표정 하나로): 관계도 인물과 이름이 같은 닌자가 그 인물의 스탠딩을 빌려 쓰면, 표정 번호는 닌자 쪽 하나만 쓴다 —
+     인물 화자도 닌자의 번호를 읽고(charOf) 거기에 적는다(setStandIdx). 닌자가 시트에서 가져온 제 스탠딩이 있으면 그림 목록이 달라 따로 둔다 */
+  function ninjaTwin(name) {
+    const found = Object.entries((A().ST.state.battle || {}).trainers || {}).find(
+      ([, t]) => t && t.sg && t.name === name && !(t.stands || []).length
+    );
+    return found ? found[0] : '';
+  }
   function ninjaChar(key) {
     const state = A().ST.state;
     const t = ((state.battle || {}).trainers || {})[key];
@@ -2692,6 +2701,7 @@ window.OM_RP_UI = (() => {
     else if (c.kind === 'pc') await A().set(['roster', 'trainers', c.id, 'standActive'], i);
     else if (c.kind === 'pm') await A().set(['roster', 'mons', c.id, 'standActive'], i);
     else if (c.kind === 'sg') await A().set(['battle', 'trainers', c.id, 'standActive'], i);
+    else if (c.twin) await A().set(['battle', 'trainers', c.twin, 'standActive'], i);
     else {
       if (!c.id) return false;
       await A().set(['graph', 'nodes', c.id, 'standActive'], i);
