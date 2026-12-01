@@ -9,11 +9,7 @@
   ];
   async function die(id, how) {
     const c = charOf(id);
-    await A().setMany([
-      [path(id, 'dead'), true],
-      [path(id, 'out'), true],
-      [path(id, 'lastStrike'), null]
-    ]);
+    await A().setMany([[path(id, 'dead'), true], [path(id, 'out'), true], [path(id, 'lastStrike'), null], ...followerOutOps(id)]);
     A().sysLog(`【사망】 ${c.name} — ${how}`, 'battle');
   }
   function openFall(id) {
@@ -31,7 +27,7 @@
       A().closeModal();
       if (b.dataset.fallpick === 'will') return openWill(id);
       if (b.dataset.fallpick === 'strike') return startLastStrike(id);
-      A().set(path(id, 'out'), true);
+      A().setMany([[path(id, 'out'), true], ...followerOutOps(id)]);
       A().sysLog(`${c.name} — 생명력 0: 행동불능(전투 탈락)`, 'battle');
     });
   }

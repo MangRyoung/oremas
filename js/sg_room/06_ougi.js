@@ -106,7 +106,7 @@
   function ougiFoes(c, o, others) {
     const range = ougiRange(o);
     const only = modHas(o, 'only');
-    return others.filter(t => (!only || t.kind === MOD_AUTO[only].only) && (c.pos == null || t.pos == null || Math.abs(t.pos - c.pos) <= range));
+    return others.filter(t => (!only || t.kind === MOD_AUTO[only].only) && (c.pos == null || t.pos == null || canReach(c, t, range)));
   }
   /* 쓰는 순간의 효과를 한 번에 셈해 둔다 (굴림 포함) — 깨기를 기다렸다가 적용해도 같은 값 */
   function ougiPlan(o, uses) {
@@ -154,6 +154,7 @@
     const known = others.some(t => knows(key, t.id));
     const uses = usesOf(key) + 1;
     const plan = ougiPlan(o, uses);
+    plan.breakMod += formSum(c, 'evade');
     const now = Object.assign({ id, from: c.name, n: o.n, skill: o.skill, targets: targets || [] }, plan);
     const canBreak = known && X() && X().POS[o.skill];
     const byRoll = !!o.insight;

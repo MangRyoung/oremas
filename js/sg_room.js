@@ -87,7 +87,8 @@ window.OM_SG_UI = (() => {
     ex: +sheet.exLife || 0,
     exLost: +sheet.exLost || 0,
     hencho: sheet.hencho || [],
-    items: sheetItems(full || sheet),
+    items: sheet.kind === '종자' ? sheetItems({}) : sheetItems(full || sheet),
+    master: sheet.master || null,
     size: sheet.size || null,
     pos: null,
     out: false
@@ -174,6 +175,7 @@ window.OM_SG_UI = (() => {
       await A().setMany(ops);
       A().closeModal();
       A().toast(`닌자 ${ids.length}명을 불러왔어요`);
+      leadWarning();
       A().renderScene();
     };
   }
@@ -229,7 +231,7 @@ window.OM_SG_UI = (() => {
       !confirm(`아직 플롯을 안 낸 닌자: ${missing.map(c => c.name).join(' · ')}\n그래도 공개할까요? (안 낸 닌자는 대기선에 남아요)`)
     )
       return;
-    const ops = live.filter(c => plots[c.id]).map(c => [path(c.id, 'pos'), plots[c.id]]);
+    const ops = live.filter(c => plots[c.id]).flatMap(c => plotOps(c, plots[c.id]));
     ops.push([['battle', 'sg', 'phase'], 'open'], [['ready'], {}]);
     await A().setMany(ops);
     const line = live
@@ -251,6 +253,7 @@ window.OM_SG_UI = (() => {
         [path(c.id, 'cost'), null],
         [path(c.id, 'usedNin'), null],
         [path(c.id, 'wave'), null],
+        [path(c.id, 'guess'), null],
         [path(c.id, 'pend'), null],
         [path(c.id, 'acted'), null]
       )
@@ -260,6 +263,7 @@ window.OM_SG_UI = (() => {
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
     if (end) chars().forEach(c => c.dead || ops.push([path(c.id, 'out'), false]));
+    if (end) chars().forEach(c => c.yoma && ops.push([path(c.id, 'yoma'), null]));
     /* 12-01 17:52 점검: 전투가 끝나면 그 전투에서만 쓰던 것(마지막 판정 · 손으로 고친 펌블치 · 걸려 있던 대미지 · 고르기)을 치운다 */
     if (end) ops.push([['battle', 'sg', 'lastJudge'], null]);
     if (end) chars().forEach(c => ops.push([path(c.id, 'fumbleMod'), null], [path(c.id, 'hurt'), null], [path(c.id, 'shot'), null]));
@@ -319,7 +323,7 @@ window.OM_SG_UI = (() => {
     const c = charOf(id) || {};
     const locked = lockedOf(c, 'skill_lock');
     /* 에너미로 만든 시트(flat)의 생명력은 분야에 매이지 않는다(규칙 25.01) — 분야를 잃어도 특기는 그대로 쓴다 */
-    const fieldLost = k => !sheet.flat && X().POS[k] && (c.life || {})[FIELDS[X().POS[k][1]]] === false;
+    const fieldLost = k => !sheet.flat && !c.yoma && X().POS[k] && (c.life || {})[FIELDS[X().POS[k][1]]] === false;
     const usable = (sheet.skills || []).filter(k => !locked.includes(k) && !fieldLost(k));
     return usable.length ? X().target(skill, usable, gaps, sheet.wrap) : NO_SKILL_GOAL;
   }
@@ -627,6 +631,9 @@ window.OM_SG_UI = (() => {
     'recallMod',
     'recalled',
     'wave',
+    'yoma',
+    'forms',
+    'taint',
     'info',
     'cost',
     'usedNin',
@@ -789,6 +796,113 @@ window.OM_SG_UI = (() => {
     ]);
     A().sysLog(`【회상 장면】 ${c.name} — 【비밀】을 공개하고 다음 판정에 +${RECALL_MOD}`, 'battle');
   }
+  /* ── 조각 04_yoma.js — 종자 · 일반인 · 요마화 ── */
+  /* 12-01 21:13 망령 「안한 것 계속 계속 해」 — 종자(규칙 23): 시트의 「주인」 칸(master — 주인 이름)으로 잇는다. 주인이 탈락하면 종자도 탈락하고,
+     주인의 통솔력(세션 노트 sg_db leadOf — 계급으로 정해짐)보다 많은 종자가 나와 있으면 알린다. 종자는 닌자도구를 갖지 않는다(02_load fromSheet) */
+  const followersOf = c => chars().filter(t => t.master && t.master === c.name && t.id !== c.id);
+  const followerOutOps = id =>
+    followersOf(charOf(id))
+      .filter(t => !t.out)
+      .map(t => [path(t.id, 'out'), true]);
+  function leadWarning() {
+    for (const c of chars()) {
+      const here = followersOf(c).filter(t => !t.out).length;
+      const lead = X() && X().leadOf ? X().leadOf((sheetOf(c.id) || {}).rank) : null;
+      if (here && lead != null && here > lead) A().toast(`${c.name}의 종자가 ${here}명 — 통솔력 ${lead}을(를) 넘어요`);
+    }
+  }
+  /* 일반인(규칙 19.03): 플롯치는 늘 0 이고 고른 수는 예측치(guess) — 예측치와 같은 속도이거나 속도 0 인 상대만 노릴 수 있다.
+     닌자 쪽은 간격과 상관없이 일반인을 노린다. 전투 중 펌블치는 2(속도 0 이라 fumbleOf 가 그대로 2 를 낸다) */
+  const isMundane = c => c.kind === '일반인';
+  const plotOps = (c, plot) =>
+    isMundane(c)
+      ? [
+          [path(c.id, 'pos'), 0],
+          [path(c.id, 'guess'), plot]
+        ]
+      : [[path(c.id, 'pos'), plot]];
+  function canReach(c, t, range) {
+    if (isMundane(t)) return true;
+    if (isMundane(c)) return t.pos === 0 || t.pos === c.guess;
+    return range == null || Math.abs(t.pos - c.pos) <= range;
+  }
+  /* 요마화(규칙 24.04): 생명력 칸 하나를 「부정」으로 — 잃은 것으로 치고 taint 에 적어 둔다. 그 장면 동안 요마화(yoma)이고, 요마화 중에는 생명력과 상관없이 특기를 모두 쓴다(targetOf).
+     요마화할 때마다 이형 표 1D6(이미 가진 이형이면 다시 굴린다) — 가진 이형(forms)은 요마화할 때마다 모두 발현한다. 전투가 끝나면 요마화는 풀리고 부정 · 이형은 남는다.
+     자동으로 들어가는 이형: 4 코스트 상한 +3 · 5 【접근전 공격】 대미지 2 · 6 이 닌자의 공격에 대한 회피 · 오의 파훼 −1. 1~3 의 요마 인법은 이름만 알린다(시트에 직접 넣는다).
+     세션 끝의 제어 판정 · 부정 회복은 자동화하지 않았다 */
+  const FORM_TABLE = [
+    { ninpo: ['부루부루', '카미가쿠시', '요스즈메', '사냥개', '오우마가토키', '쿄고츠'] },
+    { ninpo: ['노부스마', '츠쿠모가미', '미코시', '코다마', '누에', '나마하게'] },
+    { ninpo: ['햐쿠메', '돈코우', '아라하바키', '원령', '오니비', '히루코'] },
+    { text: '코스트 상한 = 플롯치 + 3 · 장비 인법 【뒤흔드는 소리】 습득', costUp: 3 },
+    { text: '【접근전 공격】의 접근전 대미지가 2점', melee: 2 },
+    { text: '이 닌자의 공격에 대한 회피 판정 · 오의 파훼 판정에 −1', evade: -1 }
+  ];
+  const YOMA_BG = '마인';
+  const MELEE_BASIC = '접근전공격';
+  const formText = f => (f.n ? `요마 인법 【${f.n}】` : FORM_TABLE[f.no - 1].text);
+  const formKey = f => f.no + ':' + (f.n || '');
+  const formSum = (c, key) => (c.yoma ? (c.forms || []).reduce((sum, f) => sum + (+FORM_TABLE[f.no - 1][key] || 0), 0) : 0);
+  /* 요마화한 닌자가 【접근전 공격】을 쓰면 대미지를 이형 5 의 값으로 */
+  function yomaDmg(c, n, dmg) {
+    const melee = formSum(c, 'melee');
+    if (!melee || String(n.n || '').replace(/\s/g, '') !== MELEE_BASIC) return dmg;
+    return [{ kind: '접근전', n: melee }];
+  }
+  function rollForm(have) {
+    for (let tries = 0; tries < 60; tries++) {
+      const no = d6();
+      const row = FORM_TABLE[no - 1];
+      const made = row.ninpo ? { no, n: row.ninpo[d6() - 1] } : { no };
+      if (!have.some(f => formKey(f) === formKey(made))) return made;
+    }
+    return null;
+  }
+  const canYoma = c => !c.yoma && !c.out && canEdit(c.id) && (isGm() || ((sheetOf(c.id) || {}).bg || []).some(b => b.n === YOMA_BG));
+  /* 패널 이름 옆 꼬리표: 종자의 주인 · 일반인의 예측치 · 요마화(누르면 이형 목록이 풍선으로) · 요마화 단추 */
+  function kindTagsHtml(c) {
+    const tags = [];
+    if (c.master) tags.push(`<span class="sgb-tag" title="종자 — 주인이 탈락하면 함께 탈락해요">종자 · ${esc(c.master)}</span>`);
+    if (isMundane(c) && c.guess != null)
+      tags.push(`<span class="sgb-tag" title="예측치 — 이 속도의 상대와 속도 0 의 상대만 노릴 수 있어요">예측 ${c.guess}</span>`);
+    const forms = (c.forms || []).map(formText).join('\n');
+    const taint = (c.taint || []).length ? `부정: ${c.taint.join(' · ')}\n` : '';
+    if (c.yoma) tags.push(`<span class="sgb-tag out" title="${esc(taint + forms)}">👹 요마화 · 이형 ${(c.forms || []).length}</span>`);
+    else if (canYoma(c))
+      tags.push(
+        `<button type="button" class="sgb-tag" data-yoma="${esc(c.id)}" title="${esc(taint + (forms || '요마화 — 생명력 칸 하나를 부정으로 바꾸고 이형 표를 굴려요'))}">요마화</button>`
+      );
+    return tags.join('');
+  }
+  function openYoma(id) {
+    const c = charOf(id);
+    const free = FIELDS.filter(f => (c.life || {})[f] !== false);
+    if (!free.length) return A().toast('부정으로 바꿀 생명력 칸이 없어요');
+    const modal = A().openModal(
+      `<h3>요마화 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">부정으로 바꿀 생명력 칸을 골라요. 부정은 잃은 것으로 치고 세션 동안 회복되지 않아요. 요마화는 이 장면 동안 이어지고, 그동안에는 생명력과 상관없이 특기를 모두 써요.</div><div class="row" style="gap:6px;flex-wrap:wrap">${free.map(f => `<button type="button" class="btn sm" data-yomafield="${f}">${f}</button>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn" data-x>닫기</button></div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('[data-yomafield]');
+      if (!b) return;
+      A().closeModal();
+      becomeYoma(id, b.dataset.yomafield);
+    });
+  }
+  async function becomeYoma(id, field) {
+    const c = charOf(id);
+    const made = rollForm(c.forms || []);
+    const forms = (c.forms || []).concat(made ? [made] : []);
+    await A().setMany([
+      [path(id, 'life', field), false],
+      [path(id, 'taint'), (c.taint || []).concat(field)],
+      [path(id, 'yoma'), true],
+      [path(id, 'forms'), forms]
+    ]);
+    const lines = [`👹 【요마화】 ${c.name} — 「${field}」 생명력이 부정이 됐어요`];
+    if (made) lines.push(`🎲 이형 표 ${made.no} → ${formText(made)}`);
+    if (forms.length > 1) lines.push(`발현한 이형: ${forms.map(formText).join(' / ')}`);
+    A().sysLog(lines.join('\n'), 'battle');
+  }
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
   const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };
@@ -800,7 +914,7 @@ window.OM_SG_UI = (() => {
   const PLOT_COST_MAX = 6;
   function costLimit(c) {
     const base = meta().phase === 'plot' ? PLOT_COST_MAX : c.pos;
-    return base == null ? null : base + (+c.costUp || 0);
+    return base == null ? null : base + (+c.costUp || 0) + formSum(c, 'costUp');
   }
   /* H 명세 「같은 이름 인법 제한」: 공격 · 서포트 인법은 라운드마다 한 번. 【연격】처럼 인법 효과로 다시 쓰는 경우가 먼저라, 막지 않고 한 번 알린 뒤 5초 안에 다시 누르면 쓴다 */
   const ONCE_TYPES = ['공격', '서포트'];
@@ -852,7 +966,15 @@ window.OM_SG_UI = (() => {
     });
     if (!X() || !X().POS[n.skill]) return true;
     const auto = X().ninpoAuto(n);
-    const pend = { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: mods.evade };
+    const pend = {
+      skill: n.skill,
+      from: c.name,
+      by: id,
+      n: n.n,
+      dmg: yomaDmg(c, n, auto.dmg),
+      hencho: auto.hencho,
+      mod: (+mods.evade || 0) + formSum(c, 'evade')
+    };
     const hit = n.type === '공격' && targets.length > 0;
     await judge(id, n.skill, {
       kind: n.type === '공격' ? 'hit' : 'etc',
@@ -1162,7 +1284,7 @@ window.OM_SG_UI = (() => {
   function ougiFoes(c, o, others) {
     const range = ougiRange(o);
     const only = modHas(o, 'only');
-    return others.filter(t => (!only || t.kind === MOD_AUTO[only].only) && (c.pos == null || t.pos == null || Math.abs(t.pos - c.pos) <= range));
+    return others.filter(t => (!only || t.kind === MOD_AUTO[only].only) && (c.pos == null || t.pos == null || canReach(c, t, range)));
   }
   /* 쓰는 순간의 효과를 한 번에 셈해 둔다 (굴림 포함) — 깨기를 기다렸다가 적용해도 같은 값 */
   function ougiPlan(o, uses) {
@@ -1210,6 +1332,7 @@ window.OM_SG_UI = (() => {
     const known = others.some(t => knows(key, t.id));
     const uses = usesOf(key) + 1;
     const plan = ougiPlan(o, uses);
+    plan.breakMod += formSum(c, 'evade');
     const now = Object.assign({ id, from: c.name, n: o.n, skill: o.skill, targets: targets || [] }, plan);
     const canBreak = known && X() && X().POS[o.skill];
     const byRoll = !!o.insight;
@@ -1488,7 +1611,7 @@ window.OM_SG_UI = (() => {
     const others = chars().filter(t => t.id !== id && !t.out);
     const foes = n => {
       const range = rangeOf(n);
-      return others.filter(t => c.pos == null || t.pos == null || range == null || Math.abs(t.pos - c.pos) <= range);
+      return others.filter(t => c.pos == null || t.pos == null || canReach(c, t, range));
     };
     const ninpo = (sheet.ninpo || []).map((n, i) => ninpoCardHtml(c, n, i, foes(n), curse.includes(n.n))).join('');
     const ougi = (sheet.ougi || []).map((o, i) => ougiCardHtml(c, o, i, others)).join('');
@@ -1662,11 +1785,7 @@ window.OM_SG_UI = (() => {
   ];
   async function die(id, how) {
     const c = charOf(id);
-    await A().setMany([
-      [path(id, 'dead'), true],
-      [path(id, 'out'), true],
-      [path(id, 'lastStrike'), null]
-    ]);
+    await A().setMany([[path(id, 'dead'), true], [path(id, 'out'), true], [path(id, 'lastStrike'), null], ...followerOutOps(id)]);
     A().sysLog(`【사망】 ${c.name} — ${how}`, 'battle');
   }
   function openFall(id) {
@@ -1684,7 +1803,7 @@ window.OM_SG_UI = (() => {
       A().closeModal();
       if (b.dataset.fallpick === 'will') return openWill(id);
       if (b.dataset.fallpick === 'strike') return startLastStrike(id);
-      A().set(path(id, 'out'), true);
+      A().setMany([[path(id, 'out'), true], ...followerOutOps(id)]);
       A().sysLog(`${c.name} — 생명력 0: 행동불능(전투 탈락)`, 'battle');
     });
   }
@@ -2037,7 +2156,7 @@ window.OM_SG_UI = (() => {
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button><button type="button" class="btn xs ghost" data-recall="${esc(c.id)}" title="회상 장면 — 클라이맥스에 한 번, 【비밀】을 공개하고 다음 판정에 +3" ${c.recalled ? 'disabled' : ''}>회상 ＋3</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(자기 닌자 · GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}${waveHtml(c)}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}${waveHtml(c)}${kindTagsHtml(c)}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -3036,6 +3155,7 @@ window.OM_SG_UI = (() => {
     }
     if (D.fieldpick != null) return openFieldPicker();
     if (D.regpick != null) return nextReg();
+    if (D.yoma) return openYoma(D.yoma);
     if (D.waveoff) return clearWave(D.waveoff);
     if (D.recall) return giveRecall(D.recall);
     if (D.emopick) {
@@ -3110,7 +3230,8 @@ window.OM_SG_UI = (() => {
       A().setMany([
         [path(D.out, 'out'), !c.out],
         [path(D.out, 'dead'), null],
-        [path(D.out, 'lastStrike'), null]
+        [path(D.out, 'lastStrike'), null],
+        ...(c.out ? [] : followerOutOps(D.out))
       ]);
       return A().sysLog(`${c.name} — ${c.out ? '전투에 복귀' : '탈락'}`, 'battle');
     }

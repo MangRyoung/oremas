@@ -50,7 +50,7 @@
     const c = charOf(id) || {};
     const locked = lockedOf(c, 'skill_lock');
     /* 에너미로 만든 시트(flat)의 생명력은 분야에 매이지 않는다(규칙 25.01) — 분야를 잃어도 특기는 그대로 쓴다 */
-    const fieldLost = k => !sheet.flat && X().POS[k] && (c.life || {})[FIELDS[X().POS[k][1]]] === false;
+    const fieldLost = k => !sheet.flat && !c.yoma && X().POS[k] && (c.life || {})[FIELDS[X().POS[k][1]]] === false;
     const usable = (sheet.skills || []).filter(k => !locked.includes(k) && !fieldLost(k));
     return usable.length ? X().target(skill, usable, gaps, sheet.wrap) : NO_SKILL_GOAL;
   }

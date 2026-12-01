@@ -9,7 +9,7 @@
   const PLOT_COST_MAX = 6;
   function costLimit(c) {
     const base = meta().phase === 'plot' ? PLOT_COST_MAX : c.pos;
-    return base == null ? null : base + (+c.costUp || 0);
+    return base == null ? null : base + (+c.costUp || 0) + formSum(c, 'costUp');
   }
   /* H 명세 「같은 이름 인법 제한」: 공격 · 서포트 인법은 라운드마다 한 번. 【연격】처럼 인법 효과로 다시 쓰는 경우가 먼저라, 막지 않고 한 번 알린 뒤 5초 안에 다시 누르면 쓴다 */
   const ONCE_TYPES = ['공격', '서포트'];
@@ -61,7 +61,15 @@
     });
     if (!X() || !X().POS[n.skill]) return true;
     const auto = X().ninpoAuto(n);
-    const pend = { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: mods.evade };
+    const pend = {
+      skill: n.skill,
+      from: c.name,
+      by: id,
+      n: n.n,
+      dmg: yomaDmg(c, n, auto.dmg),
+      hencho: auto.hencho,
+      mod: (+mods.evade || 0) + formSum(c, 'evade')
+    };
     const hit = n.type === '공격' && targets.length > 0;
     await judge(id, n.skill, {
       kind: n.type === '공격' ? 'hit' : 'etc',

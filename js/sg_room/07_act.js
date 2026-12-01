@@ -256,7 +256,7 @@
     const others = chars().filter(t => t.id !== id && !t.out);
     const foes = n => {
       const range = rangeOf(n);
-      return others.filter(t => c.pos == null || t.pos == null || range == null || Math.abs(t.pos - c.pos) <= range);
+      return others.filter(t => c.pos == null || t.pos == null || canReach(c, t, range));
     };
     const ninpo = (sheet.ninpo || []).map((n, i) => ninpoCardHtml(c, n, i, foes(n), curse.includes(n.n))).join('');
     const ougi = (sheet.ougi || []).map((o, i) => ougiCardHtml(c, o, i, others)).join('');

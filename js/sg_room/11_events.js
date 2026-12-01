@@ -53,6 +53,7 @@
     }
     if (D.fieldpick != null) return openFieldPicker();
     if (D.regpick != null) return nextReg();
+    if (D.yoma) return openYoma(D.yoma);
     if (D.waveoff) return clearWave(D.waveoff);
     if (D.recall) return giveRecall(D.recall);
     if (D.emopick) {
@@ -127,7 +128,8 @@
       A().setMany([
         [path(D.out, 'out'), !c.out],
         [path(D.out, 'dead'), null],
-        [path(D.out, 'lastStrike'), null]
+        [path(D.out, 'lastStrike'), null],
+        ...(c.out ? [] : followerOutOps(D.out))
       ]);
       return A().sysLog(`${c.name} — ${c.out ? '전투에 복귀' : '탈락'}`, 'battle');
     }

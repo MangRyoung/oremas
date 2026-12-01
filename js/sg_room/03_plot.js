@@ -49,7 +49,7 @@
       !confirm(`아직 플롯을 안 낸 닌자: ${missing.map(c => c.name).join(' · ')}\n그래도 공개할까요? (안 낸 닌자는 대기선에 남아요)`)
     )
       return;
-    const ops = live.filter(c => plots[c.id]).map(c => [path(c.id, 'pos'), plots[c.id]]);
+    const ops = live.filter(c => plots[c.id]).flatMap(c => plotOps(c, plots[c.id]));
     ops.push([['battle', 'sg', 'phase'], 'open'], [['ready'], {}]);
     await A().setMany(ops);
     const line = live
@@ -71,6 +71,7 @@
         [path(c.id, 'cost'), null],
         [path(c.id, 'usedNin'), null],
         [path(c.id, 'wave'), null],
+        [path(c.id, 'guess'), null],
         [path(c.id, 'pend'), null],
         [path(c.id, 'acted'), null]
       )
@@ -80,6 +81,7 @@
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
     if (end) chars().forEach(c => c.dead || ops.push([path(c.id, 'out'), false]));
+    if (end) chars().forEach(c => c.yoma && ops.push([path(c.id, 'yoma'), null]));
     /* 12-01 17:52 점검: 전투가 끝나면 그 전투에서만 쓰던 것(마지막 판정 · 손으로 고친 펌블치 · 걸려 있던 대미지 · 고르기)을 치운다 */
     if (end) ops.push([['battle', 'sg', 'lastJudge'], null]);
     if (end) chars().forEach(c => ops.push([path(c.id, 'fumbleMod'), null], [path(c.id, 'hurt'), null], [path(c.id, 'shot'), null]));

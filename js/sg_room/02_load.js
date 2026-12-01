@@ -32,7 +32,8 @@
     ex: +sheet.exLife || 0,
     exLost: +sheet.exLost || 0,
     hencho: sheet.hencho || [],
-    items: sheetItems(full || sheet),
+    items: sheet.kind === '종자' ? sheetItems({}) : sheetItems(full || sheet),
+    master: sheet.master || null,
     size: sheet.size || null,
     pos: null,
     out: false
@@ -119,6 +120,7 @@
       await A().setMany(ops);
       A().closeModal();
       A().toast(`닌자 ${ids.length}명을 불러왔어요`);
+      leadWarning();
       A().renderScene();
     };
   }
