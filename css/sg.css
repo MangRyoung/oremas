@@ -445,3 +445,6 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 /* 12-01 19:05 망령 「주사위 클릭하면 변경할 수 있게」: 판정 카드의 주사위 눈은 단추 — 모양은 글자 그대로, 올리면 밑줄 빛 */
 .sgj-die{all:unset;cursor:pointer;font:inherit;line-height:1;border-radius:4px}
 .sgj-die:hover,.sgj-die:focus-visible{background:rgba(127,127,127,.25);outline:1px solid var(--acc,#c8553d)}
+/* 12-01 19:06 망령 「이름 길이랑 상관 없이 열 좀 맞춰줘」: 플롯 정하기 줄 — 이름 칸 너비를 같게(길면 말줄임). 휴대폰은 이름이 한 줄을 차지한다 */
+.sgb-plot>b{flex:none;width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.sgb-plot>b{width:100%}}
