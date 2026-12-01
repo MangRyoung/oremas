@@ -28,8 +28,8 @@
     return `<div class="sgb-mini ${c.id === nowId ? 'on' : ''} ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}" ${able && c.id === nowId ? `data-cardsum="${esc(c.id)}"` : ''}>${main}${pipsHtml(c)}<div class="sgb-minilines">${hens}${feels}</div></div>`;
   }
   const sumBlock = (title, body) => (body ? `<h4 class="sgb-sumh">${title}</h4>${body}` : '');
-  function sumCardHtml(kind, name, tag, metas, text, useButton) {
-    return `<div class="sgb-nin ${kind}"><div class="sgb-ninhead"><b>${esc(name || '')}</b>${tag ? `<span class="sgb-tag">${esc(tag)}</span>` : ''}${metas.filter(Boolean).map(metaHtml).join('')}${useButton ? `<span class="sgb-sp"></span>${useButton}` : ''}</div>${text ? `<div class="sgb-ninfx">${text}</div>` : ''}</div>`;
+  function sumCardHtml(kind, name, tag, metas, text, useButton, deco) {
+    return `<div class="sgb-nin ${kind}" ${deco ? decoStyle(deco) : ''}><div class="sgb-ninhead">${deco ? decoLeadHtml(deco) : ''}<b>${esc(name || '')}</b>${deco ? decoSubHtml(deco) : ''}${tag ? `<span class="sgb-tag">${esc(tag)}</span>` : ''}${metas.filter(Boolean).map(metaHtml).join('')}${useButton ? `<span class="sgb-sp"></span>${useButton}` : ''}</div>${text ? `<div class="sgb-ninfx">${text}</div>` : ''}</div>`;
   }
   /* 한 장 요약은 내가 다루는 닌자만 연다(openSummary 가 막는다). 시트 자료도 서버가 내가 읽을 수 있는 문서만 준다(loadSheets) */
   /* 12-01 15:52 망령 「여기서 특기에 특기표를 보여줘야 하지 않을까 … 특기 / 인법+오의 / 배경은 탭을 따로」: 요약 아래쪽은 탭 셋(SUM_TABS) —
@@ -48,7 +48,9 @@
       .map(n => sumCardHtml(NINPO_KIND[n.type] || '', n.n, n.type, ninpoMetas(n), esc(n.fx || ''), useButton('ninpo')))
       .join('');
     const ougiMetas = o => [`《${o.skill || ''}》`, o.insight ? '간파 판정 필요' : ''];
-    const ougi = (sheet.ougi || []).map(o => sumCardHtml('ougi', `『${o.n}』`, o.fx, ougiMetas(o), ougiInfoHtml(o), useButton('ougi'))).join('');
+    const ougi = (sheet.ougi || [])
+      .map(o => sumCardHtml('ougi', `『${o.n}』`, o.fx, ougiMetas(o), ougiInfoHtml(o), useButton('ougi'), ougiDeco(o)))
+      .join('');
     const background = (sheet.bg || []).map(b => sumCardHtml('', b.n, b.type, [], esc(b.fx || ''))).join('');
     const none = '<div class="sgb-note">읽을 수 있는 것이 없어요.</div>';
     const panes = { skills: skillTableHtml(id, ''), arts: ninpo + ougi || none, bg: sumBlock('감정', feels) + sumBlock('배경', background) || none };

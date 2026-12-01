@@ -745,6 +745,12 @@ window.OM_SG_UI = (() => {
     return '';
   }
   /* 오의로 고를 수 있는 상대: 사거리(기본 + 늘이기 − 사거리저하) 안 · 요마한정이면 요마만. 속도를 모르면(플롯 전) 거르지 않는다 */
+  /* 12-01 17:20 망령 「세션노트 / 웹툴 둘 다 오의는 좀 꾸미기 가능하게」 → 17:26 「둘 다」: 시트 오의 줄의 꾸밈(tint 빛깔 · mark 문양 · sub 부제 · cut 컷인 그림)을
+     카드와 컷인이 같이 읽는다. 컷인에는 연출 줄(battle.sg.fx.deco)로 실어 보내 시트를 못 읽는 사람 화면에도 같은 모습으로 뜬다 */
+  const ougiDeco = o => ({ tint: (X() && X().OUGI_TINTS[o.tint]) || '', mark: o.mark || '', sub: o.sub || '', cut: o.cut || '' });
+  const decoStyle = deco => (deco.tint ? `style="--oc:${esc(deco.tint)}"` : '');
+  const decoLeadHtml = deco => (deco.mark ? `<i class="sgb-omark">${esc(deco.mark)}</i>` : '');
+  const decoSubHtml = deco => (deco.sub ? `<small class="sgb-osub">${esc(deco.sub)}</small>` : '');
   const ougiRange = o => ((OUGI_FX[o.fx] || {}).range || 0) + modSum(o, 'range');
   function ougiFoes(c, o, others) {
     const range = ougiRange(o);
@@ -811,7 +817,7 @@ window.OM_SG_UI = (() => {
         ? [[['battle', 'sg', 'peek'], { key, id, from: c.name, n: o.n, skill: o.skill }]]
         : others.map(t => [['battle', 'sg', 'know', key, t.id], true])),
       [['battle', 'sg', 'used', key], uses],
-      [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '', line: o.desc || '' }],
+      [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '', line: o.desc || '', deco: ougiDeco(o) }],
       [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
     ]);
     if (!canBreak) await ougiEffect(now);
@@ -992,7 +998,7 @@ window.OM_SG_UI = (() => {
     ]
       .map(metaHtml)
       .join('');
-    return `<div class="sgb-nin ougi"><div class="sgb-ninhead"><b>『${esc(o.n)}』</b><span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
+    return `<div class="sgb-nin ougi" ${decoStyle(ougiDeco(o))}><div class="sgb-ninhead">${decoLeadHtml(ougiDeco(o))}<b>『${esc(o.n)}』</b>${decoSubHtml(ougiDeco(o))}<span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
   }
   function givePaneHtml(sheet, others) {
     const kinds = INFO_KINDS.map(what => `<option>${what}</option>`)
@@ -1711,12 +1717,19 @@ window.OM_SG_UI = (() => {
     const dy = to.y - from.y;
     return `<i class="sgb-fxline" style="left:${from.x}px;top:${from.y}px;width:${Math.hypot(dx, dy)}px;transform:rotate(${Math.atan2(dy, dx)}rad)"></i><i class="sgb-fxring" style="left:${to.x}px;top:${to.y}px"></i>`;
   }
-  /* 오의 컷인: 화면 가득 — 붉은 붓 띠 · 쓴 닌자의 얼굴 · 오의 이름 · 연출 대사. 포켓몬 쪽 컷인(OM_CUTIN.fire)은 쓰지 않는다 */
+  /* 오의 컷인: 화면 가득 — 붓 띠 · 쓴 닌자의 얼굴 · 오의 이름 · 연출 대사. 포켓몬 쪽 컷인(OM_CUTIN.fire)은 쓰지 않는다.
+     12-01 17:26 꾸밈(fx.deco): 띠 빛깔 · 뒤에 큰 문양 · 부제 · 전용 그림(있으면 둥근 초상 대신 네모 그림) */
   function ougiCut(fx) {
     const c = charOf(fx.id) || {};
+    const deco = fx.deco || {};
+    const image = deco.cut || c.image || '';
     const cut = document.createElement('div');
     cut.className = 'sgb-cut';
-    cut.innerHTML = `<i class="sgb-cutband"></i><div class="sgb-cutin"><span class="sgb-cutface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span><div class="sgb-cuttext"><small>${esc(c.name || '')} · 오의 · ${esc(fx.tag)}</small><b>『${esc(fx.n)}』</b>${fx.line ? `<em>${esc(fx.line)}</em>` : ''}</div></div>`;
+    if (deco.tint) cut.style.setProperty('--oc', deco.tint);
+    const face = `<span class="sgb-cutface ${deco.cut ? 'art' : ''}" style="${image ? `background-image:url('${cssu(image)}')` : ''}">${image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
+    const mark = deco.mark ? `<i class="sgb-cutmark">${esc(deco.mark)}</i>` : '';
+    const sub = deco.sub ? `<small class="sgb-cutsub">${esc(deco.sub)}</small>` : '';
+    cut.innerHTML = `<i class="sgb-cutband"></i>${mark}<div class="sgb-cutin">${face}<div class="sgb-cuttext"><small>${esc(c.name || '')} · 오의 · ${esc(fx.tag)}</small><b>『${esc(fx.n)}』</b>${sub}${fx.line ? `<em>${esc(fx.line)}</em>` : ''}</div></div>`;
     document.body.appendChild(cut);
     sound('ougi');
     setTimeout(() => cut.remove(), FX_TIME.ougi[0] + 300);
@@ -2233,8 +2246,8 @@ window.OM_SG_UI = (() => {
     return `<div class="sgb-mini ${c.id === nowId ? 'on' : ''} ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}" ${able && c.id === nowId ? `data-cardsum="${esc(c.id)}"` : ''}>${main}${pipsHtml(c)}<div class="sgb-minilines">${hens}${feels}</div></div>`;
   }
   const sumBlock = (title, body) => (body ? `<h4 class="sgb-sumh">${title}</h4>${body}` : '');
-  function sumCardHtml(kind, name, tag, metas, text, useButton) {
-    return `<div class="sgb-nin ${kind}"><div class="sgb-ninhead"><b>${esc(name || '')}</b>${tag ? `<span class="sgb-tag">${esc(tag)}</span>` : ''}${metas.filter(Boolean).map(metaHtml).join('')}${useButton ? `<span class="sgb-sp"></span>${useButton}` : ''}</div>${text ? `<div class="sgb-ninfx">${text}</div>` : ''}</div>`;
+  function sumCardHtml(kind, name, tag, metas, text, useButton, deco) {
+    return `<div class="sgb-nin ${kind}" ${deco ? decoStyle(deco) : ''}><div class="sgb-ninhead">${deco ? decoLeadHtml(deco) : ''}<b>${esc(name || '')}</b>${deco ? decoSubHtml(deco) : ''}${tag ? `<span class="sgb-tag">${esc(tag)}</span>` : ''}${metas.filter(Boolean).map(metaHtml).join('')}${useButton ? `<span class="sgb-sp"></span>${useButton}` : ''}</div>${text ? `<div class="sgb-ninfx">${text}</div>` : ''}</div>`;
   }
   /* 한 장 요약은 내가 다루는 닌자만 연다(openSummary 가 막는다). 시트 자료도 서버가 내가 읽을 수 있는 문서만 준다(loadSheets) */
   /* 12-01 15:52 망령 「여기서 특기에 특기표를 보여줘야 하지 않을까 … 특기 / 인법+오의 / 배경은 탭을 따로」: 요약 아래쪽은 탭 셋(SUM_TABS) —
@@ -2253,7 +2266,9 @@ window.OM_SG_UI = (() => {
       .map(n => sumCardHtml(NINPO_KIND[n.type] || '', n.n, n.type, ninpoMetas(n), esc(n.fx || ''), useButton('ninpo')))
       .join('');
     const ougiMetas = o => [`《${o.skill || ''}》`, o.insight ? '간파 판정 필요' : ''];
-    const ougi = (sheet.ougi || []).map(o => sumCardHtml('ougi', `『${o.n}』`, o.fx, ougiMetas(o), ougiInfoHtml(o), useButton('ougi'))).join('');
+    const ougi = (sheet.ougi || [])
+      .map(o => sumCardHtml('ougi', `『${o.n}』`, o.fx, ougiMetas(o), ougiInfoHtml(o), useButton('ougi'), ougiDeco(o)))
+      .join('');
     const background = (sheet.bg || []).map(b => sumCardHtml('', b.n, b.type, [], esc(b.fx || ''))).join('');
     const none = '<div class="sgb-note">읽을 수 있는 것이 없어요.</div>';
     const panes = { skills: skillTableHtml(id, ''), arts: ninpo + ougi || none, bg: sumBlock('감정', feels) + sumBlock('배경', background) || none };

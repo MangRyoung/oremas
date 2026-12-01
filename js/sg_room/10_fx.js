@@ -27,12 +27,19 @@
     const dy = to.y - from.y;
     return `<i class="sgb-fxline" style="left:${from.x}px;top:${from.y}px;width:${Math.hypot(dx, dy)}px;transform:rotate(${Math.atan2(dy, dx)}rad)"></i><i class="sgb-fxring" style="left:${to.x}px;top:${to.y}px"></i>`;
   }
-  /* 오의 컷인: 화면 가득 — 붉은 붓 띠 · 쓴 닌자의 얼굴 · 오의 이름 · 연출 대사. 포켓몬 쪽 컷인(OM_CUTIN.fire)은 쓰지 않는다 */
+  /* 오의 컷인: 화면 가득 — 붓 띠 · 쓴 닌자의 얼굴 · 오의 이름 · 연출 대사. 포켓몬 쪽 컷인(OM_CUTIN.fire)은 쓰지 않는다.
+     12-01 17:26 꾸밈(fx.deco): 띠 빛깔 · 뒤에 큰 문양 · 부제 · 전용 그림(있으면 둥근 초상 대신 네모 그림) */
   function ougiCut(fx) {
     const c = charOf(fx.id) || {};
+    const deco = fx.deco || {};
+    const image = deco.cut || c.image || '';
     const cut = document.createElement('div');
     cut.className = 'sgb-cut';
-    cut.innerHTML = `<i class="sgb-cutband"></i><div class="sgb-cutin"><span class="sgb-cutface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span><div class="sgb-cuttext"><small>${esc(c.name || '')} · 오의 · ${esc(fx.tag)}</small><b>『${esc(fx.n)}』</b>${fx.line ? `<em>${esc(fx.line)}</em>` : ''}</div></div>`;
+    if (deco.tint) cut.style.setProperty('--oc', deco.tint);
+    const face = `<span class="sgb-cutface ${deco.cut ? 'art' : ''}" style="${image ? `background-image:url('${cssu(image)}')` : ''}">${image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
+    const mark = deco.mark ? `<i class="sgb-cutmark">${esc(deco.mark)}</i>` : '';
+    const sub = deco.sub ? `<small class="sgb-cutsub">${esc(deco.sub)}</small>` : '';
+    cut.innerHTML = `<i class="sgb-cutband"></i>${mark}<div class="sgb-cutin">${face}<div class="sgb-cuttext"><small>${esc(c.name || '')} · 오의 · ${esc(fx.tag)}</small><b>『${esc(fx.n)}』</b>${sub}${fx.line ? `<em>${esc(fx.line)}</em>` : ''}</div></div>`;
     document.body.appendChild(cut);
     sound('ougi');
     setTimeout(() => cut.remove(), FX_TIME.ougi[0] + 300);

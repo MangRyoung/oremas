@@ -174,7 +174,7 @@
     ]
       .map(metaHtml)
       .join('');
-    return `<div class="sgb-nin ougi"><div class="sgb-ninhead"><b>『${esc(o.n)}』</b><span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
+    return `<div class="sgb-nin ougi" ${decoStyle(ougiDeco(o))}><div class="sgb-ninhead">${decoLeadHtml(ougiDeco(o))}<b>『${esc(o.n)}』</b>${decoSubHtml(ougiDeco(o))}<span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
   }
   function givePaneHtml(sheet, others) {
     const kinds = INFO_KINDS.map(what => `<option>${what}</option>`)

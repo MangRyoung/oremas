@@ -82,6 +82,12 @@
     return '';
   }
   /* 오의로 고를 수 있는 상대: 사거리(기본 + 늘이기 − 사거리저하) 안 · 요마한정이면 요마만. 속도를 모르면(플롯 전) 거르지 않는다 */
+  /* 12-01 17:20 망령 「세션노트 / 웹툴 둘 다 오의는 좀 꾸미기 가능하게」 → 17:26 「둘 다」: 시트 오의 줄의 꾸밈(tint 빛깔 · mark 문양 · sub 부제 · cut 컷인 그림)을
+     카드와 컷인이 같이 읽는다. 컷인에는 연출 줄(battle.sg.fx.deco)로 실어 보내 시트를 못 읽는 사람 화면에도 같은 모습으로 뜬다 */
+  const ougiDeco = o => ({ tint: (X() && X().OUGI_TINTS[o.tint]) || '', mark: o.mark || '', sub: o.sub || '', cut: o.cut || '' });
+  const decoStyle = deco => (deco.tint ? `style="--oc:${esc(deco.tint)}"` : '');
+  const decoLeadHtml = deco => (deco.mark ? `<i class="sgb-omark">${esc(deco.mark)}</i>` : '');
+  const decoSubHtml = deco => (deco.sub ? `<small class="sgb-osub">${esc(deco.sub)}</small>` : '');
   const ougiRange = o => ((OUGI_FX[o.fx] || {}).range || 0) + modSum(o, 'range');
   function ougiFoes(c, o, others) {
     const range = ougiRange(o);
@@ -148,7 +154,7 @@
         ? [[['battle', 'sg', 'peek'], { key, id, from: c.name, n: o.n, skill: o.skill }]]
         : others.map(t => [['battle', 'sg', 'know', key, t.id], true])),
       [['battle', 'sg', 'used', key], uses],
-      [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '', line: o.desc || '' }],
+      [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '', line: o.desc || '', deco: ougiDeco(o) }],
       [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
     ]);
     if (!canBreak) await ougiEffect(now);

@@ -424,3 +424,13 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-side .sgb-ph>.sgb-sp{display:none}
 .sgb-side .sgb-ph>:is(button,select,.sgb-tag,.sgb-face){flex:none}
 .sgb-side .sgb-ph>.btn.xs{padding-left:6px;padding-right:6px}
+/* 12-01 오의 꾸밈 — 카드 · 컷인 (--oc = 오의 빛깔) */
+.sgb-nin.ougi[style*="--oc"]{border-left-color:var(--oc);background:linear-gradient(90deg,color-mix(in srgb,var(--oc) 14%,transparent),transparent 45%),var(--panel2,#222)}
+.sgb-nin.ougi[style*="--oc"]>.sgb-ninhead>.sgb-tag{border-color:var(--oc);color:var(--oc)}
+.sgb-omark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1.5px solid var(--oc,var(--yel,#ffd12e));border-radius:50%;color:var(--oc,var(--yel,#ffd12e));font-family:'Noto Serif KR',serif;font-style:normal;font-weight:700;font-size:14px;line-height:1}
+.sgb-osub{font-size:11.5px;letter-spacing:.08em;color:var(--oc,var(--fg2,#ccc));white-space:nowrap}
+.sgb-cut .sgb-cutband{background:var(--oc,var(--red,#e4002b))}
+.sgb-cutmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:'Noto Serif KR',serif;font-style:normal;font-weight:900;font-size:min(62vh,52vw);line-height:1;color:var(--oc,var(--red,#e4002b));opacity:.16;animation:sgbFxFade 1.8s ease both}
+.sgb-cutsub{font-size:clamp(13px,1.8vw,18px)!important;letter-spacing:.24em!important;opacity:.95}
+.sgb-cutface.art{width:min(34vw,340px);height:min(26vw,250px);border-radius:6px;background-position:center 25%}
+@media (max-width:640px){.sgb-cutface.art{width:130px;height:110px}}
