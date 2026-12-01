@@ -67,13 +67,37 @@ const WAVE_LINE = P(215, 10, 25, 0.1);
 const WAVE = `radial-gradient(circle at 50% 100%,transparent 11px,${WAVE_LINE} 11px 12px,transparent 12px 15px,${WAVE_LINE} 15px 16px,transparent 16px 19px,${WAVE_LINE} 19px 20px,transparent 20px)`;
 const BLOT = `radial-gradient(ellipse 46% 60% at 50% 50%,${P(25, 20, 8, 0.92)} 0 60%,transparent 62%),radial-gradient(circle at 12% 30%,${P(25, 20, 8, 0.85)} 0 9px,transparent 10px),radial-gradient(circle at 90% 68%,${P(25, 20, 8, 0.85)} 0 12px,transparent 13px),radial-gradient(circle at 80% 14%,${P(25, 20, 8, 0.8)} 0 5px,transparent 6px),radial-gradient(circle at 20% 84%,${P(25, 20, 8, 0.8)} 0 6px,transparent 7px)`;
 const MOUNTAIN = (width, height, at, light, alpha) => `radial-gradient(ellipse ${width}% ${height}% at ${at}% 100%,${P(215, 12, light, alpha)} 0 55%,transparent 100%)`;
+/* 12-01 망령 「진하게 칠해져있는 글자는 … 너무 진하거나 자글거리잖아」: 밝은 테마에서는 설정의 꾸밈 글꼴(Black Han Sans · Do Hyeon)을 쓰지 않는다 —
+   --font · --head · --lab 을 !important 로 덮고(설정은 html 의 style 로 들어오므로), 굵기는 실어 온 굵기(700)까지만. 없는 굵기를 흉내 내면 글자 가장자리가 자글거린다 */
+function lightType(S) {
+  return [
+    `${S} *{-webkit-text-stroke:0!important;font-synthesis-weight:none}`,
+    `${S} :is(b,strong,h1,h2,h3,h4,button,.btn,.tag,label,summary,th){font-weight:700!important}`,
+    `${S} :is(button,.btn){letter-spacing:0!important;font-family:${SANS}!important}`
+  ];
+}
+/* 12-01 망령 「한장 요약, 화이트 테마, 말풍선 뭐 다 개선」: 채팅 말풍선 — 어두운 테마의 흰 말풍선이 밝기를 뒤집으면 검게 나오던 것을 종이 빛 말풍선으로 */
+function lightBubbles(S, c) {
+  const paperBubble = `background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important;box-shadow:none!important`;
+  return [
+    `${S} .msg .bub{${paperBubble}}`,
+    `${S} .msg .bub .who{color:${c('mute')}!important}`,
+    `${S} .msg.me .bub{background:${c('accent')}!important;color:${P(0, 0, 100)}!important;border-color:${c('accent')}!important}`,
+    `${S} .msg.me .bub .who{color:${P(0, 0, 92)}!important}`,
+    `${S} .msg:is(.battle,.dice,.whisper) .bub{background:${c('card2')}!important;color:${c('ink')}!important;border:1px solid ${c('line')}!important;box-shadow:none!important}`,
+    `${S} .msg.sys .bub{background:transparent!important;border:0!important;color:${c('mute')}!important}`,
+    `${S} .msg.narr .bub{color:${c('ink2')}!important}`
+  ];
+}
 /* 두 테마가 같이 쓰는 규칙 */
 function common(t) {
   const S = `html[data-vt="${t.key}"]`;
   const c = (name, alpha) => P(...t[name], alpha);
   const tab = `${S} #sceneTabs button[data-s],${S} .tabs button[data-tab]`;
   return [
-    `${S}{--bg:${c('paper')};--bg2:${c('paper2')};--panel:${c('card')};--panel2:${c('card2')};--line:${c('line')};--line2:${c('line2')};--fg:${c('ink')};--fg2:${c('ink2')};--mute:${c('mute')};--red:${c('accent')};--red2:${c('accent2')};--ok:${P(145, 60, 30)};--yel:${P(35, 88, 36)};--yel2:${P(35, 80, 40)};--blue:${P(214, 70, 42)};--skew:0deg;--font:${SANS};--head:${t.head};--lab:${SANS}}`,
+    `${S}{--bg:${c('paper')};--bg2:${c('paper2')};--panel:${c('card')};--panel2:${c('card2')};--line:${c('line')};--line2:${c('line2')};--fg:${c('ink')};--fg2:${c('ink2')};--mute:${c('mute')};--red:${c('accent')};--red2:${c('accent2')};--ok:${P(145, 60, 30)};--yel:${P(35, 88, 36)};--yel2:${P(35, 80, 40)};--blue:${P(214, 70, 42)};--skew:0deg;--font:${SANS}!important;--head:${t.head}!important;--lab:${SANS}!important}`,
+    ...lightType(S),
+    ...lightBubbles(S, c),
     `${S}[data-lt]{background:${c('paper')}}`,
     `${S} *{text-shadow:none!important}`,
     `${S} h1,${S} h2,${S} h3{font-weight:700!important;letter-spacing:0!important}`,

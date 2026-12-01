@@ -82,7 +82,7 @@
 .sgb-fxname{position:absolute;left:0;right:0;bottom:84px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0 12px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--fg,#f4f4f4) 92%,transparent) 18%,color-mix(in srgb,var(--fg,#f4f4f4) 92%,transparent) 82%,transparent);color:var(--bg,#0a0a0a);clip-path:polygon(0 18%,6% 0,97% 8%,100% 62%,94% 100%,3% 90%);animation:sgbFxName 1.7s cubic-bezier(.2,.8,.2,1) both}
 .sgb-fx.ougi .sgb-fxname{padding:16px 0 20px;background:linear-gradient(90deg,transparent,var(--red,#e4002b) 14%,var(--red,#e4002b) 86%,transparent);color:#fff;animation-duration:2.6s}
 .sgb-fxname small{font-size:11px;letter-spacing:.3em;opacity:.8}
-.sgb-fxname b{font-family:'Noto Serif KR',serif;font-weight:900;font-size:26px;letter-spacing:.12em;line-height:1.2}
+.sgb-fxname b{font-family:'Noto Serif KR',serif;font-weight:700;font-size:26px;letter-spacing:.12em;line-height:1.2}
 .sgb-fx.ougi .sgb-fxname b{font-size:40px}
 .sgb-fxline{position:absolute;height:5px;margin-top:-2px;transform-origin:0 50%;background:linear-gradient(90deg,transparent,var(--fg,#f4f4f4) 12%,var(--fg,#f4f4f4));clip-path:polygon(0 50%,100% 0,100% 100%);animation:sgbFxLine .45s .15s ease-out both}
 .sgb-fx.hit .sgb-fxline{background:linear-gradient(90deg,transparent,var(--red,#e4002b) 12%,var(--red,#e4002b));height:7px;margin-top:-3px}
@@ -100,10 +100,10 @@
 .sgb-cut{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden;background:color-mix(in srgb,var(--bg,#0a0a0a) 82%,transparent);animation:sgbFxFade 1.8s ease both}
 .sgb-cutband{position:absolute;left:-10%;right:-10%;top:50%;height:230px;margin-top:-115px;background:var(--red,#e4002b);transform:rotate(-5deg);clip-path:polygon(0 12%,8% 0,30% 6%,62% 0,100% 10%,97% 58%,100% 92%,70% 100%,34% 94%,5% 100%);animation:sgbCutBand 1.8s cubic-bezier(.2,.8,.2,1) both}
 .sgb-cutin{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;gap:28px;padding:0 6%;animation:sgbCutIn 1.8s cubic-bezier(.2,.8,.2,1) both}
-.sgb-cutface{flex:none;width:170px;height:170px;border-radius:50%;border:5px solid var(--bg,#0a0a0a);outline:2px solid var(--fg,#f4f4f4);background:var(--panel,#1a1a1a) center top/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:900;color:var(--fg,#f4f4f4)}
+.sgb-cutface{flex:none;width:170px;height:170px;border-radius:50%;border:5px solid var(--bg,#0a0a0a);outline:2px solid var(--fg,#f4f4f4);background:var(--panel,#1a1a1a) center top/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:700;color:var(--fg,#f4f4f4)}
 .sgb-cuttext{display:flex;flex-direction:column;gap:6px;min-width:0;color:#fff}
 .sgb-cuttext small{font-size:13px;letter-spacing:.3em;opacity:.9}
-.sgb-cuttext b{font-family:'Noto Serif KR',serif;font-weight:900;font-size:clamp(34px,7vw,72px);line-height:1.1;letter-spacing:.06em}
+.sgb-cuttext b{font-family:'Noto Serif KR',serif;font-weight:700;font-size:clamp(34px,7vw,72px);line-height:1.1;letter-spacing:.06em}
 .sgb-cuttext em{font-style:normal;font-size:clamp(14px,2vw,19px);opacity:.95;white-space:pre-wrap}
 @keyframes sgbCutBand{0%{transform:rotate(-5deg) translateX(-110%)}18%,82%{transform:rotate(-5deg)}100%{transform:rotate(-5deg) translateX(110%)}}
 @keyframes sgbCutIn{0%{opacity:0;transform:translate(60px,-50%)}22%,80%{opacity:1;transform:translateY(-50%)}100%{opacity:0;transform:translate(-40px,-50%)}}
@@ -127,7 +127,7 @@ html[data-lt] .sgb-cuttext,html[data-lt] .sgb-fx.ougi .sgb-fxname{color:#000}
 .sgb-jbdice{position:relative;font-size:52px;line-height:1;letter-spacing:2px;flex:none}
 .sgb-jbtext{position:relative;display:flex;flex-direction:column;min-width:0}
 .sgb-jbtext small{font-size:12px;letter-spacing:.08em;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sgb-jbtext b{font-family:'Noto Serif KR',serif;font-weight:900;font-size:38px;line-height:1.15;letter-spacing:.2em}
+.sgb-jbtext b{font-family:'Noto Serif KR',serif;font-weight:700;font-size:38px;line-height:1.15;letter-spacing:.2em}
 .sgb-jbtext em{font-style:normal;font-size:13px;opacity:.9}
 @keyframes sgbJbInk{from{transform:rotate(-1.5deg) scaleX(0)}to{transform:rotate(-1.5deg) scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.sgb-jbink{animation:none}}

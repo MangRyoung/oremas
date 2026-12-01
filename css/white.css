@@ -1,6 +1,16 @@
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&display=swap');
 /* ⚠ 만들어지는 파일 — 화이트(wh) 테마. 웹툴 저장소의 tools/theme_light.js 가 만든다 (직접 고치지 않는다) */
-html[data-vt="wh"]{--bg:rgba(10,11,14,1);--bg2:rgba(17,19,23,1);--panel:rgba(0,0,0,1);--panel2:rgba(7,8,10,1);--line:rgba(50,54,62,1);--line2:rgba(105,112,127,1);--fg:rgba(221,225,233,1);--fg2:rgba(181,187,198,1);--mute:rgba(141,147,159,1);--red:rgba(96,172,255,1);--red2:rgba(70,155,255,1);--ok:rgba(88,179,126,1);--yel:rgba(203,135,41,1);--yel2:rgba(192,124,28,1);--blue:rgba(108,173,255,1);--skew:0deg;--font:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif;--head:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif;--lab:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif}
+html[data-vt="wh"]{--bg:rgba(10,11,14,1);--bg2:rgba(17,19,23,1);--panel:rgba(0,0,0,1);--panel2:rgba(7,8,10,1);--line:rgba(50,54,62,1);--line2:rgba(105,112,127,1);--fg:rgba(221,225,233,1);--fg2:rgba(181,187,198,1);--mute:rgba(141,147,159,1);--red:rgba(96,172,255,1);--red2:rgba(70,155,255,1);--ok:rgba(88,179,126,1);--yel:rgba(203,135,41,1);--yel2:rgba(192,124,28,1);--blue:rgba(108,173,255,1);--skew:0deg;--font:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif!important;--head:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif!important;--lab:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif!important}
+html[data-vt="wh"] *{-webkit-text-stroke:0!important;font-synthesis-weight:none}
+html[data-vt="wh"] :is(b,strong,h1,h2,h3,h4,button,.btn,.tag,label,summary,th){font-weight:700!important}
+html[data-vt="wh"] :is(button,.btn){letter-spacing:0!important;font-family:'Noto Sans KR','IBM Plex Sans KR',system-ui,sans-serif!important}
+html[data-vt="wh"] .msg .bub{background:rgba(0,0,0,1)!important;color:rgba(221,225,233,1)!important;border:1px solid rgba(105,112,127,1)!important;box-shadow:none!important}
+html[data-vt="wh"] .msg .bub .who{color:rgba(141,147,159,1)!important}
+html[data-vt="wh"] .msg.me .bub{background:rgba(96,172,255,1)!important;color:rgba(0,0,0,1)!important;border-color:rgba(96,172,255,1)!important}
+html[data-vt="wh"] .msg.me .bub .who{color:rgba(20,20,20,1)!important}
+html[data-vt="wh"] .msg:is(.battle,.dice,.whisper) .bub{background:rgba(7,8,10,1)!important;color:rgba(221,225,233,1)!important;border:1px solid rgba(50,54,62,1)!important;box-shadow:none!important}
+html[data-vt="wh"] .msg.sys .bub{background:transparent!important;border:0!important;color:rgba(141,147,159,1)!important}
+html[data-vt="wh"] .msg.narr .bub{color:rgba(181,187,198,1)!important}
 html[data-vt="wh"][data-lt]{background:rgba(10,11,14,1)}
 html[data-vt="wh"] *{text-shadow:none!important}
 html[data-vt="wh"] h1,html[data-vt="wh"] h2,html[data-vt="wh"] h3{font-weight:700!important;letter-spacing:0!important}
