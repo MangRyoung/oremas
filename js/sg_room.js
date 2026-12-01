@@ -252,9 +252,13 @@ window.OM_SG_UI = (() => {
     );
   }
   const d6 = () => 1 + Math.floor(Math.random() * 6);
+  /* 12-01 망령 「여전히 효과음 너무큰데? 특히 날카로운 그거」: 합성음을 0.12 배로, 0.4초 안에 겹치는 소리는 건너뛴다. 날카로운 타격음(hit)은 쓰지 않는다 */
+  let lastSound = 0;
   const sound = kind => {
+    if (Date.now() - lastSound < 400) return;
+    lastSound = Date.now();
     try {
-      window.OM_CUTIN.synth(kind, 0.3);
+      window.OM_CUTIN.synth(kind, 0.12);
     } catch (e) {}
   };
   /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
@@ -284,7 +288,7 @@ window.OM_SG_UI = (() => {
     if (fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
     if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     A().sysLog(lines.join('\n'), 'battle');
-    sound(fumble ? 'down' : special ? 'up' : ok ? 'hit' : 'back');
+    sound(fumble ? 'down' : special ? 'up' : ok ? 'ready' : 'back');
     return { ok, fumble, special };
   }
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
@@ -669,7 +673,7 @@ window.OM_SG_UI = (() => {
       area.classList.remove('flash');
       void area.offsetWidth;
       area.classList.add('flash');
-      sound('slam');
+      sound('ready');
     }
     SEEN.phase = phase();
     for (const c of L) {
@@ -681,7 +685,7 @@ window.OM_SG_UI = (() => {
           void face.offsetWidth;
           face.classList.add('hurt');
         }
-        sound(now <= 0 ? 'down' : 'dmg');
+        sound('down');
       }
       SEEN.life[c.id] = now;
     }
