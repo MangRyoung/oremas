@@ -437,3 +437,11 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-tabs>.sgb-actedbtn{align-self:center;white-space:nowrap}
 /* 12-01 18:11 점검(휴대폰 375px): 속도 칸이 42px 라 큰 토큰이 옆 칸과 겹친다 — 좁은 화면에서는 크기 단계도 줄인다 */
 @media (max-width:640px){.sgb-tk.szl{width:52px;height:52px;margin-left:-26px;font-size:18px}.sgb-tk.szg{width:64px;height:64px;margin-left:-32px;font-size:22px}}
+/* 12-01 망령 「응」(다시 굴림 묻기): 판정 직후 신통환 · 둔갑부를 쓸지 묻는 카드 — 화면 오른쪽 아래 구석(다른 창을 막지 않는다 · 휴대폰은 아래 가득) */
+.sgb-ask{position:fixed;right:14px;bottom:14px;z-index:9000;width:300px;max-width:calc(100vw - 28px);padding:10px 12px;border:1px solid var(--acc,#c8553d);background:var(--panel,#1a1a1a);color:var(--fg,#eee);box-shadow:0 6px 20px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:6px}
+.sgb-askhead{font-weight:700;font-size:14px;color:var(--acc,#c8553d)}
+.sgb-asktag{font-size:13px}
+.sgb-askline{font-size:12.5px;opacity:.85}
+.sgb-askrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sgb-askrow b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+@media (max-width:640px){.sgb-ask{left:8px;right:8px;bottom:8px;width:auto;max-width:none}}

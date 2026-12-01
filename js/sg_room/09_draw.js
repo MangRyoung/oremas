@@ -235,5 +235,6 @@
     placeRuler(ROOT.querySelector('.sgb-area'), now);
     effects(L);
     askShots(L);
+    drawReroll();
     loadSheets();
   }

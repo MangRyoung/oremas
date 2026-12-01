@@ -92,6 +92,7 @@
   /* 소지품 한 개 쓰기 · 얻기 — 줄 번호는 기본 닌구 셋을 앞에 세운 목록(withBasics) 기준. 0개가 된 것은 지우되 기본 닌구 셋은 0개로 남는다 */
   /* 12-01 16:31 망령 「소지품은 누르면 사용처리 되게」 「소지품 세개는 자동화도 해두고」: 이름을 누르면 하나 쓰고 기록에 남긴다.
      기본 닌구 셋은 효과까지(ITEM_AUTO) — 병량환 = 잃은 분야나 변조 하나를 골라 회복 / 신통환 = 내 마지막 판정 다시 굴림 / 둔갑부 = 고른 상대의 마지막 판정 다시 굴림.
+     신통환 · 둔갑부는 보통 판정 직후의 물음(04_reroll)으로 쓴다 — 여기서 누르는 것은 때를 놓쳤을 때(먼저 굴린 결과는 되돌리지 않는다).
      효과 글은 감우 기억값 — 망령 확인 필요 */
   const ITEM_NOTES = {
     병량환: '생명력 1점이나 변조 하나를 회복',
@@ -142,15 +143,19 @@
     });
   }
   const ITEM_AUTO = { 병량환: openHealPick, 신통환: id => rejudge(id, '신통환'), 둔갑부: openRerollPick };
-  async function useItem(id, index) {
+  async function spendItem(id, index) {
     const c = charOf(id);
     const list = withBasics(c.items);
     const item = list[+index];
-    if (!item || !+item.c) return;
+    if (!item || !+item.c) return null;
     const next = list.map((it, k) => (k === +index ? { n: it.n, c: +it.c - 1 } : it)).filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n));
     await A().set(path(id, 'items'), next);
     await A().sysLog(`${c.name} — 「${item.n}」 사용${ITEM_NOTES[item.n] ? ` (${ITEM_NOTES[item.n]})` : ''} · 남은 ${+item.c - 1}개`, 'battle');
-    if (ITEM_AUTO[item.n]) ITEM_AUTO[item.n](id);
+    return item;
+  }
+  async function useItem(id, index) {
+    const item = await spendItem(id, index);
+    if (item && ITEM_AUTO[item.n]) ITEM_AUTO[item.n](id);
   }
   function changeItem(id, index, step) {
     const c = charOf(id);

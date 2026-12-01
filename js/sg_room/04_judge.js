@@ -121,6 +121,59 @@
       Object.assign({}, last, { special: last.special == null ? undefined : last.special, label: `${last.label} · 다시 굴림(${why})` })
     );
   }
+  /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). withOutcome 이 아니면 결과로 생기는 줄(대미지 · 회복)은 카드에 안 적는다 */
+  function judgeOutcome(ctx, roll) {
+    const c = ctx.c;
+    const lines = [];
+    if (['hit', 'info', 'emo'].includes(ctx.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
+    if (roll.fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
+    if (roll.fallDmg) lines.push(`전장 ${meta().field} — 펌블: ${c.name} 접근전 대미지 ${roll.fallDmg}`);
+    if (roll.special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
+    return lines;
+  }
+  async function rollJudge(ctx, label, withOutcome) {
+    const c = ctx.c;
+    const a = d6();
+    const b = d6();
+    const fumble = a + b <= ctx.fumbleAt;
+    const special = !fumble && a + b >= ctx.specialAt;
+    const ok = !fumble && (special || a + b + ctx.mod >= ctx.goal);
+    const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
+    const roll = { ok, fumble, special, verdict, fallDmg: fumble && !ctx.calm ? +fieldFx().fumbleDmg || 0 : 0 };
+    const total = a + b + ctx.mod;
+    const modText = ctx.mod ? (ctx.mod > 0 ? '+' : '') + ctx.mod : '';
+    const tag = `${c.name} 《${ctx.skill}》${label ? ' ' + label : ''}`;
+    roll.line = `2D6(${a}+${b})${modText} = ${total} / 목표 ${ctx.goal} → ${verdict}`;
+    const head = `【판정】 ${tag}${ctx.via} — 2D6(${a}+${b})${modText} = ${total} / 목표 ${ctx.goal} · 펌블치 ${ctx.fumbleAt}${ctx.specialAt !== 12 ? ` · 스페셜치 ${ctx.specialAt}` : ''} → ${verdict}`;
+    const notes = ctx.notes.concat(withOutcome ? judgeOutcome(ctx, roll) : []);
+    const card = {
+      name: c.name,
+      img: c.image || '',
+      skill: ctx.skill,
+      label,
+      via: ctx.via,
+      dice: [a, b],
+      mod: ctx.mod,
+      goal: ctx.goal,
+      fumbleAt: ctx.fumbleAt,
+      specialAt: ctx.specialAt,
+      verdict,
+      notes
+    };
+    A().sysLog([head].concat(notes).join('\n'), 'battle', { sgj: card });
+    await A().set(['battle', 'sg', 'fx'], {
+      t: Date.now(),
+      kind: 'judge',
+      id: c.id,
+      n: verdict,
+      tag,
+      dice: [a, b],
+      line: `${total} / 목표 ${ctx.goal}`
+    });
+    return roll;
+  }
+  /* 12-01 망령 「응」(다시 굴림 묻기): 굴린 뒤 신통환 · 둔갑부를 쓸 수 있는 사람에게 묻고(04_reroll askReroll), 다 넘길 때까지 결과(펌블 대미지 · 돌려주는 값)를 미룬다.
+     물을 사람이 없으면 예전처럼 카드 한 장에 결과 줄까지 적는다 */
   async function judge(id, skill, opt) {
     const c = charOf(id);
     const auto = targetOf(id, skill);
@@ -132,63 +185,42 @@
     const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
     const emoMod = +c.emoMod || 0;
     const stageMod = +c.stageMod || 0;
-    const mod = (+opt.mod || 0) + ambition + emoMod + stageMod;
+    const notes = [];
+    if (emoMod) notes.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
+    if (stageMod) notes.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
     if (emoMod) await A().set(path(id, 'emoMod'), null);
     if (stageMod) await A().set(path(id, 'stageMod'), null);
-    const a = d6();
-    const b = d6();
-    const fumbleAt = fumbleOf(c, opt.calm);
-    const fumble = a + b <= fumbleAt;
-    const specialAt = opt.special != null ? opt.special : specialOf(c);
-    const special = !fumble && a + b >= specialAt;
-    const ok = !fumble && (special || a + b + mod >= goal);
-    const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
-    const via = auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '';
-    const lines = [
-      `【판정】 ${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}${via} — 2D6(${a}+${b})${mod ? (mod > 0 ? '+' : '') + mod : ''} = ${a + b + mod} / 목표 ${goal} · 펌블치 ${fumbleAt}${specialAt !== 12 ? ` · 스페셜치 ${specialAt}` : ''} → ${verdict}`
-    ];
-    if (['hit', 'info', 'emo'].includes(opt.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
-    if (fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
-    const fallDmg = fumble && !opt.calm ? +fieldFx().fumbleDmg || 0 : 0;
-    if (fallDmg) lines.push(`전장 ${meta().field} — 펌블: ${c.name} 접근전 대미지 ${fallDmg}`);
-    if (emoMod) lines.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
-    if (stageMod) lines.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
-    if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
-    const card = {
-      name: c.name,
-      img: c.image || '',
+    const ctx = {
+      c,
       skill,
-      label: opt.label || '',
-      via,
-      dice: [a, b],
-      mod,
       goal,
-      fumbleAt,
-      specialAt,
-      verdict,
-      notes: lines.slice(1)
+      kind: opt.kind || '',
+      calm: !!opt.calm,
+      mod: (+opt.mod || 0) + ambition + emoMod + stageMod,
+      fumbleAt: fumbleOf(c, opt.calm),
+      specialAt: opt.special != null ? opt.special : specialOf(c),
+      via: auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '',
+      notes
     };
-    A().sysLog(lines.join('\n'), 'battle', { sgj: card });
-    if (fallDmg) await meleeDamage(id, fallDmg);
+    const label = opt.label || '';
+    const asking = canReroll(id);
+    let roll = await rollJudge(ctx, label, !asking);
+    while (asking && (await askReroll(id, `${c.name} 《${skill}》${label ? ' ' + label : ''}`, roll.line))) {
+      roll = await rollJudge(ctx, `${label.replace(REROLL_MARK, '')} · 다시 굴림`, false);
+    }
+    const after = asking ? judgeOutcome(ctx, roll) : [];
+    if (after.length) A().sysLog(after.join('\n'), 'battle');
+    if (roll.fallDmg) await meleeDamage(id, roll.fallDmg);
     await A().set(['battle', 'sg', 'last', id], {
       skill,
       goal,
-      mod: mod - ambition,
-      kind: opt.kind || '',
-      label: (opt.label || '').replace(REROLL_MARK, ''),
-      calm: !!opt.calm,
+      mod: ctx.mod - ambition,
+      kind: ctx.kind,
+      label: label.replace(REROLL_MARK, ''),
+      calm: ctx.calm,
       special: opt.special == null ? null : opt.special
     });
-    await A().set(['battle', 'sg', 'fx'], {
-      t: Date.now(),
-      kind: 'judge',
-      id,
-      n: verdict,
-      tag: `${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}`,
-      dice: [a, b],
-      line: `${a + b + mod} / 목표 ${goal}`
-    });
-    return { ok, fumble, special };
+    return { ok: roll.ok, fumble: roll.fumble, special: roll.special };
   }
   /* 12-01 망령 「이건 알아먹기 어려운데 시노비 답게 좀 꾸며주시고」: 채팅의 판정 줄을 한 줄 글 대신 카드로(app.js battleCard 가 data.sgj 를 보고 부른다) —
      누구의 《특기》 무슨 판정 / 주사위 두 눈 · 셈 = 달성치 · 목표 / 결과 낙관(성공 먹빛 · 스페셜 금빛 · 실패 흐린 먹 · 펌블 주홍) / 펌블치 · 스페셜치 · 덧붙는 줄 */
