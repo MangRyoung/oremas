@@ -90,6 +90,11 @@
   /* 회상 장면(규칙 11.03): 클라이맥스에 한 번(recalled) — 자기 【비밀】을 공개하고 둘 가운데 하나: 다음 행동 판정에 +3(recallMod — 판정 때 얹고 지운다),
      또는 자기 공격이 맞고 상대가 회피에 실패했을 때 접근전 대미지 1점 더(고른 상대에게 바로 건다) */
   const RECALL_MOD = 3;
+  /* 12-01 21:40 머리 줄이 길어져 이름이 밀리던 것: 회상 단추와 꼬리표(파랑 · 종자 · 예측 · 요마화)는 패널의 상태이상 줄에 둔다 */
+  const recallHtml = c =>
+    isGm() && !c.recalled
+      ? `<button type="button" class="sgb-tag" data-recall="${esc(c.id)}" title="회상 장면 — 클라이맥스에 한 번, 【비밀】을 공개하고 다음 판정 +3 또는 대미지 +1">회상</button>`
+      : '';
   function openRecall(id) {
     const c = charOf(id);
     if (c.recalled) return A().toast(`${c.name}은(는) 회상 장면을 이미 열었어요`);
