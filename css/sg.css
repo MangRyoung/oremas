@@ -360,3 +360,9 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-acthead .sgb-stat input::-webkit-inner-spin-button,.sgb-acthead .sgb-stat input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .sgb-acthead .sgb-stat{padding:1px 5px;gap:3px}
 .sgb-acthead .sgb-stat small{font-size:10px}
+/* 12-01 15:56 망령 「굴리기가 굳이 다음 줄에 가있을 필욘 없을 듯」: 굴림 줄은 한 줄 — 특기 이름은 넘치면 말줄임, 보정 칸 · 단추는 줄여서 */
+.sgb-rollbar{flex-wrap:nowrap}
+.sgb-rollbar>b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
+.sgb-rollbar>:not(b){flex:none}
+.sgb-rollbar .sgb-mod input{width:40px}
+.sgb-rollbar .btn{padding-left:10px;padding-right:10px}
