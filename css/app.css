@@ -2922,6 +2922,8 @@ span.iedit{display:inline-block;min-width:3em}
 .tfolds{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .tfold{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.45);padding:2px 12px;font-family:var(--lab);font-size:13px;cursor:pointer;clip-path:var(--slant);display:inline-flex;align-items:center;gap:6px}
 .tfold .n{font-size:11px;opacity:.7}
+.tclsrow{margin-bottom:4px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.18)}
+.tfold.tcl{font-size:14px;padding:3px 16px;border-width:3px}
 .tfold:hover{border-color:#fff}
 .tfold.on{background:#fff;color:#000;border-color:#fff}
 .tfold.drop{background:var(--yel2);color:#000;border-color:var(--yel2)}

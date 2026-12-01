@@ -241,6 +241,81 @@ window.OM_SHEET_UI = (() => {
       localStorage.setItem(FK(), v);
     } catch (e) {}
   }
+  /* 12-01 망령 「이거 GM인 나는 PC / 객원 / NPC 분류로 큰 대분류도 필요해」: 폴더 줄 위에 대분류 줄 (GM 화면만).
+    폴더가 어느 대분류인지는 roster.sfk = {pc: [폴더…], guest: […], npc: […]} — GM 이 폴더 칩을 대분류 칩에 끌어다 놓아 정한다.
+    안 정한 폴더는 짐작한다: 「야생 …」 = NPC · 자리 주인이 있는 트레이너가 든 폴더 = PC · 그 밖은 「미정」 */
+  const FOLD_CLS = [
+    ['pc', 'PC'],
+    ['guest', '객원'],
+    ['npc', 'NPC']
+  ];
+  const CLSK = () => 'om_sfcls_' + ((ctx().ST || {}).room || '');
+  function curCls() {
+    if (UI.cls == null) {
+      try {
+        UI.cls = localStorage.getItem(CLSK()) || '*';
+      } catch (e) {
+        UI.cls = '*';
+      }
+    }
+    return UI.cls;
+  }
+  function setCls(v) {
+    UI.cls = v;
+    try {
+      localStorage.setItem(CLSK(), v);
+    } catch (e) {}
+  }
+  function foldCls(c, fold, ids) {
+    const saved = (c.r || {}).sfk || {};
+    const hit = FOLD_CLS.find(([k]) => (saved[k] || []).includes(fold));
+    if (hit) return hit[0];
+    if (/^야생/.test(fold)) return 'npc';
+    const seats = ((c.ST || {}).state || {}).seats || {} || {};
+    const trs = c.r.trainers || {};
+    return ids.some(id => foldOf(trs[id]) === fold && seats[id]) ? 'pc' : '';
+  }
+  async function setFoldCls(c, fold, cls) {
+    const saved = (c.r || {}).sfk || {};
+    const next = {};
+    for (const [k] of FOLD_CLS) next[k] = (saved[k] || []).filter(f => f !== fold);
+    if (next[cls]) next[cls].push(fold);
+    await A().set(['roster', 'sfk'], next);
+  }
+  function clsRowHTML(c, idsAll, picked) {
+    const trs = c.r.trainers || {};
+    const count = k => idsAll.filter(id => foldCls(c, foldOf(trs[id]), idsAll) === k).length;
+    const chip = (v, lab, n) =>
+      `<button type="button" class="tfold tcl ${picked === v ? 'on' : ''}" data-tcls="${v}" title="${v === '*' ? '대분류 가리지 않기' : '폴더 칩을 여기에 끌어다 놓으면 이 대분류로'}">${esc(lab)} <span class="n">${n}</span></button>`;
+    const none = count('');
+    return `<div class="tfolds tclsrow">${chip('*', '모두', idsAll.length)}${FOLD_CLS.map(([k, lab]) => chip(k, lab, count(k))).join('')}${none ? chip('', '미정', none) : ''}</div>`;
+  }
+  function clsBind(el, c) {
+    el.querySelectorAll('[data-tcls]').forEach(b => {
+      b.onclick = () => {
+        setCls(b.dataset.tcls);
+        setFold('*');
+        UI.mid = '';
+        A().renderScene();
+      };
+      if (b.dataset.tcls === '*') return;
+      b.ondragover = e => {
+        if (![...e.dataTransfer.types].includes('text/om-fold')) return;
+        e.preventDefault();
+        b.classList.add('drop');
+      };
+      b.ondragleave = () => b.classList.remove('drop');
+      b.ondrop = async e => {
+        e.preventDefault();
+        b.classList.remove('drop');
+        const fold = e.dataTransfer.getData('text/om-fold');
+        if (!fold) return;
+        await setFoldCls(c, fold, b.dataset.tcls);
+        A().toast(`${fold} → ${(FOLD_CLS.find(x => x[0] === b.dataset.tcls) || ['', '미정'])[1]}`);
+        A().renderScene();
+      };
+    });
+  }
   function openFolders() {
     const c = ctx();
     if (!c.gm) return;
@@ -293,9 +368,13 @@ window.OM_SHEET_UI = (() => {
     }
     const c = ctx();
     const trs = c.r.trainers || {};
-    const ids = Object.keys(trs)
+    const idsAll = Object.keys(trs)
       .filter(id => canSee(c, id))
       .sort((a, b) => (trs[a].ord || 0) - (trs[b].ord || 0) || String(trs[a].name || '').localeCompare(String(trs[b].name || '')));
+    const clsOn = c.gm && idsAll.some(id => foldOf(trs[id]));
+    let clsPick = clsOn ? curCls() : '*';
+    if (clsPick !== '*' && !idsAll.some(id => foldCls(c, foldOf(trs[id]), idsAll) === clsPick)) clsPick = '*';
+    const ids = clsPick === '*' ? idsAll : idsAll.filter(id => foldCls(c, foldOf(trs[id]), idsAll) === clsPick);
     const FO = Array.isArray((c.r || {}).sfo) ? c.r.sfo : [];
     const foi = f => {
       const i = FO.indexOf(f);
@@ -335,6 +414,7 @@ window.OM_SHEET_UI = (() => {
     UI.syncIds = syncIds;
     let lastF = null;
     el.innerHTML = `<div class="sheet">
+   ${clsOn ? clsRowHTML(c, idsAll, clsPick) : ''}
    ${
      folds.length
        ? `<div class="tfolds">${fchip('*', '전체', ids.length)}${folds
@@ -379,6 +459,7 @@ window.OM_SHEET_UI = (() => {
         })
     );
     el.querySelectorAll('.hsock').forEach(b => (b.onclick = () => A().toast(String(b.title || '').replace(/\n/g, ' · '))));
+    if (clsOn) clsBind(el, c);
     el.querySelectorAll('[data-tfold]').forEach(b => {
       b.onclick = () => {
         setFold(b.dataset.tfold);
@@ -416,7 +497,7 @@ window.OM_SHEET_UI = (() => {
           const at = L.indexOf(b.dataset.tfold);
           const r = b.getBoundingClientRect();
           L.splice(e.clientX > r.left + r.width / 2 ? at + 1 : at, 0, fd);
-          await A().set(['roster', 'sfo'], L);
+          await A().set(['roster', 'sfo'], [...L, ...FO.filter(f => !L.includes(f))]);
           A().renderScene();
           return;
         }
