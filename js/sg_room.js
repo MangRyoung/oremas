@@ -309,10 +309,10 @@ window.OM_SG_UI = (() => {
     A().closeModal();
     if (cost) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
     A().sysLog(
-      `【인법】 ${c.name}${t ? ' → ' + t.name : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'})\n${n.fx || ''}`,
+      `【인법】 ${c.name}${t ? ' → ' + t.name : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
       'battle'
     );
-    await A().set(['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ninpo', id, to: t ? [t.id] : [], n: n.n, tag: n.type || '' });
+    await A().set(['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ninpo', id, to: t ? [t.id] : [], n: n.n, tag: n.type || '', line: n.memo || '' });
     if (!X() || !X().POS[n.skill]) return;
     const auto = X().ninpoAuto(n);
     const r = await judge(id, n.skill, { kind: n.type === '공격' ? 'hit' : 'etc', mod: auto.hitMod, label: n.type === '공격' ? '명중' : '' });
@@ -501,7 +501,7 @@ window.OM_SG_UI = (() => {
       window.OM_CUTIN.fire({ src: c.image, tag: `오의 · ${o.fx || ''}`, ment: `『${o.n}』`, line: o.desc || '' });
     } catch (e) {}
     await A().sysLog(
-      `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 깨기${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
+      `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${o.desc ? '\n「' + o.desc + '」' : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 깨기${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
       'battle'
     );
     await A().setMany([
@@ -509,7 +509,7 @@ window.OM_SG_UI = (() => {
         ? [[['battle', 'sg', 'peek'], { key, id, from: c.name, n: o.n, skill: o.skill }]]
         : others.map(t => [['battle', 'sg', 'know', key, t.id], true])),
       [['battle', 'sg', 'used', key], uses],
-      [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '' }],
+      [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '', line: o.desc || '' }],
       [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
     ]);
     if (!canBreak) await ougiEffect(now);
@@ -844,7 +844,7 @@ window.OM_SG_UI = (() => {
       const targets = (fx.to || []).map(id => tokenAt(area, id)).filter(Boolean);
       const layer = document.createElement('div');
       layer.className = `sgb-fx ${fx.kind} ${fx.tag === '공격' || fx.kind === 'ougi' ? 'hit' : 'aid'}`;
-      layer.innerHTML = `${fx.kind === 'ougi' ? `<i class="sgb-fxsun" style="left:${from.x}px;top:${from.y}px"></i>` : ''}${targets.map(to => fxStroke(from, to)).join('') || `<i class="sgb-fxring self" style="left:${from.x}px;top:${from.y}px"></i>`}<div class="sgb-fxname"><small>${esc(fx.kind === 'ougi' ? '오의 · ' + fx.tag : '인법 · ' + fx.tag)}</small><b>${esc(fx.n)}</b></div>`;
+      layer.innerHTML = `${fx.kind === 'ougi' ? `<i class="sgb-fxsun" style="left:${from.x}px;top:${from.y}px"></i>` : ''}${targets.map(to => fxStroke(from, to)).join('') || `<i class="sgb-fxring self" style="left:${from.x}px;top:${from.y}px"></i>`}<div class="sgb-fxname"><small>${esc(fx.kind === 'ougi' ? '오의 · ' + fx.tag : '인법 · ' + fx.tag)}</small><b>${esc(fx.n)}</b>${fx.line ? `<em>${esc(String(fx.line).split('\n')[0].slice(0, 60))}</em>` : ''}</div>`;
       area.appendChild(layer);
       sound(fx.kind === 'ougi' ? 'up' : 'ready');
       setTimeout(() => layer.remove(), length);

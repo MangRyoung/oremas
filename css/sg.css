@@ -92,3 +92,4 @@
 @keyframes sgbFxRing{0%{opacity:0;transform:scale(2.4)}35%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.6)}}
 @keyframes sgbFxSun{0%{opacity:0;transform:scale(.2)}20%{opacity:.85;transform:scale(1)}70%{opacity:.6;transform:scale(5)}100%{opacity:0;transform:scale(7)}}
 @media (prefers-reduced-motion:reduce){.sgb-fx *{animation-duration:.01s!important}}
+.sgb-fxname em{font-style:normal;font-size:13px;opacity:.9;max-width:86%;text-align:center}
