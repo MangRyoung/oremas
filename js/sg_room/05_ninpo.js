@@ -13,10 +13,10 @@
     const targets = (targetIds || []).map(charOf).filter(Boolean);
     const less = Math.min(costOf(n), Math.max(0, +(mods || {}).cost || 0));
     const cost = costOf(n) - less;
-    if (cost && c.pos != null && (+c.cost || 0) + cost > c.pos)
+    if (cost && !c.lastStrike && c.pos != null && (+c.cost || 0) + cost > c.pos)
       return A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 플롯은 ${c.pos}`);
     A().closeModal();
-    if (cost) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
+    if (cost && !c.lastStrike) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
     A().sysLog(
       `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'}${less ? ` − ${less}` : ''})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
       'battle'
@@ -99,6 +99,8 @@
   }
   const shotKind = c => (c.shot && c.shot.melee ? '접근전' : '사격전');
   /* 고를 분야가 생기면 고르는 사람 화면에 창이 바로 뜬다(같은 건은 한 번만 — 닫았으면 내 칸의 단추로 다시 연다) */
+  /* 생명력이 다 떨어졌고(걸린 대미지 · 고르기가 없고) 아직 탈락 처리를 안 한 닌자 — 08_fall 의 창을 띄울 때 */
+  const fallen = c => !c.out && !c.lastStrike && !+c.hurt && !c.shot && lifeLeft(c) === 0;
   const SHOT_ASKED = new Set();
   function askShots(list) {
     const myTurn = id => mine(id) || (isGm() && !seated(id));
@@ -106,7 +108,8 @@
       .filter(c => !c.out)
       .flatMap(c => [
         +c.hurt && myTurn(c.id) ? { key: `${c.id}|${round()}|hurt|${c.hurt}`, open: () => openHurt(c.id) } : null,
-        c.shot && myTurn(c.shot.by) ? { key: `${c.id}|${round()}|${c.shot.n}|${c.shot.by}`, open: () => openShot(c.id) } : null
+        c.shot && myTurn(c.shot.by) ? { key: `${c.id}|${round()}|${c.shot.n}|${c.shot.by}`, open: () => openShot(c.id) } : null,
+        fallen(c) && myTurn(c.id) ? { key: `${c.id}|${round()}|fall`, open: () => openFall(c.id) } : null
       ])
       .filter(Boolean);
     const next = asks.find(ask => !SHOT_ASKED.has(ask.key));

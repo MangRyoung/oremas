@@ -4,7 +4,17 @@
      그 닌자가 지금 눌러야 할 것(회피 · 사격전 분야 · 간파)이 있으면 패에 붉은 점. 한 장 요약은 왼쪽 칸의 「📜 한 장 요약」 — 내가 다루는 닌자만 */
   function miniHtml(c, nowId) {
     const able = canEdit(c.id);
-    const state = c.out ? '탈락' : phase() === 'plot' ? (ready(c.id) ? '플롯 냄' : '플롯 중') : c.pos == null ? '대기' : `속도 ${c.pos}`;
+    const state = c.dead
+      ? '사망'
+      : c.out
+        ? '탈락'
+        : phase() === 'plot'
+          ? ready(c.id)
+            ? '플롯 냄'
+            : '플롯 중'
+          : c.pos == null
+            ? '대기'
+            : `속도 ${c.pos}`;
     const hens = (c.hencho || []).map(henChipHtml).join('');
     const feels = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))

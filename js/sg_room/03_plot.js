@@ -71,7 +71,7 @@
     if (!end) roundEndRolls();
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
-    if (end) chars().forEach(c => ops.push([path(c.id, 'out'), false]));
+    if (end) chars().forEach(c => c.dead || ops.push([path(c.id, 'out'), false]));
     await A().setMany(ops);
     A().sysLog(end ? '【전투 종료】' : `【라운드 ${round() + 1}】 플롯을 정해 주세요`, 'battle');
   }

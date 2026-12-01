@@ -67,13 +67,17 @@
       ? `<button type="button" class="sgb-item add" data-itemadd="${esc(c.id)}" title="닌자도구 · 프라이즈 얻기">＋ 소지품</button>`
       : '';
     const state = c.out
-      ? '<span class="sgb-tag out">탈락</span>'
+      ? `<span class="sgb-tag out">${c.dead ? '사망' : '탈락'}</span>`
       : phase() === 'plot' && ready(c.id)
         ? '<span class="sgb-tag ok">플롯 냄</span>'
         : sceneDone(c.id)
           ? '<span class="sgb-tag">장면 가짐</span>'
           : '';
     const henLines = (c.hencho || []).length ? `<div class="sgb-henfx">${[...new Set(c.hencho)].map(henLineHtml).join('')}</div>` : '';
+    const fallBtn =
+      (fallen(c) || c.lastStrike) && E
+        ? `<button type="button" class="btn xs sgb-evade" data-fall="${esc(c.id)}">생명력 0 — ${c.lastStrike ? '최후의 일격 쓰기' : '행동불능 · 유언 · 최후의 일격'}</button>`
+        : '';
     const hurtBtn =
       +c.hurt && !c.out && E ? `<button type="button" class="btn xs sgb-evade" data-hurt="${esc(c.id)}">접근전 ${+c.hurt}점 — 굴리기</button>` : '';
     const shot =
@@ -98,7 +102,7 @@
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -160,7 +164,7 @@
       tk.title = c.name;
       tk.textContent = c.image ? '' : c.name.slice(0, 1);
       tk.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
-      tk.className = `sgb-tk ${c.pos == null ? 'wait' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
+      tk.className = `sgb-tk ${c.pos == null ? 'wait' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.dead ? 'dead' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
       if (c.pos == null) {
         tk.style.left = ((waiting.indexOf(c) + 0.5) / Math.max(waiting.length, 4)) * 100 + '%';
         tk.style.top = 'calc(100% - 58px)';

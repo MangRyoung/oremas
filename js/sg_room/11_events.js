@@ -66,6 +66,7 @@
     if (D.evade) return evade(D.evade);
     if (D.shot) return openShot(D.shot);
     if (D.hurt) return openHurt(D.hurt);
+    if (D.fall) return charOf(D.fall).lastStrike ? loadMods().then(() => openAct(D.fall, 'ninpo')) : openFall(D.fall);
     if (D.break) return breakOugi(D.break);
     if (D.insight) return insight(D.insight);
     if (D.ougigo != null) {
@@ -109,7 +110,11 @@
     }
     if (D.out) {
       const c = chars().find(x => x.id === D.out);
-      A().set(path(D.out, 'out'), !c.out);
+      A().setMany([
+        [path(D.out, 'out'), !c.out],
+        [path(D.out, 'dead'), null],
+        [path(D.out, 'lastStrike'), null]
+      ]);
       return A().sysLog(`${c.name} — ${c.out ? '전투에 복귀' : '탈락'}`, 'battle');
     }
     if (D.rm && confirm('이 닌자를 방에서 뺄까요?')) return A().set(['battle', 'trainers', D.rm], null);

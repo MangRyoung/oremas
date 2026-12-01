@@ -252,7 +252,7 @@ window.OM_SG_UI = (() => {
     if (!end) roundEndRolls();
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
-    if (end) chars().forEach(c => ops.push([path(c.id, 'out'), false]));
+    if (end) chars().forEach(c => c.dead || ops.push([path(c.id, 'out'), false]));
     await A().setMany(ops);
     A().sysLog(end ? '【전투 종료】' : `【라운드 ${round() + 1}】 플롯을 정해 주세요`, 'battle');
   }
@@ -479,10 +479,10 @@ window.OM_SG_UI = (() => {
     const targets = (targetIds || []).map(charOf).filter(Boolean);
     const less = Math.min(costOf(n), Math.max(0, +(mods || {}).cost || 0));
     const cost = costOf(n) - less;
-    if (cost && c.pos != null && (+c.cost || 0) + cost > c.pos)
+    if (cost && !c.lastStrike && c.pos != null && (+c.cost || 0) + cost > c.pos)
       return A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 플롯은 ${c.pos}`);
     A().closeModal();
-    if (cost) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
+    if (cost && !c.lastStrike) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
     A().sysLog(
       `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'}${less ? ` − ${less}` : ''})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
       'battle'
@@ -565,6 +565,8 @@ window.OM_SG_UI = (() => {
   }
   const shotKind = c => (c.shot && c.shot.melee ? '접근전' : '사격전');
   /* 고를 분야가 생기면 고르는 사람 화면에 창이 바로 뜬다(같은 건은 한 번만 — 닫았으면 내 칸의 단추로 다시 연다) */
+  /* 생명력이 다 떨어졌고(걸린 대미지 · 고르기가 없고) 아직 탈락 처리를 안 한 닌자 — 08_fall 의 창을 띄울 때 */
+  const fallen = c => !c.out && !c.lastStrike && !+c.hurt && !c.shot && lifeLeft(c) === 0;
   const SHOT_ASKED = new Set();
   function askShots(list) {
     const myTurn = id => mine(id) || (isGm() && !seated(id));
@@ -572,7 +574,8 @@ window.OM_SG_UI = (() => {
       .filter(c => !c.out)
       .flatMap(c => [
         +c.hurt && myTurn(c.id) ? { key: `${c.id}|${round()}|hurt|${c.hurt}`, open: () => openHurt(c.id) } : null,
-        c.shot && myTurn(c.shot.by) ? { key: `${c.id}|${round()}|${c.shot.n}|${c.shot.by}`, open: () => openShot(c.id) } : null
+        c.shot && myTurn(c.shot.by) ? { key: `${c.id}|${round()}|${c.shot.n}|${c.shot.by}`, open: () => openShot(c.id) } : null,
+        fallen(c) && myTurn(c.id) ? { key: `${c.id}|${round()}|fall`, open: () => openFall(c.id) } : null
       ])
       .filter(Boolean);
     const next = asks.find(ask => !SHOT_ASKED.has(ask.key));
@@ -1042,7 +1045,10 @@ window.OM_SG_UI = (() => {
     if (!picked.length && root.querySelector(`[data-ninpick="${index}"]`)) return A().toast('상대를 한 명 이상 골라 주세요');
     if (picked.length > +cap) return A().toast(`이 인법은 ${cap}명까지만 고를 수 있어요`);
     const modOf = key => +(root.querySelector(`[data-ninmod="${index}|${key}"]`) || {}).value || 0;
-    useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') });
+    const last = !!charOf(id).lastStrike;
+    useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') }).then(
+      () => last && die(id, '최후의 일격을 날렸어요')
+    );
   }
   function clickOugi(root, id, button) {
     if (button.dataset.ougi != null) return useOugi(id, +button.dataset.ougi.split('|')[0], []);
@@ -1157,6 +1163,97 @@ window.OM_SG_UI = (() => {
     ACT_VIEW.drawn = html;
     side.innerHTML = html;
     if (now) bindAct(side.querySelector('.sgb-actwin'), now.id, () => {});
+  }
+  /* ── 조각 08_fall.js — 생명력 0: 행동불능 · 유언 · 최후의 일격 ── */
+  /* 12-01 17:13 망령 「(유언 · 최후의 일격 · 사망 처리) 자동화 추가 해두자구」: 생명력(추가 생명력까지)이 0 이 되면 그 닌자를 다루는 사람 화면에 창이 뜬다 —
+     행동불능(전투 탈락) / 사망 · 유언(정보 넘기기 · 소지품 넘기기 · 말 남기기 가운데 하나) / 사망 · 최후의 일격(코스트 없이 공격 인법을 한 번 쓰고 사망).
+     사망은 sg.dead(탈락도 같이 켠다 — 전투가 끝나도 돌아오지 않는다). 룰 글은 감우 기억값 — 망령 확인 필요 */
+  const FALL_CHOICES = [
+    ['out', '🩹', '행동불능', '이 전투에서 탈락해요. 죽지는 않아요.'],
+    ['will', '📜', '사망 · 유언', '죽으면서 하나를 남겨요 — 정보 넘기기 · 소지품 넘기기 · 남기는 말.'],
+    ['strike', '⚔', '사망 · 최후의 일격', '코스트 없이 공격 인법을 한 번 쓰고 죽어요.']
+  ];
+  async function die(id, how) {
+    const c = charOf(id);
+    await A().setMany([
+      [path(id, 'dead'), true],
+      [path(id, 'out'), true],
+      [path(id, 'lastStrike'), null]
+    ]);
+    A().sysLog(`【사망】 ${c.name} — ${how}`, 'battle');
+  }
+  function openFall(id) {
+    const c = charOf(id);
+    const cards = FALL_CHOICES.map(
+      ([key, icon, name, note]) =>
+        `<button type="button" class="sgb-card field" data-fallpick="${key}"><i class="sgb-cardart none">${icon}</i><b>${name}</b><span>${note}</span></button>`
+    ).join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 생명력 0</h2><span class="sp"></span><button class="btn ghost" data-x>나중에</button></div><div class="sgb-note">어떻게 할지 골라 주세요. 닫아도 내 칸의 단추로 다시 열 수 있어요.</div><div class="sgb-cards">${cards}</div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button[data-fallpick]');
+      if (!b) return;
+      A().closeModal();
+      if (b.dataset.fallpick === 'will') return openWill(id);
+      if (b.dataset.fallpick === 'strike') return startLastStrike(id);
+      A().set(path(id, 'out'), true);
+      A().sysLog(`${c.name} — 생명력 0: 행동불능(전투 탈락)`, 'battle');
+    });
+  }
+  async function startLastStrike(id) {
+    await A().set(path(id, 'lastStrike'), true);
+    A().sysLog(`【최후의 일격】 ${charOf(id).name} — 코스트 없이 공격 인법을 한 번 써요`, 'battle');
+    await loadMods();
+    openAct(id, 'ninpo');
+  }
+  /* 유언: 셋 가운데 하나를 하면 사망 처리까지 한 번에 */
+  function openWill(id) {
+    const c = charOf(id);
+    const others = chars().filter(t => t.id !== id);
+    const toOptions = others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+    const items = withBasics(c.items).filter(it => +it.c > 0);
+    const itemLine = items.length
+      ? `<div class="sgb-actline"><b class="small">소지품 넘기기</b><select data-f="willitem">${items.map(it => `<option value="${esc(it.n)}">${esc(it.n)} ${+it.c}개</option>`).join('')}</select><span class="small">을(를)</span><select data-f="willto">${toOptions}</select><button type="button" class="btn pri" data-will="item">넘기고 사망</button></div>`
+      : '';
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 유언</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-note">하나만 남길 수 있어요. 누르면 바로 사망 처리돼요.</div><div class="sgb-actline"><b class="small">정보 넘기기</b></div>${givePaneHtml(sheetOf(id) || {}, others).replace('data-f="give"', 'data-will="info"')}${itemLine}<div class="sgb-actline"><b class="small">남기는 말</b><input type="text" data-f="willtext" placeholder="마지막으로 남기는 말" style="flex:1;min-width:160px"><button type="button" class="btn pri" data-will="text">남기고 사망</button></div></div>`
+    );
+    const field = name => modal.querySelector(`[data-f="${name}"]`);
+    modal.addEventListener('click', async e => {
+      const b = e.target.closest('button[data-will]');
+      if (!b) return;
+      const kind = b.dataset.will;
+      if (kind === 'text' && !field('willtext').value.trim()) return A().toast('남길 말을 적어 주세요');
+      const picked = {
+        info: field('info').value,
+        giveto: field('giveto').value,
+        item: (field('willitem') || {}).value,
+        to: (field('willto') || {}).value,
+        text: field('willtext').value.trim()
+      };
+      A().closeModal();
+      if (kind === 'info') await giveInfo(id, picked.info, picked.giveto);
+      if (kind === 'item') await handOver(id, picked.item, picked.to);
+      if (kind === 'text') await A().sysLog(`【유언】 ${c.name}: 「${picked.text}」`, 'battle');
+      die(id, '유언을 남겼어요');
+    });
+  }
+  async function handOver(id, itemName, toId) {
+    const c = charOf(id);
+    const to = charOf(toId);
+    const giverItems = withBasics(c.items);
+    const count = +(giverItems.find(it => it.n === itemName) || {}).c || 0;
+    if (!to || !count) return;
+    const theirs = withBasics(to.items);
+    const merged = theirs.some(it => it.n === itemName)
+      ? theirs.map(it => (it.n === itemName ? { n: it.n, c: (+it.c || 0) + count } : it))
+      : theirs.concat({ n: itemName, c: count });
+    await A().setMany([
+      [path(id, 'items'), giverItems.map(it => (it.n === itemName ? { n: it.n, c: 0 } : it)).filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n))],
+      [path(toId, 'items'), merged]
+    ]);
+    A().sysLog(`【유언】 ${c.name} → ${to.name}: 「${itemName}」 ${count}개를 넘겼어요`, 'battle');
   }
   /* ── 조각 08_hencho.js — 변조 걸기 · 풀기 · 라운드/사이클 끝 ── */
   /* 변조를 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 변조는 막을 것을 뽑아 locks 에 적는다 */
@@ -1414,13 +1511,17 @@ window.OM_SG_UI = (() => {
       ? `<button type="button" class="sgb-item add" data-itemadd="${esc(c.id)}" title="닌자도구 · 프라이즈 얻기">＋ 소지품</button>`
       : '';
     const state = c.out
-      ? '<span class="sgb-tag out">탈락</span>'
+      ? `<span class="sgb-tag out">${c.dead ? '사망' : '탈락'}</span>`
       : phase() === 'plot' && ready(c.id)
         ? '<span class="sgb-tag ok">플롯 냄</span>'
         : sceneDone(c.id)
           ? '<span class="sgb-tag">장면 가짐</span>'
           : '';
     const henLines = (c.hencho || []).length ? `<div class="sgb-henfx">${[...new Set(c.hencho)].map(henLineHtml).join('')}</div>` : '';
+    const fallBtn =
+      (fallen(c) || c.lastStrike) && E
+        ? `<button type="button" class="btn xs sgb-evade" data-fall="${esc(c.id)}">생명력 0 — ${c.lastStrike ? '최후의 일격 쓰기' : '행동불능 · 유언 · 최후의 일격'}</button>`
+        : '';
     const hurtBtn =
       +c.hurt && !c.out && E ? `<button type="button" class="btn xs sgb-evade" data-hurt="${esc(c.id)}">접근전 ${+c.hurt}점 — 굴리기</button>` : '';
     const shot =
@@ -1445,7 +1546,7 @@ window.OM_SG_UI = (() => {
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -1507,7 +1608,7 @@ window.OM_SG_UI = (() => {
       tk.title = c.name;
       tk.textContent = c.image ? '' : c.name.slice(0, 1);
       tk.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
-      tk.className = `sgb-tk ${c.pos == null ? 'wait' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
+      tk.className = `sgb-tk ${c.pos == null ? 'wait' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.dead ? 'dead' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
       if (c.pos == null) {
         tk.style.left = ((waiting.indexOf(c) + 0.5) / Math.max(waiting.length, 4)) * 100 + '%';
         tk.style.top = 'calc(100% - 58px)';
@@ -2107,7 +2208,17 @@ window.OM_SG_UI = (() => {
      그 닌자가 지금 눌러야 할 것(회피 · 사격전 분야 · 간파)이 있으면 패에 붉은 점. 한 장 요약은 왼쪽 칸의 「📜 한 장 요약」 — 내가 다루는 닌자만 */
   function miniHtml(c, nowId) {
     const able = canEdit(c.id);
-    const state = c.out ? '탈락' : phase() === 'plot' ? (ready(c.id) ? '플롯 냄' : '플롯 중') : c.pos == null ? '대기' : `속도 ${c.pos}`;
+    const state = c.dead
+      ? '사망'
+      : c.out
+        ? '탈락'
+        : phase() === 'plot'
+          ? ready(c.id)
+            ? '플롯 냄'
+            : '플롯 중'
+          : c.pos == null
+            ? '대기'
+            : `속도 ${c.pos}`;
     const hens = (c.hencho || []).map(henChipHtml).join('');
     const feels = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))
@@ -2270,6 +2381,7 @@ window.OM_SG_UI = (() => {
     if (D.evade) return evade(D.evade);
     if (D.shot) return openShot(D.shot);
     if (D.hurt) return openHurt(D.hurt);
+    if (D.fall) return charOf(D.fall).lastStrike ? loadMods().then(() => openAct(D.fall, 'ninpo')) : openFall(D.fall);
     if (D.break) return breakOugi(D.break);
     if (D.insight) return insight(D.insight);
     if (D.ougigo != null) {
@@ -2313,7 +2425,11 @@ window.OM_SG_UI = (() => {
     }
     if (D.out) {
       const c = chars().find(x => x.id === D.out);
-      A().set(path(D.out, 'out'), !c.out);
+      A().setMany([
+        [path(D.out, 'out'), !c.out],
+        [path(D.out, 'dead'), null],
+        [path(D.out, 'lastStrike'), null]
+      ]);
       return A().sysLog(`${c.name} — ${c.out ? '전투에 복귀' : '탈락'}`, 'battle');
     }
     if (D.rm && confirm('이 닌자를 방에서 뺄까요?')) return A().set(['battle', 'trainers', D.rm], null);

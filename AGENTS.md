@@ -32,7 +32,7 @@
 6. push → 라이브에서 데스크톱 · 모바일 둘 다 확인(콘솔 오류 없음 · 고친 화면을 실제로 열어 봄). 새 기능이면 방 시험까지.
 
 ### 이 저장소(웹툴 · 시뮬)에서 걸리는 것
-- **조각**: `js/battle_ui/` (16 조각) → `js/battle_ui.js`, `js/sg_room/` (13 조각) → `js/sg_room.js`. 다음으로 큰 `rp_ui.js` · `app.js` 도 4,000줄 단위로 커지면 같은 방식으로 나눈다(`tools/parts.js` 의 `TARGETS` 에 한 줄).
+- **조각**: `js/battle_ui/` (16 조각) → `js/battle_ui.js`, `js/sg_room/` (14 조각) → `js/sg_room.js`. 다음으로 큰 `rp_ui.js` · `app.js` 도 4,000줄 단위로 커지면 같은 방식으로 나눈다(`tools/parts.js` 의 `TARGETS` 에 한 줄).
 - **판 번호 자리**: `index.html` 의 `<script src="…?v=">` 와 `window.OM_LAZY` 표(늦게 부르는 모듈). 제작기에서 불러오는 fx · potlint 는 `index.html` 의 `mangketmon-maker/js/…?v=` 줄.
 - **시뮬이 웹툴 원문에 기대는 곳** — 아래를 건드리면 시뮬도 같이 본다:
   - `sim/lib/webtool.js` `PATCH`: `battle_ui.js` 에 끼워 넣는 자리 셋(`function askYes(q, yes, no) {` · `function uiCtx(b, self, name, area) {` · 끝의 `return { illuMask, concealLog,`). 못 찾으면 시뮬이 오류로 멈춘다.

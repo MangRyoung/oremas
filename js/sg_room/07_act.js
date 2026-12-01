@@ -227,7 +227,10 @@
     if (!picked.length && root.querySelector(`[data-ninpick="${index}"]`)) return A().toast('상대를 한 명 이상 골라 주세요');
     if (picked.length > +cap) return A().toast(`이 인법은 ${cap}명까지만 고를 수 있어요`);
     const modOf = key => +(root.querySelector(`[data-ninmod="${index}|${key}"]`) || {}).value || 0;
-    useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') });
+    const last = !!charOf(id).lastStrike;
+    useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') }).then(
+      () => last && die(id, '최후의 일격을 날렸어요')
+    );
   }
   function clickOugi(root, id, button) {
     if (button.dataset.ougi != null) return useOugi(id, +button.dataset.ougi.split('|')[0], []);
