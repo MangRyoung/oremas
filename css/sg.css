@@ -467,3 +467,4 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-evwrap input{width:52px;padding:1px 4px;font-size:13px;text-align:center}
 /* 12-01 21:00 휴대폰: 행동 칸 머리의 수치 칸에 이름이 밀려 안 보이던 것 — 좁은 화면에서는 이름이 한 줄, 수치 칸이 그 아래 줄 */
 @media (max-width:520px){.sgb-acthead{flex-wrap:wrap}.sgb-acthead>b{flex:1 0 60%}}
+button.sgb-tag{background:transparent;font-family:inherit;cursor:pointer}

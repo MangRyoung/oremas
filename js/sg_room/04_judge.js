@@ -188,17 +188,25 @@
     const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
     const emoMod = +c.emoMod || 0;
     const stageMod = +c.stageMod || 0;
+    const recallMod = +c.recallMod || 0;
     const notes = [];
     if (emoMod) notes.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
     if (stageMod) notes.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
+    if (recallMod) notes.push(`회상 장면 +${recallMod} 이 들어갔어요`);
     const label = opt.label || '';
     const tag = `${c.name} 《${skill}》${label ? ' ' + label : ''}`;
+    const waved = waveFail(c, tag, opt.calm);
+    if (waved) {
+      if (opt.then) await opt.then(waved);
+      return waved;
+    }
     const base = label.replace(REROLL_MARK, '');
     const judgeId = await noteJudge(id, tag, (why, dice) =>
       judge(id, skill, Object.assign({}, opt, { goal, dice: dice || null, label: rerollLabel(base, why, dice) }))
     );
     if (emoMod) await A().set(path(id, 'emoMod'), null);
     if (stageMod) await A().set(path(id, 'stageMod'), null);
+    if (recallMod) await A().set(path(id, 'recallMod'), null);
     const ctx = {
       t: judgeId,
       c,
@@ -206,7 +214,7 @@
       goal,
       kind: opt.kind || '',
       calm: !!opt.calm,
-      mod: (+opt.mod || 0) + ambition + emoMod + stageMod,
+      mod: (+opt.mod || 0) + ambition + emoMod + stageMod + recallMod,
       fumbleAt: fumbleOf(c, opt.calm),
       specialAt: opt.special != null ? opt.special : specialOf(c),
       via: auto && auto.none ? ' (쓸 수 있는 특기 없음)' : auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '',
@@ -220,6 +228,7 @@
     if (after.length) A().sysLog(after.join('\n'), 'battle');
     const selfDamage = roll.wound + roll.fire + roll.fallDmg;
     if (selfDamage) await meleeDamage(id, selfDamage);
+    if (roll.fumble) await afterFumble(id, opt.calm);
     const result = { ok: roll.ok, fumble: roll.fumble, special: roll.special };
     if (opt.then) await opt.then(result);
     return result;

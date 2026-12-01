@@ -242,7 +242,7 @@
   async function dealDamage(id, list, byId) {
     for (const d of list || []) {
       if (d.kind === '접근전') await meleeDamage(id, d.n);
-      else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) await rollHencho(id, '상태이상 표');
+      else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) await rollHencho(id, henTable());
       else await shotDamage(id, d.n, byId);
     }
   }

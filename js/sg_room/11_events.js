@@ -52,6 +52,9 @@
       return draw();
     }
     if (D.fieldpick != null) return openFieldPicker();
+    if (D.regpick != null) return nextReg();
+    if (D.waveoff) return clearWave(D.waveoff);
+    if (D.recall) return giveRecall(D.recall);
     if (D.emopick) {
       const [id, name] = D.emopick.split('|');
       return pickEmotion(id, name);

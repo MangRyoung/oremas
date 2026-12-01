@@ -247,7 +247,13 @@ window.OM_SG_UI = (() => {
     if (!end) await fieldRoundRoll();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
     chars().forEach(c =>
-      ops.push([path(c.id, 'cost'), null], [path(c.id, 'usedNin'), null], [path(c.id, 'pend'), null], [path(c.id, 'acted'), null])
+      ops.push(
+        [path(c.id, 'cost'), null],
+        [path(c.id, 'usedNin'), null],
+        [path(c.id, 'wave'), null],
+        [path(c.id, 'pend'), null],
+        [path(c.id, 'acted'), null]
+      )
     );
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'peek'], null]);
     if (!end) roundEndRolls();
@@ -451,17 +457,25 @@ window.OM_SG_UI = (() => {
     const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
     const emoMod = +c.emoMod || 0;
     const stageMod = +c.stageMod || 0;
+    const recallMod = +c.recallMod || 0;
     const notes = [];
     if (emoMod) notes.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
     if (stageMod) notes.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
+    if (recallMod) notes.push(`회상 장면 +${recallMod} 이 들어갔어요`);
     const label = opt.label || '';
     const tag = `${c.name} 《${skill}》${label ? ' ' + label : ''}`;
+    const waved = waveFail(c, tag, opt.calm);
+    if (waved) {
+      if (opt.then) await opt.then(waved);
+      return waved;
+    }
     const base = label.replace(REROLL_MARK, '');
     const judgeId = await noteJudge(id, tag, (why, dice) =>
       judge(id, skill, Object.assign({}, opt, { goal, dice: dice || null, label: rerollLabel(base, why, dice) }))
     );
     if (emoMod) await A().set(path(id, 'emoMod'), null);
     if (stageMod) await A().set(path(id, 'stageMod'), null);
+    if (recallMod) await A().set(path(id, 'recallMod'), null);
     const ctx = {
       t: judgeId,
       c,
@@ -469,7 +483,7 @@ window.OM_SG_UI = (() => {
       goal,
       kind: opt.kind || '',
       calm: !!opt.calm,
-      mod: (+opt.mod || 0) + ambition + emoMod + stageMod,
+      mod: (+opt.mod || 0) + ambition + emoMod + stageMod + recallMod,
       fumbleAt: fumbleOf(c, opt.calm),
       specialAt: opt.special != null ? opt.special : specialOf(c),
       via: auto && auto.none ? ' (쓸 수 있는 특기 없음)' : auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '',
@@ -483,6 +497,7 @@ window.OM_SG_UI = (() => {
     if (after.length) A().sysLog(after.join('\n'), 'battle');
     const selfDamage = roll.wound + roll.fire + roll.fallDmg;
     if (selfDamage) await meleeDamage(id, selfDamage);
+    if (roll.fumble) await afterFumble(id, opt.calm);
     const result = { ok: roll.ok, fumble: roll.fumble, special: roll.special };
     if (opt.then) await opt.then(result);
     return result;
@@ -603,6 +618,9 @@ window.OM_SG_UI = (() => {
     'emoPick',
     'emoMod',
     'stageMod',
+    'recallMod',
+    'recalled',
+    'wave',
     'info',
     'cost',
     'usedNin',
@@ -698,6 +716,73 @@ window.OM_SG_UI = (() => {
     const die = e.target.closest('[data-sgdie]');
     if (die) openDie(die.dataset.sgdie);
   });
+  /* ── 조각 04_wave.js — 레귤레이션 · 펌블 표 · 파랑 · 회상 장면 ── */
+  /* 12-01 20:36 망령 「이것들도 보충 해둬」 — 레귤레이션(battle.sg.reg): 전국편이면 무작위 상태이상을 「전국 상태이상 표」로 굴린다(규칙 자료 H 명세 F3 R2).
+     위 띠의 칩을 GM 이 누를 때마다 현대편 → 퇴마편 → 전국편 */
+  const REGS = ['현대편', '퇴마편', '전국편'];
+  const REG_TABLE = { 전국편: '전국 상태이상 표' };
+  const regOf = () => meta().reg || REGS[0];
+  const henTable = () => REG_TABLE[regOf()] || '상태이상 표';
+  const regChipHtml = () =>
+    `<button type="button" class="sgb-chip" data-regpick title="레귤레이션 — 전국편이면 무작위 상태이상을 전국 상태이상 표로 굴려요${isGm() ? ' (누르면 바뀌어요)' : ''}">${esc(regOf())}</button>`;
+  async function nextReg() {
+    if (!isGm()) return;
+    const next = REGS[(REGS.indexOf(regOf()) + 1) % REGS.length];
+    await A().set(['battle', 'sg', 'reg'], next);
+    A().sysLog(`레귤레이션 — ${next}`, 'battle');
+  }
+  /* 펌블 표(규칙 4.03.02): 전투의 공격 처리 ~ 라운드 종료 밖에서 펌블이 나면 1D6. 글은 한 줄 요약이고, auto 가 있는 줄만 바로 처리한다(hencho = 상태이상 표를 굴려 건다) —
+     나머지는 채팅에 띄워 사람이 처리한다 */
+  const FUMBLE_TABLE = [
+    { text: '그 사이클 동안 모든 행동 판정에 −1' },
+    { text: '닌자도구 하나를 잃어요' },
+    { text: '다른 캐릭터들이 이 닌자가 가진 【비밀】이나 【거처】 가운데 원하는 것을 하나씩 알아내요' },
+    { text: '【생명력】을 아무거나 1점 잃어요' },
+    { text: '무작위 상태이상 하나에 걸려요', auto: 'hencho' },
+    { text: '아무 일도 일어나지 않아요' }
+  ];
+  async function rollFumbleTable(id) {
+    const roll = d6();
+    const row = FUMBLE_TABLE[roll - 1];
+    await A().sysLog(`🎲 펌블 표 1D6 = ${roll} → ${charOf(id).name}: ${row.text}`, 'battle');
+    if (row.auto === 'hencho') await rollHencho(id, henTable());
+  }
+  /* 파랑(규칙 9.08): 플롯이 공개된 전투 중의 펌블은 펌블 표 대신 파랑 — 그 라운드의 남은 행동 판정은 자동으로 실패(달성치 0)하고 새 라운드에 풀린다.
+     【완전 성공】이나 「파랑 중에도 쓸 수 있다」는 인법은 파랑보다 먼저라, 칩을 눌러 풀 수 있게 둔다(본인 · GM) */
+  const waveRoll = (c, calm) => !calm && phase() === 'open' && c.pos != null;
+  const waveHtml = c =>
+    c.wave
+      ? `<button type="button" class="sgb-tag out" data-waveoff="${esc(c.id)}" title="파랑 — 이 라운드의 남은 행동 판정은 자동 실패. 새 라운드에 풀려요 (눌러서 풀기)">🌊 파랑</button>`
+      : '';
+  async function afterFumble(id, calm) {
+    const c = charOf(id);
+    if (!waveRoll(c, calm)) return rollFumbleTable(id);
+    await A().set(path(id, 'wave'), true);
+    A().sysLog(`🌊 파랑 — ${c.name}: 이 라운드의 남은 행동 판정은 자동으로 실패해요(달성치 0)`, 'battle');
+  }
+  async function clearWave(id) {
+    if (!canEdit(id)) return;
+    await A().set(path(id, 'wave'), null);
+    A().sysLog(`${charOf(id).name} — 파랑을 풀었어요`, 'battle');
+  }
+  /* 파랑 중의 판정: 굴리지 않고 실패로 적는다 → 돌려주는 값 (파랑이 아니면 null) */
+  function waveFail(c, tag, calm) {
+    if (!c.wave || !waveRoll(c, calm)) return null;
+    A().sysLog(`【판정】 ${tag} — 🌊 파랑 중: 자동 실패(달성치 0)`, 'battle');
+    return { ok: false, fumble: false, special: false };
+  }
+  /* 회상 장면(규칙 11.03): 클라이맥스에 한 번 — 자기 【비밀】을 공개하고 다음 행동 판정에 +3 (recallMod — 판정 때 얹고 지운다 · recalled 로 한 번만).
+     대미지 상승 쪽(접근전 +1)은 자동화하지 않았다 — 「회상 ＋3」 대신 GM 이 대미지를 더한다 */
+  const RECALL_MOD = 3;
+  async function giveRecall(id) {
+    const c = charOf(id);
+    if (c.recalled) return A().toast(`${c.name}은(는) 회상 장면을 이미 열었어요`);
+    await A().setMany([
+      [path(id, 'recallMod'), RECALL_MOD],
+      [path(id, 'recalled'), true]
+    ]);
+    A().sysLog(`【회상 장면】 ${c.name} — 【비밀】을 공개하고 다음 판정에 +${RECALL_MOD}`, 'battle');
+  }
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
   const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };
@@ -942,7 +1027,7 @@ window.OM_SG_UI = (() => {
   async function dealDamage(id, list, byId) {
     for (const d of list || []) {
       if (d.kind === '접근전') await meleeDamage(id, d.n);
-      else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) await rollHencho(id, '상태이상 표');
+      else if (d.kind === '집단전') for (let k = 0; k < d.n; k++) await rollHencho(id, henTable());
       else await shotDamage(id, d.n, byId);
     }
   }
@@ -1295,7 +1380,7 @@ window.OM_SG_UI = (() => {
     const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${costLimit(c) != null ? '/' + costLimit(c) : ''}<span title="코스트 상한을 올리는 효과의 합 — 여러 효과는 모두 더해요">＋<input type="number" data-f="costUp" min="0" max="20" value="${+c.costUp || 0}"></span></label>`;
     const fumble = `<label class="sgb-stat" title="펌블치 — 눌러서 고쳐요(인법 · 배경 효과 등)"><small>펌블</small><input type="number" data-f="fumble" min="2" max="12" value="${fumbleOf(c)}"></label>`;
     const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
-    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
+    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b>${waveHtml(c)}<span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
   }
   /* 12-01 15:40 망령 「판정 표를 첨부시키고 좀 더 시각적으로 … 특기는 특기표 칸 칠해둔걸 보여줘야 … 판정 값은 어떻게 편하게 보라고?」:
      특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
@@ -1944,9 +2029,9 @@ window.OM_SG_UI = (() => {
         : '';
     const applyNow = now && now.id === c.id && E ? `<button type="button" class="btn xs pri" data-ougigo>오의 효과 적용</button>` : '';
     const gmBtn = isGm()
-      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(자기 닌자 · GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
+      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button><button type="button" class="btn xs ghost" data-recall="${esc(c.id)}" title="회상 장면 — 클라이맥스에 한 번, 【비밀】을 공개하고 다음 판정에 +3" ${c.recalled ? 'disabled' : ''}>회상 ＋3</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(자기 닌자 · GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}${waveHtml(c)}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -1970,7 +2055,7 @@ window.OM_SG_UI = (() => {
         ? `<button class="btn sm pri sgb-evade" data-heldgo title="같은 속도의 행동이 다 끝났으면 눌러요 — 미뤄 둔 대미지가 한꺼번에 들어가요">동시 행동 끝 · 대미지 ${held}건</button>`
         : '';
     /* 12-01 19:21 망령 「도안 싸이클 장면을 차라리 오른쪽에 놓자」: 왼쪽에 라운드 · 전장 · 플롯, 오른쪽에 도안 · 사이클 · 장면(도안은 GM 에게만 보인다 — mainBarHtml) 그 뒤에 단추들 */
-    return `<b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${mainBarHtml()}<i class="sgb-brk"></i>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
+    return `<b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}${regChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${mainBarHtml()}<i class="sgb-brk"></i>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 토큰 크기(sg.size) — 보이는 것만 · 룰은 그대로 */
@@ -2944,6 +3029,9 @@ window.OM_SG_UI = (() => {
       return draw();
     }
     if (D.fieldpick != null) return openFieldPicker();
+    if (D.regpick != null) return nextReg();
+    if (D.waveoff) return clearWave(D.waveoff);
+    if (D.recall) return giveRecall(D.recall);
     if (D.emopick) {
       const [id, name] = D.emopick.split('|');
       return pickEmotion(id, name);
