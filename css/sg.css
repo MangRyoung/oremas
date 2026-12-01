@@ -450,3 +450,10 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 @media (max-width:640px){.sgb-plot>b{width:100%}}
 /* 12-01 19:11 망령 「여기도 여백 많은데 굳이 2줄 일 이유가 있나? … 한 줄 줄이지?」: 플롯 화면 맨 위 — 넓은 화면(1100px 이상)에서는 도안 · 사이클 · 장면 줄과 라운드 줄을 한 줄로(줄바꿈 자리를 가는 세로 금으로). 좁으면 예전처럼 두 줄 */
 @media (min-width:1100px){.sgb-bar>.sgb-brk{flex:none;flex-basis:auto;width:1px;height:18px;background:var(--line2,#555);margin:0 4px}}
+/* 12-01 19:16 망령 「참여 ui 가 화면 끝 차게 하고 아래 gm 띠지는 드래그로 내려서 보게」: 시노비가미 방 RP(넓은 화면) — 위 장면 띠를 뺀 나머지를 무대 · 화자 · 입력 · 닌자 카드가 꽉 채우고,
+   아래 띠(#rpu_me)는 높이를 차지하지 않게 해 화면 밖(스크롤해서 봄)으로 내린다. 전에는 장면 띠 높이만큼 넘쳐 아래 띠가 반쯤 잘렸다 */
+@media (min-width:901px){
+.scene:has(>.sgb-rpbar){display:flex;flex-direction:column}
+.scene:has(>.sgb-rpbar)>.rpwrap{flex:1 1 0;height:auto;min-height:0}
+#rpunder.sgb-on>#rpu_me{height:0;overflow:visible}
+}
