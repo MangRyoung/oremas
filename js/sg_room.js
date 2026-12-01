@@ -105,7 +105,7 @@ window.OM_SG_UI = (() => {
     if (!list.length) return A().toast('세션 노트에 닌자 시트가 없어요');
     const have = new Set(chars().map(c => c.id));
     const m = A().openModal(
-      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 변조를 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 변조가 시트 값으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${have.has(x.id) ? ' · 이미 있음' : ''}</small></label>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
+      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 변조를 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 변조가 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${have.has(x.id) ? ' · 이미 있음' : ''}</small></label>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
     );
     m.querySelector('[data-x]').onclick = () => A().closeModal();
     m.querySelector('#sgbLoadGo').onclick = async () => {
@@ -123,6 +123,7 @@ window.OM_SG_UI = (() => {
           ops.push([['battle', 'sg', 'hen'], await henchoTable()]);
         } catch (e) {}
       }
+      ops.push([['battle', 'sg', 'used'], null]);
       if (!meta().round) ops.push([['battle', 'sg', 'round'], 1], [['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'field'], '평지']);
       await A().setMany(ops);
       A().closeModal();
@@ -358,50 +359,125 @@ window.OM_SG_UI = (() => {
   /* 오의 깨기: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
   async function breakOugi(id) {
     const now = meta().ougiNow;
-    const r = await judge(id, now.skill, { kind: 'etc', label: `오의 깨기 (${now.from} 『${now.n}』)` });
+    const r = await judge(id, now.skill, { kind: 'etc', mod: now.breakMod, label: `오의 깨기 (${now.from} 『${now.n}』)` });
     if (r && r.ok) {
       A().sysLog(`【오의 깨기】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
       await A().set(['battle', 'sg', 'ougiNow'], null);
     }
   }
   /* 오의: 컷인 + 채팅. 한 번 본 오의는 다음부터 「오의 깨기」를 알린다 (battle.sg.seen) */
-  /* 12-01 망령 「개선 개선 개선」: 오의 효과별 처리. 숫자는 감우가 기억으로 적은 기본값 — 룰북과 다르면 이 표만 고친다.
-     target = 상대를 고르는가 · dmg = 상대가 받는 대미지 · self = 쓴 사람에게 띄우는 안내 */
+  /* 12-01 망령 「오의 숫자는 맞긴 한데. 우리 개조룰 있잖아. 개조 적용도 되게 해줘 자동화면 더 좋지」
+     오의 효과 기본값(OUGI_FX)에 시트의 강점 · 약점(개조)을 얹는다. 자동으로 처리하는 개조는 MOD_AUTO 표에 —
+       breakMod 오의 깨기 보정 · add 대미지 더하기 · less 대미지 줄이기 · hencho 무작위 변조 · maxUse 쓸 수 있는 횟수 · lifeMax 남은 생명력이 이 이하일 때만
+       only 이 분류만 대상 · healFrom 불사신 회복을 「이 값 − 쓴 횟수」로 · healLess 회복 줄이기 · guard 절대방어 경감 더하기/빼기 · payLife 쓴 횟수만큼 생명력 소비
+     표에 없는 개조는 DB 의 효과 글을 채팅에 그대로 띄워 사람이 처리한다 */
   const OUGI_FX = {
-    크리티컬히트: { target: true, dmg: [{ kind: '접근전', n: 4 }] },
-    범위공격: { target: true, dmg: [{ kind: '사격전', n: 2 }] },
-    불사신: { self: c => `불사신 — 1D6 = ${d6()} (이 오의를 쓴 횟수만큼 빼고) 생명력을 회복해요. 칸을 눌러 주세요 (${c.name})` },
-    절대방어: { self: () => '절대방어 — 받은 생명력 감소를 4점까지 줄여요. 꺼진 칸을 다시 눌러 되돌려 주세요' },
-    완전성공: { self: () => '완전성공 — 이 판정은 굴리지 않고 성공(달성치 10)이에요' },
-    판정방해: { self: () => '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요' }
+    크리티컬히트: { target: true, dmg: { kind: '접근전', n: 4 } },
+    범위공격: { target: true, dmg: { kind: '사격전', n: 2 } },
+    불사신: { heal: true },
+    절대방어: { guard: 4 },
+    완전성공: { note: '완전성공 — 이 판정은 굴리지 않고 성공(달성치 10)이에요' },
+    판정방해: { note: '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요' },
+    추가인법: { note: '추가인법 — 정해 둔 인법을 써요' }
   };
+  const MOD_AUTO = {
+    감추기: { breakMod: -2 },
+    자르기: { add: 1 },
+    쏘기: { add: 1 },
+    위력저하: { less: 1 },
+    흩트리기: { hencho: true },
+    횟수제한: { maxUse: 2 },
+    발동조건: { lifeMax: 3 },
+    요마한정: { only: '요마' },
+    운명: { healFrom: 5 },
+    회복저하: { healLess: 2 },
+    펼치기: { guard: 1 },
+    방어저하: { guard: -1 },
+    생명소비: { payLife: true }
+  };
+  const MODS = { rows: null };
+  async function loadMods() {
+    if (MODS.rows) return;
+    MODS.rows = [];
+    try {
+      MODS.rows = (await S().makerDocs('sgdb')).filter(d => d.id.startsWith('mod_')).flatMap(d => (d.data && d.data.rows) || []);
+    } catch (e) {}
+  }
+  const modsOf = o =>
+    [o.str, o.weak]
+      .join(',')
+      .split(/[,·/]+/)
+      .map(x => x.trim())
+      .filter(Boolean);
+  const modSum = (o, key) => modsOf(o).reduce((sum, m) => sum + (+(MOD_AUTO[m] || {})[key] || 0), 0);
+  const modHas = (o, key) => modsOf(o).find(m => (MOD_AUTO[m] || {})[key] != null);
+  const usesOf = key => +(meta().used || {})[key] || 0;
+  /* 이 오의를 지금 쓸 수 없는 까닭 (없으면 '') */
+  function ougiBlock(c, o, key) {
+    const cap = modHas(o, 'maxUse');
+    if (cap && usesOf(key) >= MOD_AUTO[cap].maxUse) return `【${cap}】 — 이번 세션에 이미 ${usesOf(key)}번 썼어요`;
+    const need = modHas(o, 'lifeMax');
+    if (need && lifeLeft(c) > MOD_AUTO[need].lifeMax)
+      return `【${need}】 — 남은 생명력이 ${MOD_AUTO[need].lifeMax}점 이하일 때만 써요 (지금 ${lifeLeft(c)})`;
+    return '';
+  }
+  /* 쓰는 순간의 효과를 한 번에 셈해 둔다 (굴림 포함) — 깨기를 기다렸다가 적용해도 같은 값 */
+  function ougiPlan(o, uses) {
+    const base = OUGI_FX[o.fx] || {};
+    const plan = { dmg: [], lines: [], breakMod: modSum(o, 'breakMod'), hencho: !!modHas(o, 'hencho') };
+    if (base.dmg) plan.dmg = [{ kind: base.dmg.kind, n: Math.max(0, base.dmg.n + modSum(o, 'add') - modSum(o, 'less')) }];
+    if (base.heal) {
+      const fixed = modHas(o, 'healFrom');
+      const roll = d6();
+      const amount = Math.max(0, (fixed ? MOD_AUTO[fixed].healFrom : roll) - uses - modSum(o, 'healLess'));
+      plan.lines.push(
+        `불사신 — ${fixed ? `【${fixed}】 ${MOD_AUTO[fixed].healFrom}` : `1D6(${roll})`} − 쓴 횟수 ${uses}${modSum(o, 'healLess') ? ` − ${modSum(o, 'healLess')}` : ''} = 생명력 ${amount}점 회복 (칸을 눌러 주세요)`
+      );
+    }
+    if (base.guard) plan.lines.push(`절대방어 — 생명력 감소를 ${base.guard + modSum(o, 'guard')}점까지 줄여요 (꺼진 칸을 다시 눌러 되돌려 주세요)`);
+    if (base.note) plan.lines.push(base.note);
+    if (modHas(o, 'payLife')) plan.lines.push(`【생명소비】 — 생명력 ${uses}점을 내야 해요 (칸을 눌러 주세요)`);
+    for (const m of modsOf(o)) {
+      if (MOD_AUTO[m]) continue;
+      const row = (MODS.rows || []).find(x => x.n === m);
+      plan.lines.push(`【${m}】 ${row ? row.fx : '(개조 DB 에 없는 이름 — 직접 처리해 주세요)'}`);
+    }
+    return plan;
+  }
   /* 오의 효과를 실제로 적용 — 처음 보는 오의는 바로, 이미 본 오의는 깨기 판정을 기다렸다가 쓴 쪽이 「오의 효과 적용」을 누른다 */
   async function ougiEffect(now) {
-    const fx = OUGI_FX[now.fx] || {};
-    const c = charOf(now.id);
-    if (fx.self) A().sysLog(fx.self(c), 'battle');
-    if (fx.dmg && now.target && charOf(now.target)) {
-      A().sysLog(`『${now.n}』 → ${charOf(now.target).name}`, 'battle');
-      await applyDamage(now.target, fx.dmg);
+    if ((now.lines || []).length) await A().sysLog(now.lines.join('\n'), 'battle');
+    if (!now.target || !charOf(now.target)) return;
+    if ((now.dmg || []).length) {
+      await A().sysLog(`『${now.n}』 → ${charOf(now.target).name}`, 'battle');
+      await applyDamage(now.target, now.dmg);
     }
+    if (now.hencho) await rollHencho(now.target, '변조표');
   }
   async function useOugi(id, index, targetId) {
     const c = charOf(id);
     const o = (sheetOf(id).ougi || [])[index];
     const key = id + '|' + o.n;
+    const stop = ougiBlock(c, o, key);
+    if (stop) return A().toast(stop);
+    await loadMods();
     const seen = !!(meta().seen || {})[key];
-    const now = { id, from: c.name, n: o.n, skill: o.skill, fx: o.fx, target: targetId || '' };
+    const uses = usesOf(key) + 1;
+    const plan = ougiPlan(o, uses);
+    const now = Object.assign({ id, from: c.name, n: o.n, skill: o.skill, target: targetId || '' }, plan);
     const canBreak = seen && X() && X().POS[o.skill];
+    const mods = modsOf(o);
     A().closeModal();
     try {
       window.OM_CUTIN.fire({ src: c.image, tag: `오의 · ${o.fx || ''}`, ment: `『${o.n}』`, line: o.desc || '' });
     } catch (e) {}
     await A().sysLog(
-      `【오의】 ${c.name} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${o.str ? ' · 강점 ' + o.str : ''}${o.weak ? ' · 약점 ' + o.weak : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 깨기. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
+      `【오의】 ${c.name} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 깨기${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
       'battle'
     );
     await A().setMany([
       [['battle', 'sg', 'seen', key], true],
+      [['battle', 'sg', 'used', key], uses],
       [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
     ]);
     if (!canBreak) await ougiEffect(now);
@@ -449,10 +525,16 @@ window.OM_SG_UI = (() => {
     const others = chars().filter(t => t.id !== id && !t.out);
     const ougi = (sheet.ougi || [])
       .map((o, i) => {
-        const btns = (OUGI_FX[o.fx] || {}).target
-          ? others.map(t => `<button type="button" class="btn xs pri" data-ougi="${i}|${esc(t.id)}">→ ${esc(t.name)}</button>`).join('')
-          : `<button type="button" class="btn xs pri" data-ougi="${i}|">오의 쓰기</button>`;
-        return `<div class="sgb-nin"><b>『${esc(o.n)}』</b> <span class="sgb-tag">${esc(o.fx || '')}</span> <small class="muted">《${esc(o.skill || '')}》</small><div class="row" style="gap:4px;margin-top:3px">${btns}</div></div>`;
+        const only = modHas(o, 'only');
+        const foes = others.filter(t => !only || t.kind === MOD_AUTO[only].only);
+        const stop = ougiBlock(c, o, id + '|' + o.n);
+        const btns = stop
+          ? `<small class="muted">${esc(stop)}</small>`
+          : (OUGI_FX[o.fx] || {}).target
+            ? foes.map(t => `<button type="button" class="btn xs pri" data-ougi="${i}|${esc(t.id)}">→ ${esc(t.name)}</button>`).join('') ||
+              '<small class="muted">고를 수 있는 상대가 없어요</small>'
+            : `<button type="button" class="btn xs pri" data-ougi="${i}|">오의 쓰기</button>`;
+        return `<div class="sgb-nin"><b>『${esc(o.n)}』</b> <span class="sgb-tag">${esc(o.fx || '')}</span> <small class="muted">《${esc(o.skill || '')}》${modsOf(o).length ? ' · 개조 ' + esc(modsOf(o).join(' · ')) : ''} · ${usesOf(id + '|' + o.n)}번 씀</small><div class="row" style="gap:4px;margin-top:3px">${btns}</div></div>`;
       })
       .join('');
     const infoRow = `<div class="row sgb-give" style="gap:6px;margin-top:10px"><b class="small">정보 넘기기</b><select id="sgbInfo"><option>비밀</option><option>거처</option>${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><select id="sgbTo"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><button class="btn sm" id="sgbGive">넘기기</button></div>`;
