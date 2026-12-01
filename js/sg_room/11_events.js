@@ -28,7 +28,7 @@
     if (D.sceneend != null) return endScene();
     if (D.scenepick != null) return openScenePicker();
     if (D.sum) return openSummary(D.sum);
-    if (D.emoopen) return openEmo(D.emoopen);
+    if (D.quick) return openQuick(...D.quick.split('|'));
     if (D.dock) {
       ACT_VIEW.dockId = D.dock;
       return draw();

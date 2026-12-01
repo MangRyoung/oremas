@@ -275,7 +275,10 @@
   function drawSide(now) {
     const side = ROOT.querySelector('.sgb-side');
     const empty = `<div class="sgb-note">${isGm() ? '「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : '내 닌자가 없어요 — 「자리」에서 내 닌자에 앉으면 여기에 상태와 행동 칸이 나와요.'}</div>`;
-    const html = now ? `${panelHtml(now)}<div class="sgb-actwin">${actHtml(now.id)}</div>` : empty;
+    const bar = now
+      ? `<div class="sgb-sidebar"><b>${isGm() ? '아래 참전 줄에서 닌자를 눌러 바꿔요' : '내 닌자'}</b><span class="sgb-sp"></span><button type="button" class="btn xs" data-sum="${esc(now.id)}">📜 한 장 요약</button></div>`
+      : '';
+    const html = now ? `${bar}${panelHtml(now)}<div class="sgb-actwin">${actHtml(now.id)}</div>` : empty;
     if (html === ACT_VIEW.drawn && side.firstChild) return;
     ACT_VIEW.drawn = html;
     side.innerHTML = html;

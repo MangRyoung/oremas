@@ -296,25 +296,48 @@
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
       .join('');
-    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs" data-emoopen="${esc(c.id)}" title="상대와 특기를 골라 감정 판정을 굴려요">💞 감정 맺기</button><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div>`;
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><span class="sgb-quick">${Object.entries(
+      QUICK
+    )
+      .map(([mode, row]) => `<button type="button" class="btn xs" data-quick="${esc(c.id)}|${mode}">${row[0]}</button>`)
+      .join(
+        ''
+      )}</span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div>`;
   }
-  /* 12-01 15:26 망령 「아래 닌자 카드에서 감정 맺기 기능이 있어야 되는거 아냐?」: 카드의 「💞 감정 맺기」 — 상대(얼굴 알약) · 특기(목표값 미리 보기) · 보정만 고르는 작은 창.
-     굴리면 감정 판정(emoJudge) → 성공하면 감정표를 굴리고 두 사람 카드에 고르기 단추가 뜬다 */
-  function openEmo(id) {
-    const c = charOf(id);
-    const others = chars().filter(t => t.id !== id && !t.out);
-    if (!others.length) return A().toast('감정을 맺을 상대가 없어요');
+  /* 12-01 15:26 망령 「아래 닌자 카드에서 감정 맺기 기능이 있어야 되는거 아냐?」 → 15:30 「RP 칸에서도 판정 교류 있어야 되고 … 감정 맺기 거처 얻기 비밀 얻기는 RP에서도」:
+     RP 닌자 카드의 빠른 단추 넷 → 작은 창 하나(openQuick). QUICK = 종류: [창 제목, 굴리기 단추 글, 상대를 고르는가].
+     판정은 종류(그 밖 · 명중 · 정보 · 감정)를 고르고, 감정 · 거처 · 비밀은 상대(얼굴 알약)를 고른다. 특기는 목표값을 미리 보여 준다 */
+  const QUICK = {
+    judge: ['판정', '🎲 판정 굴리기', false],
+    emo: ['감정 맺기', '🎲 감정 판정 굴리기', true],
+    거처: ['거처 얻기', '🎲 정보 판정 굴리기', true],
+    비밀: ['비밀 얻기', '🎲 정보 판정 굴리기', true]
+  };
+  function quickHtml(c, mode, others) {
+    const [title, go, withTarget] = QUICK[mode];
     const skills = X() ? X().SKILLS.flat() : [];
     const people = others
       .map(
         (t, i) =>
-          `<label class="sgb-pill"><input type="radio" name="sgbEmoWith" data-f="to" value="${esc(t.id)}" ${i ? '' : 'checked'}>${faceHtml(t)}${esc(t.name)}</label>`
+          `<label class="sgb-pill"><input type="radio" name="sgbQuickTo" data-f="to" value="${esc(t.id)}" ${i ? '' : 'checked'}>${faceHtml(t)}${esc(t.name)}</label>`
       )
       .join('');
-    const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — 감정 맺기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><b class="small">상대</b>${people}</div><div class="sgb-actline"><b class="small">특기</b><select data-f="skill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-tag ok" data-f="goal"></span><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="go">🎲 감정 판정 굴리기</button></div>${bonusRowHtml(c)}</div>`
-    );
+    const kinds = JUDGE_KINDS.map(
+      ([value, label], i) =>
+        `<label><input type="radio" name="sgbQuickKind" data-f="kind" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
+    ).join('');
+    const pick = withTarget
+      ? `<div class="sgb-actline"><b class="small">상대</b>${people}</div>`
+      : `<div class="sgb-actline"><b class="small">종류</b><span class="sgb-seg">${kinds}</span></div>`;
+    return `<div class="mhead"><h2>${esc(c.name)} — ${title}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane">${pick}<div class="sgb-actline"><b class="small">특기</b><select data-f="skill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-tag ok" data-f="goal"></span><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="go">${go}</button></div>${bonusRowHtml(c)}</div>`;
+  }
+  function openQuick(id, mode) {
+    const c = charOf(id);
+    const others = chars().filter(t => t.id !== id && !t.out);
+    if (QUICK[mode][2] && !others.length) return A().toast('고를 상대가 없어요');
+    const modal = A().openModal(quickHtml(c, mode, others));
     const field = name => modal.querySelector(`[data-f="${name}"]`);
+    const picked = name => (modal.querySelector(`[data-f="${name}"]:checked`) || {}).value;
     const showGoal = () => {
       const goal = X() && X().POS[field('skill').value] ? targetOf(id, field('skill').value) : null;
       field('goal').textContent = goal ? `목표 ${goal.value}` : '목표 직접 입력';
@@ -326,11 +349,13 @@
       if (!b) return;
       if (b.dataset.bonusemo != null || b.dataset.bonusstage != null) return addBonus(modal, id, b);
       if (b.dataset.f !== 'go') return;
-      const targetId = modal.querySelector('[data-f="to"]:checked').value;
       const skill = field('skill').value;
       const mod = +field('mod').value || 0;
+      const targetId = picked('to');
+      const kind = picked('kind');
       A().closeModal();
-      emoJudge(id, targetId, skill, mod);
+      if (mode === 'judge') return judge(id, skill, { kind, mod });
+      return mode === 'emo' ? emoJudge(id, targetId, skill, mod) : infoJudge(id, targetId, mode, skill, mod);
     });
   }
   function drawRpBar() {

@@ -210,10 +210,6 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 @media (prefers-reduced-motion:reduce){.sgb-slash,.sgb-slash::before,.sgb-slash::after{animation:none!important}.sgb-slash::before,.sgb-slash::after{transform:rotate(var(--sgb-rot,-38deg))}}
 .sgb-rpactor{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .sgb-rpactor .sgb-emos{margin-top:0}
-/* 아래 행동 칸이 눌려 찌그러지지 않게: 칸은 제 높이를 지키고, 화면이 모자라면 플롯 화면 전체가 세로로 굴러간다 */
-.scene>.sgb{overflow-y:auto}
-.scene>.sgb>.sgb-main{flex:1 0 320px}
-.scene>.sgb>:is(.sgb-bar,.sgb-plots,.sgb-row){flex:none}
 /* 12-01 15:13 망령 (고르기 목록 그림) 「이것도 개선 좀」: 사이클 · 장면 칩과 고르는 창 */
 .sgb-chip.live{border-color:var(--red,#e4002b);box-shadow:inset 3px 0 0 var(--red,#e4002b)}
 .sgb-chip.still{cursor:default}
@@ -277,11 +273,6 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 .sgb-mininame small{font-size:11px;color:var(--fg2,#ccc);font-weight:400}
 .sgb-dot{position:absolute;right:0;top:0;width:10px;height:10px;border-radius:50%;background:var(--red,#e4002b);animation:sgbBlink 1s steps(2) infinite}
 .sgb-mini .sgb-pips i{width:20px;height:20px;font-size:11px}
-.sgb-minifoot{display:flex;align-items:center;gap:4px;min-height:20px}
-.sgb-minihen{flex:1;display:flex;gap:2px;font-size:13px}
-.sgb-minihen i{font-style:normal}
-.sgb-minisum{font:inherit;font-size:11px;padding:0 6px;border:1px solid var(--line2,#555);background:var(--panel2,#222);color:var(--fg2,#ccc);cursor:pointer}
-.sgb-minisum:hover{border-color:var(--yel,#ffd12e);color:var(--fg,#eee)}
 .sgb-sumhead{display:flex;align-items:flex-start;gap:14px;padding-bottom:10px;border-bottom:2px solid var(--line2,#555)}
 .sgb-sumhead h2{margin:0 0 4px;font-family:var(--head,inherit)}
 .sgb-sumhead .sgb-pips{margin-top:6px}
@@ -293,16 +284,34 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
   .sgb-main{grid-template-columns:1fr;grid-template-rows:auto minmax(320px,1fr)}
   .sgb-side{flex-direction:column;overflow:visible}
 }
-/* 왼쪽 칸이 길어져도 겹치지 않게: 가운데 줄은 제 키만큼 자라고, 좁은 무대에서는 속도 에리어 → 참전 줄 → 내 칸 차례로 쌓는다 */
-.scene>.sgb>.sgb-main{flex:1 0 auto}
-.sgb-main>.sgb-area{align-self:start;min-height:360px}
-@container sgb (max-width:640px){
-  .sgb-main{display:flex;flex-direction:column-reverse;gap:8px}
-  .scene>.sgb>.sgb-row{order:0}
-}
 /* 12-01 15:25 망령 「저렇게 줄이 늘어나버리면 rp 칸이 너무 좁아지는 것 같아」: RP 아래 닌자 카드는 한 줄로만(넘치면 옆으로 굴림) · 카드 키를 낮춘다 */
 .sgb-rpcards{display:flex;grid-template-columns:none;overflow-x:auto;gap:6px;margin:4px 0;padding-bottom:2px}
 .sgb-rpcards>.sgb-rpcard{flex:0 0 auto;min-width:210px;max-width:340px;padding:4px 8px;gap:3px}
 .sgb-rpcard .sgb-ninhead .sgb-face{width:24px;height:24px}
 .sgb-rpcard .sgb-ninhead>b{font-size:13.5px}
 .sgb-rpcard .sgb-pips i{width:20px;height:20px;font-size:11px}
+/* 12-01 15:30 망령 「스크롤과 비율이 말도 안되잖니 … 플롯 칸은 아래까지 다 차게 · 아래는 끝까지 공간을 쓰게 · 왼쪽의 자기 정보는 칸이 더 안 늘어나도록 인법은 스크롤」:
+   플롯 화면은 위 띠 / 가운데(왼쪽 내 칸 · 속도 에리어) / 아래 참전 줄 / 플롯 줄. 가운데가 남는 키를 다 쓰고, 왼쪽 칸은 그 키 안에서 탭 내용만 굴린다.
+   키가 모자라면(가운데가 440px 아래로 못 줄어듦) 화면 전체가 굴러간다. 좁은 무대(640 이하)는 에리어 → 내 칸으로 쌓고 제 키대로 */
+.scene>.sgb{overflow-y:auto}
+.scene>.sgb>:is(.sgb-bar,.sgb-plots,.sgb-row){flex:none}
+.scene>.sgb>.sgb-main{flex:1 1 0;min-height:440px}
+.sgb-main>.sgb-area{align-self:stretch;min-height:0}
+.sgb-main>.sgb-side{overflow:hidden;min-height:0}
+.sgb-side>.sgb-panel{flex:none;max-height:42%;overflow-y:auto}
+.sgb-side>.sgb-actwin{flex:1;min-height:0;display:flex;flex-direction:column}
+.sgb-side>.sgb-actwin>.sgb-pane{flex:1;min-height:0;overflow-y:auto}
+.sgb-sidebar{display:flex;align-items:center;gap:6px;flex:none}
+.sgb-sidebar b{font-size:12px;color:var(--fg2,#ccc);font-weight:400}
+.sgb-row>.sgb-mini{flex:1 1 190px;max-width:340px}
+.sgb-minilines{display:flex;flex-wrap:wrap;gap:3px;min-height:18px}
+.sgb-minilines .sgb-meta,.sgb-minilines .sgb-emo{font-size:11px}
+@container sgb (max-width:640px){
+  .sgb-main{display:flex;flex-direction:column-reverse;gap:8px}
+  .scene>.sgb>.sgb-main{flex:none;min-height:0}
+  .sgb-main>.sgb-area{min-height:360px}
+  .sgb-main>.sgb-side{overflow:visible}
+  .sgb-side>.sgb-panel{max-height:none}
+  .sgb-side>.sgb-actwin>.sgb-pane{overflow:visible}
+}
+.sgb-rpcard .sgb-quick{display:flex;gap:3px;flex-wrap:nowrap}

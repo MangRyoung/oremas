@@ -939,7 +939,10 @@ window.OM_SG_UI = (() => {
   function drawSide(now) {
     const side = ROOT.querySelector('.sgb-side');
     const empty = `<div class="sgb-note">${isGm() ? '「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : '내 닌자가 없어요 — 「자리」에서 내 닌자에 앉으면 여기에 상태와 행동 칸이 나와요.'}</div>`;
-    const html = now ? `${panelHtml(now)}<div class="sgb-actwin">${actHtml(now.id)}</div>` : empty;
+    const bar = now
+      ? `<div class="sgb-sidebar"><b>${isGm() ? '아래 참전 줄에서 닌자를 눌러 바꿔요' : '내 닌자'}</b><span class="sgb-sp"></span><button type="button" class="btn xs" data-sum="${esc(now.id)}">📜 한 장 요약</button></div>`
+      : '';
+    const html = now ? `${bar}${panelHtml(now)}<div class="sgb-actwin">${actHtml(now.id)}</div>` : empty;
     if (html === ACT_VIEW.drawn && side.firstChild) return;
     ACT_VIEW.drawn = html;
     side.innerHTML = html;
@@ -1568,25 +1571,48 @@ window.OM_SG_UI = (() => {
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
       .join('');
-    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs" data-emoopen="${esc(c.id)}" title="상대와 특기를 골라 감정 판정을 굴려요">💞 감정 맺기</button><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div>`;
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><span class="sgb-quick">${Object.entries(
+      QUICK
+    )
+      .map(([mode, row]) => `<button type="button" class="btn xs" data-quick="${esc(c.id)}|${mode}">${row[0]}</button>`)
+      .join(
+        ''
+      )}</span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div>`;
   }
-  /* 12-01 15:26 망령 「아래 닌자 카드에서 감정 맺기 기능이 있어야 되는거 아냐?」: 카드의 「💞 감정 맺기」 — 상대(얼굴 알약) · 특기(목표값 미리 보기) · 보정만 고르는 작은 창.
-     굴리면 감정 판정(emoJudge) → 성공하면 감정표를 굴리고 두 사람 카드에 고르기 단추가 뜬다 */
-  function openEmo(id) {
-    const c = charOf(id);
-    const others = chars().filter(t => t.id !== id && !t.out);
-    if (!others.length) return A().toast('감정을 맺을 상대가 없어요');
+  /* 12-01 15:26 망령 「아래 닌자 카드에서 감정 맺기 기능이 있어야 되는거 아냐?」 → 15:30 「RP 칸에서도 판정 교류 있어야 되고 … 감정 맺기 거처 얻기 비밀 얻기는 RP에서도」:
+     RP 닌자 카드의 빠른 단추 넷 → 작은 창 하나(openQuick). QUICK = 종류: [창 제목, 굴리기 단추 글, 상대를 고르는가].
+     판정은 종류(그 밖 · 명중 · 정보 · 감정)를 고르고, 감정 · 거처 · 비밀은 상대(얼굴 알약)를 고른다. 특기는 목표값을 미리 보여 준다 */
+  const QUICK = {
+    judge: ['판정', '🎲 판정 굴리기', false],
+    emo: ['감정 맺기', '🎲 감정 판정 굴리기', true],
+    거처: ['거처 얻기', '🎲 정보 판정 굴리기', true],
+    비밀: ['비밀 얻기', '🎲 정보 판정 굴리기', true]
+  };
+  function quickHtml(c, mode, others) {
+    const [title, go, withTarget] = QUICK[mode];
     const skills = X() ? X().SKILLS.flat() : [];
     const people = others
       .map(
         (t, i) =>
-          `<label class="sgb-pill"><input type="radio" name="sgbEmoWith" data-f="to" value="${esc(t.id)}" ${i ? '' : 'checked'}>${faceHtml(t)}${esc(t.name)}</label>`
+          `<label class="sgb-pill"><input type="radio" name="sgbQuickTo" data-f="to" value="${esc(t.id)}" ${i ? '' : 'checked'}>${faceHtml(t)}${esc(t.name)}</label>`
       )
       .join('');
-    const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — 감정 맺기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><b class="small">상대</b>${people}</div><div class="sgb-actline"><b class="small">특기</b><select data-f="skill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-tag ok" data-f="goal"></span><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="go">🎲 감정 판정 굴리기</button></div>${bonusRowHtml(c)}</div>`
-    );
+    const kinds = JUDGE_KINDS.map(
+      ([value, label], i) =>
+        `<label><input type="radio" name="sgbQuickKind" data-f="kind" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
+    ).join('');
+    const pick = withTarget
+      ? `<div class="sgb-actline"><b class="small">상대</b>${people}</div>`
+      : `<div class="sgb-actline"><b class="small">종류</b><span class="sgb-seg">${kinds}</span></div>`;
+    return `<div class="mhead"><h2>${esc(c.name)} — ${title}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane">${pick}<div class="sgb-actline"><b class="small">특기</b><select data-f="skill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-tag ok" data-f="goal"></span><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="go">${go}</button></div>${bonusRowHtml(c)}</div>`;
+  }
+  function openQuick(id, mode) {
+    const c = charOf(id);
+    const others = chars().filter(t => t.id !== id && !t.out);
+    if (QUICK[mode][2] && !others.length) return A().toast('고를 상대가 없어요');
+    const modal = A().openModal(quickHtml(c, mode, others));
     const field = name => modal.querySelector(`[data-f="${name}"]`);
+    const picked = name => (modal.querySelector(`[data-f="${name}"]:checked`) || {}).value;
     const showGoal = () => {
       const goal = X() && X().POS[field('skill').value] ? targetOf(id, field('skill').value) : null;
       field('goal').textContent = goal ? `목표 ${goal.value}` : '목표 직접 입력';
@@ -1598,11 +1624,13 @@ window.OM_SG_UI = (() => {
       if (!b) return;
       if (b.dataset.bonusemo != null || b.dataset.bonusstage != null) return addBonus(modal, id, b);
       if (b.dataset.f !== 'go') return;
-      const targetId = modal.querySelector('[data-f="to"]:checked').value;
       const skill = field('skill').value;
       const mod = +field('mod').value || 0;
+      const targetId = picked('to');
+      const kind = picked('kind');
       A().closeModal();
-      emoJudge(id, targetId, skill, mod);
+      if (mode === 'judge') return judge(id, skill, { kind, mod });
+      return mode === 'emo' ? emoJudge(id, targetId, skill, mod) : infoJudge(id, targetId, mode, skill, mod);
     });
   }
   function drawRpBar() {
@@ -1641,22 +1669,31 @@ window.OM_SG_UI = (() => {
         .then(drawRpBar, () => {});
   }
   /* ── 조각 10_sum.js — 참전 줄 · 한 장 요약 ── */
-  /* 12-01 15:16 망령 「참전 인원의 상태를 플롯 아래쪽에 가로 1렬로 … 클릭해서 한장 요약도 볼 수 있도록 하고 UI도 좀 더 꾸며」:
-     참전 줄 = 닌자마다 작은 패(얼굴 · 이름 · 속도 · 생명력 여섯 칸 · 변조 그림). 내가 다루는 닌자의 패를 누르면 왼쪽 칸에 뜨고, 📜 는 한 장 요약.
-     남의 패는 누르면 바로 한 장 요약. 그 닌자가 지금 눌러야 할 것(회피 · 사격전 분야 · 간파)이 있으면 패에 붉은 점 */
+  /* 12-01 15:16 망령 「참전 인원의 상태를 플롯 아래쪽에 가로 1렬로 … UI도 좀 더 꾸며」 → 15:30 「요약은 아래쪽 카드가 아니라 왼쪽 자기 정보를 보는 용도 · 아래는 끝까지 공간을 쓰게 해서 정보를 더」:
+     참전 줄 = 닌자마다 패(얼굴 · 이름 · 속도 · 생명력 여섯 칸 · 변조 이름 · 맺은 감정). 화면 너비를 다 쓴다. 내가 다루는 닌자의 패를 누르면 왼쪽 칸에 뜬다(남의 패는 눌러도 아무 일 없음).
+     그 닌자가 지금 눌러야 할 것(회피 · 사격전 분야 · 간파)이 있으면 패에 붉은 점. 한 장 요약은 왼쪽 칸의 「📜 한 장 요약」 — 내가 다루는 닌자만 */
   function miniHtml(c, nowId) {
     const able = canEdit(c.id);
     const state = c.out ? '탈락' : phase() === 'plot' ? (ready(c.id) ? '플롯 냄' : '플롯 중') : c.pos == null ? '대기' : `속도 ${c.pos}`;
-    const hens = (c.hencho || []).map(h => `<i title="${esc(h)}">${henOf(h).icon || '◆'}</i>`).join('');
+    const hens = (c.hencho || [])
+      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
+      .join('');
+    const feels = Object.entries(c.emo || {})
+      .filter(([otherId]) => charOf(otherId))
+      .map(([otherId, name]) => `<span class="sgb-emo">→ ${esc(charOf(otherId).name)} · ${esc(name)}</span>`)
+      .join('');
     const urgent = able && panelHtml(c).includes('sgb-evade') ? '<i class="sgb-dot" title="눌러야 할 것이 있어요"></i>' : '';
-    const pick = able ? `data-dock="${esc(c.id)}"` : `data-sum="${esc(c.id)}"`;
-    return `<div class="sgb-mini ${c.id === nowId ? 'on' : ''} ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><button type="button" class="sgb-minimain" ${pick} title="${able ? '왼쪽 칸에 띄워요' : '한 장 요약'}">${faceHtml(c)}<span class="sgb-mininame"><b>${esc(c.name)}</b><small>${state}</small></span>${urgent}</button>${pipsHtml(c)}<div class="sgb-minifoot"><span class="sgb-minihen">${hens}</span><button type="button" class="sgb-minisum" data-sum="${esc(c.id)}" title="한 장 요약">📜 요약</button></div></div>`;
+    const head = `${faceHtml(c)}<span class="sgb-mininame"><b>${esc(c.name)}</b><small>${state}</small></span>${urgent}`;
+    const main = able
+      ? `<button type="button" class="sgb-minimain" data-dock="${esc(c.id)}" title="왼쪽 칸에 띄워요">${head}</button>`
+      : `<div class="sgb-minimain">${head}</div>`;
+    return `<div class="sgb-mini ${c.id === nowId ? 'on' : ''} ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}">${main}${pipsHtml(c)}<div class="sgb-minilines">${hens}${feels}</div></div>`;
   }
   const sumBlock = (title, body) => (body ? `<h4 class="sgb-sumh">${title}</h4>${body}` : '');
   function sumCardHtml(kind, name, tag, metas, text) {
     return `<div class="sgb-nin ${kind}"><div class="sgb-ninhead"><b>${esc(name || '')}</b>${tag ? `<span class="sgb-tag">${esc(tag)}</span>` : ''}${metas.filter(Boolean).map(metaHtml).join('')}</div>${text ? `<div class="sgb-ninfx">${text}</div>` : ''}</div>`;
   }
-  /* 시트 쪽은 내가 읽을 수 있는 만큼만 온다(남의 닌자는 공개 칸만 — loadSheets) */
+  /* 한 장 요약은 내가 다루는 닌자만 연다(openSummary 가 막는다). 시트 자료도 서버가 내가 읽을 수 있는 문서만 준다(loadSheets) */
   function sumSheetHtml(sheet) {
     const skills = Array.isArray(sheet.skills) ? sheet.skills : Object.keys(sheet.skills || {}).filter(k => sheet.skills[k]);
     const ninpoMetas = n => [`《${n.skill || '없음'}》`, `간격 ${n.range || '없음'}`, `코스트 ${n.cost || '없음'}`];
@@ -1678,6 +1715,7 @@ window.OM_SG_UI = (() => {
     return gave.concat(got).length ? `<div class="sgb-emos">${gave.concat(got).join('')}</div>` : '';
   }
   function openSummary(id) {
+    if (!canEdit(id)) return;
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
     const head = [sheet.school, sheet.sub, sheet.rank, sheet.cover, sheet.belief].filter(Boolean).map(metaHtml).join('');
@@ -1719,7 +1757,7 @@ window.OM_SG_UI = (() => {
     if (D.sceneend != null) return endScene();
     if (D.scenepick != null) return openScenePicker();
     if (D.sum) return openSummary(D.sum);
-    if (D.emoopen) return openEmo(D.emoopen);
+    if (D.quick) return openQuick(...D.quick.split('|'));
     if (D.dock) {
       ACT_VIEW.dockId = D.dock;
       return draw();
