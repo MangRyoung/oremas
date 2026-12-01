@@ -7471,12 +7471,28 @@ window.OM_RP_UI = (() => {
     if (!pick) throw new Error('그런 방이 없다');
     return bgmPullPlan((pick.rp || {}).bgmX || {});
   }
-  async function bgmPullLoad(re) {
+  /* 12-01 18:56 망령 「다른 방 곡 가져오기에 몽환 세계는 안 뜨는데」: 이 기기의 최근 방만(그것도 앞 12개만) 보던 것 — 계정의 내 방(acct.me 의 rooms)을 합쳐서 본다.
+     최근 방이 앞, 그 뒤에 내 방(같은 방은 한 번만) · BGM_PULL_MAX 까지 */
+  const BGM_PULL_MAX = 40;
+  async function bgmPullRooms() {
     let recent = [];
+    let mine = [];
     try {
       recent = JSON.parse(localStorage.getItem('om_rooms') || '[]');
     } catch (e) {}
-    const rows = recent.filter(x => x && x.id && x.id !== A().ST.room).slice(0, 12);
+    try {
+      const acct = A().ACCT.get();
+      mine = (acct && acct.token && ((await window.OM_STORE.acct.me(acct.token)) || {}).rooms) || [];
+    } catch (e) {}
+    const seen = new Set([A().ST.room]);
+    return recent
+      .concat(mine)
+      .filter(x => x && x.id && !seen.has(x.id) && seen.add(x.id))
+      .slice(0, BGM_PULL_MAX)
+      .map(x => ({ id: x.id, name: x.name || '' }));
+  }
+  async function bgmPullLoad(re) {
+    const rows = await bgmPullRooms();
     await Promise.all(
       rows.map(async x => {
         try {
@@ -7515,7 +7531,7 @@ window.OM_RP_UI = (() => {
             x =>
               `<button class="btn sm ${x.n ? '' : 'ghost'}" data-bq="pullgo" data-g="${esc(x.id)}" data-s="${esc(x.name || x.id)}" ${x.n ? '' : 'disabled'}>${esc(x.name || x.id)} <b>${x.n}</b>곡</button>`
           )
-          .join('') || '<span class="small dim">이 기기에 최근 방이 없다 — 아래에 방 코드를 적는다</span>';
+          .join('') || '<span class="small dim">최근 방 · 내 방이 없다 — 아래에 방 코드를 적는다</span>';
     return `<div class="bgmed" id="bgmpull"><b class="small">다른 방 곡 가져오기</b><span class="sp"></span><button class="btn sm ghost" data-bq="pullx">닫기</button><div class="row bgmedn" style="gap:6px;flex-wrap:wrap">${list}</div><input type="text" id="bgpullc" placeholder="또는 방 코드 · 방 링크" autocomplete="off"><button class="btn sm" data-bq="pullcode">이 방에서 가져오기</button><span class="small dim bgmedn">숫자는 이 방에 없는 곡 수 · 그 방에서 더한 곡과 그룹만 가져온다 · 이미 있는 곡과 이 방에서 지운 곡은 건너뛴다</span></div>`;
   }
   function bgmPanelHtml() {
