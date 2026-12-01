@@ -601,6 +601,8 @@ window.OM_SG_UI = (() => {
         fallen(c) && myTurn(c.id) ? { key: `${c.id}|${round()}|fall`, open: () => openFall(c.id) } : null
       ])
       .filter(Boolean);
+    /* 17:52 점검: 끝난 건은 잊는다 — 같은 닌자에게 같은 점수가 다시 걸려도 창이 뜨게 */
+    [...SHOT_ASKED].filter(asked => !asks.some(ask => ask.key === asked)).forEach(asked => SHOT_ASKED.delete(asked));
     const next = asks.find(ask => !SHOT_ASKED.has(ask.key));
     if (!next || document.querySelector('.modalbg')) return;
     SHOT_ASKED.add(next.key);
