@@ -30,10 +30,10 @@
         : c.pos != null
           ? `<span class="sgb-spd">속도 ${c.pos}</span>`
           : '';
-    const items = (c.items || [])
+    const items = withBasics(c.items)
       .map(
         (it, i) =>
-          `<span class="sgb-item">${esc(it.n)} <b>${+it.c || 0}</b>${E ? `<button type="button" data-item="${esc(c.id)}|${i}|-1" aria-label="하나 쓰기">−</button><button type="button" data-item="${esc(c.id)}|${i}|1" aria-label="하나 더">＋</button>` : ''}</span>`
+          `<span class="sgb-item ${+it.c ? '' : 'none'}">${esc(it.n)} <b>${+it.c || 0}</b>${E ? `<button type="button" data-item="${esc(c.id)}|${i}|-1" aria-label="하나 쓰기">−</button><button type="button" data-item="${esc(c.id)}|${i}|1" aria-label="하나 더">＋</button>` : ''}</span>`
       )
       .join('');
     const itemAdd = E

@@ -60,27 +60,36 @@ window.OM_SG_UI = (() => {
     }
   }
   /* 12-01 망령 「소지품 세개도 기본적으로 몇개씩 · 세션 중 다른 소지품이나 프라이즈 획득」: 패널의 소지품 = [{n, c}].
-     시트에서 닌구 · 프라이즈를 「공개」로 둔 것만 따라온다(비공개는 노트 시트에서 본인이 센다). 세션 중 얻은 것은 패널의 「＋ 소지품」 */
+     12-01 15:47 망령 「기초 소지품 세개는 왜 안보이는거야?」: 기본 닌구 셋(BASIC_TOOLS)은 0개여도 늘 보인다(withBasics) — 개수는 GM 이 불러올 때 온 시트(pcp)의 닌구 칸에서,
+     못 읽으면 공개 쪽에서. 특수닌구 · 프라이즈는 가진 것(1개 이상)만. 세션 중 얻은 것은 패널의 「＋ 소지품」 */
+  const BASIC_TOOLS = ['병량환', '신통환', '둔갑부'];
+  const withBasics = items => {
+    const list = items || [];
+    return BASIC_TOOLS.map(n => list.find(it => it.n === n) || { n, c: 0 }).concat(list.filter(it => !BASIC_TOOLS.includes(it.n)));
+  };
   const sheetItems = sheet =>
-    Object.entries(sheet.tools || {})
-      .map(([n, c]) => ({ n, c: +c || 0 }))
-      .concat((sheet.toolsX || []).map(t => ({ n: t.n, c: +t.c || 0 })))
-      .concat((sheet.prize || []).map(p => ({ n: p.n, c: 1 })))
-      .filter(x => x.n && x.c > 0);
-  const fromSheet = (sheet, kind) => ({
+    withBasics(
+      Object.entries(sheet.tools || {})
+        .map(([n, c]) => ({ n, c: +c || 0 }))
+        .concat((sheet.toolsX || []).map(t => ({ n: t.n, c: +t.c || 0 })))
+        .concat((sheet.prize || []).map(p => ({ n: p.n, c: 1 })))
+        .filter(x => x.n && x.c > 0)
+    );
+  const fromSheet = (sheet, kind, full) => ({
     kind: sheet.kind || kind,
     life: sheet.life || {},
     ex: +sheet.exLife || 0,
     exLost: +sheet.exLost || 0,
     hencho: sheet.hencho || [],
-    items: sheetItems(sheet),
+    items: sheetItems(full || sheet),
     pos: null,
     out: false
   });
   async function sheetList() {
     const camp = await window.OM_NOTES.linked(true);
     if (!camp) throw new Error('이어 둔 세션 노트 캠페인이 없어요 — 위 띠 「노트」에서 먼저 이어 주세요');
-    const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pc', 'sgn', 'sgnp']);
+    const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pc', 'pcp', 'sgn', 'sgnp']);
+    const fullOf = id => ((docs.find(x => x.kind === 'pcp' && x.id === id) || {}).data || {}).sg || null;
     const seen = new Set();
     const out = [];
     for (const kind of ['pc', 'sgn', 'sgnp']) {
@@ -88,7 +97,14 @@ window.OM_SG_UI = (() => {
         const sheet = kind === 'pc' ? (d.data || {}).sg : d.data;
         if (!sheet || seen.has(d.id)) continue;
         seen.add(d.id);
-        out.push({ id: d.id, name: sheet.name || (d.data || {}).name || d.id, image: sheet.img || '', npc: kind !== 'pc', sheet });
+        out.push({
+          id: d.id,
+          name: sheet.name || (d.data || {}).name || d.id,
+          image: sheet.img || '',
+          npc: kind !== 'pc',
+          sheet,
+          full: kind === 'pc' ? fullOf(d.id) : null
+        });
       }
     }
     return out;
@@ -130,7 +146,12 @@ window.OM_SG_UI = (() => {
         const old = (battle().trainers || {})[x.id] || {};
         ops.push([
           ['battle', 'trainers', x.id],
-          Object.assign({}, old, { name: x.name, image: x.image, side: x.npc ? 'right' : 'left', sg: fromSheet(x.sheet, x.npc ? 'NPC' : '닌자') })
+          Object.assign({}, old, {
+            name: x.name,
+            image: x.image,
+            side: x.npc ? 'right' : 'left',
+            sg: fromSheet(x.sheet, x.npc ? 'NPC' : '닌자', x.full)
+          })
         ]);
       }
       if (!(meta().hen || []).length) {
@@ -290,16 +311,27 @@ window.OM_SG_UI = (() => {
     ougiHit: ['sfx/pk/Punch_Heavy.mp3', 0.5],
     reveal: ['sfx/ba/SE_CardDraw_01.mp3', 0.5]
   };
+  /* 12-01 15:47 망령 「효과음이 좀 겹쳐 들리는 문제」: 소리를 한 번에 하나씩 — 앞 소리가 시작한 지 0.45초가 안 됐으면 그 뒤로 미뤄 차례대로 울린다.
+     0.9초 넘게 밀린 소리는 버린다(공격 한 번에 주사위 · 휘두름 · 주사위 · 타격이 몰릴 때) */
   const lastSound = {};
-  const sound = name => {
-    if (!SOUNDS[name] || Date.now() - (lastSound[name] || 0) < 300) return;
-    lastSound[name] = Date.now();
+  const SOUND_GAP = 450;
+  let soundFreeAt = 0;
+  function playSound(name) {
     try {
       if (window.OM_PREFS && window.OM_PREFS.get().seMute) return;
       const audio = new Audio(SOUNDS[name][0]);
       audio.volume = Math.min(1, Math.max(0, +(localStorage.getItem('om_vol_se') ?? 0.7) * SOUNDS[name][1]));
       audio.play().catch(() => {});
     } catch (e) {}
+  }
+  const sound = name => {
+    const now = Date.now();
+    if (!SOUNDS[name] || now - (lastSound[name] || 0) < 300) return;
+    lastSound[name] = now;
+    const wait = Math.max(0, soundFreeAt - now);
+    if (wait > SOUND_GAP * 2) return;
+    soundFreeAt = now + wait + SOUND_GAP;
+    setTimeout(() => playSound(name), wait);
   };
   /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」 → 「응 시노비 전용 모양 가자」: 판정 결과는 포켓몬 쪽 페이즈 띠가 아니라
      시노비 전용 띠(10_fx.js judgeBand — 먹 붓 자국 · 주사위 눈 · 달성치/목표)로 방의 모두에게 띄운다 (battle.sg.fx kind 'judge'). */
@@ -1064,6 +1096,40 @@ window.OM_SG_UI = (() => {
       if (b.dataset.henadd) return addHencho(id, b.dataset.henadd);
     });
   }
+  /* 소지품 한 개 쓰기 · 얻기 — 줄 번호는 기본 닌구 셋을 앞에 세운 목록(withBasics) 기준. 0개가 된 것은 지우되 기본 닌구 셋은 0개로 남는다 */
+  function changeItem(id, index, step) {
+    const c = charOf(id);
+    const list = withBasics(c.items);
+    const next = list
+      .map((it, k) => (k === +index ? { n: it.n, c: Math.max(0, (+it.c || 0) + +step) } : it))
+      .filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n));
+    A().set(path(id, 'items'), next);
+    A().sysLog(`${c.name} — ${list[+index].n} ${+step > 0 ? '+1' : '−1'}`, 'battle');
+  }
+  /* 12-01 15:47 망령 (브라우저 입력 창 그림) 「소지품은 이래야겠어?」: 「＋ 소지품」 → 창 — 기본 닌구 셋은 눌러서 한 개 얻고, 특수닌구 · 프라이즈는 이름을 적어 얻는다 */
+  function openItemAdd(id) {
+    const c = charOf(id);
+    const basics = BASIC_TOOLS.map((n, i) => `<button type="button" class="btn" data-itemgain="${i}">${esc(n)} ＋1</button>`).join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 소지품 얻기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><b class="small">닌구</b>${basics}</div><div class="sgb-actline"><b class="small">특수닌구 · 프라이즈</b><input type="text" data-f="itemname" placeholder="이름" style="flex:1;min-width:140px"><button type="button" class="btn pri" data-f="itemgo">얻기</button></div></div>`
+    );
+    const gainNamed = () => {
+      const name = modal.querySelector('[data-f="itemname"]').value.trim();
+      if (!name) return A().toast('이름을 적어 주세요');
+      A().closeModal();
+      A().set(path(id, 'items'), withBasics(c.items).concat({ n: name, c: 1 }));
+      A().sysLog(`${c.name} — 「${name}」 획득`, 'battle');
+    };
+    modal.querySelector('[data-f="itemname"]').onkeydown = e => e.key === 'Enter' && gainNamed();
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.f === 'itemgo') return gainNamed();
+      if (b.dataset.itemgain == null) return;
+      A().closeModal();
+      changeItem(id, b.dataset.itemgain, 1);
+    });
+  }
   /* ── 조각 09_draw.js — 그리기: 패널 · 플롯 띠 · 토큰 ── */
   /* ----- 그리기 ----- */
   /* 12-01 망령 「변조도 단순 리스트업 해두니까 효과도 잘 모르겠고」: 걸린 변조마다 효과 글 · 회복 특기를 패널에 한 줄씩 */
@@ -1096,10 +1162,10 @@ window.OM_SG_UI = (() => {
         : c.pos != null
           ? `<span class="sgb-spd">속도 ${c.pos}</span>`
           : '';
-    const items = (c.items || [])
+    const items = withBasics(c.items)
       .map(
         (it, i) =>
-          `<span class="sgb-item">${esc(it.n)} <b>${+it.c || 0}</b>${E ? `<button type="button" data-item="${esc(c.id)}|${i}|-1" aria-label="하나 쓰기">−</button><button type="button" data-item="${esc(c.id)}|${i}|1" aria-label="하나 더">＋</button>` : ''}</span>`
+          `<span class="sgb-item ${+it.c ? '' : 'none'}">${esc(it.n)} <b>${+it.c || 0}</b>${E ? `<button type="button" data-item="${esc(c.id)}|${i}|-1" aria-label="하나 쓰기">−</button><button type="button" data-item="${esc(c.id)}|${i}|1" aria-label="하나 더">＋</button>` : ''}</span>`
       )
       .join('');
     const itemAdd = E
@@ -1808,20 +1874,8 @@ window.OM_SG_UI = (() => {
       const [id, index] = D.hdel.split('|');
       return removeHencho(id, +index);
     }
-    if (D.item) {
-      const [id, i, d] = D.item.split('|');
-      const c = chars().find(x => x.id === id);
-      const next = (c.items || []).map((it, k) => (k === +i ? { n: it.n, c: (+it.c || 0) + +d } : it)).filter(it => it.c > 0);
-      A().set(path(id, 'items'), next);
-      return A().sysLog(`${c.name} — ${c.items[+i].n} ${+d > 0 ? '+1' : '−1'}`, 'battle');
-    }
-    if (D.itemadd) {
-      const c = chars().find(x => x.id === D.itemadd);
-      const name = (prompt('얻은 소지품 · 프라이즈 이름') || '').trim();
-      if (!name) return;
-      A().set(path(c.id, 'items'), (c.items || []).concat({ n: name, c: 1 }));
-      return A().sysLog(`${c.name} — 「${name}」 획득`, 'battle');
-    }
+    if (D.item) return changeItem(...D.item.split('|'));
+    if (D.itemadd) return openItemAdd(D.itemadd);
     if (D.out) {
       const c = chars().find(x => x.id === D.out);
       A().set(path(D.out, 'out'), !c.out);

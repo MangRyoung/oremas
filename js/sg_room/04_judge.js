@@ -64,16 +64,27 @@
     ougiHit: ['sfx/pk/Punch_Heavy.mp3', 0.5],
     reveal: ['sfx/ba/SE_CardDraw_01.mp3', 0.5]
   };
+  /* 12-01 15:47 망령 「효과음이 좀 겹쳐 들리는 문제」: 소리를 한 번에 하나씩 — 앞 소리가 시작한 지 0.45초가 안 됐으면 그 뒤로 미뤄 차례대로 울린다.
+     0.9초 넘게 밀린 소리는 버린다(공격 한 번에 주사위 · 휘두름 · 주사위 · 타격이 몰릴 때) */
   const lastSound = {};
-  const sound = name => {
-    if (!SOUNDS[name] || Date.now() - (lastSound[name] || 0) < 300) return;
-    lastSound[name] = Date.now();
+  const SOUND_GAP = 450;
+  let soundFreeAt = 0;
+  function playSound(name) {
     try {
       if (window.OM_PREFS && window.OM_PREFS.get().seMute) return;
       const audio = new Audio(SOUNDS[name][0]);
       audio.volume = Math.min(1, Math.max(0, +(localStorage.getItem('om_vol_se') ?? 0.7) * SOUNDS[name][1]));
       audio.play().catch(() => {});
     } catch (e) {}
+  }
+  const sound = name => {
+    const now = Date.now();
+    if (!SOUNDS[name] || now - (lastSound[name] || 0) < 300) return;
+    lastSound[name] = now;
+    const wait = Math.max(0, soundFreeAt - now);
+    if (wait > SOUND_GAP * 2) return;
+    soundFreeAt = now + wait + SOUND_GAP;
+    setTimeout(() => playSound(name), wait);
   };
   /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」 → 「응 시노비 전용 모양 가자」: 판정 결과는 포켓몬 쪽 페이즈 띠가 아니라
      시노비 전용 띠(10_fx.js judgeBand — 먹 붓 자국 · 주사위 눈 · 달성치/목표)로 방의 모두에게 띄운다 (battle.sg.fx kind 'judge'). */

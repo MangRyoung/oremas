@@ -88,20 +88,8 @@
       const [id, index] = D.hdel.split('|');
       return removeHencho(id, +index);
     }
-    if (D.item) {
-      const [id, i, d] = D.item.split('|');
-      const c = chars().find(x => x.id === id);
-      const next = (c.items || []).map((it, k) => (k === +i ? { n: it.n, c: (+it.c || 0) + +d } : it)).filter(it => it.c > 0);
-      A().set(path(id, 'items'), next);
-      return A().sysLog(`${c.name} — ${c.items[+i].n} ${+d > 0 ? '+1' : '−1'}`, 'battle');
-    }
-    if (D.itemadd) {
-      const c = chars().find(x => x.id === D.itemadd);
-      const name = (prompt('얻은 소지품 · 프라이즈 이름') || '').trim();
-      if (!name) return;
-      A().set(path(c.id, 'items'), (c.items || []).concat({ n: name, c: 1 }));
-      return A().sysLog(`${c.name} — 「${name}」 획득`, 'battle');
-    }
+    if (D.item) return changeItem(...D.item.split('|'));
+    if (D.itemadd) return openItemAdd(D.itemadd);
     if (D.out) {
       const c = chars().find(x => x.id === D.out);
       A().set(path(D.out, 'out'), !c.out);

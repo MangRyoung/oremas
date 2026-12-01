@@ -89,3 +89,37 @@
       if (b.dataset.henadd) return addHencho(id, b.dataset.henadd);
     });
   }
+  /* 소지품 한 개 쓰기 · 얻기 — 줄 번호는 기본 닌구 셋을 앞에 세운 목록(withBasics) 기준. 0개가 된 것은 지우되 기본 닌구 셋은 0개로 남는다 */
+  function changeItem(id, index, step) {
+    const c = charOf(id);
+    const list = withBasics(c.items);
+    const next = list
+      .map((it, k) => (k === +index ? { n: it.n, c: Math.max(0, (+it.c || 0) + +step) } : it))
+      .filter(it => it.c > 0 || BASIC_TOOLS.includes(it.n));
+    A().set(path(id, 'items'), next);
+    A().sysLog(`${c.name} — ${list[+index].n} ${+step > 0 ? '+1' : '−1'}`, 'battle');
+  }
+  /* 12-01 15:47 망령 (브라우저 입력 창 그림) 「소지품은 이래야겠어?」: 「＋ 소지품」 → 창 — 기본 닌구 셋은 눌러서 한 개 얻고, 특수닌구 · 프라이즈는 이름을 적어 얻는다 */
+  function openItemAdd(id) {
+    const c = charOf(id);
+    const basics = BASIC_TOOLS.map((n, i) => `<button type="button" class="btn" data-itemgain="${i}">${esc(n)} ＋1</button>`).join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 소지품 얻기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><b class="small">닌구</b>${basics}</div><div class="sgb-actline"><b class="small">특수닌구 · 프라이즈</b><input type="text" data-f="itemname" placeholder="이름" style="flex:1;min-width:140px"><button type="button" class="btn pri" data-f="itemgo">얻기</button></div></div>`
+    );
+    const gainNamed = () => {
+      const name = modal.querySelector('[data-f="itemname"]').value.trim();
+      if (!name) return A().toast('이름을 적어 주세요');
+      A().closeModal();
+      A().set(path(id, 'items'), withBasics(c.items).concat({ n: name, c: 1 }));
+      A().sysLog(`${c.name} — 「${name}」 획득`, 'battle');
+    };
+    modal.querySelector('[data-f="itemname"]').onkeydown = e => e.key === 'Enter' && gainNamed();
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.f === 'itemgo') return gainNamed();
+      if (b.dataset.itemgain == null) return;
+      A().closeModal();
+      changeItem(id, b.dataset.itemgain, 1);
+    });
+  }

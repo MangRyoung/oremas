@@ -11,27 +11,36 @@
     }
   }
   /* 12-01 망령 「소지품 세개도 기본적으로 몇개씩 · 세션 중 다른 소지품이나 프라이즈 획득」: 패널의 소지품 = [{n, c}].
-     시트에서 닌구 · 프라이즈를 「공개」로 둔 것만 따라온다(비공개는 노트 시트에서 본인이 센다). 세션 중 얻은 것은 패널의 「＋ 소지품」 */
+     12-01 15:47 망령 「기초 소지품 세개는 왜 안보이는거야?」: 기본 닌구 셋(BASIC_TOOLS)은 0개여도 늘 보인다(withBasics) — 개수는 GM 이 불러올 때 온 시트(pcp)의 닌구 칸에서,
+     못 읽으면 공개 쪽에서. 특수닌구 · 프라이즈는 가진 것(1개 이상)만. 세션 중 얻은 것은 패널의 「＋ 소지품」 */
+  const BASIC_TOOLS = ['병량환', '신통환', '둔갑부'];
+  const withBasics = items => {
+    const list = items || [];
+    return BASIC_TOOLS.map(n => list.find(it => it.n === n) || { n, c: 0 }).concat(list.filter(it => !BASIC_TOOLS.includes(it.n)));
+  };
   const sheetItems = sheet =>
-    Object.entries(sheet.tools || {})
-      .map(([n, c]) => ({ n, c: +c || 0 }))
-      .concat((sheet.toolsX || []).map(t => ({ n: t.n, c: +t.c || 0 })))
-      .concat((sheet.prize || []).map(p => ({ n: p.n, c: 1 })))
-      .filter(x => x.n && x.c > 0);
-  const fromSheet = (sheet, kind) => ({
+    withBasics(
+      Object.entries(sheet.tools || {})
+        .map(([n, c]) => ({ n, c: +c || 0 }))
+        .concat((sheet.toolsX || []).map(t => ({ n: t.n, c: +t.c || 0 })))
+        .concat((sheet.prize || []).map(p => ({ n: p.n, c: 1 })))
+        .filter(x => x.n && x.c > 0)
+    );
+  const fromSheet = (sheet, kind, full) => ({
     kind: sheet.kind || kind,
     life: sheet.life || {},
     ex: +sheet.exLife || 0,
     exLost: +sheet.exLost || 0,
     hencho: sheet.hencho || [],
-    items: sheetItems(sheet),
+    items: sheetItems(full || sheet),
     pos: null,
     out: false
   });
   async function sheetList() {
     const camp = await window.OM_NOTES.linked(true);
     if (!camp) throw new Error('이어 둔 세션 노트 캠페인이 없어요 — 위 띠 「노트」에서 먼저 이어 주세요');
-    const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pc', 'sgn', 'sgnp']);
+    const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pc', 'pcp', 'sgn', 'sgnp']);
+    const fullOf = id => ((docs.find(x => x.kind === 'pcp' && x.id === id) || {}).data || {}).sg || null;
     const seen = new Set();
     const out = [];
     for (const kind of ['pc', 'sgn', 'sgnp']) {
@@ -39,7 +48,14 @@
         const sheet = kind === 'pc' ? (d.data || {}).sg : d.data;
         if (!sheet || seen.has(d.id)) continue;
         seen.add(d.id);
-        out.push({ id: d.id, name: sheet.name || (d.data || {}).name || d.id, image: sheet.img || '', npc: kind !== 'pc', sheet });
+        out.push({
+          id: d.id,
+          name: sheet.name || (d.data || {}).name || d.id,
+          image: sheet.img || '',
+          npc: kind !== 'pc',
+          sheet,
+          full: kind === 'pc' ? fullOf(d.id) : null
+        });
       }
     }
     return out;
@@ -81,7 +97,12 @@
         const old = (battle().trainers || {})[x.id] || {};
         ops.push([
           ['battle', 'trainers', x.id],
-          Object.assign({}, old, { name: x.name, image: x.image, side: x.npc ? 'right' : 'left', sg: fromSheet(x.sheet, x.npc ? 'NPC' : '닌자') })
+          Object.assign({}, old, {
+            name: x.name,
+            image: x.image,
+            side: x.npc ? 'right' : 'left',
+            sg: fromSheet(x.sheet, x.npc ? 'NPC' : '닌자', x.full)
+          })
         ]);
       }
       if (!(meta().hen || []).length) {

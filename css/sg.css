@@ -349,3 +349,4 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 /* 밝은 테마가 단추 글꼴 · 굵기를 !important 로 누르므로(tools/theme_light.js lightType) 특기표 칸은 그보다 세게: 본문 글꼴 · 보통 굵기, 가진 특기만 굵게 */
 .sgb-skills button[data-skill][data-skill]{font-family:var(--font,inherit)!important;font-weight:400!important}
 .sgb-skills button[data-skill][data-skill].own{font-weight:700!important}
+.sgb-item.none{opacity:.55}
