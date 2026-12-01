@@ -104,7 +104,7 @@
       .join('');
     const infoRow = `<div class="row sgb-give" style="gap:6px;margin-top:10px"><b class="small">정보 넘기기</b><select id="sgbInfo"><option>비밀</option><option>거처</option>${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><select id="sgbTo"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><button class="btn sm" id="sgbGive">넘기기</button></div>`;
     const emoRow = others.length
-      ? `<div class="row sgb-give" style="gap:6px;margin-bottom:10px"><b class="small">감정 판정</b><select id="sgbEmoTo">${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select><button class="btn sm" id="sgbEmoGo" title="위에서 고른 특기 · 보정으로 굴려요. 성공하면 감정표를 굴려요">감정 맺기</button></div>`
+      ? `<div class="row sgb-give" style="gap:6px;margin-bottom:10px"><b class="small">상대에게</b><select id="sgbEmoTo">${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select><button class="btn sm" id="sgbEmoGo" title="위에서 고른 특기 · 보정으로 굴려요. 성공하면 감정표를 굴려요">감정 맺기</button><select id="sgbInfoWhat">${INFO_KINDS.map(what => `<option>${what}</option>`).join('')}</select><button class="btn sm" id="sgbInfoGo" title="위에서 고른 특기 · 보정으로 정보 판정 — 성공하면 그 상대의 거처나 비밀을 얻은 것으로 적어요">정보 얻기</button></div>`
       : '';
     const m = A().openModal(
       `<h3>${esc(c.name)} — 행동</h3><div class="small muted" style="margin-bottom:8px">속도 ${c.pos == null ? '대기' : c.pos} · 이번 라운드 코스트 ${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''} · 펌블치 ${fumbleOf(c)} · <label class="sgb-mod">스페셜치 <input type="number" id="sgbSpecial" min="2" max="12" value="${specialOf(c)}" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"></label></div>
@@ -131,6 +131,15 @@
         const mod = +m.querySelector('#sgbMod').value || 0;
         A().closeModal();
         emoJudge(id, targetId, skill, mod);
+      };
+    if (emoRow)
+      m.querySelector('#sgbInfoGo').onclick = () => {
+        const targetId = m.querySelector('#sgbEmoTo').value;
+        const what = m.querySelector('#sgbInfoWhat').value;
+        const skill = m.querySelector('#sgbSkill').value;
+        const mod = +m.querySelector('#sgbMod').value || 0;
+        A().closeModal();
+        infoJudge(id, targetId, what, skill, mod);
       };
     m.querySelector('#sgbRoll').onclick = () =>
       judge(id, m.querySelector('#sgbSkill').value, { kind: m.querySelector('#sgbKind').value, mod: +m.querySelector('#sgbMod').value || 0 });

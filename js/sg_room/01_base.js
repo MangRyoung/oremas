@@ -15,6 +15,16 @@ window.OM_SG_UI = (() => {
   const esc = s => A().esc(s);
   const FIELDS = ['기술', '체술', '인술', '모술', '전술', '요술'];
   const BATTLEFIELDS = ['평지', '수중', '고소', '악천후', '혼잡', '위험지대'];
+  /* 12-01 망령 「전부 다」(전장 효과): 전장마다의 자동 효과 — evade 회피 판정 보정 · fumble 펌블치 더하기 · fumbleDmg 펌블하면 접근전 대미지 · range 공격 인법 간격 더하기 ·
+     roundRoll 라운드 끝에 1D6 이 지난 라운드 수 이하면 모두 접근전 대미지 1. 숫자는 감우 기억값 — 망령 확인 필요 */
+  const FIELD_FX = {
+    평지: { note: '효과 없음' },
+    수중: { evade: -2, note: '회피 판정 −2' },
+    고소: { fumbleDmg: 1, note: '펌블하면 접근전 대미지 1' },
+    악천후: { range: 1, note: '공격 인법 간격 +1' },
+    혼잡: { fumble: 1, note: '펌블치 +1' },
+    위험지대: { roundRoll: true, note: '라운드 끝 1D6 ≤ 지난 라운드 수면 모두 접근전 대미지 1' }
+  };
   const MY = { round: -1, plots: {}, loaded: '' }; /* 이번 라운드에 내가 고른 플롯 (공개 전에는 이 브라우저와 비밀 칸에만) */
   const battle = () => A().ST.state.battle || {};
   const meta = () => battle().sg || {};
@@ -31,6 +41,8 @@ window.OM_SG_UI = (() => {
   /* 플롯을 내가 대신 정하는 닌자: PL 은 자기 자리, GM 은 아무도 안 앉은 닌자 */
   const plotter = id => (isGm() ? !seated(id) : mine(id));
   const ready = id => +(A().ST.state.ready || {})[id] === round();
+  /* 전투 중(플롯이 공개된 뒤)에만 전장 효과가 든다 */
+  const fieldFx = () => (phase() === 'open' ? FIELD_FX[meta().field || '평지'] || {} : {});
   const henOf = name => (meta().hen || []).find(h => h.n === name) || {};
   const path = (id, ...rest) => ['battle', 'trainers', id, 'sg', ...rest];
 

@@ -63,6 +63,7 @@
     } catch (e) {}
   }
   async function nextRound(end) {
+    if (!end) await fieldRoundRoll();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
     chars().forEach(c => ops.push([path(c.id, 'cost'), null], [path(c.id, 'pend'), null]));
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'peek'], null]);

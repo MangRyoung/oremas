@@ -16,6 +16,16 @@ window.OM_SG_UI = (() => {
   const esc = s => A().esc(s);
   const FIELDS = ['기술', '체술', '인술', '모술', '전술', '요술'];
   const BATTLEFIELDS = ['평지', '수중', '고소', '악천후', '혼잡', '위험지대'];
+  /* 12-01 망령 「전부 다」(전장 효과): 전장마다의 자동 효과 — evade 회피 판정 보정 · fumble 펌블치 더하기 · fumbleDmg 펌블하면 접근전 대미지 · range 공격 인법 간격 더하기 ·
+     roundRoll 라운드 끝에 1D6 이 지난 라운드 수 이하면 모두 접근전 대미지 1. 숫자는 감우 기억값 — 망령 확인 필요 */
+  const FIELD_FX = {
+    평지: { note: '효과 없음' },
+    수중: { evade: -2, note: '회피 판정 −2' },
+    고소: { fumbleDmg: 1, note: '펌블하면 접근전 대미지 1' },
+    악천후: { range: 1, note: '공격 인법 간격 +1' },
+    혼잡: { fumble: 1, note: '펌블치 +1' },
+    위험지대: { roundRoll: true, note: '라운드 끝 1D6 ≤ 지난 라운드 수면 모두 접근전 대미지 1' }
+  };
   const MY = { round: -1, plots: {}, loaded: '' }; /* 이번 라운드에 내가 고른 플롯 (공개 전에는 이 브라우저와 비밀 칸에만) */
   const battle = () => A().ST.state.battle || {};
   const meta = () => battle().sg || {};
@@ -32,6 +42,8 @@ window.OM_SG_UI = (() => {
   /* 플롯을 내가 대신 정하는 닌자: PL 은 자기 자리, GM 은 아무도 안 앉은 닌자 */
   const plotter = id => (isGm() ? !seated(id) : mine(id));
   const ready = id => +(A().ST.state.ready || {})[id] === round();
+  /* 전투 중(플롯이 공개된 뒤)에만 전장 효과가 든다 */
+  const fieldFx = () => (phase() === 'open' ? FIELD_FX[meta().field || '평지'] || {} : {});
   const henOf = name => (meta().hen || []).find(h => h.n === name) || {};
   const path = (id, ...rest) => ['battle', 'trainers', id, 'sg', ...rest];
 
@@ -200,6 +212,7 @@ window.OM_SG_UI = (() => {
     } catch (e) {}
   }
   async function nextRound(end) {
+    if (!end) await fieldRoundRoll();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
     chars().forEach(c => ops.push([path(c.id, 'cost'), null], [path(c.id, 'pend'), null]));
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'peek'], null]);
@@ -241,7 +254,8 @@ window.OM_SG_UI = (() => {
   const henCount = (c, auto) => (c.hencho || []).filter(h => henOf(h).auto === auto).length;
   const lockedOf = (c, auto) => (c.locks || []).filter(l => henOf(l.h).auto === auto).map(l => l.what);
   /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1 */
-  const fumbleOf = (c, calm) => (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up');
+  const fumbleOf = (c, calm) =>
+    (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up') + (calm ? 0 : +fieldFx().fumble || 0);
   function targetOf(id, skill) {
     const sheet = sheetOf(id);
     if (!sheet || !X() || !(sheet.skills || []).length) return null;
@@ -284,7 +298,9 @@ window.OM_SG_UI = (() => {
       goal = +typed;
     }
     const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
-    const mod = (+opt.mod || 0) + ambition;
+    const emoMod = +c.emoMod || 0;
+    const mod = (+opt.mod || 0) + ambition + emoMod;
+    if (emoMod) await A().set(path(id, 'emoMod'), null);
     const a = d6();
     const b = d6();
     const fumbleAt = fumbleOf(c, opt.calm);
@@ -299,9 +315,13 @@ window.OM_SG_UI = (() => {
     ];
     if (['hit', 'info', 'emo'].includes(opt.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
     if (fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
+    const fallDmg = fumble && !opt.calm ? +fieldFx().fumbleDmg || 0 : 0;
+    if (fallDmg) lines.push(`전장 ${meta().field} — 펌블: ${c.name} 접근전 대미지 ${fallDmg}`);
+    if (emoMod) lines.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
     if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     A().sysLog(lines.join('\n'), 'battle');
     sound(fumble ? 'down' : special ? 'up' : ok ? 'ready' : 'back');
+    if (fallDmg) await meleeDamage(id, fallDmg);
     await A().set(['battle', 'sg', 'fx'], {
       t: Date.now(),
       kind: 'judge',
@@ -315,7 +335,8 @@ window.OM_SG_UI = (() => {
   }
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
-  const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range : null);
+  /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다 */
+  const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
   /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다.
      12-01 망령 「범위계 인법들은 여러 타겟 지정 가능하도록. 명중은 한번만 굴리고, 명중 보정과 회피 보정도 넣을 수 있어야」:
      targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade, special} 은 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것) */
@@ -419,7 +440,11 @@ window.OM_SG_UI = (() => {
   }
   async function evade(id) {
     const c = charOf(id);
-    const r = await judge(id, c.pend.skill, { kind: 'etc', mod: c.pend.mod, label: `회피 (${c.pend.from} 「${c.pend.n}」)` });
+    const r = await judge(id, c.pend.skill, {
+      kind: 'etc',
+      mod: (+c.pend.mod || 0) + (+fieldFx().evade || 0),
+      label: `회피 (${c.pend.from} 「${c.pend.n}」)`
+    });
     if (!r) return;
     await A().set(path(id, 'pend'), null);
     if (r.ok) return;
@@ -686,7 +711,7 @@ window.OM_SG_UI = (() => {
       .join('');
     const infoRow = `<div class="row sgb-give" style="gap:6px;margin-top:10px"><b class="small">정보 넘기기</b><select id="sgbInfo"><option>비밀</option><option>거처</option>${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><select id="sgbTo"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><button class="btn sm" id="sgbGive">넘기기</button></div>`;
     const emoRow = others.length
-      ? `<div class="row sgb-give" style="gap:6px;margin-bottom:10px"><b class="small">감정 판정</b><select id="sgbEmoTo">${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select><button class="btn sm" id="sgbEmoGo" title="위에서 고른 특기 · 보정으로 굴려요. 성공하면 감정표를 굴려요">감정 맺기</button></div>`
+      ? `<div class="row sgb-give" style="gap:6px;margin-bottom:10px"><b class="small">상대에게</b><select id="sgbEmoTo">${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select><button class="btn sm" id="sgbEmoGo" title="위에서 고른 특기 · 보정으로 굴려요. 성공하면 감정표를 굴려요">감정 맺기</button><select id="sgbInfoWhat">${INFO_KINDS.map(what => `<option>${what}</option>`).join('')}</select><button class="btn sm" id="sgbInfoGo" title="위에서 고른 특기 · 보정으로 정보 판정 — 성공하면 그 상대의 거처나 비밀을 얻은 것으로 적어요">정보 얻기</button></div>`
       : '';
     const m = A().openModal(
       `<h3>${esc(c.name)} — 행동</h3><div class="small muted" style="margin-bottom:8px">속도 ${c.pos == null ? '대기' : c.pos} · 이번 라운드 코스트 ${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''} · 펌블치 ${fumbleOf(c)} · <label class="sgb-mod">스페셜치 <input type="number" id="sgbSpecial" min="2" max="12" value="${specialOf(c)}" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"></label></div>
@@ -713,6 +738,15 @@ window.OM_SG_UI = (() => {
         const mod = +m.querySelector('#sgbMod').value || 0;
         A().closeModal();
         emoJudge(id, targetId, skill, mod);
+      };
+    if (emoRow)
+      m.querySelector('#sgbInfoGo').onclick = () => {
+        const targetId = m.querySelector('#sgbEmoTo').value;
+        const what = m.querySelector('#sgbInfoWhat').value;
+        const skill = m.querySelector('#sgbSkill').value;
+        const mod = +m.querySelector('#sgbMod').value || 0;
+        A().closeModal();
+        infoJudge(id, targetId, what, skill, mod);
       };
     m.querySelector('#sgbRoll').onclick = () =>
       judge(id, m.querySelector('#sgbSkill').value, { kind: m.querySelector('#sgbKind').value, mod: +m.querySelector('#sgbMod').value || 0 });
@@ -780,6 +814,14 @@ window.OM_SG_UI = (() => {
       }
     }
     if (lines.length) A().sysLog(lines.join('\n'), 'battle');
+  }
+  /* 라운드 끝: 전장 위험지대 — 1D6 이 지난 라운드 수 이하면 남아 있는 모두가 접근전 대미지 1 */
+  async function fieldRoundRoll() {
+    if (!FIELD_FX[meta().field || '평지'].roundRoll) return;
+    const roll = d6();
+    const hit = roll <= round();
+    await A().sysLog(`전장 위험지대 — 1D6 = ${roll} / 지난 라운드 ${round()} → ${hit ? '모두 접근전 대미지 1' : '무사'}`, 'battle');
+    if (hit) for (const c of chars().filter(x => !x.out && x.pos != null)) await meleeDamage(c.id, 1);
   }
   /* 사이클 끝(GM): 회복 특기가 있는 변조마다 회복 판정 — 성공하면 그 변조가 풀린다 */
   async function cycleEnd() {
@@ -870,7 +912,7 @@ window.OM_SG_UI = (() => {
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}<div class="row sgb-actrow">${act}${pend}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -890,7 +932,9 @@ window.OM_SG_UI = (() => {
     const field = isGm()
       ? `<select data-field title="전장">${BATTLEFIELDS.map(f => `<option ${f === (meta().field || '평지') ? 'selected' : ''}>${f}</option>`).join('')}</select>`
       : `<span class="sgb-tag">전장 · ${esc(meta().field || '평지')}</span>`;
-    return `${mainBarHtml()}${isGm() ? '' : '<i class="sgb-brk"></i>'}<b class="sgb-round">라운드 ${round()}</b>${field}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
+    const fieldNote =
+      (meta().field || '평지') !== '평지' ? `<span class="sgb-tag" title="전투 중에만 들어요">${esc(FIELD_FX[meta().field].note)}</span>` : '';
+    return `${mainBarHtml()}${isGm() ? '' : '<i class="sgb-brk"></i>'}<b class="sgb-round">라운드 ${round()}</b>${field}${fieldNote}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   function placeTokens(area) {
@@ -1107,20 +1151,49 @@ window.OM_SG_UI = (() => {
     ]);
     A().sysLog(`${c.name} → ${other ? other.name : '?'} : 감정 「${name}」`, 'battle');
   }
+  /* 12-01 망령 「전부 다」(정보 · 감정 자동): 정보 판정에 성공하면 info = {상대: {거처, 비밀}} 에 적고 패널에 칩으로 보인다 — 내용 글은 상대나 GM 이 「정보 넘기기」로.
+     감정 수정: 감정을 가진 쪽이 칩의 ± 를 누르면 상대의 다음 판정에 플러스 감정은 +1 · 마이너스 감정은 −1 (emoMod — 판정 때 얹고 지운다) */
+  const INFO_KINDS = ['거처', '비밀'];
+  async function infoJudge(id, targetId, what, skill, mod) {
+    const c = charOf(id);
+    const t = charOf(targetId);
+    const r = await judge(id, skill, { kind: 'info', mod, calm: true, label: `정보 (${t.name}의 ${what})` });
+    if (!r || !r.ok) return;
+    await A().set(path(id, 'info', targetId, what), true);
+    A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요. ${t.name} 쪽이나 GM 이 「정보 넘기기」로 내용을 전해 주세요`, 'battle');
+  }
+  const emoSign = name => (EMOTIONS.some(pair => pair[0] === name) ? 1 : -1);
+  async function sendEmoMod(id, otherId) {
+    const c = charOf(id);
+    const other = charOf(otherId);
+    const sign = emoSign(c.emo[otherId]);
+    await A().set(path(otherId, 'emoMod'), (+other.emoMod || 0) + sign);
+    A().sysLog(`감정 수정 — ${c.name}(${c.emo[otherId]}) → ${other.name}의 다음 판정에 ${sign > 0 ? '+1' : '−1'}`, 'battle');
+  }
+  function infoHtml(c) {
+    const chips = Object.entries(c.info || {})
+      .filter(([otherId]) => charOf(otherId))
+      .flatMap(([otherId, got]) =>
+        INFO_KINDS.filter(what => got[what]).map(what => `<span class="sgb-emo">${esc(charOf(otherId).name)}의 ${what}</span>`)
+      )
+      .join('');
+    return chips ? `<div class="sgb-emos">${chips}</div>` : '';
+  }
   function emoHtml(c) {
     const E = canEdit(c.id);
     const chips = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))
       .map(
         ([otherId, name]) =>
-          `<span class="sgb-emo">${esc(charOf(otherId).name)} · ${esc(name)}${E ? `<button type="button" data-emodel="${esc(c.id)}|${esc(otherId)}" aria-label="감정 지우기">×</button>` : ''}</span>`
+          `<span class="sgb-emo">${esc(charOf(otherId).name)} · ${esc(name)}${E ? `<button type="button" data-emomod="${esc(c.id)}|${esc(otherId)}" title="감정 수정 — 이 상대의 다음 판정에 ${emoSign(name) > 0 ? '+1' : '−1'}">${emoSign(name) > 0 ? '＋1' : '−1'}</button><button type="button" data-emodel="${esc(c.id)}|${esc(otherId)}" aria-label="감정 지우기">×</button>` : ''}</span>`
       )
       .join('');
     const pick = c.emoPick && E && charOf(c.emoPick.with) ? EMOTIONS[c.emoPick.roll - 1] : null;
+    const waiting = +c.emoMod ? `<span class="sgb-tag ok">다음 판정 ${+c.emoMod > 0 ? '+' : ''}${+c.emoMod}</span>` : '';
     const picker = pick
       ? `<span class="sgb-emopick">${esc(charOf(c.emoPick.with).name)}에게 ${pick.map(name => `<button type="button" class="btn xs sgb-evade" data-emopick="${esc(c.id)}|${name}">${name}</button>`).join('')}</span>`
       : '';
-    return chips || picker ? `<div class="sgb-emos">${chips}${picker}</div>` : '';
+    return chips || picker || waiting ? `<div class="sgb-emos">${chips}${waiting}${picker}</div>` : '';
   }
   function mainBarHtml() {
     const scene = meta().scene;
@@ -1166,6 +1239,10 @@ window.OM_SG_UI = (() => {
     if (D.emopick) {
       const [id, name] = D.emopick.split('|');
       return pickEmotion(id, name);
+    }
+    if (D.emomod) {
+      const [id, otherId] = D.emomod.split('|');
+      return sendEmoMod(id, otherId);
     }
     if (D.emodel) {
       const [id, otherId] = D.emodel.split('|');

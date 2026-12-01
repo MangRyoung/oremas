@@ -384,7 +384,7 @@
     ${
       me.admin
         ? `<div class="card"><h2>방 만들기</h2>
-     <div class="row"><input type="text" id="newName" placeholder="방 이름 (예: 무진)" style="flex:1;min-width:0"><button class="btn pri" id="mk">만들기</button></div>
+     <div class="row"><input type="text" id="newName" placeholder="방 이름 (예: 무진)" style="flex:1;min-width:0"><select id="newSys" title="룰 시스템 — 방 설정에서 나중에 바꿀 수 있다"><option value="">망켓몬</option><option value="sg">시노비가미</option></select><button class="btn pri" id="mk">만들기</button></div>
      <p class="small muted">만든 계정이 그 방의 GM 이 된다. 플레이어에게는 방 링크만 주면 된다. 관리자 패널의 「방 기본값」이 처음부터 들어간다. 내 방 카드의 ⧉ 로 방을 통째로 복제할 수도 있다.</p></div>`
         : '<div class="card"><h2>방 만들기</h2><p class="small muted">방은 관리자 계정만 만들 수 있다. 관리자에게 방 링크를 받거나 GM · PL 권한을 달라고 해 줘.</p></div>'
     }
@@ -499,6 +499,7 @@
           const name = $('#newName').value.trim() || '새 방';
           try {
             const id = await DBS().acct.roomNew(a.token, name);
+            if ($('#newSys').value) sessionStorage.setItem('om_newsys_' + id, $('#newSys').value);
             location.hash = 'r=' + id;
           } catch (e) {
             toast('방을 만들지 못했다: ' + acctErr(e));
@@ -1064,6 +1065,17 @@
   }
 
   /* ---------- 방 ---------- */
+  /* 12-01 망령 「전부 다」(방 만들기 창): 로비에서 방을 만들 때 고른 룰 시스템(시노비가미)을 그 방에 처음 들어가는 순간 rp.sys 에 적는다 */
+  async function applyNewRoomSystem(id) {
+    const sys = sessionStorage.getItem('om_newsys_' + id);
+    if (!sys) return;
+    sessionStorage.removeItem('om_newsys_' + id);
+    try {
+      const v = await DBS().setState(id, ST.secret, ['rp', 'sys'], sys);
+      ST.state.rp.sys = sys;
+      ST.v = Math.max(ST.v, v || 0);
+    } catch (e) {}
+  }
   async function openRoom(id, gm, asPl) {
     const app = $('#app');
     app.innerHTML = '<div class="lobby muted">방에 들어가는 중…</div>';
@@ -1201,6 +1213,7 @@
         }
       }
     }
+    if (ST.role === 'gm') await applyNewRoomSystem(id);
     ST.log = await DBS().getLogTail(id, 200);
     ST.lastLogId = ST.log.length ? ST.log[ST.log.length - 1].id : 0;
     /* 새로고침해도 「PL 로 보기」 유지 (이 탭에서만) */

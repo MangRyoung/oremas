@@ -28,7 +28,8 @@
   const henCount = (c, auto) => (c.hencho || []).filter(h => henOf(h).auto === auto).length;
   const lockedOf = (c, auto) => (c.locks || []).filter(l => henOf(l.h).auto === auto).map(l => l.what);
   /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1 */
-  const fumbleOf = (c, calm) => (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up');
+  const fumbleOf = (c, calm) =>
+    (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up') + (calm ? 0 : +fieldFx().fumble || 0);
   function targetOf(id, skill) {
     const sheet = sheetOf(id);
     if (!sheet || !X() || !(sheet.skills || []).length) return null;
@@ -71,7 +72,9 @@
       goal = +typed;
     }
     const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
-    const mod = (+opt.mod || 0) + ambition;
+    const emoMod = +c.emoMod || 0;
+    const mod = (+opt.mod || 0) + ambition + emoMod;
+    if (emoMod) await A().set(path(id, 'emoMod'), null);
     const a = d6();
     const b = d6();
     const fumbleAt = fumbleOf(c, opt.calm);
@@ -86,9 +89,13 @@
     ];
     if (['hit', 'info', 'emo'].includes(opt.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
     if (fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
+    const fallDmg = fumble && !opt.calm ? +fieldFx().fumbleDmg || 0 : 0;
+    if (fallDmg) lines.push(`전장 ${meta().field} — 펌블: ${c.name} 접근전 대미지 ${fallDmg}`);
+    if (emoMod) lines.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
     if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     A().sysLog(lines.join('\n'), 'battle');
     sound(fumble ? 'down' : special ? 'up' : ok ? 'ready' : 'back');
+    if (fallDmg) await meleeDamage(id, fallDmg);
     await A().set(['battle', 'sg', 'fx'], {
       t: Date.now(),
       kind: 'judge',

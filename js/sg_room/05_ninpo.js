@@ -1,6 +1,7 @@
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
-  const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range : null);
+  /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다 */
+  const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
   /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다.
      12-01 망령 「범위계 인법들은 여러 타겟 지정 가능하도록. 명중은 한번만 굴리고, 명중 보정과 회피 보정도 넣을 수 있어야」:
      targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade, special} 은 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것) */
@@ -104,7 +105,11 @@
   }
   async function evade(id) {
     const c = charOf(id);
-    const r = await judge(id, c.pend.skill, { kind: 'etc', mod: c.pend.mod, label: `회피 (${c.pend.from} 「${c.pend.n}」)` });
+    const r = await judge(id, c.pend.skill, {
+      kind: 'etc',
+      mod: (+c.pend.mod || 0) + (+fieldFx().evade || 0),
+      label: `회피 (${c.pend.from} 「${c.pend.n}」)`
+    });
     if (!r) return;
     await A().set(path(id, 'pend'), null);
     if (r.ok) return;

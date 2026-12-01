@@ -28,6 +28,10 @@
       const [id, name] = D.emopick.split('|');
       return pickEmotion(id, name);
     }
+    if (D.emomod) {
+      const [id, otherId] = D.emomod.split('|');
+      return sendEmoMod(id, otherId);
+    }
     if (D.emodel) {
       const [id, otherId] = D.emodel.split('|');
       return A().set(path(id, 'emo', otherId), null);

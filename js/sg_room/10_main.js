@@ -67,20 +67,49 @@
     ]);
     A().sysLog(`${c.name} → ${other ? other.name : '?'} : 감정 「${name}」`, 'battle');
   }
+  /* 12-01 망령 「전부 다」(정보 · 감정 자동): 정보 판정에 성공하면 info = {상대: {거처, 비밀}} 에 적고 패널에 칩으로 보인다 — 내용 글은 상대나 GM 이 「정보 넘기기」로.
+     감정 수정: 감정을 가진 쪽이 칩의 ± 를 누르면 상대의 다음 판정에 플러스 감정은 +1 · 마이너스 감정은 −1 (emoMod — 판정 때 얹고 지운다) */
+  const INFO_KINDS = ['거처', '비밀'];
+  async function infoJudge(id, targetId, what, skill, mod) {
+    const c = charOf(id);
+    const t = charOf(targetId);
+    const r = await judge(id, skill, { kind: 'info', mod, calm: true, label: `정보 (${t.name}의 ${what})` });
+    if (!r || !r.ok) return;
+    await A().set(path(id, 'info', targetId, what), true);
+    A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요. ${t.name} 쪽이나 GM 이 「정보 넘기기」로 내용을 전해 주세요`, 'battle');
+  }
+  const emoSign = name => (EMOTIONS.some(pair => pair[0] === name) ? 1 : -1);
+  async function sendEmoMod(id, otherId) {
+    const c = charOf(id);
+    const other = charOf(otherId);
+    const sign = emoSign(c.emo[otherId]);
+    await A().set(path(otherId, 'emoMod'), (+other.emoMod || 0) + sign);
+    A().sysLog(`감정 수정 — ${c.name}(${c.emo[otherId]}) → ${other.name}의 다음 판정에 ${sign > 0 ? '+1' : '−1'}`, 'battle');
+  }
+  function infoHtml(c) {
+    const chips = Object.entries(c.info || {})
+      .filter(([otherId]) => charOf(otherId))
+      .flatMap(([otherId, got]) =>
+        INFO_KINDS.filter(what => got[what]).map(what => `<span class="sgb-emo">${esc(charOf(otherId).name)}의 ${what}</span>`)
+      )
+      .join('');
+    return chips ? `<div class="sgb-emos">${chips}</div>` : '';
+  }
   function emoHtml(c) {
     const E = canEdit(c.id);
     const chips = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))
       .map(
         ([otherId, name]) =>
-          `<span class="sgb-emo">${esc(charOf(otherId).name)} · ${esc(name)}${E ? `<button type="button" data-emodel="${esc(c.id)}|${esc(otherId)}" aria-label="감정 지우기">×</button>` : ''}</span>`
+          `<span class="sgb-emo">${esc(charOf(otherId).name)} · ${esc(name)}${E ? `<button type="button" data-emomod="${esc(c.id)}|${esc(otherId)}" title="감정 수정 — 이 상대의 다음 판정에 ${emoSign(name) > 0 ? '+1' : '−1'}">${emoSign(name) > 0 ? '＋1' : '−1'}</button><button type="button" data-emodel="${esc(c.id)}|${esc(otherId)}" aria-label="감정 지우기">×</button>` : ''}</span>`
       )
       .join('');
     const pick = c.emoPick && E && charOf(c.emoPick.with) ? EMOTIONS[c.emoPick.roll - 1] : null;
+    const waiting = +c.emoMod ? `<span class="sgb-tag ok">다음 판정 ${+c.emoMod > 0 ? '+' : ''}${+c.emoMod}</span>` : '';
     const picker = pick
       ? `<span class="sgb-emopick">${esc(charOf(c.emoPick.with).name)}에게 ${pick.map(name => `<button type="button" class="btn xs sgb-evade" data-emopick="${esc(c.id)}|${name}">${name}</button>`).join('')}</span>`
       : '';
-    return chips || picker ? `<div class="sgb-emos">${chips}${picker}</div>` : '';
+    return chips || picker || waiting ? `<div class="sgb-emos">${chips}${waiting}${picker}</div>` : '';
   }
   function mainBarHtml() {
     const scene = meta().scene;
