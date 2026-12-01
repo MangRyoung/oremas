@@ -52,6 +52,8 @@
           id: d.id,
           name: sheet.name || (d.data || {}).name || d.id,
           image: sheet.img || '',
+          stands: (d.data || {}).stands || [],
+          standActive: +(d.data || {}).standActive || 0,
           npc: kind !== 'pc',
           sheet,
           full: kind === 'pc' ? fullOf(d.id) : null
@@ -100,6 +102,8 @@
           Object.assign({}, old, {
             name: x.name,
             image: x.image,
+            stands: x.stands,
+            standActive: x.standActive,
             side: x.npc ? 'right' : 'left',
             sg: fromSheet(x.sheet, x.npc ? 'NPC' : '닌자', x.full)
           })

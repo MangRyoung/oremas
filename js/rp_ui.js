@@ -395,8 +395,19 @@ window.OM_RP_UI = (() => {
         : { key, name, img: A().portraitOf(name, ''), stands: extraStands(name), active: 0, kind: 'npc', id: '', chipImg: 1 };
     }
     const t = ((ST.state.roster || {}).trainers || {})[key];
-    if (!t) return null;
+    if (!t) return ninjaChar(key);
     return { key, name: t.name, img: t.image, stands: t.stands || [], active: t.standActive || 0, scale: t.standScale || 0, kind: 'pc', id: key };
+  }
+  /* 12-01 16:48 망령 「시노비 세션 노트 시트쪽에 스탠딩 기능이 없는거야? @ 해도 감정 추적이 안되는데」: 시노비 닌자(battle.trainers[id].sg)는 로스터 트레이너가 아니라
+     자리에 앉은 PL 의 화자가 비어 있었다 — 닌자도 화자로 읽는다. 스탠딩은 시트에서 불러온 것(trainers[id].stands), 없으면 이름이 같은 관계도 인물의 것.
+     표정 번호는 닌자 쪽(standActive)에 적는다(kind 'sg') */
+  function ninjaChar(key) {
+    const state = A().ST.state;
+    const t = ((state.battle || {}).trainers || {})[key];
+    if (!t || !t.sg) return null;
+    const node = Object.values((state.graph || {}).nodes || {}).find(x => x.name === t.name) || {};
+    const stands = (t.stands || []).length ? t.stands : node.stands || [];
+    return { key, name: t.name, img: t.image, stands, active: t.standActive || 0, scale: t.standScale || node.standScale || 0, kind: 'sg', id: key };
   }
   function standSrc(c) {
     if (!c) return '';
@@ -2680,6 +2691,7 @@ window.OM_RP_UI = (() => {
     if (c.kind === 'gm') await A().set([...gmPath(c.id), 'standActive'], i);
     else if (c.kind === 'pc') await A().set(['roster', 'trainers', c.id, 'standActive'], i);
     else if (c.kind === 'pm') await A().set(['roster', 'mons', c.id, 'standActive'], i);
+    else if (c.kind === 'sg') await A().set(['battle', 'trainers', c.id, 'standActive'], i);
     else {
       if (!c.id) return false;
       await A().set(['graph', 'nodes', c.id, 'standActive'], i);
