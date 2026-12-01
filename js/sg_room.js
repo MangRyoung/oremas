@@ -374,7 +374,8 @@ window.OM_SG_UI = (() => {
   }
   /* 12-01 망령 「소지품 세개는 자동화도 해두고」 · 18:28 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 방에서 가장 최근에 굴린 판정 하나를 적어 두고(04_reroll noteJudge),
      신통환 · 둔갑부를 누르면 그 판정이 낸 결과를 되돌린 뒤 같은 조건으로 다시 굴려 뒤따르는 처리(opt.then)까지 다시 한다 */
-  const REROLL_MARK = / · 다시 굴림.*$/;
+  const REROLL_MARK = /(?: · )?다시 굴림.*$/;
+  const rerollLabel = (base, why) => [base, `다시 굴림(${why})`].filter(Boolean).join(' · ');
   /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). 다시 굴릴 수 있는 판정(asking 이고 실패)은 결과로 생기는 줄(대미지)을 카드에 안 적고 roll.open 으로 알린다 */
   function judgeOutcome(ctx, roll) {
     const c = ctx.c;
@@ -445,7 +446,7 @@ window.OM_SG_UI = (() => {
     const label = opt.label || '';
     const tag = `${c.name} 《${skill}》${label ? ' ' + label : ''}`;
     const base = label.replace(REROLL_MARK, '');
-    await noteJudge(id, tag, why => judge(id, skill, Object.assign({}, opt, { goal, label: `${base} · 다시 굴림(${why})` })));
+    await noteJudge(id, tag, why => judge(id, skill, Object.assign({}, opt, { goal, label: rerollLabel(base, why) })));
     if (emoMod) await A().set(path(id, 'emoMod'), null);
     if (stageMod) await A().set(path(id, 'stageMod'), null);
     const ctx = {
@@ -462,7 +463,7 @@ window.OM_SG_UI = (() => {
     };
     let roll = await rollJudge(ctx, label, canReroll(id));
     while (roll.open && (await askReroll(id, tag, roll.line))) {
-      roll = await rollJudge(ctx, `${base} · 다시 굴림(신통환)`, canReroll(id));
+      roll = await rollJudge(ctx, rerollLabel(base, '신통환'), canReroll(id));
     }
     const after = roll.open ? judgeOutcome(ctx, roll) : [];
     if (after.length) A().sysLog(after.join('\n'), 'battle');
