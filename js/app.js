@@ -3622,7 +3622,22 @@
   /* 12-01 15:53 망령 「제보랑 튜토리얼은 일단 지워버려」: 위 띠 탭에서 뺀다 — 화면은 그대로 있어, 다시 넣으려면 이 목록에서 빼면 된다 */
   const VIEWS_OFF = ['report', 'guide'];
   /* ---------- 접속 중인 사람 (브로드캐스트 인사: 25초마다 · 새로 온 사람에게 답인사) ---------- */
-  const PRES = { who: {}, t: null, last: 0 };
+  const PRES = { who: {}, t: null, last: 0, hid: 0 };
+  /* 12-02 망령 「계속 계속 해봐」(Supabase 실시간 메시지 — 일주일 신호 75만 건의 대부분이 켜 둔 채 가려 둔 창들의 인사): 5분 넘게 가려 둔 창은 인사를 1분에 한 번으로 늦추고(slow),
+    받는 쪽은 그 사람만 2분 30초까지 접속으로 본다. 보이는 창은 그대로 25초 · 70초 */
+  const HELLO_GAP_MS = 20000;
+  const HELLO_SLOW_GAP_MS = 55000;
+  const HELLO_TTL_MS = 70000;
+  const HELLO_SLOW_TTL_MS = 150000;
+  const HELLO_IDLE_MS = 300000;
+  const helloSlow = now => !!PRES.hid && now - PRES.hid >= HELLO_IDLE_MS;
+  const presAlive = (v, now) => now - v.at < (v.slow ? HELLO_SLOW_TTL_MS : HELLO_TTL_MS);
+  document.addEventListener('visibilitychange', () => {
+    const back = document.visibilityState === 'visible';
+    const wasSlow = helloSlow(Date.now());
+    PRES.hid = back ? 0 : Date.now();
+    if (back && wasSlow && ST.room) sayHello(true);
+  });
   function myId() {
     return ST.role === 'gm'
       ? 'gm:' + (ST.vid || (ST.vid = Math.random().toString(36).slice(2, 8)))
@@ -3632,7 +3647,8 @@
   }
   function sayHello(force) {
     const now = Date.now();
-    if (!force && now - PRES.last < 20000) return;
+    const slow = helloSlow(now);
+    if (!force && now - PRES.last < (slow ? HELLO_SLOW_GAP_MS : HELLO_GAP_MS)) return;
     PRES.last = now;
     try {
       DBS().broadcast({
@@ -3641,6 +3657,7 @@
         name: ST.role === 'gm' ? ST.gmNick || '' : ST.name || '관전',
         role: ST.role || 'view',
         seat: ST.seat || '',
+        slow: slow ? 1 : 0,
         at: now
       });
     } catch (e) {}
@@ -3652,6 +3669,7 @@
       name: String(p.name || '').slice(0, 40),
       role: ['gm', 'seat', 'view'].includes(p.role) ? p.role : 'view',
       seat: String(p.seat || '').slice(0, 40),
+      slow: p.slow ? 1 : 0,
       at: Date.now()
     };
     drawPresence();
@@ -3662,7 +3680,7 @@
     return [
       { id: myId(), name: ST.role === 'gm' ? ST.gmNick || '' : ST.name || '관전', role: ST.role || 'view', seat: ST.seat || '', me: true },
       ...Object.entries(PRES.who)
-        .filter(([k, v]) => now - v.at < 70000)
+        .filter(([k, v]) => presAlive(v, now))
         .map(([k, v]) => Object.assign({ id: k }, v))
     ];
   }
@@ -7214,7 +7232,7 @@
     portraitOf,
     alarm,
     isMineLog,
-    online: s => !!s && Object.values(PRES.who).some(v => v.role === 'seat' && v.seat === s && Date.now() - v.at < 70000),
+    online: s => !!s && Object.values(PRES.who).some(v => v.role === 'seat' && v.seat === s && presAlive(v, Date.now())),
     get view() {
       return VIEW;
     },
