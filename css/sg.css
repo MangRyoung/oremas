@@ -457,3 +457,8 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .scene:has(>.sgb-rpbar)>.rpwrap{flex:1 1 0;height:auto;min-height:0}
 #rpunder.sgb-on>#rpu_me{height:0;overflow:visible}
 }
+/* 12-01 19:23 망령 「이름 길이에 따라 칸 길이 차이가 안났으면」: RP 닌자 카드 — 모두 같은 너비(300px), 긴 이름은 말줄임 */
+.sgb-rpcards>.sgb-rpcard{flex:0 0 300px;width:300px;min-width:0;max-width:none}
+.sgb-rpcard .sgb-rpbody{min-width:0;flex:1}
+.sgb-rpcard .sgb-namebtn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgb-rpcard .sgb-portrait:disabled,.sgb-rpcard .sgb-namebtn:disabled{cursor:default;opacity:1}

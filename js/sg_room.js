@@ -1878,7 +1878,7 @@ window.OM_SG_UI = (() => {
         : '';
     const applyNow = now && now.id === c.id && E ? `<button type="button" class="btn xs pri" data-ougigo>오의 효과 적용</button>` : '';
     const gmBtn = isGm()
-      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
+      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(자기 닌자 · GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
     return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
@@ -2523,25 +2523,31 @@ window.OM_SG_UI = (() => {
   }
   /* 12-01 15:40 망령 「이 카드도. 이미지를 왼쪽에 초상 넣는 곳을 두고 · 감정 맺기 거처 얻기 비밀 얻기는 판정으로 묶고 · 행동은 인법으로 · HP 는 더 적절한 자리에 · 클릭해서 한장 요약」:
      왼쪽 초상(누르면 한 장 요약) / 오른쪽 첫 줄 이름 · 변조 · 「판정」「인법」 / 둘째 줄 생명력 여섯 칸 / 셋째 줄 맺은 감정(→) · 받은 감정(←) · 얻은 정보 */
+  /* 12-01 19:23 망령 「보스나 적대 닌자가 있을 수 있으니까 저기에 뜨게, 안뜨게, GM만 뜨게 설정 개별로」: 닌자마다 RP 카드 줄에 보일지(sg.card) —
+     없음 = 기본(자기 닌자 + GM 에게) · all = 모두에게(남의 것은 보기만) · gm = GM 에게만 · none = 아무에게도. GM 이 플롯 화면 닌자 칸의 「카드」 단추로 돌려 가며 정한다 */
+  const CARD_ORDER = ['', 'all', 'gm', 'none'];
+  const CARD_LABEL = { '': '카드: 기본', all: '카드: 모두', gm: '카드: GM만', none: '카드: 숨김' };
+  const CARD_SHOWN = { '': c => canEdit(c.id), all: () => true, gm: () => isGm(), none: () => false };
+  const cardShown = c => (CARD_SHOWN[c.card || ''] || CARD_SHOWN[''])(c);
   function ninjaCardHtml(c) {
+    const own = canEdit(c.id);
+    const sum = own ? `data-sum="${esc(c.id)}" title="한 장 요약"` : 'disabled';
     const hens = (c.hencho || []).map(henChipHtml).join('');
     const got = chars()
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
       .join('');
-    const portrait = `<button type="button" class="sgb-portrait" data-sum="${esc(c.id)}" title="한 장 요약" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(c.name.slice(0, 1))}</button>`;
-    const buttons = `<button type="button" class="btn xs pri" data-judgeopen="${esc(c.id)}" title="판정 · 명중 · 감정 맺기 · 거처 얻기 · 비밀 얻기">🎲 판정</button><button type="button" class="btn xs" data-act="${esc(c.id)}|ninpo" title="인법 · 오의 · 정보 넘기기">인법</button>`;
-    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}" data-cardsum="${esc(c.id)}" title="한 장 요약">${portrait}<div class="sgb-rpbody"><div class="sgb-ninhead"><button type="button" class="sgb-namebtn" data-sum="${esc(c.id)}" title="한 장 요약">${esc(c.name)}</button>${hens}<span class="sgb-sp"></span>${buttons}</div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div></div>`;
+    const portrait = `<button type="button" class="sgb-portrait" ${sum} style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(c.name.slice(0, 1))}</button>`;
+    const buttons = !own
+      ? ''
+      : `<button type="button" class="btn xs pri" data-judgeopen="${esc(c.id)}" title="판정 · 명중 · 감정 맺기 · 거처 얻기 · 비밀 얻기">🎲 판정</button><button type="button" class="btn xs" data-act="${esc(c.id)}|ninpo" title="인법 · 오의 · 정보 넘기기">인법</button>`;
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}" ${own ? `data-cardsum="${esc(c.id)}" title="한 장 요약"` : ''}>${portrait}<div class="sgb-rpbody"><div class="sgb-ninhead"><button type="button" class="sgb-namebtn" ${sum}>${esc(c.name)}</button>${hens}<span class="sgb-sp"></span>${buttons}</div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div></div>`;
   }
   function drawRpBar() {
     watchFx();
     watchHenTip();
     if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
-    if (RP_CARDS && RP_CARDS.isConnected)
-      RP_CARDS.innerHTML = chars()
-        .filter(c => canEdit(c.id))
-        .map(ninjaCardHtml)
-        .join('');
+    if (RP_CARDS && RP_CARDS.isConnected) RP_CARDS.innerHTML = chars().filter(cardShown).map(ninjaCardHtml).join('');
   }
   /* 띠 · 카드 줄 자리 만들기: 이미 있으면 그대로 쓰고, 없으면 만들어 누르기를 단다 */
   function rpSlot(parent, className, place) {
@@ -2925,6 +2931,10 @@ window.OM_SG_UI = (() => {
     if (D.item) return changeItem(...D.item.split('|'));
     if (D.itemuse) return useItem(...D.itemuse.split('|'));
     if (D.itemadd) return openItemAdd(D.itemadd);
+    if (D.cardshow) {
+      const c = chars().find(x => x.id === D.cardshow);
+      return A().set(path(D.cardshow, 'card'), CARD_ORDER[(CARD_ORDER.indexOf(c.card || '') + 1) % CARD_ORDER.length] || null);
+    }
     if (D.size) {
       const c = chars().find(x => x.id === D.size);
       return A().set(path(D.size, 'size'), SIZE_ORDER[(SIZE_ORDER.indexOf(c.size || '') + 1) % SIZE_ORDER.length] || null);
