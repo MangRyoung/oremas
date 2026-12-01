@@ -28,7 +28,8 @@
     if (D.sceneend != null) return endScene();
     if (D.scenepick != null) return openScenePicker();
     if (D.sum) return openSummary(D.sum);
-    if (D.quick) return openQuick(...D.quick.split('|'));
+    if (D.judgeopen) return openJudge(D.judgeopen);
+    if (D.henpick) return openHenPicker(D.henpick);
     if (D.dock) {
       ACT_VIEW.dockId = D.dock;
       return draw();
@@ -50,7 +51,7 @@
       const [id, otherId] = D.emodel.split('|');
       return A().set(path(id, 'emo', otherId), null);
     }
-    if (D.act) return loadMods().then(() => openAct(D.act));
+    if (D.act) return loadMods().then(() => openAct(...D.act.split('|')));
     if (D.evade) return evade(D.evade);
     if (D.shot) return openShot(D.shot);
     if (D.break) return breakOugi(D.break);
@@ -112,7 +113,6 @@
     const t = e.target;
     const D = t.dataset;
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
-    if (D.hadd && t.value) return t.value[0] === '@' ? rollHencho(D.hadd, t.value.slice(1)) : addHencho(D.hadd, t.value);
   }
 
   return { render, rpBar, logCard };

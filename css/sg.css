@@ -183,12 +183,6 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 .sgb-seg input{position:absolute;opacity:0;pointer-events:none}
 .sgb-seg span{display:block;font-size:12.5px;padding:3px 10px;color:var(--fg2,#ccc)}
 .sgb-seg input:checked+span{background:var(--yel,#ffd12e);color:#000;font-weight:700}
-.sgb-pill{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;padding:2px 10px 2px 3px;border:1px solid var(--line2,#555);border-radius:999px;background:var(--panel,#1a1a1a);color:var(--fg,#eee);cursor:pointer}
-.sgb-pill .sgb-face{width:22px;height:22px}
-.sgb-pill input{position:absolute;opacity:0;pointer-events:none}
-.sgb-pill:has(input:checked),.sgb-pill.on{border-color:var(--yel,#ffd12e);box-shadow:inset 0 0 0 1px var(--yel,#ffd12e);font-weight:700}
-.sgb-pill:has(input:not(:checked)){opacity:.6}
-.sgb-pill.go:hover{border-color:var(--red,#e4002b)}
 .sgb-nin{border:1px solid var(--line,#333);border-left:4px solid var(--line2,#555);background:var(--panel2,#222);padding:7px 10px}
 .sgb-nin.attack{border-left-color:var(--red,#e4002b)}
 .sgb-nin.ougi{border-left-color:var(--yel,#ffd12e)}
@@ -198,7 +192,6 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 .sgb-meta.goal{background:var(--yel,#ffd12e);color:#000;font-weight:700}
 .sgb-ninfx{font-size:12.5px;line-height:1.5;color:var(--fg2,#ccc);margin:4px 0 6px;font-weight:400}
 .sgb-ninuse{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.sgb-mods{display:inline-flex;gap:8px;flex-wrap:wrap}
 /* 타격: 토큰 위 붉은 칼자국 두 줄 · 번쩍 · 잃은 점수 */
 .sgb-slash{position:absolute;width:50px;height:50px;margin-left:-25px;z-index:6;pointer-events:none;border-radius:50%;animation:sgbSlashFlash .5s ease-out both}
 .sgb-slash::before,.sgb-slash::after{content:'';position:absolute;left:-14px;right:-14px;top:50%;height:5px;margin-top:-2px;background:linear-gradient(90deg,transparent,var(--red,#e4002b) 20%,#fff 50%,var(--red,#e4002b) 80%,transparent);transform:rotate(-38deg) scaleX(0);animation:sgbSlashCut .32s ease-out forwards}
@@ -208,8 +201,6 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 @keyframes sgbSlashFlash{0%{box-shadow:0 0 0 0 rgba(228,0,43,.9),inset 0 0 0 30px rgba(255,255,255,.75)}100%{box-shadow:0 0 0 26px rgba(228,0,43,0),inset 0 0 0 0 rgba(255,255,255,0)}}
 @keyframes sgbSlashNum{0%{opacity:0;top:10px}20%{opacity:1}100%{opacity:0;top:-40px}}
 @media (prefers-reduced-motion:reduce){.sgb-slash,.sgb-slash::before,.sgb-slash::after{animation:none!important}.sgb-slash::before,.sgb-slash::after{transform:rotate(var(--sgb-rot,-38deg))}}
-.sgb-rpactor{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
-.sgb-rpactor .sgb-emos{margin-top:0}
 /* 12-01 15:13 망령 (고르기 목록 그림) 「이것도 개선 좀」: 사이클 · 장면 칩과 고르는 창 */
 .sgb-chip.live{border-color:var(--red,#e4002b);box-shadow:inset 3px 0 0 var(--red,#e4002b)}
 .sgb-chip.still{cursor:default}
@@ -230,7 +221,6 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 .sgb-pips i.off{background:var(--red,#e4002b);color:#fff;border-color:var(--red,#e4002b);text-decoration:line-through;opacity:.75}
 .sgb-pips i.ex{border-style:dashed}
 .sgb-emo.from{border-style:dashed}
-.sgb-rpnone{font-size:11.5px;color:var(--mute,#888)}
 .sgb-on .meid{display:none}
 /* 채팅의 판정 카드 */
 .sgj{border-left:4px solid var(--fg,#eee);padding:4px 0 4px 10px;display:flex;flex-direction:column;gap:3px;min-width:220px}
@@ -314,4 +304,48 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
   .sgb-side>.sgb-panel{max-height:none}
   .sgb-side>.sgb-actwin>.sgb-pane{overflow:visible}
 }
-.sgb-rpcard .sgb-quick{display:flex;gap:3px;flex-wrap:nowrap}
+/* 12-01 15:40 망령 「위에 줄을 제대로 줄여 · 인법 대상지정 칸 압축 · 변조는 효과가 보이는 목록에서 · 카드에 초상 · 판정 표를 첨부시키고 시각적으로 · 특기표 칸 칠해둔걸 보여줘야」 */
+.sgb-acthead{flex-wrap:nowrap;gap:6px;margin-bottom:6px}
+.sgb-acthead>.sgb-face{width:30px;height:30px}
+.sgb-acthead>b{font-size:16px;margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgb-acthead .sgb-stat{flex:none;flex-direction:row;align-items:baseline;gap:4px;min-width:0;padding:1px 6px;font-size:13.5px}
+.sgb-acthead .sgb-stat input{width:30px}
+.sgb-tgt{position:relative;cursor:pointer;flex:none}
+.sgb-tgt input{position:absolute;opacity:0;pointer-events:none}
+.sgb-tgt span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--line2,#555);background:var(--bg2,#111) center/cover no-repeat;font-size:10.5px;font-weight:700;color:var(--fg2,#ccc);opacity:.55}
+.sgb-tgt input:checked+span{border-color:var(--yel,#ffd12e);box-shadow:0 0 0 2px var(--yel,#ffd12e);opacity:1;color:var(--fg,#eee)}
+.sgb-to{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.sgb-to[hidden]{display:none}
+details.sgb-mods{font-size:12px}
+details.sgb-mods summary{cursor:pointer;color:var(--fg2,#ccc);padding:1px 6px;border:1px solid var(--line,#333);list-style:none}
+details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%;order:9}
+.sgb-ninfx.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;margin:3px 0 5px}
+.sgb-ninfx.clamp.open{display:block}
+.sgb-nin{padding:5px 8px}
+.sgb-skills{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line,#333);border:1px solid var(--line2,#555)}
+.sgb-skillhead{display:contents}
+.sgb-skillhead b{background:var(--fg,#eee);color:var(--bg,#000);font-size:12px;text-align:center;padding:2px 0}
+.sgb-skills button{display:flex;align-items:center;justify-content:space-between;gap:2px;min-width:0;padding:2px 4px;border:0;background:var(--panel,#1a1a1a);color:var(--fg2,#ccc);font:inherit;font-size:11.5px;cursor:pointer;text-align:left}
+.sgb-skills button span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgb-skills button b{flex:none;font-size:11px;opacity:.7}
+.sgb-skills button.own{background:var(--yel,#ffd12e);color:#000}
+.sgb-skills button.own b{opacity:1}
+.sgb-skills button.on{outline:2px solid var(--red,#e4002b);outline-offset:-2px;position:relative;z-index:1}
+.sgb-skills button:hover{filter:brightness(1.25)}
+.sgb-rollbar>b{font-family:var(--head,inherit);font-size:16px}
+.sgb-rollbar .sgb-tag{font-size:14px;font-weight:700;padding:2px 10px}
+.sgb-judgewin{min-width:min(560px,86vw)}
+.sgb-rpcards>.sgb-rpcard{flex-direction:row;align-items:stretch;gap:8px;min-width:250px;max-width:420px}
+.sgb-portrait{flex:none;width:54px;min-height:64px;border:1px solid var(--line2,#555);background:var(--bg2,#111) center top/cover no-repeat;color:var(--fg2,#ccc);font:inherit;font-size:22px;font-weight:700;cursor:pointer;padding:0}
+.sgb-portrait:hover{border-color:var(--yel,#ffd12e)}
+.sgb-rpbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;justify-content:center}
+.sgb-rpbody .sgb-ninhead{flex-wrap:nowrap}
+.sgb-rpbody .sgb-ninhead>b{white-space:nowrap}
+.sgb-card.hen{padding:8px;gap:4px}
+.sgb-card.hen>b,.sgb-card.hen>span,.sgb-card.hen>small{padding:0}
+.sgb-card.hen>b em{background:none;color:inherit;font-size:18px;min-width:0;padding:0}
+.sgb-card.hen>b small{margin-left:auto;font-weight:400;font-size:11px;color:var(--mute,#888)}
+.sgb-card.hen>span{-webkit-line-clamp:5}
+/* 밝은 테마가 단추 글꼴 · 굵기를 !important 로 누르므로(tools/theme_light.js lightType) 특기표 칸은 그보다 세게: 본문 글꼴 · 보통 굵기, 가진 특기만 굵게 */
+.sgb-skills button[data-skill][data-skill]{font-family:var(--font,inherit)!important;font-weight:400!important}
+.sgb-skills button[data-skill][data-skill].own{font-weight:700!important}

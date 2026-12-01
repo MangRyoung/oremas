@@ -66,4 +66,26 @@
       }
     }
   }
-
+  /* 12-01 15:40 망령 「변조는 왜 목록이 안나오게 하고 저딴 리스트 형식으로 … 변조 버튼을 누르면 효과가 생긴 목록들 중에서 누를 수 있게」:
+     「＋ 변조」 → 변조 카드 창(그림 · 이름 · 효과 글 · 회복 특기). 위에 변조표 · 전국변조표 굴리기 */
+  function openHenPicker(id) {
+    const c = charOf(id);
+    const tables = [...new Set((meta().hen || []).map(h => h.table).filter(Boolean))];
+    const rolls = tables.map(t => `<button type="button" class="btn sm pri" data-henroll="${esc(t)}">🎲 ${esc(t)} 굴리기</button>`).join('');
+    const cards = (meta().hen || [])
+      .map(
+        h =>
+          `<button type="button" class="sgb-card hen" data-henadd="${esc(h.n)}"><b><em>${esc(h.icon || '◆')}</em>${esc(h.n)}${h.no ? `<small>${esc(h.table || '')} ${esc(h.no)}</small>` : ''}</b><span>${esc(h.fx || '효과 글이 없어요')}</span>${h.cure ? `<small>회복 《${esc(h.cure)}》</small>` : ''}</button>`
+      )
+      .join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 변조 걸기</h2><span class="sp"></span>${rolls}<button class="btn ghost" data-x>닫기</button></div><div class="sgb-cards">${cards || '<div class="sgb-note">변조 자료를 못 읽었어요.</div>'}</div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.x != null) return;
+      A().closeModal();
+      if (b.dataset.henroll) return rollHencho(id, b.dataset.henroll);
+      if (b.dataset.henadd) return addHencho(id, b.dataset.henadd);
+    });
+  }

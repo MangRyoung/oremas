@@ -22,7 +22,7 @@
       })
       .join('');
     const henAdd = E
-      ? `<select data-hadd="${esc(c.id)}"><option value="">＋ 변조</option><option value="@변조표">🎲 변조표 굴리기</option><option value="@전국변조표">🎲 전국변조표 굴리기</option>${(meta().hen || []).map(h => `<option value="${esc(h.n)}">${esc(h.icon + ' ' + h.n)}</option>`).join('')}</select>`
+      ? `<button type="button" class="sgb-item add" data-henpick="${esc(c.id)}" title="변조 걸기 — 효과를 보고 골라요">＋ 변조</button>`
       : '';
     const speed =
       isGm() && phase() === 'open'

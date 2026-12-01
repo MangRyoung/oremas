@@ -694,8 +694,12 @@ window.OM_SG_UI = (() => {
   }
   /* 12-01 망령 「범위계 인법들은 여러 타겟 지정 … 명중 보정과 회피 보정도 넣을 수 있어야」: 인법 줄의 쓰기 칸 —
      공격 인법은 간격 안 상대를 고르고, 지정특기가 있으면 명중(판정) 보정 · 공격이면 회피 보정 · 스페셜치 칸. 처음 값은 자동화 구문이 읽은 것.
-     12-01 망령 「범위계가 아닌 인법은 한 명만」: 자동화 구문에 범위가 없으면 한 명만(동그라미 고르기), 범위N 이면 N명까지 · 범위면 원하는 만큼(체크) */
+     12-01 망령 「범위계가 아닌 인법은 한 명만」: 자동화 구문에 범위가 없으면 한 명만(동그라미 고르기), 범위N 이면 N명까지 · 범위면 원하는 만큼(체크).
+     12-01 15:40 망령 「인법도 대상지정 칸을 저런 식으로 하지 말고 좀 더 압축 … 줄을 넘기지 않고」: 상대는 이름 알약 대신 얼굴 동그라미(그림이 없으면 이름 두 글자 · 이름은 풍선말),
+     보정 칸은 「보정」을 눌러야 펼쳐진다(자동화 구문이 읽은 값이 있으면 펼친 채) — 상대 · 보정 · 쓰기가 한 줄 */
   const faceHtml = c => `<span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span>`;
+  const targetChipHtml = (t, input) =>
+    `<label class="sgb-tgt" title="${esc(t.name)}"><input ${input} value="${esc(t.id)}"><span style="${t.image ? `background-image:url('${cssu(t.image)}')` : ''}">${t.image ? '' : esc(t.name.slice(0, 2))}</span></label>`;
   function ninpoUseHtml(c, n, index, foes, locked) {
     if (n.type === '장비') return '<small class="muted">장비 — 늘 적용</small>';
     const attack = n.type === '공격';
@@ -704,20 +708,15 @@ window.OM_SG_UI = (() => {
     const cap = +auto.many || 1;
     const rolls = X() && X().POS[n.skill];
     const checked = foes.length === 1 || cap >= foes.length;
-    const picks = attack
-      ? foes
-          .map(
-            t =>
-              `<label class="sgb-pill"><input type="${cap > 1 ? 'checkbox' : 'radio'}" name="sgbNin${index}" data-ninpick="${index}" value="${esc(t.id)}" ${checked ? 'checked' : ''}>${faceHtml(t)}${esc(t.name)}</label>`
-          )
-          .join('')
-      : '';
+    const input = `type="${cap > 1 ? 'checkbox' : 'radio'}" name="sgbNin${index}" data-ninpick="${index}" ${checked ? 'checked' : ''}`;
+    const picks = attack ? foes.map(t => targetChipHtml(t, input)).join('') : '';
     const modBox = (key, label, value) =>
       `<label class="sgb-mod">${label} <input type="number" data-ninmod="${index}|${key}" value="${+value || 0}"></label>`;
+    const preset = +auto.hitMod || +auto.evadeMod || ninpoSpecial(c, auto) !== 12;
     const modRow = rolls
-      ? `<span class="sgb-mods">${modBox('hit', attack ? '명중' : '판정', auto.hitMod)}${attack ? modBox('evade', '회피', auto.evadeMod) : ''}${modBox('special', '스페셜치', ninpoSpecial(c, auto))}</span>`
+      ? `<details class="sgb-mods" ${preset ? 'open' : ''}><summary>보정</summary>${modBox('hit', attack ? '명중' : '판정', auto.hitMod)}${attack ? modBox('evade', '회피', auto.evadeMod) : ''}${modBox('special', '스페셜치', ninpoSpecial(c, auto))}</details>`
       : '';
-    const label = !attack ? '쓰기' : cap > 1 ? `고른 상대에게 쓰기${cap < 99 ? ` (${cap}명까지)` : ''}` : '이 상대에게 쓰기';
+    const label = !attack ? '쓰기' : cap > 1 && cap < 99 ? `쓰기 (${cap}명까지)` : '쓰기';
     return `${picks}<span class="sgb-sp"></span>${modRow}<button type="button" class="btn sm pri" data-ninpo="${index}|${cap}" ${locked ? 'disabled' : ''}>${label}</button>`;
   }
   /* 12-01 망령 「감정 수정이나 연출 수정 넣기도 · 좀 편하게 할 수 있도록」: 행동 칸의 「받는 수정」 줄 — 이 닌자에게 감정을 가진 닌자마다 단추(플러스 감정 +1 · 마이너스 감정 −1),
@@ -736,70 +735,70 @@ window.OM_SG_UI = (() => {
     return `<div class="sgb-actline"><b class="small">받는 수정</b>${emoBtns}${stageBtn}<span class="sgb-tag ok" data-f="bonus" data-now="${now}">다음 판정 ${now > 0 ? '+' : ''}${now}</span></div>`;
   }
   /* 12-01 망령 「이거 UI는 무조건 개선해야겠다」「플롯 공개 끝난 이후엔 아래쪽에 자기 행동창이 있는게 나을 듯」: 행동 칸을 한 벌(actHtml · bindAct)로 —
-     머리(얼굴 · 속도 · 코스트 · 펌블치 · 스페셜치) + 탭 넷(판정 · 교류 / 인법 / 오의 / 정보 넘기기). 창(openAct)으로도 띄우고, 플롯이 공개되면 배틀 화면 아래(drawDock)에 붙는다.
-     ACT_VIEW = 고른 탭 · 아래 칸에 띄운 닌자 · 마지막으로 그린 내용(같으면 다시 그리지 않아 고르던 값이 안 날아간다) */
+     머리(얼굴 · 속도 · 코스트 · 펌블치 · 스페셜치) + 탭 넷(판정 / 인법 / 오의 / 정보 넘기기). 창(openAct)으로도 띄우고, 배틀 화면 왼쪽 내 칸(drawSide)에 붙는다.
+     ACT_VIEW = 고른 탭 · 왼쪽 칸에 띄운 닌자 · 마지막으로 그린 내용(같으면 다시 그리지 않아 고르던 값이 안 날아간다) */
   const ACT_VIEW = { tab: '', dockId: '', drawn: '' };
   const ACT_TABS = [
-    ['judge', '🎲 판정 · 교류'],
+    ['judge', '🎲 판정'],
     ['ninpo', '인법'],
     ['ougi', '오의'],
     ['give', '정보 넘기기']
   ];
-  const JUDGE_KINDS = [
-    ['etc', '그 밖'],
-    ['hit', '명중'],
-    ['info', '정보'],
-    ['emo', '감정']
+  /* 12-01 15:40 망령 「감정 맺기 거처 얻기 비밀 얻기는 그냥 판정으로 묶어서 고를 수 있게」: 판정 종류 = [값, 이름, 상대를 고르는가].
+     판정 · 명중은 그냥 굴리고(judge), 감정 맺기는 emoJudge, 거처 · 비밀 얻기는 infoJudge */
+  const JUDGE_MODES = [
+    ['etc', '판정', false],
+    ['hit', '명중', false],
+    ['emo', '감정 맺기', true],
+    ['거처', '거처 얻기', true],
+    ['비밀', '비밀 얻기', true]
   ];
   const statHtml = (label, value) => `<span class="sgb-stat"><small>${label}</small>${value}</span>`;
+  /* 12-01 15:40 망령 「위에 줄을 제대로 줄여. 늘어나지 않게 해」: 머리 줄은 한 줄 — 이름은 넘치면 말줄임, 수치 칸은 옆으로 나란히 */
   function actHeadHtml(c) {
-    const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜치</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
-    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${statHtml('코스트', `${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''}`)}${statHtml('펌블치', fumbleOf(c))}${special}</div>`;
+    const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
+    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${statHtml('코스트', `${+c.cost || 0}${c.pos != null ? '/' + c.pos : ''}`)}${statHtml('펌블', fumbleOf(c))}${special}</div>`;
   }
-  function judgePaneHtml(c, skills, others) {
-    const kinds = JUDGE_KINDS.map(
+  /* 12-01 15:40 망령 「판정 표를 첨부시키고 좀 더 시각적으로 … 특기는 특기표 칸 칠해둔걸 보여줘야 … 판정 값은 어떻게 편하게 보라고?」:
+     특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
+     칸을 누르면 그 특기로 고른다(숨은 칸 data-f="skill" 에 적는다) */
+  function skillTableHtml(id, picked) {
+    if (!X()) return '<div class="sgb-note">특기표를 읽는 중이에요…</div>';
+    const owned = new Set((sheetOf(id) || {}).skills || []);
+    const cell = name => {
+      const goal = targetOf(id, name);
+      return `<button type="button" class="${owned.has(name) ? 'own' : ''} ${name === picked ? 'on' : ''}" data-skill="${esc(name)}"><span>${esc(name)}</span>${goal ? `<b>${goal.value}</b>` : ''}</button>`;
+    };
+    return `<div class="sgb-skills"><div class="sgb-skillhead">${FIELDS.map(f => `<b>${f}</b>`).join('')}</div>${X()
+      .SKILLS.map(row => row.map(cell).join(''))
+      .join('')}</div>`;
+  }
+  function judgePaneHtml(c, others) {
+    const first = ((sheetOf(c.id) || {}).skills || [])[0] || (X() ? X().SKILLS[0][0] : '');
+    const modes = JUDGE_MODES.map(
       ([value, label], i) =>
-        `<label><input type="radio" name="sgbKind_${esc(c.id)}" data-f="kind" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
+        `<label><input type="radio" name="sgbMode_${esc(c.id)}" data-f="mode" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
     ).join('');
-    const roll = `<div class="sgb-actline"><select data-f="skill" title="판정할 특기">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><span class="sgb-seg" title="판정 종류">${kinds}</span><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-tag ok" data-f="goal"></span><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="roll">🎲 판정 굴리기</button></div>`;
-    const people = others
-      .map(
-        (t, i) =>
-          `<label class="sgb-pill"><input type="radio" name="sgbTo_${esc(c.id)}" data-f="to" value="${esc(t.id)}" ${i ? '' : 'checked'}>${faceHtml(t)}${esc(t.name)}</label>`
-      )
-      .join('');
-    const social = others.length
-      ? `<div class="sgb-actline"><b class="small">상대에게</b>${people}<span class="sgb-sp"></span><button type="button" class="btn sm" data-social="emo" title="위에서 고른 특기 · 보정으로 굴려요. 성공하면 감정표를 굴려요">감정 맺기</button>${INFO_KINDS.map(what => `<button type="button" class="btn sm" data-social="${what}" title="위에서 고른 특기 · 보정으로 정보 판정 — 성공하면 그 상대의 ${what}을(를) 얻은 것으로 적어요">${what} 얻기</button>`).join('')}</div>`
-      : '';
-    return `${roll}${bonusRowHtml(c)}${social}`;
+    const people = others.map((t, i) => targetChipHtml(t, `type="radio" name="sgbTo_${esc(c.id)}" data-f="to" ${i ? '' : 'checked'}`)).join('');
+    return `<div class="sgb-actline"><span class="sgb-seg">${modes}</span><span class="sgb-to" data-f="torow" hidden><b class="small">상대</b>${people || '<small class="muted">없음</small>'}</span></div><input type="hidden" data-f="skill" value="${esc(first)}">${skillTableHtml(c.id, first)}<div class="sgb-actline sgb-rollbar"><b data-f="skillname">《${esc(first)}》</b><span class="sgb-tag ok" data-f="goal"></span><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="roll">🎲 굴리기</button></div>${bonusRowHtml(c)}`;
   }
   const metaHtml = text => `<span class="sgb-meta">${esc(text)}</span>`;
   function ninpoCardHtml(c, n, index, foes, locked) {
     const goal = X() && X().POS[n.skill] ? targetOf(c.id, n.skill) : null;
     const metas = [`《${n.skill || '없음'}》`, `간격 ${n.range || '없음'}`, `코스트 ${n.cost || '없음'}`].map(metaHtml).join('');
-    return `<div class="sgb-nin ${n.type === '공격' ? 'attack' : ''} ${locked ? 'locked' : ''}"><div class="sgb-ninhead"><b>${esc(n.n)}</b><span class="sgb-tag">${esc(n.type || '')}</span>${metas}${goal ? `<span class="sgb-meta goal">목표 ${goal.value}</span>` : ''}${locked ? '<span class="sgb-meta">🧿 저주로 봉인</span>' : ''}</div><div class="sgb-ninfx">${esc(n.fx || '')}</div><div class="sgb-ninuse">${ninpoUseHtml(c, n, index, foes, locked)}</div></div>`;
+    return `<div class="sgb-nin ${n.type === '공격' ? 'attack' : ''} ${locked ? 'locked' : ''}"><div class="sgb-ninhead"><b>${esc(n.n)}</b><span class="sgb-tag">${esc(n.type || '')}</span>${metas}${goal ? `<span class="sgb-meta goal">목표 ${goal.value}</span>` : ''}${locked ? '<span class="sgb-meta">🧿 저주로 봉인</span>' : ''}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${esc(n.fx || '')}</div><div class="sgb-ninuse">${ninpoUseHtml(c, n, index, foes, locked)}</div></div>`;
   }
   function ougiUseHtml(c, o, index, others) {
     const base = OUGI_FX[o.fx] || {};
     const foes = ougiFoes(c, o, others);
     const cap = modHas(o, 'maxTargets');
     const stop = ougiBlock(c, o, c.id + '|' + o.n);
-    const none = '<small class="muted">사거리 안에 고를 수 있는 상대가 없어요</small>';
     if (stop) return `<small class="muted">${esc(stop)}</small>`;
     if (!base.target) return `<span class="sgb-sp"></span><button type="button" class="btn sm pri" data-ougi="${index}|">오의 쓰기</button>`;
-    if (!foes.length) return none;
-    if (!base.many) {
-      return foes
-        .map(t => `<button type="button" class="sgb-pill go" data-ougi="${index}|${esc(t.id)}">${faceHtml(t)}${esc(t.name)}에게</button>`)
-        .join('');
-    }
-    const picks = foes
-      .map(
-        t =>
-          `<label class="sgb-pill"><input type="checkbox" data-ougipick="${index}" value="${esc(t.id)}" checked>${faceHtml(t)}${esc(t.name)}</label>`
-      )
-      .join('');
-    return `${picks}<span class="sgb-sp"></span><button type="button" class="btn sm pri" data-ougimany="${index}|${cap ? MOD_AUTO[cap].maxTargets : 99}">고른 상대에게 쓰기${cap ? ` (${MOD_AUTO[cap].maxTargets}명까지)` : ''}</button>`;
+    if (!foes.length) return '<small class="muted">사거리 안에 고를 수 있는 상대가 없어요</small>';
+    const input = base.many ? `type="checkbox" data-ougipick="${index}" checked` : `type="radio" name="sgbOugi${index}" data-ougipick="${index}"`;
+    const limit = base.many ? (cap ? MOD_AUTO[cap].maxTargets : 99) : 1;
+    return `${foes.map(t => targetChipHtml(t, input)).join('')}<span class="sgb-sp"></span><button type="button" class="btn sm pri" data-ougimany="${index}|${limit}">오의 쓰기${base.many && cap ? ` (${limit}명까지)` : ''}</button>`;
   }
   function ougiCardHtml(c, o, index, others) {
     const key = c.id + '|' + o.n;
@@ -816,19 +815,17 @@ window.OM_SG_UI = (() => {
     ]
       .map(metaHtml)
       .join('');
-    return `<div class="sgb-nin ougi"><div class="sgb-ninhead"><b>『${esc(o.n)}』</b><span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
+    return `<div class="sgb-nin ougi"><div class="sgb-ninhead"><b>『${esc(o.n)}』</b><span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
   }
   function givePaneHtml(sheet, others) {
-    return `<div class="sgb-actline"><select data-f="info">${INFO_KINDS.map(what => `<option>${what}</option>`)
+    const kinds = INFO_KINDS.map(what => `<option>${what}</option>`)
       .reverse()
-      .join(
-        ''
-      )}${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><span class="small">을(를)</span><select data-f="giveto"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><span class="sgb-sp"></span><button type="button" class="btn sm pri" data-f="give">넘기기</button></div><div class="small muted">한 사람에게만 넘기면 내용은 귓속말로 가고, 「넘겼다」는 사실만 모두에게 보여요.</div>`;
+      .join('');
+    return `<div class="sgb-actline"><select data-f="info">${kinds}${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><span class="small">을(를)</span><select data-f="giveto"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><span class="sgb-sp"></span><button type="button" class="btn sm pri" data-f="give">넘기기</button></div><div class="small muted">한 사람에게만 넘기면 내용은 귓속말로 가고, 「넘겼다」는 사실만 모두에게 보여요.</div>`;
   }
   function actHtml(id) {
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
-    const skills = X() ? X().SKILLS.flat() : [];
     const curse = lockedOf(c, 'ninpo_lock');
     const others = chars().filter(t => t.id !== id && !t.out);
     const foes = n => {
@@ -838,7 +835,7 @@ window.OM_SG_UI = (() => {
     const ninpo = (sheet.ninpo || []).map((n, i) => ninpoCardHtml(c, n, i, foes(n), curse.includes(n.n))).join('');
     const ougi = (sheet.ougi || []).map((o, i) => ougiCardHtml(c, o, i, others)).join('');
     const panes = {
-      judge: judgePaneHtml(c, skills, others),
+      judge: judgePaneHtml(c, others),
       ninpo: ninpo || '<div class="sgb-note">읽을 수 있는 인법이 없어요 — 시트에서 비공개로 둔 인법은 본인과 GM 화면에만 나와요.</div>',
       ougi: ougi || '<div class="sgb-note">읽을 수 있는 오의가 없어요.</div>',
       give: givePaneHtml(sheet, others)
@@ -849,10 +846,10 @@ window.OM_SG_UI = (() => {
     ).join('');
     return `${actHeadHtml(c)}<div class="sgb-tabs">${tabs}</div>${ACT_TABS.map(([key]) => `<div class="sgb-pane" data-actpane="${key}">${panes[key]}</div>`).join('')}`;
   }
-  /* 고른 탭만 보이게 — 고른 적이 없으면 전투 중에는 인법, 아니면 판정 */
-  function showActTab(root, picked) {
+  /* 고른 탭만 보이게 — 고른 적이 없으면 전투 중에는 인법, 아니면 판정. only 를 주면 그 탭으로(창을 그 탭으로 열 때 — 고른 탭 기억은 안 바꾼다) */
+  function showActTab(root, picked, only) {
     if (picked) ACT_VIEW.tab = picked;
-    const tab = ACT_VIEW.tab || (phase() === 'open' ? 'ninpo' : 'judge');
+    const tab = only || ACT_VIEW.tab || (phase() === 'open' ? 'ninpo' : 'judge');
     root.querySelectorAll('[data-acttab]').forEach(b => b.classList.toggle('on', b.dataset.acttab === tab));
     root.querySelectorAll('[data-actpane]').forEach(pane => (pane.hidden = pane.dataset.actpane !== tab));
   }
@@ -874,60 +871,88 @@ window.OM_SG_UI = (() => {
     useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null });
   }
   function clickOugi(root, id, button) {
-    if (button.dataset.ougi != null) {
-      const [index, targetId] = button.dataset.ougi.split('|');
-      return useOugi(id, +index, targetId ? [targetId] : []);
-    }
+    if (button.dataset.ougi != null) return useOugi(id, +button.dataset.ougi.split('|')[0], []);
     const [index, cap] = button.dataset.ougimany.split('|');
     const picked = [...root.querySelectorAll(`[data-ougipick="${index}"]:checked`)].map(x => x.value);
     if (!picked.length) return A().toast('상대를 한 명 이상 골라 주세요');
     if (picked.length > +cap) return A().toast(`【인원한정】 — ${cap}명까지만 고를 수 있어요`);
     useOugi(id, +index, picked);
   }
-  /* 행동 칸에 누르기를 단다. done = 교류 · 정보 넘기기를 한 뒤 부르는 것(창이면 닫기, 아래 칸이면 아무것도 안 함) */
-  function bindAct(root, id, done) {
+  /* 판정 칸(judgePaneHtml)에 누르기를 단다 — 행동 칸과 RP 의 판정 창(openJudge)이 같이 쓴다. done = 굴린 뒤 부르는 것(창이면 닫기) */
+  function bindJudge(root, id, done) {
     const field = name => root.querySelector(`[data-f="${name}"]`);
     const picked = name => (root.querySelector(`[data-f="${name}"]:checked`) || {}).value;
-    const rollWith = () => ({ skill: field('skill').value, mod: +field('mod').value || 0 });
-    const showGoal = () => {
-      const goal = X() && X().POS[field('skill').value] ? targetOf(id, field('skill').value) : null;
+    const pickSkill = name => {
+      field('skill').value = name;
+      field('skillname').textContent = `《${name}》`;
+      const goal = X() && X().POS[name] ? targetOf(id, name) : null;
       field('goal').textContent = goal ? `목표 ${goal.value}` : '목표 직접 입력';
+      root.querySelectorAll('[data-skill]').forEach(b => b.classList.toggle('on', b.dataset.skill === name));
     };
-    showActTab(root, '');
-    showGoal();
-    field('skill').onchange = showGoal;
+    const showMode = () => {
+      field('torow').hidden = !JUDGE_MODES.find(row => row[0] === picked('mode'))[2];
+    };
+    pickSkill(field('skill').value);
+    showMode();
+    root.querySelectorAll('[data-f="mode"]').forEach(input => (input.onchange = showMode));
+    root.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.skill) return pickSkill(b.dataset.skill);
+      if (b.dataset.bonusemo != null || b.dataset.bonusstage != null) return addBonus(root, id, b);
+      if (b.dataset.f !== 'roll') return;
+      const mode = picked('mode');
+      const skill = field('skill').value;
+      const mod = +field('mod').value || 0;
+      const targetId = picked('to');
+      if (JUDGE_MODES.find(row => row[0] === mode)[2] && !targetId) return A().toast('상대를 골라 주세요');
+      done();
+      if (mode === 'emo') return emoJudge(id, targetId, skill, mod);
+      if (mode === 'etc' || mode === 'hit') return judge(id, skill, { kind: mode, mod });
+      return infoJudge(id, targetId, mode, skill, mod);
+    });
+  }
+  /* 행동 칸에 누르기를 단다. done = 굴린 뒤 · 정보를 넘긴 뒤 부르는 것(창이면 닫기, 왼쪽 칸이면 아무것도 안 함) */
+  function bindAct(root, id, done, onlyTab) {
+    const field = name => root.querySelector(`[data-f="${name}"]`);
+    showActTab(root, '', onlyTab);
+    bindJudge(root.querySelector('[data-actpane="judge"]'), id, done);
     field('special').onchange = e => {
       const value = Math.min(12, Math.max(2, +e.target.value || 12));
       A().set(path(id, 'special'), value === 12 ? null : value);
       A().sysLog(`${charOf(id).name} — 스페셜치 ${value}`, 'battle');
     };
     root.addEventListener('click', e => {
+      const fx = e.target.closest('.sgb-ninfx.clamp');
+      if (fx) return fx.classList.toggle('open');
       const b = e.target.closest('button');
       if (!b) return;
       const D = b.dataset;
       if (D.acttab) return showActTab(root, D.acttab);
-      if (D.f === 'roll') return judge(id, rollWith().skill, { kind: picked('kind'), mod: rollWith().mod });
       if (D.f === 'give') {
         giveInfo(id, field('info').value, field('giveto').value);
         return done();
       }
-      if (D.social) {
-        const { skill, mod } = rollWith();
-        const targetId = picked('to');
-        done();
-        return D.social === 'emo' ? emoJudge(id, targetId, skill, mod) : infoJudge(id, targetId, D.social, skill, mod);
-      }
-      if (D.bonusemo != null || D.bonusstage != null) return addBonus(root, id, b);
       if (D.ninpo != null) return clickNinpo(root, id, b);
       if (D.ougi != null || D.ougimany != null) return clickOugi(root, id, b);
     });
   }
-  function openAct(id) {
+  /* tab 을 주면 그 탭으로 연다(RP 카드의 「인법」) */
+  function openAct(id, tab) {
     const modal = A().openModal(
       `<div class="sgb-actwin">${actHtml(id)}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button></div>`
     );
     modal.querySelector('[data-x]').onclick = () => A().closeModal();
-    bindAct(modal.querySelector('.sgb-actwin'), id, () => A().closeModal());
+    bindAct(modal.querySelector('.sgb-actwin'), id, () => A().closeModal(), tab);
+  }
+  /* RP 카드의 「판정」: 판정 칸만 있는 창 — 종류(판정 · 명중 · 감정 맺기 · 거처 얻기 · 비밀 얻기) · 상대 · 특기표 · 보정 */
+  function openJudge(id) {
+    const c = charOf(id);
+    const others = chars().filter(t => t.id !== id && !t.out);
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 판정</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane sgb-judgewin">${judgePaneHtml(c, others)}</div>`
+    );
+    bindJudge(modal.querySelector('.sgb-judgewin'), id, () => A().closeModal());
   }
   /* 12-01 15:16 망령 「참전 인원의 상태를 플롯 아래쪽에 가로 1렬로 세우고 본인의 행동 요소나 상태 등을 지금의 인원 상태 위치에」:
      왼쪽 칸 = 내가 다루는 닌자 한 명의 상태 패널 + 행동 칸(늘 떠 있다 — 15:05 의 「아래 행동 칸」을 여기로 옮김). PL 은 자기 닌자, GM 은 아래 참전 줄에서 누른 닌자.
@@ -1016,7 +1041,29 @@ window.OM_SG_UI = (() => {
       }
     }
   }
-
+  /* 12-01 15:40 망령 「변조는 왜 목록이 안나오게 하고 저딴 리스트 형식으로 … 변조 버튼을 누르면 효과가 생긴 목록들 중에서 누를 수 있게」:
+     「＋ 변조」 → 변조 카드 창(그림 · 이름 · 효과 글 · 회복 특기). 위에 변조표 · 전국변조표 굴리기 */
+  function openHenPicker(id) {
+    const c = charOf(id);
+    const tables = [...new Set((meta().hen || []).map(h => h.table).filter(Boolean))];
+    const rolls = tables.map(t => `<button type="button" class="btn sm pri" data-henroll="${esc(t)}">🎲 ${esc(t)} 굴리기</button>`).join('');
+    const cards = (meta().hen || [])
+      .map(
+        h =>
+          `<button type="button" class="sgb-card hen" data-henadd="${esc(h.n)}"><b><em>${esc(h.icon || '◆')}</em>${esc(h.n)}${h.no ? `<small>${esc(h.table || '')} ${esc(h.no)}</small>` : ''}</b><span>${esc(h.fx || '효과 글이 없어요')}</span>${h.cure ? `<small>회복 《${esc(h.cure)}》</small>` : ''}</button>`
+      )
+      .join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 변조 걸기</h2><span class="sp"></span>${rolls}<button class="btn ghost" data-x>닫기</button></div><div class="sgb-cards">${cards || '<div class="sgb-note">변조 자료를 못 읽었어요.</div>'}</div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.x != null) return;
+      A().closeModal();
+      if (b.dataset.henroll) return rollHencho(id, b.dataset.henroll);
+      if (b.dataset.henadd) return addHencho(id, b.dataset.henadd);
+    });
+  }
   /* ── 조각 09_draw.js — 그리기: 패널 · 플롯 띠 · 토큰 ── */
   /* ----- 그리기 ----- */
   /* 12-01 망령 「변조도 단순 리스트업 해두니까 효과도 잘 모르겠고」: 걸린 변조마다 효과 글 · 회복 특기를 패널에 한 줄씩 */
@@ -1041,7 +1088,7 @@ window.OM_SG_UI = (() => {
       })
       .join('');
     const henAdd = E
-      ? `<select data-hadd="${esc(c.id)}"><option value="">＋ 변조</option><option value="@변조표">🎲 변조표 굴리기</option><option value="@전국변조표">🎲 전국변조표 굴리기</option>${(meta().hen || []).map(h => `<option value="${esc(h.n)}">${esc(h.icon + ' ' + h.n)}</option>`).join('')}</select>`
+      ? `<button type="button" class="sgb-item add" data-henpick="${esc(c.id)}" title="변조 걸기 — 효과를 보고 골라요">＋ 변조</button>`
       : '';
     const speed =
       isGm() && phase() === 'open'
@@ -1563,6 +1610,8 @@ window.OM_SG_UI = (() => {
     ).join('');
     return `<div class="sgb-pips">${pips}${extra}</div>`;
   }
+  /* 12-01 15:40 망령 「이 카드도. 이미지를 왼쪽에 초상 넣는 곳을 두고 · 감정 맺기 거처 얻기 비밀 얻기는 판정으로 묶고 · 행동은 인법으로 · HP 는 더 적절한 자리에 · 클릭해서 한장 요약」:
+     왼쪽 초상(누르면 한 장 요약) / 오른쪽 첫 줄 이름 · 변조 · 「판정」「인법」 / 둘째 줄 생명력 여섯 칸 / 셋째 줄 맺은 감정(→) · 받은 감정(←) · 얻은 정보 */
   function ninjaCardHtml(c) {
     const hens = (c.hencho || [])
       .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
@@ -1571,67 +1620,9 @@ window.OM_SG_UI = (() => {
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
       .join('');
-    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><span class="sgb-quick">${Object.entries(
-      QUICK
-    )
-      .map(([mode, row]) => `<button type="button" class="btn xs" data-quick="${esc(c.id)}|${mode}">${row[0]}</button>`)
-      .join(
-        ''
-      )}</span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div>`;
-  }
-  /* 12-01 15:26 망령 「아래 닌자 카드에서 감정 맺기 기능이 있어야 되는거 아냐?」 → 15:30 「RP 칸에서도 판정 교류 있어야 되고 … 감정 맺기 거처 얻기 비밀 얻기는 RP에서도」:
-     RP 닌자 카드의 빠른 단추 넷 → 작은 창 하나(openQuick). QUICK = 종류: [창 제목, 굴리기 단추 글, 상대를 고르는가].
-     판정은 종류(그 밖 · 명중 · 정보 · 감정)를 고르고, 감정 · 거처 · 비밀은 상대(얼굴 알약)를 고른다. 특기는 목표값을 미리 보여 준다 */
-  const QUICK = {
-    judge: ['판정', '🎲 판정 굴리기', false],
-    emo: ['감정 맺기', '🎲 감정 판정 굴리기', true],
-    거처: ['거처 얻기', '🎲 정보 판정 굴리기', true],
-    비밀: ['비밀 얻기', '🎲 정보 판정 굴리기', true]
-  };
-  function quickHtml(c, mode, others) {
-    const [title, go, withTarget] = QUICK[mode];
-    const skills = X() ? X().SKILLS.flat() : [];
-    const people = others
-      .map(
-        (t, i) =>
-          `<label class="sgb-pill"><input type="radio" name="sgbQuickTo" data-f="to" value="${esc(t.id)}" ${i ? '' : 'checked'}>${faceHtml(t)}${esc(t.name)}</label>`
-      )
-      .join('');
-    const kinds = JUDGE_KINDS.map(
-      ([value, label], i) =>
-        `<label><input type="radio" name="sgbQuickKind" data-f="kind" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
-    ).join('');
-    const pick = withTarget
-      ? `<div class="sgb-actline"><b class="small">상대</b>${people}</div>`
-      : `<div class="sgb-actline"><b class="small">종류</b><span class="sgb-seg">${kinds}</span></div>`;
-    return `<div class="mhead"><h2>${esc(c.name)} — ${title}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane">${pick}<div class="sgb-actline"><b class="small">특기</b><select data-f="skill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><label class="sgb-mod">보정 <input type="number" data-f="mod" value="0"></label><span class="sgb-tag ok" data-f="goal"></span><span class="sgb-sp"></span><button type="button" class="btn pri" data-f="go">${go}</button></div>${bonusRowHtml(c)}</div>`;
-  }
-  function openQuick(id, mode) {
-    const c = charOf(id);
-    const others = chars().filter(t => t.id !== id && !t.out);
-    if (QUICK[mode][2] && !others.length) return A().toast('고를 상대가 없어요');
-    const modal = A().openModal(quickHtml(c, mode, others));
-    const field = name => modal.querySelector(`[data-f="${name}"]`);
-    const picked = name => (modal.querySelector(`[data-f="${name}"]:checked`) || {}).value;
-    const showGoal = () => {
-      const goal = X() && X().POS[field('skill').value] ? targetOf(id, field('skill').value) : null;
-      field('goal').textContent = goal ? `목표 ${goal.value}` : '목표 직접 입력';
-    };
-    showGoal();
-    field('skill').onchange = showGoal;
-    modal.addEventListener('click', e => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      if (b.dataset.bonusemo != null || b.dataset.bonusstage != null) return addBonus(modal, id, b);
-      if (b.dataset.f !== 'go') return;
-      const skill = field('skill').value;
-      const mod = +field('mod').value || 0;
-      const targetId = picked('to');
-      const kind = picked('kind');
-      A().closeModal();
-      if (mode === 'judge') return judge(id, skill, { kind, mod });
-      return mode === 'emo' ? emoJudge(id, targetId, skill, mod) : infoJudge(id, targetId, mode, skill, mod);
-    });
+    const portrait = `<button type="button" class="sgb-portrait" data-sum="${esc(c.id)}" title="한 장 요약" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(c.name.slice(0, 1))}</button>`;
+    const buttons = `<button type="button" class="btn xs pri" data-judgeopen="${esc(c.id)}" title="판정 · 명중 · 감정 맺기 · 거처 얻기 · 비밀 얻기">🎲 판정</button><button type="button" class="btn xs" data-act="${esc(c.id)}|ninpo" title="인법 · 오의 · 정보 넘기기">인법</button>`;
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}">${portrait}<div class="sgb-rpbody"><div class="sgb-ninhead"><b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span>${buttons}</div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div></div>`;
   }
   function drawRpBar() {
     watchFx();
@@ -1757,7 +1748,8 @@ window.OM_SG_UI = (() => {
     if (D.sceneend != null) return endScene();
     if (D.scenepick != null) return openScenePicker();
     if (D.sum) return openSummary(D.sum);
-    if (D.quick) return openQuick(...D.quick.split('|'));
+    if (D.judgeopen) return openJudge(D.judgeopen);
+    if (D.henpick) return openHenPicker(D.henpick);
     if (D.dock) {
       ACT_VIEW.dockId = D.dock;
       return draw();
@@ -1779,7 +1771,7 @@ window.OM_SG_UI = (() => {
       const [id, otherId] = D.emodel.split('|');
       return A().set(path(id, 'emo', otherId), null);
     }
-    if (D.act) return loadMods().then(() => openAct(D.act));
+    if (D.act) return loadMods().then(() => openAct(...D.act.split('|')));
     if (D.evade) return evade(D.evade);
     if (D.shot) return openShot(D.shot);
     if (D.break) return breakOugi(D.break);
@@ -1841,7 +1833,6 @@ window.OM_SG_UI = (() => {
     const t = e.target;
     const D = t.dataset;
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
-    if (D.hadd && t.value) return t.value[0] === '@' ? rollHencho(D.hadd, t.value.slice(1)) : addHencho(D.hadd, t.value);
   }
 
   return { render, rpBar, logCard };
