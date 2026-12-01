@@ -312,6 +312,7 @@ window.OM_SG_UI = (() => {
       `【인법】 ${c.name}${t ? ' → ' + t.name : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'})\n${n.fx || ''}`,
       'battle'
     );
+    await A().set(['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ninpo', id, to: t ? [t.id] : [], n: n.n, tag: n.type || '' });
     if (!X() || !X().POS[n.skill]) return;
     const auto = X().ninpoAuto(n);
     const r = await judge(id, n.skill, { kind: n.type === '공격' ? 'hit' : 'etc', mod: auto.hitMod, label: n.type === '공격' ? '명중' : '' });
@@ -508,6 +509,7 @@ window.OM_SG_UI = (() => {
         ? [[['battle', 'sg', 'peek'], { key, id, from: c.name, n: o.n, skill: o.skill }]]
         : others.map(t => [['battle', 'sg', 'know', key, t.id], true])),
       [['battle', 'sg', 'used', key], uses],
+      [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '' }],
       [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
     ]);
     if (!canBreak) await ougiEffect(now);
@@ -691,7 +693,7 @@ window.OM_SG_UI = (() => {
     const hens = (c.hencho || [])
       .map((h, i) => {
         const d = henOf(h);
-        return `<span class="sgb-hen" title="${esc(d.fx || '')}">${esc(d.icon || '')} ${esc(h)}${E ? `<button type="button" data-hdel="${esc(c.id)}|${i}" aria-label="변조 빼기">×</button>` : ''}</span>`;
+        return `<span class="sgb-hen" title="${esc(d.fx || '')}"><button type="button" data-heninfo="${esc(h)}">${esc(d.icon || '')} ${esc(h)}</button>${E ? `<button type="button" data-hdel="${esc(c.id)}|${i}" aria-label="변조 빼기">×</button>` : ''}</span>`;
       })
       .join('');
     const henAdd = E
@@ -817,7 +819,38 @@ window.OM_SG_UI = (() => {
       setTimeout(() => star.remove(), 1400);
     }
   }
-  const SEEN = { phase: '', life: {} };
+  /* 12-01 망령 「오의랑 인법 사용은 연출」: 인법 · 오의를 쓰면 battle.sg.fx 에 한 줄을 적고, 모두의 화면이 그것을 보고 에리어 위에 그린다.
+     이름 띠 + 쓴 닌자에서 상대에게 긋는 먹 줄 + 상대 둘레 고리. 오의는 붉은 해가 번지고 화면이 잠깐 가라앉는다 (컷인이 지난 뒤에 나오게 늦춘다) */
+  const FX_TIME = { ninpo: [0, 1700], ougi: [1500, 2600] };
+  function tokenAt(area, id) {
+    const token = area.querySelector(`.sgb-tk[data-id="${CSS.escape(id)}"]`);
+    if (!token) return null;
+    const box = token.getBoundingClientRect();
+    const base = area.getBoundingClientRect();
+    return { x: box.left - base.left + box.width / 2, y: box.top - base.top + box.height / 2 };
+  }
+  function fxStroke(from, to) {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    return `<i class="sgb-fxline" style="left:${from.x}px;top:${from.y}px;width:${Math.hypot(dx, dy)}px;transform:rotate(${Math.atan2(dy, dx)}rad)"></i><i class="sgb-fxring" style="left:${to.x}px;top:${to.y}px"></i>`;
+  }
+  function stageFx(fx) {
+    const area = ROOT.querySelector('.sgb-area');
+    const from = tokenAt(area, fx.id);
+    if (!from) return;
+    const [wait, length] = FX_TIME[fx.kind] || FX_TIME.ninpo;
+    setTimeout(() => {
+      if (!area.isConnected) return;
+      const targets = (fx.to || []).map(id => tokenAt(area, id)).filter(Boolean);
+      const layer = document.createElement('div');
+      layer.className = `sgb-fx ${fx.kind} ${fx.tag === '공격' || fx.kind === 'ougi' ? 'hit' : 'aid'}`;
+      layer.innerHTML = `${fx.kind === 'ougi' ? `<i class="sgb-fxsun" style="left:${from.x}px;top:${from.y}px"></i>` : ''}${targets.map(to => fxStroke(from, to)).join('') || `<i class="sgb-fxring self" style="left:${from.x}px;top:${from.y}px"></i>`}<div class="sgb-fxname"><small>${esc(fx.kind === 'ougi' ? '오의 · ' + fx.tag : '인법 · ' + fx.tag)}</small><b>${esc(fx.n)}</b></div>`;
+      area.appendChild(layer);
+      sound(fx.kind === 'ougi' ? 'up' : 'ready');
+      setTimeout(() => layer.remove(), length);
+    }, wait);
+  }
+  const SEEN = { phase: '', life: {}, fx: null };
   const lifeLeft = c => FIELDS.filter(f => (c.life || {})[f] !== false).length + (+c.ex || 0) - (+c.exLost || 0);
   function effects(L) {
     if (SEEN.phase === 'plot' && phase() === 'open') {
@@ -829,6 +862,9 @@ window.OM_SG_UI = (() => {
       shuriken(area);
     }
     SEEN.phase = phase();
+    const fx = meta().fx;
+    if (fx && SEEN.fx != null && fx.t !== SEEN.fx) stageFx(fx);
+    SEEN.fx = fx ? fx.t : 0;
     for (const c of L) {
       const now = lifeLeft(c);
       if (SEEN.life[c.id] != null && now < SEEN.life[c.id]) {
@@ -894,6 +930,10 @@ window.OM_SG_UI = (() => {
       const c = chars().find(x => x.id === id);
       const lost = +c.exLost || 0;
       return A().set(path(id, 'exLost'), +i >= (+c.ex || 0) - lost ? lost - 1 : lost + 1);
+    }
+    if (D.heninfo != null) {
+      const d = henOf(D.heninfo);
+      return A().toast(`${d.icon || ''} ${D.heninfo} — ${d.fx || '효과 글이 없어요'}${d.cure ? ` (회복 《${d.cure}》)` : ''}`);
     }
     if (D.hdel) {
       const [id, index] = D.hdel.split('|');

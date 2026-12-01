@@ -23,7 +23,7 @@
 .sgb-hens{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:5px}
 .sgb-hens select{font-size:12px;padding:1px 4px}
 .sgb-hen{display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:0 6px;background:#2a1d00;border:1px solid var(--yel,#ffd12e);color:var(--yel,#ffd12e)}
-.sgb-hen button{background:none;border:0;color:inherit;cursor:pointer;padding:0 2px}
+.sgb-hen button{background:none;border:0;color:inherit;cursor:pointer;padding:0 2px;font:inherit}
 .sgb-items{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
 .sgb-item{display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:0 6px;border:1px solid var(--line2,#555);color:var(--fg2,#ccc);background:none}
 .sgb-item button{background:none;border:0;color:inherit;cursor:pointer;padding:0 3px}
@@ -72,3 +72,23 @@
 .sgb-shu{position:absolute;left:-40px;width:34px;height:34px;z-index:3;pointer-events:none;background:var(--fg,#f4f4f4);clip-path:polygon(50% 0,60% 38%,100% 50%,60% 62%,50% 100%,40% 62%,0 50%,40% 38%);animation:sgbShu .75s cubic-bezier(.3,.1,.4,1) both}
 @keyframes sgbShu{from{left:-40px;transform:rotate(0)}to{left:calc(100% + 40px);transform:rotate(1080deg)}}
 @media (prefers-reduced-motion:reduce){.sgb-shu{display:none}}
+/* 12-01 망령 「오의랑 인법 사용은 연출」: 에리어 위 연출 층 — 색은 테마 변수만 쓴다(밝은 테마에서는 먹빛 · 어두운 테마에서는 흰빛) */
+.sgb-fx{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.sgb-fx.ougi{background:color-mix(in srgb,var(--bg,#0a0a0a) 72%,transparent);animation:sgbFxDim 2.6s ease both}
+.sgb-fxname{position:absolute;left:0;right:0;top:34%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0 12px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--fg,#f4f4f4) 92%,transparent) 18%,color-mix(in srgb,var(--fg,#f4f4f4) 92%,transparent) 82%,transparent);color:var(--bg,#0a0a0a);clip-path:polygon(0 18%,6% 0,97% 8%,100% 62%,94% 100%,3% 90%);animation:sgbFxName 1.7s cubic-bezier(.2,.8,.2,1) both}
+.sgb-fx.ougi .sgb-fxname{top:30%;padding:16px 0 20px;background:linear-gradient(90deg,transparent,var(--red,#e4002b) 14%,var(--red,#e4002b) 86%,transparent);color:#fff;animation-duration:2.6s}
+.sgb-fxname small{font-size:11px;letter-spacing:.3em;opacity:.8}
+.sgb-fxname b{font-family:var(--head,serif);font-size:26px;letter-spacing:.12em;line-height:1.2}
+.sgb-fx.ougi .sgb-fxname b{font-size:40px}
+.sgb-fxline{position:absolute;height:5px;margin-top:-2px;transform-origin:0 50%;background:linear-gradient(90deg,transparent,var(--fg,#f4f4f4) 12%,var(--fg,#f4f4f4));clip-path:polygon(0 50%,100% 0,100% 100%);animation:sgbFxLine .45s .15s ease-out both}
+.sgb-fx.hit .sgb-fxline{background:linear-gradient(90deg,transparent,var(--red,#e4002b) 12%,var(--red,#e4002b));height:7px;margin-top:-3px}
+.sgb-fxring{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:3px solid var(--fg,#f4f4f4);animation:sgbFxRing .9s .45s ease-out both}
+.sgb-fx.hit .sgb-fxring{border-color:var(--red,#e4002b)}
+.sgb-fxring.self{animation-delay:.1s}
+.sgb-fxsun{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:var(--red,#e4002b);animation:sgbFxSun 2.4s ease-out both}
+@keyframes sgbFxDim{0%,100%{opacity:0}12%,80%{opacity:1}}
+@keyframes sgbFxName{0%{opacity:0;transform:translateX(-40%) scaleY(.2)}18%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(12%)}}
+@keyframes sgbFxLine{from{clip-path:polygon(0 50%,0 50%,0 50%)}to{clip-path:polygon(0 50%,100% 0,100% 100%)}}
+@keyframes sgbFxRing{0%{opacity:0;transform:scale(2.4)}35%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.6)}}
+@keyframes sgbFxSun{0%{opacity:0;transform:scale(.2)}20%{opacity:.85;transform:scale(1)}70%{opacity:.6;transform:scale(5)}100%{opacity:0;transform:scale(7)}}
+@media (prefers-reduced-motion:reduce){.sgb-fx *{animation-duration:.01s!important}}
