@@ -497,10 +497,18 @@ window.OM_SG_UI = (() => {
     const spare = Math.min(+c.shot.n - need, (+c.ex || 0) - (+c.exLost || 0));
     const m = A().openModal(
       `<h3>사격전 대미지 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">${esc(c.shot.from ? c.shot.from + ' 쪽' : '공격한 쪽')}이 잃을 분야 ${need}개를 골라요${spare > 0 ? ` · 남는 ${spare}점은 추가 생명력에서` : ''}</div>
+      ${skillTableHtml(id, '')}<div class="small muted" style="margin:6px 0">표의 분야 이름을 눌러도 골라져요.</div>
       <div class="row sgb-shot" style="gap:6px;flex-wrap:wrap">${alive.map(f => `<label class="sgb-many"><input type="checkbox" value="${f}"> ${f}</label>`).join('') || '<small class="muted">남은 분야가 없어요</small>'}</div>
       <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbShotGo">대미지 주기</button></div>`
     );
     m.querySelector('[data-x]').onclick = () => A().closeModal();
+    m.addEventListener('click', e => {
+      const head = e.target.closest('[data-field]');
+      const box = head && m.querySelector(`.sgb-shot input[value="${head.dataset.field}"]`);
+      if (!box) return;
+      box.checked = !box.checked;
+      head.classList.toggle('pick', box.checked);
+    });
     m.querySelector('#sgbShotGo').onclick = () => {
       const picked = [...m.querySelectorAll('.sgb-shot input:checked')].map(x => x.value);
       if (picked.length !== need) return A().toast(`분야를 ${need}개 골라 주세요 (지금 ${picked.length}개)`);
@@ -792,6 +800,7 @@ window.OM_SG_UI = (() => {
      특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
      칸을 누르면 그 특기로 고른다(숨은 칸 data-f="skill" 에 적는다).
      12-01 15:59 망령 「특기분야 사이의 공백 갭은 있는편이 판정난이도 눈으로 볼 때 좋지 않나?」: 분야 사이(와 양 끝)에 갭 줄을 둔다 — 메운 갭(특기분야의 양옆 · 시트에서 더 메운 것)은 칠한다.
+     12-01 16:02 망령 「피해 입음에도 특기표 나오게」: 잃은 분야의 줄은 흐리게 · 줄 긋기(lost). 사격전 분야 고르기 창(openShot)에도 맞은 닌자의 특기표를 같이 보여 준다.
      skillGaps = 갭 여섯 칸(0 = 기술 왼쪽이자 요술 오른쪽, n = n번째 분야의 왼쪽) */
   function skillGaps(sheet) {
     const gaps = X().fieldGaps(sheet.field);
@@ -805,13 +814,15 @@ window.OM_SG_UI = (() => {
     const sheet = sheetOf(id) || {};
     const owned = new Set(sheet.skills || []);
     const gaps = skillGaps(sheet);
+    const life = (charOf(id) || {}).life || {};
+    const lost = column => (life[FIELDS[column]] === false ? 'lost' : '');
     const gap = at => `<i class="gap ${gaps[at % 6] ? 'fill' : ''}"></i>`;
-    const cell = name => {
+    const cell = (name, column) => {
       const goal = targetOf(id, name);
-      return `<button type="button" class="${owned.has(name) ? 'own' : ''} ${name === picked ? 'on' : ''}" data-skill="${esc(name)}"><span>${esc(name)}</span>${goal ? `<b>${goal.value}</b>` : ''}</button>`;
+      return `<button type="button" class="${owned.has(name) ? 'own' : ''} ${name === picked ? 'on' : ''} ${lost(column)}" data-skill="${esc(name)}"><span>${esc(name)}</span>${goal ? `<b>${goal.value}</b>` : ''}</button>`;
     };
     const line = cells => cells.map((html, i) => gap(i) + html).join('') + gap(6);
-    return `<div class="sgb-skills">${line(FIELDS.map(f => `<b>${f}</b>`))}${X()
+    return `<div class="sgb-skills">${line(FIELDS.map((f, i) => `<b class="${lost(i)}" data-field="${f}">${f}</b>`))}${X()
       .SKILLS.map(row => line(row.map(cell)))
       .join('')}</div>`;
   }

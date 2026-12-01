@@ -79,6 +79,7 @@ html[data-vt="wh"] .sgb-card>b em{color:rgba(0,0,0,1)!important}
 html[data-vt="wh"] .sgb-tabs button.on{color:rgba(0,0,0,1)!important}
 html[data-vt="wh"] .sgb-num.on{color:rgba(0,0,0,1)!important}
 html[data-vt="wh"] .sgb-pips i.off{color:rgba(0,0,0,1)!important}
+html[data-vt="wh"] .sgb-skills>b.pick{color:rgba(0,0,0,1)!important}
 html[data-vt="wh"] .btn:is(.on,.arm){background:rgba(96,172,255,1)!important;color:rgba(0,0,0,1)!important;border-color:rgba(96,172,255,1)!important}
 html[data-vt="wh"] .phone .ptitle .pname{font-weight:700!important}
 html[data-vt="wh"] .phone .ptitle .btn{background:transparent!important;color:rgba(0,0,0,1)!important;border-color:rgba(0,0,0,0.55)!important}

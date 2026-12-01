@@ -369,3 +369,8 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-skills>b{background:var(--fg,#eee);color:var(--bg,#000);font-size:12px;text-align:center;padding:2px 0}
 .sgb-skills i.gap{background:var(--bg2,#111)}
 .sgb-skills i.gap.fill{background:var(--yel,#ffd12e);opacity:.55}
+
+/* 12-01 16:02 망령 「피해 입음에도 특기표」: 잃은 분야 줄 · 사격전 창에서 고른 분야 머리 */
+.sgb-skills .lost{opacity:.4;text-decoration:line-through}
+.sgb-skills>b[data-field]{cursor:default}
+.sgb-skills>b.pick{background:var(--red,#e4002b);color:#fff}

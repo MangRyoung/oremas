@@ -99,6 +99,7 @@
      특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
      칸을 누르면 그 특기로 고른다(숨은 칸 data-f="skill" 에 적는다).
      12-01 15:59 망령 「특기분야 사이의 공백 갭은 있는편이 판정난이도 눈으로 볼 때 좋지 않나?」: 분야 사이(와 양 끝)에 갭 줄을 둔다 — 메운 갭(특기분야의 양옆 · 시트에서 더 메운 것)은 칠한다.
+     12-01 16:02 망령 「피해 입음에도 특기표 나오게」: 잃은 분야의 줄은 흐리게 · 줄 긋기(lost). 사격전 분야 고르기 창(openShot)에도 맞은 닌자의 특기표를 같이 보여 준다.
      skillGaps = 갭 여섯 칸(0 = 기술 왼쪽이자 요술 오른쪽, n = n번째 분야의 왼쪽) */
   function skillGaps(sheet) {
     const gaps = X().fieldGaps(sheet.field);
@@ -112,13 +113,15 @@
     const sheet = sheetOf(id) || {};
     const owned = new Set(sheet.skills || []);
     const gaps = skillGaps(sheet);
+    const life = (charOf(id) || {}).life || {};
+    const lost = column => (life[FIELDS[column]] === false ? 'lost' : '');
     const gap = at => `<i class="gap ${gaps[at % 6] ? 'fill' : ''}"></i>`;
-    const cell = name => {
+    const cell = (name, column) => {
       const goal = targetOf(id, name);
-      return `<button type="button" class="${owned.has(name) ? 'own' : ''} ${name === picked ? 'on' : ''}" data-skill="${esc(name)}"><span>${esc(name)}</span>${goal ? `<b>${goal.value}</b>` : ''}</button>`;
+      return `<button type="button" class="${owned.has(name) ? 'own' : ''} ${name === picked ? 'on' : ''} ${lost(column)}" data-skill="${esc(name)}"><span>${esc(name)}</span>${goal ? `<b>${goal.value}</b>` : ''}</button>`;
     };
     const line = cells => cells.map((html, i) => gap(i) + html).join('') + gap(6);
-    return `<div class="sgb-skills">${line(FIELDS.map(f => `<b>${f}</b>`))}${X()
+    return `<div class="sgb-skills">${line(FIELDS.map((f, i) => `<b class="${lost(i)}" data-field="${f}">${f}</b>`))}${X()
       .SKILLS.map(row => line(row.map(cell)))
       .join('')}</div>`;
   }

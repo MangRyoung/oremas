@@ -77,10 +77,18 @@
     const spare = Math.min(+c.shot.n - need, (+c.ex || 0) - (+c.exLost || 0));
     const m = A().openModal(
       `<h3>사격전 대미지 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">${esc(c.shot.from ? c.shot.from + ' 쪽' : '공격한 쪽')}이 잃을 분야 ${need}개를 골라요${spare > 0 ? ` · 남는 ${spare}점은 추가 생명력에서` : ''}</div>
+      ${skillTableHtml(id, '')}<div class="small muted" style="margin:6px 0">표의 분야 이름을 눌러도 골라져요.</div>
       <div class="row sgb-shot" style="gap:6px;flex-wrap:wrap">${alive.map(f => `<label class="sgb-many"><input type="checkbox" value="${f}"> ${f}</label>`).join('') || '<small class="muted">남은 분야가 없어요</small>'}</div>
       <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbShotGo">대미지 주기</button></div>`
     );
     m.querySelector('[data-x]').onclick = () => A().closeModal();
+    m.addEventListener('click', e => {
+      const head = e.target.closest('[data-field]');
+      const box = head && m.querySelector(`.sgb-shot input[value="${head.dataset.field}"]`);
+      if (!box) return;
+      box.checked = !box.checked;
+      head.classList.toggle('pick', box.checked);
+    });
     m.querySelector('#sgbShotGo').onclick = () => {
       const picked = [...m.querySelectorAll('.sgb-shot input:checked')].map(x => x.value);
       if (picked.length !== need) return A().toast(`분야를 ${need}개 골라 주세요 (지금 ${picked.length}개)`);
