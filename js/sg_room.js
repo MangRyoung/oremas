@@ -472,18 +472,23 @@ window.OM_SG_UI = (() => {
     await A().sysLog(`🎲 ${table} 1D6 = ${roll}${h ? ` → ${h.icon} ${h.n}` : ''}`, 'battle');
     if (h) addHencho(id, h.n);
   }
+  /* 12-01 망령 「굴려서 겹치면 골라야 되니까 띄워야 된다」: 접근전 1D6 이 이미 잃은 분야면 맞은 쪽이 남은 분야에서 고른다 —
+     사격전과 같은 고르기 창(shot, 고르는 사람 = 맞은 닌자 · melee 표시). 다른 사람이 고를 사격전이 이미 걸려 있을 때만 무작위로 정한다 */
   async function meleeDamage(id, points) {
     for (let k = 0; k < points; k++) {
       const c = charOf(id);
       const alive = FIELDS.filter(f => (c.life || {})[f] !== false);
       const rolled = FIELDS[d6() - 1];
-      const field = alive.includes(rolled) ? rolled : alive[Math.floor(Math.random() * alive.length)];
-      if (field) await A().set(path(id, 'life', field), false);
+      const waiting = +(c.shot || {}).n || 0;
+      const choose = !alive.includes(rolled) && alive.length > waiting && (!c.shot || c.shot.by === id);
+      const field = alive.includes(rolled) ? rolled : choose ? '' : alive[Math.floor(Math.random() * alive.length)];
+      if (choose) await A().set(path(id, 'shot'), { n: waiting + 1, by: id, from: c.name, melee: true });
+      else if (field) await A().set(path(id, 'life', field), false);
       else if ((+c.ex || 0) - (+c.exLost || 0) > 0) await A().set(path(id, 'exLost'), (+c.exLost || 0) + 1);
-      A().sysLog(
-        `${c.name} — 접근전 대미지: 1D6 → ${rolled}${field && field !== rolled ? `(이미 잃음) → ${field}` : ''}${field ? ' 생명력 잃음' : ' · 남은 분야 없음'}`,
-        'battle'
-      );
+      const result = choose
+        ? `(이미 잃음) → ${c.name} 쪽이 잃을 분야를 골라 주세요`
+        : `${field && field !== rolled ? `(이미 잃음) → ${field}` : ''}${field ? ' 생명력 잃음' : ' · 남은 분야 없음'}`;
+      A().sysLog(`${c.name} — 접근전 대미지: 1D6 → ${rolled}${result}`, 'battle');
     }
   }
   /* 12-01 망령 「시노비 작업 계속」(474 남은 것): 사격전은 공격한 쪽이 분야를 고른다 — 맞은 닌자에 shot {n, by, from} 을 적어 두면
@@ -494,13 +499,23 @@ window.OM_SG_UI = (() => {
     await A().set(path(id, 'shot'), { n: (+(c.shot || {}).n || 0) + points, by: byId || '', from: by ? by.name : '' });
     A().sysLog(`${c.name} — 사격전 대미지 ${points}점: ${by ? by.name + ' 쪽이' : '공격한 쪽이'} 잃을 분야를 골라 주세요`, 'battle');
   }
+  const shotKind = c => (c.shot && c.shot.melee ? '접근전' : '사격전');
+  /* 고를 분야가 생기면 고르는 사람 화면에 창이 바로 뜬다(같은 건은 한 번만 — 닫았으면 내 칸의 단추로 다시 연다) */
+  const SHOT_ASKED = new Set();
+  function askShots(list) {
+    const mineToPick = c => c.shot && !c.out && (mine(c.shot.by) || (isGm() && !seated(c.shot.by)));
+    const next = list.find(c => mineToPick(c) && !SHOT_ASKED.has(`${c.id}|${round()}|${c.shot.n}|${c.shot.by}`));
+    if (!next) return;
+    SHOT_ASKED.add(`${next.id}|${round()}|${next.shot.n}|${next.shot.by}`);
+    openShot(next.id);
+  }
   function openShot(id) {
     const c = charOf(id);
     const alive = FIELDS.filter(f => (c.life || {})[f] !== false);
     const need = Math.min(+c.shot.n, alive.length);
     const spare = Math.min(+c.shot.n - need, (+c.ex || 0) - (+c.exLost || 0));
     const m = A().openModal(
-      `<h3>사격전 대미지 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">${esc(c.shot.from ? c.shot.from + ' 쪽' : '공격한 쪽')}이 잃을 분야 ${need}개를 골라요${spare > 0 ? ` · 남는 ${spare}점은 추가 생명력에서` : ''}</div>
+      `<h3>${shotKind(c)} 대미지 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">${esc(c.shot.from ? c.shot.from + ' 쪽' : '공격한 쪽')}이 잃을 분야 ${need}개를 골라요${spare > 0 ? ` · 남는 ${spare}점은 추가 생명력에서` : ''}</div>
       ${skillTableHtml(id, '')}<div class="small muted" style="margin:6px 0">표의 분야 이름을 눌러도 골라져요.</div>
       <div class="row sgb-shot" style="gap:6px;flex-wrap:wrap">${alive.map(f => `<label class="sgb-many"><input type="checkbox" value="${f}"> ${f}</label>`).join('') || '<small class="muted">남은 분야가 없어요</small>'}</div>
       <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbShotGo">대미지 주기</button></div>`
@@ -523,7 +538,7 @@ window.OM_SG_UI = (() => {
         [path(id, 'shot'), null]
       ]);
       A().sysLog(
-        `${c.name} — 사격전 대미지: ${picked.join(' · ') || '분야 없음'}${spare > 0 ? ` · 추가 생명력 ${spare}` : ''} 잃음${c.shot.from ? ` (${c.shot.from} 쪽이 고름)` : ''}`,
+        `${c.name} — ${shotKind(c)} 대미지: ${picked.join(' · ') || '분야 없음'}${spare > 0 ? ` · 추가 생명력 ${spare}` : ''} 잃음${c.shot.from ? ` (${c.shot.from} 쪽이 고름)` : ''}`,
         'battle'
       );
     };
@@ -1233,7 +1248,7 @@ window.OM_SG_UI = (() => {
     const henLines = (c.hencho || []).length ? `<div class="sgb-henfx">${[...new Set(c.hencho)].map(henLineHtml).join('')}</div>` : '';
     const shot =
       c.shot && !c.out && (isGm() || mine(c.shot.by))
-        ? `<button type="button" class="btn xs sgb-evade" data-shot="${esc(c.id)}">사격전 ${+c.shot.n}점 — 분야 고르기</button>`
+        ? `<button type="button" class="btn xs sgb-evade" data-shot="${esc(c.id)}">${shotKind(c)} ${+c.shot.n}점 — 분야 고르기</button>`
         : '';
     const locks = (c.locks || []).length ? `<div class="sgb-locks">봉인 · ${c.locks.map(l => esc(l.what)).join(' · ')}</div>` : '';
     const act = E && !c.out ? `<button type="button" class="btn xs pri" data-act="${esc(c.id)}">행동</button>` : '';
@@ -1350,6 +1365,35 @@ window.OM_SG_UI = (() => {
     drawStage(area);
     placeStands(area, L);
   }
+  /* 12-01 망령 「조우 가시성을 올려줄 요소」 → 16:16 「안한거 다 해봐」: 간격 자 — 내 닌자의 공격 인법이 닿는 속도 칸을 간격마다 띠 하나로(대기 띠 바로 위).
+     내가 다루는 닌자의 것만 그린다(인법은 시트에서 읽으므로 남의 것은 애초에 안 나온다) */
+  function rulerHtml(c) {
+    const byRange = {};
+    ((sheetOf(c.id) || {}).ninpo || [])
+      .filter(n => n.type === '공격' && rangeOf(n) != null)
+      .forEach(n => (byRange[rangeOf(n)] = (byRange[rangeOf(n)] || []).concat(n.n)));
+    const reach = range => chars().filter(t => t.id !== c.id && !t.out && t.pos != null && Math.abs(t.pos - c.pos) <= range);
+    return Object.keys(byRange)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map(range => {
+        const from = Math.max(0, c.pos - range);
+        const to = Math.min(7, c.pos + range);
+        const names = reach(range).map(t => t.name);
+        return `<div class="sgb-rule" style="margin-left:${from * 12.5}%;width:${(to - from + 1) * 12.5}%" title="간격 ${range} — ${esc(byRange[range].join(' · '))} / 닿는 상대: ${esc(names.join(' · ') || '없음')}"><b>간격 ${range}</b><span>${esc(byRange[range].join(' · '))}</span><i>${names.length}명</i></div>`;
+      })
+      .join('');
+  }
+  function placeRuler(area, now) {
+    let ruler = area.querySelector('.sgb-ruler');
+    if (!ruler) {
+      ruler = document.createElement('div');
+      ruler.className = 'sgb-ruler';
+      area.appendChild(ruler);
+    }
+    const html = now && canEdit(now.id) && phase() === 'open' && now.pos != null && !now.out ? rulerHtml(now) : '';
+    if (ruler.innerHTML !== html) ruler.innerHTML = html;
+  }
   let ROOT = null;
   function draw() {
     drawRpBar();
@@ -1361,7 +1405,9 @@ window.OM_SG_UI = (() => {
     ROOT.querySelector('.sgb-row').innerHTML = L.map(c => miniHtml(c, now && now.id)).join('');
     ROOT.querySelector('.sgb-plots').innerHTML = plotBarHtml();
     placeTokens(ROOT.querySelector('.sgb-area'));
+    placeRuler(ROOT.querySelector('.sgb-area'), now);
     effects(L);
+    askShots(L);
     loadSheets();
   }
   /* ── 조각 10_fx.js — 연출: 수리검 · 인법 줄 · 오의 컷인 · 상태 보고 울리기 ── */

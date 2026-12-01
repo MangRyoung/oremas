@@ -76,7 +76,7 @@
     const henLines = (c.hencho || []).length ? `<div class="sgb-henfx">${[...new Set(c.hencho)].map(henLineHtml).join('')}</div>` : '';
     const shot =
       c.shot && !c.out && (isGm() || mine(c.shot.by))
-        ? `<button type="button" class="btn xs sgb-evade" data-shot="${esc(c.id)}">사격전 ${+c.shot.n}점 — 분야 고르기</button>`
+        ? `<button type="button" class="btn xs sgb-evade" data-shot="${esc(c.id)}">${shotKind(c)} ${+c.shot.n}점 — 분야 고르기</button>`
         : '';
     const locks = (c.locks || []).length ? `<div class="sgb-locks">봉인 · ${c.locks.map(l => esc(l.what)).join(' · ')}</div>` : '';
     const act = E && !c.out ? `<button type="button" class="btn xs pri" data-act="${esc(c.id)}">행동</button>` : '';
@@ -193,6 +193,35 @@
     drawStage(area);
     placeStands(area, L);
   }
+  /* 12-01 망령 「조우 가시성을 올려줄 요소」 → 16:16 「안한거 다 해봐」: 간격 자 — 내 닌자의 공격 인법이 닿는 속도 칸을 간격마다 띠 하나로(대기 띠 바로 위).
+     내가 다루는 닌자의 것만 그린다(인법은 시트에서 읽으므로 남의 것은 애초에 안 나온다) */
+  function rulerHtml(c) {
+    const byRange = {};
+    ((sheetOf(c.id) || {}).ninpo || [])
+      .filter(n => n.type === '공격' && rangeOf(n) != null)
+      .forEach(n => (byRange[rangeOf(n)] = (byRange[rangeOf(n)] || []).concat(n.n)));
+    const reach = range => chars().filter(t => t.id !== c.id && !t.out && t.pos != null && Math.abs(t.pos - c.pos) <= range);
+    return Object.keys(byRange)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map(range => {
+        const from = Math.max(0, c.pos - range);
+        const to = Math.min(7, c.pos + range);
+        const names = reach(range).map(t => t.name);
+        return `<div class="sgb-rule" style="margin-left:${from * 12.5}%;width:${(to - from + 1) * 12.5}%" title="간격 ${range} — ${esc(byRange[range].join(' · '))} / 닿는 상대: ${esc(names.join(' · ') || '없음')}"><b>간격 ${range}</b><span>${esc(byRange[range].join(' · '))}</span><i>${names.length}명</i></div>`;
+      })
+      .join('');
+  }
+  function placeRuler(area, now) {
+    let ruler = area.querySelector('.sgb-ruler');
+    if (!ruler) {
+      ruler = document.createElement('div');
+      ruler.className = 'sgb-ruler';
+      area.appendChild(ruler);
+    }
+    const html = now && canEdit(now.id) && phase() === 'open' && now.pos != null && !now.out ? rulerHtml(now) : '';
+    if (ruler.innerHTML !== html) ruler.innerHTML = html;
+  }
   let ROOT = null;
   function draw() {
     drawRpBar();
@@ -204,6 +233,8 @@
     ROOT.querySelector('.sgb-row').innerHTML = L.map(c => miniHtml(c, now && now.id)).join('');
     ROOT.querySelector('.sgb-plots').innerHTML = plotBarHtml();
     placeTokens(ROOT.querySelector('.sgb-area'));
+    placeRuler(ROOT.querySelector('.sgb-area'), now);
     effects(L);
+    askShots(L);
     loadSheets();
   }
