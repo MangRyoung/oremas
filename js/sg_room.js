@@ -247,7 +247,7 @@ window.OM_SG_UI = (() => {
     await releaseHeld();
     if (!end) await fieldRoundRoll();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
-    chars().forEach(c => ops.push([path(c.id, 'cost'), null], [path(c.id, 'pend'), null]));
+    chars().forEach(c => ops.push([path(c.id, 'cost'), null], [path(c.id, 'pend'), null], [path(c.id, 'acted'), null]));
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'peek'], null]);
     if (!end) roundEndRolls();
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
@@ -514,6 +514,12 @@ window.OM_SG_UI = (() => {
     await A().setMany(targets.map(t => [path(t.id, 'pend'), pend]));
     return true;
   }
+  /* 공격 인법을 실제로 썼으면 그 닌자의 이번 라운드 행동은 끝 */
+  async function useNinpoAct(id, index, targetIds, mods) {
+    const used = await useNinpo(id, index, targetIds, mods);
+    if (used && ((sheetOf(id) || {}).ninpo || [])[index].type === '공격') await setActed(id, true);
+    return used;
+  }
   /* 12-01 망령 「개선할건 개선 하도록」: 인법 효과 글에서 대미지를 읽어 회피 실패 때 생명력 칸까지 처리한다.
      무엇을 읽을지는 세션 노트 sg_db.js 의 ninpoAuto(자동화 구문 · 없으면 효과 글)가 정한다 — 대미지 · 변조 · 회피/명중 보정.
      접근전 = 1D6 으로 분야(이미 잃은 분야면 남은 것 중 무작위 · 없으면 추가 생명력), 집단전 = 변조표 굴림, 사격전 = 공격한 쪽이 고른다(shotDamage) */
@@ -645,10 +651,20 @@ window.OM_SG_UI = (() => {
   /* 12-01 17:06 망령 「같은 플롯일 땐 공격 처리가 즉시 적용되는게 아니라 플롯에서 다 행동 끝나면 동시 적용 처리 되는 룰도」:
      때린 닌자와 같은 속도 칸에 다른 닌자가 있으면(동시 행동) 대미지를 바로 넣지 않고 방에 모아 둔다(battle.sg.held) —
      GM 이 위 띠의 「동시 행동 끝」을 누르면(또는 다음 라운드로 넘어갈 때) 한꺼번에 들어간다. 집단전 대미지(변조표 굴림)도 같이 미뤄진다. 오의에 딸린 변조 · 인법의 다른 효과는 미루지 않는다 */
+  /* 12-01 18:11 망령 「개선할거 다 시작」(514 개선점 5): 닌자마다 이번 라운드 「행동 끝」(sg.acted) — 공격 인법 · 오의를 쓰면 저절로 켜지고 내 칸 머리의 단추로도 켜고 끈다.
+     같은 속도의 닌자가 모두 행동을 끝내면 모아 둔 대미지가 저절로 들어가고, 그 뒤에 생기는 대미지(늦은 회피 실패)는 바로 든다 */
+  const speedGroup = pos => chars().filter(t => !t.out && t.pos === pos);
+  const groupDone = pos => speedGroup(pos).every(t => t.acted);
   const actsTogether = byId => {
     const by = charOf(byId);
-    return !!by && phase() === 'open' && by.pos != null && chars().some(t => t.id !== byId && !t.out && t.pos === by.pos);
+    return !!by && phase() === 'open' && by.pos != null && speedGroup(by.pos).length > 1 && !groupDone(by.pos);
   };
+  async function setActed(id, on) {
+    const c = charOf(id);
+    if (!c || !!c.acted === on) return;
+    await A().set(path(id, 'acted'), on || null);
+    if (on && c.pos != null && (meta().held || []).length && groupDone(c.pos)) await releaseHeld();
+  }
   async function applyDamage(id, list, byId) {
     if (!(list || []).length) return;
     if (!actsTogether(byId)) return dealDamage(id, list, byId);
@@ -811,11 +827,11 @@ window.OM_SG_UI = (() => {
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
   }
   async function ougiHit(now, target) {
-    if ((now.dmg || []).length) {
-      await A().sysLog(`『${now.n}』 → ${charOf(target).name}`, 'battle');
-      await applyDamage(target, now.dmg, now.id);
-    }
-    if (now.hencho) await rollHencho(target, '변조표');
+    /* 18:11 (514 개선점 5): 오의에 딸린 변조(변조표 굴림 = 집단전 1점과 같은 처리)도 대미지와 함께 넘겨 동시 행동이면 같이 미뤄지게 */
+    const list = (now.dmg || []).concat(now.hencho ? [{ kind: '집단전', n: 1 }] : []);
+    if (!list.length) return;
+    await A().sysLog(`『${now.n}』 → ${charOf(target).name}`, 'battle');
+    await applyDamage(target, list, now.id);
   }
   async function useOugi(id, index, targets) {
     const c = charOf(id);
@@ -846,6 +862,7 @@ window.OM_SG_UI = (() => {
       [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
     ]);
     if (!canBreak) await ougiEffect(now);
+    if (now.targets.length) await setActed(id, true);
   }
   /* ── 조각 07_act.js — 정보 넘기기 · 행동 창 ── */
   /* 정보 넘기기: 비밀 · 거처 · 오의를 모두에게(채팅) 또는 한 사람에게(귓속말). 귓속말일 때는 「넘겼다」는 사실만 모두에게 보인다 */
@@ -946,10 +963,14 @@ window.OM_SG_UI = (() => {
   /* 12-01 16:59 망령 「코스트 펌블 스페셜치 같은 경우는 클릭해서 바꿀 수 있게」: 머리의 세 값은 눌러서 고치는 칸 — 코스트 = 이번 라운드에 쓴 양,
      펌블 = 지금 펌블치(고친 만큼이 fumbleMod 로 남아 속도 · 전장이 바뀌어도 따라간다), 스페셜 = 이 닌자의 스페셜치 */
   function actHeadHtml(c) {
+    const acted =
+      phase() === 'open' && c.pos != null
+        ? `<button type="button" class="btn xs ${c.acted ? 'pri' : ''}" data-acted="${esc(c.id)}" title="이번 라운드 행동을 끝냈는지 — 같은 속도가 모두 끝나면 모아 둔 대미지가 들어가요">${c.acted ? '행동 끝 ✓' : '행동 끝'}</button>`
+        : '';
     const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${c.pos != null ? '/' + c.pos : ''}</label>`;
     const fumble = `<label class="sgb-stat" title="펌블치 — 눌러서 고쳐요(인법 · 배경 효과 등)"><small>펌블</small><input type="number" data-f="fumble" min="2" max="12" value="${fumbleOf(c)}"></label>`;
     const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
-    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
+    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}${acted}</div>`;
   }
   /* 12-01 15:40 망령 「판정 표를 첨부시키고 좀 더 시각적으로 … 특기는 특기표 칸 칠해둔걸 보여줘야 … 판정 값은 어떻게 편하게 보라고?」:
      특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
@@ -1078,7 +1099,7 @@ window.OM_SG_UI = (() => {
     const modOf = key => +(root.querySelector(`[data-ninmod="${index}|${key}"]`) || {}).value || 0;
     /* 12-01 17:19 망령 「최후의 일격은 서포트+공격 인법 조합 가능해」: 서포트 인법은 써도 이어지고, 공격 인법을 쓰면 그 뒤 사망 */
     const last = !!charOf(id).lastStrike && ((sheetOf(id) || {}).ninpo || [])[+index].type === '공격';
-    useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') }).then(
+    useNinpoAct(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') }).then(
       used => used && last && die(id, '최후의 일격을 날렸어요')
     );
   }
@@ -1905,6 +1926,24 @@ window.OM_SG_UI = (() => {
       [path(id, 'emoPick'), null]
     ]);
     A().sysLog(`${c.name} → ${other ? other.name : '?'} : 감정 「${name}」`, 'battle');
+    if (other) noteFeel(id, other.name, name);
+  }
+  /* 12-01 15:25 망령 「맺은 감정은 시트 인물란에도 자동으로」(「응 그게 좋을 듯」) → 18:11 「개선할거 다 시작」: 감정을 맺거나 바꾸면 그 닌자의 세션 노트 시트 인물란에 적는다.
+     온 시트 문서(pcp — 그 PL 과 GM 만)만 고친다: 같은 이름의 줄이 있으면 감정 칸만, 없으면 새 줄. 공개 사본(pc)은 건드리지 않는다(인물란을 공개로 둔 시트는 노트에서 저장할 때 맞춰진다).
+     NPC · 요마 시트나 노트를 못 읽는 자리에서는 조용히 넘어간다 */
+  async function noteFeel(id, otherName, kind) {
+    try {
+      const camp = await window.OM_NOTES.linked();
+      const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pcp']);
+      const doc = docs.find(d => d.kind === 'pcp' && d.id === id && d.data && d.data.sg);
+      if (!doc) return;
+      const persons = (doc.data.sg.persons || []).slice();
+      const at = persons.findIndex(p => p.n === otherName);
+      if (at >= 0) persons[at] = Object.assign({}, persons[at], { emo: kind || '' });
+      else if (kind) persons.push({ n: otherName, loc: false, secret: false, ougi: false, emo: kind, etc: '' });
+      const data = Object.assign({}, doc.data, { sg: Object.assign({}, doc.data.sg, { persons }) });
+      await S().ntPut(camp.id, noteSecret(camp.id), 'pcp', id, data, 'pl:' + id);
+    } catch (e) {}
   }
   /* 12-01 망령 「전부 다」(정보 · 감정 자동): 정보 판정에 성공하면 info = {상대: {거처, 비밀}} 에 적고 패널에 칩으로 보인다 — 내용 글은 상대나 GM 이 「정보 넘기기」로.
      감정 수정: 감정을 가진 쪽이 칩의 ± 를 누르면 상대의 다음 판정에 플러스 감정은 +1 · 마이너스 감정은 −1 (emoMod — 판정 때 얹고 지운다) */
@@ -2283,11 +2322,41 @@ window.OM_SG_UI = (() => {
       })
       .join('');
   }
+  /* 12-01 18:11 (514 개선점 7): 프라이즈 · 에니그마의 「가진 사람」을 이 창에서 바꾼다 — 도안 문서(sgplan · GM 만)에 적고,
+     프라이즈는 닌자 소지품에도 옮긴다(앞 사람 것에서 빼고 새 사람에게 한 개) */
+  function holderSelectHtml(listKey, i, holder) {
+    const names = [''].concat(chars().map(c => c.name));
+    const options = (names.includes(holder || '') ? names : names.concat(holder))
+      .map(name => `<option value="${esc(name)}" ${name === (holder || '') ? 'selected' : ''}>${esc(name || '아무도 없음')}</option>`)
+      .join('');
+    return `<select data-planholder="${listKey}|${i}" title="지금 가진 사람">${options}</select>`;
+  }
+  async function setHolder(plan, listKey, index, name) {
+    const row = plan[listKey][index];
+    const before = chars().find(c => c.name === row.holder);
+    const after = chars().find(c => c.name === name);
+    row.holder = name;
+    const camp = await window.OM_NOTES.linked();
+    await S().ntPut(camp.id, noteSecret(camp.id), 'sgplan', 'main', plan, 'gm');
+    if (listKey === 'prizes' && row.n) {
+      const ops = [];
+      if (before) ops.push([path(before.id, 'items'), withBasics(before.items).filter(it => it.n !== row.n)]);
+      if (after)
+        ops.push([
+          path(after.id, 'items'),
+          withBasics(after.items)
+            .filter(it => it.n !== row.n)
+            .concat({ n: row.n, c: 1 })
+        ]);
+      if (ops.length) await A().setMany(ops);
+    }
+    A().sysLog(`【${listKey === 'prizes' ? '프라이즈' : '에니그마'}】 ${row.n || ''} — 가진 사람: ${name || '아무도 없음'}`, 'battle');
+  }
   function planBoxHtml(plan, listKey, label) {
     return (plan[listKey] || [])
       .map(
         (row, i) =>
-          `<div class="sgb-nin"><div class="sgb-ninhead"><b>${esc(row.n || '')}</b><span class="sgb-tag">${label}</span>${row.holder ? metaHtml('가진 사람 ' + row.holder) : ''}<span class="sgb-sp"></span><button type="button" class="btn xs" data-planshow="${listKey}|${i}" title="이름과 공개 글만 채팅에 내요">공개 글 내기</button></div>${row.pub ? `<div class="sgb-ninfx pre">${esc(row.pub)}</div>` : ''}${row.secret ? `<div class="sgb-ninfx pre"><b>비밀(GM)</b> ${esc(row.secret)}</div>` : ''}</div>`
+          `<div class="sgb-nin"><div class="sgb-ninhead"><b>${esc(row.n || '')}</b><span class="sgb-tag">${label}</span><span class="sgb-sp"></span>${holderSelectHtml(listKey, i, row.holder)}<button type="button" class="btn xs" data-planshow="${listKey}|${i}" title="이름과 공개 글만 채팅에 내요">공개 글 내기</button></div>${row.pub ? `<div class="sgb-ninfx pre">${esc(row.pub)}</div>` : ''}${row.secret ? `<div class="sgb-ninfx pre"><b>비밀(GM)</b> ${esc(row.secret)}</div>` : ''}</div>`
       )
       .join('');
   }
@@ -2317,6 +2386,11 @@ window.OM_SG_UI = (() => {
     const modal = A().openModal(
       `<div class="mhead"><h2>도안${plan.title ? ' — ' + esc(plan.title) : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">GM 만 보는 창이에요. 고치기는 세션 노트의 「시나리오 → 도안」에서.</div>${cycleFix}${sumBlock('핸드아웃', planHandHtml(plan))}${sumBlock('페이즈 이벤트', planEventsHtml(plan))}${sumBlock('프라이즈 · 에니그마', boxes)}`
     );
+    modal.addEventListener('change', e => {
+      if (!e.target.dataset.planholder) return;
+      const [listKey, i] = e.target.dataset.planholder.split('|');
+      setHolder(plan, listKey, +i, e.target.value);
+    });
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -2351,7 +2425,7 @@ window.OM_SG_UI = (() => {
             : '플롯 중'
           : c.pos == null
             ? '대기'
-            : `속도 ${c.pos}`;
+            : `속도 ${c.pos}${c.acted ? ' · 행동 끝' : ''}`;
     const hens = (c.hencho || []).map(henChipHtml).join('');
     const feels = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))
@@ -2417,6 +2491,7 @@ window.OM_SG_UI = (() => {
   async function setFeel(id, otherId, kind) {
     const c = charOf(id);
     await A().set(path(id, 'emo', otherId), kind || null);
+    noteFeel(id, charOf(otherId).name, kind);
     A().sysLog(`${c.name} — ${charOf(otherId).name}에 대한 감정: ${c.emo[otherId]} → ${kind || '지움'}`, 'battle');
     openSummary(id, 'bg');
   }
@@ -2488,6 +2563,7 @@ window.OM_SG_UI = (() => {
     if (D.reveal != null) return reveal();
     if (D.next != null) return nextRound(false);
     if (D.heldgo != null) return releaseHeld();
+    if (D.acted) return setActed(D.acted, !charOf(D.acted).acted);
     if (D.planopen != null) return openPlan();
     if (D.cyclepick != null) return openCycle();
     if (D.sceneowner != null) return openSceneOwner();

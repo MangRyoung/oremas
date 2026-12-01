@@ -40,11 +40,41 @@
       })
       .join('');
   }
+  /* 12-01 18:11 (514 개선점 7): 프라이즈 · 에니그마의 「가진 사람」을 이 창에서 바꾼다 — 도안 문서(sgplan · GM 만)에 적고,
+     프라이즈는 닌자 소지품에도 옮긴다(앞 사람 것에서 빼고 새 사람에게 한 개) */
+  function holderSelectHtml(listKey, i, holder) {
+    const names = [''].concat(chars().map(c => c.name));
+    const options = (names.includes(holder || '') ? names : names.concat(holder))
+      .map(name => `<option value="${esc(name)}" ${name === (holder || '') ? 'selected' : ''}>${esc(name || '아무도 없음')}</option>`)
+      .join('');
+    return `<select data-planholder="${listKey}|${i}" title="지금 가진 사람">${options}</select>`;
+  }
+  async function setHolder(plan, listKey, index, name) {
+    const row = plan[listKey][index];
+    const before = chars().find(c => c.name === row.holder);
+    const after = chars().find(c => c.name === name);
+    row.holder = name;
+    const camp = await window.OM_NOTES.linked();
+    await S().ntPut(camp.id, noteSecret(camp.id), 'sgplan', 'main', plan, 'gm');
+    if (listKey === 'prizes' && row.n) {
+      const ops = [];
+      if (before) ops.push([path(before.id, 'items'), withBasics(before.items).filter(it => it.n !== row.n)]);
+      if (after)
+        ops.push([
+          path(after.id, 'items'),
+          withBasics(after.items)
+            .filter(it => it.n !== row.n)
+            .concat({ n: row.n, c: 1 })
+        ]);
+      if (ops.length) await A().setMany(ops);
+    }
+    A().sysLog(`【${listKey === 'prizes' ? '프라이즈' : '에니그마'}】 ${row.n || ''} — 가진 사람: ${name || '아무도 없음'}`, 'battle');
+  }
   function planBoxHtml(plan, listKey, label) {
     return (plan[listKey] || [])
       .map(
         (row, i) =>
-          `<div class="sgb-nin"><div class="sgb-ninhead"><b>${esc(row.n || '')}</b><span class="sgb-tag">${label}</span>${row.holder ? metaHtml('가진 사람 ' + row.holder) : ''}<span class="sgb-sp"></span><button type="button" class="btn xs" data-planshow="${listKey}|${i}" title="이름과 공개 글만 채팅에 내요">공개 글 내기</button></div>${row.pub ? `<div class="sgb-ninfx pre">${esc(row.pub)}</div>` : ''}${row.secret ? `<div class="sgb-ninfx pre"><b>비밀(GM)</b> ${esc(row.secret)}</div>` : ''}</div>`
+          `<div class="sgb-nin"><div class="sgb-ninhead"><b>${esc(row.n || '')}</b><span class="sgb-tag">${label}</span><span class="sgb-sp"></span>${holderSelectHtml(listKey, i, row.holder)}<button type="button" class="btn xs" data-planshow="${listKey}|${i}" title="이름과 공개 글만 채팅에 내요">공개 글 내기</button></div>${row.pub ? `<div class="sgb-ninfx pre">${esc(row.pub)}</div>` : ''}${row.secret ? `<div class="sgb-ninfx pre"><b>비밀(GM)</b> ${esc(row.secret)}</div>` : ''}</div>`
       )
       .join('');
   }
@@ -74,6 +104,11 @@
     const modal = A().openModal(
       `<div class="mhead"><h2>도안${plan.title ? ' — ' + esc(plan.title) : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">GM 만 보는 창이에요. 고치기는 세션 노트의 「시나리오 → 도안」에서.</div>${cycleFix}${sumBlock('핸드아웃', planHandHtml(plan))}${sumBlock('페이즈 이벤트', planEventsHtml(plan))}${sumBlock('프라이즈 · 에니그마', boxes)}`
     );
+    modal.addEventListener('change', e => {
+      if (!e.target.dataset.planholder) return;
+      const [listKey, i] = e.target.dataset.planholder.split('|');
+      setHolder(plan, listKey, +i, e.target.value);
+    });
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;

@@ -123,11 +123,11 @@
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
   }
   async function ougiHit(now, target) {
-    if ((now.dmg || []).length) {
-      await A().sysLog(`『${now.n}』 → ${charOf(target).name}`, 'battle');
-      await applyDamage(target, now.dmg, now.id);
-    }
-    if (now.hencho) await rollHencho(target, '변조표');
+    /* 18:11 (514 개선점 5): 오의에 딸린 변조(변조표 굴림 = 집단전 1점과 같은 처리)도 대미지와 함께 넘겨 동시 행동이면 같이 미뤄지게 */
+    const list = (now.dmg || []).concat(now.hencho ? [{ kind: '집단전', n: 1 }] : []);
+    if (!list.length) return;
+    await A().sysLog(`『${now.n}』 → ${charOf(target).name}`, 'battle');
+    await applyDamage(target, list, now.id);
   }
   async function useOugi(id, index, targets) {
     const c = charOf(id);
@@ -158,4 +158,5 @@
       [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
     ]);
     if (!canBreak) await ougiEffect(now);
+    if (now.targets.length) await setActed(id, true);
   }

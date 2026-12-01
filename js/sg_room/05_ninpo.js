@@ -45,6 +45,12 @@
     await A().setMany(targets.map(t => [path(t.id, 'pend'), pend]));
     return true;
   }
+  /* 공격 인법을 실제로 썼으면 그 닌자의 이번 라운드 행동은 끝 */
+  async function useNinpoAct(id, index, targetIds, mods) {
+    const used = await useNinpo(id, index, targetIds, mods);
+    if (used && ((sheetOf(id) || {}).ninpo || [])[index].type === '공격') await setActed(id, true);
+    return used;
+  }
   /* 12-01 망령 「개선할건 개선 하도록」: 인법 효과 글에서 대미지를 읽어 회피 실패 때 생명력 칸까지 처리한다.
      무엇을 읽을지는 세션 노트 sg_db.js 의 ninpoAuto(자동화 구문 · 없으면 효과 글)가 정한다 — 대미지 · 변조 · 회피/명중 보정.
      접근전 = 1D6 으로 분야(이미 잃은 분야면 남은 것 중 무작위 · 없으면 추가 생명력), 집단전 = 변조표 굴림, 사격전 = 공격한 쪽이 고른다(shotDamage) */
@@ -176,10 +182,20 @@
   /* 12-01 17:06 망령 「같은 플롯일 땐 공격 처리가 즉시 적용되는게 아니라 플롯에서 다 행동 끝나면 동시 적용 처리 되는 룰도」:
      때린 닌자와 같은 속도 칸에 다른 닌자가 있으면(동시 행동) 대미지를 바로 넣지 않고 방에 모아 둔다(battle.sg.held) —
      GM 이 위 띠의 「동시 행동 끝」을 누르면(또는 다음 라운드로 넘어갈 때) 한꺼번에 들어간다. 집단전 대미지(변조표 굴림)도 같이 미뤄진다. 오의에 딸린 변조 · 인법의 다른 효과는 미루지 않는다 */
+  /* 12-01 18:11 망령 「개선할거 다 시작」(514 개선점 5): 닌자마다 이번 라운드 「행동 끝」(sg.acted) — 공격 인법 · 오의를 쓰면 저절로 켜지고 내 칸 머리의 단추로도 켜고 끈다.
+     같은 속도의 닌자가 모두 행동을 끝내면 모아 둔 대미지가 저절로 들어가고, 그 뒤에 생기는 대미지(늦은 회피 실패)는 바로 든다 */
+  const speedGroup = pos => chars().filter(t => !t.out && t.pos === pos);
+  const groupDone = pos => speedGroup(pos).every(t => t.acted);
   const actsTogether = byId => {
     const by = charOf(byId);
-    return !!by && phase() === 'open' && by.pos != null && chars().some(t => t.id !== byId && !t.out && t.pos === by.pos);
+    return !!by && phase() === 'open' && by.pos != null && speedGroup(by.pos).length > 1 && !groupDone(by.pos);
   };
+  async function setActed(id, on) {
+    const c = charOf(id);
+    if (!c || !!c.acted === on) return;
+    await A().set(path(id, 'acted'), on || null);
+    if (on && c.pos != null && (meta().held || []).length && groupDone(c.pos)) await releaseHeld();
+  }
   async function applyDamage(id, list, byId) {
     if (!(list || []).length) return;
     if (!actsTogether(byId)) return dealDamage(id, list, byId);

@@ -14,7 +14,7 @@
             : '플롯 중'
           : c.pos == null
             ? '대기'
-            : `속도 ${c.pos}`;
+            : `속도 ${c.pos}${c.acted ? ' · 행동 끝' : ''}`;
     const hens = (c.hencho || []).map(henChipHtml).join('');
     const feels = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))
@@ -80,6 +80,7 @@
   async function setFeel(id, otherId, kind) {
     const c = charOf(id);
     await A().set(path(id, 'emo', otherId), kind || null);
+    noteFeel(id, charOf(otherId).name, kind);
     A().sysLog(`${c.name} — ${charOf(otherId).name}에 대한 감정: ${c.emo[otherId]} → ${kind || '지움'}`, 'battle');
     openSummary(id, 'bg');
   }
