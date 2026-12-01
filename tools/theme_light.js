@@ -138,7 +138,8 @@ function onAccent(S, c, dir) {
     `${S} .phone .ptitle .btn:hover{background:${c('card', 0.2)}!important}`
   ];
 }
-/* 두 테마가 같이 쓰는 규칙 */
+/* 두 테마가 같이 쓰는 규칙.
+   12-01 15:48 망령 「방 제목 길어지면 이거 밀리는듯」: 웹툴 방 위 띠(.room .top)의 방 이름은 조금 작게 · 한 줄 말줄임 — 길어도 오른쪽 단추(테마 고르기)를 다음 줄로 밀지 않는다 */
 function common(t, dir) {
   const S = `html[data-vt="${t.key}"]`;
   const c = (name, alpha) => P(...t[name], alpha);
@@ -152,6 +153,7 @@ function common(t, dir) {
     `${S} *{text-shadow:none!important}`,
     `${S} .top{background:linear-gradient(${c('card2')},${c('paper2')})!important;border-bottom:${t.cut ? '3px double' : '1px solid'} ${t.cut ? c('accent') : c('line')}!important;box-shadow:0 2px 8px ${c('ink', 0.12)}!important;color:${c('ink')}!important}`,
     `${S} .top .name,${S} .top h1{font-family:${t.head}!important;font-size:24px!important;color:${c('ink')}!important}`,
+    `${S} .room .top .name{font-size:20px!important;max-width:min(26vw,340px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`,
     `${S} .btn{clip-path:none!important;border-radius:${t.radius}px!important;background:${c('card')}!important;color:${c('ink')}!important;border:1px solid ${c('line2')}!important;${t.cut ? `border-left:3px solid ${c('accent')}!important;` : ''}box-shadow:none!important;transform:none!important}`,
     `${S} .btn>*,${S} .tag>*,${S} .badge>*{transform:none!important}`,
     `${S} .tag,${S} .badge{transform:none!important;border-radius:${t.radius}px}`,

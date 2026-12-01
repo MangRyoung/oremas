@@ -87,6 +87,7 @@ html[data-vt="wh"][data-lt]{background:rgba(10,11,14,1)}
 html[data-vt="wh"] *{text-shadow:none!important}
 html[data-vt="wh"] .top{background:linear-gradient(rgba(7,8,10,1),rgba(17,19,23,1))!important;border-bottom:1px solid rgba(50,54,62,1)!important;box-shadow:0 2px 8px rgba(221,225,233,0.12)!important;color:rgba(221,225,233,1)!important}
 html[data-vt="wh"] .top .name,html[data-vt="wh"] .top h1{font-family:'Pretendard Variable',Pretendard,'Noto Sans KR',system-ui,sans-serif!important;font-size:24px!important;color:rgba(221,225,233,1)!important}
+html[data-vt="wh"] .room .top .name{font-size:20px!important;max-width:min(26vw,340px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-vt="wh"] .btn{clip-path:none!important;border-radius:6px!important;background:rgba(0,0,0,1)!important;color:rgba(221,225,233,1)!important;border:1px solid rgba(105,112,127,1)!important;box-shadow:none!important;transform:none!important}
 html[data-vt="wh"] .btn>*,html[data-vt="wh"] .tag>*,html[data-vt="wh"] .badge>*{transform:none!important}
 html[data-vt="wh"] .tag,html[data-vt="wh"] .badge{transform:none!important;border-radius:6px}
