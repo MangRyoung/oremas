@@ -54,7 +54,8 @@
       window.OM_CUTIN.synth(kind, 0.12);
     } catch (e) {}
   };
-  /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」: 판정 결과는 페이즈 띠(OM_CUTIN.phase — 방의 모두에게)로도 띄운다. 시노비 테마에서는 그 띠가 먹 튀긴 붓글씨로 보인다 (css/shinobi.css). */
+  /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」 → 「응 시노비 전용 모양 가자」: 판정 결과는 포켓몬 쪽 페이즈 띠가 아니라
+     시노비 전용 띠(10_fx.js judgeBand — 먹 붓 자국 · 주사위 눈 · 달성치/목표)로 방의 모두에게 띄운다 (battle.sg.fx kind 'judge'). */
   /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
   async function judge(id, skill, opt) {
     const c = charOf(id);
@@ -83,8 +84,14 @@
     if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     A().sysLog(lines.join('\n'), 'battle');
     sound(fumble ? 'down' : special ? 'up' : ok ? 'ready' : 'back');
-    try {
-      window.OM_CUTIN.phase(verdict, `${c.name} 《${skill}》`, true);
-    } catch (e) {}
+    await A().set(['battle', 'sg', 'fx'], {
+      t: Date.now(),
+      kind: 'judge',
+      id,
+      n: verdict,
+      tag: `${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}`,
+      dice: [a, b],
+      line: `${a + b + mod} / 목표 ${goal}`
+    });
     return { ok, fumble, special };
   }

@@ -112,3 +112,33 @@
 /* 밝게 뒤집는 테마(html[data-lt])에서는 #000 이 흰 글씨로 보인다 — 붉은 띠 위 글씨 */
 html[data-lt] .sgb-cuttext,html[data-lt] .sgb-fx.ougi .sgb-fxname{color:#000}
 .sgb-tk{z-index:5}
+
+/* 12-01 망령 「시노비 전용 모양 가자」: 판정 결과 띠 — 먹 붓 자국 위에 주사위 눈 · 결과 · 달성치/목표 */
+.sgb-jb{position:fixed;left:0;right:0;top:15%;z-index:8990;pointer-events:none;display:flex;justify-content:center;animation:sgbFxFade 1.7s ease both;--jb:var(--fg,#f4f4f4);--jbt:var(--bg,#0a0a0a)}
+.sgb-jb.special{--jb:var(--yel,#ffd12e);--jbt:#111}
+.sgb-jb.fail{--jb:var(--mute,#8a8a8a)}
+.sgb-jb.fumble{--jb:var(--red,#e4002b);--jbt:#fff}
+.sgb-jbin{position:relative;display:flex;align-items:center;gap:16px;padding:16px 44px 18px;width:min(560px,94vw);box-sizing:border-box;color:var(--jbt)}
+.sgb-jbink{position:absolute;inset:0;background:var(--jb);transform:rotate(-1.5deg);clip-path:polygon(0 30%,4% 8%,22% 0,48% 6%,74% 0,96% 10%,100% 44%,97% 88%,80% 100%,52% 93%,26% 100%,5% 92%,1% 62%);animation:sgbJbInk .35s cubic-bezier(.2,.8,.2,1) both;transform-origin:0 50%}
+.sgb-jbdot{position:absolute;border-radius:50%;background:var(--jb)}
+.sgb-jbdot.d1{width:14px;height:14px;right:-6px;top:-10px}
+.sgb-jbdot.d2{width:8px;height:8px;right:-22px;top:12px}
+.sgb-jbdot.d3{width:10px;height:10px;left:-4px;bottom:-12px}
+.sgb-jbdice{position:relative;font-size:52px;line-height:1;letter-spacing:2px;flex:none}
+.sgb-jbtext{position:relative;display:flex;flex-direction:column;min-width:0}
+.sgb-jbtext small{font-size:12px;letter-spacing:.08em;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgb-jbtext b{font-family:'Noto Serif KR',serif;font-weight:900;font-size:38px;line-height:1.15;letter-spacing:.2em}
+.sgb-jbtext em{font-style:normal;font-size:13px;opacity:.9}
+@keyframes sgbJbInk{from{transform:rotate(-1.5deg) scaleX(0)}to{transform:rotate(-1.5deg) scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.sgb-jbink{animation:none}}
+@media (max-width:640px){.sgb-jbin{padding:12px 26px 14px;gap:10px}.sgb-jbdice{font-size:38px}.sgb-jbtext b{font-size:28px}}
+html[data-lt] .sgb-jb.fumble{--jbt:#000}
+html[data-lt] .sgb-jb.special{--jbt:#eee}
+/* 메인 페이즈: 위 띠 줄바꿈 · 감정 칩 */
+.sgb-brk{flex-basis:100%;height:0}
+.sgb-emos{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.sgb-emo{display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:0 6px;border:1px solid var(--line2,#555);color:var(--fg2,#ccc)}
+.sgb-emo button{background:none;border:0;color:inherit;cursor:pointer;padding:0 2px;font:inherit}
+.sgb-emopick{display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.sgb-mod{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg2,#ccc)}
+.sgb-mod input{width:52px;padding:1px 4px;font-size:12px}

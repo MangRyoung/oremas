@@ -22,7 +22,16 @@
     if (D.load != null) return openLoad();
     if (D.reveal != null) return reveal();
     if (D.next != null) return nextRound(false);
-    if (D.cycle != null) return cycleEnd();
+    if (D.cycle != null) return nextCycle();
+    if (D.sceneend != null) return endScene();
+    if (D.emopick) {
+      const [id, name] = D.emopick.split('|');
+      return pickEmotion(id, name);
+    }
+    if (D.emodel) {
+      const [id, otherId] = D.emodel.split('|');
+      return A().set(path(id, 'emo', otherId), null);
+    }
     if (D.act) return loadMods().then(() => openAct(D.act));
     if (D.evade) return evade(D.evade);
     if (D.shot) return openShot(D.shot);
@@ -84,6 +93,8 @@
   function onChange(e) {
     const t = e.target;
     const D = t.dataset;
+    if (D.scene != null) return t.value ? startScene(t.value) : null;
+    if (D.cyclemax != null) return A().set(['battle', 'sg', 'cycleMax'], +t.value);
     if (D.field != null) return A().set(['battle', 'sg', 'field'], t.value);
     if (D.insightmode != null) return A().set(['battle', 'sg', 'insight'], t.checked || null);
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);

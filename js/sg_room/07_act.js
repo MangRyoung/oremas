@@ -28,6 +28,29 @@
     });
     return `<div class="small">${esc(info ? info[1] : '')}</div>${mods.length ? `<div class="small muted">${mods.join('')}</div>` : ''}`;
   }
+  /* 12-01 망령 「범위계 인법들은 여러 타겟 지정 … 명중 보정과 회피 보정도 넣을 수 있어야」: 인법 줄의 쓰기 칸 —
+     공격 인법은 간격 안 상대를 체크로 여럿 고르고(한 명뿐이면 미리 체크), 지정특기가 있으면 명중(판정) 보정 · 공격이면 회피 보정 칸. 처음 값은 자동화 구문이 읽은 것 */
+  function ninpoUseHtml(n, index, foes, locked) {
+    if (n.type === '장비') return '<small class="muted">장비 — 늘 적용</small>';
+    const attack = n.type === '공격';
+    if (attack && !foes.length) return '<small class="muted">간격 안에 상대가 없어요</small>';
+    const auto = X() ? X().ninpoAuto(n) : {};
+    const rolls = X() && X().POS[n.skill];
+    const picks = attack
+      ? foes
+          .map(
+            t =>
+              `<label class="sgb-many"><input type="checkbox" data-ninpick="${index}" value="${esc(t.id)}" ${foes.length === 1 ? 'checked' : ''}> ${esc(t.name)}</label>`
+          )
+          .join('')
+      : '';
+    const modBox = (key, label, value) =>
+      `<label class="sgb-mod">${label} <input type="number" data-ninmod="${index}|${key}" value="${+value || 0}"></label>`;
+    const modRow = rolls
+      ? modBox('hit', attack ? '명중 보정' : '판정 보정', auto.hitMod) + (attack ? modBox('evade', '회피 보정', auto.evadeMod) : '')
+      : '';
+    return `${picks}${modRow}<button type="button" class="btn xs pri" data-ninpo="${index}" ${locked ? 'disabled' : ''}>${attack ? '고른 상대에게 쓰기' : '쓰기'}</button>`;
+  }
   function openAct(id) {
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
@@ -41,15 +64,8 @@
       .map((n, i) => {
         const locked = curse.includes(n.n);
         const goal = X() && X().POS[n.skill] ? targetOf(id, n.skill) : null;
-        const who =
-          n.type === '공격'
-            ? foes(n)
-                .map(t => `<button type="button" class="btn xs" data-ninpo="${i}|${esc(t.id)}" ${locked ? 'disabled' : ''}>→ ${esc(t.name)}</button>`)
-                .join('') || '<small class="muted">간격 안에 상대가 없어요</small>'
-            : n.type === '장비'
-              ? '<small class="muted">장비 — 늘 적용</small>'
-              : `<button type="button" class="btn xs" data-ninpo="${i}|" ${locked ? 'disabled' : ''}>쓰기</button>`;
-        return `<div class="sgb-nin ${locked ? 'locked' : ''}"><div><b>${esc(n.n)}</b> <span class="sgb-tag">${esc(n.type || '')}</span> <small class="muted">《${esc(n.skill || '없음')}》 · 간격 ${esc(n.range || '없음')} · 코스트 ${esc(n.cost || '없음')}${goal ? ` · 목표 ${goal.value}` : ''}${locked ? ' · 🧿 저주로 봉인' : ''}</small></div><div class="small">${esc(n.fx || '')}</div><div class="row" style="gap:4px;margin-top:3px">${who}</div></div>`;
+        const who = ninpoUseHtml(n, i, foes(n), locked);
+        return `<div class="sgb-nin ${locked ? 'locked' : ''}"><div><b>${esc(n.n)}</b> <span class="sgb-tag">${esc(n.type || '')}</span> <small class="muted">《${esc(n.skill || '없음')}》 · 간격 ${esc(n.range || '없음')} · 코스트 ${esc(n.cost || '없음')}${goal ? ` · 목표 ${goal.value}` : ''}${locked ? ' · 🧿 저주로 봉인' : ''}</small></div><div class="small">${esc(n.fx || '')}</div><div class="row" style="gap:4px;margin-top:3px;flex-wrap:wrap;align-items:center">${who}</div></div>`;
       })
       .join('');
     const others = chars().filter(t => t.id !== id && !t.out);
@@ -81,9 +97,13 @@
       })
       .join('');
     const infoRow = `<div class="row sgb-give" style="gap:6px;margin-top:10px"><b class="small">정보 넘기기</b><select id="sgbInfo"><option>비밀</option><option>거처</option>${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><select id="sgbTo"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><button class="btn sm" id="sgbGive">넘기기</button></div>`;
+    const emoRow = others.length
+      ? `<div class="row sgb-give" style="gap:6px;margin-bottom:10px"><b class="small">감정 판정</b><select id="sgbEmoTo">${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select><button class="btn sm" id="sgbEmoGo" title="위에서 고른 특기 · 보정으로 굴려요. 성공하면 감정표를 굴려요">감정 맺기</button></div>`
+      : '';
     const m = A().openModal(
       `<h3>${esc(c.name)} — 행동</h3><div class="small muted" style="margin-bottom:8px">속도 ${c.pos == null ? '대기' : c.pos} · 이번 라운드 코스트 ${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''} · 펌블치 ${fumbleOf(c)}</div>
       <div class="row" style="gap:6px;margin-bottom:10px"><select id="sgbSkill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><select id="sgbKind"><option value="etc">그 밖의 판정</option><option value="hit">명중 판정</option><option value="info">정보 판정</option><option value="emo">감정 판정</option></select><input type="number" id="sgbMod" value="0" style="width:64px" title="보정"><button class="btn sm pri" id="sgbRoll">판정 굴리기</button></div>
+      ${emoRow}
       <div class="sgb-acts">${ninpo || '<div class="small muted">읽을 수 있는 인법이 없어요 — 시트에서 비공개로 둔 인법은 본인과 GM 화면에만 나와요.</div>'}${ougi}</div>
       ${infoRow}
       <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button></div>`
@@ -93,14 +113,25 @@
       A().closeModal();
     };
     m.querySelector('[data-x]').onclick = () => A().closeModal();
+    if (emoRow)
+      m.querySelector('#sgbEmoGo').onclick = () => {
+        const targetId = m.querySelector('#sgbEmoTo').value;
+        const skill = m.querySelector('#sgbSkill').value;
+        const mod = +m.querySelector('#sgbMod').value || 0;
+        A().closeModal();
+        emoJudge(id, targetId, skill, mod);
+      };
     m.querySelector('#sgbRoll').onclick = () =>
       judge(id, m.querySelector('#sgbSkill').value, { kind: m.querySelector('#sgbKind').value, mod: +m.querySelector('#sgbMod').value || 0 });
     m.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.ninpo != null) {
-        const [index, targetId] = b.dataset.ninpo.split('|');
-        useNinpo(id, +index, targetId);
+        const index = b.dataset.ninpo;
+        const picked = [...m.querySelectorAll(`[data-ninpick="${index}"]:checked`)].map(x => x.value);
+        if (!picked.length && m.querySelector(`[data-ninpick="${index}"]`)) return A().toast('상대를 한 명 이상 골라 주세요');
+        const modOf = key => +(m.querySelector(`[data-ninmod="${index}|${key}"]`) || {}).value || 0;
+        useNinpo(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade') });
       } else if (b.dataset.ougi != null) {
         const [index, targetId] = b.dataset.ougi.split('|');
         useOugi(id, +index, targetId ? [targetId] : []);

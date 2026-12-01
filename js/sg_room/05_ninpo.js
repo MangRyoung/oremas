@@ -1,26 +1,37 @@
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
   const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range : null);
-  /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다 */
-  async function useNinpo(id, index, targetId) {
+  /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다.
+     12-01 망령 「범위계 인법들은 여러 타겟 지정 가능하도록. 명중은 한번만 굴리고, 명중 보정과 회피 보정도 넣을 수 있어야」:
+     targetIds 는 여럿일 수 있고 명중은 한 번만 굴린다. mods = {hit, evade} 는 행동 창에서 적은 보정(처음 값은 자동화 구문이 읽은 것) */
+  async function useNinpo(id, index, targetIds, mods) {
     const c = charOf(id);
     const n = (sheetOf(id).ninpo || [])[index];
-    const t = targetId ? charOf(targetId) : null;
+    const targets = (targetIds || []).map(charOf).filter(Boolean);
     const cost = costOf(n);
     if (cost && c.pos != null && (+c.cost || 0) + cost > c.pos)
       return A().toast(`코스트가 모자라요 — 이번 라운드 ${+c.cost || 0} 썼고 플롯은 ${c.pos}`);
     A().closeModal();
     if (cost) await A().set(path(id, 'cost'), (+c.cost || 0) + cost);
     A().sysLog(
-      `【인법】 ${c.name}${t ? ' → ' + t.name : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
+      `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
       'battle'
     );
-    await A().set(['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ninpo', id, to: t ? [t.id] : [], n: n.n, tag: n.type || '', line: n.memo || '' });
+    await A().set(['battle', 'sg', 'fx'], {
+      t: Date.now(),
+      kind: 'ninpo',
+      id,
+      to: targets.map(t => t.id),
+      n: n.n,
+      tag: n.type || '',
+      line: n.memo || ''
+    });
     if (!X() || !X().POS[n.skill]) return;
     const auto = X().ninpoAuto(n);
-    const r = await judge(id, n.skill, { kind: n.type === '공격' ? 'hit' : 'etc', mod: auto.hitMod, label: n.type === '공격' ? '명중' : '' });
-    if (r && r.ok && t && n.type === '공격')
-      await A().set(path(t.id, 'pend'), { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: auto.evadeMod });
+    const r = await judge(id, n.skill, { kind: n.type === '공격' ? 'hit' : 'etc', mod: mods.hit, label: n.type === '공격' ? '명중' : '' });
+    if (!r || !r.ok || n.type !== '공격' || !targets.length) return;
+    const pend = { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: mods.evade };
+    await A().setMany(targets.map(t => [path(t.id, 'pend'), pend]));
   }
   /* 12-01 망령 「개선할건 개선 하도록」: 인법 효과 글에서 대미지를 읽어 회피 실패 때 생명력 칸까지 처리한다.
      무엇을 읽을지는 세션 노트 sg_db.js 의 ninpoAuto(자동화 구문 · 없으면 효과 글)가 정한다 — 대미지 · 변조 · 회피/명중 보정.

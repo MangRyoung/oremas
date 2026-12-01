@@ -43,7 +43,9 @@
       ? '<span class="sgb-tag out">탈락</span>'
       : phase() === 'plot' && ready(c.id)
         ? '<span class="sgb-tag ok">플롯 냄</span>'
-        : '';
+        : sceneDone(c.id)
+          ? '<span class="sgb-tag">장면 가짐</span>'
+          : '';
     const henLines = (c.hencho || []).length ? `<div class="sgb-henfx">${[...new Set(c.hencho)].map(henLineHtml).join('')}</div>` : '';
     const shot =
       c.shot && !c.out && (isGm() || mine(c.shot.by))
@@ -67,7 +69,7 @@
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}<div class="row sgb-actrow">${act}${pend}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div>${henLines}${locks}${emoHtml(c)}<div class="row sgb-actrow">${act}${pend}${shot}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -82,12 +84,12 @@
     const L = chars().filter(c => !c.out);
     const n = L.filter(c => ready(c.id)).length;
     const gm = isGm()
-      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<label class="sgb-many" title="켜면 오의를 보는 것만으로는 정보를 못 얻고, 간파 판정에 성공해야 얻어요"><input type="checkbox" data-insightmode ${meta().insight ? 'checked' : ''}> 오의는 간파 판정으로</label><button class="btn sm ghost" data-cycle title="변조마다 회복 특기로 판정해서 성공하면 풀어요">사이클 끝 · 변조 회복</button><button class="btn sm ghost" data-end>전투 끝</button>`
+      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<label class="sgb-many" title="켜면 오의를 보는 것만으로는 정보를 못 얻고, 간파 판정에 성공해야 얻어요"><input type="checkbox" data-insightmode ${meta().insight ? 'checked' : ''}> 오의는 간파 판정으로</label><button class="btn sm ghost" data-end>전투 끝</button>`
       : '';
     const field = isGm()
       ? `<select data-field title="전장">${BATTLEFIELDS.map(f => `<option ${f === (meta().field || '평지') ? 'selected' : ''}>${f}</option>`).join('')}</select>`
       : `<span class="sgb-tag">전장 · ${esc(meta().field || '평지')}</span>`;
-    return `<b class="sgb-round">라운드 ${round()}</b>${field}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
+    return `${mainBarHtml()}${isGm() ? '' : '<i class="sgb-brk"></i>'}<b class="sgb-round">라운드 ${round()}</b>${field}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   function placeTokens(area) {

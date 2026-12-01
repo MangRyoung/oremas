@@ -14,7 +14,7 @@
   }
   /* 12-01 망령 「오의랑 인법 사용은 연출」: 인법 · 오의를 쓰면 battle.sg.fx 에 한 줄을 적고, 모두의 화면이 그것을 보고 에리어 위에 그린다.
      이름 띠 + 쓴 닌자에서 상대에게 긋는 먹 줄 + 상대 둘레 고리. 오의는 붉은 해가 번지고 화면이 잠깐 가라앉는다 (컷인이 지난 뒤에 나오게 늦춘다) */
-  const FX_TIME = { ninpo: [0, 1700], ougi: [1500, 2600] };
+  const FX_TIME = { ninpo: [0, 1700], ougi: [1500, 2600], judge: [0, 1700] };
   function tokenAt(area, id) {
     const token = area.querySelector(`.sgb-tk[data-id="${CSS.escape(id)}"]`);
     if (!token) return null;
@@ -36,7 +36,21 @@
     document.body.appendChild(cut);
     setTimeout(() => cut.remove(), FX_TIME.ougi[0] + 300);
   }
+  /* 12-01 망령 「응 시노비 전용 모양 가자」: 판정 결과 띠 — 화면 위쪽에 먹 붓 자국, 그 위에 주사위 두 눈 · 누구의 무슨 판정 · 결과 · 달성치/목표.
+     결과마다 먹 빛이 다르다 (JUDGE_TONE): 성공 먹빛 · 스페셜 금빛 · 실패 흐린 먹 · 펌블 주홍 */
+  const JUDGE_TONE = { 성공: 'ok', 스페셜: 'special', 실패: 'fail', 펌블: 'fumble' };
+  const DICE_FACE = '⚀⚁⚂⚃⚄⚅';
+  function judgeBand(fx) {
+    document.querySelectorAll('.sgb-jb').forEach(x => x.remove());
+    const band = document.createElement('div');
+    band.className = `sgb-jb ${JUDGE_TONE[fx.n] || 'ok'}`;
+    const dice = (fx.dice || []).map(n => DICE_FACE[n - 1] || '').join('');
+    band.innerHTML = `<div class="sgb-jbin"><i class="sgb-jbink"></i><i class="sgb-jbdot d1"></i><i class="sgb-jbdot d2"></i><i class="sgb-jbdot d3"></i><span class="sgb-jbdice">${dice}</span><div class="sgb-jbtext"><small>${esc(fx.tag || '')}</small><b>${esc(fx.n)}</b><em>${esc(fx.line || '')}</em></div></div>`;
+    document.body.appendChild(band);
+    setTimeout(() => band.remove(), FX_TIME.judge[1]);
+  }
   function stageFx(fx) {
+    if (fx.kind === 'judge') return judgeBand(fx);
     if (fx.kind === 'ougi') ougiCut(fx);
     const area = ROOT.querySelector('.sgb-area');
     const from = tokenAt(area, fx.id);
