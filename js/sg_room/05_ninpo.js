@@ -73,24 +73,41 @@
   }
   /* 12-01 망령 「굴려서 겹치면 골라야 되니까 띄워야 된다」: 접근전 1D6 이 이미 잃은 분야면 맞은 쪽이 남은 분야에서 고른다 —
      사격전과 같은 고르기 창(shot, 고르는 사람 = 맞은 닌자 · melee 표시). 다른 사람이 고를 사격전이 이미 걸려 있을 때만 무작위로 정한다 */
+  /* 12-01 17:52 점검(시험 방에서 3점을 굴려 봄): 한 점씩 저장하며 굴리면 「고르기로 남겨 둔 분야」를 뒤의 굴림이 가져가 고를 것이 없어졌다 —
+     먼저 다 굴려서 셈하고(잃을 분야 · 고를 수 · 추가 생명력) 한 번에 적는다. 남은 분야는 고르기로 남겨 둔 수만큼은 굴림이 못 가져간다 */
+  function meleePlan(c, rolls) {
+    const alive = FIELDS.filter(f => (c.life || {})[f] !== false);
+    const out = { lost: [], picks: c.shot && c.shot.by === c.id ? +c.shot.n || 0 : 0, spare: 0, lines: [] };
+    const canPick = !c.shot || c.shot.by === c.id;
+    rolls.forEach(rolled => {
+      const free = alive.length - out.lost.length - out.picks;
+      const hit = alive.includes(rolled) && !out.lost.includes(rolled) && free > 0;
+      if (hit) out.lost.push(rolled);
+      else if (free > 0 && canPick) out.picks++;
+      else if (free > 0) out.lost.push(alive.filter(f => !out.lost.includes(f))[0]);
+      else out.spare++;
+      out.lines.push(
+        `1D6 → ${rolled}${hit ? ' 생명력 잃음' : free > 0 ? (canPick ? '(이미 잃음) → 남은 분야에서 골라요' : `(이미 잃음) → ${out.lost[out.lost.length - 1]}`) : ' · 남은 분야 없음'}`
+      );
+    });
+    return out;
+  }
   async function rollMelee(id) {
-    const points = +charOf(id).hurt || 0;
-    await A().set(path(id, 'hurt'), null);
-    for (let k = 0; k < points; k++) {
-      const c = charOf(id);
-      const alive = FIELDS.filter(f => (c.life || {})[f] !== false);
-      const rolled = FIELDS[d6() - 1];
-      const waiting = +(c.shot || {}).n || 0;
-      const choose = !alive.includes(rolled) && alive.length > waiting && (!c.shot || c.shot.by === id);
-      const field = alive.includes(rolled) ? rolled : choose ? '' : alive[Math.floor(Math.random() * alive.length)];
-      if (choose) await A().set(path(id, 'shot'), { n: waiting + 1, by: id, from: c.name, melee: true });
-      else if (field) await A().set(path(id, 'life', field), false);
-      else if ((+c.ex || 0) - (+c.exLost || 0) > 0) await A().set(path(id, 'exLost'), (+c.exLost || 0) + 1);
-      const result = choose
-        ? `(이미 잃음) → ${c.name} 쪽이 잃을 분야를 골라 주세요`
-        : `${field && field !== rolled ? `(이미 잃음) → ${field}` : ''}${field ? ' 생명력 잃음' : ' · 남은 분야 없음'}`;
-      A().sysLog(`${c.name} — 접근전 대미지: 1D6 → ${rolled}${result}`, 'battle');
-    }
+    const c = charOf(id);
+    const points = +c.hurt || 0;
+    if (!points) return;
+    const plan = meleePlan(
+      c,
+      Array.from({ length: points }, () => FIELDS[d6() - 1])
+    );
+    const spare = Math.min(plan.spare, (+c.ex || 0) - (+c.exLost || 0));
+    await A().setMany([
+      [path(id, 'hurt'), null],
+      ...plan.lost.map(f => [path(id, 'life', f), false]),
+      ...(spare > 0 ? [[path(id, 'exLost'), (+c.exLost || 0) + spare]] : []),
+      ...(plan.picks ? [[path(id, 'shot'), { n: plan.picks, by: id, from: c.name, melee: true }]] : [])
+    ]);
+    A().sysLog(`${c.name} — 접근전 대미지 ${points}점\n${plan.lines.join('\n')}${spare > 0 ? `\n추가 생명력 ${spare} 잃음` : ''}`, 'battle');
   }
   /* 12-01 망령 「시노비 작업 계속」(474 남은 것): 사격전은 공격한 쪽이 분야를 고른다 — 맞은 닌자에 shot {n, by, from} 을 적어 두면
      공격한 닌자를 다루는 사람(과 GM)의 화면에 「분야 고르기」 단추가 뜬다. 여러 번 맞으면 점수를 더한다 */
