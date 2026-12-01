@@ -5904,3 +5904,5 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 .szhero .szbadge{top:auto;bottom:12px;right:10px;background:rgba(179,38,30,.9)}
 .mon.big.fainted .szhead,.mon.big.fainted>.szhero{filter:grayscale(1) brightness(.7)}
 @media (max-width:760px){.mon.big.szl,.mon.big.szg{display:flex}.fgrid .area.giant{align-self:start}.szhead{min-height:130px;padding:24px 6px 5px}.szhero{min-height:150px}.area.giant .szhero{min-height:190px}.szhead .nm .nmt{font-size:15px}.szhero .szname b{font-size:17px}.szhead .sztag,.szhero .szname small{font-size:9px;letter-spacing:2px}.szhead .sztag{left:6px;top:6px}.szhero .szname{left:6px;bottom:6px}.szhead .szbadge,.szhero .szbadge{display:none}}
+/* 12-01 15:53 망령 「이거 밀리는 것 좀 어떻게 해봐」: 방 이름이 길면 위 띠 단추가 다음 줄로 밀렸다 — 어느 테마든 방 이름은 한 줄 말줄임(최대 340px) */
+.room .top .name{max-width:min(26vw,340px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

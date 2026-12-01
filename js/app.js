@@ -3615,6 +3615,8 @@
     ['report', '제보'],
     ['guide', '튜토리얼']
   ];
+  /* 12-01 15:53 망령 「제보랑 튜토리얼은 일단 지워버려」: 위 띠 탭에서 뺀다 — 화면은 그대로 있어, 다시 넣으려면 이 목록에서 빼면 된다 */
+  const VIEWS_OFF = ['report', 'guide'];
   /* ---------- 접속 중인 사람 (브로드캐스트 인사: 25초마다 · 새로 온 사람에게 답인사) ---------- */
   const PRES = { who: {}, t: null, last: 0 };
   function myId() {
@@ -3872,7 +3874,7 @@
       const DGU = window.OM_DG_UI,
         dgOn = !!(DGU && DGU.on()); /* 10-26 던전 탭 (dungeon_ui.js): GM 전용 — 플레이어는 RP 무대의 작은 지도(크게 펼치기)로 본다 */
       tabs.innerHTML =
-        VIEWS.filter(([k]) => k !== 'dungeon' || (DGU && ST.role === 'gm'))
+        VIEWS.filter(([k]) => !VIEWS_OFF.includes(k) && (k !== 'dungeon' || (DGU && ST.role === 'gm')))
           .map(
             ([k, n]) =>
               `<button data-s="${k}" class="${VIEW === k ? 'on' : ''} ${scene() === k || (k === 'dungeon' && dgOn) ? 'stage' : ''} ${k === 'dungeon' && dgOn && VIEW !== 'dungeon' ? 'dgnew' : ''}" title="${scene() === k ? '지금 무대' : k === 'dungeon' && dgOn ? '던전 탐색 중' : ''}">${viewName(k, n)}</button>`

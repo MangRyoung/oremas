@@ -2586,29 +2586,7 @@ window.OM_RP_UI = (() => {
       b =>
         (b.onclick = async e => {
           e.stopPropagation();
-          const key = b.dataset.ndel;
-          const name = key.slice(4);
-          const g = A().ST.state.graph || {};
-          const ids = Object.keys(g.nodes || {}).filter(id => (g.nodes[id] || {}).name === name && g.nodes[id].kind !== 'org');
-          if (!ids.length) return A().toast('지울 인물을 찾지 못했다');
-          if (await hideNotesPerson(key, name, ids)) return re();
-          const lines = Object.entries(g.edges || {}).filter(([, ed]) => ids.includes(ed.a) || ids.includes(ed.b));
-          if (
-            !confirm(
-              `「${name}」 인물을 지울까?${ids.length > 1 ? ` (같은 이름 ${ids.length}명 모두)` : ''}\n관계도에서도 빠지고${lines.length ? ` 이어진 선 ${lines.length}개도 지워진다` : ''}. 되돌릴 수 없다.`
-            )
-          )
-            return;
-          for (const [eid] of lines) await A().set(['graph', 'edges', eid], null);
-          for (const id of ids) await A().set(['graph', 'nodes', id], null);
-          const C = spkConf();
-          C.order = C.order.filter(x => x !== key);
-          for (const f of Object.values(C.folders)) f.keys = (f.keys || []).filter(x => x !== key);
-          delete C.hidden[key];
-          await saveSpk(C);
-          if (SPK.key === key) SPK.key = 'gm';
-          A().toast(`${name} 를 지웠다`);
-          re();
+          if (await ppDelNpc(b.dataset.ndel)) re();
         })
     );
     md.querySelectorAll('[data-smk]').forEach(
@@ -3534,6 +3512,10 @@ window.OM_RP_UI = (() => {
     const ids = Object.keys(g.nodes || {}).filter(id => (g.nodes[id] || {}).name === name && g.nodes[id].kind !== 'org');
     const extra = extrasList().find(x => x.name === name);
     if (!ids.length && extra) return dropExtraSpeaker(key, extra);
+    if (!ids.length) {
+      A().toast('지울 인물을 찾지 못했다');
+      return false;
+    }
     if (await hideNotesPerson(key, name, ids)) return true;
     const lines = Object.entries(g.edges || {}).filter(([, ed]) => ids.includes(ed.a) || ids.includes(ed.b));
     if (
@@ -3557,7 +3539,8 @@ window.OM_RP_UI = (() => {
     await saveSpk(C);
     if (SPK.key === key) SPK.key = 'gm';
   }
-  /* 12-01 15:49 망령 「추가한 엑스트라 지우려니까 안되네」: 엑스트라(rp.extras)는 관계도에 없는 인물이라, 화자 정리 · 화자 칩의 「지우기」(ppDelNpc)가 관계도만 뒤지고 아무것도 못 지웠다
+  /* 12-01 15:54 망령 「여전히 … 지울 인물을 찾지 못했다라고 뜨는데」: 화자 정리 창의 × 가 같은 지우기를 따로 한 벌 들고 있어서 위 고침이 안 닿았다 → 그 창도 ppDelNpc 를 부른다(지우기는 한 벌).
+     12-01 15:49 망령 「추가한 엑스트라 지우려니까 안되네」: 엑스트라(rp.extras)는 관계도에 없는 인물이라, 화자 정리 · 화자 칩의 「지우기」(ppDelNpc)가 관계도만 뒤지고 아무것도 못 지웠다
      → 관계도에 없는 이름이 엑스트라면 엑스트라를 지운다 */
   async function dropExtraSpeaker(key, extra) {
     if (!(await askOk(`엑스트라 「${extra.name}」 를 지울까? (지난 대사는 남는다)`))) return false;

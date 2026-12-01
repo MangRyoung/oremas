@@ -350,3 +350,6 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-skills button[data-skill][data-skill]{font-family:var(--font,inherit)!important;font-weight:400!important}
 .sgb-skills button[data-skill][data-skill].own{font-weight:700!important}
 .sgb-item.none{opacity:.55}
+.sgb-sumtabs{margin-top:12px}
+.sgb-sum .sgb-skills button{cursor:default}
+.sgb-sum .sgb-pane{max-height:none}

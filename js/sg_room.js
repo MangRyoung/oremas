@@ -1751,16 +1751,24 @@ window.OM_SG_UI = (() => {
     return `<div class="sgb-nin ${kind}"><div class="sgb-ninhead"><b>${esc(name || '')}</b>${tag ? `<span class="sgb-tag">${esc(tag)}</span>` : ''}${metas.filter(Boolean).map(metaHtml).join('')}</div>${text ? `<div class="sgb-ninfx">${text}</div>` : ''}</div>`;
   }
   /* 한 장 요약은 내가 다루는 닌자만 연다(openSummary 가 막는다). 시트 자료도 서버가 내가 읽을 수 있는 문서만 준다(loadSheets) */
-  function sumSheetHtml(sheet) {
-    const skills = Array.isArray(sheet.skills) ? sheet.skills : Object.keys(sheet.skills || {}).filter(k => sheet.skills[k]);
+  /* 12-01 15:52 망령 「여기서 특기에 특기표를 보여줘야 하지 않을까 … 특기 / 인법+오의 / 배경은 탭을 따로」: 요약 아래쪽은 탭 셋(SUM_TABS) —
+     특기 = 특기표(가진 특기 칠함 · 칸마다 목표값), 인법 · 오의, 배경. 사명은 탭 위에 늘 보인다 */
+  const SUM_TABS = [
+    ['skills', '특기'],
+    ['arts', '인법 · 오의'],
+    ['bg', '배경']
+  ];
+  function sumSheetHtml(id, sheet) {
     const ninpoMetas = n => [`《${n.skill || '없음'}》`, `간격 ${n.range || '없음'}`, `코스트 ${n.cost || '없음'}`];
     const ninpo = (sheet.ninpo || []).map(n => sumCardHtml(n.type === '공격' ? 'attack' : '', n.n, n.type, ninpoMetas(n), esc(n.fx || ''))).join('');
     const ougiMetas = o => [`《${o.skill || ''}》`, o.insight ? '간파 판정 필요' : ''];
     const ougi = (sheet.ougi || []).map(o => sumCardHtml('ougi', `『${o.n}』`, o.fx, ougiMetas(o), ougiInfoHtml(o))).join('');
     const background = (sheet.bg || []).map(b => sumCardHtml('', b.n, b.type, [], esc(b.fx || ''))).join('');
+    const none = '<div class="sgb-note">읽을 수 있는 것이 없어요.</div>';
+    const panes = { skills: skillTableHtml(id, ''), arts: ninpo + ougi || none, bg: background || none };
     const mission = sheet.mission ? `<div class="sgb-ninfx pre">${esc(sheet.mission)}</div>` : '';
-    const skillChips = skills.length ? `<div class="sgb-ninhead">${skills.map(metaHtml).join('')}</div>` : '';
-    return `${sumBlock('사명', mission)}${sumBlock('특기', skillChips)}${sumBlock('인법', ninpo)}${sumBlock('오의', ougi)}${sumBlock('배경', background)}`;
+    const tabs = SUM_TABS.map(([key, label], i) => `<button type="button" class="${i ? '' : 'on'}" data-sumtab="${key}">${label}</button>`).join('');
+    return `${sumBlock('사명', mission)}<div class="sgb-tabs sgb-sumtabs">${tabs}</div>${SUM_TABS.map(([key], i) => `<div class="sgb-pane" data-sumpane="${key}" ${i ? 'hidden' : ''}>${panes[key]}</div>`).join('')}`;
   }
   function sumFeelHtml(c) {
     const gave = Object.entries(c.emo || {})
@@ -1780,9 +1788,15 @@ window.OM_SG_UI = (() => {
       .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
       .join('');
     const face = `<span class="sgb-sumface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
-    A().openModal(
-      `<div class="sgb-sum"><div class="sgb-sumhead">${face}<div><h2>${esc(c.name)}</h2><div class="sgb-ninhead">${head}${hens}</div>${pipsHtml(c)}</div><span class="sgb-sp"></span><button class="btn ghost" data-x>닫기</button></div>${sumBlock('감정', sumFeelHtml(c))}${infoHtml(c)}${sumSheetHtml(sheet)}</div>`
+    const modal = A().openModal(
+      `<div class="sgb-sum"><div class="sgb-sumhead">${face}<div><h2>${esc(c.name)}</h2><div class="sgb-ninhead">${head}${hens}</div>${pipsHtml(c)}</div><span class="sgb-sp"></span><button class="btn ghost" data-x>닫기</button></div>${sumBlock('감정', sumFeelHtml(c))}${infoHtml(c)}${sumSheetHtml(id, sheet)}</div>`
     );
+    modal.addEventListener('click', e => {
+      const tab = e.target.closest('[data-sumtab]');
+      if (!tab) return;
+      modal.querySelectorAll('[data-sumtab]').forEach(b => b.classList.toggle('on', b === tab));
+      modal.querySelectorAll('[data-sumpane]').forEach(pane => (pane.hidden = pane.dataset.sumpane !== tab.dataset.sumtab));
+    });
   }
   /* ── 조각 11_events.js — render · 누르기 ── */
   function render(el) {
