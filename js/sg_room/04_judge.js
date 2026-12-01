@@ -82,8 +82,10 @@
     }
     const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
     const emoMod = +c.emoMod || 0;
-    const mod = (+opt.mod || 0) + ambition + emoMod;
+    const stageMod = +c.stageMod || 0;
+    const mod = (+opt.mod || 0) + ambition + emoMod + stageMod;
     if (emoMod) await A().set(path(id, 'emoMod'), null);
+    if (stageMod) await A().set(path(id, 'stageMod'), null);
     const a = d6();
     const b = d6();
     const fumbleAt = fumbleOf(c, opt.calm);
@@ -101,6 +103,7 @@
     const fallDmg = fumble && !opt.calm ? +fieldFx().fumbleDmg || 0 : 0;
     if (fallDmg) lines.push(`전장 ${meta().field} — 펌블: ${c.name} 접근전 대미지 ${fallDmg}`);
     if (emoMod) lines.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
+    if (stageMod) lines.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
     if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     A().sysLog(lines.join('\n'), 'battle');
     sound(fumble ? 'down' : special ? 'up' : ok ? 'ready' : 'back');

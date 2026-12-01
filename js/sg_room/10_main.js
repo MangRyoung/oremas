@@ -86,6 +86,13 @@
     await A().set(path(otherId, 'emoMod'), (+other.emoMod || 0) + sign);
     A().sysLog(`감정 수정 — ${c.name}(${c.emo[otherId]}) → ${other.name}의 다음 판정에 ${sign > 0 ? '+1' : '−1'}`, 'battle');
   }
+  /* 12-01 망령 「감정 수정이나 연출 수정 넣기도」: 연출 수정 — GM 이 패널의 「연출 ＋1」을 누르면 그 닌자의 다음 판정에 +1 (stageMod — 판정 때 얹고 지운다). 다시 누르면 더 쌓이고 「−」로 뺀다 */
+  async function giveStageMod(id, step) {
+    const c = charOf(id);
+    const next = (+c.stageMod || 0) + step;
+    await A().set(path(id, 'stageMod'), next || null);
+    A().sysLog(`연출 수정 — ${c.name}의 다음 판정에 ${next > 0 ? '+' : ''}${next}`, 'battle');
+  }
   function infoHtml(c) {
     const chips = Object.entries(c.info || {})
       .filter(([otherId]) => charOf(otherId))
@@ -105,23 +112,77 @@
       )
       .join('');
     const pick = c.emoPick && E && charOf(c.emoPick.with) ? EMOTIONS[c.emoPick.roll - 1] : null;
-    const waiting = +c.emoMod ? `<span class="sgb-tag ok">다음 판정 ${+c.emoMod > 0 ? '+' : ''}${+c.emoMod}</span>` : '';
+    const bonus = (+c.emoMod || 0) + (+c.stageMod || 0);
+    const waiting =
+      +c.emoMod || +c.stageMod
+        ? `<span class="sgb-tag ok" title="감정 수정 ${+c.emoMod || 0} · 연출 수정 ${+c.stageMod || 0}">다음 판정 ${bonus > 0 ? '+' : ''}${bonus}</span>`
+        : '';
     const picker = pick
       ? `<span class="sgb-emopick">${esc(charOf(c.emoPick.with).name)}에게 ${pick.map(name => `<button type="button" class="btn xs sgb-evade" data-emopick="${esc(c.id)}|${name}">${name}</button>`).join('')}</span>`
       : '';
     return chips || picker || waiting ? `<div class="sgb-emos">${chips}${waiting}${picker}</div>` : '';
   }
+  /* 12-01 망령 「장면표는 GM이 설정해서 제작 · 각 장면마다 배경 넣고, BGM이나 전환할 때 출력 메세지 · 세션 노트에서 설정해두면 연동해둔 웹툴에 등록」:
+     이어 둔 세션 노트 캠페인의 장면표 문서(kind sgscene · 노트 js/sg_scene.js)를 읽어 둔다. 장면 중에 GM 이 표를 2D6 으로 굴리거나 줄을 골라 →
+     배경(rp.bg) · BGM(rp.bgm)을 바꾸고 전환 메시지를 채팅에 낸다 */
+  const SCENES = { camp: '', tables: null };
+  async function loadSceneTables(force) {
+    const camp = await window.OM_NOTES.linked();
+    if (!camp) return;
+    if (!force && SCENES.camp === camp.id && SCENES.tables) return;
+    SCENES.camp = camp.id;
+    SCENES.tables = [];
+    try {
+      const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['sgscene']);
+      SCENES.tables = docs
+        .filter(d => d.kind === 'sgscene' && d.data)
+        .map(d => ({ id: d.id, name: d.data.name || '장면표', rows: d.data.rows || [] }));
+    } catch (e) {}
+    draw();
+  }
+  async function applySceneRow(table, row, roll) {
+    const ops = [[['battle', 'sg', 'scene', 'place'], row.n || '']];
+    if (row.bg) ops.push([['rp', 'bg'], { src: row.bg, name: row.n || table.name, at: Date.now() }]);
+    if (row.bgm) ops.push([['rp', 'bgm'], { src: row.bgm, title: row.bgmTitle || row.n || '', group: '', at: Date.now() }]);
+    await A().setMany(ops);
+    const head = roll ? `🎲 ${table.name} 2D6 = ${roll}` : table.name;
+    A().sysLog(`【장면표】 ${head} → ${row.n || '(이름 없는 장면)'}${row.msg ? '\n' + row.msg : ''}`, 'battle');
+  }
+  /* 고른 값: 「표|@」 = 2D6 으로 굴리기 · 「표|줄 번호」 = 그 줄 */
+  function pickSceneRow(value) {
+    const [tableId, which] = value.split('|');
+    const table = (SCENES.tables || []).find(t => t.id === tableId);
+    if (!table) return;
+    if (which !== '@') return applySceneRow(table, table.rows[+which], 0);
+    const roll = d6() + d6();
+    const row = table.rows.find(r => +r.no === roll);
+    if (row) return applySceneRow(table, row, roll);
+    A().sysLog(`【장면표】 🎲 ${table.name} 2D6 = ${roll} → 그 눈의 줄이 표에 없어요`, 'battle');
+  }
+  function sceneTableSelect() {
+    const tables = SCENES.tables || [];
+    if (!tables.length) return '<button class="btn sm ghost" data-scenereload title="세션 노트의 장면표를 다시 읽어요">장면표 읽기</button>';
+    const groups = tables
+      .map(
+        t =>
+          `<optgroup label="${esc(t.name)}"><option value="${esc(t.id)}|@">🎲 2D6 으로 굴리기</option>${t.rows.map((r, i) => `<option value="${esc(t.id)}|${i}">${esc((r.no ? r.no + ' · ' : '') + (r.n || '(이름 없음)'))}</option>`).join('')}</optgroup>`
+      )
+      .join('');
+    return `<select data-scenerow title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요"><option value="">장면표</option>${groups}</select><button class="btn sm ghost" data-scenereload title="세션 노트의 장면표를 다시 읽어요">↻</button>`;
+  }
   function mainBarHtml() {
     const scene = meta().scene;
     const head = meta().climax ? '클라이맥스' : `사이클 ${cycleNow()} / ${cycleMax()}`;
-    const now = scene ? `<span class="sgb-tag ok">${esc(scene.n)}의 ${esc(scene.kind)} 장면</span>` : '<span class="sgb-tag">장면 사이</span>';
+    const now = scene
+      ? `<span class="sgb-tag ok">${esc(scene.n)}의 ${esc(scene.kind)} 장면${scene.place ? ' · ' + esc(scene.place) : ''}</span>`
+      : '<span class="sgb-tag">장면 사이</span>';
     if (!isGm()) return `<b class="sgb-round">${head}</b>${now}`;
     const owners = chars()
       .filter(c => !sceneDone(c.id))
       .map(c => ({ id: c.id, name: c.name }))
       .concat({ id: 'gm', name: '마스터' });
     const starter = scene
-      ? '<button class="btn sm pri" data-sceneend>장면 끝</button>'
+      ? `${sceneTableSelect()}<button class="btn sm pri" data-sceneend>장면 끝</button>`
       : `<select data-scene title="장면을 가질 사람 — 이번 사이클에 이미 장면을 가진 닌자는 빠져요"><option value="">＋ 장면 시작</option>${owners.map(o => SCENE_KINDS.map(kind => `<option value="${esc(o.id)}|${kind}">${esc(o.name)} — ${kind} 장면</option>`).join('')).join('')}</select>`;
     const max = `<select data-cyclemax title="모두 몇 사이클">${[2, 3, 4, 5, 6].map(n => `<option ${n === cycleMax() ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
     return `<b class="sgb-round">${head}</b>${max}${now}${starter}<button class="btn sm ghost" data-cycle title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복</button><i class="sgb-brk"></i>`;
