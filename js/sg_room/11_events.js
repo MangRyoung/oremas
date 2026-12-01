@@ -16,9 +16,14 @@
   }
 
   /* ----- 누르기 ----- */
+  /* 12-01 16:38 망령 「포트 말고 뭐 빈칸 아무거나 클릭해도 한장 요약 가게」: 내 닌자 카드는 단추가 아닌 빈 곳을 눌러도 요약이 열린다(변조 칩은 말풍선이라 뺀다) */
+  function clickCard(e) {
+    const card = e.target.closest('[data-cardsum]');
+    if (card && !e.target.closest('.sgb-hen')) openSummary(card.dataset.cardsum);
+  }
   function onClick(e) {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b) return clickCard(e);
     const D = b.dataset;
     if (D.load != null) return openLoad();
     if (D.reveal != null) return reveal();

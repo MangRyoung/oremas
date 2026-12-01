@@ -15,7 +15,7 @@
     const main = able
       ? `<button type="button" class="sgb-minimain" ${c.id === nowId ? `data-sum="${esc(c.id)}" title="한 장 요약"` : `data-dock="${esc(c.id)}" title="왼쪽 칸에 띄워요"`}>${head}</button>`
       : `<div class="sgb-minimain">${head}</div>`;
-    return `<div class="sgb-mini ${c.id === nowId ? 'on' : ''} ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}">${main}${pipsHtml(c)}<div class="sgb-minilines">${hens}${feels}</div></div>`;
+    return `<div class="sgb-mini ${c.id === nowId ? 'on' : ''} ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}" ${able && c.id === nowId ? `data-cardsum="${esc(c.id)}"` : ''}>${main}${pipsHtml(c)}<div class="sgb-minilines">${hens}${feels}</div></div>`;
   }
   const sumBlock = (title, body) => (body ? `<h4 class="sgb-sumh">${title}</h4>${body}` : '');
   function sumCardHtml(kind, name, tag, metas, text) {
@@ -27,16 +27,17 @@
   const SUM_TABS = [
     ['skills', '특기'],
     ['arts', '인법 · 오의'],
-    ['bg', '배경']
+    ['bg', '감정 · 배경']
   ];
-  function sumSheetHtml(id, sheet) {
+  /* 12-01 16:38 망령 「배경탭은 감정/배경 합치자」: 맺은 · 받은 감정은 위 칸이 아니라 셋째 탭에 배경과 함께 */
+  function sumSheetHtml(id, sheet, feels) {
     const ninpoMetas = n => [`《${n.skill || '없음'}》`, `간격 ${n.range || '없음'}`, `코스트 ${n.cost || '없음'}`];
     const ninpo = (sheet.ninpo || []).map(n => sumCardHtml(n.type === '공격' ? 'attack' : '', n.n, n.type, ninpoMetas(n), esc(n.fx || ''))).join('');
     const ougiMetas = o => [`《${o.skill || ''}》`, o.insight ? '간파 판정 필요' : ''];
     const ougi = (sheet.ougi || []).map(o => sumCardHtml('ougi', `『${o.n}』`, o.fx, ougiMetas(o), ougiInfoHtml(o))).join('');
     const background = (sheet.bg || []).map(b => sumCardHtml('', b.n, b.type, [], esc(b.fx || ''))).join('');
     const none = '<div class="sgb-note">읽을 수 있는 것이 없어요.</div>';
-    const panes = { skills: skillTableHtml(id, ''), arts: ninpo + ougi || none, bg: background || none };
+    const panes = { skills: skillTableHtml(id, ''), arts: ninpo + ougi || none, bg: sumBlock('감정', feels) + sumBlock('배경', background) || none };
     const mission = sheet.mission ? `<div class="sgb-ninfx pre">${esc(sheet.mission)}</div>` : '';
     const tabs = SUM_TABS.map(([key, label], i) => `<button type="button" class="${i ? '' : 'on'}" data-sumtab="${key}">${label}</button>`).join('');
     return `${sumBlock('사명', mission)}<div class="sgb-tabs sgb-sumtabs">${tabs}</div>${SUM_TABS.map(([key], i) => `<div class="sgb-pane" data-sumpane="${key}" ${i ? 'hidden' : ''}>${panes[key]}</div>`).join('')}`;
@@ -58,7 +59,7 @@
     const hens = (c.hencho || []).map(henChipHtml).join('');
     const face = `<span class="sgb-sumface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
     const modal = A().openModal(
-      `<div class="sgb-sum"><div class="sgb-sumhead">${face}<div><h2>${esc(c.name)}</h2><div class="sgb-ninhead">${head}${hens}</div>${pipsHtml(c)}</div><span class="sgb-sp"></span><button class="btn ghost" data-x>닫기</button></div>${sumBlock('감정', sumFeelHtml(c))}${infoHtml(c)}${sumSheetHtml(id, sheet)}</div>`
+      `<div class="sgb-sum"><div class="sgb-sumhead">${face}<div><h2>${esc(c.name)}</h2><div class="sgb-ninhead">${head}${hens}</div>${pipsHtml(c)}</div><span class="sgb-sp"></span><button class="btn ghost" data-x>닫기</button></div>${infoHtml(c)}${sumSheetHtml(id, sheet, sumFeelHtml(c))}</div>`
     );
     modal.addEventListener('click', e => {
       const tab = e.target.closest('[data-sumtab]');

@@ -397,3 +397,4 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-itemuse{all:unset;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .sgb-itemuse:hover,.sgb-itemuse:focus-visible{color:var(--yel,#ffd12e)}
 .sgb-tk.wait{width:50px;height:50px;margin-left:-25px;font-size:16px}
+[data-cardsum]{cursor:pointer}
