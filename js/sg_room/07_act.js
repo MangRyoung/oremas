@@ -19,6 +19,15 @@
     await S().addLog(A().ST.room, A().ST.secret, 'whisper', c.name, { t: `【${c.name}의 ${label}】\n${text}`, to, toName });
     A().sysLog(`${c.name} → ${toName} : ${label}을(를) 넘겼어요`, 'battle');
   }
+  /* 12-01 망령 「오의 … 각각의 효과도 보여줘야」: 행동 창 오의 줄에 효과 풀이(sg_db OUGI_INFO)와 개조마다의 효과 글 */
+  function ougiInfoHtml(o) {
+    const info = ((X() && X().OUGI_INFO) || []).find(row => row[0] === o.fx);
+    const mods = modsOf(o).map(m => {
+      const row = (MODS.rows || []).find(x => x.n === m);
+      return `<div>【${esc(m)}】 ${esc(row ? row.fx : '')}</div>`;
+    });
+    return `<div class="small">${esc(info ? info[1] : '')}</div>${mods.length ? `<div class="small muted">${mods.join('')}</div>` : ''}`;
+  }
   function openAct(id) {
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
@@ -68,7 +77,7 @@
           knowers(id + '|' + o.n)
             .map(t => t.name)
             .join(' · ') || '없음'
-        )}</small><div class="row" style="gap:4px;margin-top:3px">${btns}</div></div>`;
+        )}</small>${ougiInfoHtml(o)}<div class="row" style="gap:4px;margin-top:3px">${btns}</div></div>`;
       })
       .join('');
     const infoRow = `<div class="row sgb-give" style="gap:6px;margin-top:10px"><b class="small">정보 넘기기</b><select id="sgbInfo"><option>비밀</option><option>거처</option>${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><select id="sgbTo"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><button class="btn sm" id="sgbGive">넘기기</button></div>`;

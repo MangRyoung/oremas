@@ -23,8 +23,9 @@
     if (D.reveal != null) return reveal();
     if (D.next != null) return nextRound(false);
     if (D.cycle != null) return cycleEnd();
-    if (D.act) return openAct(D.act);
+    if (D.act) return loadMods().then(() => openAct(D.act));
     if (D.evade) return evade(D.evade);
+    if (D.shot) return openShot(D.shot);
     if (D.break) return breakOugi(D.break);
     if (D.insight) return insight(D.insight);
     if (D.ougigo != null) {

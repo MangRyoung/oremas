@@ -56,6 +56,9 @@
   .sgb-tk{width:40px;height:40px;margin-left:-20px}
 }
 @media (prefers-reduced-motion:reduce){.sgb-tk{transition:none}}
+.sgb-henfx{font-size:11px;line-height:1.45;color:var(--mute,#8a8a8a);margin-top:3px}
+.sgb-henfx b{color:var(--yel,#ffd12e);font-weight:500}
+.sgb-henfx i{font-style:normal;opacity:.8}
 .sgb-locks{font-size:11px;color:var(--yel,#ffd12e);margin-top:3px}
 .sgb-actrow{gap:4px;margin-top:5px}
 .sgb-evade{border-color:var(--yel,#ffd12e)!important;color:var(--yel,#ffd12e)!important;animation:sgbBlink 1s steps(2) infinite}

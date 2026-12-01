@@ -117,7 +117,7 @@
   async function ougiHit(now, target) {
     if ((now.dmg || []).length) {
       await A().sysLog(`『${now.n}』 → ${charOf(target).name}`, 'battle');
-      await applyDamage(target, now.dmg);
+      await applyDamage(target, now.dmg, now.id);
     }
     if (now.hencho) await rollHencho(target, '변조표');
   }
