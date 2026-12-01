@@ -293,7 +293,7 @@ window.OM_SG_UI = (() => {
   }
   function render(el) {
     if (!el.querySelector(':scope > .sgb')) {
-      el.innerHTML = `<div class="sgb"><div class="sgb-bar"></div><div class="sgb-main"><div class="sgb-side"></div><div class="sgb-area"><div class="sgb-cols">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<div class="sgb-col c${n}"><b>${n}</b></div>`).join('')}</div><div class="sgb-wait">플롯 전 대기</div></div></div><div class="sgb-plots"></div></div>`;
+      el.innerHTML = `<div class="sgb"><div class="sgb-bar"></div><div class="sgb-main"><div class="sgb-side"></div><div class="sgb-area"><div class="sgb-cols">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<div class="sgb-col sgc${n}"><b>${n}</b></div>`).join('')}</div><div class="sgb-wait">플롯 전 대기</div></div></div><div class="sgb-plots"></div></div>`;
       ROOT = el.querySelector('.sgb');
       ROOT.addEventListener('click', onClick);
       ROOT.addEventListener('change', onChange);
