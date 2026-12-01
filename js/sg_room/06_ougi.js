@@ -10,7 +10,8 @@
   }
   /* 12-01 망령 「오의에 간파 판정 필요한 케이스도 있으니 체크 나름으론 본다고 바로 습득할 순 없게」
      오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 깨기 단추는 아는 닌자에게만 뜬다.
-     위 띠 「오의는 간파 판정으로」(battle.sg.insight)를 켜면 보는 것만으로는 못 얻고, 쓰인 오의(battle.sg.peek)에 간파 판정(지정특기)을 성공해야 얻는다 */
+     12-01 15:15 망령 「공용 설정으로 할게 아니라, 오의마다 간파 판정을 요구하게 하는 것을 개별로 설정」: 시트의 오의 줄에 「간파 판정이 필요해요」(insight)를 켠 오의만 —
+     보는 것만으로는 못 얻고, 쓰인 오의(battle.sg.peek)에 간파 판정(지정특기)을 성공해야 얻는다. 방 전체 스위치(battle.sg.insight)는 없앴다 */
   const knows = (key, id) => !!((meta().know || {})[key] || {})[id];
   const knowers = key => chars().filter(t => knows(key, t.id));
   async function insight(id) {
@@ -134,7 +135,7 @@
     const plan = ougiPlan(o, uses);
     const now = Object.assign({ id, from: c.name, n: o.n, skill: o.skill, targets: targets || [] }, plan);
     const canBreak = known && X() && X().POS[o.skill];
-    const byRoll = !!meta().insight;
+    const byRoll = !!o.insight;
     const mods = modsOf(o);
     A().closeModal();
     await A().sysLog(

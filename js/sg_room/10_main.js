@@ -206,77 +206,124 @@
   }
   const fieldChipHtml = () =>
     `<button type="button" class="sgb-chip" data-fieldpick title="전장 — 누르면 전장마다의 효과를 봐요${isGm() ? ' · 바꿔요' : ''}">${FIELD_FX[fieldNow()].icon} ${esc(fieldNow())}<small>${esc(FIELD_FX[fieldNow()].note)}</small></button>`;
-  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」: 사이클을 손으로 앞뒤로 맞추고(변조 회복 판정 없이), 열려 있는 장면의 주인 · 종류를 바꾼다 */
-  async function stepCycle(step) {
-    const next = Math.min(cycleMax(), Math.max(1, cycleNow() + step));
-    if (next === cycleNow() && !meta().climax) return;
+  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」 → 15:13 (고르기 목록 그림) 「이것도 개선 좀」:
+     위 띠에는 사이클 칩 · 장면 칩만 두고, 누르면 창에서 고른다 — 사이클 창(지금 몇 번째 · 모두 몇 사이클 · 사이클 끝) / 장면 창(주인 카드마다 드라마 · 전투, 장면 끝).
+     사이클을 손으로 맞출 때는 변조 회복 판정을 하지 않는다(판정은 「사이클 끝」만) */
+  async function setCycle(next) {
     await A().setMany([
       [['battle', 'sg', 'cycle'], next],
       [['battle', 'sg', 'climax'], null]
     ]);
     A().sysLog(`【사이클】 ${next} / ${cycleMax()} (으)로 맞췄어요`, 'battle');
   }
-  async function changeScene(value) {
-    const [id, kind] = value.split('|');
+  function openCycle() {
+    const numbers = (list, now, key) =>
+      list.map(n => `<button type="button" class="sgb-num ${n === now ? 'on' : ''}" data-${key}="${n}">${n}</button>`).join('');
+    const current = Array.from({ length: cycleMax() }, (unused, i) => i + 1);
+    const modal = A().openModal(
+      `<div class="mhead"><h2>사이클</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-actline"><b class="small">지금</b>${numbers(current, meta().climax ? 0 : cycleNow(), 'cycleset')}<span class="sgb-sp"></span><b class="small">모두</b>${numbers([2, 3, 4, 5, 6], cycleMax(), 'cyclemax')}</div><div class="sgb-note">숫자를 눌러 맞추면 판정 없이 그 사이클로 가요.</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-cycleend title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복 판정</button></div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.x != null) return;
+      A().closeModal();
+      if (b.dataset.cycleset) return setCycle(+b.dataset.cycleset);
+      if (b.dataset.cyclemax) return A().set(['battle', 'sg', 'cycleMax'], +b.dataset.cyclemax);
+      if (b.dataset.cycleend != null) return nextCycle();
+    });
+  }
+  async function setScene(id, kind) {
     const owner = id === 'gm' ? { name: '마스터' } : charOf(id);
+    if (!meta().scene) return startScene(`${id}|${kind}`);
     await A().set(['battle', 'sg', 'scene'], Object.assign({}, meta().scene, { id, n: owner.name, kind }));
     A().sysLog(`【장면】 ${owner.name}의 ${kind} 장면으로 바꿨어요`, 'battle');
   }
-  /* 장면 주인 고르기 줄 — picked = 지금 고른 「주인|종류」 */
-  function sceneOwnerOptions(owners, picked) {
-    return owners
-      .map(o =>
-        SCENE_KINDS.map(kind => {
-          const value = `${o.id}|${kind}`;
-          return `<option value="${esc(value)}" ${value === picked ? 'selected' : ''}>${esc(o.name)} — ${kind} 장면</option>`;
-        }).join('')
-      )
-      .join('');
+  function sceneOwnerCardHtml(owner) {
+    const scene = meta().scene || {};
+    const kinds = SCENE_KINDS.map(
+      kind =>
+        `<button type="button" class="btn sm ${scene.id === owner.id && scene.kind === kind ? 'pri' : ''}" data-sceneset="${esc(owner.id)}|${kind}">${kind}</button>`
+    ).join('');
+    const done = owner.id !== 'gm' && sceneDone(owner.id) ? '<small>이번 사이클에 장면을 가졌어요</small>' : '';
+    return `<div class="sgb-card owner ${scene.id === owner.id ? 'on' : ''}"><b>${owner.id === 'gm' ? '<span class="sgb-face"></span>' : faceHtml(owner)}${esc(owner.name)}</b>${done}<span class="sgb-ninuse">${kinds}</span></div>`;
   }
-  function sceneNowHtml(scene) {
-    if (!scene) return '<span class="sgb-tag">장면 사이</span>';
-    const place = scene.place ? `<span class="sgb-tag ok">📍 ${esc(scene.place)}</span>` : '';
-    if (!isGm()) return `<span class="sgb-tag ok">${esc(scene.n)}의 ${esc(scene.kind)} 장면</span>${place}`;
-    const everyone = chars()
-      .map(c => ({ id: c.id, name: c.name }))
+  function openSceneOwner() {
+    const owners = chars()
+      .filter(c => !c.out)
       .concat({ id: 'gm', name: '마스터' });
-    return `<select data-scenechange title="지금 장면의 주인 · 종류 — 바꾸면 그대로 고쳐져요">${sceneOwnerOptions(everyone, `${scene.id}|${scene.kind}`)}</select>${place}`;
+    const modal = A().openModal(
+      `<div class="mhead"><h2>장면</h2><span class="sp"></span>${meta().scene ? '<button class="btn sm pri" data-sceneend>장면 끝</button>' : ''}<button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">${meta().scene ? '지금 장면의 주인 · 종류를 바꿔요.' : '장면을 가질 사람과 종류를 골라요.'}</div><div class="sgb-cards">${owners.map(sceneOwnerCardHtml).join('')}</div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.x != null) return;
+      A().closeModal();
+      if (b.dataset.sceneend != null) return endScene();
+      if (b.dataset.sceneset) return setScene(...b.dataset.sceneset.split('|'));
+    });
   }
   function mainBarHtml() {
     const scene = meta().scene;
-    const head = meta().climax ? '클라이맥스' : `사이클 ${cycleNow()} / ${cycleMax()}`;
-    if (!isGm()) return `<b class="sgb-round">${head}</b>${sceneNowHtml(scene)}`;
-    const owners = chars()
-      .filter(c => !sceneDone(c.id))
-      .map(c => ({ id: c.id, name: c.name }))
-      .concat({ id: 'gm', name: '마스터' });
-    const starter = scene
-      ? `<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button><button class="btn sm pri" data-sceneend>장면 끝</button>`
-      : `<select data-scene title="장면을 가질 사람 — 이번 사이클에 이미 장면을 가진 닌자는 빠져요"><option value="">＋ 장면 시작</option>${sceneOwnerOptions(owners, '')}</select>`;
-    const max = `<select data-cyclemax title="모두 몇 사이클">${[2, 3, 4, 5, 6].map(n => `<option ${n === cycleMax() ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
-    const step = `<button class="btn xs ghost" data-cyclestep="-1" title="사이클을 하나 앞으로 (판정 없이)">◀</button><button class="btn xs ghost" data-cyclestep="1" title="사이클을 하나 뒤로 (판정 없이)">▶</button>`;
-    return `<b class="sgb-round">${head}</b>${step}${max}${sceneNowHtml(scene)}${starter}<button class="btn sm ghost" data-cycle title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복</button>`;
+    const cycleText = meta().climax ? '클라이맥스' : `사이클 ${cycleNow()} / ${cycleMax()}`;
+    const sceneText = scene ? `${esc(scene.n)}의 ${esc(scene.kind)} 장면` : '장면 사이';
+    const place = scene && scene.place ? `<small>📍 ${esc(scene.place)}</small>` : '';
+    if (!isGm())
+      return `<span class="sgb-chip still">🌙 ${cycleText}</span><span class="sgb-chip still ${scene ? 'live' : ''}">🎭 ${sceneText}${place}</span>`;
+    const tools = scene
+      ? '<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button><button class="btn sm pri" data-sceneend>장면 끝</button>'
+      : '';
+    return `<button type="button" class="sgb-chip" data-cyclepick title="사이클 맞추기 · 사이클 끝">🌙 ${cycleText}</button><button type="button" class="sgb-chip ${scene ? 'live' : ''}" data-sceneowner title="${scene ? '장면 주인 · 종류 바꾸기' : '장면 시작'}">🎭 ${scene ? sceneText : '＋ 장면 시작'}${place}</button>${tools}`;
   }
   /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장.
-     12-01 망령 「RP 씬에서 감정맺기 기능도 제대로 지원하고 있는거 맞아?」: 둘째 줄에 내가 다루는 닌자마다 「행동」 단추(판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기 창)와
-     감정 칩 · 감정표를 굴린 뒤의 고르기 단추(emoHtml)를 둔다 — 배틀 탭으로 건너가지 않아도 드라마 장면을 굴릴 수 있게 */
+     12-01 망령 「RP 씬에서 감정맺기 기능도 제대로 지원하고 있는거 맞아?」「감정 맺은거 기록해둔 다음 자기가 보기도 편해야 … 아래 띠지도 포켓몬과는 달리 시노비 전용이 필요」:
+     RP 아래 띠(#rpu_me) 바로 위에 닌자 카드 줄 — 내가 다루는 닌자마다 생명력 여섯 칸 · 변조 · 맺은 감정(± 감정 수정) · 받은 감정 · 얻은 정보 · 「행동」(판정 · 감정 맺기 · 정보 창).
+     포켓몬용 「화자로 PC 를 고르면…」 칸은 숨긴다(css .sgb-on) */
   let RP_BAR = null;
-  function rpActorsHtml() {
-    const actors = chars().filter(c => !c.out && canEdit(c.id));
-    if (!actors.length) return '';
-    return `<i class="sgb-brk"></i>${actors.map(c => `<span class="sgb-rpactor"><button type="button" class="sgb-pill go" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">${faceHtml(c)}${esc(c.name)} · 행동</button>${emoHtml(c)}${infoHtml(c)}</span>`).join('')}`;
+  let RP_CARDS = null;
+  function pipsHtml(c) {
+    const pips = FIELDS.map(f => `<i class="${(c.life || {})[f] === false ? 'off' : ''}" title="${f}">${f[0]}</i>`).join('');
+    const extra = Array.from(
+      { length: +c.ex || 0 },
+      (unused, i) => `<i class="ex ${i < (+c.exLost || 0) ? 'off' : ''}" title="추가 생명력">＋</i>`
+    ).join('');
+    return `<div class="sgb-pips">${pips}${extra}</div>`;
+  }
+  function ninjaCardHtml(c) {
+    const hens = (c.hencho || [])
+      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
+      .join('');
+    const got = chars()
+      .filter(t => t.id !== c.id && (t.emo || {})[c.id])
+      .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
+      .join('');
+    const none = !Object.keys(c.emo || {}).length && !got ? '<small class="sgb-rpnone">아직 맺은 감정이 없어요</small>' : '';
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${none}${infoHtml(c)}</div>`;
   }
   function drawRpBar() {
-    if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}${rpActorsHtml()}`;
+    if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
+    if (RP_CARDS && RP_CARDS.isConnected)
+      RP_CARDS.innerHTML = chars()
+        .filter(c => canEdit(c.id))
+        .map(ninjaCardHtml)
+        .join('');
+  }
+  /* 띠 · 카드 줄 자리 만들기: 이미 있으면 그대로 쓰고, 없으면 만들어 누르기를 단다 */
+  function rpSlot(parent, className, place) {
+    let slot = parent.querySelector(`:scope > .${className}`);
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.className = className === 'sgb-rpbar' ? 'sgb-bar sgb-rpbar' : className;
+      slot.addEventListener('click', onClick);
+      place(slot);
+    }
+    return slot;
   }
   function rpBar(el) {
-    RP_BAR = el.querySelector(':scope > .sgb-rpbar');
-    if (!RP_BAR) {
-      RP_BAR = document.createElement('div');
-      RP_BAR.className = 'sgb-bar sgb-rpbar';
-      RP_BAR.addEventListener('click', onClick);
-      RP_BAR.addEventListener('change', onChange);
-      el.prepend(RP_BAR);
+    RP_BAR = rpSlot(el, 'sgb-rpbar', slot => el.prepend(slot));
+    const under = el.querySelector('#rpu_me');
+    if (under) {
+      under.parentElement.classList.add('sgb-on');
+      RP_CARDS = rpSlot(under.parentElement, 'sgb-rpcards', slot => under.before(slot));
     }
     drawRpBar();
     loadSheets();

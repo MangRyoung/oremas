@@ -2745,6 +2745,7 @@
       const c = window.OM_SKILL_UI.logCard(d);
       if (c) return c;
     }
+    if (d.sgj && window.OM_SG_UI && window.OM_SG_UI.logCard) return window.OM_SG_UI.logCard(d);
     if (Array.isArray(d.rv) && d.rv.length) {
       const tg = (String(d.t || '').match(/^【([^】]+)】/) || [])[1] || '공개';
       return rvCard(d, tg);
@@ -3582,13 +3583,21 @@
   const sgRoom = () => ((ST.state || {}).rp || {}).sys === 'sg';
   /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」: 시노비가미 방이면 RP 화면 맨 위에 장면 띠(js/sg_room 의 rpBar)를 얹는다 */
   function sgRpBar(el) {
-    const old = el.querySelector(':scope > .sgb-rpbar');
-    if (!sgRoom()) return old && old.remove();
+    if (!sgRoom()) {
+      el.querySelectorAll('.sgb-rpbar,.sgb-rpcards').forEach(x => x.remove());
+      el.querySelectorAll('.sgb-on').forEach(x => x.classList.remove('sgb-on'));
+      return;
+    }
+    const first = !window.OM_SG_UI;
     ensure('sg').then(
-      () => VIEW === 'rp' && sgRoom() && window.OM_SG_UI.rpBar(el),
+      () => {
+        if (first) renderLog();
+        if (VIEW === 'rp' && sgRoom()) window.OM_SG_UI.rpBar(el);
+      },
       () => {}
     );
   }
+
   const viewName = (k, n) => (k === 'battle' && sgRoom() ? '플롯' : n);
   function scene() {
     return ST.state.scene || 'rp';

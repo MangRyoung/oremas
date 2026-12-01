@@ -163,9 +163,6 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 .sgb-cardart.none{display:grid;place-items:center;font-style:normal;font-size:12px;color:var(--mute,#888)}
 .sgb-card.field .sgb-cardart{height:56px;font-size:30px}
 /* 12-01 망령 「이거 UI는 무조건 개선해야겠다」「아래쪽에 자기 행동창」: 행동 칸(.sgb-actwin — 창 · 아래 칸 같이 씀) */
-.sgb-dock{border:1px solid var(--line2,#555);background:var(--panel,#1a1a1a);padding:8px 10px;max-height:46vh;overflow:auto}
-.sgb-dock:empty{display:none}
-.sgb-dockwho{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;padding-bottom:8px;border-bottom:1px dashed var(--line,#333)}
 .sgb-acthead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .sgb-acthead>.sgb-face{width:40px;height:40px}
 .sgb-acthead>b{font-family:var(--head,inherit);font-size:19px;margin-right:6px}
@@ -179,7 +176,6 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 .sgb-pane{display:flex;flex-direction:column;gap:8px}
 .sgb-pane[hidden]{display:none}
 .sgb-actwin .sgb-pane{max-height:52vh;overflow:auto}
-.sgb-dock .sgb-pane{max-height:none}
 .sgb-actline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line,#333);background:var(--panel2,#222)}
 .sgb-actline select{font-size:13.5px;padding:3px 6px}
 .sgb-seg{display:inline-flex;border:1px solid var(--line2,#555)}
@@ -217,5 +213,83 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 /* 아래 행동 칸이 눌려 찌그러지지 않게: 칸은 제 높이를 지키고, 화면이 모자라면 플롯 화면 전체가 세로로 굴러간다 */
 .scene>.sgb{overflow-y:auto}
 .scene>.sgb>.sgb-main{flex:1 0 320px}
-.scene>.sgb>:is(.sgb-bar,.sgb-plots,.sgb-dock){flex:none}
-.sgb-dock{max-height:none;overflow:visible}
+.scene>.sgb>:is(.sgb-bar,.sgb-plots,.sgb-row){flex:none}
+/* 12-01 15:13 망령 (고르기 목록 그림) 「이것도 개선 좀」: 사이클 · 장면 칩과 고르는 창 */
+.sgb-chip.live{border-color:var(--red,#e4002b);box-shadow:inset 3px 0 0 var(--red,#e4002b)}
+.sgb-chip.still{cursor:default}
+.sgb-num{min-width:34px;height:34px;font:inherit;font-size:15px;font-weight:700;border:1px solid var(--line2,#555);background:var(--panel,#1a1a1a);color:var(--fg,#eee);cursor:pointer}
+.sgb-num.on{background:var(--red,#e4002b);color:#fff;border-color:var(--red,#e4002b)}
+.sgb-card.owner{padding:8px;gap:6px;cursor:default}
+.sgb-card.owner>b{padding:0}
+.sgb-card.owner>small{padding:0}
+/* RP 아래 닌자 카드 줄 */
+.sgb-rpcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin:6px 0}
+.sgb-rpcards:empty{display:none}
+.sgb-rpcard{border:1px solid var(--line,#333);border-top:3px solid var(--line2,#555);background:var(--panel,#1a1a1a);padding:6px 9px;display:flex;flex-direction:column;gap:5px}
+.sgb-rpcard.mine{border-top-color:var(--yel,#ffd12e)}
+.sgb-rpcard.out{opacity:.5}
+.sgb-rpcard .sgb-emos{margin-top:0}
+.sgb-pips{display:flex;gap:3px}
+.sgb-pips i{width:24px;height:24px;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;border:1px solid var(--line2,#555);background:var(--panel2,#222);color:var(--fg,#eee)}
+.sgb-pips i.off{background:var(--red,#e4002b);color:#fff;border-color:var(--red,#e4002b);text-decoration:line-through;opacity:.75}
+.sgb-pips i.ex{border-style:dashed}
+.sgb-emo.from{border-style:dashed}
+.sgb-rpnone{font-size:11.5px;color:var(--mute,#888)}
+.sgb-on .meid{display:none}
+/* 채팅의 판정 카드 */
+.sgj{border-left:4px solid var(--fg,#eee);padding:4px 0 4px 10px;display:flex;flex-direction:column;gap:3px;min-width:220px}
+.sgj-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sgj-head .sgb-face{width:24px;height:24px}
+.sgj-head b{font-size:14px}
+.sgj-skill{font-size:13px}
+.sgj-label{font-size:11.5px;padding:0 6px;border:1px solid currentColor;opacity:.8}
+.sgj-body{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sgj-dice{font-size:30px;line-height:1;letter-spacing:2px}
+.sgj-sum{font-size:14px}
+.sgj-sum b{font-size:22px}
+.sgj-sum small{font-size:12px;opacity:.8}
+.sgj-goal{font-size:12.5px;padding:1px 8px;border:1px solid currentColor;border-radius:999px}
+.sgj-seal{margin-left:auto;font-family:var(--head,inherit);font-size:17px;font-weight:700;padding:2px 10px;border:2px solid currentColor;transform:rotate(-5deg);letter-spacing:.08em}
+.sgj-foot,.sgj-note{font-size:11.5px;opacity:.75}
+.sgj.special{border-left-color:var(--yel,#ffd12e)}
+.sgj.special .sgj-seal{color:var(--yel,#ffd12e)}
+.sgj.fumble{border-left-color:var(--red,#e4002b)}
+.sgj.fumble .sgj-seal{color:var(--red2,#ff2d55)}
+.sgj.fail{border-left-color:var(--mute,#888)}
+.sgj.fail .sgj-seal{opacity:.55}
+/* 12-01 15:16 망령 「참전 인원 … 플롯 아래쪽에 가로 1렬 · 본인의 행동 요소나 상태는 지금의 인원 상태 위치에 · 한장 요약 · UI도 좀 더 꾸며」 */
+.sgb-main{grid-template-columns:minmax(330px,400px) minmax(0,1fr)}
+.sgb-side>.sgb-panel{border-top:3px solid var(--yel,#ffd12e)}
+.sgb-side [data-act]{display:none}
+.sgb-side .sgb-actwin{border:1px solid var(--line,#333);background:var(--panel,#1a1a1a);padding:8px}
+.sgb-side .sgb-pane{max-height:none}
+.sgb-row{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px}
+.sgb-row:empty{display:none}
+.sgb-mini{flex:0 0 172px;display:flex;flex-direction:column;gap:4px;padding:6px 8px;border:1px solid var(--line,#333);border-top:3px solid var(--line2,#555);background:var(--panel,#1a1a1a)}
+.sgb-mini.npc{border-top-color:var(--red,#e4002b)}
+.sgb-mini.mine{border-top-color:var(--yel,#ffd12e)}
+.sgb-mini.on{box-shadow:0 0 0 2px var(--yel,#ffd12e)}
+.sgb-mini.out{opacity:.45}
+.sgb-minimain{display:flex;align-items:center;gap:7px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;position:relative}
+.sgb-minimain .sgb-face{width:34px;height:34px}
+.sgb-mininame{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.sgb-mininame b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgb-mininame small{font-size:11px;color:var(--fg2,#ccc);font-weight:400}
+.sgb-dot{position:absolute;right:0;top:0;width:10px;height:10px;border-radius:50%;background:var(--red,#e4002b);animation:sgbBlink 1s steps(2) infinite}
+.sgb-mini .sgb-pips i{width:20px;height:20px;font-size:11px}
+.sgb-minifoot{display:flex;align-items:center;gap:4px;min-height:20px}
+.sgb-minihen{flex:1;display:flex;gap:2px;font-size:13px}
+.sgb-minihen i{font-style:normal}
+.sgb-minisum{font:inherit;font-size:11px;padding:0 6px;border:1px solid var(--line2,#555);background:var(--panel2,#222);color:var(--fg2,#ccc);cursor:pointer}
+.sgb-minisum:hover{border-color:var(--yel,#ffd12e);color:var(--fg,#eee)}
+.sgb-sumhead{display:flex;align-items:flex-start;gap:14px;padding-bottom:10px;border-bottom:2px solid var(--line2,#555)}
+.sgb-sumhead h2{margin:0 0 4px;font-family:var(--head,inherit)}
+.sgb-sumhead .sgb-pips{margin-top:6px}
+.sgb-sumface{width:84px;height:84px;flex:none;border:2px solid var(--line2,#555);background:var(--bg2,#111) center/cover no-repeat;display:grid;place-items:center;font-size:32px;font-weight:700}
+.sgb-sumh{margin:12px 0 5px;font-family:var(--head,inherit);font-size:15px;padding-left:8px;border-left:4px solid var(--red,#e4002b)}
+.sgb-sum .sgb-nin{margin-bottom:5px}
+.sgb-ninfx.pre{white-space:pre-wrap}
+@container sgb (max-width:640px){
+  .sgb-main{grid-template-columns:1fr;grid-template-rows:auto minmax(320px,1fr)}
+  .sgb-side{flex-direction:column;overflow:visible}
+}

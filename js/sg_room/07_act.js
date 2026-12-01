@@ -143,7 +143,15 @@
       knowers(key)
         .map(t => t.name)
         .join(' · ') || '없음';
-    const metas = [`《${o.skill || ''}》`, ...modsOf(o).map(m => `개조 ${m}`), `${usesOf(key)}번 씀`, `아는 닌자 ${known}`].map(metaHtml).join('');
+    const metas = [
+      `《${o.skill || ''}》`,
+      ...(o.insight ? ['간파 판정 필요'] : []),
+      ...modsOf(o).map(m => `개조 ${m}`),
+      `${usesOf(key)}번 씀`,
+      `아는 닌자 ${known}`
+    ]
+      .map(metaHtml)
+      .join('');
     return `<div class="sgb-nin ougi"><div class="sgb-ninhead"><b>『${esc(o.n)}』</b><span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
   }
   function givePaneHtml(sheet, others) {
@@ -257,24 +265,19 @@
     modal.querySelector('[data-x]').onclick = () => A().closeModal();
     bindAct(modal.querySelector('.sgb-actwin'), id, () => A().closeModal());
   }
-  /* 아래 행동 칸: 플롯이 공개된 동안 — PL 은 자기 닌자, GM 은 위 칩으로 고른 닌자(처음엔 아무도 안 앉은 닌자) */
-  function drawDock() {
-    const dock = ROOT.querySelector('.sgb-dock');
-    const list = phase() === 'open' ? chars().filter(c => !c.out && canEdit(c.id)) : [];
-    if (!list.length) {
-      dock.innerHTML = '';
-      ACT_VIEW.drawn = '';
-      return;
-    }
-    const now = list.find(c => c.id === ACT_VIEW.dockId) || list.find(c => !seated(c.id)) || list[0];
-    ACT_VIEW.dockId = now.id;
-    const who =
-      list.length > 1
-        ? `<div class="sgb-dockwho">${list.map(c => `<button type="button" class="sgb-pill ${c.id === now.id ? 'on' : ''}" data-dock="${esc(c.id)}">${faceHtml(c)}${esc(c.name)}</button>`).join('')}</div>`
-        : '';
-    const html = `${who}<div class="sgb-actwin">${actHtml(now.id)}</div>`;
-    if (html === ACT_VIEW.drawn && dock.firstChild) return;
+  /* 12-01 15:16 망령 「참전 인원의 상태를 플롯 아래쪽에 가로 1렬로 세우고 본인의 행동 요소나 상태 등을 지금의 인원 상태 위치에」:
+     왼쪽 칸 = 내가 다루는 닌자 한 명의 상태 패널 + 행동 칸(늘 떠 있다 — 15:05 의 「아래 행동 칸」을 여기로 옮김). PL 은 자기 닌자, GM 은 아래 참전 줄에서 누른 닌자.
+     그린 내용이 같으면 다시 그리지 않는다(고르던 값이 안 날아가게) */
+  function sideChar(list) {
+    const able = list.filter(c => canEdit(c.id));
+    return able.find(c => c.id === ACT_VIEW.dockId) || able.find(c => mine(c.id)) || able.find(c => !seated(c.id)) || able[0] || null;
+  }
+  function drawSide(now) {
+    const side = ROOT.querySelector('.sgb-side');
+    const empty = `<div class="sgb-note">${isGm() ? '「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : '내 닌자가 없어요 — 「자리」에서 내 닌자에 앉으면 여기에 상태와 행동 칸이 나와요.'}</div>`;
+    const html = now ? `${panelHtml(now)}<div class="sgb-actwin">${actHtml(now.id)}</div>` : empty;
+    if (html === ACT_VIEW.drawn && side.firstChild) return;
     ACT_VIEW.drawn = html;
-    dock.innerHTML = html;
-    bindAct(dock.querySelector('.sgb-actwin'), now.id, () => {});
+    side.innerHTML = html;
+    if (now) bindAct(side.querySelector('.sgb-actwin'), now.id, () => {});
   }

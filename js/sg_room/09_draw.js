@@ -74,7 +74,7 @@
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
     if (phase() !== 'plot')
-      return `<div class="sgb-note">플롯이 공개됐어요 — 속도가 높은 쪽부터 행동해요. 같은 칸은 동시 행동이에요. 내 행동은 아래 칸에서 해요.</div>`;
+      return `<div class="sgb-note">플롯이 공개됐어요 — 속도가 높은 쪽부터 행동해요. 같은 칸은 동시 행동이에요. 내 행동은 왼쪽 칸에서 해요.</div>`;
     if (!L.length) return `<div class="sgb-note">${chars().length ? '플롯을 정할 내 닌자가 없어요 — 「자리」에서 내 닌자에 앉아 주세요.' : ''}</div>`;
     return L.map(c => {
       const done = ready(c.id);
@@ -85,7 +85,7 @@
     const L = chars().filter(c => !c.out);
     const n = L.filter(c => ready(c.id)).length;
     const gm = isGm()
-      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<label class="sgb-many" title="켜면 오의를 보는 것만으로는 정보를 못 얻고, 간파 판정에 성공해야 얻어요"><input type="checkbox" data-insightmode ${meta().insight ? 'checked' : ''}> 오의는 간파 판정으로</label><button class="btn sm ghost" data-end>전투 끝</button>`
+      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<button class="btn sm ghost" data-end>전투 끝</button>`
       : '';
     return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
   }
@@ -129,11 +129,10 @@
     if (!ROOT || !ROOT.isConnected) return;
     const L = chars();
     ROOT.querySelector('.sgb-bar').innerHTML = toolbarHtml();
-    ROOT.querySelector('.sgb-side').innerHTML =
-      L.map(panelHtml).join('') ||
-      `<div class="sgb-note">${isGm() ? '「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : 'GM 이 닌자를 불러오면 여기에 나와요.'}</div>`;
+    const now = sideChar(L);
+    drawSide(now);
+    ROOT.querySelector('.sgb-row').innerHTML = L.map(c => miniHtml(c, now && now.id)).join('');
     ROOT.querySelector('.sgb-plots').innerHTML = plotBarHtml();
-    drawDock();
     placeTokens(ROOT.querySelector('.sgb-area'));
     effects(L);
     loadSheets();

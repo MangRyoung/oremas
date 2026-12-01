@@ -121,7 +121,21 @@
     if (emoMod) lines.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
     if (stageMod) lines.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
     if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
-    A().sysLog(lines.join('\n'), 'battle');
+    const card = {
+      name: c.name,
+      img: c.image || '',
+      skill,
+      label: opt.label || '',
+      via,
+      dice: [a, b],
+      mod,
+      goal,
+      fumbleAt,
+      specialAt,
+      verdict,
+      notes: lines.slice(1)
+    };
+    A().sysLog(lines.join('\n'), 'battle', { sgj: card });
     if (fallDmg) await meleeDamage(id, fallDmg);
     await A().set(['battle', 'sg', 'fx'], {
       t: Date.now(),
@@ -133,4 +147,19 @@
       line: `${a + b + mod} / 목표 ${goal}`
     });
     return { ok, fumble, special };
+  }
+  /* 12-01 망령 「이건 알아먹기 어려운데 시노비 답게 좀 꾸며주시고」: 채팅의 판정 줄을 한 줄 글 대신 카드로(app.js battleCard 가 data.sgj 를 보고 부른다) —
+     누구의 《특기》 무슨 판정 / 주사위 두 눈 · 셈 = 달성치 · 목표 / 결과 낙관(성공 먹빛 · 스페셜 금빛 · 실패 흐린 먹 · 펌블 주홍) / 펌블치 · 스페셜치 · 덧붙는 줄 */
+  const JUDGE_SEAL = { 성공: 'ok', 스페셜: 'special', 실패: 'fail', 펌블: 'fumble' };
+  const JUDGE_DICE = '⚀⚁⚂⚃⚄⚅';
+  function logCard(data) {
+    const j = data.sgj;
+    const [a, b] = j.dice;
+    const modText = j.mod ? ` <small>${j.mod > 0 ? '+' : '−'}${Math.abs(j.mod)}</small>` : '';
+    const foot = [`펌블치 ${j.fumbleAt}`, j.specialAt !== 12 ? `스페셜치 ${j.specialAt}` : '', (j.via || '').replace(/^ \(|\)$/g, '')]
+      .filter(Boolean)
+      .join(' · ');
+    const face = j.img ? `<span class="sgb-face" style="background-image:url('${cssu(j.img)}')"></span>` : '';
+    const notes = (j.notes || []).map(line => `<div class="sgj-note">${esc(line)}</div>`).join('');
+    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${JUDGE_DICE[a - 1]}${JUDGE_DICE[b - 1]}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}</div>${notes}</div>`;
   }

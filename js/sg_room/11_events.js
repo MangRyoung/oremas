@@ -1,7 +1,7 @@
   /* ── 조각 11_events.js — render · 누르기 ── */
   function render(el) {
     if (!el.querySelector(':scope > .sgb')) {
-      el.innerHTML = `<div class="sgb"><div class="sgb-bar"></div><div class="sgb-main"><div class="sgb-side"></div><div class="sgb-area"><div class="sgb-cols">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<div class="sgb-col sgc${n}"><b>${n}</b></div>`).join('')}</div><div class="sgb-wait">플롯 전 대기</div></div></div><div class="sgb-plots"></div><div class="sgb-dock"></div></div>`;
+      el.innerHTML = `<div class="sgb"><div class="sgb-bar"></div><div class="sgb-main"><div class="sgb-side"></div><div class="sgb-area"><div class="sgb-cols">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<div class="sgb-col sgc${n}"><b>${n}</b></div>`).join('')}</div><div class="sgb-wait">플롯 전 대기</div></div></div><div class="sgb-row"></div><div class="sgb-plots"></div></div>`;
       ROOT = el.querySelector('.sgb');
       ROOT.addEventListener('click', onClick);
       ROOT.addEventListener('change', onChange);
@@ -23,15 +23,16 @@
     if (D.load != null) return openLoad();
     if (D.reveal != null) return reveal();
     if (D.next != null) return nextRound(false);
-    if (D.cycle != null) return nextCycle();
+    if (D.cyclepick != null) return openCycle();
+    if (D.sceneowner != null) return openSceneOwner();
     if (D.sceneend != null) return endScene();
     if (D.scenepick != null) return openScenePicker();
+    if (D.sum) return openSummary(D.sum);
     if (D.dock) {
       ACT_VIEW.dockId = D.dock;
       return draw();
     }
     if (D.fieldpick != null) return openFieldPicker();
-    if (D.cyclestep) return stepCycle(+D.cyclestep);
     if (D.emopick) {
       const [id, name] = D.emopick.split('|');
       return pickEmotion(id, name);
@@ -109,13 +110,9 @@
   function onChange(e) {
     const t = e.target;
     const D = t.dataset;
-    if (D.scene != null) return t.value ? startScene(t.value) : null;
-    if (D.scenechange != null) return changeScene(t.value);
-    if (D.cyclemax != null) return A().set(['battle', 'sg', 'cycleMax'], +t.value);
-    if (D.insightmode != null) return A().set(['battle', 'sg', 'insight'], t.checked || null);
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
     if (D.hadd && t.value) return t.value[0] === '@' ? rollHencho(D.hadd, t.value.slice(1)) : addHencho(D.hadd, t.value);
   }
 
-  return { render, rpBar };
+  return { render, rpBar, logCard };
 })();

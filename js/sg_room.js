@@ -347,7 +347,21 @@ window.OM_SG_UI = (() => {
     if (emoMod) lines.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
     if (stageMod) lines.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
     if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
-    A().sysLog(lines.join('\n'), 'battle');
+    const card = {
+      name: c.name,
+      img: c.image || '',
+      skill,
+      label: opt.label || '',
+      via,
+      dice: [a, b],
+      mod,
+      goal,
+      fumbleAt,
+      specialAt,
+      verdict,
+      notes: lines.slice(1)
+    };
+    A().sysLog(lines.join('\n'), 'battle', { sgj: card });
     if (fallDmg) await meleeDamage(id, fallDmg);
     await A().set(['battle', 'sg', 'fx'], {
       t: Date.now(),
@@ -359,6 +373,21 @@ window.OM_SG_UI = (() => {
       line: `${a + b + mod} / 목표 ${goal}`
     });
     return { ok, fumble, special };
+  }
+  /* 12-01 망령 「이건 알아먹기 어려운데 시노비 답게 좀 꾸며주시고」: 채팅의 판정 줄을 한 줄 글 대신 카드로(app.js battleCard 가 data.sgj 를 보고 부른다) —
+     누구의 《특기》 무슨 판정 / 주사위 두 눈 · 셈 = 달성치 · 목표 / 결과 낙관(성공 먹빛 · 스페셜 금빛 · 실패 흐린 먹 · 펌블 주홍) / 펌블치 · 스페셜치 · 덧붙는 줄 */
+  const JUDGE_SEAL = { 성공: 'ok', 스페셜: 'special', 실패: 'fail', 펌블: 'fumble' };
+  const JUDGE_DICE = '⚀⚁⚂⚃⚄⚅';
+  function logCard(data) {
+    const j = data.sgj;
+    const [a, b] = j.dice;
+    const modText = j.mod ? ` <small>${j.mod > 0 ? '+' : '−'}${Math.abs(j.mod)}</small>` : '';
+    const foot = [`펌블치 ${j.fumbleAt}`, j.specialAt !== 12 ? `스페셜치 ${j.specialAt}` : '', (j.via || '').replace(/^ \(|\)$/g, '')]
+      .filter(Boolean)
+      .join(' · ');
+    const face = j.img ? `<span class="sgb-face" style="background-image:url('${cssu(j.img)}')"></span>` : '';
+    const notes = (j.notes || []).map(line => `<div class="sgj-note">${esc(line)}</div>`).join('');
+    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${JUDGE_DICE[a - 1]}${JUDGE_DICE[b - 1]}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}</div>${notes}</div>`;
   }
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
@@ -491,7 +520,8 @@ window.OM_SG_UI = (() => {
   }
   /* 12-01 망령 「오의에 간파 판정 필요한 케이스도 있으니 체크 나름으론 본다고 바로 습득할 순 없게」
      오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 깨기 단추는 아는 닌자에게만 뜬다.
-     위 띠 「오의는 간파 판정으로」(battle.sg.insight)를 켜면 보는 것만으로는 못 얻고, 쓰인 오의(battle.sg.peek)에 간파 판정(지정특기)을 성공해야 얻는다 */
+     12-01 15:15 망령 「공용 설정으로 할게 아니라, 오의마다 간파 판정을 요구하게 하는 것을 개별로 설정」: 시트의 오의 줄에 「간파 판정이 필요해요」(insight)를 켠 오의만 —
+     보는 것만으로는 못 얻고, 쓰인 오의(battle.sg.peek)에 간파 판정(지정특기)을 성공해야 얻는다. 방 전체 스위치(battle.sg.insight)는 없앴다 */
   const knows = (key, id) => !!((meta().know || {})[key] || {})[id];
   const knowers = key => chars().filter(t => knows(key, t.id));
   async function insight(id) {
@@ -615,7 +645,7 @@ window.OM_SG_UI = (() => {
     const plan = ougiPlan(o, uses);
     const now = Object.assign({ id, from: c.name, n: o.n, skill: o.skill, targets: targets || [] }, plan);
     const canBreak = known && X() && X().POS[o.skill];
-    const byRoll = !!meta().insight;
+    const byRoll = !!o.insight;
     const mods = modsOf(o);
     A().closeModal();
     await A().sysLog(
@@ -777,7 +807,15 @@ window.OM_SG_UI = (() => {
       knowers(key)
         .map(t => t.name)
         .join(' · ') || '없음';
-    const metas = [`《${o.skill || ''}》`, ...modsOf(o).map(m => `개조 ${m}`), `${usesOf(key)}번 씀`, `아는 닌자 ${known}`].map(metaHtml).join('');
+    const metas = [
+      `《${o.skill || ''}》`,
+      ...(o.insight ? ['간파 판정 필요'] : []),
+      ...modsOf(o).map(m => `개조 ${m}`),
+      `${usesOf(key)}번 씀`,
+      `아는 닌자 ${known}`
+    ]
+      .map(metaHtml)
+      .join('');
     return `<div class="sgb-nin ougi"><div class="sgb-ninhead"><b>『${esc(o.n)}』</b><span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
   }
   function givePaneHtml(sheet, others) {
@@ -891,26 +929,21 @@ window.OM_SG_UI = (() => {
     modal.querySelector('[data-x]').onclick = () => A().closeModal();
     bindAct(modal.querySelector('.sgb-actwin'), id, () => A().closeModal());
   }
-  /* 아래 행동 칸: 플롯이 공개된 동안 — PL 은 자기 닌자, GM 은 위 칩으로 고른 닌자(처음엔 아무도 안 앉은 닌자) */
-  function drawDock() {
-    const dock = ROOT.querySelector('.sgb-dock');
-    const list = phase() === 'open' ? chars().filter(c => !c.out && canEdit(c.id)) : [];
-    if (!list.length) {
-      dock.innerHTML = '';
-      ACT_VIEW.drawn = '';
-      return;
-    }
-    const now = list.find(c => c.id === ACT_VIEW.dockId) || list.find(c => !seated(c.id)) || list[0];
-    ACT_VIEW.dockId = now.id;
-    const who =
-      list.length > 1
-        ? `<div class="sgb-dockwho">${list.map(c => `<button type="button" class="sgb-pill ${c.id === now.id ? 'on' : ''}" data-dock="${esc(c.id)}">${faceHtml(c)}${esc(c.name)}</button>`).join('')}</div>`
-        : '';
-    const html = `${who}<div class="sgb-actwin">${actHtml(now.id)}</div>`;
-    if (html === ACT_VIEW.drawn && dock.firstChild) return;
+  /* 12-01 15:16 망령 「참전 인원의 상태를 플롯 아래쪽에 가로 1렬로 세우고 본인의 행동 요소나 상태 등을 지금의 인원 상태 위치에」:
+     왼쪽 칸 = 내가 다루는 닌자 한 명의 상태 패널 + 행동 칸(늘 떠 있다 — 15:05 의 「아래 행동 칸」을 여기로 옮김). PL 은 자기 닌자, GM 은 아래 참전 줄에서 누른 닌자.
+     그린 내용이 같으면 다시 그리지 않는다(고르던 값이 안 날아가게) */
+  function sideChar(list) {
+    const able = list.filter(c => canEdit(c.id));
+    return able.find(c => c.id === ACT_VIEW.dockId) || able.find(c => mine(c.id)) || able.find(c => !seated(c.id)) || able[0] || null;
+  }
+  function drawSide(now) {
+    const side = ROOT.querySelector('.sgb-side');
+    const empty = `<div class="sgb-note">${isGm() ? '「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : '내 닌자가 없어요 — 「자리」에서 내 닌자에 앉으면 여기에 상태와 행동 칸이 나와요.'}</div>`;
+    const html = now ? `${panelHtml(now)}<div class="sgb-actwin">${actHtml(now.id)}</div>` : empty;
+    if (html === ACT_VIEW.drawn && side.firstChild) return;
     ACT_VIEW.drawn = html;
-    dock.innerHTML = html;
-    bindAct(dock.querySelector('.sgb-actwin'), now.id, () => {});
+    side.innerHTML = html;
+    if (now) bindAct(side.querySelector('.sgb-actwin'), now.id, () => {});
   }
   /* ── 조각 08_hencho.js — 변조 걸기 · 풀기 · 라운드/사이클 끝 ── */
   /* 변조를 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 변조는 막을 것을 뽑아 locks 에 적는다 */
@@ -1057,7 +1090,7 @@ window.OM_SG_UI = (() => {
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
     if (phase() !== 'plot')
-      return `<div class="sgb-note">플롯이 공개됐어요 — 속도가 높은 쪽부터 행동해요. 같은 칸은 동시 행동이에요. 내 행동은 아래 칸에서 해요.</div>`;
+      return `<div class="sgb-note">플롯이 공개됐어요 — 속도가 높은 쪽부터 행동해요. 같은 칸은 동시 행동이에요. 내 행동은 왼쪽 칸에서 해요.</div>`;
     if (!L.length) return `<div class="sgb-note">${chars().length ? '플롯을 정할 내 닌자가 없어요 — 「자리」에서 내 닌자에 앉아 주세요.' : ''}</div>`;
     return L.map(c => {
       const done = ready(c.id);
@@ -1068,7 +1101,7 @@ window.OM_SG_UI = (() => {
     const L = chars().filter(c => !c.out);
     const n = L.filter(c => ready(c.id)).length;
     const gm = isGm()
-      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<label class="sgb-many" title="켜면 오의를 보는 것만으로는 정보를 못 얻고, 간파 판정에 성공해야 얻어요"><input type="checkbox" data-insightmode ${meta().insight ? 'checked' : ''}> 오의는 간파 판정으로</label><button class="btn sm ghost" data-end>전투 끝</button>`
+      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<button class="btn sm ghost" data-end>전투 끝</button>`
       : '';
     return `${mainBarHtml()}<i class="sgb-brk"></i><b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${gm}`;
   }
@@ -1112,11 +1145,10 @@ window.OM_SG_UI = (() => {
     if (!ROOT || !ROOT.isConnected) return;
     const L = chars();
     ROOT.querySelector('.sgb-bar').innerHTML = toolbarHtml();
-    ROOT.querySelector('.sgb-side').innerHTML =
-      L.map(panelHtml).join('') ||
-      `<div class="sgb-note">${isGm() ? '「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : 'GM 이 닌자를 불러오면 여기에 나와요.'}</div>`;
+    const now = sideChar(L);
+    drawSide(now);
+    ROOT.querySelector('.sgb-row').innerHTML = L.map(c => miniHtml(c, now && now.id)).join('');
     ROOT.querySelector('.sgb-plots').innerHTML = plotBarHtml();
-    drawDock();
     placeTokens(ROOT.querySelector('.sgb-area'));
     effects(L);
     loadSheets();
@@ -1440,77 +1472,124 @@ window.OM_SG_UI = (() => {
   }
   const fieldChipHtml = () =>
     `<button type="button" class="sgb-chip" data-fieldpick title="전장 — 누르면 전장마다의 효과를 봐요${isGm() ? ' · 바꿔요' : ''}">${FIELD_FX[fieldNow()].icon} ${esc(fieldNow())}<small>${esc(FIELD_FX[fieldNow()].note)}</small></button>`;
-  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」: 사이클을 손으로 앞뒤로 맞추고(변조 회복 판정 없이), 열려 있는 장면의 주인 · 종류를 바꾼다 */
-  async function stepCycle(step) {
-    const next = Math.min(cycleMax(), Math.max(1, cycleNow() + step));
-    if (next === cycleNow() && !meta().climax) return;
+  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」 → 15:13 (고르기 목록 그림) 「이것도 개선 좀」:
+     위 띠에는 사이클 칩 · 장면 칩만 두고, 누르면 창에서 고른다 — 사이클 창(지금 몇 번째 · 모두 몇 사이클 · 사이클 끝) / 장면 창(주인 카드마다 드라마 · 전투, 장면 끝).
+     사이클을 손으로 맞출 때는 변조 회복 판정을 하지 않는다(판정은 「사이클 끝」만) */
+  async function setCycle(next) {
     await A().setMany([
       [['battle', 'sg', 'cycle'], next],
       [['battle', 'sg', 'climax'], null]
     ]);
     A().sysLog(`【사이클】 ${next} / ${cycleMax()} (으)로 맞췄어요`, 'battle');
   }
-  async function changeScene(value) {
-    const [id, kind] = value.split('|');
+  function openCycle() {
+    const numbers = (list, now, key) =>
+      list.map(n => `<button type="button" class="sgb-num ${n === now ? 'on' : ''}" data-${key}="${n}">${n}</button>`).join('');
+    const current = Array.from({ length: cycleMax() }, (unused, i) => i + 1);
+    const modal = A().openModal(
+      `<div class="mhead"><h2>사이클</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-actline"><b class="small">지금</b>${numbers(current, meta().climax ? 0 : cycleNow(), 'cycleset')}<span class="sgb-sp"></span><b class="small">모두</b>${numbers([2, 3, 4, 5, 6], cycleMax(), 'cyclemax')}</div><div class="sgb-note">숫자를 눌러 맞추면 판정 없이 그 사이클로 가요.</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-cycleend title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복 판정</button></div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.x != null) return;
+      A().closeModal();
+      if (b.dataset.cycleset) return setCycle(+b.dataset.cycleset);
+      if (b.dataset.cyclemax) return A().set(['battle', 'sg', 'cycleMax'], +b.dataset.cyclemax);
+      if (b.dataset.cycleend != null) return nextCycle();
+    });
+  }
+  async function setScene(id, kind) {
     const owner = id === 'gm' ? { name: '마스터' } : charOf(id);
+    if (!meta().scene) return startScene(`${id}|${kind}`);
     await A().set(['battle', 'sg', 'scene'], Object.assign({}, meta().scene, { id, n: owner.name, kind }));
     A().sysLog(`【장면】 ${owner.name}의 ${kind} 장면으로 바꿨어요`, 'battle');
   }
-  /* 장면 주인 고르기 줄 — picked = 지금 고른 「주인|종류」 */
-  function sceneOwnerOptions(owners, picked) {
-    return owners
-      .map(o =>
-        SCENE_KINDS.map(kind => {
-          const value = `${o.id}|${kind}`;
-          return `<option value="${esc(value)}" ${value === picked ? 'selected' : ''}>${esc(o.name)} — ${kind} 장면</option>`;
-        }).join('')
-      )
-      .join('');
+  function sceneOwnerCardHtml(owner) {
+    const scene = meta().scene || {};
+    const kinds = SCENE_KINDS.map(
+      kind =>
+        `<button type="button" class="btn sm ${scene.id === owner.id && scene.kind === kind ? 'pri' : ''}" data-sceneset="${esc(owner.id)}|${kind}">${kind}</button>`
+    ).join('');
+    const done = owner.id !== 'gm' && sceneDone(owner.id) ? '<small>이번 사이클에 장면을 가졌어요</small>' : '';
+    return `<div class="sgb-card owner ${scene.id === owner.id ? 'on' : ''}"><b>${owner.id === 'gm' ? '<span class="sgb-face"></span>' : faceHtml(owner)}${esc(owner.name)}</b>${done}<span class="sgb-ninuse">${kinds}</span></div>`;
   }
-  function sceneNowHtml(scene) {
-    if (!scene) return '<span class="sgb-tag">장면 사이</span>';
-    const place = scene.place ? `<span class="sgb-tag ok">📍 ${esc(scene.place)}</span>` : '';
-    if (!isGm()) return `<span class="sgb-tag ok">${esc(scene.n)}의 ${esc(scene.kind)} 장면</span>${place}`;
-    const everyone = chars()
-      .map(c => ({ id: c.id, name: c.name }))
+  function openSceneOwner() {
+    const owners = chars()
+      .filter(c => !c.out)
       .concat({ id: 'gm', name: '마스터' });
-    return `<select data-scenechange title="지금 장면의 주인 · 종류 — 바꾸면 그대로 고쳐져요">${sceneOwnerOptions(everyone, `${scene.id}|${scene.kind}`)}</select>${place}`;
+    const modal = A().openModal(
+      `<div class="mhead"><h2>장면</h2><span class="sp"></span>${meta().scene ? '<button class="btn sm pri" data-sceneend>장면 끝</button>' : ''}<button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">${meta().scene ? '지금 장면의 주인 · 종류를 바꿔요.' : '장면을 가질 사람과 종류를 골라요.'}</div><div class="sgb-cards">${owners.map(sceneOwnerCardHtml).join('')}</div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.x != null) return;
+      A().closeModal();
+      if (b.dataset.sceneend != null) return endScene();
+      if (b.dataset.sceneset) return setScene(...b.dataset.sceneset.split('|'));
+    });
   }
   function mainBarHtml() {
     const scene = meta().scene;
-    const head = meta().climax ? '클라이맥스' : `사이클 ${cycleNow()} / ${cycleMax()}`;
-    if (!isGm()) return `<b class="sgb-round">${head}</b>${sceneNowHtml(scene)}`;
-    const owners = chars()
-      .filter(c => !sceneDone(c.id))
-      .map(c => ({ id: c.id, name: c.name }))
-      .concat({ id: 'gm', name: '마스터' });
-    const starter = scene
-      ? `<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button><button class="btn sm pri" data-sceneend>장면 끝</button>`
-      : `<select data-scene title="장면을 가질 사람 — 이번 사이클에 이미 장면을 가진 닌자는 빠져요"><option value="">＋ 장면 시작</option>${sceneOwnerOptions(owners, '')}</select>`;
-    const max = `<select data-cyclemax title="모두 몇 사이클">${[2, 3, 4, 5, 6].map(n => `<option ${n === cycleMax() ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
-    const step = `<button class="btn xs ghost" data-cyclestep="-1" title="사이클을 하나 앞으로 (판정 없이)">◀</button><button class="btn xs ghost" data-cyclestep="1" title="사이클을 하나 뒤로 (판정 없이)">▶</button>`;
-    return `<b class="sgb-round">${head}</b>${step}${max}${sceneNowHtml(scene)}${starter}<button class="btn sm ghost" data-cycle title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복</button>`;
+    const cycleText = meta().climax ? '클라이맥스' : `사이클 ${cycleNow()} / ${cycleMax()}`;
+    const sceneText = scene ? `${esc(scene.n)}의 ${esc(scene.kind)} 장면` : '장면 사이';
+    const place = scene && scene.place ? `<small>📍 ${esc(scene.place)}</small>` : '';
+    if (!isGm())
+      return `<span class="sgb-chip still">🌙 ${cycleText}</span><span class="sgb-chip still ${scene ? 'live' : ''}">🎭 ${sceneText}${place}</span>`;
+    const tools = scene
+      ? '<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button><button class="btn sm pri" data-sceneend>장면 끝</button>'
+      : '';
+    return `<button type="button" class="sgb-chip" data-cyclepick title="사이클 맞추기 · 사이클 끝">🌙 ${cycleText}</button><button type="button" class="sgb-chip ${scene ? 'live' : ''}" data-sceneowner title="${scene ? '장면 주인 · 종류 바꾸기' : '장면 시작'}">🎭 ${scene ? sceneText : '＋ 장면 시작'}${place}</button>${tools}`;
   }
   /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장.
-     12-01 망령 「RP 씬에서 감정맺기 기능도 제대로 지원하고 있는거 맞아?」: 둘째 줄에 내가 다루는 닌자마다 「행동」 단추(판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기 창)와
-     감정 칩 · 감정표를 굴린 뒤의 고르기 단추(emoHtml)를 둔다 — 배틀 탭으로 건너가지 않아도 드라마 장면을 굴릴 수 있게 */
+     12-01 망령 「RP 씬에서 감정맺기 기능도 제대로 지원하고 있는거 맞아?」「감정 맺은거 기록해둔 다음 자기가 보기도 편해야 … 아래 띠지도 포켓몬과는 달리 시노비 전용이 필요」:
+     RP 아래 띠(#rpu_me) 바로 위에 닌자 카드 줄 — 내가 다루는 닌자마다 생명력 여섯 칸 · 변조 · 맺은 감정(± 감정 수정) · 받은 감정 · 얻은 정보 · 「행동」(판정 · 감정 맺기 · 정보 창).
+     포켓몬용 「화자로 PC 를 고르면…」 칸은 숨긴다(css .sgb-on) */
   let RP_BAR = null;
-  function rpActorsHtml() {
-    const actors = chars().filter(c => !c.out && canEdit(c.id));
-    if (!actors.length) return '';
-    return `<i class="sgb-brk"></i>${actors.map(c => `<span class="sgb-rpactor"><button type="button" class="sgb-pill go" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">${faceHtml(c)}${esc(c.name)} · 행동</button>${emoHtml(c)}${infoHtml(c)}</span>`).join('')}`;
+  let RP_CARDS = null;
+  function pipsHtml(c) {
+    const pips = FIELDS.map(f => `<i class="${(c.life || {})[f] === false ? 'off' : ''}" title="${f}">${f[0]}</i>`).join('');
+    const extra = Array.from(
+      { length: +c.ex || 0 },
+      (unused, i) => `<i class="ex ${i < (+c.exLost || 0) ? 'off' : ''}" title="추가 생명력">＋</i>`
+    ).join('');
+    return `<div class="sgb-pips">${pips}${extra}</div>`;
+  }
+  function ninjaCardHtml(c) {
+    const hens = (c.hencho || [])
+      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
+      .join('');
+    const got = chars()
+      .filter(t => t.id !== c.id && (t.emo || {})[c.id])
+      .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
+      .join('');
+    const none = !Object.keys(c.emo || {}).length && !got ? '<small class="sgb-rpnone">아직 맺은 감정이 없어요</small>' : '';
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b>${hens}<span class="sgb-sp"></span><button type="button" class="btn xs pri" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">행동</button></div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${none}${infoHtml(c)}</div>`;
   }
   function drawRpBar() {
-    if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}${rpActorsHtml()}`;
+    if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
+    if (RP_CARDS && RP_CARDS.isConnected)
+      RP_CARDS.innerHTML = chars()
+        .filter(c => canEdit(c.id))
+        .map(ninjaCardHtml)
+        .join('');
+  }
+  /* 띠 · 카드 줄 자리 만들기: 이미 있으면 그대로 쓰고, 없으면 만들어 누르기를 단다 */
+  function rpSlot(parent, className, place) {
+    let slot = parent.querySelector(`:scope > .${className}`);
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.className = className === 'sgb-rpbar' ? 'sgb-bar sgb-rpbar' : className;
+      slot.addEventListener('click', onClick);
+      place(slot);
+    }
+    return slot;
   }
   function rpBar(el) {
-    RP_BAR = el.querySelector(':scope > .sgb-rpbar');
-    if (!RP_BAR) {
-      RP_BAR = document.createElement('div');
-      RP_BAR.className = 'sgb-bar sgb-rpbar';
-      RP_BAR.addEventListener('click', onClick);
-      RP_BAR.addEventListener('change', onChange);
-      el.prepend(RP_BAR);
+    RP_BAR = rpSlot(el, 'sgb-rpbar', slot => el.prepend(slot));
+    const under = el.querySelector('#rpu_me');
+    if (under) {
+      under.parentElement.classList.add('sgb-on');
+      RP_CARDS = rpSlot(under.parentElement, 'sgb-rpcards', slot => under.before(slot));
     }
     drawRpBar();
     loadSheets();
@@ -1520,10 +1599,59 @@ window.OM_SG_UI = (() => {
         .ensure('sgdb')
         .then(drawRpBar, () => {});
   }
+  /* ── 조각 10_sum.js — 참전 줄 · 한 장 요약 ── */
+  /* 12-01 15:16 망령 「참전 인원의 상태를 플롯 아래쪽에 가로 1렬로 … 클릭해서 한장 요약도 볼 수 있도록 하고 UI도 좀 더 꾸며」:
+     참전 줄 = 닌자마다 작은 패(얼굴 · 이름 · 속도 · 생명력 여섯 칸 · 변조 그림). 내가 다루는 닌자의 패를 누르면 왼쪽 칸에 뜨고, 📜 는 한 장 요약.
+     남의 패는 누르면 바로 한 장 요약. 그 닌자가 지금 눌러야 할 것(회피 · 사격전 분야 · 간파)이 있으면 패에 붉은 점 */
+  function miniHtml(c, nowId) {
+    const able = canEdit(c.id);
+    const state = c.out ? '탈락' : phase() === 'plot' ? (ready(c.id) ? '플롯 냄' : '플롯 중') : c.pos == null ? '대기' : `속도 ${c.pos}`;
+    const hens = (c.hencho || []).map(h => `<i title="${esc(h)}">${henOf(h).icon || '◆'}</i>`).join('');
+    const urgent = able && panelHtml(c).includes('sgb-evade') ? '<i class="sgb-dot" title="눌러야 할 것이 있어요"></i>' : '';
+    const pick = able ? `data-dock="${esc(c.id)}"` : `data-sum="${esc(c.id)}"`;
+    return `<div class="sgb-mini ${c.id === nowId ? 'on' : ''} ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><button type="button" class="sgb-minimain" ${pick} title="${able ? '왼쪽 칸에 띄워요' : '한 장 요약'}">${faceHtml(c)}<span class="sgb-mininame"><b>${esc(c.name)}</b><small>${state}</small></span>${urgent}</button>${pipsHtml(c)}<div class="sgb-minifoot"><span class="sgb-minihen">${hens}</span><button type="button" class="sgb-minisum" data-sum="${esc(c.id)}" title="한 장 요약">📜 요약</button></div></div>`;
+  }
+  const sumBlock = (title, body) => (body ? `<h4 class="sgb-sumh">${title}</h4>${body}` : '');
+  function sumCardHtml(kind, name, tag, metas, text) {
+    return `<div class="sgb-nin ${kind}"><div class="sgb-ninhead"><b>${esc(name || '')}</b>${tag ? `<span class="sgb-tag">${esc(tag)}</span>` : ''}${metas.filter(Boolean).map(metaHtml).join('')}</div>${text ? `<div class="sgb-ninfx">${text}</div>` : ''}</div>`;
+  }
+  /* 시트 쪽은 내가 읽을 수 있는 만큼만 온다(남의 닌자는 공개 칸만 — loadSheets) */
+  function sumSheetHtml(sheet) {
+    const skills = Array.isArray(sheet.skills) ? sheet.skills : Object.keys(sheet.skills || {}).filter(k => sheet.skills[k]);
+    const ninpoMetas = n => [`《${n.skill || '없음'}》`, `간격 ${n.range || '없음'}`, `코스트 ${n.cost || '없음'}`];
+    const ninpo = (sheet.ninpo || []).map(n => sumCardHtml(n.type === '공격' ? 'attack' : '', n.n, n.type, ninpoMetas(n), esc(n.fx || ''))).join('');
+    const ougiMetas = o => [`《${o.skill || ''}》`, o.insight ? '간파 판정 필요' : ''];
+    const ougi = (sheet.ougi || []).map(o => sumCardHtml('ougi', `『${o.n}』`, o.fx, ougiMetas(o), ougiInfoHtml(o))).join('');
+    const background = (sheet.bg || []).map(b => sumCardHtml('', b.n, b.type, [], esc(b.fx || ''))).join('');
+    const mission = sheet.mission ? `<div class="sgb-ninfx pre">${esc(sheet.mission)}</div>` : '';
+    const skillChips = skills.length ? `<div class="sgb-ninhead">${skills.map(metaHtml).join('')}</div>` : '';
+    return `${sumBlock('사명', mission)}${sumBlock('특기', skillChips)}${sumBlock('인법', ninpo)}${sumBlock('오의', ougi)}${sumBlock('배경', background)}`;
+  }
+  function sumFeelHtml(c) {
+    const gave = Object.entries(c.emo || {})
+      .filter(([otherId]) => charOf(otherId))
+      .map(([otherId, name]) => `<span class="sgb-emo">→ ${esc(charOf(otherId).name)} · ${esc(name)}</span>`);
+    const got = chars()
+      .filter(t => t.id !== c.id && (t.emo || {})[c.id])
+      .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`);
+    return gave.concat(got).length ? `<div class="sgb-emos">${gave.concat(got).join('')}</div>` : '';
+  }
+  function openSummary(id) {
+    const c = charOf(id);
+    const sheet = sheetOf(id) || {};
+    const head = [sheet.school, sheet.sub, sheet.rank, sheet.cover, sheet.belief].filter(Boolean).map(metaHtml).join('');
+    const hens = (c.hencho || [])
+      .map(h => `<span class="sgb-meta" title="${esc(henOf(h).fx || '')}">${henOf(h).icon || ''} ${esc(h)}</span>`)
+      .join('');
+    const face = `<span class="sgb-sumface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
+    A().openModal(
+      `<div class="sgb-sum"><div class="sgb-sumhead">${face}<div><h2>${esc(c.name)}</h2><div class="sgb-ninhead">${head}${hens}</div>${pipsHtml(c)}</div><span class="sgb-sp"></span><button class="btn ghost" data-x>닫기</button></div>${sumBlock('감정', sumFeelHtml(c))}${infoHtml(c)}${sumSheetHtml(sheet)}</div>`
+    );
+  }
   /* ── 조각 11_events.js — render · 누르기 ── */
   function render(el) {
     if (!el.querySelector(':scope > .sgb')) {
-      el.innerHTML = `<div class="sgb"><div class="sgb-bar"></div><div class="sgb-main"><div class="sgb-side"></div><div class="sgb-area"><div class="sgb-cols">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<div class="sgb-col sgc${n}"><b>${n}</b></div>`).join('')}</div><div class="sgb-wait">플롯 전 대기</div></div></div><div class="sgb-plots"></div><div class="sgb-dock"></div></div>`;
+      el.innerHTML = `<div class="sgb"><div class="sgb-bar"></div><div class="sgb-main"><div class="sgb-side"></div><div class="sgb-area"><div class="sgb-cols">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<div class="sgb-col sgc${n}"><b>${n}</b></div>`).join('')}</div><div class="sgb-wait">플롯 전 대기</div></div></div><div class="sgb-row"></div><div class="sgb-plots"></div></div>`;
       ROOT = el.querySelector('.sgb');
       ROOT.addEventListener('click', onClick);
       ROOT.addEventListener('change', onChange);
@@ -1545,15 +1673,16 @@ window.OM_SG_UI = (() => {
     if (D.load != null) return openLoad();
     if (D.reveal != null) return reveal();
     if (D.next != null) return nextRound(false);
-    if (D.cycle != null) return nextCycle();
+    if (D.cyclepick != null) return openCycle();
+    if (D.sceneowner != null) return openSceneOwner();
     if (D.sceneend != null) return endScene();
     if (D.scenepick != null) return openScenePicker();
+    if (D.sum) return openSummary(D.sum);
     if (D.dock) {
       ACT_VIEW.dockId = D.dock;
       return draw();
     }
     if (D.fieldpick != null) return openFieldPicker();
-    if (D.cyclestep) return stepCycle(+D.cyclestep);
     if (D.emopick) {
       const [id, name] = D.emopick.split('|');
       return pickEmotion(id, name);
@@ -1631,13 +1760,9 @@ window.OM_SG_UI = (() => {
   function onChange(e) {
     const t = e.target;
     const D = t.dataset;
-    if (D.scene != null) return t.value ? startScene(t.value) : null;
-    if (D.scenechange != null) return changeScene(t.value);
-    if (D.cyclemax != null) return A().set(['battle', 'sg', 'cycleMax'], +t.value);
-    if (D.insightmode != null) return A().set(['battle', 'sg', 'insight'], t.checked || null);
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
     if (D.hadd && t.value) return t.value[0] === '@' ? rollHencho(D.hadd, t.value.slice(1)) : addHencho(D.hadd, t.value);
   }
 
-  return { render, rpBar };
+  return { render, rpBar, logCard };
 })();
