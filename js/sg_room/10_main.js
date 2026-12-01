@@ -72,7 +72,9 @@
   /* 12-01 15:25 망령 「맺은 감정은 시트 인물란에도 자동으로」(「응 그게 좋을 듯」) → 18:11 「개선할거 다 시작」: 감정을 맺거나 바꾸면 그 닌자의 세션 노트 시트 인물란에 적는다.
      온 시트 문서(pcp — 그 PL 과 GM 만)만 고친다: 같은 이름의 줄이 있으면 감정 칸만, 없으면 새 줄. 공개 사본(pc)은 건드리지 않는다(인물란을 공개로 둔 시트는 노트에서 저장할 때 맞춰진다).
      NPC · 요마 시트나 노트를 못 읽는 자리에서는 조용히 넘어간다 */
-  async function noteFeel(id, otherName, kind) {
+  /* 12-01 19:59 망령 「이건 웹툴에서 추가하면 시트에도 반영 되는거 맞지?」: 감정뿐 아니라 정보 판정으로 얻은 거처 · 비밀도 그 닌자 시트 인물란에 적는다(notePerson — 줄이 없으면 만든다).
+     쓰는 것은 그 닌자의 온 시트(pcp)라 본인 자리나 GM 화면에서만 된다. 넘기기로 받은 정보 · 오의 정보는 아직 안 적는다 */
+  async function notePerson(id, otherName, patch) {
     try {
       const camp = await window.OM_NOTES.linked();
       const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pcp']);
@@ -80,12 +82,15 @@
       if (!doc) return;
       const persons = (doc.data.sg.persons || []).slice();
       const at = persons.findIndex(p => p.n === otherName);
-      if (at >= 0) persons[at] = Object.assign({}, persons[at], { emo: kind || '' });
-      else if (kind) persons.push({ n: otherName, loc: false, secret: false, ougi: false, emo: kind, etc: '' });
+      if (at >= 0) persons[at] = Object.assign({}, persons[at], patch);
+      else if (Object.values(patch).some(Boolean))
+        persons.push(Object.assign({ n: otherName, loc: false, secret: false, ougi: false, emo: '', etc: '' }, patch));
       const data = Object.assign({}, doc.data, { sg: Object.assign({}, doc.data.sg, { persons }) });
       await S().ntPut(camp.id, noteSecret(camp.id), 'pcp', id, data, 'pl:' + id);
     } catch (e) {}
   }
+  const noteFeel = (id, otherName, kind) => notePerson(id, otherName, { emo: kind || '' });
+  const INFO_FIELD = { 거처: 'loc', 비밀: 'secret' };
   /* 12-01 망령 「전부 다」(정보 · 감정 자동): 정보 판정에 성공하면 info = {상대: {거처, 비밀}} 에 적고 패널에 칩으로 보인다 — 내용 글은 상대나 GM 이 「정보 넘기기」로.
      감정 수정: 감정을 가진 쪽이 칩의 ± 를 누르면 상대의 다음 판정에 플러스 감정은 +1 · 마이너스 감정은 −1 (emoMod — 판정 때 얹고 지운다) */
   const INFO_KINDS = ['거처', '비밀'];
@@ -96,6 +101,7 @@
   }
   async function infoGot(c, t, what) {
     await A().set(path(c.id, 'info', t.id, what), true);
+    notePerson(c.id, t.name, { [INFO_FIELD[what]]: true });
     const secret = what === '비밀' ? (sheetOf(t.id) || {}).secret || '' : '';
     if (secret) await S().addLog(A().ST.room, A().ST.secret, 'whisper', t.name, { t: `【${t.name}의 비밀】\n${secret}`, to: c.id, toName: c.name });
     if (secret || what !== '비밀') return A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요${secret ? ' (내용은 귓속말로)' : ''}`, 'battle');
