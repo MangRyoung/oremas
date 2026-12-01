@@ -1,5 +1,5 @@
 /* 12-01 시노비가미 플롯 배틀 (js/sg_room.js) — 왼쪽 생명력 패널 · 넓은 속도 에리어 · 플롯 줄 */
-.sgb{display:flex;flex-direction:column;gap:8px;height:100%;min-height:0;padding:8px}
+.sgb{container:sgb/inline-size;display:flex;flex-direction:column;gap:8px;height:100%;min-height:0;padding:8px}
 .sgb-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sgb-round{font-family:var(--head,inherit);font-size:18px}
 .sgb-sp{flex:1}
@@ -44,7 +44,8 @@
 .sgb-note{font-size:12px;color:var(--mute,#8a8a8a);padding:4px 2px}
 .sgb-load{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto}
 .sgb-pick{display:flex;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--line,#333);cursor:pointer}
-@media (max-width:760px){
+/* 채팅 창이 옆에 붙으면 무대가 좁아진다 — 화면 너비가 아니라 무대 너비로 접는다 */
+@container sgb (max-width:640px){
   .sgb-main{grid-template-columns:1fr}
   .sgb-side{flex-direction:row;overflow-x:auto;overflow-y:hidden}
   .sgb-panel{flex:none;width:210px}

@@ -54,7 +54,7 @@ window.OM_SG_UI = (() => {
     out: false
   });
   async function sheetList() {
-    const camp = await window.OM_NOTES.linked();
+    const camp = await window.OM_NOTES.linked(true);
     if (!camp) throw new Error('이어 둔 세션 노트 캠페인이 없어요 — 위 띠 「노트」에서 먼저 이어 주세요');
     const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pc', 'sgn', 'sgnp']);
     const seen = new Set();
