@@ -917,11 +917,12 @@ window.OM_SG_UI = (() => {
       else await shotDamage(id, d.n, byId);
     }
   }
-  async function evade(id) {
+  /* 12-01 19:55 망령 「회피 굴릴 때도 본인이 수정치 넣을 수 있지?」: 회피 단추 옆 「내 수정」 칸의 값(own)을 공격 쪽 회피 보정 · 전장 효과에 더한다 */
+  async function evade(id, own) {
     const c = charOf(id);
     await judge(id, c.pend.skill, {
       kind: 'etc',
-      mod: (+c.pend.mod || 0) + (+fieldFx().evade || 0),
+      mod: (+c.pend.mod || 0) + (+fieldFx().evade || 0) + (+own || 0),
       label: `회피 (${c.pend.from} 「${c.pend.n}」)`,
       then: r => evaded(c, r)
     });
@@ -1885,7 +1886,9 @@ window.OM_SG_UI = (() => {
     const locks = (c.locks || []).length ? `<div class="sgb-locks">봉인 · ${c.locks.map(l => esc(l.what)).join(' · ')}</div>` : '';
     const act = E && !c.out ? `<button type="button" class="btn xs pri" data-act="${esc(c.id)}">행동</button>` : '';
     const pend =
-      c.pend && E ? `<button type="button" class="btn xs sgb-evade" data-evade="${esc(c.id)}">회피 판정 《${esc(c.pend.skill)}》</button>` : '';
+      c.pend && E
+        ? `<span class="sgb-evwrap"><button type="button" class="btn xs sgb-evade" data-evade="${esc(c.id)}">회피 판정 《${esc(c.pend.skill)}》</button><label class="small" title="회피하는 쪽이 얹는 수정치 — 공격한 쪽이 넣은 회피 보정 · 전장 효과에 더해져요">내 수정 <input type="number" data-evademod="${esc(c.id)}" value="0" step="1"></label></span>`
+        : '';
     const now = meta().ougiNow;
     const breaker =
       now && now.id !== c.id && E && !c.out && knows(now.id + '|' + now.n, c.id)
@@ -2905,7 +2908,7 @@ window.OM_SG_UI = (() => {
       return sendEmoMod(id, otherId);
     }
     if (D.act) return loadMods().then(() => openAct(...D.act.split('|')));
-    if (D.evade) return evade(D.evade);
+    if (D.evade) return evade(D.evade, (b.parentElement.querySelector('[data-evademod]') || {}).value);
     if (D.shot) return openShot(D.shot);
     if (D.hurt) return openHurt(D.hurt);
     if (D.fall) return charOf(D.fall).lastStrike ? loadMods().then(() => openAct(D.fall, 'ninpo')) : openFall(D.fall);

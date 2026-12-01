@@ -219,11 +219,12 @@
       else await shotDamage(id, d.n, byId);
     }
   }
-  async function evade(id) {
+  /* 12-01 19:55 망령 「회피 굴릴 때도 본인이 수정치 넣을 수 있지?」: 회피 단추 옆 「내 수정」 칸의 값(own)을 공격 쪽 회피 보정 · 전장 효과에 더한다 */
+  async function evade(id, own) {
     const c = charOf(id);
     await judge(id, c.pend.skill, {
       kind: 'etc',
-      mod: (+c.pend.mod || 0) + (+fieldFx().evade || 0),
+      mod: (+c.pend.mod || 0) + (+fieldFx().evade || 0) + (+own || 0),
       label: `회피 (${c.pend.from} 「${c.pend.n}」)`,
       then: r => evaded(c, r)
     });

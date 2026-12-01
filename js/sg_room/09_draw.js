@@ -87,7 +87,9 @@
     const locks = (c.locks || []).length ? `<div class="sgb-locks">봉인 · ${c.locks.map(l => esc(l.what)).join(' · ')}</div>` : '';
     const act = E && !c.out ? `<button type="button" class="btn xs pri" data-act="${esc(c.id)}">행동</button>` : '';
     const pend =
-      c.pend && E ? `<button type="button" class="btn xs sgb-evade" data-evade="${esc(c.id)}">회피 판정 《${esc(c.pend.skill)}》</button>` : '';
+      c.pend && E
+        ? `<span class="sgb-evwrap"><button type="button" class="btn xs sgb-evade" data-evade="${esc(c.id)}">회피 판정 《${esc(c.pend.skill)}》</button><label class="small" title="회피하는 쪽이 얹는 수정치 — 공격한 쪽이 넣은 회피 보정 · 전장 효과에 더해져요">내 수정 <input type="number" data-evademod="${esc(c.id)}" value="0" step="1"></label></span>`
+        : '';
     const now = meta().ougiNow;
     const breaker =
       now && now.id !== c.id && E && !c.out && knows(now.id + '|' + now.n, c.id)

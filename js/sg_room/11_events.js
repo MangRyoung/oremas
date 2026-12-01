@@ -65,7 +65,7 @@
       return sendEmoMod(id, otherId);
     }
     if (D.act) return loadMods().then(() => openAct(...D.act.split('|')));
-    if (D.evade) return evade(D.evade);
+    if (D.evade) return evade(D.evade, (b.parentElement.querySelector('[data-evademod]') || {}).value);
     if (D.shot) return openShot(D.shot);
     if (D.hurt) return openHurt(D.hurt);
     if (D.fall) return charOf(D.fall).lastStrike ? loadMods().then(() => openAct(D.fall, 'ninpo')) : openFall(D.fall);

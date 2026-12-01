@@ -462,3 +462,6 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-rpcard .sgb-rpbody{min-width:0;flex:1}
 .sgb-rpcard .sgb-namebtn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sgb-rpcard .sgb-portrait:disabled,.sgb-rpcard .sgb-namebtn:disabled{cursor:default;opacity:1}
+/* 12-01 19:55 망령 「회피 굴릴 때도 본인이 수정치」: 회피 단추 옆 내 수정 칸 */
+.sgb-evwrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sgb-evwrap input{width:52px;padding:1px 4px;font-size:13px;text-align:center}
