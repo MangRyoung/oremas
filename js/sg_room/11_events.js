@@ -17,7 +17,16 @@
 
   /* ----- 누르기 ----- */
   /* 12-01 16:38 망령 「포트 말고 뭐 빈칸 아무거나 클릭해도 한장 요약 가게」: 내 닌자 카드는 단추가 아닌 빈 곳을 눌러도 요약이 열린다(변조 칩은 말풍선이라 뺀다) */
+  /* 12-01 17:03 망령 「GM은 토큰을 클릭하는걸로 화자를 바꿀 수 있으면」: 플롯 칸의 토큰을 누르면 그 닌자(같은 이름의 인물 화자)로 말한다 — GM 만 */
+  function speakAs(id) {
+    const c = charOf(id);
+    if (!c || !isGm()) return;
+    window.OM_RP_UI.setSpeaker('npc:' + c.name, ROOT);
+    A().toast(`화자: ${c.name}`);
+  }
   function clickCard(e) {
+    const token = e.target.closest('.sgb-tk');
+    if (token) return speakAs(token.dataset.id);
     const card = e.target.closest('[data-cardsum]');
     if (card && !e.target.closest('.sgb-hen')) openSummary(card.dataset.cardsum);
   }

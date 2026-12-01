@@ -407,3 +407,12 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-sum .sgb-ph>.sgb-face,.sgb-sum .sgb-ph>b,.sgb-sum .sgb-ph select{display:none}
 .scene>.sgb>.sgb-spk{flex:none}
 .sgb-spk:empty{display:none}
+.sgb-nin.support{border-left-color:var(--blue,#4aa3ff)}
+.sgb-nin.equip{border-left-color:var(--ok,#3ddc84)}
+.sgb-nin.attack>.sgb-ninhead>.sgb-tag{border-color:var(--red,#e4002b);color:var(--red2,#ff2d55);background:rgba(228,0,43,.12)}
+.sgb-nin.support>.sgb-ninhead>.sgb-tag{border-color:var(--blue,#4aa3ff);color:var(--blue,#4aa3ff);background:rgba(74,163,255,.12)}
+.sgb-nin.equip>.sgb-ninhead>.sgb-tag{border-color:var(--ok,#3ddc84);color:var(--ok,#3ddc84);background:rgba(61,220,132,.12)}
+.sgb-nin.support{background:linear-gradient(90deg,rgba(74,163,255,.07),transparent 40%),var(--panel2,#222)}
+.sgb-nin.attack{background:linear-gradient(90deg,rgba(228,0,43,.07),transparent 40%),var(--panel2,#222)}
+.sgb-nin.equip{background:linear-gradient(90deg,rgba(61,220,132,.07),transparent 40%),var(--panel2,#222)}
+.sgb-tk{cursor:pointer}

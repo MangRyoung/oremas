@@ -459,6 +459,8 @@ window.OM_SG_UI = (() => {
     return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${JUDGE_DICE[a - 1]}${JUDGE_DICE[b - 1]}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}</div>${notes}</div>`;
   }
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
+  /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
+  const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
   /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다 */
   const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
@@ -929,7 +931,7 @@ window.OM_SG_UI = (() => {
   function ninpoCardHtml(c, n, index, foes, locked) {
     const goal = X() && X().POS[n.skill] ? targetOf(c.id, n.skill) : null;
     const metas = [`《${n.skill || '없음'}》`, `간격 ${n.range || '없음'}`, `코스트 ${n.cost || '없음'}`].map(metaHtml).join('');
-    return `<div class="sgb-nin ${n.type === '공격' ? 'attack' : ''} ${locked ? 'locked' : ''}"><div class="sgb-ninhead"><b>${esc(n.n)}</b><span class="sgb-tag">${esc(n.type || '')}</span>${metas}${goal ? `<span class="sgb-meta goal">목표 ${goal.value}</span>` : ''}${locked ? '<span class="sgb-meta">🧿 저주로 봉인</span>' : ''}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${esc(n.fx || '')}</div><div class="sgb-ninuse">${ninpoUseHtml(c, n, index, foes, locked)}</div></div>`;
+    return `<div class="sgb-nin ${NINPO_KIND[n.type] || ''} ${locked ? 'locked' : ''}"><div class="sgb-ninhead"><b>${esc(n.n)}</b><span class="sgb-tag">${esc(n.type || '')}</span>${metas}${goal ? `<span class="sgb-meta goal">목표 ${goal.value}</span>` : ''}${locked ? '<span class="sgb-meta">🧿 저주로 봉인</span>' : ''}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${esc(n.fx || '')}</div><div class="sgb-ninuse">${ninpoUseHtml(c, n, index, foes, locked)}</div></div>`;
   }
   function ougiUseHtml(c, o, index, others) {
     const base = OUGI_FX[o.fx] || {};
@@ -2102,7 +2104,7 @@ window.OM_SG_UI = (() => {
       `<button type="button" class="btn xs pri" data-act="${esc(id)}|${tab}" title="행동 창을 열어 상대 · 보정을 골라 써요">쓰기</button>`;
     const ninpoMetas = n => [`《${n.skill || '없음'}》`, `간격 ${n.range || '없음'}`, `코스트 ${n.cost || '없음'}`];
     const ninpo = (sheet.ninpo || [])
-      .map(n => sumCardHtml(n.type === '공격' ? 'attack' : '', n.n, n.type, ninpoMetas(n), esc(n.fx || ''), useButton('ninpo')))
+      .map(n => sumCardHtml(NINPO_KIND[n.type] || '', n.n, n.type, ninpoMetas(n), esc(n.fx || ''), useButton('ninpo')))
       .join('');
     const ougiMetas = o => [`《${o.skill || ''}》`, o.insight ? '간파 판정 필요' : ''];
     const ougi = (sheet.ougi || []).map(o => sumCardHtml('ougi', `『${o.n}』`, o.fx, ougiMetas(o), ougiInfoHtml(o), useButton('ougi'))).join('');
@@ -2185,7 +2187,16 @@ window.OM_SG_UI = (() => {
 
   /* ----- 누르기 ----- */
   /* 12-01 16:38 망령 「포트 말고 뭐 빈칸 아무거나 클릭해도 한장 요약 가게」: 내 닌자 카드는 단추가 아닌 빈 곳을 눌러도 요약이 열린다(변조 칩은 말풍선이라 뺀다) */
+  /* 12-01 17:03 망령 「GM은 토큰을 클릭하는걸로 화자를 바꿀 수 있으면」: 플롯 칸의 토큰을 누르면 그 닌자(같은 이름의 인물 화자)로 말한다 — GM 만 */
+  function speakAs(id) {
+    const c = charOf(id);
+    if (!c || !isGm()) return;
+    window.OM_RP_UI.setSpeaker('npc:' + c.name, ROOT);
+    A().toast(`화자: ${c.name}`);
+  }
   function clickCard(e) {
+    const token = e.target.closest('.sgb-tk');
+    if (token) return speakAs(token.dataset.id);
     const card = e.target.closest('[data-cardsum]');
     if (card && !e.target.closest('.sgb-hen')) openSummary(card.dataset.cardsum);
   }

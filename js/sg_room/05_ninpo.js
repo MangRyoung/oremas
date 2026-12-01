@@ -1,4 +1,6 @@
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
+  /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
+  const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
   /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다 */
   const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
