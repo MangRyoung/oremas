@@ -38,6 +38,7 @@
     if (D.reveal != null) return reveal();
     if (D.next != null) return nextRound(false);
     if (D.heldgo != null) return releaseHeld();
+    if (D.planopen != null) return openPlan();
     if (D.cyclepick != null) return openCycle();
     if (D.sceneowner != null) return openSceneOwner();
     if (D.sceneend != null) return endScene();

@@ -2152,7 +2152,7 @@ window.OM_SG_UI = (() => {
     const tools = scene
       ? '<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button><button class="btn sm pri" data-sceneend>장면 끝</button>'
       : '';
-    return `<button type="button" class="sgb-chip" data-cyclepick title="사이클 맞추기 · 사이클 끝">🌙 ${cycleText}</button><button type="button" class="sgb-chip ${scene ? 'live' : ''}" data-sceneowner title="${scene ? '장면 주인 · 종류 바꾸기' : '장면 시작'}">🎭 ${scene ? sceneText : '＋ 장면 시작'}${place}</button>${tools}`;
+    return `<button type="button" class="sgb-chip" data-planopen title="세션 노트의 시노비 도안 — 핸드아웃 귓속말 · 페이즈 이벤트 · 프라이즈 · 에니그마 (GM 만)">📜 도안</button><button type="button" class="sgb-chip" data-cyclepick title="사이클 맞추기 · 사이클 끝">🌙 ${cycleText}</button><button type="button" class="sgb-chip ${scene ? 'live' : ''}" data-sceneowner title="${scene ? '장면 주인 · 종류 바꾸기' : '장면 시작'}">🎭 ${scene ? sceneText : '＋ 장면 시작'}${place}</button>${tools}`;
   }
   /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장.
      12-01 망령 「RP 씬에서 감정맺기 기능도 제대로 지원하고 있는거 맞아?」「감정 맺은거 기록해둔 다음 자기가 보기도 편해야 … 아래 띠지도 포켓몬과는 달리 시노비 전용이 필요」:
@@ -2215,6 +2215,84 @@ window.OM_SG_UI = (() => {
       A()
         .ensure('sgdb')
         .then(drawRpBar, () => {});
+  }
+  /* ── 조각 10_plan.js — 도안: 핸드아웃 귓속말 배부 · 페이즈 이벤트 · 프라이즈 · 에니그마 (GM) ── */
+  /* 12-01 17:33 망령 「PC 별로 핸드아웃/비밀 설정해서 배부하기 쉽게. 페이즈 별로 일어날 이벤트 설정. 프라이즈. 혹은 에니그마.」 → 17:35 배부 = 시트에 넣기 + 귓속말 「둘 다」:
+     이어 둔 세션 노트의 시노비 도안(kind sgplan · GM 만 읽는 문서 · 노트 js/sg_plan.js)을 GM 화면에서만 읽어 연다.
+     핸드아웃은 그 닌자 자리에게만 가는 귓속말(S().addLog 'whisper' — 정보 넘기기와 같은 길)로 보낸다. 도안 글은 방 상태에 넣지 않는다(비밀이 새지 않게) */
+  async function loadPlan() {
+    const camp = await window.OM_NOTES.linked();
+    if (!camp) throw new Error('이어 둔 세션 노트 캠페인이 없어요');
+    const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['sgplan']);
+    const doc = docs.find(d => d.kind === 'sgplan' && d.data);
+    if (!doc) throw new Error('세션 노트의 「시나리오 → 도안」을 먼저 저장해 주세요');
+    return doc.data;
+  }
+  const planPhases = plan => [
+    ['intro', '도입'],
+    ...Array.from({ length: +plan.cycles || 3 }, (unused, i) => [`c${i + 1}`, `메인 · 사이클 ${i + 1}`]),
+    ['climax', '클라이맥스'],
+    ['epilogue', '에필로그']
+  ];
+  const planNowKey = () => (meta().climax ? 'climax' : `c${cycleNow()}`);
+  function planHandHtml(plan) {
+    const rows = chars()
+      .filter(c => (plan.handouts || {})[c.id])
+      .map(c => {
+        const hand = plan.handouts[c.id];
+        return `<div class="sgb-nin"><div class="sgb-ninhead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span><button type="button" class="btn xs pri" data-planhand="${esc(c.id)}" title="이 닌자 자리에게만 귓속말로 보내요">귓속말로 보내기</button></div>${hand.mission ? `<div class="sgb-ninfx pre"><b>사명</b> ${esc(hand.mission)}</div>` : ''}${hand.secret ? `<div class="sgb-ninfx pre"><b>비밀</b> ${esc(hand.secret)}</div>` : ''}</div>`;
+      });
+    return rows.join('') || '<div class="sgb-note">이 방에 불러온 닌자의 핸드아웃이 없어요.</div>';
+  }
+  function planEventsHtml(plan) {
+    return planPhases(plan)
+      .map(([key, name]) => {
+        const events = (plan.events || {})[key] || [];
+        const lines = events
+          .map(event => `<div class="sgb-ninfx pre"><b>${esc(event.n || '')}</b>${event.text ? ' — ' + esc(event.text) : ''}</div>`)
+          .join('');
+        return `<div class="sgb-nin ${key === planNowKey() ? 'ougi' : ''}"><div class="sgb-ninhead"><b>${name}</b>${key === planNowKey() ? '<span class="sgb-tag ok">지금</span>' : ''}</div>${lines || '<div class="small muted">적어 둔 이벤트가 없어요</div>'}</div>`;
+      })
+      .join('');
+  }
+  function planBoxHtml(plan, listKey, label) {
+    return (plan[listKey] || [])
+      .map(
+        (row, i) =>
+          `<div class="sgb-nin"><div class="sgb-ninhead"><b>${esc(row.n || '')}</b><span class="sgb-tag">${label}</span>${row.holder ? metaHtml('가진 사람 ' + row.holder) : ''}<span class="sgb-sp"></span><button type="button" class="btn xs" data-planshow="${listKey}|${i}" title="이름과 공개 글만 채팅에 내요">공개 글 내기</button></div>${row.pub ? `<div class="sgb-ninfx pre">${esc(row.pub)}</div>` : ''}${row.secret ? `<div class="sgb-ninfx pre"><b>비밀(GM)</b> ${esc(row.secret)}</div>` : ''}</div>`
+      )
+      .join('');
+  }
+  async function sendHandout(plan, id) {
+    const c = charOf(id);
+    const hand = (plan.handouts || {})[id];
+    if (!c || !hand) return;
+    const text = [hand.mission ? `사명 — ${hand.mission}` : '', hand.secret ? `비밀 — ${hand.secret}` : ''].filter(Boolean).join('\n');
+    await S().addLog(A().ST.room, A().ST.secret, 'whisper', 'GM', { t: `【${c.name}의 핸드아웃】\n${text}`, to: id, toName: c.name });
+    A().sysLog(`GM → ${c.name} : 핸드아웃을 건넸어요`, 'battle');
+    A().toast(`${c.name}에게 핸드아웃을 귓속말로 보냈어요`);
+  }
+  async function openPlan() {
+    if (!isGm()) return;
+    let plan;
+    try {
+      plan = await loadPlan();
+    } catch (e) {
+      return A().toast(e.message);
+    }
+    const boxes = planBoxHtml(plan, 'prizes', '프라이즈') + planBoxHtml(plan, 'enigmas', '에니그마');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>도안${plan.title ? ' — ' + esc(plan.title) : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">GM 만 보는 창이에요. 고치기는 세션 노트의 「시나리오 → 도안」에서.</div>${sumBlock('핸드아웃', planHandHtml(plan))}${sumBlock('페이즈 이벤트', planEventsHtml(plan))}${sumBlock('프라이즈 · 에니그마', boxes)}`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.planhand) return sendHandout(plan, b.dataset.planhand);
+      if (!b.dataset.planshow) return;
+      const [listKey, i] = b.dataset.planshow.split('|');
+      const row = plan[listKey][+i];
+      A().sysLog(`【${listKey === 'prizes' ? '프라이즈' : '에니그마'}】 ${row.n || ''}${row.pub ? '\n' + row.pub : ''}`, 'battle');
+    });
   }
   /* ── 조각 10_sum.js — 참전 줄 · 한 장 요약 ── */
   /* 12-01 15:16 망령 「참전 인원의 상태를 플롯 아래쪽에 가로 1렬로 … UI도 좀 더 꾸며」 → 15:30 「요약은 아래쪽 카드가 아니라 왼쪽 자기 정보를 보는 용도 · 아래는 끝까지 공간을 쓰게 해서 정보를 더」:
@@ -2369,6 +2447,7 @@ window.OM_SG_UI = (() => {
     if (D.reveal != null) return reveal();
     if (D.next != null) return nextRound(false);
     if (D.heldgo != null) return releaseHeld();
+    if (D.planopen != null) return openPlan();
     if (D.cyclepick != null) return openCycle();
     if (D.sceneowner != null) return openSceneOwner();
     if (D.sceneend != null) return endScene();
