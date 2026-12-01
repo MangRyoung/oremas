@@ -44,7 +44,7 @@
   /* 유언: 셋 가운데 하나를 하면 사망 처리까지 한 번에 */
   function openWill(id) {
     const c = charOf(id);
-    const others = chars().filter(t => t.id !== id);
+    const others = chars().filter(t => t.id !== id && !t.dead);
     const toOptions = others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
     const items = withBasics(c.items).filter(it => +it.c > 0);
     const itemLine = items.length

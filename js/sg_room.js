@@ -588,6 +588,8 @@ window.OM_SG_UI = (() => {
     'dead',
     'lastStrike'
   ];
+  /* 19:20 방 시험: 굴린 닌자 자신의 탈락 · 사망 · 최후의 일격 표시는 되돌리지 않는다 — 최후의 일격으로 쓴 공격을 다시 굴려도 죽은 채로 남게 */
+  const REDO_OWN = ['out', 'dead', 'lastStrike'];
   const REDO_ROOM = ['held', 'know', 'peek', 'ougiNow', 'used'];
   const REDO_ITEMS = ['신통환', '둔갑부'];
   const REDO_LIMIT = 180000;
@@ -595,7 +597,8 @@ window.OM_SG_UI = (() => {
   let REDO = null;
   const pickKeys = (from, keys) => JSON.parse(JSON.stringify(Object.fromEntries(keys.map(k => [k, from[k] == null ? null : from[k]]))));
   async function noteJudge(id, tag, again) {
-    const ninjas = Object.fromEntries(chars().map(c => [c.id, pickKeys(c, REDO_KEYS)]));
+    const keysOf = c => (c.id === id ? REDO_KEYS.filter(k => !REDO_OWN.includes(k)) : REDO_KEYS);
+    const ninjas = Object.fromEntries(chars().map(c => [c.id, pickKeys(c, keysOf(c))]));
     REDO = { t: Date.now(), again, snap: { room: pickKeys(meta(), REDO_ROOM), ninjas } };
     await A().set(['battle', 'sg', 'lastJudge'], { t: REDO.t, id, tag, round: round() });
   }
@@ -604,7 +607,11 @@ window.OM_SG_UI = (() => {
     const room = REDO_ROOM.filter(k => changed(meta()[k], snap.room[k])).map(k => [['battle', 'sg', k], snap.room[k]]);
     const ninjas = chars()
       .filter(c => snap.ninjas[c.id])
-      .flatMap(c => REDO_KEYS.filter(k => changed(c[k], snap.ninjas[c.id][k])).map(k => [path(c.id, k), snap.ninjas[c.id][k]]));
+      .flatMap(c =>
+        Object.keys(snap.ninjas[c.id])
+          .filter(k => changed(c[k], snap.ninjas[c.id][k]))
+          .map(k => [path(c.id, k), snap.ninjas[c.id][k]])
+      );
     return room.concat(ninjas);
   }
   /* 닌구를 쓰기 전에 가린다 — 쓸 수 없으면 까닭 글(닌구를 줄이지 않는다) */
@@ -1448,7 +1455,7 @@ window.OM_SG_UI = (() => {
   /* 유언: 셋 가운데 하나를 하면 사망 처리까지 한 번에 */
   function openWill(id) {
     const c = charOf(id);
-    const others = chars().filter(t => t.id !== id);
+    const others = chars().filter(t => t.id !== id && !t.dead);
     const toOptions = others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
     const items = withBasics(c.items).filter(it => +it.c > 0);
     const itemLine = items.length
