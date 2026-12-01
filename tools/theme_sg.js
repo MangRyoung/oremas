@@ -52,7 +52,8 @@ const FONT_IMPORT =
 /* 12-01 망령 「시노비 테마는 시노비 맞아? 동양풍 닌자다운 감성이 없는데」 → 「배경도 이렇게 어두운 것 보단 좀 도화지랑 묵화 느낌」 「세로쓰기 두루마리 탭 · 먹 튀김 · 수리검 다 해보자」
    시노비 테마는 화이트 테마처럼 html[data-lt](화면 밝기 뒤집기)를 같이 켠다 — 그래서 여기 색은 전부 「뒤집히기 전」 값이다.
    P(색상, 채도, 밝기, 투명도) 에는 화면에 보일(뒤집힌 뒤) 밝기를 적으면 뒤집히기 전 값으로 바꿔 준다.
-   꾸밈: 한지 바탕 · 먹으로 번진 산 · 붉은 해 · 「忍」 인장 · 붓글씨 제목 · 족자 모양 세로 탭 · 먹 튀긴 판정 띠. 그림 파일 없이 CSS 로만 */
+   12-01 망령 「글자가 좀 자글자글한 곳이 많네. 이상한 세로 쓰기 하지 말고」: 세로 탭 · 글자 그림자 · 종이결 줄무늬는 뺐다.
+   꾸밈: 한지 바탕 · 먹으로 번진 산 · 붉은 해 · 「忍」 인장 · 붓글씨 제목 · 먹 튀긴 판정 띠. 그림 파일 없이 CSS 로만 */
 /* 화면 = hue-rotate(180deg)(invert(색)) — 채도가 높은 색은 밝기가 그대로 뒤집히지 않는다(주홍이 분홍이 됐다).
    그래서 보일 색에서 거꾸로 셈한다: 뒤집히기 전 = 1 − M·보일 색 (M = hue-rotate 180° 행렬, 두 번 하면 제자리) */
 const HUE180 = [
@@ -81,7 +82,7 @@ const TAB = `${SG} #sceneTabs button[data-s],${SG} .tabs button[data-tab]`;
 const BRUSH = "'Nanum Brush Script','Song Myung',serif";
 const EXTRA = [
   `${SG}[data-lt]{background:${P(42, 48, 90)}}`,
-  `${SG} body{background:radial-gradient(circle at 84% 130px,${SEAL} 0 66px,transparent 67px),radial-gradient(circle at 84% 130px,${P(355, 70, 50, 0.16)} 0 150px,transparent 151px),${MOUNTAIN(46, 34, 16, 22, 0.42)},${MOUNTAIN(36, 48, 40, 26, 0.28)},${MOUNTAIN(52, 30, 76, 20, 0.36)},${MOUNTAIN(28, 22, 97, 18, 0.4)},repeating-linear-gradient(92deg,${P(35, 30, 55, 0.04)} 0 1px,transparent 1px 7px),repeating-linear-gradient(3deg,${P(35, 30, 55, 0.035)} 0 1px,transparent 1px 11px),linear-gradient(${PAPER},${P(38, 42, 84)})!important;background-attachment:fixed!important;color:${INK}!important}`,
+  `${SG} body{background:radial-gradient(circle at 84% 130px,${SEAL} 0 66px,transparent 67px),radial-gradient(circle at 84% 130px,${P(355, 70, 50, 0.16)} 0 150px,transparent 151px),${MOUNTAIN(46, 34, 16, 22, 0.42)},${MOUNTAIN(36, 48, 40, 26, 0.28)},${MOUNTAIN(52, 30, 76, 20, 0.36)},${MOUNTAIN(28, 22, 97, 18, 0.4)},linear-gradient(${PAPER},${P(38, 42, 84)})!important;background-attachment:fixed!important;color:${INK}!important}`,
   `${SG} body::before{content:'忍';position:fixed;right:26px;bottom:22px;z-index:0;width:84px;height:84px;display:grid;place-items:center;background:${SEAL};color:${P(42, 48, 93)};font:400 66px/1 ${BRUSH};border-radius:7px;box-shadow:inset 0 0 0 3px ${P(42, 48, 93, 0.45)};opacity:.82;pointer-events:none}`,
   `${SG} .top{background:linear-gradient(${P(40, 42, 87)},${P(38, 40, 80)})!important;border-bottom:3px double ${SEAL}!important;box-shadow:0 4px 12px ${P(25, 20, 12, 0.22)}!important}`,
   `${SG} .top .name,${SG} .top h1,${SG} h2{font-family:${BRUSH}!important;font-weight:400!important;letter-spacing:.04em!important;color:${INK}!important;text-shadow:2px 2px 0 ${P(355, 70, 45, 0.3)}}`,
@@ -94,13 +95,18 @@ const EXTRA = [
   `${SG} ::-webkit-scrollbar{width:10px;height:10px}`,
   `${SG} ::-webkit-scrollbar-thumb{background:${P(25, 20, 38)};border:2px solid ${P(40, 40, 86)}}`,
   `${SG} ::-webkit-scrollbar-track{background:${P(40, 40, 86)}}`,
-  `@media (min-width:720px){${TAB}{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.12em;padding:10px 5px!important;min-height:76px;height:auto!important;background:${P(42, 50, 94)}!important;color:${INK}!important;border:1px solid ${P(25, 20, 20, 0.5)}!important;border-top:6px solid ${P(25, 20, 16)}!important;border-bottom:6px solid ${P(25, 20, 16)}!important;border-radius:0!important;transform:none!important;font-family:'Song Myung',serif!important;font-size:15px!important;box-shadow:2px 3px 0 ${P(25, 20, 15, 0.2)}!important}${SG} #sceneTabs button[data-s].on,${SG} .tabs button[data-tab].on{background:${P(355, 68, 44)}!important;color:${P(42, 50, 95)}!important}${TAB}>*{transform:none!important}}`,
+  `${TAB}{background:${P(42, 50, 94)}!important;color:${INK}!important;border:1px solid ${P(25, 20, 20, 0.5)}!important;border-bottom:3px solid ${P(25, 20, 16)}!important;border-radius:0!important;transform:none!important;font-family:'Song Myung',serif!important;box-shadow:none!important}`,
+  `${SG} #sceneTabs button[data-s].on,${SG} .tabs button[data-tab].on{background:${P(355, 68, 44)}!important;color:${P(42, 50, 95)}!important}`,
+  `${TAB}::before,${TAB}::after{content:none!important}`,
+  `${TAB}>*{transform:none!important}`,
+  `${SG} *{text-shadow:none!important}`,
   `${SG} .phov .phin{position:relative;background:none!important;border:0!important;box-shadow:none!important;transform:rotate(-4deg)!important;padding:26px 70px!important;color:${P(42, 50, 95)}!important}`,
   `${SG} .phov .phin::before{content:'';position:absolute;inset:-14px -46px;z-index:-1;background:${BLOT}}`,
   `${SG} .phov .pht{font-family:${BRUSH}!important;font-size:54px!important;letter-spacing:.06em!important}`,
   `${SG} .phov.sm .pht{font-size:44px!important}`,
   `${SG} .phov .phs{color:${P(42, 50, 88)}!important}`,
-  `${SG} .sgb-area,${SG} .sgsheet{background:linear-gradient(${P(42, 50, 93, 0.9)},${P(42, 50, 93, 0.9)}),${WAVE} 0 0/40px 20px,${WAVE} 20px 10px/40px 20px!important;border:1px solid ${P(25, 20, 20, 0.5)}!important}`,
+  `${SG} .sgb-area{background:linear-gradient(${P(42, 50, 93, 0.9)},${P(42, 50, 93, 0.9)}),${WAVE} 0 0/40px 20px,${WAVE} 20px 10px/40px 20px!important;border:1px solid ${P(25, 20, 20, 0.5)}!important}`,
+  `${SG} .sgsheet{background:${P(42, 50, 94)}!important;border:1px solid ${P(25, 20, 20, 0.5)}!important}`,
   `${SG} .sgb-col b,${SG} .sgb-round{font-family:${BRUSH};font-size:30px;color:${INK}}`,
   `${SG} .sgb-tk{border-radius:0;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);border:0}`
 ];
