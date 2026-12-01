@@ -106,7 +106,8 @@
   }
   /* 행동 순서에서 이 포켓몬 차례가 왔나 (지금 · 지난 차례) */
   /* 11-11 두 단계 고유 ②: 턴 개시 때 ① 을 쓴(preDone 이번 턴) 트레이너가 선행 입력한 ② 를 저절로 발동 — 고른 기술(utm)이 공개된다 */
-  async function twoStageStart() {
+  /* 12-01 망령 「선언 지정 했다는데 왜 안뜬다는거야?」: 턴 개시 순간에 저장된 선언이 없어도 끝내지 않는다 — 「턴 진행 ▶」 마다 다시 보고(late), 그 사이 저장된 선언이 있으면 그때 발동 */
+  async function twoStageStart(late) {
     const c = ctx();
     if (!c.mgr || !c.ST.secret) return;
     const b = c.b;
@@ -123,7 +124,11 @@
       for (const u of t.unique || []) {
         if (!u || !u.name || !twoStage(u.eff) || !preDoneOf(t, u.name)) continue;
         if (!up.includes(u.name)) {
-          A().sysLog(`【고유】 ${t.name} 『${u.name}』 ② — 이번 턴 선행 입력(기술 선언)이 없어 ② 는 발동하지 않는다`, 'battle');
+          if (!late)
+            A().sysLog(
+              `【고유】 ${t.name} 『${u.name}』 ② — 저장된 선행 입력(기술 선언)이 아직 없다. 지시 창에서 ② 를 고르고 「저장」하면 다음 「턴 진행 ▶」 때 발동한다`,
+              'battle'
+            );
           continue;
         }
         if ((((ctx().b.cmds || {})[tid] || {}).fired || {})._t && ((ctx().b.cmds[tid].fired._t || {}).pot || {})['u:' + u.name]) continue;
@@ -519,6 +524,11 @@
     const b = c.b;
     if ((+b.phase || 0) !== 1) return;
     const st = +b.tstep || 0;
+    try {
+      await twoStageStart(true);
+    } catch (e) {
+      console.warn('두 단계 고유 ② (다시 보기)', e);
+    }
     const I = await turnInfo(c, b);
     const slots = allEntered(b);
     const TN = tid => ((b.trainers || {})[tid] || {}).name || '?';

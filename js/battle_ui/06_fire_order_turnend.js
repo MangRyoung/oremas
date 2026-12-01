@@ -2679,6 +2679,30 @@
   }
   /* 기술을 내보낼 때 줄어드는 상태: DB 의 prog:'move' + 얼음(설명이 「3번째로 기술을 내보낼 때 해제」라 턴이 아니라 기술 횟수로 센다) */
   const movesDown = (k, d) => (d && d.prog === 'move') || k === 'Freeze';
+  /* 12-01 망령 「특성 : 수확 자동화」: 턴 종료 시 5할(1d10 ≤ 5 · 「날씨 : 맑음」이면 반드시)로, 빈손인 아군(자신 포함)이 가장 최근에 소모한 「나무열매」를 다시 지닌다 — 수확 한 마리가 턴마다 하나 */
+  function harvestTurnEnd(b, give, lines) {
+    const bare = v =>
+      String(v || '')
+        .replace(/[『』]/g, '')
+        .trim();
+    const alive = m => m && m.entry && m.hp && m.hp.cur > 0;
+    const berry = m => (m.itemUsed && /열매$/.test(bare(m.itemUsed.name)) ? m.itemUsed : null);
+    for (const m of Object.values(b.mons || {})) {
+      if (!alive(m) || abNm(m).replace(/[『』\s]/g, '') !== '수확') continue;
+      const lost = Object.values(b.mons || {})
+        .filter(x => alive(x) && sameT(x, m, b) && !bare(x.item) && berry(x))
+        .sort((x, y) => (+y.itemUsed.turn || 0) - (+x.itemUsed.turn || 0))[0];
+      if (!lost) continue;
+      const sunny = /^(맑음|큰가뭄)$/.test(UMB(m) ? '' : wxNow(b));
+      const roll = 1 + Math.floor(Math.random() * 10);
+      if (!sunny && roll > 5) {
+        lines.push(`${m.name} 「수확」 5할 — 굴림 ${roll}/5 불발`);
+        continue;
+      }
+      lines.push(`${m.name} 「수확」 ${sunny ? '「날씨 : 맑음」 — 반드시 발동' : `5할 — 굴림 ${roll}/5 발동`}`);
+      give(lost, bare(lost.itemUsed.name), lost.itemUsed.eff || '', '수확 (' + m.name + ')');
+    }
+  }
   async function turnEnd() {
     if (!ctx().mgr) return;
     try {
@@ -2916,8 +2940,9 @@
           }
         }
       }
+      harvestTurnEnd(b, give, lines);
     } catch (e) {
-      console.warn('돌재생 · 픽업', e);
+      console.warn('돌재생 · 픽업 · 수확', e);
     }
     const raidL = [];
     const pcMids = [];

@@ -926,6 +926,11 @@
   let SECX = 1; /* 11-03 「추가효과 ×N」: 공격 창이 지금 기술에 맞춰 정한다 */
   /* 11-09 감우 54-D: 대상마다 추가 효과 규칙 — SECXM[대상 id] = {mul, set(N할로), sure, add[부여], rep(바꾸기), imm(받는 쪽 면역 이름)} · '_' = 첫 대상 (한 번 거는 줄) */
   let SECXM = {};
+  /* 12-01 망령 「익스펜션 : 전기 1할 마비 — 변화기에 묻으면 안 돼 이런 류. 단일 공격기에만」: 추가 효과 「부여」는 변화기엔 붙지 않고, 따로 「전체기」라 적지 않았으면 대상이 하나일 때만 */
+  function secAddFits(e, mv, q) {
+    if (mv.cat === '변화') return false;
+    return e.rng === 'multi' || !(q && q.single === false);
+  }
   function secInfo(atk, def, mv, tys, q) {
     const o = { mul: 1, set: 0, sure: '', add: [], rep: null, imm: '', nm: [] };
     const ok = (e, own, oth, fd) => !(FX() && FX().condAll) || FX().condAll(e, own, oth, q, fd);
@@ -941,6 +946,7 @@
         o.set = Math.max(o.set, +e.n || 0);
         o.nm.push(`「${e.name}」 추가 효과 ${e.n}할`);
       } else if (e.mode === 'add') {
+        if (!secAddFits(e, mv, q)) continue;
         o.add.push(e);
         o.nm.push(`「${e.name}」 추가 효과 부여`);
       } else if (e.mode === 'rep') {
