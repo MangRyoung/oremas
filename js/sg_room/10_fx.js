@@ -1,0 +1,85 @@
+  /* ── 조각 10_fx.js — 연출: 수리검 · 인법 줄 · 오의 컷인 · 상태 보고 울리기 ── */
+  /* 12-01 망령 「이펙트나 효과음은?」: 상태가 바뀐 것을 보고 이 화면에서 울린다 — 플롯 공개(번쩍 + 쾅) · 생명력을 잃음(패널 흔들림 + 타격음) */
+  /* 12-01 망령 「플롯 공개 때 수리검 연출」: 에리어를 가로지르는 수리검 여섯 개 — 1초 뒤에 치운다 */
+  function shuriken(area) {
+    area.querySelectorAll('.sgb-shu').forEach(x => x.remove());
+    for (let k = 0; k < 6; k++) {
+      const star = document.createElement('i');
+      star.className = 'sgb-shu';
+      star.style.top = 8 + k * 14 + '%';
+      star.style.animationDelay = k * 0.07 + 's';
+      area.appendChild(star);
+      setTimeout(() => star.remove(), 1400);
+    }
+  }
+  /* 12-01 망령 「오의랑 인법 사용은 연출」: 인법 · 오의를 쓰면 battle.sg.fx 에 한 줄을 적고, 모두의 화면이 그것을 보고 에리어 위에 그린다.
+     이름 띠 + 쓴 닌자에서 상대에게 긋는 먹 줄 + 상대 둘레 고리. 오의는 붉은 해가 번지고 화면이 잠깐 가라앉는다 (컷인이 지난 뒤에 나오게 늦춘다) */
+  const FX_TIME = { ninpo: [0, 1700], ougi: [1500, 2600] };
+  function tokenAt(area, id) {
+    const token = area.querySelector(`.sgb-tk[data-id="${CSS.escape(id)}"]`);
+    if (!token) return null;
+    const box = token.getBoundingClientRect();
+    const base = area.getBoundingClientRect();
+    return { x: box.left - base.left + box.width / 2, y: box.top - base.top + box.height / 2 };
+  }
+  function fxStroke(from, to) {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    return `<i class="sgb-fxline" style="left:${from.x}px;top:${from.y}px;width:${Math.hypot(dx, dy)}px;transform:rotate(${Math.atan2(dy, dx)}rad)"></i><i class="sgb-fxring" style="left:${to.x}px;top:${to.y}px"></i>`;
+  }
+  /* 오의 컷인: 화면 가득 — 붉은 붓 띠 · 쓴 닌자의 얼굴 · 오의 이름 · 연출 대사. 포켓몬 쪽 컷인(OM_CUTIN.fire)은 쓰지 않는다 */
+  function ougiCut(fx) {
+    const c = charOf(fx.id) || {};
+    const cut = document.createElement('div');
+    cut.className = 'sgb-cut';
+    cut.innerHTML = `<i class="sgb-cutband"></i><div class="sgb-cutin"><span class="sgb-cutface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span><div class="sgb-cuttext"><small>${esc(c.name || '')} · 오의 · ${esc(fx.tag)}</small><b>『${esc(fx.n)}』</b>${fx.line ? `<em>${esc(fx.line)}</em>` : ''}</div></div>`;
+    document.body.appendChild(cut);
+    setTimeout(() => cut.remove(), FX_TIME.ougi[0] + 300);
+  }
+  function stageFx(fx) {
+    if (fx.kind === 'ougi') ougiCut(fx);
+    const area = ROOT.querySelector('.sgb-area');
+    const from = tokenAt(area, fx.id);
+    if (!from) return;
+    const [wait, length] = FX_TIME[fx.kind] || FX_TIME.ninpo;
+    setTimeout(() => {
+      if (!area.isConnected) return;
+      const targets = (fx.to || []).map(id => tokenAt(area, id)).filter(Boolean);
+      const layer = document.createElement('div');
+      layer.className = `sgb-fx ${fx.kind} ${fx.tag === '공격' || fx.kind === 'ougi' ? 'hit' : 'aid'}`;
+      layer.innerHTML = `${fx.kind === 'ougi' ? `<i class="sgb-fxsun" style="left:${from.x}px;top:${from.y}px"></i>` : ''}${targets.map(to => fxStroke(from, to)).join('') || `<i class="sgb-fxring self" style="left:${from.x}px;top:${from.y}px"></i>`}<div class="sgb-fxname"><small>${esc(fx.kind === 'ougi' ? '오의 · ' + fx.tag : '인법 · ' + fx.tag)}</small><b>${esc(fx.n)}</b>${fx.line ? `<em>${esc(String(fx.line).split('\n')[0].slice(0, 60))}</em>` : ''}</div>`;
+      area.appendChild(layer);
+      sound(fx.kind === 'ougi' ? 'up' : 'ready');
+      setTimeout(() => layer.remove(), length);
+    }, wait);
+  }
+  const SEEN = { phase: '', life: {}, fx: null };
+  const lifeLeft = c => FIELDS.filter(f => (c.life || {})[f] !== false).length + (+c.ex || 0) - (+c.exLost || 0);
+  function effects(L) {
+    if (SEEN.phase === 'plot' && phase() === 'open') {
+      const area = ROOT.querySelector('.sgb-area');
+      area.classList.remove('flash');
+      void area.offsetWidth;
+      area.classList.add('flash');
+      setTimeout(() => area.classList.remove('flash'), 600);
+      sound('ready');
+      shuriken(area);
+    }
+    SEEN.phase = phase();
+    const fx = meta().fx;
+    if (fx && SEEN.fx != null && fx.t !== SEEN.fx) stageFx(fx);
+    SEEN.fx = fx ? fx.t : 0;
+    for (const c of L) {
+      const now = lifeLeft(c);
+      if (SEEN.life[c.id] != null && now < SEEN.life[c.id]) {
+        const face = ROOT.querySelector(`.sgb-tk[data-id="${CSS.escape(c.id)}"]`);
+        if (face) {
+          face.classList.remove('hurt');
+          void face.offsetWidth;
+          face.classList.add('hurt');
+        }
+        sound('down');
+      }
+      SEEN.life[c.id] = now;
+    }
+  }

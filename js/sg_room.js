@@ -1,3 +1,5 @@
+/* ⚠ 만들어지는 파일 — js/sg_room/ 의 조각을 고치고 `node tools/parts.js` 로 다시 만든다. 이 파일을 직접 고치면 다음에 만들 때 사라진다. */
+/* ── 조각 01_base.js — 바탕: 상태 읽기 · 권한 · 자리 ── */
 /* ---------- 시노비가미 플롯 배틀 (12-01 망령 「웹툴에선 채팅 기능은 가져오되 배틀에선 시노비 플롯 특유로 UI 를 변경」) ----------
    방 설정 「시노비가미 방」(rp.sys = 'sg')이면 배틀 탭 자리에 이 화면이 뜬다 (늦게 부르는 모듈 OM_LAZY.sg).
    12-01 망령 「체력 칸은 왼쪽에 세로로 · 에리어 칸은 넓직하게 · 플롯 배치하면 토큰이 거기로 이동 · 평소엔 1~6 만, 0 과 7 은 인법 · 오의 · GM 조작으로만」.
@@ -33,6 +35,7 @@ window.OM_SG_UI = (() => {
   const henOf = name => (meta().hen || []).find(h => h.n === name) || {};
   const path = (id, ...rest) => ['battle', 'trainers', id, 'sg', ...rest];
 
+  /* ── 조각 02_load.js — 닌자 불러오기 (세션 노트 닌자 시트 → 이 방) ── */
   /* ----- 닌자 불러오기 (세션 노트 닌자 시트 → 이 방) ----- */
   function noteSecret(camp) {
     try {
@@ -132,6 +135,7 @@ window.OM_SG_UI = (() => {
     };
   }
 
+  /* ── 조각 03_plot.js — 플롯 내기 · 공개 · 다음 라운드 ── */
   /* ----- 플롯 ----- */
   async function loadMine() {
     const key = A().ST.room + '|' + round() + '|' + (A().ST.seat || A().ST.role);
@@ -207,6 +211,7 @@ window.OM_SG_UI = (() => {
     A().sysLog(end ? '【전투 종료】' : `【라운드 ${round() + 1}】 플롯을 정해 주세요`, 'battle');
   }
 
+  /* ── 조각 04_judge.js — 시트 읽기 · 목표값 · 2D6 판정 · 효과음 ── */
   /* ----- 판정 · 인법 · 오의 · 변조 자동화 (12-01 망령 「다음 작업 계속」) -----
      목표값 계산은 세션 노트의 js/sg_db.js(NT_SG_DB)를 그대로 불러 쓴다 (OM_LAZY.sgdb — 특기표 · 거리 계산을 두 벌 두지 않는다).
      시트(특기 · 인법 · 오의)는 방 상태에 넣지 않고 이어 둔 노트에서 읽어 이 브라우저에만 둔다: GM 은 온 시트, PL 은 공개 쪽 + 자기 것 */
@@ -296,6 +301,7 @@ window.OM_SG_UI = (() => {
     } catch (e) {}
     return { ok, fumble, special };
   }
+  /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
   const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range : null);
   /* 인법 쓰기: 코스트(이번 라운드 합계 ≤ 내 플롯) · 간격을 보고, 지정특기가 있으면 판정. 공격이 맞으면 상대에게 회피 판정을 넘긴다 */
@@ -359,6 +365,7 @@ window.OM_SG_UI = (() => {
     await applyDamage(id, c.pend.dmg);
     for (const name of c.pend.hencho || []) if (henOf(name).n) addHencho(id, name);
   }
+  /* ── 조각 06_ougi.js — 오의: 깨기 · 간파 · 개조 · 효과 ── */
   /* 오의 깨기: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
   async function breakOugi(id) {
     const now = meta().ougiNow;
@@ -511,6 +518,7 @@ window.OM_SG_UI = (() => {
     ]);
     if (!canBreak) await ougiEffect(now);
   }
+  /* ── 조각 07_act.js — 정보 넘기기 · 행동 창 ── */
   /* 정보 넘기기: 비밀 · 거처 · 오의를 모두에게(채팅) 또는 한 사람에게(귓속말). 귓속말일 때는 「넘겼다」는 사실만 모두에게 보인다 */
   async function giveInfo(id, what, to) {
     const c = charOf(id);
@@ -616,6 +624,7 @@ window.OM_SG_UI = (() => {
       }
     });
   }
+  /* ── 조각 08_hencho.js — 변조 걸기 · 풀기 · 라운드/사이클 끝 ── */
   /* 변조를 걸 때: 특기 · 인법 · 감정 하나를 무작위로 막는 변조는 막을 것을 뽑아 locks 에 적는다 */
   const LOCK_POOL = {
     skill_lock: sheet => sheet.skills || [],
@@ -676,6 +685,7 @@ window.OM_SG_UI = (() => {
     }
   }
 
+  /* ── 조각 09_draw.js — 그리기: 패널 · 플롯 띠 · 토큰 ── */
   /* ----- 그리기 ----- */
   function panelHtml(c) {
     const E = canEdit(c.id);
@@ -803,6 +813,7 @@ window.OM_SG_UI = (() => {
     effects(L);
     loadSheets();
   }
+  /* ── 조각 10_fx.js — 연출: 수리검 · 인법 줄 · 오의 컷인 · 상태 보고 울리기 ── */
   /* 12-01 망령 「이펙트나 효과음은?」: 상태가 바뀐 것을 보고 이 화면에서 울린다 — 플롯 공개(번쩍 + 쾅) · 생명력을 잃음(패널 흔들림 + 타격음) */
   /* 12-01 망령 「플롯 공개 때 수리검 연출」: 에리어를 가로지르는 수리검 여섯 개 — 1초 뒤에 치운다 */
   function shuriken(area) {
@@ -887,6 +898,7 @@ window.OM_SG_UI = (() => {
       SEEN.life[c.id] = now;
     }
   }
+  /* ── 조각 11_events.js — render · 누르기 ── */
   function render(el) {
     if (!el.querySelector(':scope > .sgb')) {
       el.innerHTML = `<div class="sgb"><div class="sgb-bar"></div><div class="sgb-main"><div class="sgb-side"></div><div class="sgb-area"><div class="sgb-cols">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<div class="sgb-col sgc${n}"><b>${n}</b></div>`).join('')}</div><div class="sgb-wait">플롯 전 대기</div></div></div><div class="sgb-plots"></div></div>`;

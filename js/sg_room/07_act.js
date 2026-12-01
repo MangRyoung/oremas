@@ -1,0 +1,106 @@
+  /* ── 조각 07_act.js — 정보 넘기기 · 행동 창 ── */
+  /* 정보 넘기기: 비밀 · 거처 · 오의를 모두에게(채팅) 또는 한 사람에게(귓속말). 귓속말일 때는 「넘겼다」는 사실만 모두에게 보인다 */
+  async function giveInfo(id, what, to) {
+    const c = charOf(id);
+    const sheet = sheetOf(id) || {};
+    const art = (sheet.ougi || []).find(o => what === '오의:' + o.n);
+    const text = art
+      ? `오의 『${art.n}』 — ${art.fx || ''} · 지정특기 《${art.skill || ''}》${art.str ? ' · 강점 ' + art.str : ''}${art.weak ? ' · 약점 ' + art.weak : ''}${art.desc ? '\n' + art.desc : ''}`
+      : what === '비밀'
+        ? `비밀 — ${sheet.secret || '(시트에 비밀이 비어 있어요)'}`
+        : '거처를 알려 줬어요';
+    const label = art ? '오의 정보' : what;
+    if (art)
+      await A().setMany(
+        (to ? [to] : chars().map(t => t.id)).filter(t => t !== id && t !== 'gm').map(t => [['battle', 'sg', 'know', id + '|' + art.n, t], true])
+      );
+    if (!to) return A().sysLog(`【정보 공개】 ${c.name}의 ${label}\n${text}`, 'battle');
+    const toName = to === 'gm' ? 'GM' : (charOf(to) || {}).name || to;
+    await S().addLog(A().ST.room, A().ST.secret, 'whisper', c.name, { t: `【${c.name}의 ${label}】\n${text}`, to, toName });
+    A().sysLog(`${c.name} → ${toName} : ${label}을(를) 넘겼어요`, 'battle');
+  }
+  function openAct(id) {
+    const c = charOf(id);
+    const sheet = sheetOf(id) || {};
+    const skills = X() ? X().SKILLS.flat() : [];
+    const curse = lockedOf(c, 'ninpo_lock');
+    const foes = n => {
+      const range = rangeOf(n);
+      return chars().filter(t => t.id !== id && !t.out && (c.pos == null || t.pos == null || range == null || Math.abs(t.pos - c.pos) <= range));
+    };
+    const ninpo = (sheet.ninpo || [])
+      .map((n, i) => {
+        const locked = curse.includes(n.n);
+        const goal = X() && X().POS[n.skill] ? targetOf(id, n.skill) : null;
+        const who =
+          n.type === '공격'
+            ? foes(n)
+                .map(t => `<button type="button" class="btn xs" data-ninpo="${i}|${esc(t.id)}" ${locked ? 'disabled' : ''}>→ ${esc(t.name)}</button>`)
+                .join('') || '<small class="muted">간격 안에 상대가 없어요</small>'
+            : n.type === '장비'
+              ? '<small class="muted">장비 — 늘 적용</small>'
+              : `<button type="button" class="btn xs" data-ninpo="${i}|" ${locked ? 'disabled' : ''}>쓰기</button>`;
+        return `<div class="sgb-nin ${locked ? 'locked' : ''}"><div><b>${esc(n.n)}</b> <span class="sgb-tag">${esc(n.type || '')}</span> <small class="muted">《${esc(n.skill || '없음')}》 · 간격 ${esc(n.range || '없음')} · 코스트 ${esc(n.cost || '없음')}${goal ? ` · 목표 ${goal.value}` : ''}${locked ? ' · 🧿 저주로 봉인' : ''}</small></div><div class="small">${esc(n.fx || '')}</div><div class="row" style="gap:4px;margin-top:3px">${who}</div></div>`;
+      })
+      .join('');
+    const others = chars().filter(t => t.id !== id && !t.out);
+    const ougi = (sheet.ougi || [])
+      .map((o, i) => {
+        const base = OUGI_FX[o.fx] || {};
+        const foes = ougiFoes(c, o, others);
+        const cap = modHas(o, 'maxTargets');
+        const stop = ougiBlock(c, o, id + '|' + o.n);
+        const none = '<small class="muted">사거리 안에 고를 수 있는 상대가 없어요</small>';
+        const single = () =>
+          foes.map(t => `<button type="button" class="btn xs pri" data-ougi="${i}|${esc(t.id)}">→ ${esc(t.name)}</button>`).join('') || none;
+        const many = () =>
+          foes.length
+            ? `${foes.map(t => `<label class="sgb-many"><input type="checkbox" data-ougipick="${i}" value="${esc(t.id)}" checked> ${esc(t.name)}</label>`).join('')}<button type="button" class="btn xs pri" data-ougimany="${i}|${cap ? MOD_AUTO[cap].maxTargets : 99}">고른 상대에게 쓰기${cap ? ` (${MOD_AUTO[cap].maxTargets}명까지)` : ''}</button>`
+            : none;
+        const btns = stop
+          ? `<small class="muted">${esc(stop)}</small>`
+          : !base.target
+            ? `<button type="button" class="btn xs pri" data-ougi="${i}|">오의 쓰기</button>`
+            : base.many
+              ? many()
+              : single();
+        return `<div class="sgb-nin"><b>『${esc(o.n)}』</b> <span class="sgb-tag">${esc(o.fx || '')}</span> <small class="muted">《${esc(o.skill || '')}》${modsOf(o).length ? ' · 개조 ' + esc(modsOf(o).join(' · ')) : ''} · ${usesOf(id + '|' + o.n)}번 씀 · 아는 닌자 ${esc(
+          knowers(id + '|' + o.n)
+            .map(t => t.name)
+            .join(' · ') || '없음'
+        )}</small><div class="row" style="gap:4px;margin-top:3px">${btns}</div></div>`;
+      })
+      .join('');
+    const infoRow = `<div class="row sgb-give" style="gap:6px;margin-top:10px"><b class="small">정보 넘기기</b><select id="sgbInfo"><option>비밀</option><option>거처</option>${(sheet.ougi || []).map(o => `<option value="오의:${esc(o.n)}">오의 『${esc(o.n)}』</option>`).join('')}</select><select id="sgbTo"><option value="">모두에게 공개</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}에게만</option>`).join('')}<option value="gm">GM 에게만</option></select><button class="btn sm" id="sgbGive">넘기기</button></div>`;
+    const m = A().openModal(
+      `<h3>${esc(c.name)} — 행동</h3><div class="small muted" style="margin-bottom:8px">속도 ${c.pos == null ? '대기' : c.pos} · 이번 라운드 코스트 ${+c.cost || 0}${c.pos != null ? ' / ' + c.pos : ''} · 펌블치 ${fumbleOf(c)}</div>
+      <div class="row" style="gap:6px;margin-bottom:10px"><select id="sgbSkill">${skills.map(k => `<option>${esc(k)}</option>`).join('')}</select><select id="sgbKind"><option value="etc">그 밖의 판정</option><option value="hit">명중 판정</option><option value="info">정보 판정</option><option value="emo">감정 판정</option></select><input type="number" id="sgbMod" value="0" style="width:64px" title="보정"><button class="btn sm pri" id="sgbRoll">판정 굴리기</button></div>
+      <div class="sgb-acts">${ninpo || '<div class="small muted">읽을 수 있는 인법이 없어요 — 시트에서 비공개로 둔 인법은 본인과 GM 화면에만 나와요.</div>'}${ougi}</div>
+      ${infoRow}
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button></div>`
+    );
+    m.querySelector('#sgbGive').onclick = () => {
+      giveInfo(id, m.querySelector('#sgbInfo').value, m.querySelector('#sgbTo').value);
+      A().closeModal();
+    };
+    m.querySelector('[data-x]').onclick = () => A().closeModal();
+    m.querySelector('#sgbRoll').onclick = () =>
+      judge(id, m.querySelector('#sgbSkill').value, { kind: m.querySelector('#sgbKind').value, mod: +m.querySelector('#sgbMod').value || 0 });
+    m.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.ninpo != null) {
+        const [index, targetId] = b.dataset.ninpo.split('|');
+        useNinpo(id, +index, targetId);
+      } else if (b.dataset.ougi != null) {
+        const [index, targetId] = b.dataset.ougi.split('|');
+        useOugi(id, +index, targetId ? [targetId] : []);
+      } else if (b.dataset.ougimany != null) {
+        const [index, cap] = b.dataset.ougimany.split('|');
+        const picked = [...m.querySelectorAll(`[data-ougipick="${index}"]:checked`)].map(x => x.value);
+        if (!picked.length) return A().toast('상대를 한 명 이상 골라 주세요');
+        if (picked.length > +cap) return A().toast(`【인원한정】 — ${cap}명까지만 고를 수 있어요`);
+        useOugi(id, +index, picked);
+      }
+    });
+  }

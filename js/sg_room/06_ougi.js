@@ -1,0 +1,153 @@
+  /* ── 조각 06_ougi.js — 오의: 깨기 · 간파 · 개조 · 효과 ── */
+  /* 오의 깨기: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
+  async function breakOugi(id) {
+    const now = meta().ougiNow;
+    const r = await judge(id, now.skill, { kind: 'etc', mod: now.breakMod, label: `오의 깨기 (${now.from} 『${now.n}』)` });
+    if (r && r.ok) {
+      A().sysLog(`【오의 깨기】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
+      await A().set(['battle', 'sg', 'ougiNow'], null);
+    }
+  }
+  /* 12-01 망령 「오의에 간파 판정 필요한 케이스도 있으니 체크 나름으론 본다고 바로 습득할 순 없게」
+     오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 깨기 단추는 아는 닌자에게만 뜬다.
+     위 띠 「오의는 간파 판정으로」(battle.sg.insight)를 켜면 보는 것만으로는 못 얻고, 쓰인 오의(battle.sg.peek)에 간파 판정(지정특기)을 성공해야 얻는다 */
+  const knows = (key, id) => !!((meta().know || {})[key] || {})[id];
+  const knowers = key => chars().filter(t => knows(key, t.id));
+  async function insight(id) {
+    const peek = meta().peek;
+    const r = await judge(id, peek.skill, { kind: 'etc', label: `간파 (${peek.from} 『${peek.n}』)` });
+    if (!r) return;
+    const ops = [[['battle', 'sg', 'peek', 'tried', id], true]];
+    if (r.ok) ops.push([['battle', 'sg', 'know', peek.key, id], true]);
+    await A().setMany(ops);
+    if (r.ok) A().sysLog(`${charOf(id).name} — 『${peek.n}』의 오의 정보를 얻었어요`, 'battle');
+  }
+  /* 12-01 망령 「오의 숫자는 맞긴 한데. 우리 개조룰 있잖아. 개조 적용도 되게 해줘 자동화면 더 좋지」
+     오의 효과 기본값(OUGI_FX)에 시트의 강점 · 약점(개조)을 얹는다. 자동으로 처리하는 개조는 MOD_AUTO 표에 —
+       breakMod 오의 깨기 보정 · add 대미지 더하기 · less 대미지 줄이기 · hencho 무작위 변조 · maxUse 쓸 수 있는 횟수 · lifeMax 남은 생명력이 이 이하일 때만
+       only 이 분류만 대상 · range 사거리(속도 차) 더하기/빼기 · maxTargets 고를 수 있는 상대 수 · healFrom 불사신 회복을 「이 값 − 쓴 횟수」로 · healLess 회복 줄이기 · guard 절대방어 경감 더하기/빼기 · payLife 쓴 횟수만큼 생명력 소비
+     표에 없는 개조는 DB 의 효과 글을 채팅에 그대로 띄워 사람이 처리한다 */
+  const OUGI_FX = {
+    크리티컬히트: { target: true, range: 1, dmg: { kind: '접근전', n: 4 } },
+    범위공격: { target: true, many: true, range: 3, dmg: { kind: '사격전', n: 2 } },
+    불사신: { heal: true },
+    절대방어: { guard: 4 },
+    완전성공: { note: '완전성공 — 이 판정은 굴리지 않고 성공(달성치 10)이에요' },
+    판정방해: { note: '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요' },
+    추가인법: { note: '추가인법 — 정해 둔 인법을 써요' }
+  };
+  const MOD_AUTO = {
+    감추기: { breakMod: -2 },
+    자르기: { add: 1 },
+    쏘기: { add: 1 },
+    위력저하: { less: 1 },
+    흩트리기: { hencho: true },
+    횟수제한: { maxUse: 2 },
+    발동조건: { lifeMax: 3 },
+    요마한정: { only: '요마' },
+    늘이기: { range: 1 },
+    사거리저하: { range: -1 },
+    인원한정: { maxTargets: 2 },
+    운명: { healFrom: 5 },
+    회복저하: { healLess: 2 },
+    펼치기: { guard: 1 },
+    방어저하: { guard: -1 },
+    생명소비: { payLife: true }
+  };
+  const MODS = { rows: null };
+  async function loadMods() {
+    if (MODS.rows) return;
+    MODS.rows = [];
+    try {
+      MODS.rows = (await S().makerDocs('sgdb')).filter(d => d.id.startsWith('mod_')).flatMap(d => (d.data && d.data.rows) || []);
+    } catch (e) {}
+  }
+  const modsOf = o =>
+    [o.str, o.weak]
+      .join(',')
+      .split(/[,·/]+/)
+      .map(x => x.trim())
+      .filter(Boolean);
+  const modSum = (o, key) => modsOf(o).reduce((sum, m) => sum + (+(MOD_AUTO[m] || {})[key] || 0), 0);
+  const modHas = (o, key) => modsOf(o).find(m => (MOD_AUTO[m] || {})[key] != null);
+  const usesOf = key => +(meta().used || {})[key] || 0;
+  /* 이 오의를 지금 쓸 수 없는 까닭 (없으면 '') */
+  function ougiBlock(c, o, key) {
+    const cap = modHas(o, 'maxUse');
+    if (cap && usesOf(key) >= MOD_AUTO[cap].maxUse) return `【${cap}】 — 이번 세션에 이미 ${usesOf(key)}번 썼어요`;
+    const need = modHas(o, 'lifeMax');
+    if (need && lifeLeft(c) > MOD_AUTO[need].lifeMax)
+      return `【${need}】 — 남은 생명력이 ${MOD_AUTO[need].lifeMax}점 이하일 때만 써요 (지금 ${lifeLeft(c)})`;
+    return '';
+  }
+  /* 오의로 고를 수 있는 상대: 사거리(기본 + 늘이기 − 사거리저하) 안 · 요마한정이면 요마만. 속도를 모르면(플롯 전) 거르지 않는다 */
+  function ougiFoes(c, o, others) {
+    const range = ((OUGI_FX[o.fx] || {}).range || 0) + modSum(o, 'range');
+    const only = modHas(o, 'only');
+    return others.filter(t => (!only || t.kind === MOD_AUTO[only].only) && (c.pos == null || t.pos == null || Math.abs(t.pos - c.pos) <= range));
+  }
+  /* 쓰는 순간의 효과를 한 번에 셈해 둔다 (굴림 포함) — 깨기를 기다렸다가 적용해도 같은 값 */
+  function ougiPlan(o, uses) {
+    const base = OUGI_FX[o.fx] || {};
+    const plan = { dmg: [], lines: [], breakMod: modSum(o, 'breakMod'), hencho: !!modHas(o, 'hencho') };
+    if (base.dmg) plan.dmg = [{ kind: base.dmg.kind, n: Math.max(0, base.dmg.n + modSum(o, 'add') - modSum(o, 'less')) }];
+    if (base.heal) {
+      const fixed = modHas(o, 'healFrom');
+      const roll = d6();
+      const amount = Math.max(0, (fixed ? MOD_AUTO[fixed].healFrom : roll) - uses - modSum(o, 'healLess'));
+      plan.lines.push(
+        `불사신 — ${fixed ? `【${fixed}】 ${MOD_AUTO[fixed].healFrom}` : `1D6(${roll})`} − 쓴 횟수 ${uses}${modSum(o, 'healLess') ? ` − ${modSum(o, 'healLess')}` : ''} = 생명력 ${amount}점 회복 (칸을 눌러 주세요)`
+      );
+    }
+    if (base.guard) plan.lines.push(`절대방어 — 생명력 감소를 ${base.guard + modSum(o, 'guard')}점까지 줄여요 (꺼진 칸을 다시 눌러 되돌려 주세요)`);
+    if (base.note) plan.lines.push(base.note);
+    if (modHas(o, 'payLife')) plan.lines.push(`【생명소비】 — 생명력 ${uses}점을 내야 해요 (칸을 눌러 주세요)`);
+    for (const m of modsOf(o)) {
+      if (MOD_AUTO[m]) continue;
+      const row = (MODS.rows || []).find(x => x.n === m);
+      plan.lines.push(`【${m}】 ${row ? row.fx : '(개조 DB 에 없는 이름 — 직접 처리해 주세요)'}`);
+    }
+    return plan;
+  }
+  /* 오의 효과를 실제로 적용 — 처음 보는 오의는 바로, 이미 본 오의는 깨기 판정을 기다렸다가 쓴 쪽이 「오의 효과 적용」을 누른다 */
+  async function ougiEffect(now) {
+    if ((now.lines || []).length) await A().sysLog(now.lines.join('\n'), 'battle');
+    for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
+  }
+  async function ougiHit(now, target) {
+    if ((now.dmg || []).length) {
+      await A().sysLog(`『${now.n}』 → ${charOf(target).name}`, 'battle');
+      await applyDamage(target, now.dmg);
+    }
+    if (now.hencho) await rollHencho(target, '변조표');
+  }
+  async function useOugi(id, index, targets) {
+    const c = charOf(id);
+    const o = (sheetOf(id).ougi || [])[index];
+    const key = id + '|' + o.n;
+    const stop = ougiBlock(c, o, key);
+    if (stop) return A().toast(stop);
+    await loadMods();
+    const others = chars().filter(t => t.id !== id && !t.out);
+    const known = others.some(t => knows(key, t.id));
+    const uses = usesOf(key) + 1;
+    const plan = ougiPlan(o, uses);
+    const now = Object.assign({ id, from: c.name, n: o.n, skill: o.skill, targets: targets || [] }, plan);
+    const canBreak = known && X() && X().POS[o.skill];
+    const byRoll = !!meta().insight;
+    const mods = modsOf(o);
+    A().closeModal();
+    await A().sysLog(
+      `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${o.desc ? '\n「' + o.desc + '」' : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 깨기${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
+      'battle'
+    );
+    await A().setMany([
+      ...(byRoll
+        ? [[['battle', 'sg', 'peek'], { key, id, from: c.name, n: o.n, skill: o.skill }]]
+        : others.map(t => [['battle', 'sg', 'know', key, t.id], true])),
+      [['battle', 'sg', 'used', key], uses],
+      [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '', line: o.desc || '' }],
+      [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
+    ]);
+    if (!canBreak) await ougiEffect(now);
+  }

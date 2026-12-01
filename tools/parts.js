@@ -9,7 +9,10 @@
    · 새 조각은 폴더에 번호 붙은 파일을 더하면 된다(첫 줄에 같은 꼴의 표시). 문장 중간에서 자르지 말 것(함수 하나는 한 조각 안에). */
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
-const TARGETS = [{ out: 'js/battle_ui.js', dir: 'js/battle_ui' }];
+const TARGETS = [
+  { out: 'js/battle_ui.js', dir: 'js/battle_ui' },
+  { out: 'js/sg_room.js', dir: 'js/sg_room' }
+];
 const banner = dir => `/* ⚠ 만들어지는 파일 — ${dir}/ 의 조각을 고치고 \`node tools/parts.js\` 로 다시 만든다. 이 파일을 직접 고치면 다음에 만들 때 사라진다. */\n`;
 const check = process.argv.includes('--check');
 const MARK = /^[ \t]*\/\* ── 조각 (\d+_[A-Za-z0-9_]+\.js) — .* ── \*\/$/;

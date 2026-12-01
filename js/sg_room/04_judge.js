@@ -1,0 +1,90 @@
+  /* ── 조각 04_judge.js — 시트 읽기 · 목표값 · 2D6 판정 · 효과음 ── */
+  /* ----- 판정 · 인법 · 오의 · 변조 자동화 (12-01 망령 「다음 작업 계속」) -----
+     목표값 계산은 세션 노트의 js/sg_db.js(NT_SG_DB)를 그대로 불러 쓴다 (OM_LAZY.sgdb — 특기표 · 거리 계산을 두 벌 두지 않는다).
+     시트(특기 · 인법 · 오의)는 방 상태에 넣지 않고 이어 둔 노트에서 읽어 이 브라우저에만 둔다: GM 은 온 시트, PL 은 공개 쪽 + 자기 것 */
+  const X = () => window.NT_SG_DB;
+  const SHEETS = { key: '', map: {} };
+  async function loadSheets() {
+    const key =
+      A().ST.room +
+      '|' +
+      chars()
+        .map(c => c.id)
+        .join(',');
+    if (SHEETS.key === key || !chars().length) return;
+    SHEETS.key = key;
+    try {
+      const camp = await window.OM_NOTES.linked();
+      const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pc', 'pcp', 'sgn', 'sgnp']);
+      const pick = (kind, id) => (docs.find(d => d.kind === kind && d.id === id) || {}).data || null;
+      for (const c of chars()) {
+        SHEETS.map[c.id] = (pick('pcp', c.id) || {}).sg || pick('sgn', c.id) || (pick('pc', c.id) || {}).sg || pick('sgnp', c.id) || null;
+      }
+    } catch (e) {}
+    draw();
+  }
+  const sheetOf = id => SHEETS.map[id] || null;
+  const charOf = id => chars().find(c => c.id === id);
+  const henCount = (c, auto) => (c.hencho || []).filter(h => henOf(h).auto === auto).length;
+  const lockedOf = (c, auto) => (c.locks || []).filter(l => henOf(l.h).auto === auto).map(l => l.what);
+  /* 펌블치: 기본 2, 플롯이 공개된 전투 중에는 자기 속도, 불덩어리마다 +1 */
+  const fumbleOf = (c, calm) => (!calm && phase() === 'open' && c.pos != null ? Math.max(2, c.pos) : 2) + henCount(c, 'fumble_up');
+  function targetOf(id, skill) {
+    const sheet = sheetOf(id);
+    if (!sheet || !X() || !(sheet.skills || []).length) return null;
+    const gaps = X().fieldGaps(sheet.field);
+    (sheet.gapsX || []).forEach((v, i) => {
+      if (v) gaps[i] = true;
+    });
+    const locked = lockedOf(charOf(id), 'skill_lock');
+    return X().target(
+      skill,
+      sheet.skills.filter(k => !locked.includes(k)),
+      gaps,
+      sheet.wrap
+    );
+  }
+  const d6 = () => 1 + Math.floor(Math.random() * 6);
+  /* 12-01 망령 「여전히 효과음 너무큰데? 특히 날카로운 그거」: 합성음을 0.12 배로, 0.4초 안에 겹치는 소리는 건너뛴다. 날카로운 타격음(hit)은 쓰지 않는다 */
+  let lastSound = 0;
+  const sound = kind => {
+    if (Date.now() - lastSound < 400) return;
+    lastSound = Date.now();
+    try {
+      window.OM_CUTIN.synth(kind, 0.12);
+    } catch (e) {}
+  };
+  /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」: 판정 결과는 페이즈 띠(OM_CUTIN.phase — 방의 모두에게)로도 띄운다. 시노비 테마에서는 그 띠가 먹 튀긴 붓글씨로 보인다 (css/shinobi.css). */
+  /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
+  async function judge(id, skill, opt) {
+    const c = charOf(id);
+    const auto = targetOf(id, skill);
+    let goal = opt.goal != null ? opt.goal : auto ? auto.value : null;
+    if (goal == null) {
+      const typed = prompt(`《${skill}》 판정 목표값 (시트의 특기를 읽을 수 없어 직접 적어요)`, '7');
+      if (typed == null || !(+typed > 0)) return null;
+      goal = +typed;
+    }
+    const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
+    const mod = (+opt.mod || 0) + ambition;
+    const a = d6();
+    const b = d6();
+    const fumbleAt = fumbleOf(c, opt.calm);
+    const fumble = a + b <= fumbleAt;
+    const special = !fumble && a + b >= 12;
+    const ok = !fumble && (special || a + b + mod >= goal);
+    const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
+    const via = auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '';
+    const lines = [
+      `【판정】 ${c.name} 《${skill}》${opt.label ? ' ' + opt.label : ''}${via} — 2D6(${a}+${b})${mod ? (mod > 0 ? '+' : '') + mod : ''} = ${a + b + mod} / 목표 ${goal} · 펌블치 ${fumbleAt} → ${verdict}`
+    ];
+    if (['hit', 'info', 'emo'].includes(opt.kind) && henCount(c, 'dmg_on_judge')) lines.push(`🩸 중상 — ${c.name} 접근전 대미지 1`);
+    if (fumble && henCount(c, 'fumble_up')) lines.push(`🔥 불덩어리 — ${c.name} 접근전 대미지 1`);
+    if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
+    A().sysLog(lines.join('\n'), 'battle');
+    sound(fumble ? 'down' : special ? 'up' : ok ? 'ready' : 'back');
+    try {
+      window.OM_CUTIN.phase(verdict, `${c.name} 《${skill}》`, true);
+    } catch (e) {}
+    return { ok, fumble, special };
+  }

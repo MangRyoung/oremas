@@ -1,0 +1,76 @@
+  /* ── 조각 03_plot.js — 플롯 내기 · 공개 · 다음 라운드 ── */
+  /* ----- 플롯 ----- */
+  async function loadMine() {
+    const key = A().ST.room + '|' + round() + '|' + (A().ST.seat || A().ST.role);
+    if (MY.loaded === key) return;
+    MY.loaded = key;
+    MY.round = round();
+    MY.plots = {};
+    try {
+      if (isGm()) {
+        const row = ((await S().secretGet(A().ST.room, A().ST.secret, 'sgplot')) || []).find(r => r.id === 'gm');
+        if (row && row.data && +row.data.r === round()) MY.plots = row.data.plots || {};
+      } else if (A().ST.seat) {
+        const row = ((await S().secretGet(A().ST.room, A().ST.secret, 'cmd')) || []).find(r => r.id === A().ST.seat);
+        const d = row && row.data && row.data.sg;
+        if (d && +d.r === round()) MY.plots = { [A().ST.seat]: +d.plot };
+      }
+    } catch (e) {}
+    draw();
+  }
+  async function submitPlot(id) {
+    const n = +MY.plots[id];
+    if (!(n >= 1 && n <= 6)) return A().toast('플롯 값을 먼저 골라 주세요');
+    try {
+      if (isGm()) await S().secretPut(A().ST.room, A().ST.secret, 'sgplot', 'gm', { r: round(), plots: MY.plots });
+      else await S().secretPut(A().ST.room, A().ST.secret, 'cmd', id, { sg: { r: round(), plot: n } });
+      await A().set(['ready', id], round());
+    } catch (e) {
+      A().toast('플롯을 못 냈어요: ' + e.message);
+    }
+  }
+  /* GM: 낸 플롯을 모아 한꺼번에 공개 — 토큰이 그 칸으로 간다 */
+  async function reveal() {
+    const live = chars().filter(c => !c.out);
+    const plots = {};
+    try {
+      const mineRow = ((await S().secretGet(A().ST.room, A().ST.secret, 'sgplot')) || []).find(r => r.id === 'gm');
+      if (mineRow && mineRow.data && +mineRow.data.r === round()) Object.assign(plots, mineRow.data.plots || {});
+      for (const row of (await S().secretGet(A().ST.room, A().ST.secret, 'cmd')) || []) {
+        const d = row.data && row.data.sg;
+        if (d && +d.r === round()) plots[row.id] = +d.plot;
+      }
+    } catch (e) {
+      return A().toast('플롯을 못 읽었어요: ' + e.message);
+    }
+    const missing = live.filter(c => !(plots[c.id] >= 1 && plots[c.id] <= 6));
+    if (
+      missing.length &&
+      !confirm(`아직 플롯을 안 낸 닌자: ${missing.map(c => c.name).join(' · ')}\n그래도 공개할까요? (안 낸 닌자는 대기선에 남아요)`)
+    )
+      return;
+    const ops = live.filter(c => plots[c.id]).map(c => [path(c.id, 'pos'), plots[c.id]]);
+    ops.push([['battle', 'sg', 'phase'], 'open'], [['ready'], {}]);
+    await A().setMany(ops);
+    const line = live
+      .filter(c => plots[c.id])
+      .sort((x, y) => plots[y.id] - plots[x.id])
+      .map(c => `${c.name} ${plots[c.id]}`)
+      .join(' · ');
+    A().sysLog(`【플롯 공개】 라운드 ${round()} — ${line}`, 'battle');
+    try {
+      window.OM_CUTIN.phase('플롯 공개', `라운드 ${round()}`, true);
+    } catch (e) {}
+  }
+  async function nextRound(end) {
+    const ops = chars().map(c => [path(c.id, 'pos'), null]);
+    chars().forEach(c => ops.push([path(c.id, 'cost'), null], [path(c.id, 'pend'), null]));
+    ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'peek'], null]);
+    if (!end) roundEndRolls();
+    else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
+    ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
+    if (end) chars().forEach(c => ops.push([path(c.id, 'out'), false]));
+    await A().setMany(ops);
+    A().sysLog(end ? '【전투 종료】' : `【라운드 ${round() + 1}】 플롯을 정해 주세요`, 'battle');
+  }
+
