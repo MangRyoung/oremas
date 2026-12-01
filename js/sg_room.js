@@ -254,7 +254,7 @@ window.OM_SG_UI = (() => {
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
     if (end) chars().forEach(c => c.dead || ops.push([path(c.id, 'out'), false]));
     /* 12-01 17:52 점검: 전투가 끝나면 그 전투에서만 쓰던 것(마지막 판정 · 손으로 고친 펌블치 · 걸려 있던 대미지 · 고르기)을 치운다 */
-    if (end) ops.push([['battle', 'sg', 'last'], null]);
+    if (end) ops.push([['battle', 'sg', 'lastJudge'], null]);
     if (end) chars().forEach(c => ops.push([path(c.id, 'fumbleMod'), null], [path(c.id, 'hurt'), null], [path(c.id, 'shot'), null]));
     await A().setMany(ops);
     A().sysLog(end ? '【전투 종료】' : `【라운드 ${round() + 1}】 플롯을 정해 주세요`, 'battle');
@@ -360,7 +360,8 @@ window.OM_SG_UI = (() => {
   };
   /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」 → 「응 시노비 전용 모양 가자」: 판정 결과는 포켓몬 쪽 페이즈 띠가 아니라
      시노비 전용 띠(10_fx.js judgeBand — 먹 붓 자국 · 주사위 눈 · 달성치/목표)로 방의 모두에게 띄운다 (battle.sg.fx kind 'judge'). */
-  /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
+  /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다.
+     결과에 따라 이어지는 처리는 opt.then(결과) 으로 넘긴다 — 다시 굴릴 때 그 처리까지 다시 하게 */
   /* 시트의 특기를 못 읽을 때 목표값을 묻는다 — 묻는 창이 막힌 브라우저에서는 판정을 그만둔다(멈추지 않게) */
   function askGoal(skill) {
     try {
@@ -371,19 +372,10 @@ window.OM_SG_UI = (() => {
       return null;
     }
   }
-  /* 12-01 망령 「소지품 세개는 자동화도 해두고」: 닌자마다 마지막 판정(특기 · 목표 · 수정)을 방에 적어 둔다(battle.sg.last) —
-     신통환 · 둔갑부가 그 판정을 같은 조건으로 다시 굴린다(rejudge). 먼저 굴린 결과로 이미 든 대미지 · 변조는 되돌리지 않는다(GM 이 손으로) */
+  /* 12-01 망령 「소지품 세개는 자동화도 해두고」 · 18:28 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 방에서 가장 최근에 굴린 판정 하나를 적어 두고(04_reroll noteJudge),
+     신통환 · 둔갑부를 누르면 그 판정이 낸 결과를 되돌린 뒤 같은 조건으로 다시 굴려 뒤따르는 처리(opt.then)까지 다시 한다 */
   const REROLL_MARK = / · 다시 굴림.*$/;
-  async function rejudge(id, why) {
-    const last = (meta().last || {})[id];
-    if (!last) return A().toast('다시 굴릴 판정이 아직 없어요');
-    return judge(
-      id,
-      last.skill,
-      Object.assign({}, last, { special: last.special == null ? undefined : last.special, label: `${last.label} · 다시 굴림(${why})` })
-    );
-  }
-  /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). withOutcome 이 아니면 결과로 생기는 줄(대미지 · 회복)은 카드에 안 적는다 */
+  /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). 다시 굴릴 수 있는 판정(asking 이고 실패)은 결과로 생기는 줄(대미지)을 카드에 안 적고 roll.open 으로 알린다 */
   function judgeOutcome(ctx, roll) {
     const c = ctx.c;
     const lines = [];
@@ -393,7 +385,7 @@ window.OM_SG_UI = (() => {
     if (roll.special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     return lines;
   }
-  async function rollJudge(ctx, label, withOutcome) {
+  async function rollJudge(ctx, label, asking) {
     const c = ctx.c;
     const a = d6();
     const b = d6();
@@ -401,13 +393,13 @@ window.OM_SG_UI = (() => {
     const special = !fumble && a + b >= ctx.specialAt;
     const ok = !fumble && (special || a + b + ctx.mod >= ctx.goal);
     const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
-    const roll = { ok, fumble, special, verdict, fallDmg: fumble && !ctx.calm ? +fieldFx().fumbleDmg || 0 : 0 };
+    const roll = { ok, fumble, special, verdict, open: asking && !ok, fallDmg: fumble && !ctx.calm ? +fieldFx().fumbleDmg || 0 : 0 };
     const total = a + b + ctx.mod;
     const modText = ctx.mod ? (ctx.mod > 0 ? '+' : '') + ctx.mod : '';
     const tag = `${c.name} 《${ctx.skill}》${label ? ' ' + label : ''}`;
     roll.line = `2D6(${a}+${b})${modText} = ${total} / 목표 ${ctx.goal} → ${verdict}`;
     const head = `【판정】 ${tag}${ctx.via} — 2D6(${a}+${b})${modText} = ${total} / 목표 ${ctx.goal} · 펌블치 ${ctx.fumbleAt}${ctx.specialAt !== 12 ? ` · 스페셜치 ${ctx.specialAt}` : ''} → ${verdict}`;
-    const notes = ctx.notes.concat(withOutcome ? judgeOutcome(ctx, roll) : []);
+    const notes = ctx.notes.concat(roll.open ? [] : judgeOutcome(ctx, roll));
     const card = {
       name: c.name,
       img: c.image || '',
@@ -434,8 +426,8 @@ window.OM_SG_UI = (() => {
     });
     return roll;
   }
-  /* 12-01 망령 「응」(다시 굴림 묻기): 굴린 뒤 신통환 · 둔갑부를 쓸 수 있는 사람에게 묻고(04_reroll askReroll), 다 넘길 때까지 결과(펌블 대미지 · 돌려주는 값)를 미룬다.
-     물을 사람이 없으면 예전처럼 카드 한 장에 결과 줄까지 적는다 */
+  /* 12-01 망령 「응」(다시 굴림 묻기): 판정이 실패했고 본인에게 신통환이 있으면 쓸지 묻고(04_reroll askReroll), 답할 때까지 결과(펌블 대미지 · 돌려주는 값)를 미룬다.
+     그 밖에는 예전처럼 카드 한 장에 결과 줄까지 적는다 */
   async function judge(id, skill, opt) {
     const c = charOf(id);
     const auto = targetOf(id, skill);
@@ -450,6 +442,10 @@ window.OM_SG_UI = (() => {
     const notes = [];
     if (emoMod) notes.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
     if (stageMod) notes.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
+    const label = opt.label || '';
+    const tag = `${c.name} 《${skill}》${label ? ' ' + label : ''}`;
+    const base = label.replace(REROLL_MARK, '');
+    await noteJudge(id, tag, why => judge(id, skill, Object.assign({}, opt, { goal, label: `${base} · 다시 굴림(${why})` })));
     if (emoMod) await A().set(path(id, 'emoMod'), null);
     if (stageMod) await A().set(path(id, 'stageMod'), null);
     const ctx = {
@@ -464,25 +460,16 @@ window.OM_SG_UI = (() => {
       via: auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '',
       notes
     };
-    const label = opt.label || '';
-    const asking = canReroll(id);
-    let roll = await rollJudge(ctx, label, !asking);
-    while (asking && (await askReroll(id, `${c.name} 《${skill}》${label ? ' ' + label : ''}`, roll.line))) {
-      roll = await rollJudge(ctx, `${label.replace(REROLL_MARK, '')} · 다시 굴림`, false);
+    let roll = await rollJudge(ctx, label, canReroll(id));
+    while (roll.open && (await askReroll(id, tag, roll.line))) {
+      roll = await rollJudge(ctx, `${base} · 다시 굴림(신통환)`, canReroll(id));
     }
-    const after = asking ? judgeOutcome(ctx, roll) : [];
+    const after = roll.open ? judgeOutcome(ctx, roll) : [];
     if (after.length) A().sysLog(after.join('\n'), 'battle');
     if (roll.fallDmg) await meleeDamage(id, roll.fallDmg);
-    await A().set(['battle', 'sg', 'last', id], {
-      skill,
-      goal,
-      mod: ctx.mod - ambition,
-      kind: ctx.kind,
-      label: label.replace(REROLL_MARK, ''),
-      calm: ctx.calm,
-      special: opt.special == null ? null : opt.special
-    });
-    return { ok: roll.ok, fumble: roll.fumble, special: roll.special };
+    const result = { ok: roll.ok, fumble: roll.fumble, special: roll.special };
+    if (opt.then) await opt.then(result);
+    return result;
   }
   /* 12-01 망령 「이건 알아먹기 어려운데 시노비 답게 좀 꾸며주시고」: 채팅의 판정 줄을 한 줄 글 대신 카드로(app.js battleCard 가 data.sgj 를 보고 부른다) —
      누구의 《특기》 무슨 판정 / 주사위 두 눈 · 셈 = 달성치 · 목표 / 결과 낙관(성공 먹빛 · 스페셜 금빛 · 실패 흐린 먹 · 펌블 주홍) / 펌블치 · 스페셜치 · 덧붙는 줄 */
@@ -501,19 +488,15 @@ window.OM_SG_UI = (() => {
   }
   /* ── 조각 04_reroll.js — 다시 굴림 묻기: 신통환 · 둔갑부 ── */
   /* 12-01 망령 「응」(판정을 굴린 직후 쓸 수 있는 사람 화면에 「다시 굴릴까요」를 띄우고, 그동안 결과 적용을 멈춘다):
-     굴린 쪽이 방에 물음을 적는다(battle.sg.ask {t, id, tag, line, who:{닌자:닌구}}) — 신통환을 가진 본인 · 둔갑부를 가진 다른 닌자.
+     굴린 쪽이 방에 물음을 적는다(battle.sg.ask {t, id, tag, line, who:{닌자:닌구}}).
      답은 그 닌자 칸에(battle.trainers.<id>.sg.rr {t, a:'use'|'pass'} — 자리 PL 이 쓸 수 있는 곳). 쓰는 쪽 화면이 닌구를 하나 줄인다.
      굴린 쪽은 누가 쓰거나 모두 넘길 때까지 기다린다 — REROLL_WAIT 가 지나거나 GM 이 「기다리지 않기」를 누르면 넘긴 것으로 친다 */
   const REROLL_WAIT = 40000;
+  /* 12-01 18:28 망령 「신통환은 소유자 판정 실패했을때 물어보는 정도가 적절 · 둔갑부는 일일히 다 물어보면 밑도끝도 없어」:
+     묻는 것은 신통환을 가진 본인뿐이고, 판정이 실패(펌블 포함)했을 때만(judge 가 가린다). 둔갑부는 묻지 않는다 — 쓸 사람이 소지품에서 눌러 쓴다(아래 redoJudge) */
   function rerollers(id) {
-    const who = {};
-    chars()
-      .filter(c => !c.out && !c.dead)
-      .forEach(c => {
-        const item = c.id === id ? '신통환' : '둔갑부';
-        if (withBasics(c.items).some(it => it.n === item && +it.c > 0)) who[c.id] = item;
-      });
-    return who;
+    const c = charOf(id);
+    return withBasics(c.items).some(it => it.n === '신통환' && +it.c > 0) ? { [id]: '신통환' } : {};
   }
   const canReroll = id => Object.keys(rerollers(id)).length > 0;
   const rerollAnswer = (ask, nid) => {
@@ -582,6 +565,76 @@ window.OM_SG_UI = (() => {
     }
     card.innerHTML = rerollCardHtml(ask);
   }
+  /* 12-01 18:28 망령 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 판정을 굴리기 직전의 모습(REDO_KEYS · REDO_ROOM — 생명력 · 변조 · 걸린 대미지 · 회피 대기 · 정보 · 감정 …)을
+     굴린 쪽 화면이 기억해 두고(REDO), 방에는 「가장 최근 판정」만 적는다(battle.sg.lastJudge {t, id, tag, round}). 신통환 · 둔갑부를 누르면 그 모습으로 되돌린 뒤 판정과 뒤따르는 처리를 다시 한다.
+     누른 쪽과 굴린 쪽 화면이 다르면 방에 청을 적고(battle.sg.redo) 굴린 쪽 화면이 받아 처리한다 — REDO_ANSWER 안에 답이 없으면 못 되돌렸다고 알린다.
+     소지품(쓴 닌구가 돌아오면 안 된다) · 행동 끝 표시 · 자리(플롯)는 되돌리지 않는다. 채팅에 적힌 줄은 남고 「↩ 되돌림」 줄이 붙는다 */
+  const REDO_KEYS = [
+    'life',
+    'exLost',
+    'hencho',
+    'locks',
+    'hurt',
+    'shot',
+    'pend',
+    'emo',
+    'emoPick',
+    'emoMod',
+    'stageMod',
+    'info',
+    'cost',
+    'out',
+    'dead',
+    'lastStrike'
+  ];
+  const REDO_ROOM = ['held', 'know', 'peek', 'ougiNow', 'used'];
+  const REDO_ITEMS = ['신통환', '둔갑부'];
+  const REDO_LIMIT = 180000;
+  const REDO_ANSWER = 4000;
+  let REDO = null;
+  const pickKeys = (from, keys) => JSON.parse(JSON.stringify(Object.fromEntries(keys.map(k => [k, from[k] == null ? null : from[k]]))));
+  async function noteJudge(id, tag, again) {
+    const ninjas = Object.fromEntries(chars().map(c => [c.id, pickKeys(c, REDO_KEYS)]));
+    REDO = { t: Date.now(), again, snap: { room: pickKeys(meta(), REDO_ROOM), ninjas } };
+    await A().set(['battle', 'sg', 'lastJudge'], { t: REDO.t, id, tag, round: round() });
+  }
+  function restoreOps(snap) {
+    const changed = (now, then) => JSON.stringify(now == null ? null : now) !== JSON.stringify(then);
+    const room = REDO_ROOM.filter(k => changed(meta()[k], snap.room[k])).map(k => [['battle', 'sg', k], snap.room[k]]);
+    const ninjas = chars()
+      .filter(c => snap.ninjas[c.id])
+      .flatMap(c => REDO_KEYS.filter(k => changed(c[k], snap.ninjas[c.id][k])).map(k => [path(c.id, k), snap.ninjas[c.id][k]]));
+    return room.concat(ninjas);
+  }
+  /* 닌구를 쓰기 전에 가린다 — 쓸 수 없으면 까닭 글(닌구를 줄이지 않는다) */
+  function redoBlock(id, item) {
+    const last = meta().lastJudge;
+    if (!last || last.round !== round() || Date.now() - last.t > REDO_LIMIT) return '방금 굴린 판정이 없어요 (판정 직후 3분 안에만 써요)';
+    if (item === '신통환' && last.id !== id) return '신통환은 내가 방금 굴린 판정에만 써요';
+    if (item === '둔갑부' && last.id === id) return '둔갑부는 다른 닌자가 방금 굴린 판정에만 써요';
+    return '';
+  }
+  async function runRedo(why) {
+    const redo = REDO;
+    REDO = null;
+    await A().setMany(restoreOps(redo.snap).concat([[['battle', 'sg', 'redo'], null]]));
+    A().sysLog(`↩ ${meta().lastJudge.tag} — 판정 결과를 되돌리고 다시 굴려요 (${why})`, 'battle');
+    return redo.again(why);
+  }
+  async function redoJudge(id, why) {
+    const last = meta().lastJudge;
+    if (REDO && REDO.t === last.t) return runRedo(why);
+    await A().set(['battle', 'sg', 'redo'], { t: last.t, why });
+    setTimeout(() => {
+      if ((meta().redo || {}).t !== last.t) return;
+      A().set(['battle', 'sg', 'redo'], null);
+      A().toast('굴린 쪽 화면이 답하지 않아 되돌리지 못했어요 — GM 이 손으로 처리해 주세요');
+    }, REDO_ANSWER);
+  }
+  function watchRedo() {
+    const asked = meta().redo;
+    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why);
+  }
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
   const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };
@@ -618,15 +671,15 @@ window.OM_SG_UI = (() => {
     });
     if (!X() || !X().POS[n.skill]) return true;
     const auto = X().ninpoAuto(n);
-    const r = await judge(id, n.skill, {
+    const pend = { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: mods.evade };
+    const hit = n.type === '공격' && targets.length > 0;
+    await judge(id, n.skill, {
       kind: n.type === '공격' ? 'hit' : 'etc',
       mod: mods.hit,
       special: mods.special,
-      label: n.type === '공격' ? '명중' : ''
+      label: n.type === '공격' ? '명중' : '',
+      then: r => (r.ok && hit ? A().setMany(targets.map(t => [path(t.id, 'pend'), pend])) : null)
     });
-    if (!r || !r.ok || n.type !== '공격' || !targets.length) return true;
-    const pend = { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: mods.evade };
-    await A().setMany(targets.map(t => [path(t.id, 'pend'), pend]));
     return true;
   }
   /* 공격 인법을 실제로 썼으면 그 닌자의 이번 라운드 행동은 끝 */
@@ -805,27 +858,34 @@ window.OM_SG_UI = (() => {
   }
   async function evade(id) {
     const c = charOf(id);
-    const r = await judge(id, c.pend.skill, {
+    await judge(id, c.pend.skill, {
       kind: 'etc',
       mod: (+c.pend.mod || 0) + (+fieldFx().evade || 0),
-      label: `회피 (${c.pend.from} 「${c.pend.n}」)`
+      label: `회피 (${c.pend.from} 「${c.pend.n}」)`,
+      then: r => evaded(c, r)
     });
-    if (!r) return;
-    await A().set(path(id, 'pend'), null);
+  }
+  async function evaded(c, r) {
+    await A().set(path(c.id, 'pend'), null);
     if (r.ok) return;
     A().sysLog(`${c.name} — 회피 실패. 「${c.pend.n}」의 효과를 받아요`, 'battle');
-    await applyDamage(id, c.pend.dmg, c.pend.by);
-    for (const name of c.pend.hencho || []) if (henOf(name).n) addHencho(id, name);
+    await applyDamage(c.id, c.pend.dmg, c.pend.by);
+    for (const name of c.pend.hencho || []) if (henOf(name).n) addHencho(c.id, name);
   }
   /* ── 조각 06_ougi.js — 오의: 깨기 · 간파 · 개조 · 효과 ── */
   /* 오의 깨기: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
   async function breakOugi(id) {
     const now = meta().ougiNow;
-    const r = await judge(id, now.skill, { kind: 'etc', mod: now.breakMod, label: `오의 깨기 (${now.from} 『${now.n}』)` });
-    if (r && r.ok) {
-      A().sysLog(`【오의 깨기】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
-      await A().set(['battle', 'sg', 'ougiNow'], null);
-    }
+    await judge(id, now.skill, {
+      kind: 'etc',
+      mod: now.breakMod,
+      label: `오의 깨기 (${now.from} 『${now.n}』)`,
+      then: r => r.ok && brokeOugi(id, now)
+    });
+  }
+  async function brokeOugi(id, now) {
+    A().sysLog(`【오의 깨기】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
+    await A().set(['battle', 'sg', 'ougiNow'], null);
   }
   /* 12-01 망령 「오의에 간파 판정 필요한 케이스도 있으니 체크 나름으론 본다고 바로 습득할 순 없게」
      오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 깨기 단추는 아는 닌자에게만 뜬다.
@@ -835,8 +895,9 @@ window.OM_SG_UI = (() => {
   const knowers = key => chars().filter(t => knows(key, t.id));
   async function insight(id) {
     const peek = meta().peek;
-    const r = await judge(id, peek.skill, { kind: 'etc', label: `간파 (${peek.from} 『${peek.n}』)` });
-    if (!r) return;
+    await judge(id, peek.skill, { kind: 'etc', label: `간파 (${peek.from} 『${peek.n}』)`, then: r => insighted(id, peek, r) });
+  }
+  async function insighted(id, peek, r) {
     const ops = [[['battle', 'sg', 'peek', 'tried', id], true]];
     if (r.ok) ops.push([['battle', 'sg', 'know', peek.key, id], true]);
     await A().setMany(ops);
@@ -1517,8 +1578,7 @@ window.OM_SG_UI = (() => {
   }
   /* 소지품 한 개 쓰기 · 얻기 — 줄 번호는 기본 닌구 셋을 앞에 세운 목록(withBasics) 기준. 0개가 된 것은 지우되 기본 닌구 셋은 0개로 남는다 */
   /* 12-01 16:31 망령 「소지품은 누르면 사용처리 되게」 「소지품 세개는 자동화도 해두고」: 이름을 누르면 하나 쓰고 기록에 남긴다.
-     기본 닌구 셋은 효과까지(ITEM_AUTO) — 병량환 = 잃은 분야나 변조 하나를 골라 회복 / 신통환 = 내 마지막 판정 다시 굴림 / 둔갑부 = 고른 상대의 마지막 판정 다시 굴림.
-     신통환 · 둔갑부는 보통 판정 직후의 물음(04_reroll)으로 쓴다 — 여기서 누르는 것은 때를 놓쳤을 때(먼저 굴린 결과는 되돌리지 않는다).
+     기본 닌구 셋은 효과까지(ITEM_AUTO) — 병량환 = 잃은 분야나 변조 하나를 골라 회복 / 신통환 = 내가 방금 굴린 판정 / 둔갑부 = 다른 닌자가 방금 굴린 판정을 되돌리고 다시 굴림(04_reroll redoJudge — 방에서 가장 최근 판정 하나만).
      효과 글은 감우 기억값 — 망령 확인 필요 */
   const ITEM_NOTES = {
     병량환: '생명력 1점이나 변조 하나를 회복',
@@ -1549,26 +1609,7 @@ window.OM_SG_UI = (() => {
       removeHencho(id, +b.dataset.healhen);
     });
   }
-  function openRerollPick(id) {
-    const foes = chars().filter(t => t.id !== id && !t.out && (meta().last || {})[t.id]);
-    if (!foes.length) return A().toast('다시 굴리게 할 상대의 판정이 아직 없어요');
-    const cards = foes
-      .map(
-        t =>
-          `<button type="button" class="btn" data-rerollof="${esc(t.id)}">${esc(t.name)} 《${esc(meta().last[t.id].skill)}》${esc(meta().last[t.id].label)}</button>`
-      )
-      .join('');
-    const modal = A().openModal(
-      `<div class="mhead"><h2>둔갑부 — 누구의 판정을 다시 굴리게 할까요</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline">${cards}</div></div>`
-    );
-    modal.addEventListener('click', e => {
-      const b = e.target.closest('button[data-rerollof]');
-      if (!b) return;
-      A().closeModal();
-      rejudge(b.dataset.rerollof, `${charOf(id).name}의 둔갑부`);
-    });
-  }
-  const ITEM_AUTO = { 병량환: openHealPick, 신통환: id => rejudge(id, '신통환'), 둔갑부: openRerollPick };
+  const ITEM_AUTO = { 병량환: openHealPick, 신통환: id => redoJudge(id, '신통환'), 둔갑부: id => redoJudge(id, `${charOf(id).name}의 둔갑부`) };
   async function spendItem(id, index) {
     const c = charOf(id);
     const list = withBasics(c.items);
@@ -1580,6 +1621,9 @@ window.OM_SG_UI = (() => {
     return item;
   }
   async function useItem(id, index) {
+    const name = (withBasics(charOf(id).items)[+index] || {}).n;
+    const block = REDO_ITEMS.includes(name) ? redoBlock(id, name) : '';
+    if (block) return A().toast(block);
     const item = await spendItem(id, index);
     if (item && ITEM_AUTO[item.n]) ITEM_AUTO[item.n](id);
   }
@@ -1854,6 +1898,7 @@ window.OM_SG_UI = (() => {
     effects(L);
     askShots(L);
     drawReroll();
+    watchRedo();
     loadSheets();
   }
   /* ── 조각 10_fx.js — 연출: 수리검 · 인법 줄 · 오의 컷인 · 상태 보고 울리기 ── */
@@ -2031,12 +2076,13 @@ window.OM_SG_UI = (() => {
   async function emoJudge(id, targetId, skill, mod) {
     const c = charOf(id);
     const t = charOf(targetId);
-    const r = await judge(id, skill, { kind: 'emo', mod, calm: true, label: `감정 (${t.name})` });
-    if (!r || !r.ok) return;
+    await judge(id, skill, { kind: 'emo', mod, calm: true, label: `감정 (${t.name})`, then: r => r.ok && emoRoll(c, t) });
+  }
+  async function emoRoll(c, t) {
     const roll = d6();
     await A().setMany([
-      [path(id, 'emoPick'), { with: targetId, roll }],
-      [path(targetId, 'emoPick'), { with: id, roll }]
+      [path(c.id, 'emoPick'), { with: t.id, roll }],
+      [path(t.id, 'emoPick'), { with: c.id, roll }]
     ]);
     A().sysLog(`🎲 감정표 1D6 = ${roll} → ${EMOTIONS[roll - 1].join(' / ')} — ${c.name} · ${t.name} 각자 하나를 골라 주세요`, 'battle');
   }
@@ -2073,9 +2119,10 @@ window.OM_SG_UI = (() => {
   async function infoJudge(id, targetId, what, skill, mod) {
     const c = charOf(id);
     const t = charOf(targetId);
-    const r = await judge(id, skill, { kind: 'info', mod, calm: true, label: `정보 (${t.name}의 ${what})` });
-    if (!r || !r.ok) return;
-    await A().set(path(id, 'info', targetId, what), true);
+    await judge(id, skill, { kind: 'info', mod, calm: true, label: `정보 (${t.name}의 ${what})`, then: r => r.ok && infoGot(c, t, what) });
+  }
+  async function infoGot(c, t, what) {
+    await A().set(path(c.id, 'info', t.id, what), true);
     A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요. ${t.name} 쪽이나 GM 이 「정보 넘기기」로 내용을 전해 주세요`, 'battle');
   }
   const emoSign = name => (EMOTIONS.some(pair => pair[0] === name) ? 1 : -1);

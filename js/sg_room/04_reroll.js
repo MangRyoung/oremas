@@ -1,18 +1,14 @@
   /* ── 조각 04_reroll.js — 다시 굴림 묻기: 신통환 · 둔갑부 ── */
   /* 12-01 망령 「응」(판정을 굴린 직후 쓸 수 있는 사람 화면에 「다시 굴릴까요」를 띄우고, 그동안 결과 적용을 멈춘다):
-     굴린 쪽이 방에 물음을 적는다(battle.sg.ask {t, id, tag, line, who:{닌자:닌구}}) — 신통환을 가진 본인 · 둔갑부를 가진 다른 닌자.
+     굴린 쪽이 방에 물음을 적는다(battle.sg.ask {t, id, tag, line, who:{닌자:닌구}}).
      답은 그 닌자 칸에(battle.trainers.<id>.sg.rr {t, a:'use'|'pass'} — 자리 PL 이 쓸 수 있는 곳). 쓰는 쪽 화면이 닌구를 하나 줄인다.
      굴린 쪽은 누가 쓰거나 모두 넘길 때까지 기다린다 — REROLL_WAIT 가 지나거나 GM 이 「기다리지 않기」를 누르면 넘긴 것으로 친다 */
   const REROLL_WAIT = 40000;
+  /* 12-01 18:28 망령 「신통환은 소유자 판정 실패했을때 물어보는 정도가 적절 · 둔갑부는 일일히 다 물어보면 밑도끝도 없어」:
+     묻는 것은 신통환을 가진 본인뿐이고, 판정이 실패(펌블 포함)했을 때만(judge 가 가린다). 둔갑부는 묻지 않는다 — 쓸 사람이 소지품에서 눌러 쓴다(아래 redoJudge) */
   function rerollers(id) {
-    const who = {};
-    chars()
-      .filter(c => !c.out && !c.dead)
-      .forEach(c => {
-        const item = c.id === id ? '신통환' : '둔갑부';
-        if (withBasics(c.items).some(it => it.n === item && +it.c > 0)) who[c.id] = item;
-      });
-    return who;
+    const c = charOf(id);
+    return withBasics(c.items).some(it => it.n === '신통환' && +it.c > 0) ? { [id]: '신통환' } : {};
   }
   const canReroll = id => Object.keys(rerollers(id)).length > 0;
   const rerollAnswer = (ask, nid) => {
@@ -80,4 +76,74 @@
       document.body.appendChild(card);
     }
     card.innerHTML = rerollCardHtml(ask);
+  }
+  /* 12-01 18:28 망령 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 판정을 굴리기 직전의 모습(REDO_KEYS · REDO_ROOM — 생명력 · 변조 · 걸린 대미지 · 회피 대기 · 정보 · 감정 …)을
+     굴린 쪽 화면이 기억해 두고(REDO), 방에는 「가장 최근 판정」만 적는다(battle.sg.lastJudge {t, id, tag, round}). 신통환 · 둔갑부를 누르면 그 모습으로 되돌린 뒤 판정과 뒤따르는 처리를 다시 한다.
+     누른 쪽과 굴린 쪽 화면이 다르면 방에 청을 적고(battle.sg.redo) 굴린 쪽 화면이 받아 처리한다 — REDO_ANSWER 안에 답이 없으면 못 되돌렸다고 알린다.
+     소지품(쓴 닌구가 돌아오면 안 된다) · 행동 끝 표시 · 자리(플롯)는 되돌리지 않는다. 채팅에 적힌 줄은 남고 「↩ 되돌림」 줄이 붙는다 */
+  const REDO_KEYS = [
+    'life',
+    'exLost',
+    'hencho',
+    'locks',
+    'hurt',
+    'shot',
+    'pend',
+    'emo',
+    'emoPick',
+    'emoMod',
+    'stageMod',
+    'info',
+    'cost',
+    'out',
+    'dead',
+    'lastStrike'
+  ];
+  const REDO_ROOM = ['held', 'know', 'peek', 'ougiNow', 'used'];
+  const REDO_ITEMS = ['신통환', '둔갑부'];
+  const REDO_LIMIT = 180000;
+  const REDO_ANSWER = 4000;
+  let REDO = null;
+  const pickKeys = (from, keys) => JSON.parse(JSON.stringify(Object.fromEntries(keys.map(k => [k, from[k] == null ? null : from[k]]))));
+  async function noteJudge(id, tag, again) {
+    const ninjas = Object.fromEntries(chars().map(c => [c.id, pickKeys(c, REDO_KEYS)]));
+    REDO = { t: Date.now(), again, snap: { room: pickKeys(meta(), REDO_ROOM), ninjas } };
+    await A().set(['battle', 'sg', 'lastJudge'], { t: REDO.t, id, tag, round: round() });
+  }
+  function restoreOps(snap) {
+    const changed = (now, then) => JSON.stringify(now == null ? null : now) !== JSON.stringify(then);
+    const room = REDO_ROOM.filter(k => changed(meta()[k], snap.room[k])).map(k => [['battle', 'sg', k], snap.room[k]]);
+    const ninjas = chars()
+      .filter(c => snap.ninjas[c.id])
+      .flatMap(c => REDO_KEYS.filter(k => changed(c[k], snap.ninjas[c.id][k])).map(k => [path(c.id, k), snap.ninjas[c.id][k]]));
+    return room.concat(ninjas);
+  }
+  /* 닌구를 쓰기 전에 가린다 — 쓸 수 없으면 까닭 글(닌구를 줄이지 않는다) */
+  function redoBlock(id, item) {
+    const last = meta().lastJudge;
+    if (!last || last.round !== round() || Date.now() - last.t > REDO_LIMIT) return '방금 굴린 판정이 없어요 (판정 직후 3분 안에만 써요)';
+    if (item === '신통환' && last.id !== id) return '신통환은 내가 방금 굴린 판정에만 써요';
+    if (item === '둔갑부' && last.id === id) return '둔갑부는 다른 닌자가 방금 굴린 판정에만 써요';
+    return '';
+  }
+  async function runRedo(why) {
+    const redo = REDO;
+    REDO = null;
+    await A().setMany(restoreOps(redo.snap).concat([[['battle', 'sg', 'redo'], null]]));
+    A().sysLog(`↩ ${meta().lastJudge.tag} — 판정 결과를 되돌리고 다시 굴려요 (${why})`, 'battle');
+    return redo.again(why);
+  }
+  async function redoJudge(id, why) {
+    const last = meta().lastJudge;
+    if (REDO && REDO.t === last.t) return runRedo(why);
+    await A().set(['battle', 'sg', 'redo'], { t: last.t, why });
+    setTimeout(() => {
+      if ((meta().redo || {}).t !== last.t) return;
+      A().set(['battle', 'sg', 'redo'], null);
+      A().toast('굴린 쪽 화면이 답하지 않아 되돌리지 못했어요 — GM 이 손으로 처리해 주세요');
+    }, REDO_ANSWER);
+  }
+  function watchRedo() {
+    const asked = meta().redo;
+    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why);
   }

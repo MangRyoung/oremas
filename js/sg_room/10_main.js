@@ -49,12 +49,13 @@
   async function emoJudge(id, targetId, skill, mod) {
     const c = charOf(id);
     const t = charOf(targetId);
-    const r = await judge(id, skill, { kind: 'emo', mod, calm: true, label: `감정 (${t.name})` });
-    if (!r || !r.ok) return;
+    await judge(id, skill, { kind: 'emo', mod, calm: true, label: `감정 (${t.name})`, then: r => r.ok && emoRoll(c, t) });
+  }
+  async function emoRoll(c, t) {
     const roll = d6();
     await A().setMany([
-      [path(id, 'emoPick'), { with: targetId, roll }],
-      [path(targetId, 'emoPick'), { with: id, roll }]
+      [path(c.id, 'emoPick'), { with: t.id, roll }],
+      [path(t.id, 'emoPick'), { with: c.id, roll }]
     ]);
     A().sysLog(`🎲 감정표 1D6 = ${roll} → ${EMOTIONS[roll - 1].join(' / ')} — ${c.name} · ${t.name} 각자 하나를 골라 주세요`, 'battle');
   }
@@ -91,9 +92,10 @@
   async function infoJudge(id, targetId, what, skill, mod) {
     const c = charOf(id);
     const t = charOf(targetId);
-    const r = await judge(id, skill, { kind: 'info', mod, calm: true, label: `정보 (${t.name}의 ${what})` });
-    if (!r || !r.ok) return;
-    await A().set(path(id, 'info', targetId, what), true);
+    await judge(id, skill, { kind: 'info', mod, calm: true, label: `정보 (${t.name}의 ${what})`, then: r => r.ok && infoGot(c, t, what) });
+  }
+  async function infoGot(c, t, what) {
+    await A().set(path(c.id, 'info', t.id, what), true);
     A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요. ${t.name} 쪽이나 GM 이 「정보 넘기기」로 내용을 전해 주세요`, 'battle');
   }
   const emoSign = name => (EMOTIONS.some(pair => pair[0] === name) ? 1 : -1);

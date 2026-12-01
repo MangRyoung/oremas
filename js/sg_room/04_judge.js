@@ -98,7 +98,8 @@
   };
   /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」 → 「응 시노비 전용 모양 가자」: 판정 결과는 포켓몬 쪽 페이즈 띠가 아니라
      시노비 전용 띠(10_fx.js judgeBand — 먹 붓 자국 · 주사위 눈 · 달성치/목표)로 방의 모두에게 띄운다 (battle.sg.fx kind 'judge'). */
-  /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다 */
+  /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다.
+     결과에 따라 이어지는 처리는 opt.then(결과) 으로 넘긴다 — 다시 굴릴 때 그 처리까지 다시 하게 */
   /* 시트의 특기를 못 읽을 때 목표값을 묻는다 — 묻는 창이 막힌 브라우저에서는 판정을 그만둔다(멈추지 않게) */
   function askGoal(skill) {
     try {
@@ -109,19 +110,10 @@
       return null;
     }
   }
-  /* 12-01 망령 「소지품 세개는 자동화도 해두고」: 닌자마다 마지막 판정(특기 · 목표 · 수정)을 방에 적어 둔다(battle.sg.last) —
-     신통환 · 둔갑부가 그 판정을 같은 조건으로 다시 굴린다(rejudge). 먼저 굴린 결과로 이미 든 대미지 · 변조는 되돌리지 않는다(GM 이 손으로) */
+  /* 12-01 망령 「소지품 세개는 자동화도 해두고」 · 18:28 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 방에서 가장 최근에 굴린 판정 하나를 적어 두고(04_reroll noteJudge),
+     신통환 · 둔갑부를 누르면 그 판정이 낸 결과를 되돌린 뒤 같은 조건으로 다시 굴려 뒤따르는 처리(opt.then)까지 다시 한다 */
   const REROLL_MARK = / · 다시 굴림.*$/;
-  async function rejudge(id, why) {
-    const last = (meta().last || {})[id];
-    if (!last) return A().toast('다시 굴릴 판정이 아직 없어요');
-    return judge(
-      id,
-      last.skill,
-      Object.assign({}, last, { special: last.special == null ? undefined : last.special, label: `${last.label} · 다시 굴림(${why})` })
-    );
-  }
-  /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). withOutcome 이 아니면 결과로 생기는 줄(대미지 · 회복)은 카드에 안 적는다 */
+  /* 판정 주사위를 한 번 굴려 카드와 띠를 띄운다 — ctx 는 judge 가 한 번 정한 조건(목표 · 수정 · 펌블치 · 스페셜치). 다시 굴릴 수 있는 판정(asking 이고 실패)은 결과로 생기는 줄(대미지)을 카드에 안 적고 roll.open 으로 알린다 */
   function judgeOutcome(ctx, roll) {
     const c = ctx.c;
     const lines = [];
@@ -131,7 +123,7 @@
     if (roll.special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     return lines;
   }
-  async function rollJudge(ctx, label, withOutcome) {
+  async function rollJudge(ctx, label, asking) {
     const c = ctx.c;
     const a = d6();
     const b = d6();
@@ -139,13 +131,13 @@
     const special = !fumble && a + b >= ctx.specialAt;
     const ok = !fumble && (special || a + b + ctx.mod >= ctx.goal);
     const verdict = fumble ? '펌블' : special ? '스페셜' : ok ? '성공' : '실패';
-    const roll = { ok, fumble, special, verdict, fallDmg: fumble && !ctx.calm ? +fieldFx().fumbleDmg || 0 : 0 };
+    const roll = { ok, fumble, special, verdict, open: asking && !ok, fallDmg: fumble && !ctx.calm ? +fieldFx().fumbleDmg || 0 : 0 };
     const total = a + b + ctx.mod;
     const modText = ctx.mod ? (ctx.mod > 0 ? '+' : '') + ctx.mod : '';
     const tag = `${c.name} 《${ctx.skill}》${label ? ' ' + label : ''}`;
     roll.line = `2D6(${a}+${b})${modText} = ${total} / 목표 ${ctx.goal} → ${verdict}`;
     const head = `【판정】 ${tag}${ctx.via} — 2D6(${a}+${b})${modText} = ${total} / 목표 ${ctx.goal} · 펌블치 ${ctx.fumbleAt}${ctx.specialAt !== 12 ? ` · 스페셜치 ${ctx.specialAt}` : ''} → ${verdict}`;
-    const notes = ctx.notes.concat(withOutcome ? judgeOutcome(ctx, roll) : []);
+    const notes = ctx.notes.concat(roll.open ? [] : judgeOutcome(ctx, roll));
     const card = {
       name: c.name,
       img: c.image || '',
@@ -172,8 +164,8 @@
     });
     return roll;
   }
-  /* 12-01 망령 「응」(다시 굴림 묻기): 굴린 뒤 신통환 · 둔갑부를 쓸 수 있는 사람에게 묻고(04_reroll askReroll), 다 넘길 때까지 결과(펌블 대미지 · 돌려주는 값)를 미룬다.
-     물을 사람이 없으면 예전처럼 카드 한 장에 결과 줄까지 적는다 */
+  /* 12-01 망령 「응」(다시 굴림 묻기): 판정이 실패했고 본인에게 신통환이 있으면 쓸지 묻고(04_reroll askReroll), 답할 때까지 결과(펌블 대미지 · 돌려주는 값)를 미룬다.
+     그 밖에는 예전처럼 카드 한 장에 결과 줄까지 적는다 */
   async function judge(id, skill, opt) {
     const c = charOf(id);
     const auto = targetOf(id, skill);
@@ -188,6 +180,10 @@
     const notes = [];
     if (emoMod) notes.push(`감정 수정 ${emoMod > 0 ? '+' : ''}${emoMod} 이 들어갔어요`);
     if (stageMod) notes.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
+    const label = opt.label || '';
+    const tag = `${c.name} 《${skill}》${label ? ' ' + label : ''}`;
+    const base = label.replace(REROLL_MARK, '');
+    await noteJudge(id, tag, why => judge(id, skill, Object.assign({}, opt, { goal, label: `${base} · 다시 굴림(${why})` })));
     if (emoMod) await A().set(path(id, 'emoMod'), null);
     if (stageMod) await A().set(path(id, 'stageMod'), null);
     const ctx = {
@@ -202,25 +198,16 @@
       via: auto && auto.d ? ` (《${auto.by}》에서 ${auto.d}칸)` : '',
       notes
     };
-    const label = opt.label || '';
-    const asking = canReroll(id);
-    let roll = await rollJudge(ctx, label, !asking);
-    while (asking && (await askReroll(id, `${c.name} 《${skill}》${label ? ' ' + label : ''}`, roll.line))) {
-      roll = await rollJudge(ctx, `${label.replace(REROLL_MARK, '')} · 다시 굴림`, false);
+    let roll = await rollJudge(ctx, label, canReroll(id));
+    while (roll.open && (await askReroll(id, tag, roll.line))) {
+      roll = await rollJudge(ctx, `${base} · 다시 굴림(신통환)`, canReroll(id));
     }
-    const after = asking ? judgeOutcome(ctx, roll) : [];
+    const after = roll.open ? judgeOutcome(ctx, roll) : [];
     if (after.length) A().sysLog(after.join('\n'), 'battle');
     if (roll.fallDmg) await meleeDamage(id, roll.fallDmg);
-    await A().set(['battle', 'sg', 'last', id], {
-      skill,
-      goal,
-      mod: ctx.mod - ambition,
-      kind: ctx.kind,
-      label: label.replace(REROLL_MARK, ''),
-      calm: ctx.calm,
-      special: opt.special == null ? null : opt.special
-    });
-    return { ok: roll.ok, fumble: roll.fumble, special: roll.special };
+    const result = { ok: roll.ok, fumble: roll.fumble, special: roll.special };
+    if (opt.then) await opt.then(result);
+    return result;
   }
   /* 12-01 망령 「이건 알아먹기 어려운데 시노비 답게 좀 꾸며주시고」: 채팅의 판정 줄을 한 줄 글 대신 카드로(app.js battleCard 가 data.sgj 를 보고 부른다) —
      누구의 《특기》 무슨 판정 / 주사위 두 눈 · 셈 = 달성치 · 목표 / 결과 낙관(성공 먹빛 · 스페셜 금빛 · 실패 흐린 먹 · 펌블 주홍) / 펌블치 · 스페셜치 · 덧붙는 줄 */

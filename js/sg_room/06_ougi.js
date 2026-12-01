@@ -2,11 +2,16 @@
   /* 오의 깨기: 지금 쓰인 오의(battle.sg.ougiNow)가 이미 본 것이면 다른 닌자 패널에 단추가 뜬다 */
   async function breakOugi(id) {
     const now = meta().ougiNow;
-    const r = await judge(id, now.skill, { kind: 'etc', mod: now.breakMod, label: `오의 깨기 (${now.from} 『${now.n}』)` });
-    if (r && r.ok) {
-      A().sysLog(`【오의 깨기】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
-      await A().set(['battle', 'sg', 'ougiNow'], null);
-    }
+    await judge(id, now.skill, {
+      kind: 'etc',
+      mod: now.breakMod,
+      label: `오의 깨기 (${now.from} 『${now.n}』)`,
+      then: r => r.ok && brokeOugi(id, now)
+    });
+  }
+  async function brokeOugi(id, now) {
+    A().sysLog(`【오의 깨기】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
+    await A().set(['battle', 'sg', 'ougiNow'], null);
   }
   /* 12-01 망령 「오의에 간파 판정 필요한 케이스도 있으니 체크 나름으론 본다고 바로 습득할 순 없게」
      오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 깨기 단추는 아는 닌자에게만 뜬다.
@@ -16,8 +21,9 @@
   const knowers = key => chars().filter(t => knows(key, t.id));
   async function insight(id) {
     const peek = meta().peek;
-    const r = await judge(id, peek.skill, { kind: 'etc', label: `간파 (${peek.from} 『${peek.n}』)` });
-    if (!r) return;
+    await judge(id, peek.skill, { kind: 'etc', label: `간파 (${peek.from} 『${peek.n}』)`, then: r => insighted(id, peek, r) });
+  }
+  async function insighted(id, peek, r) {
     const ops = [[['battle', 'sg', 'peek', 'tried', id], true]];
     if (r.ok) ops.push([['battle', 'sg', 'know', peek.key, id], true]);
     await A().setMany(ops);

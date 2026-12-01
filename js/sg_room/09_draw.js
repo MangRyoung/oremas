@@ -236,5 +236,6 @@
     effects(L);
     askShots(L);
     drawReroll();
+    watchRedo();
     loadSheets();
   }

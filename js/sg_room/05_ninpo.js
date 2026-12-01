@@ -34,15 +34,15 @@
     });
     if (!X() || !X().POS[n.skill]) return true;
     const auto = X().ninpoAuto(n);
-    const r = await judge(id, n.skill, {
+    const pend = { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: mods.evade };
+    const hit = n.type === '공격' && targets.length > 0;
+    await judge(id, n.skill, {
       kind: n.type === '공격' ? 'hit' : 'etc',
       mod: mods.hit,
       special: mods.special,
-      label: n.type === '공격' ? '명중' : ''
+      label: n.type === '공격' ? '명중' : '',
+      then: r => (r.ok && hit ? A().setMany(targets.map(t => [path(t.id, 'pend'), pend])) : null)
     });
-    if (!r || !r.ok || n.type !== '공격' || !targets.length) return true;
-    const pend = { skill: n.skill, from: c.name, by: id, n: n.n, dmg: auto.dmg, hencho: auto.hencho, mod: mods.evade };
-    await A().setMany(targets.map(t => [path(t.id, 'pend'), pend]));
     return true;
   }
   /* 공격 인법을 실제로 썼으면 그 닌자의 이번 라운드 행동은 끝 */
@@ -221,15 +221,17 @@
   }
   async function evade(id) {
     const c = charOf(id);
-    const r = await judge(id, c.pend.skill, {
+    await judge(id, c.pend.skill, {
       kind: 'etc',
       mod: (+c.pend.mod || 0) + (+fieldFx().evade || 0),
-      label: `회피 (${c.pend.from} 「${c.pend.n}」)`
+      label: `회피 (${c.pend.from} 「${c.pend.n}」)`,
+      then: r => evaded(c, r)
     });
-    if (!r) return;
-    await A().set(path(id, 'pend'), null);
+  }
+  async function evaded(c, r) {
+    await A().set(path(c.id, 'pend'), null);
     if (r.ok) return;
     A().sysLog(`${c.name} — 회피 실패. 「${c.pend.n}」의 효과를 받아요`, 'battle');
-    await applyDamage(id, c.pend.dmg, c.pend.by);
-    for (const name of c.pend.hencho || []) if (henOf(name).n) addHencho(id, name);
+    await applyDamage(c.id, c.pend.dmg, c.pend.by);
+    for (const name of c.pend.hencho || []) if (henOf(name).n) addHencho(c.id, name);
   }
