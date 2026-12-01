@@ -39,7 +39,7 @@
         for (let k = 0; k < henCount(c, auto); k++) {
           const roll = d6();
           const hit = roll % 2 === odd;
-          if (hit) hits.push(label.slice(2));
+          if (hit) hits.push(label.split(' ')[1]);
           lines.push(`${label} — ${c.name} 1D6 = ${roll} → ${hit ? '생명력 1점 감소 (본인이 분야를 골라요)' : '무사'}`);
         }
       }
