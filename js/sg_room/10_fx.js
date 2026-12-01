@@ -34,6 +34,7 @@
     cut.className = 'sgb-cut';
     cut.innerHTML = `<i class="sgb-cutband"></i><div class="sgb-cutin"><span class="sgb-cutface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span><div class="sgb-cuttext"><small>${esc(c.name || '')} · 오의 · ${esc(fx.tag)}</small><b>『${esc(fx.n)}』</b>${fx.line ? `<em>${esc(fx.line)}</em>` : ''}</div></div>`;
     document.body.appendChild(cut);
+    sound('ougi');
     setTimeout(() => cut.remove(), FX_TIME.ougi[0] + 300);
   }
   /* 12-01 망령 「응 시노비 전용 모양 가자」: 판정 결과 띠 — 화면 위쪽에 먹 붓 자국, 그 위에 주사위 두 눈 · 누구의 무슨 판정 · 결과 · 달성치/목표.
@@ -47,6 +48,8 @@
     const dice = (fx.dice || []).map(n => DICE_FACE[n - 1] || '').join('');
     band.innerHTML = `<div class="sgb-jbin"><i class="sgb-jbink"></i><i class="sgb-jbdot d1"></i><i class="sgb-jbdot d2"></i><i class="sgb-jbdot d3"></i><span class="sgb-jbdice">${dice}</span><div class="sgb-jbtext"><small>${esc(fx.tag || '')}</small><b>${esc(fx.n)}</b><em>${esc(fx.line || '')}</em></div></div>`;
     document.body.appendChild(band);
+    sound('dice');
+    if (fx.n === '펌블') setTimeout(() => sound('fumble'), 600);
     setTimeout(() => band.remove(), FX_TIME.judge[1]);
   }
   function stageFx(fx) {
@@ -63,9 +66,23 @@
       layer.className = `sgb-fx ${fx.kind} ${fx.tag === '공격' || fx.kind === 'ougi' ? 'hit' : 'aid'}`;
       layer.innerHTML = `${fx.kind === 'ougi' ? `<i class="sgb-fxsun" style="left:${from.x}px;top:${from.y}px"></i>` : ''}${targets.map(to => fxStroke(from, to)).join('') || `<i class="sgb-fxring self" style="left:${from.x}px;top:${from.y}px"></i>`}<div class="sgb-fxname"><small>${esc(fx.kind === 'ougi' ? '오의 · ' + fx.tag : '인법 · ' + fx.tag)}</small><b>${esc(fx.n)}</b>${fx.line ? `<em>${esc(String(fx.line).split('\n')[0].slice(0, 60))}</em>` : ''}</div>`;
       area.appendChild(layer);
-      sound(fx.kind === 'ougi' ? 'up' : 'ready');
+      sound(fx.kind === 'ougi' ? 'ougiHit' : fx.tag === '공격' ? 'swing' : 'support');
       setTimeout(() => layer.remove(), length);
     }, wait);
+  }
+  /* 12-01 망령 「공격과 타격 좀 더 괜찮은 효과음이랑, 이펙트도 넣어」: 생명력을 잃으면 토큰이 흔들리고, 그 위에 붉은 칼자국 두 줄 · 번쩍 · 잃은 점수(−n)가 떠오른다 */
+  function hurtMark(token, lost) {
+    if (!token) return;
+    token.classList.remove('hurt');
+    void token.offsetWidth;
+    token.classList.add('hurt');
+    const mark = document.createElement('i');
+    mark.className = 'sgb-slash';
+    mark.style.left = token.style.left;
+    mark.style.top = token.style.top;
+    mark.innerHTML = `<b>−${lost}</b>`;
+    token.parentElement.appendChild(mark);
+    setTimeout(() => mark.remove(), 1000);
   }
   const SEEN = { phase: '', life: {}, fx: null };
   const lifeLeft = c => FIELDS.filter(f => (c.life || {})[f] !== false).length + (+c.ex || 0) - (+c.exLost || 0);
@@ -76,7 +93,7 @@
       void area.offsetWidth;
       area.classList.add('flash');
       setTimeout(() => area.classList.remove('flash'), 600);
-      sound('ready');
+      sound('reveal');
       shuriken(area);
     }
     SEEN.phase = phase();
@@ -86,13 +103,8 @@
     for (const c of L) {
       const now = lifeLeft(c);
       if (SEEN.life[c.id] != null && now < SEEN.life[c.id]) {
-        const face = ROOT.querySelector(`.sgb-tk[data-id="${CSS.escape(c.id)}"]`);
-        if (face) {
-          face.classList.remove('hurt');
-          void face.offsetWidth;
-          face.classList.add('hurt');
-        }
-        sound('down');
+        hurtMark(ROOT.querySelector(`.sgb-tk[data-id="${CSS.escape(c.id)}"]`), SEEN.life[c.id] - now);
+        sound('hit');
       }
       SEEN.life[c.id] = now;
     }

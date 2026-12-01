@@ -162,3 +162,55 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 .sgb-cardart{display:block;height:84px;background:var(--bg2,#111) center/cover no-repeat;margin-bottom:5px}
 .sgb-cardart.none{display:grid;place-items:center;font-style:normal;font-size:12px;color:var(--mute,#888)}
 .sgb-card.field .sgb-cardart{height:56px;font-size:30px}
+/* 12-01 망령 「이거 UI는 무조건 개선해야겠다」「아래쪽에 자기 행동창」: 행동 칸(.sgb-actwin — 창 · 아래 칸 같이 씀) */
+.sgb-dock{border:1px solid var(--line2,#555);background:var(--panel,#1a1a1a);padding:8px 10px;max-height:46vh;overflow:auto}
+.sgb-dock:empty{display:none}
+.sgb-dockwho{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;padding-bottom:8px;border-bottom:1px dashed var(--line,#333)}
+.sgb-acthead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.sgb-acthead>.sgb-face{width:40px;height:40px}
+.sgb-acthead>b{font-family:var(--head,inherit);font-size:19px;margin-right:6px}
+.sgb-stat{display:inline-flex;flex-direction:column;align-items:center;min-width:54px;padding:2px 8px;border:1px solid var(--line,#333);background:var(--panel2,#222);font-size:15px;font-weight:700;line-height:1.25}
+.sgb-stat small{font-size:10.5px;font-weight:400;color:var(--mute,#888)}
+.sgb-stat input{width:44px;text-align:center;font:inherit;padding:0;border:0;background:transparent;color:inherit}
+.sgb-tabs{display:flex;gap:2px;border-bottom:2px solid var(--line2,#555);margin-bottom:8px;flex-wrap:wrap}
+.sgb-tabs button{font:inherit;font-size:13.5px;padding:5px 14px;border:1px solid var(--line,#333);border-bottom:0;background:var(--panel2,#222);color:var(--fg2,#ccc);cursor:pointer}
+.sgb-tabs button.on{background:var(--red,#e4002b);color:#fff;border-color:var(--red,#e4002b)}
+.sgb-tabs button small{font-size:11px;opacity:.8}
+.sgb-pane{display:flex;flex-direction:column;gap:8px}
+.sgb-pane[hidden]{display:none}
+.sgb-actwin .sgb-pane{max-height:52vh;overflow:auto}
+.sgb-dock .sgb-pane{max-height:none}
+.sgb-actline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line,#333);background:var(--panel2,#222)}
+.sgb-actline select{font-size:13.5px;padding:3px 6px}
+.sgb-seg{display:inline-flex;border:1px solid var(--line2,#555)}
+.sgb-seg label{cursor:pointer}
+.sgb-seg input{position:absolute;opacity:0;pointer-events:none}
+.sgb-seg span{display:block;font-size:12.5px;padding:3px 10px;color:var(--fg2,#ccc)}
+.sgb-seg input:checked+span{background:var(--yel,#ffd12e);color:#000;font-weight:700}
+.sgb-pill{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;padding:2px 10px 2px 3px;border:1px solid var(--line2,#555);border-radius:999px;background:var(--panel,#1a1a1a);color:var(--fg,#eee);cursor:pointer}
+.sgb-pill .sgb-face{width:22px;height:22px}
+.sgb-pill input{position:absolute;opacity:0;pointer-events:none}
+.sgb-pill:has(input:checked),.sgb-pill.on{border-color:var(--yel,#ffd12e);box-shadow:inset 0 0 0 1px var(--yel,#ffd12e);font-weight:700}
+.sgb-pill:has(input:not(:checked)){opacity:.6}
+.sgb-pill.go:hover{border-color:var(--red,#e4002b)}
+.sgb-nin{border:1px solid var(--line,#333);border-left:4px solid var(--line2,#555);background:var(--panel2,#222);padding:7px 10px}
+.sgb-nin.attack{border-left-color:var(--red,#e4002b)}
+.sgb-nin.ougi{border-left-color:var(--yel,#ffd12e)}
+.sgb-ninhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sgb-ninhead>b{font-size:15px}
+.sgb-meta{font-size:11.5px;padding:0 6px;background:var(--bg2,#111);color:var(--fg2,#ccc);white-space:nowrap}
+.sgb-meta.goal{background:var(--yel,#ffd12e);color:#000;font-weight:700}
+.sgb-ninfx{font-size:12.5px;line-height:1.5;color:var(--fg2,#ccc);margin:4px 0 6px;font-weight:400}
+.sgb-ninuse{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.sgb-mods{display:inline-flex;gap:8px;flex-wrap:wrap}
+/* 타격: 토큰 위 붉은 칼자국 두 줄 · 번쩍 · 잃은 점수 */
+.sgb-slash{position:absolute;width:50px;height:50px;margin-left:-25px;z-index:6;pointer-events:none;border-radius:50%;animation:sgbSlashFlash .5s ease-out both}
+.sgb-slash::before,.sgb-slash::after{content:'';position:absolute;left:-14px;right:-14px;top:50%;height:5px;margin-top:-2px;background:linear-gradient(90deg,transparent,var(--red,#e4002b) 20%,#fff 50%,var(--red,#e4002b) 80%,transparent);transform:rotate(-38deg) scaleX(0);animation:sgbSlashCut .32s ease-out forwards}
+.sgb-slash::after{transform:rotate(32deg) scaleX(0);animation-delay:.12s;--sgb-rot:32deg}
+.sgb-slash b{position:absolute;left:50%;top:-6px;transform:translateX(-50%);font-size:22px;font-weight:700;color:var(--red2,#ff2d55);-webkit-text-stroke:1px #fff;animation:sgbSlashNum 1s ease-out both}
+@keyframes sgbSlashCut{from{transform:rotate(var(--sgb-rot,-38deg)) scaleX(0)}to{transform:rotate(var(--sgb-rot,-38deg)) scaleX(1)}}
+@keyframes sgbSlashFlash{0%{box-shadow:0 0 0 0 rgba(228,0,43,.9),inset 0 0 0 30px rgba(255,255,255,.75)}100%{box-shadow:0 0 0 26px rgba(228,0,43,0),inset 0 0 0 0 rgba(255,255,255,0)}}
+@keyframes sgbSlashNum{0%{opacity:0;top:10px}20%{opacity:1}100%{opacity:0;top:-40px}}
+@media (prefers-reduced-motion:reduce){.sgb-slash,.sgb-slash::before,.sgb-slash::after{animation:none!important}.sgb-slash::before,.sgb-slash::after{transform:rotate(var(--sgb-rot,-38deg))}}
+.sgb-rpactor{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sgb-rpactor .sgb-emos{margin-top:0}

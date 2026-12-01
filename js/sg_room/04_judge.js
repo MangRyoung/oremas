@@ -50,13 +50,29 @@
   const specialOf = c => +c.special || 12;
   const ninpoSpecial = (c, auto) => (auto.special != null ? Math.min(auto.special, specialOf(c)) : specialOf(c)) + (+auto.specialMod || 0);
   const d6 = () => 1 + Math.floor(Math.random() * 6);
-  /* 12-01 망령 「여전히 효과음 너무큰데? 특히 날카로운 그거」: 합성음을 0.12 배로, 0.4초 안에 겹치는 소리는 건너뛴다. 날카로운 타격음(hit)은 쓰지 않는다 */
-  let lastSound = 0;
-  const sound = kind => {
-    if (Date.now() - lastSound < 400) return;
-    lastSound = Date.now();
+  /* 12-01 망령 「여전히 효과음 너무큰데? 특히 날카로운 그거」: 소리는 작게, 날카로운 합성 타격음은 쓰지 않는다.
+     12-01 망령 「다이스 굴릴 때 다이스 효과음」「효과음이 두번씩 나오고 있는 것 같고」「공격과 타격 좀 더 괜찮은 효과음」: 합성음 대신 저장소의 효과음 파일 —
+     굴린 사람 화면에서 따로 울리지 않고, 모두의 화면이 상태(battle.sg.fx · 생명력 · 플롯 공개)를 보고 한 번씩만 울린다(10_fx). 같은 소리는 0.3초 안에 다시 안 울린다.
+     SOUNDS = 이름: [파일, 크기 배율] — 소리를 바꾸려면 이 표만 */
+  const SOUNDS = {
+    dice: ['sfx/ba/SE_Dice_01.mp3', 0.55],
+    fumble: ['sfx/ba/SE_RetroMiss_01.mp3', 0.35],
+    swing: ['sfx/ba/SE_BatSwing_02.mp3', 0.5],
+    support: ['sfx/ba/SE_Magic_01.mp3', 0.35],
+    hit: ['sfx/ba/SE_Hit_07.mp3', 0.45],
+    ougi: ['sfx/ba/SE_Henshin_03.mp3', 0.45],
+    ougiHit: ['sfx/pk/Punch_Heavy.mp3', 0.5],
+    reveal: ['sfx/ba/SE_CardDraw_01.mp3', 0.5]
+  };
+  const lastSound = {};
+  const sound = name => {
+    if (!SOUNDS[name] || Date.now() - (lastSound[name] || 0) < 300) return;
+    lastSound[name] = Date.now();
     try {
-      window.OM_CUTIN.synth(kind, 0.12);
+      if (window.OM_PREFS && window.OM_PREFS.get().seMute) return;
+      const audio = new Audio(SOUNDS[name][0]);
+      audio.volume = Math.min(1, Math.max(0, +(localStorage.getItem('om_vol_se') ?? 0.7) * SOUNDS[name][1]));
+      audio.play().catch(() => {});
     } catch (e) {}
   };
   /* 12-01 망령 「판정 결과의 먹 튀김 · 다 해보자」 → 「응 시노비 전용 모양 가자」: 판정 결과는 포켓몬 쪽 페이즈 띠가 아니라
@@ -106,7 +122,6 @@
     if (stageMod) lines.push(`연출 수정 ${stageMod > 0 ? '+' : ''}${stageMod} 이 들어갔어요`);
     if (special) lines.push('스페셜 — 생명력 1점 또는 변조 하나 회복');
     A().sysLog(lines.join('\n'), 'battle');
-    sound(fumble ? 'down' : special ? 'up' : ok ? 'ready' : 'back');
     if (fallDmg) await meleeDamage(id, fallDmg);
     await A().set(['battle', 'sg', 'fx'], {
       t: Date.now(),

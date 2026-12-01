@@ -73,7 +73,8 @@
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
-    if (phase() !== 'plot') return `<div class="sgb-note">플롯이 공개됐어요 — 속도가 높은 쪽부터 행동해요. 같은 칸은 동시 행동이에요.</div>`;
+    if (phase() !== 'plot')
+      return `<div class="sgb-note">플롯이 공개됐어요 — 속도가 높은 쪽부터 행동해요. 같은 칸은 동시 행동이에요. 내 행동은 아래 칸에서 해요.</div>`;
     if (!L.length) return `<div class="sgb-note">${chars().length ? '플롯을 정할 내 닌자가 없어요 — 「자리」에서 내 닌자에 앉아 주세요.' : ''}</div>`;
     return L.map(c => {
       const done = ready(c.id);
@@ -132,6 +133,7 @@
       L.map(panelHtml).join('') ||
       `<div class="sgb-note">${isGm() ? '「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : 'GM 이 닌자를 불러오면 여기에 나와요.'}</div>`;
     ROOT.querySelector('.sgb-plots').innerHTML = plotBarHtml();
+    drawDock();
     placeTokens(ROOT.querySelector('.sgb-area'));
     effects(L);
     loadSheets();

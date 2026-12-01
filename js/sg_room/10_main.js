@@ -257,10 +257,17 @@
     const step = `<button class="btn xs ghost" data-cyclestep="-1" title="사이클을 하나 앞으로 (판정 없이)">◀</button><button class="btn xs ghost" data-cyclestep="1" title="사이클을 하나 뒤로 (판정 없이)">▶</button>`;
     return `<b class="sgb-round">${head}</b>${step}${max}${sceneNowHtml(scene)}${starter}<button class="btn sm ghost" data-cycle title="변조마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 변조 회복</button>`;
   }
-  /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장 */
+  /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장.
+     12-01 망령 「RP 씬에서 감정맺기 기능도 제대로 지원하고 있는거 맞아?」: 둘째 줄에 내가 다루는 닌자마다 「행동」 단추(판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기 창)와
+     감정 칩 · 감정표를 굴린 뒤의 고르기 단추(emoHtml)를 둔다 — 배틀 탭으로 건너가지 않아도 드라마 장면을 굴릴 수 있게 */
   let RP_BAR = null;
+  function rpActorsHtml() {
+    const actors = chars().filter(c => !c.out && canEdit(c.id));
+    if (!actors.length) return '';
+    return `<i class="sgb-brk"></i>${actors.map(c => `<span class="sgb-rpactor"><button type="button" class="sgb-pill go" data-act="${esc(c.id)}" title="판정 · 감정 맺기 · 정보 얻기 · 정보 넘기기">${faceHtml(c)}${esc(c.name)} · 행동</button>${emoHtml(c)}${infoHtml(c)}</span>`).join('')}`;
+  }
   function drawRpBar() {
-    if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
+    if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}${rpActorsHtml()}`;
   }
   function rpBar(el) {
     RP_BAR = el.querySelector(':scope > .sgb-rpbar');
@@ -272,5 +279,10 @@
       el.prepend(RP_BAR);
     }
     drawRpBar();
+    loadSheets();
     if (isGm()) loadSceneTables(false);
+    if (!X())
+      A()
+        .ensure('sgdb')
+        .then(drawRpBar, () => {});
   }
