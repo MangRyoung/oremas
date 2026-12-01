@@ -349,6 +349,18 @@ window.OM_HALL_UI = (() => {
     Q = '',
     RF = '',
     END = false;
+  /* 12-01 망령 「아까 있던 배틀 전당 날아갔다는데 — 과거 기록들이 날아갔는데?」: 기록은 DB 에 그대로였고, 화면이 다른 방에서 읽어 둔 목록(LIST)을 그대로 보여 준 것 —
+    목록이 어느 방 것인지(LIST_ROOM) 적어 두고, 방이 바뀌었으면 버리고 다시 읽는다. 읽는 사이 방이 바뀐 응답도 버린다 */
+  let LIST_ROOM = '';
+  function roomGuard() {
+    const room = ST().room || '';
+    if (LIST_ROOM === room) return;
+    LIST_ROOM = room;
+    LIST = null;
+    END = false;
+    Q = '';
+    RF = '';
+  }
   function ping() {
     try {
       DBS().broadcast({ t: 'hall' });
@@ -365,9 +377,12 @@ window.OM_HALL_UI = (() => {
     ERRM = '';
     try {
       const before = more && LIST && LIST.length ? LIST[LIST.length - 1].at : null;
-      const got = (await DBS().hall.list(ST().room, before, PAGE)) || [];
-      LIST = more && LIST ? LIST.concat(got.filter(x => !LIST.some(y => y.id === x.id))) : got;
-      END = got.length < PAGE;
+      const room = ST().room;
+      const got = (await DBS().hall.list(room, before, PAGE)) || [];
+      if (room === ST().room) {
+        LIST = more && LIST ? LIST.concat(got.filter(x => !LIST.some(y => y.id === x.id))) : got;
+        END = got.length < PAGE;
+      }
     } catch (e) {
       if (!more) LIST = [];
       END = true;
@@ -396,6 +411,7 @@ window.OM_HALL_UI = (() => {
     return `<div class="hrow ${h.r || 'none'}" data-id="${esc(x.id)}" role="button" tabindex="0" title="${esc(fmtT(x.at))}${h.by ? ' · ' + esc(h.by) : ''}"><span class="hrd">${dShort(x.at)}</span><b class="hrt">${esc(h.t || '(제목 없음)')}</b><span class="hrvs">${side('left')}<span class="hrx">vs</span>${side('right')}</span><span class="hrm">${h.r === 'draw' ? '<span class="hdraw">무승부</span>' : ''}${h.turn ? 'T' + h.turn : ''}${x.ncm ? ` · 💬${x.ncm}` : ''}</span></div>`;
   }
   function render(el) {
+    roomGuard();
     if (LIST == null) {
       el.innerHTML = '<div class="hall"><div class="empty">전당을 불러오는 중…</div></div>';
       load();
