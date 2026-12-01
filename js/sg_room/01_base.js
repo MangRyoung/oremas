@@ -42,7 +42,11 @@ window.OM_SG_UI = (() => {
   const plotter = id => (isGm() ? !seated(id) : mine(id));
   const ready = id => +(A().ST.state.ready || {})[id] === round();
   /* 전투 중(플롯이 공개된 뒤)에만 전장 효과가 든다 */
-  const fieldFx = () => (phase() === 'open' ? FIELD_FX[meta().field || '평지'] || {} : {});
+  /* 12-01 망령 「지형 효과 자체 제작이나 커스텀 기능 있으면 좋을듯」: GM 이 만든 전장은 방(battle.sg.fields 목록)에 두고, 기본 전장 표와 한 표로 읽는다 */
+  const customFields = () => (meta().fields || []).filter(f => f && f.n && !FIELD_FX[f.n]);
+  const fieldNames = () => BATTLEFIELDS.concat(customFields().map(f => f.n));
+  const fieldOf = name => FIELD_FX[name] || customFields().find(f => f.n === name) || FIELD_FX.평지;
+  const fieldFx = () => (phase() === 'open' ? fieldOf(meta().field || '평지') : {});
   const henOf = name => (meta().hen || []).find(h => h.n === name) || {};
   const path = (id, ...rest) => ['battle', 'trainers', id, 'sg', ...rest];
 

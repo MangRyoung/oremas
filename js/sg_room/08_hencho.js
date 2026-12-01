@@ -41,12 +41,12 @@
     }
     if (lines.length) A().sysLog(lines.join('\n'), 'battle');
   }
-  /* 라운드 끝: 전장 위험지대 — 1D6 이 지난 라운드 수 이하면 남아 있는 모두가 접근전 대미지 1 */
+  /* 라운드 끝: 전장 위험지대(와 같은 효과를 넣은 만든 전장) — 1D6 이 지난 라운드 수 이하면 남아 있는 모두가 접근전 대미지 1 */
   async function fieldRoundRoll() {
-    if (!FIELD_FX[meta().field || '평지'].roundRoll) return;
+    if (!fieldOf(meta().field || '평지').roundRoll) return;
     const roll = d6();
     const hit = roll <= round();
-    await A().sysLog(`전장 위험지대 — 1D6 = ${roll} / 지난 라운드 ${round()} → ${hit ? '모두 접근전 대미지 1' : '무사'}`, 'battle');
+    await A().sysLog(`전장 ${meta().field} — 1D6 = ${roll} / 지난 라운드 ${round()} → ${hit ? '모두 접근전 대미지 1' : '무사'}`, 'battle');
     if (hit) for (const c of chars().filter(x => !x.out && x.pos != null)) await meleeDamage(c.id, 1);
   }
   /* 사이클 끝(GM): 회복 특기가 있는 변조마다 회복 판정 — 성공하면 그 변조가 풀린다 */

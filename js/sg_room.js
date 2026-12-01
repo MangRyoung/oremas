@@ -43,7 +43,11 @@ window.OM_SG_UI = (() => {
   const plotter = id => (isGm() ? !seated(id) : mine(id));
   const ready = id => +(A().ST.state.ready || {})[id] === round();
   /* 전투 중(플롯이 공개된 뒤)에만 전장 효과가 든다 */
-  const fieldFx = () => (phase() === 'open' ? FIELD_FX[meta().field || '평지'] || {} : {});
+  /* 12-01 망령 「지형 효과 자체 제작이나 커스텀 기능 있으면 좋을듯」: GM 이 만든 전장은 방(battle.sg.fields 목록)에 두고, 기본 전장 표와 한 표로 읽는다 */
+  const customFields = () => (meta().fields || []).filter(f => f && f.n && !FIELD_FX[f.n]);
+  const fieldNames = () => BATTLEFIELDS.concat(customFields().map(f => f.n));
+  const fieldOf = name => FIELD_FX[name] || customFields().find(f => f.n === name) || FIELD_FX.평지;
+  const fieldFx = () => (phase() === 'open' ? fieldOf(meta().field || '평지') : {});
   const henOf = name => (meta().hen || []).find(h => h.n === name) || {};
   const path = (id, ...rest) => ['battle', 'trainers', id, 'sg', ...rest];
 
@@ -1069,12 +1073,12 @@ window.OM_SG_UI = (() => {
     }
     if (lines.length) A().sysLog(lines.join('\n'), 'battle');
   }
-  /* 라운드 끝: 전장 위험지대 — 1D6 이 지난 라운드 수 이하면 남아 있는 모두가 접근전 대미지 1 */
+  /* 라운드 끝: 전장 위험지대(와 같은 효과를 넣은 만든 전장) — 1D6 이 지난 라운드 수 이하면 남아 있는 모두가 접근전 대미지 1 */
   async function fieldRoundRoll() {
-    if (!FIELD_FX[meta().field || '평지'].roundRoll) return;
+    if (!fieldOf(meta().field || '평지').roundRoll) return;
     const roll = d6();
     const hit = roll <= round();
-    await A().sysLog(`전장 위험지대 — 1D6 = ${roll} / 지난 라운드 ${round()} → ${hit ? '모두 접근전 대미지 1' : '무사'}`, 'battle');
+    await A().sysLog(`전장 ${meta().field} — 1D6 = ${roll} / 지난 라운드 ${round()} → ${hit ? '모두 접근전 대미지 1' : '무사'}`, 'battle');
     if (hit) for (const c of chars().filter(x => !x.out && x.pos != null)) await meleeDamage(c.id, 1);
   }
   /* 사이클 끝(GM): 회복 특기가 있는 변조마다 회복 판정 — 성공하면 그 변조가 풀린다 */
@@ -1597,24 +1601,87 @@ window.OM_SG_UI = (() => {
     });
   }
   const fieldNow = () => meta().field || '평지';
+  const fieldCardHtml = name =>
+    `<button type="button" class="sgb-card field ${name === fieldNow() ? 'on' : ''}" data-fieldset="${esc(name)}" ${isGm() ? '' : 'disabled'}><i class="sgb-cardart none">${esc(fieldOf(name).icon || '🏯')}</i><b>${esc(name)}</b><span>${esc(fieldOf(name).note)}</span></button>`;
+  const customLineHtml = (f, i) =>
+    `<div class="sgb-actline"><b class="small">${esc(f.icon || '🏯')} ${esc(f.n)}</b><span class="sgb-sp"></span><button type="button" class="btn" data-fieldedit="${i}">고치기</button><button type="button" class="btn" data-fielddrop="${i}">지우기</button></div>`;
   function openFieldPicker() {
-    const cards = BATTLEFIELDS.map(
-      f =>
-        `<button type="button" class="sgb-card field ${f === fieldNow() ? 'on' : ''}" data-fieldset="${f}" ${isGm() ? '' : 'disabled'}><i class="sgb-cardart none">${FIELD_FX[f].icon}</i><b>${f}</b><span>${esc(FIELD_FX[f].note)}</span></button>`
-    ).join('');
+    const cards = fieldNames().map(fieldCardHtml).join('');
+    const own = (meta().fields || []).map(customLineHtml).join('');
+    const maker = isGm()
+      ? `<div class="sgb-pane">${own}<div class="sgb-actline"><button type="button" class="btn pri" data-fieldedit="-1">＋ 전장 만들기</button></div></div>`
+      : '';
     const modal = A().openModal(
-      `<div class="mhead"><h2>전장</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">전장 효과는 전투 중(플롯이 공개된 뒤)에만 자동으로 들어요.${isGm() ? '' : ' 전장은 GM 이 고릅니다.'}</div><div class="sgb-cards">${cards}</div>`
+      `<div class="mhead"><h2>전장</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">전장 효과는 전투 중(플롯이 공개된 뒤)에만 자동으로 들어요.${isGm() ? '' : ' 전장은 GM 이 고릅니다.'}</div><div class="sgb-cards">${cards}</div>${maker}`
     );
     modal.addEventListener('click', e => {
-      const b = e.target.closest('button[data-fieldset]');
-      if (!b || !isGm()) return;
+      const b = e.target.closest('button');
+      if (!b || !isGm() || b.dataset.x != null) return;
       A().closeModal();
+      if (b.dataset.fieldedit) return openFieldEdit(+b.dataset.fieldedit);
+      if (b.dataset.fielddrop) return dropField(+b.dataset.fielddrop);
+      if (!b.dataset.fieldset) return;
       A().set(['battle', 'sg', 'field'], b.dataset.fieldset);
-      A().sysLog(`【전장】 ${b.dataset.fieldset} — ${FIELD_FX[b.dataset.fieldset].note}`, 'battle');
+      A().sysLog(`【전장】 ${b.dataset.fieldset} — ${fieldOf(b.dataset.fieldset).note}`, 'battle');
     });
   }
+  /* 만든 전장의 효과 칸 — 엔진이 읽는 키 그대로(기본 전장 표 FIELD_FX 와 같은 키). 새 효과가 생기면 여기에 줄을 더한다 */
+  const FIELD_KEYS = [
+    ['evade', '회피 판정 수정', v => `회피 판정 ${v > 0 ? '+' : '−'}${Math.abs(v)}`],
+    ['range', '공격 인법 간격', v => `공격 인법 간격 ${v > 0 ? '+' : '−'}${Math.abs(v)}`],
+    ['fumble', '펌블치', v => `펌블치 ${v > 0 ? '+' : '−'}${Math.abs(v)}`],
+    ['fumbleDmg', '펌블하면 접근전 대미지', v => `펌블하면 접근전 대미지 ${v}`]
+  ];
+  const fieldNote = f =>
+    FIELD_KEYS.filter(([key]) => +f[key])
+      .map(([key, , text]) => text(+f[key]))
+      .concat(f.roundRoll ? ['라운드 끝 1D6 ≤ 지난 라운드 수면 모두 접근전 대미지 1'] : [], f.memo ? [f.memo] : [])
+      .join(' · ') || '효과 없음';
+  function openFieldEdit(index) {
+    const list = meta().fields || [];
+    const f = list[index] || {};
+    const numbers = FIELD_KEYS.map(
+      ([key, label]) =>
+        `<label class="sgb-actline"><b class="small">${label}</b><input type="number" data-f="${key}" value="${+f[key] || 0}" style="width:70px"></label>`
+    ).join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${f.n ? '전장 고치기' : '전장 만들기'}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-pane"><div class="sgb-actline"><input type="text" data-f="icon" value="${esc(f.icon || '🏯')}" style="width:56px;text-align:center" title="그림 글자"><input type="text" data-f="n" value="${esc(f.n || '')}" placeholder="전장 이름" style="flex:1;min-width:140px"></div>${numbers}<label class="sgb-actline"><input type="checkbox" data-f="roundRoll" ${f.roundRoll ? 'checked' : ''}><span>라운드 끝마다 1D6 — 지난 라운드 수 이하면 모두 접근전 대미지 1</span></label><div class="sgb-actline"><input type="text" data-f="memo" value="${esc(f.memo || '')}" placeholder="그 밖의 효과(글로만 보여요 · 자동으로 들지 않아요)" style="flex:1"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-f="save">저장</button></div></div>`
+    );
+    modal.querySelector('[data-f="save"]').onclick = () => saveField(modal, index);
+  }
+  async function saveField(modal, index) {
+    const value = key => modal.querySelector(`[data-f="${key}"]`);
+    const made = {
+      n: value('n').value.trim(),
+      icon: value('icon').value.trim() || '🏯',
+      memo: value('memo').value.trim(),
+      roundRoll: value('roundRoll').checked
+    };
+    FIELD_KEYS.forEach(([key]) => (made[key] = +value(key).value || 0));
+    made.note = fieldNote(made);
+    const list = (meta().fields || []).slice();
+    const old = list[index];
+    if (!made.n) return A().toast('전장 이름을 적어 주세요');
+    if (FIELD_FX[made.n] || list.some((f, i) => i !== index && f.n === made.n)) return A().toast('같은 이름의 전장이 이미 있어요');
+    if (old) list[index] = made;
+    else list.push(made);
+    const ops = [[['battle', 'sg', 'fields'], list]];
+    if (old && old.n === fieldNow()) ops.push([['battle', 'sg', 'field'], made.n]);
+    A().closeModal();
+    await A().setMany(ops);
+    A().sysLog(`【전장 ${old ? '고침' : '만듦'}】 ${made.n} — ${made.note}`, 'battle');
+    openFieldPicker();
+  }
+  async function dropField(index) {
+    const list = (meta().fields || []).slice();
+    const [gone] = list.splice(index, 1);
+    const ops = [[['battle', 'sg', 'fields'], list]];
+    if (gone && gone.n === fieldNow()) ops.push([['battle', 'sg', 'field'], '평지']);
+    await A().setMany(ops);
+    openFieldPicker();
+  }
   const fieldChipHtml = () =>
-    `<button type="button" class="sgb-chip" data-fieldpick title="전장 — 누르면 전장마다의 효과를 봐요${isGm() ? ' · 바꿔요' : ''}">${FIELD_FX[fieldNow()].icon} ${esc(fieldNow())}<small>${esc(FIELD_FX[fieldNow()].note)}</small></button>`;
+    `<button type="button" class="sgb-chip" data-fieldpick title="전장 — 누르면 전장마다의 효과를 봐요${isGm() ? ' · 바꿔요 · 만들어요' : ''}">${esc(fieldOf(fieldNow()).icon || '🏯')} ${esc(fieldNow())}<small>${esc(fieldOf(fieldNow()).note)}</small></button>`;
   /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」 → 15:13 (고르기 목록 그림) 「이것도 개선 좀」:
      위 띠에는 사이클 칩 · 장면 칩만 두고, 누르면 창에서 고른다 — 사이클 창(지금 몇 번째 · 모두 몇 사이클 · 사이클 끝) / 장면 창(주인 카드마다 드라마 · 전투, 장면 끝).
      사이클을 손으로 맞출 때는 변조 회복 판정을 하지 않는다(판정은 「사이클 끝」만) */
