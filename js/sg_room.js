@@ -145,7 +145,7 @@ window.OM_SG_UI = (() => {
     if (!list.length) return A().toast('세션 노트에 닌자 시트가 없어요');
     const have = new Set(chars().map(c => c.id));
     const m = A().openModal(
-      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 상태이상을 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 상태이상이 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${have.has(x.id) ? ' · 이미 있음' : ''}</small></label>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
+      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 상태이상을 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 상태이상이 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수 제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${have.has(x.id) ? ' · 이미 있음' : ''}</small></label>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
     );
     m.querySelector('[data-x]').onclick = () => A().closeModal();
     m.querySelector('#sgbLoadGo').onclick = async () => {
@@ -1292,7 +1292,7 @@ window.OM_SG_UI = (() => {
   /* 12-01 16:59 망령 「코스트 펌블 스페셜치 같은 경우는 클릭해서 바꿀 수 있게」: 머리의 세 값은 눌러서 고치는 칸 — 코스트 = 이번 라운드에 쓴 양,
      펌블 = 지금 펌블치(고친 만큼이 fumbleMod 로 남아 속도 · 전장이 바뀌어도 따라간다), 스페셜 = 이 닌자의 스페셜치 */
   function actHeadHtml(c) {
-    const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${costLimit(c) != null ? '/' + costLimit(c) : ''}</label><label class="sgb-stat" title="코스트 상한을 올리는 효과의 합 — 여러 효과는 모두 더해요"><small>상한 +</small><input type="number" data-f="costUp" min="0" max="20" value="${+c.costUp || 0}"></label>`;
+    const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${costLimit(c) != null ? '/' + costLimit(c) : ''}<span title="코스트 상한을 올리는 효과의 합 — 여러 효과는 모두 더해요">＋<input type="number" data-f="costUp" min="0" max="20" value="${+c.costUp || 0}"></span></label>`;
     const fumble = `<label class="sgb-stat" title="펌블치 — 눌러서 고쳐요(인법 · 배경 효과 등)"><small>펌블</small><input type="number" data-f="fumble" min="2" max="12" value="${fumbleOf(c)}"></label>`;
     const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
     return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
