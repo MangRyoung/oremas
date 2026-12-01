@@ -2591,6 +2591,7 @@ window.OM_RP_UI = (() => {
           const g = A().ST.state.graph || {};
           const ids = Object.keys(g.nodes || {}).filter(id => (g.nodes[id] || {}).name === name && g.nodes[id].kind !== 'org');
           if (!ids.length) return A().toast('지울 인물을 찾지 못했다');
+          if (await hideNotesPerson(key, name, ids)) return re();
           const lines = Object.entries(g.edges || {}).filter(([, ed]) => ids.includes(ed.a) || ids.includes(ed.b));
           if (
             !confirm(
@@ -3514,11 +3515,24 @@ window.OM_RP_UI = (() => {
     if (Y) return Y(q, yes || '지운다', no || '그만');
     return confirm(q);
   }
+  /* 12-01 망령 「오른쪽에 튀어나온 애들 지워도 자꾸 다시 생기는데?」: 세션 노트 연동(graph.live)으로 들어온 인물(노드에 nt 가 있다)은 여기서 지워도 다음 연동 때 노트에서 다시 만들어진다
+     → 그런 인물은 지우는 대신 화자 줄에서 숨긴다(인물 관리 「숨김」에서 되돌린다). 완전히 없애려면 세션 노트에서 지운다 */
+  async function hideNotesPerson(key, name, ids) {
+    const g = A().ST.state.graph || {};
+    if (g.live != 1 || !ids.some(id => (g.nodes[id] || {}).nt)) return false;
+    const C = spkConf();
+    C.hidden[key] = 1;
+    await saveSpk(C);
+    if (SPK.key === key) SPK.key = 'gm';
+    A().toast(`${name} — 세션 노트에서 온 인물이라 지우면 다시 생겨요. 화자 줄에서 숨겼어요 (없애려면 세션 노트에서 지워요)`);
+    return true;
+  }
   async function ppDelNpc(key) {
     const ST = A().ST;
     const name = String(key).replace(/^npc:/, '');
     const g = ST.state.graph || {};
     const ids = Object.keys(g.nodes || {}).filter(id => (g.nodes[id] || {}).name === name && g.nodes[id].kind !== 'org');
+    if (await hideNotesPerson(key, name, ids)) return true;
     const lines = Object.entries(g.edges || {}).filter(([, ed]) => ids.includes(ed.a) || ids.includes(ed.b));
     if (
       !(await askOk(
