@@ -64,22 +64,29 @@
     }
     return out;
   }
-  async function henchoTable() {
-    const docs = await S().makerDocs('sgdb');
-    return docs
-      .filter(d => d.id.startsWith('hencho_'))
-      .flatMap(d => (d.data && d.data.rows) || [])
-      .map(h => ({
-        n: h.n,
-        icon: h.icon || '',
-        auto: h.auto || '',
-        cure: h.cure || '',
-        when: h.when || 'cycle',
-        stack: !!h.stack,
-        table: h.table || '',
-        no: +h.no || 0,
-        fx: h.fx || ''
-      }));
+  /* 공유 DB(sgdb) 문서들에서 목록 하나의 줄을 모은다 */
+  const sgdbRows = (docs, list) =>
+    docs
+      .filter(d => d.id.startsWith(list + '_'))
+      .sort((one, two) => one.id.localeCompare(two.id))
+      .flatMap(d => (d.data && d.data.rows) || []);
+  /* 12-01 22:10 망령이 준 특기 · 분야 풀이: 방은 DB 를 직접 읽지 않으므로 불러올 때 방에 적어 둔다(battle.sg.gloss) — 판정 특기표의 풍선(01_base glossOf) */
+  const glossTable = docs =>
+    sgdbRows(docs, 'gloss')
+      .filter(g => g.type !== '신념')
+      .map(g => ({ n: g.n, type: g.type, fx: g.fx || '' }));
+  function henchoTable(docs) {
+    return sgdbRows(docs, 'hencho').map(h => ({
+      n: h.n,
+      icon: h.icon || '',
+      auto: h.auto || '',
+      cure: h.cure || '',
+      when: h.when || 'cycle',
+      stack: !!h.stack,
+      table: h.table || '',
+      no: +h.no || 0,
+      fx: h.fx || ''
+    }));
   }
   async function openLoad() {
     let list;
@@ -113,7 +120,8 @@
       }
       /* 12-01 20:51 용어를 새 번역으로 바꾸며: 방에 남은 옛 표(표 이름 「변조표」)가 굴림과 안 맞게 되므로, 불러올 때마다 DB 의 상태이상 표를 다시 받는다 */
       try {
-        ops.push([['battle', 'sg', 'hen'], await henchoTable()]);
+        const docs = await S().makerDocs('sgdb');
+        ops.push([['battle', 'sg', 'hen'], henchoTable(docs)], [['battle', 'sg', 'gloss'], glossTable(docs)]);
       } catch (e) {}
       ops.push([['battle', 'sg', 'used'], null]);
       if (!meta().round) ops.push([['battle', 'sg', 'round'], 1], [['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'field'], '평지']);

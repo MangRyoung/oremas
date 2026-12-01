@@ -50,5 +50,6 @@ window.OM_SG_UI = (() => {
   const fieldOf = name => FIELD_FX[name] || customFields().find(f => f.n === name) || FIELD_FX.평지;
   const fieldFx = () => (phase() === 'open' ? fieldOf(meta().field || '평지') : {});
   const henOf = name => (meta().hen || []).find(h => h.n === name) || {};
+  const glossOf = (type, name) => ((meta().gloss || []).find(g => g.type === type && g.n === name) || {}).fx || '';
   const path = (id, ...rest) => ['battle', 'trainers', id, 'sg', ...rest];
 
