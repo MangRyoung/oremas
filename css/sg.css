@@ -24,6 +24,10 @@
 .sgb-hens select{font-size:12px;padding:1px 4px}
 .sgb-hen{display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:0 6px;background:#2a1d00;border:1px solid var(--yel,#ffd12e);color:var(--yel,#ffd12e)}
 .sgb-hen button{background:none;border:0;color:inherit;cursor:pointer;padding:0 2px}
+.sgb-items{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.sgb-item{display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:0 6px;border:1px solid var(--line2,#555);color:var(--fg2,#ccc);background:none}
+.sgb-item button{background:none;border:0;color:inherit;cursor:pointer;padding:0 3px}
+.sgb-item.add{cursor:pointer;color:var(--mute,#8a8a8a)}
 .sgb-area{position:relative;border:1px solid var(--line2,#555);background:var(--bg2,#141414);overflow:hidden;min-height:320px}
 .sgb-cols{position:absolute;inset:0 0 70px 0;display:flex}
 .sgb-col{flex:1;border-right:1px dashed var(--line,#333);text-align:center;padding-top:6px;color:var(--mute,#8a8a8a)}

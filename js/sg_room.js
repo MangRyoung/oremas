@@ -44,12 +44,21 @@ window.OM_SG_UI = (() => {
       return '';
     }
   }
+  /* 12-01 망령 「소지품 세개도 기본적으로 몇개씩 · 세션 중 다른 소지품이나 프라이즈 획득」: 패널의 소지품 = [{n, c}].
+     시트에서 닌구 · 프라이즈를 「공개」로 둔 것만 따라온다(비공개는 노트 시트에서 본인이 센다). 세션 중 얻은 것은 패널의 「＋ 소지품」 */
+  const sheetItems = sheet =>
+    Object.entries(sheet.tools || {})
+      .map(([n, c]) => ({ n, c: +c || 0 }))
+      .concat((sheet.toolsX || []).map(t => ({ n: t.n, c: +t.c || 0 })))
+      .concat((sheet.prize || []).map(p => ({ n: p.n, c: 1 })))
+      .filter(x => x.n && x.c > 0);
   const fromSheet = (sheet, kind) => ({
     kind: sheet.kind || kind,
     life: sheet.life || {},
     ex: +sheet.exLife || 0,
     exLost: +sheet.exLost || 0,
     hencho: sheet.hencho || [],
+    items: sheetItems(sheet),
     pos: null,
     out: false
   });
@@ -216,6 +225,15 @@ window.OM_SG_UI = (() => {
         : c.pos != null
           ? `<span class="sgb-spd">속도 ${c.pos}</span>`
           : '';
+    const items = (c.items || [])
+      .map(
+        (it, i) =>
+          `<span class="sgb-item">${esc(it.n)} <b>${+it.c || 0}</b>${E ? `<button type="button" data-item="${esc(c.id)}|${i}|-1" aria-label="하나 쓰기">−</button><button type="button" data-item="${esc(c.id)}|${i}|1" aria-label="하나 더">＋</button>` : ''}</span>`
+      )
+      .join('');
+    const itemAdd = E
+      ? `<button type="button" class="sgb-item add" data-itemadd="${esc(c.id)}" title="닌자도구 · 프라이즈 얻기">＋ 소지품</button>`
+      : '';
     const state = c.out
       ? '<span class="sgb-tag out">탈락</span>'
       : phase() === 'plot' && ready(c.id)
@@ -224,7 +242,7 @@ window.OM_SG_UI = (() => {
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -335,6 +353,20 @@ window.OM_SG_UI = (() => {
         path(id, 'hencho'),
         (c.hencho || []).filter((_, k) => k !== +i)
       );
+    }
+    if (D.item) {
+      const [id, i, d] = D.item.split('|');
+      const c = chars().find(x => x.id === id);
+      const next = (c.items || []).map((it, k) => (k === +i ? { n: it.n, c: (+it.c || 0) + +d } : it)).filter(it => it.c > 0);
+      A().set(path(id, 'items'), next);
+      return A().sysLog(`${c.name} — ${c.items[+i].n} ${+d > 0 ? '+1' : '−1'}`, 'battle');
+    }
+    if (D.itemadd) {
+      const c = chars().find(x => x.id === D.itemadd);
+      const name = (prompt('얻은 소지품 · 프라이즈 이름') || '').trim();
+      if (!name) return;
+      A().set(path(c.id, 'items'), (c.items || []).concat({ n: name, c: 1 }));
+      return A().sysLog(`${c.name} — 「${name}」 획득`, 'battle');
     }
     if (D.out) {
       const c = chars().find(x => x.id === D.out);
