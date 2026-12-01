@@ -1204,12 +1204,12 @@ window.OM_ITEMS = (() => {
     const t = r.te;
     if (t.sludge) {
       if (typesOf(m).includes('Poison')) {
-        if (!H.noHeal && m.hp.cur < m.hp.max) H.heal(m, frac(m.hp.max, t.heal), lines, `「${r.name}」`);
+        if (!H.noHeal && window.OM_FIELD.healable(m)) H.heal(m, frac(m.hp.max, t.heal), lines, `「${r.name}」`);
       } else H.dmg(m, frac(m.hp.max, t.dmg), lines, `「${r.name}」 ${t.dmg}`);
       return;
     }
     if (t.heal) {
-      if (!H.noHeal && m.hp.cur < m.hp.max) H.heal(m, frac(m.hp.max, t.heal), lines, `「${r.name}」`);
+      if (!H.noHeal && window.OM_FIELD.healable(m)) H.heal(m, frac(m.hp.max, t.heal), lines, `「${r.name}」`);
       return;
     }
     if (t.dmg) {

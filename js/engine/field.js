@@ -142,6 +142,8 @@ window.OM_FIELD = (() => {
     const F = window.OM_FX;
     return F && F.healInv ? F.healInv(m) : '';
   };
+  /* 12-01 방 시험: HP 가 가득이어도 「회복반전」이면 회복 효과가 반전 대미지로 들어가야 한다 — 「HP 가득이면 건너뛴다」를 보는 자리는 이것으로 */
+  const healable = m => m.hp.cur < m.hp.max || !!healInvBy(m);
   const heal = (m, v, lines, why) => {
     const inv = healInvBy(m);
     if (inv) {
@@ -490,7 +492,7 @@ window.OM_FIELD = (() => {
         else m.toxicN = 0;
         const v = frac(m, ph.n, ph.d);
         const why = `특성 「${ph.name}」 「${st.Toxic ? '맹독' : '독'}」 대미지 대신 ${ph.n}/${ph.d} 회복`;
-        if (m.hp.cur >= m.hp.max) lines.push(`${m.name} ${why} — HP 가득`);
+        if (!healable(m)) lines.push(`${m.name} ${why} — HP 가득`);
         else {
           const h0 = m.hp.cur;
           heal(m, v, lines, why);
@@ -598,7 +600,7 @@ window.OM_FIELD = (() => {
           HC.sort((a, b) => b.v - a.v);
           const top = HC[0];
           const add = top.v - pr;
-          if (add > 0 && m.hp.cur < m.hp.max) heal(m, add, lines, top.why + (pr > 0 ? ` (먼저 ${pr} 회복한 몫을 뺀 나머지)` : ''));
+          if (add > 0 && healable(m)) heal(m, add, lines, top.why + (pr > 0 ? ` (먼저 ${pr} 회복한 몫을 뺀 나머지)` : ''));
           if (HC.length > 1 || pr > 0)
             lines.push(
               `${m.name} 턴 종료 회복은 가장 높은 것만 — ${
@@ -678,7 +680,7 @@ window.OM_FIELD = (() => {
           lines.push(`${m.name} 땅 위가 아니라 그래스필드 회복 제외`);
           continue;
         }
-        if (m.hp.cur < m.hp.max) heal(m, frac(m, 1, 16), lines, '「그래스필드」');
+        if (healable(m)) heal(m, frac(m, 1, 16), lines, '「그래스필드」');
       }
     }
     /* 모래바람: 바위·땅·강철 타입이 아니면 1/16 (방진고글·모래 계열 특성·숨은 상태는 제외). 싸라기눈은 턴 끝 대미지 없음 */
@@ -917,6 +919,7 @@ window.OM_FIELD = (() => {
   return {
     poisonHeal,
     actionCheck,
+    healable,
     confusionHit,
     turnEndStates,
     turnEndField,
