@@ -202,6 +202,16 @@ window.OM_SHEET_UI = (() => {
     return (dn ? '야생 · ' + dn : '야생') + (wildBoss(t.id) ? ' · 보스' : '');
   };
   /* 12-02 망령 「야생측도 분류별로 제대로 나뉘어 있는 것도 아니고」 → 「던전별 + 보스 따로」: 와일드 보스 포켓몬을 가진 야생은 「야생 · 던전 · 보스」 폴더 */
+  /* 12-02 망령 「야생 지하수로 사건(3) 이 2개 중복 되어 있는 것 같고」: 같은 무리가 던전의 다른 방에도 나와 이름이 겹친다 — 탭에 그 방 이름을 붙여 가른다 */
+  function tabName(c, id) {
+    const trs = c.r.trainers || {};
+    const t = trs[id];
+    if (!t) return '';
+    if (!t.wild || !Object.values(trs).some(x => x && x.id !== id && x.wild && x.name === t.name)) return t.name;
+    const L = (((c.ST || {}).state || {}).dg || {}).list || {};
+    for (const d of Object.values(L)) for (const r of Object.values((d && d.r) || {})) if (r && r.e === id) return `${t.name} · ${r.n || '방'}`;
+    return t.name;
+  }
   function wildBoss(tid) {
     const mons = (((ctx().ST || {}).state || {}).roster || {}).mons || {};
     return Object.values(mons).some(m => m && m.tid === tid && m.boss);
@@ -518,7 +528,7 @@ window.OM_SHEET_UI = (() => {
        if (cl && id !== UI.tid) return sep;
        return (
          sep +
-         `<button class="ttab ${id === UI.tid ? 'on' : ''}" data-tid="${id}" ${c.gm ? 'draggable="true"' : ''}>${trs[id].priv ? '<span class="tlock" title="비공개 — 주인과 GM 만 본다">🔒</span>' : ''}${esc(trs[id].name)}${id === c.seat ? ' <span class="tag me">ME</span>' : ''}</button>`
+         `<button class="ttab ${id === UI.tid ? 'on' : ''}" data-tid="${id}" ${c.gm ? 'draggable="true"' : ''}>${trs[id].priv ? '<span class="tlock" title="비공개 — 주인과 GM 만 본다">🔒</span>' : ''}${esc(tabName(c, id))}${id === c.seat ? ' <span class="tag me">ME</span>' : ''}</button>`
        );
      })
      .join('')}
@@ -659,7 +669,8 @@ window.OM_SHEET_UI = (() => {
     if (!window.OM_CUTTER || !lab || (lab.nextElementSibling && lab.nextElementSibling.classList.contains('upcut'))) return;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn xs ghost upcut';
+    /* 12-02 망령 「자르기 버튼 투명하게 보이고」: 밝은 테마에서 되뒤집힌 칸 안의 ghost 단추는 밝은 바탕에 밝은 글자가 됐다 — 옆 「그림 바꾸기」와 같은 꼴로 */
+    b.className = lab.className.replace(/\bghost\b/g, '').trim() + ' upcut';
     b.textContent = '✂ 자르기';
     b.title = '포트레이트 따기를 열어 얼굴 쪽으로 자르거나 배경을 지운 뒤 이 그림으로 올린다';
     b.style.cssText = lab.style.cssText;
