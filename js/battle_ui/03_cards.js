@@ -1457,7 +1457,7 @@
       const a = FX().autoOf(m, k, n);
       rows.push([
         k === 'pot' ? 3 : k === 'trait' ? 4 : 5,
-        `<span class="pot auto" title="${esc(n)} · ${esc(FX().unparse(a.ops).join(' / '))}"><span class="potn">${k === 'trait' ? '특성 ' : k === 'item' ? '소지품 ' : ''}${esc(n)}</span>${k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : k === 'pot' ? preWrap(c, m, n, `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}" data-card="1">발동</button>`) : `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}">발동</button>`}</span>`
+        `<span class="pot auto" title="${esc(n)} · ${esc(FX().unparse(a.ops).join(' / '))}"><span class="potn">${k === 'trait' ? '특성 ' : k === 'item' ? '소지품 ' + MK_ITEMICON.html(n) : ''}${esc(n)}</span>${k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : k === 'pot' ? preWrap(c, m, n, `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}" data-card="1">발동</button>`) : `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}">발동</button>`}</span>`
       ]);
     }
     if (itemAnn) rows.push([5, itemAnn]);
