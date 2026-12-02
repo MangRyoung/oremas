@@ -289,6 +289,46 @@ window.OM_SHEET_UI = (() => {
     }
     return have ? have.map : null;
   }
+  /* 12-02 망령 「NPC는 세션 노트에 NPC로 제작한 파티들은 왜 아무것도 없어?」: 노트 NPC 시트(= 같은 id 의 제작기 트레이너) 중 포켓몬이 있고 아직 방에 없는 것 */
+  function ntNpcMissing(c) {
+    const nt = ntClsMap(c);
+    if (!nt || !UI.mkHave) return [];
+    const inRoom = new Set(
+      Object.values(c.r.trainers || {})
+        .flatMap(t => [t.id, t.mkId])
+        .filter(Boolean)
+    );
+    return nt.npc.filter(x => !inRoom.has(x.id) && UI.mkHave[x.id]);
+  }
+  /* 제작기에서 포켓몬이 있는 트레이너 id (한 번 읽어 둔다) */
+  function mkHaveLoad() {
+    if (UI.mkHave || UI.mkHaveBusy) return;
+    UI.mkHaveBusy = true;
+    A()
+      .loadMaker()
+      .then(mk => {
+        UI.mkHave = {};
+        for (const p of mk.pokemon || []) if (p.data && p.data.tid) UI.mkHave[p.data.tid] = true;
+        A().renderScene();
+      })
+      .catch(() => (UI.mkHave = {}))
+      .finally(() => (UI.mkHaveBusy = false));
+  }
+  async function importNtNpcs(c) {
+    const list = ntNpcMissing(c);
+    if (!list.length) return;
+    if (!confirm(`세션 노트 NPC ${list.length}명을 제작기 시트로 이 방에 가져올까?\n\n${list.map(x => x.name).join(', ')}`)) return;
+    const mk = await A().loadMaker(true);
+    let n = 0;
+    for (const x of list) {
+      const tdoc = mk.trainers.find(t => t.id === x.id);
+      if (!tdoc) continue;
+      await importTrainer(tdoc, mk.pokemon, false, '');
+      n++;
+    }
+    A().toast(`노트 NPC ${n}명을 가져왔다`);
+    A().renderScene();
+  }
   function trCls(c, id) {
     const t = (c.r.trainers || {})[id];
     if (!t) return '';
@@ -297,7 +337,8 @@ window.OM_SHEET_UI = (() => {
     if (t.wild) return 'npc';
     const nm = String(t.name || '').trim();
     const nt = ntClsMap(c);
-    if (nt && isCls(nt[nm])) return nt[nm];
+    if (nt && isCls(nt.byId[t.mkId || t.id])) return nt.byId[t.mkId || t.id];
+    if (nt && isCls(nt.byName[nm])) return nt.byName[nm];
     const st = (c.ST || {}).state || {};
     const node = Object.values((st.graph || {}).nodes || {}).find(n => n && n.name === nm && isCls(n.kind));
     if (node) return node.kind;
@@ -323,10 +364,17 @@ window.OM_SHEET_UI = (() => {
     const chip = (v, lab, n) =>
       `<button type="button" class="tfold tcl ${picked === v ? 'on' : ''}" data-tcls="${v}" title="${tip(v)}">${esc(lab)} <span class="n">${n}</span></button>`;
     const none = count('');
-    return `<div class="tfolds tclsrow">${chip('*', '모두', idsAll.length)}${SHEET_CLS.map(([k, lab]) => chip(k, lab, count(k))).join('')}${chip('', '미정', none)}</div>`;
+    mkHaveLoad();
+    const miss = ntNpcMissing(c).length;
+    const btn = miss
+      ? `<button type="button" class="btn xs" data-ntnpc title="세션 노트 NPC 시트 중 제작기에 파티가 있고 아직 이 방에 없는 트레이너">📓 노트 NPC 가져오기 (${miss})</button>`
+      : '';
+    return `<div class="tfolds tclsrow">${chip('*', '모두', idsAll.length)}${SHEET_CLS.map(([k, lab]) => chip(k, lab, count(k))).join('')}${chip('', '미정', none)}${btn}</div>`;
   }
   function clsBind(el, c) {
     const trs = c.r.trainers || {};
+    const nb = el.querySelector('[data-ntnpc]');
+    if (nb) nb.onclick = () => importNtNpcs(c);
     el.querySelectorAll('[data-tcls]').forEach(b => {
       b.onclick = () => {
         setCls(b.dataset.tcls);

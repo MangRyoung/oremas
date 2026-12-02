@@ -2089,15 +2089,19 @@ window.OM_NOTES = (() => {
       return null;
     }
   }
-  /* 12-02 망령 「NPC는 하나도 안담겼고 객원들은 다 PC로」 → 「세션 노트 분류」: 웹툴 시트 탭 대분류가 쓰는 노트 시트 분류 (이름 → pc · guest · npc) */
+  /* 12-02 망령 「NPC는 하나도 안담겼고 객원들은 다 PC로」 → 「세션 노트 분류」: 웹툴 시트 탭 대분류가 쓰는 노트 시트 분류.
+    byName · byId = pc · guest · npc (노트 시트 id = 제작기 트레이너 id), npc = NPC 시트 [{id, name}] — 「노트 NPC 가져오기」가 쓴다 */
   async function sheetCls() {
     const L = await linked();
     if (!L) return null;
     const docs = await S().ntDocs(L.id, secOf(L.id), ['pc', 'npc']);
-    const out = {};
+    const out = { byName: {}, byId: {}, npc: [] };
     for (const x of docs) {
       const nm = grName(x).trim();
-      if (nm && !out[nm]) out[nm] = grKind(x);
+      const k = grKind(x);
+      out.byId[x.id] = k;
+      if (nm && !out.byName[nm]) out.byName[nm] = k;
+      if (k === 'npc') out.npc.push({ id: x.id, name: nm });
     }
     return out;
   }
