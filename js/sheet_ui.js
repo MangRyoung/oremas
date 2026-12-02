@@ -2971,7 +2971,7 @@ window.OM_SHEET_UI = (() => {
       )}${m.tera && m.tera !== '-' ? `<span class="opc-k">테라</span>${typeChip(m.teraEn && m.teraEn !== '-' ? m.teraEn : S().typeEn(m.tera))}` : ''}${egg.length ? `<span class="opc-k">알그룹</span><span class="opc-v">${esc(egg.join(' · '))}</span>` : ''}</div>
    </div></div>
   <div class="opc-ab"><span class="opc-k">특성</span><b>${esc(m.ability || '-')}</b>${abE ? `<div class="opc-e">${potFmt(abE)}</div>` : ''}</div>
-  ${m.item ? `<div class="opc-ab"><span class="opc-k">소지품</span><b>${esc(m.item)}</b>${itE ? `<div class="opc-e">${potFmt(itE)}</div>` : ''}</div>` : ''}
+  ${m.item ? `<div class="opc-ab"><span class="opc-k">소지품</span>${MK_ITEMICON.html(m.item)}<b>${esc(m.item)}</b>${itE ? `<div class="opc-e">${potFmt(itE)}</div>` : ''}</div>` : ''}
   <div class="opc-st">${STATS_KO.map((k, i) => {
     const v = +(m.base || [])[i] || 0,
       g = (m.ranks || [])[i] || '';

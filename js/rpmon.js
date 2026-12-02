@@ -92,7 +92,7 @@ window.OM_RPMON = (() => {
       .join('')}</span>${m.pride ? `<span class="badge">프라이드 ${esc(m.pride)}</span>` : ''}</div>
      <div class="dxhp"><div class="hpbar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></div><span class="mono">${cur} / ${m.hp.max}</span></div>
      <div class="dxrow"><span class="k">특성</span><span><b>${esc(m.ability || '-')}</b>${an('특성', m.ability, m.abilityEff)}<div class="dbmini">${eff('trait', m.ability, m.abilityEff)}</div></span></div>
-     <div class="dxrow"><span class="k">소지품</span><span><b>${esc(m.item || '-')}</b>${an('소지품', m.item, m.itemEff)}<div class="dbmini">${eff('item', m.item, m.itemEff)}</div></span></div></div></div>
+     <div class="dxrow"><span class="k">소지품</span><span>${MK_ITEMICON.html(m.item)}<b>${esc(m.item || '-')}</b>${an('소지품', m.item, m.itemEff)}<div class="dbmini">${eff('item', m.item, m.itemEff)}</div></span></div></div></div>
    <div class="dxlow"><div class="dxabil"><div class="k">능력</div><div class="dxst wide">${(m.ranks || []).map((r, i) => `<div><small>${K[i]}</small><b>${esc(r)}</b><em>${(m.base || [])[i]} · ${(m.stats || [])[i]}</em></div>`).join('')}</div></div>
     <div class="dxnowc"><div class="k">랭크 변화 <button class="btn xs ghost" id="rmRk0">전부 0</button></div><div class="prk">${RK.map(([k, n]) => {
       const v = +rk[k] || 0;

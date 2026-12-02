@@ -1360,7 +1360,7 @@
           String(x.itemEff || '')
             .replace(/<br\s*\/?>/g, ' ')
             .slice(0, 300)
-        )}"><span class="potn"><span class="potk">소지품 </span>${esc(x.item)}</span></span>`
+        )}"><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(x.item)}${esc(x.item)}</span></span>`
     ).join('');
   }
   function potLine(c, m) {
@@ -1431,7 +1431,7 @@
             String(m.itemEff || '')
               .replace(/<br\s*\/?>/g, ' ')
               .slice(0, 300)
-          )}"><span class="potn"><span class="potk">소지품 </span>${esc(m.item)}</span><button class="btn xs" data-act="announce" data-mid="${m.id}" data-kind="item" data-pot="${esc(m.item)}" title="효과를 로그에 출력 (자동화 없음)" aria-label="발동">📢<span class="potk"> 발동</span></button></span>`
+          )}"><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(m.item)}${esc(m.item)}</span><button class="btn xs" data-act="announce" data-mid="${m.id}" data-kind="item" data-pot="${esc(m.item)}" title="효과를 로그에 출력 (자동화 없음)" aria-label="발동">📢<span class="potk"> 발동</span></button></span>`
         : '';
     /* 10-25 망령: 늘 같은 순서로 — 전용 → 고유 → 포텐셜(횟수) → 포텐셜(자동) → 특성 → 소지품 */
     const rows = [];

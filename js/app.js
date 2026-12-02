@@ -2513,6 +2513,11 @@
       toast('로그를 남기지 못했다: ' + e.message);
     }
   }
+  /* 12-02 망령 「장착칸이나 출력할 때 이미지도 볼 수 있게」: 【소지품】 로그 머리띠의 『이름』 · 「이름」 가운데 그림이 있는 첫 소지품의 아이콘 */
+  function logItemIco(title) {
+    const names = [...String(title).matchAll(/『([^』]+)』|「([^」]+)」/g)].map(found => found[1] || found[2]);
+    return names.map(name => MK_ITEMICON.html(name)).find(Boolean) || '';
+  }
   /* 배틀 로그 카드: 「【포텐셜】 이름 『효과』」 꼴의 글은 머리띠 + 본문 카드로 */
   const TAGCOL = {
     '고유': '#7b4fd6',
@@ -2786,7 +2791,7 @@
                 : `<div class="bl ${/실패|차단|없|않/.test(l) ? 'neg' : /\+\d|회복|성공|→/.test(l) ? 'pos' : ''}">${esc(l)}</div>`
             )
             .join('');
-    return `<div class="bcard${SPK ? ' bcsp bc' + SPK : ''}" style="--tc:${col}"><div class="bch">${d.img ? `<span class="bcav" style="background-image:url('${cssu(d.img)}')"></span>` : ''}<span class="bctag">${SPK === 'uq' ? '<i class="bcsym">♛</i>' : SPK === 'ex' ? '<i class="bcsym">◆</i>' : ''}${esc(tag)}</span><b>${SPK ? String(esc(title)).replace(/『([^』]+)』/, '<span class="bcpn">『$1』</span>') : esc(title)}</b>${d.mid ? `<span class="sp"></span><button class="btn xs ghost bcfx" data-lmid="${esc(d.mid)}" data-lnm="${esc([...String(title).matchAll(/『([^』]+)』|「([^」]+)」/g)].map(x => x[1] || x[2]).join('|'))}" title="이 포켓몬의 포텐셜 창 — 발동 중인 효과를 ✕ 로 해제">효과</button>` : ''}</div>${d.eff ? `<div class="bceff">${esc(d.eff)}</div>` : ''}${lines ? `<div class="bcb">${lines}</div>` : ''}</div>`;
+    return `<div class="bcard${SPK ? ' bcsp bc' + SPK : ''}" style="--tc:${col}"><div class="bch">${d.img ? `<span class="bcav" style="background-image:url('${cssu(d.img)}')"></span>` : ''}<span class="bctag">${SPK === 'uq' ? '<i class="bcsym">♛</i>' : SPK === 'ex' ? '<i class="bcsym">◆</i>' : ''}${esc(tag)}</span>${tag === '소지품' ? logItemIco(title) : ''}<b>${SPK ? String(esc(title)).replace(/『([^』]+)』/, '<span class="bcpn">『$1』</span>') : esc(title)}</b>${d.mid ? `<span class="sp"></span><button class="btn xs ghost bcfx" data-lmid="${esc(d.mid)}" data-lnm="${esc([...String(title).matchAll(/『([^』]+)』|「([^」]+)」/g)].map(x => x[1] || x[2]).join('|'))}" title="이 포켓몬의 포텐셜 창 — 발동 중인 효과를 ✕ 로 해제">효과</button>` : ''}</div>${d.eff ? `<div class="bceff">${esc(d.eff)}</div>` : ''}${lines ? `<div class="bcb">${lines}</div>` : ''}</div>`;
   }
 
   /* 대사 화자 이름: as 가 있으면 그것, 좌석의 세션 대사(예전 줄)는 그 좌석 캐릭터 이름, 잡담·그 밖은 남긴 이름 그대로 */

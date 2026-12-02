@@ -244,7 +244,7 @@ window.OM_DEX_UI = (() => {
          ? `<div class="dxrow"><span class="k">소지품</span><span>${
              [{ item: m.item, itemEff: m.itemEff }, ...(m.items2 || [])]
                .filter(x => x && x.item && x.item !== '-')
-               .map(x => `${esc(x.item)}${x.itemEff ? ` <span class="small dim">${esc(x.itemEff)}</span>` : ''}`)
+               .map(x => `${MK_ITEMICON.html(x.item)}${esc(x.item)}${x.itemEff ? ` <span class="small dim">${esc(x.itemEff)}</span>` : ''}`)
                .join('<br>') || '-'
            }</span></div>`
          : isEnemy
