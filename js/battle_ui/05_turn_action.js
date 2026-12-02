@@ -1647,6 +1647,8 @@
         await A().set(['battle', 'orderIdx'], Math.max(0, (+c.b.orderIdx || 0) - 1));
         return;
       }
+      case 'veilopen':
+        return veilOpen(d.mid);
       case 'ojump': {
         if (!c.mgr) return;
         await A().set(['battle', 'orderIdx'], +d.i);

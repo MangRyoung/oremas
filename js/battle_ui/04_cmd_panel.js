@@ -244,7 +244,7 @@
                : `<div class="mvg">${sealMark(m, MVS(m))
                    .map((mv, i) => moveCard(mv, i, String(x.move) === String(i), `data-mv="${i}"`))
                    .join('')}</div>`
-           }${mvSel ? `<div class="mef">${esc(mvSel.eff || '')}${mvSel.tag && mvSel.tag !== '-' ? ` <span class="dim">[${esc(mvSel.tag)}]</span>` : ''}</div>` : ''}
+           }${mvSel ? `<div class="mef">${esc(mvSel.eff || '')}${mvSel.tag && mvSel.tag !== '-' ? ` <span class="dim">[${esc(mvSel.tag)}]</span>` : ''}</div>` : ''}${mvSel ? veilRowHTML(x) : ''}
       ${
         mvSel
           ? `<div class="sec">대상 <span class="note">범위 ${esc(mvSel.range)} — 누르면 바꿀 수 있다</span></div>${randTgtNote(m, x)}${board(
@@ -429,6 +429,7 @@
             rerenderCmd();
           })
       );
+      bindVeil(blk, x, rerenderCmd);
       blk.querySelectorAll('[data-sw]').forEach(
         el =>
           (el.onclick = () => {

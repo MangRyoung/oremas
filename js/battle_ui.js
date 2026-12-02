@@ -3972,6 +3972,65 @@ window.OM_BATTLE_UI = (() => {
     const grp = G.map(ks => rows.filter(r => ks.includes(r[0]))).filter(g => g.length);
     return `<div class="pots pgs">${grp.map(g => `<div class="pgrp ${g.length === 1 ? 'one' : ''}">${g.map(r => r[1]).join('')}</div>`).join('')}</div>`;
   }
+  /* 12-02 망령 「내보내는 기술을 은폐 혹은 다른 기술처럼 보이게 하는 기능」 → 지시 창에서 매번 고름 · 은폐 = 「???」 · 위장 = 고른 기술 이름 · 주인 · GM 만 진짜를 보고 「정체 공개」로 드러낸다.
+    지시 칸: x.veil = 'hide' | 'fake', x.veilAs = 위장 기술 이름, x.veilOpen = 1(드러냄). 로그는 sysLog 가 veilMask 로 공개본(가린 이름) + 주인 귓속말(진짜)로 나눈다 */
+  function veilOf(b, m) {
+    const x = ((((b || {}).cmds || {})[m.tid] || {}).mons || {})[m.id];
+    if (!x || !x.veil || x.veilOpen || x.move === 'switch' || x.move === '' || x.move == null) return null;
+    const mv = MVS(m)[+x.move];
+    if (!mv) return null;
+    const fake = x.veil === 'fake' ? String(x.veilAs || '').trim() : '';
+    if (fake) return { real: mv, mode: 'fake', show: Object.assign({}, (DB().moves || {})[fake] || {}, { name: fake }) };
+    return { real: mv, mode: 'hide', show: { name: '???', typeEn: '' } };
+  }
+  const veilSees = (c, m) => !!(c.gm || myTrainers(c).includes(m.tid));
+  const veilShowHTML = vl => `<b>${esc(vl.show.name)}</b>${vl.show.typeEn ? ' ' + typeChip(vl.show.typeEn) : ''}`;
+  function veilTagHTML(m, vl) {
+    const lab = vl.mode === 'fake' ? `위장 → ${vl.show.name}` : '은폐 ???';
+    return ` <span class="tag" title="상대 · 관전자에겐 「${esc(vl.show.name)}」(으)로 보인다">🎭 ${esc(lab)}</span><button type="button" class="btn xs" data-act="veilopen" data-mid="${m.id}" title="모두에게 진짜 기술을 드러낸다">정체 공개</button>`;
+  }
+  /* 배틀 로그에서 은폐 · 위장한 기술 이름 가리기 — 그 포켓몬의 로그(이름이 들었거나 extra.mid)에 진짜 기술 이름이 있으면 */
+  function veilMask(t, e) {
+    const b = ctx().b || {};
+    const s = String(t || '');
+    for (const m of Object.values(b.mons || {})) {
+      const vl = veilOf(b, m);
+      if (!vl || !s.includes(vl.real.name)) continue;
+      if (!((e && e.mid === m.id) || (m.name && s.includes(m.name)))) continue;
+      return { mid: m.id, t: s.split(vl.real.name).join(vl.show.name) };
+    }
+    return null;
+  }
+  async function veilOpen(mid) {
+    const c = ctx();
+    const m = (c.b.mons || {})[mid];
+    const vl = m && veilOf(c.b, m);
+    if (!vl || !veilSees(c, m)) return;
+    await A().set(['battle', 'cmds', m.tid, 'mons', mid, 'veilOpen'], 1);
+    A().sysLog(`【정체 공개】 ${m.name}의 『${vl.show.name}』 — 진짜는 『${vl.real.name}』`, 'battle', { mid });
+  }
+  function veilRowHTML(x) {
+    const md = x.veil || '';
+    const opt = (v, lab, tip) => `<span class="oc ${md === v ? 'mine' : ''}" data-veil="${v}" title="${tip}"><b>${lab}</b></span>`;
+    const names = md === 'fake' ? Object.keys(DB().moves || {}) : [];
+    return `<div class="row small veilrow" style="margin-top:6px;gap:8px;flex-wrap:wrap;align-items:center"><span class="dim">상대에게</span>${opt('', '그대로', '기술 이름을 그대로 보인다')}${opt('hide', '은폐 ???', '상대 · 관전자에겐 「???」 — 주인 · GM 만 진짜를 본다')}${opt('fake', '위장', '상대 · 관전자에겐 고른 다른 기술 이름으로 — 실제 대미지 · 효과는 진짜 기술대로')}${
+      md === 'fake'
+        ? `<input type="text" class="veilas" list="veil_mv" placeholder="보일 기술 이름" value="${esc(x.veilAs || '')}" style="width:150px"><datalist id="veil_mv">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`
+        : ''
+    }</div>`;
+  }
+  function bindVeil(blk, x, re) {
+    blk.querySelectorAll('[data-veil]').forEach(
+      el =>
+        (el.onclick = () => {
+          x.veil = el.dataset.veil;
+          if (x.veil !== 'fake') x.veilAs = '';
+          re();
+        })
+    );
+    const inp = blk.querySelector('.veilas');
+    if (inp) inp.onchange = () => (x.veilAs = inp.value.trim());
+  }
   function cmdOf(b, m) {
     const cm = (b.cmds || {})[m.tid];
     if (!cm || !cm.mons || !cm.mons[m.id]) return '';
@@ -3980,7 +4039,9 @@ window.OM_BATTLE_UI = (() => {
     if (x.move === 'switch') parts.push(`<b>교대</b> → ${esc(monName(b, x.switch))}`);
     else if (x.move != null && x.move !== '') {
       const mv = MVS(m)[+x.move];
-      parts.push(`<b>${esc(mv ? mv.name : '?')}</b>${mv ? ' ' + typeChip(mv.typeEn) : ''}`);
+      const vl = veilOf(b, m);
+      if (vl && !veilSees(ctx(), m)) parts.push(veilShowHTML(vl));
+      else parts.push(`<b>${esc(mv ? mv.name : '?')}</b>${mv ? ' ' + typeChip(mv.typeEn) : ''}${vl ? veilTagHTML(m, vl) : ''}`);
       if (x.targets && x.targets.length) parts.push('→ ' + x.targets.map(s => slotName(b, s)).join(', '));
     }
     if (x.prio && Object.values(x.prio).some(v => v !== '' && +v !== 0))
@@ -4050,7 +4111,9 @@ window.OM_BATTLE_UI = (() => {
          if (px) {
            if (px.move === 'switch') return '<span class="omv">교대</span>';
            const mv = px.move !== '' && px.move != null ? MVS(m)[+px.move] : null;
-           return mv ? `<span class="omv">${typeChip(mv.typeEn)}${esc(mv.name)}</span>` : '<span class="omv dim">행동 없음</span>';
+           const vl = veilOf(b, m);
+           const sm = vl && !veilSees(ctx(), m) ? vl.show : mv;
+           return sm ? `<span class="omv">${typeChip(sm.typeEn)}${esc(sm.name)}</span>` : '<span class="omv dim">행동 없음</span>';
          }
          if (o.pursuitHit && o.move) return `<span class="omv">${esc(o.move)}</span>`;
          return `<span class="omv dim" title="차례가 오면 공개">${i <= cur ? '공개 대기' : '?'}</span>`;
@@ -4308,7 +4371,7 @@ window.OM_BATTLE_UI = (() => {
                : `<div class="mvg">${sealMark(m, MVS(m))
                    .map((mv, i) => moveCard(mv, i, String(x.move) === String(i), `data-mv="${i}"`))
                    .join('')}</div>`
-           }${mvSel ? `<div class="mef">${esc(mvSel.eff || '')}${mvSel.tag && mvSel.tag !== '-' ? ` <span class="dim">[${esc(mvSel.tag)}]</span>` : ''}</div>` : ''}
+           }${mvSel ? `<div class="mef">${esc(mvSel.eff || '')}${mvSel.tag && mvSel.tag !== '-' ? ` <span class="dim">[${esc(mvSel.tag)}]</span>` : ''}</div>` : ''}${mvSel ? veilRowHTML(x) : ''}
       ${
         mvSel
           ? `<div class="sec">대상 <span class="note">범위 ${esc(mvSel.range)} — 누르면 바꿀 수 있다</span></div>${randTgtNote(m, x)}${board(
@@ -4493,6 +4556,7 @@ window.OM_BATTLE_UI = (() => {
             rerenderCmd();
           })
       );
+      bindVeil(blk, x, rerenderCmd);
       blk.querySelectorAll('[data-sw]').forEach(
         el =>
           (el.onclick = () => {
@@ -6771,6 +6835,8 @@ window.OM_BATTLE_UI = (() => {
         await A().set(['battle', 'orderIdx'], Math.max(0, (+c.b.orderIdx || 0) - 1));
         return;
       }
+      case 'veilopen':
+        return veilOpen(d.mid);
       case 'ojump': {
         if (!c.mgr) return;
         await A().set(['battle', 'orderIdx'], +d.i);
@@ -26964,6 +27030,7 @@ ${(() => {
   return {
     illuMask,
     concealLog,
+    veilMask,
     illuDex: mid => illuDexOf(ctx(), mid),
     concealName: (mid, nm) => {
       try {

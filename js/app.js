@@ -2482,6 +2482,16 @@
       } catch (e) {}
       return;
     }
+    /* 12-02 망령 「내보내는 기술을 은폐 혹은 다른 기술처럼」: 은폐 · 위장한 기술 이름이 든 배틀 로그는 진짜를 주인 귓속말로, 공개 로그엔 가린 이름으로 */
+    if (k === 'battle' && !(extra && extra.veilDone)) {
+      const VM = window.OM_BATTLE_UI && window.OM_BATTLE_UI.veilMask;
+      const v = VM ? VM(t, extra) : null;
+      if (v) {
+        await sysLog(t, k, Object.assign({}, extra || {}, { gmPriv: 1, mid: v.mid, veilDone: 1 }));
+        t = v.t;
+        extra = Object.assign({}, extra || {}, { veilDone: 1 });
+      }
+    }
     {
       const IM = window.OM_BATTLE_UI && window.OM_BATTLE_UI.illuMask;
       if (IM && k !== 'chat' && !/【일루젼】/.test(String(t || ''))) {

@@ -577,6 +577,7 @@
   return {
     illuMask,
     concealLog,
+    veilMask,
     illuDex: mid => illuDexOf(ctx(), mid),
     concealName: (mid, nm) => {
       try {
