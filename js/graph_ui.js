@@ -86,15 +86,23 @@ window.OM_GRAPH_UI = (() => {
       npc: { name: 'NPC', color: '#2f6fd0' },
       org: { name: '조직', color: '#e3b51e' }
     };
+    /* 12-02 망령 「이거 엉망이고」: 선도 좌표를 그대로 옮기면 카드(선도 동그라미보다 훨씬 큼)가 보드 한쪽에 겹쳐 쌓였다.
+      멀리 떨어진 몇 개(노트에서 온 자리 등)는 빼고(위아래 5%) 나머지가 보드를 채우게 늘리고(1~3배), 벗어난 것은 보드 가장자리에 붙인다 */
+    const qt = (arr, p) => {
+      const v = arr.slice().sort((a, b) => a - b);
+      return v.length ? v[Math.min(v.length - 1, Math.max(0, Math.round((v.length - 1) * p)))] : 0;
+    };
     const xs = nodes.map(n => +n.x || 0),
       ys = nodes.map(n => +n.y || 0);
-    const cx = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0,
-      cy = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : 0;
-    /* 12-02 망령 「이거 엉망이고」: 선도 좌표를 그대로 옮기면 카드(선도 동그라미보다 훨씬 큼)가 보드 한쪽에 겹쳐 쌓였다 — 보드를 채우게 늘린다(1~3배) */
-    const spanX = xs.length ? Math.max(...xs) - Math.min(...xs) : 0,
-      spanY = ys.length ? Math.max(...ys) - Math.min(...ys) : 0;
-    const k = Math.max(1, Math.min(3, (BW - 260) / Math.max(1, spanX), (BH - 260) / Math.max(1, spanY)));
-    const toB = n => ({ x: BW / 2 + ((+n.x || 0) - cx) * k, y: BH / 2 + ((+n.y || 0) - cy) * k });
+    const x0 = qt(xs, 0.05),
+      x1 = qt(xs, 0.95),
+      y0 = qt(ys, 0.05),
+      y1 = qt(ys, 0.95);
+    const cx = (x0 + x1) / 2,
+      cy = (y0 + y1) / 2;
+    const k = Math.max(1, Math.min(3, (BW - 300) / Math.max(1, x1 - x0), (BH - 300) / Math.max(1, y1 - y0)));
+    const clampB = (v, max) => Math.max(90, Math.min(max - 90, v));
+    const toB = n => ({ x: clampB(BW / 2 + ((+n.x || 0) - cx) * k, BW), y: clampB(BH / 2 + ((+n.y || 0) - cy) * k, BH) });
     const fromB = (x, y) => ({ x: Math.round((x - BW / 2) / k + cx), y: Math.round((y - BH / 2) / k + cy) });
     const nb = nodes.map(n =>
       Object.assign({ id: n.id, name: n.name || '?', role: '', img: A().portraitOf(n.name, n.img) || '', group: n.kind || 'npc' }, toB(n))
