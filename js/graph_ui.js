@@ -515,7 +515,9 @@ window.OM_GRAPH_UI = (() => {
   /* 12-02 망령 「내 인연은 리스트업 저런식으로 하지 말고 목록 버튼 만든 뒤에 GM인 내가 보기/숨기기 편집할 수 있게. 화자 정리처럼 잘 해두도록. PC / 객원은 미리 분리해놓고」
     목록 창: PC · 객원 · NPC 칸(관계도 노드 종류 = 세션 노트 분류) + 숨긴 사람 칸. 칩을 누르면 가운데로, 👁 로 목록에서 숨기기(graph.mineHide · GM 이 정해 모든 기기에) */
   const MP = { q: '', cl: { npc: true, hid: true } };
-  function openMinePicker(el) {
+  async function openMinePicker(el) {
+    const nt = window.OM_NOTES && OM_NOTES.sheetCls ? await OM_NOTES.sheetCls().catch(() => null) : null;
+    const kindOf = n => (nt && nt.byName[String(n.name || '').trim()]) || n.kind;
     const g = G();
     const hide = g.mineHide || {};
     const cur = myNode();
@@ -523,9 +525,9 @@ window.OM_GRAPH_UI = (() => {
       .filter(n => n && n.kind !== 'org')
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
     const KINDS = [
-      ['pc', 'PC', n => n.kind === 'pc'],
-      ['guest', '객원', n => n.kind === 'guest'],
-      ['npc', 'NPC', n => n.kind !== 'pc' && n.kind !== 'guest']
+      ['pc', 'PC', n => kindOf(n) === 'pc'],
+      ['guest', '객원', n => kindOf(n) === 'guest'],
+      ['npc', 'NPC', n => kindOf(n) !== 'pc' && kindOf(n) !== 'guest']
     ];
     const tile = n => {
       const av = A().portraitOf(n.name, n.img || n.image);
