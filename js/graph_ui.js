@@ -11,6 +11,7 @@ window.OM_GRAPH_UI = (() => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   const $ = (s, r) => (r || document).querySelector(s);
+  const cssu = u => String(u || '').replace(/['"()\\\s]/g, c => encodeURIComponent(c));
   const V = { x: 0, y: 0, k: 1 };
   let drag = null,
     pan = null;
@@ -389,7 +390,8 @@ window.OM_GRAPH_UI = (() => {
   function myNode() {
     const ns = Object.values(G().nodes || {});
     if (gm()) {
-      const pcs = ns.filter(n => n.kind === 'pc' || n.kind === 'guest');
+      const hide = G().mineHide || {};
+      const pcs = ns.filter(n => (n.kind === 'pc' || n.kind === 'guest') && !hide[n.id]);
       if (MODE.me && G().nodes[MODE.me]) return G().nodes[MODE.me];
       return pcs[0] || null;
     }
@@ -405,7 +407,7 @@ window.OM_GRAPH_UI = (() => {
     const pcs = Object.values(nodes).filter(n => n.kind === 'pc' || n.kind === 'guest');
     const pick =
       gm() && pcs.length
-        ? `<select id="gme" class="gme">${pcs.map(n => `<option value="${n.id}" ${me && me.id === n.id ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select>`
+        ? `<button type="button" class="btn sm gmepick" id="gmeList" title="가운데에 둘 사람 고르기 · 목록에서 보이기/숨기기">👥 목록 <b>${esc(me ? me.name : '')}</b> ▾</button>`
         : '';
     const top = `<div class="gtop">${modeBar()}${pick}<span class="small dim gmhint">가운데가 나 · 가까울수록 랭크가 높다 · 누르면 자세히</span></div>`;
     if (!me) {
@@ -500,12 +502,8 @@ window.OM_GRAPH_UI = (() => {
       `<div class="gmine"><div class="gmsvgw"><svg class="gmsvg" viewBox="${-L} ${-L} ${L * 2} ${L * 2}" preserveAspectRatio="xMidYMid meet">${rings}<circle r="114" fill="none" stroke="#ffd23f" stroke-width="1.2" stroke-dasharray="3 6" opacity=".5"/>${lines}${monSvg}${others}${center}</svg></div>
    <div class="gmside"><div class="gmsh"><b>인연</b><span class="small dim">${links.length}명 · 포켓몬 ${mons.length}</span>${gm() ? '<span class="sp"></span><button class="btn xs" data-gadd title="가운데 사람과 다른 노드를 선으로 잇는다">+ 선</button>' : ''}</div><div class="gmlist">${list}</div><div class="small dim gmleg">노란 고리 = 내 포켓몬 · 빨간 점선과 ⚡ = 쇼크 · 칸 수 = 랭크 (0~10)</div></div></div>`;
     bindMode(el);
-    const sel = $('#gme', el);
-    if (sel)
-      sel.onchange = () => {
-        MODE.me = sel.value;
-        render(el);
-      };
+    const lb = $('#gmeList', el);
+    if (lb) lb.onclick = () => openMinePicker(el);
     const open = (oid, eid) => {
       if (gm() && eid) return editEdge(eid);
       openNode(oid);
@@ -513,6 +511,80 @@ window.OM_GRAPH_UI = (() => {
     el.querySelectorAll('.gmo,.gml,.gme0').forEach(x => (x.onclick = () => open(x.dataset.o, x.dataset.e)));
     /* 10-22 망령: 「내 인연」에서도 바로 선을 잇는다 — 한쪽은 가운데 사람, 다른 쪽은 아직 안 이어진 노드부터 */
     el.querySelectorAll('[data-gadd]').forEach(x => (x.onclick = () => editEdge(null, { a: me.id, skip: links.map(l => l.o.id) })));
+  }
+  /* 12-02 망령 「내 인연은 리스트업 저런식으로 하지 말고 목록 버튼 만든 뒤에 GM인 내가 보기/숨기기 편집할 수 있게. 화자 정리처럼 잘 해두도록. PC / 객원은 미리 분리해놓고」
+    목록 창: PC · 객원 · NPC 칸(관계도 노드 종류 = 세션 노트 분류) + 숨긴 사람 칸. 칩을 누르면 가운데로, 👁 로 목록에서 숨기기(graph.mineHide · GM 이 정해 모든 기기에) */
+  const MP = { q: '', cl: { npc: true, hid: true } };
+  function openMinePicker(el) {
+    const g = G();
+    const hide = g.mineHide || {};
+    const cur = myNode();
+    const ns = Object.values(g.nodes || {})
+      .filter(n => n && n.kind !== 'org')
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
+    const KINDS = [
+      ['pc', 'PC', n => n.kind === 'pc'],
+      ['guest', '객원', n => n.kind === 'guest'],
+      ['npc', 'NPC', n => n.kind !== 'pc' && n.kind !== 'guest']
+    ];
+    const tile = n => {
+      const av = A().portraitOf(n.name, n.img || n.image);
+      const h = !!hide[n.id];
+      return `<div class="sgt ${h ? 'hid' : ''} ${cur && cur.id === n.id ? 'sel' : ''}" data-mp="${n.id}" data-q="${esc((n.name || '').toLowerCase())}" title="${esc(n.name)} — 눌러서 가운데로"><i style="${av ? `background-image:url('${cssu(av)}')` : ''}">${av ? '' : esc([...(n.name || '?')][0] || '?')}</i><span class="sgn">${esc(n.name || '')}</span><button class="sgb" data-mph="${n.id}" title="${h ? '숨김 — 눌러서 목록에 보이기' : '목록에 보임 — 눌러서 숨기기'}">${h ? '🙈' : '👁'}</button></div>`;
+    };
+    const card = (k, title, list) => {
+      const cl = !!MP.cl[k];
+      return `<div class="sgc ${cl ? 'cl' : ''}"><div class="sgh"><button class="sgb sgtog" data-mpcl="${k}" title="${cl ? '펼치기' : '접기'}">${cl ? '▸' : '▾'}</button><b>${title}</b><small>${list.length}</small></div><div class="sgl">${list.map(tile).join('') || '<div class="sge">비어 있다</div>'}</div></div>`;
+    };
+    const shown = ns.filter(n => !hide[n.id]);
+    const cards =
+      KINDS.map(([k, lab, f]) => card(k, lab, shown.filter(f))).join('') +
+      card(
+        'hid',
+        '숨긴 사람',
+        ns.filter(n => hide[n.id])
+      );
+    const md = A()
+      .openModal(`<div class="mhead"><h2>내 인연 — 사람 고르기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+   <div class="sgtool"><input type="search" id="mp_q" placeholder="이름으로 찾기" value="${esc(MP.q)}"></div>
+   <div class="small dim" style="margin:4px 0 8px">칩을 누르면 그 사람을 가운데에 둔다. 👁 은 이 목록에 보이기/숨기기 — 숨긴 사람은 맨 아래 칸으로 간다. PC · 객원 · NPC 는 세션 노트 분류를 따른다.</div>
+   <div class="sgboard" id="mp_b">${cards}</div>`);
+    md.classList.add('wide', 'sgmodal');
+    const filt = () => {
+      const q = MP.q.trim().toLowerCase();
+      md.querySelectorAll('.sgt').forEach(t => (t.style.display = q && !t.dataset.q.includes(q) ? 'none' : ''));
+    };
+    filt();
+    $('#mp_q', md).oninput = e => {
+      MP.q = e.target.value;
+      filt();
+    };
+    md.querySelectorAll('[data-mpcl]').forEach(
+      b =>
+        (b.onclick = () => {
+          MP.cl[b.dataset.mpcl] = !MP.cl[b.dataset.mpcl];
+          A().closeModal();
+          openMinePicker(el);
+        })
+    );
+    md.querySelectorAll('[data-mph]').forEach(
+      b =>
+        (b.onclick = async e => {
+          e.stopPropagation();
+          const id = b.dataset.mph;
+          await A().set(['graph', 'mineHide', id], hide[id] ? null : 1);
+          A().closeModal();
+          openMinePicker(el);
+        })
+    );
+    md.querySelectorAll('[data-mp]').forEach(
+      t =>
+        (t.onclick = () => {
+          MODE.me = t.dataset.mp;
+          A().closeModal();
+          render(el);
+        })
+    );
   }
   /* ---------- 10-24 망령: 자동 정리 ----------
     힘 배치(Fruchterman–Reingold): 모든 노드는 서로 밀고, 선으로 이어진 노드는 당긴다(랭크가 높을수록 더 세게 · 짧게).
