@@ -117,7 +117,7 @@ window.OM_STATUS_UI = (() => {
               return ed
                 ? `<span class="stx-itw"><button type="button" class="stx-it none" data-sit="${m.id}" data-k="${x.k}" title="눌러서 소지품 착용"><small>소지품 ${x.k + 1}</small><b>＋ 착용</b></button>${x.k > 0 ? `<button type="button" class="stx-itx" data-sdel="${m.id}" data-k="${x.k}" title="이 칸 없애기">×</button>` : ''}</span>`
                 : `<span class="stx-it none"><small>소지품 ${x.k + 1}</small><span class="dim">비어 있음</span></span>`;
-            return `<span class="stx-itw"><button type="button" class="stx-it${x.gone ? ' gone' : ''}${dp ? ' dup' : ''}" ${ed ? `data-sit="${m.id}" data-k="${x.k}"` : 'disabled'} title="${esc(e)}${ed ? '\n— 눌러서 바꾸기' : ''}"><small>소지품 ${x.k + 1}${x.gone ? ' · 다 씀' : ''}${dp ? ' · 겹침' : ''}</small><b>${esc(n)}</b><span class="stx-sk">소켓 ${v == null ? '?' : v}</span></button>${ed && !x.gone ? `<button type="button" class="stx-itx" data-soff="${m.id}" data-k="${x.k}" title="떼기">×</button>` : ''}</span>`;
+            return `<span class="stx-itw"><button type="button" class="stx-it${x.gone ? ' gone' : ''}${dp ? ' dup' : ''}" ${ed ? `data-sit="${m.id}" data-k="${x.k}"` : 'disabled'} title="${esc(e)}${ed ? '\n— 눌러서 바꾸기' : ''}"><small>소지품 ${x.k + 1}${x.gone ? ' · 다 씀' : ''}${dp ? ' · 겹침' : ''}</small><b>${MK_ITEMICON.html(n)}${esc(n)}</b><span class="stx-sk">소켓 ${v == null ? '?' : v}</span></button>${ed && !x.gone ? `<button type="button" class="stx-itx" data-soff="${m.id}" data-k="${x.k}" title="떼기">×</button>` : ''}</span>`;
           }).join('') +
           (ed && (m.items2 || []).length < X2
             ? `<button type="button" class="stx-itadd" data-sadd="${m.id}" title="소지품 칸 더하기 (최대 ${X2 + 1}칸)">＋ 칸</button>`

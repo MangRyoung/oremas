@@ -1604,7 +1604,7 @@ window.OM_SHEET_UI = (() => {
   }
   function kiCards(m, QE) {
     const card = (lab, kind, name, effH, btns) =>
-      `<div class="kic ${kind}"><div class="kih"><span class="kit">${lab}</span>${QE ? `<b class="kin qe" data-qdb="${kind === 'trait' ? 'trait' : 'item'}" title="눌러서 DB 에서 골라 바꾸기">${esc(name || '없음')}</b>` : `<b class="kin">${esc(name || '없음')}</b>`}<span class="sp"></span>${QE ? btns : ''}</div>${name ? `<div class="kie dbmini">${effH}</div>` : ''}${name ? `<div class="kif">${autoBtn(m, kind, name, false).replace('<div class="small" style="margin-top:2px">', '<div>')}</div>` : ''}</div>`;
+      `<div class="kic ${kind}"><div class="kih"><span class="kit">${lab}</span>${kind === 'item' ? MK_ITEMICON.html(name) : ''}${QE ? `<b class="kin qe" data-qdb="${kind === 'trait' ? 'trait' : 'item'}" title="눌러서 DB 에서 골라 바꾸기">${esc(name || '없음')}</b>` : `<b class="kin">${esc(name || '없음')}</b>`}<span class="sp"></span>${QE ? btns : ''}</div>${name ? `<div class="kie dbmini">${effH}</div>` : ''}${name ? `<div class="kif">${autoBtn(m, kind, name, false).replace('<div class="small" style="margin-top:2px">', '<div>')}</div>` : ''}</div>`;
     return `<div class="kig">${card('특성', 'trait', m.ability, window.OM_DB_UI.effectHtml('trait', m.ability) || `<span class="small dim">${esc(m.abilityEff || '')}</span>`, '<button class="btn xs" data-qdb="trait">특성 변경</button>')}${card('소지품', 'item', m.item, window.OM_DB_UI.effectHtml('item', m.item) || `<span class="small dim">${esc(m.itemEff || '')}</span>`, `<button class="btn xs" data-qdb="item">${m.item ? '바꾸기' : '착용'}</button>${m.item ? '<button class="btn xs ghost" data-qitem0>떼기</button>' : ''}`)}${itemsXHtml(m, QE)}</div>`;
   }
   /* 소지품 2 · 3번 칸 (10-24 망령): 기본 1칸 · 조건에 따라 최대 3칸 — 칸 추가 · 지우기 · 바꾸기 */
@@ -1613,7 +1613,7 @@ window.OM_SHEET_UI = (() => {
     return (
       X.map(
         (x, k) =>
-          `<div class="kic item x"><div class="kih"><span class="kit">소지품 ${k + 2}</span>${QE ? `<b class="kin qe" data-qx="${k}" title="눌러서 DB 에서 골라 바꾸기">${esc(x.item || '없음')}</b>` : `<b class="kin">${esc(x.item || '없음')}</b>`}<span class="sp"></span>${QE ? `<button class="btn xs" data-qx="${k}">${x.item ? '바꾸기' : '착용'}</button><button class="btn xs ghost danger" data-qxdel="${k}" title="이 칸 지우기" aria-label="소지품 ${k + 2}번 칸 지우기">×</button>` : ''}</div>${x.item ? `<div class="kie dbmini">${window.OM_DB_UI.effectHtml('item', x.item) || `<span class="small dim">${esc(x.itemEff || '')}</span>`}</div>` : ''}</div>`
+          `<div class="kic item x"><div class="kih"><span class="kit">소지품 ${k + 2}</span>${MK_ITEMICON.html(x.item)}${QE ? `<b class="kin qe" data-qx="${k}" title="눌러서 DB 에서 골라 바꾸기">${esc(x.item || '없음')}</b>` : `<b class="kin">${esc(x.item || '없음')}</b>`}<span class="sp"></span>${QE ? `<button class="btn xs" data-qx="${k}">${x.item ? '바꾸기' : '착용'}</button><button class="btn xs ghost danger" data-qxdel="${k}" title="이 칸 지우기" aria-label="소지품 ${k + 2}번 칸 지우기">×</button>` : ''}</div>${x.item ? `<div class="kie dbmini">${window.OM_DB_UI.effectHtml('item', x.item) || `<span class="small dim">${esc(x.itemEff || '')}</span>`}</div>` : ''}</div>`
       ).join('') +
       (QE && X.length < 2
         ? `<button type="button" class="btn sm ghost kiadd" data-qxadd title="조건에 따라 소지품을 2 · 3개까지 지닐 수 있다">＋ 소지품 칸 <span class="dim">(${1 + X.length}/3)</span></button>`
