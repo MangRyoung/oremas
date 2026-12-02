@@ -2089,6 +2089,18 @@ window.OM_NOTES = (() => {
       return null;
     }
   }
+  /* 12-02 망령 「NPC는 하나도 안담겼고 객원들은 다 PC로」 → 「세션 노트 분류」: 웹툴 시트 탭 대분류가 쓰는 노트 시트 분류 (이름 → pc · guest · npc) */
+  async function sheetCls() {
+    const L = await linked();
+    if (!L) return null;
+    const docs = await S().ntDocs(L.id, secOf(L.id), ['pc', 'npc']);
+    const out = {};
+    for (const x of docs) {
+      const nm = grName(x).trim();
+      if (nm && !out[nm]) out[nm] = grKind(x);
+    }
+    return out;
+  }
   async function people() {
     const s = srcOf(curMapS());
     let camp = s && s.camp;
@@ -2111,6 +2123,7 @@ window.OM_NOTES = (() => {
       }));
   }
   return {
+    sheetCls,
     grSet,
     grRun,
     people,

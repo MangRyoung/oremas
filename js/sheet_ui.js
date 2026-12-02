@@ -199,8 +199,13 @@ window.OM_SHEET_UI = (() => {
     if (!(t && t.wild)) return '';
     const LL = (((ctx().ST || {}).state || {}).dg || {}).list || {};
     const dn = (t.wdg && LL[t.wdg] && (LL[t.wdg].n || '던전')) || wildDg(t.id);
-    return dn ? '야생 · ' + dn : '야생';
+    return (dn ? '야생 · ' + dn : '야생') + (wildBoss(t.id) ? ' · 보스' : '');
   };
+  /* 12-02 망령 「야생측도 분류별로 제대로 나뉘어 있는 것도 아니고」 → 「던전별 + 보스 따로」: 와일드 보스 포켓몬을 가진 야생은 「야생 · 던전 · 보스」 폴더 */
+  function wildBoss(tid) {
+    const mons = (((ctx().ST || {}).state || {}).roster || {}).mons || {};
+    return Object.values(mons).some(m => m && m.tid === tid && m.boss);
+  }
   /* 11-04 망령 「여기서도 폴더별로 접기 기능 · 야생 쪽은 접어두렴」: 「전체」 보기에서 폴더 머리를 누르면 접고 편다 — 이 브라우저에 방마다 저장 · 처음엔 「야생」만 접힘 */
   const CK = () => 'om_sfcl_' + ((ctx().ST || {}).room || '');
   function closedF() {
@@ -242,13 +247,14 @@ window.OM_SHEET_UI = (() => {
     } catch (e) {}
   }
   /* 12-01 망령 「이거 GM인 나는 PC / 객원 / NPC 분류로 큰 대분류도 필요해」: 폴더 줄 위에 대분류 줄 (GM 화면만).
-    폴더가 어느 대분류인지는 roster.sfk = {pc: [폴더…], guest: […], npc: […]} — GM 이 폴더 칩을 대분류 칩에 끌어다 놓아 정한다.
-    안 정한 폴더는 짐작한다: 「야생 …」 = NPC · 자리 주인이 있는 트레이너가 든 폴더 = PC · 그 밖은 「미정」 */
-  const FOLD_CLS = [
+    12-02 망령 「NPC는 하나도 안담겼고 객원들은 다 PC로 가있고」 → 「세션 노트 분류」: 폴더가 아니라 트레이너마다 정한다.
+    차례: GM 이 끌어다 정한 것(roster.stk = {트레이너id: 'pc'|'guest'|'npc'}) → 야생 = NPC → 세션 노트 시트 분류(이름으로 짝) → 관계도 노드 종류 → 시트 종류 NPC → 자리 주인 = PC → 미정 */
+  const SHEET_CLS = [
     ['pc', 'PC'],
     ['guest', '객원'],
     ['npc', 'NPC']
   ];
+  const isCls = k => SHEET_CLS.some(([x]) => x === k);
   const CLSK = () => 'om_sfcls_' + ((ctx().ST || {}).room || '');
   function curCls() {
     if (UI.cls == null) {
@@ -266,31 +272,61 @@ window.OM_SHEET_UI = (() => {
       localStorage.setItem(CLSK(), v);
     } catch (e) {}
   }
-  function foldCls(c, fold, ids) {
-    const saved = (c.r || {}).sfk || {};
-    const hit = FOLD_CLS.find(([k]) => (saved[k] || []).includes(fold));
-    if (hit) return hit[0];
-    if (/^야생/.test(fold)) return 'npc';
-    const seats = ((c.ST || {}).state || {}).seats || {} || {};
-    const trs = c.r.trainers || {};
-    return ids.some(id => foldOf(trs[id]) === fold && seats[id]) ? 'pc' : '';
+  /* 세션 노트 시트 분류 (이름 → pc · guest · npc) — 방마다 한 번 읽고 10분 뒤에 다시 읽는다 */
+  function ntClsMap(c) {
+    const room = (c.ST || {}).room || '';
+    const have = UI.ntCls && UI.ntCls.room === room ? UI.ntCls : null;
+    const old = !have || Date.now() - have.at > 600000;
+    if (old && c.gm && UI.ntClsBusy !== room && window.OM_NOTES && OM_NOTES.sheetCls) {
+      UI.ntClsBusy = room;
+      OM_NOTES.sheetCls()
+        .then(map => {
+          UI.ntCls = { room, map: map || {}, at: Date.now() };
+          A().renderScene();
+        })
+        .catch(() => (UI.ntCls = { room, map: {}, at: Date.now() }))
+        .finally(() => (UI.ntClsBusy = ''));
+    }
+    return have ? have.map : null;
   }
-  async function setFoldCls(c, fold, cls) {
-    const saved = (c.r || {}).sfk || {};
-    const next = {};
-    for (const [k] of FOLD_CLS) next[k] = (saved[k] || []).filter(f => f !== fold);
-    if (next[cls]) next[cls].push(fold);
-    await A().set(['roster', 'sfk'], next);
+  function trCls(c, id) {
+    const t = (c.r.trainers || {})[id];
+    if (!t) return '';
+    const saved = (c.r || {}).stk || {};
+    if (isCls(saved[id])) return saved[id];
+    if (t.wild) return 'npc';
+    const nm = String(t.name || '').trim();
+    const nt = ntClsMap(c);
+    if (nt && isCls(nt[nm])) return nt[nm];
+    const st = (c.ST || {}).state || {};
+    const node = Object.values((st.graph || {}).nodes || {}).find(n => n && n.name === nm && isCls(n.kind));
+    if (node) return node.kind;
+    if (t.kind === 'npc') return 'npc';
+    return (st.seats || {})[id] ? 'pc' : '';
+  }
+  async function setTrCls(c, ids, cls) {
+    const next = Object.assign({}, (c.r || {}).stk || {});
+    for (const id of ids) {
+      if (cls) next[id] = cls;
+      else delete next[id];
+    }
+    await A().set(['roster', 'stk'], next);
   }
   function clsRowHTML(c, idsAll, picked) {
-    const trs = c.r.trainers || {};
-    const count = k => idsAll.filter(id => foldCls(c, foldOf(trs[id]), idsAll) === k).length;
+    const count = k => idsAll.filter(id => trCls(c, id) === k).length;
+    const tip = v =>
+      v === '*'
+        ? '대분류 가리지 않기'
+        : v
+          ? '시트 탭(한 명) · 폴더 칩(폴더 전체)을 여기에 끌어다 놓으면 이 대분류로'
+          : '여기에 끌어다 놓으면 직접 정한 것을 지우고 자동(세션 노트 분류)으로';
     const chip = (v, lab, n) =>
-      `<button type="button" class="tfold tcl ${picked === v ? 'on' : ''}" data-tcls="${v}" title="${v === '*' ? '대분류 가리지 않기' : '폴더 칩을 여기에 끌어다 놓으면 이 대분류로'}">${esc(lab)} <span class="n">${n}</span></button>`;
+      `<button type="button" class="tfold tcl ${picked === v ? 'on' : ''}" data-tcls="${v}" title="${tip(v)}">${esc(lab)} <span class="n">${n}</span></button>`;
     const none = count('');
-    return `<div class="tfolds tclsrow">${chip('*', '모두', idsAll.length)}${FOLD_CLS.map(([k, lab]) => chip(k, lab, count(k))).join('')}${none ? chip('', '미정', none) : ''}</div>`;
+    return `<div class="tfolds tclsrow">${chip('*', '모두', idsAll.length)}${SHEET_CLS.map(([k, lab]) => chip(k, lab, count(k))).join('')}${chip('', '미정', none)}</div>`;
   }
   function clsBind(el, c) {
+    const trs = c.r.trainers || {};
     el.querySelectorAll('[data-tcls]').forEach(b => {
       b.onclick = () => {
         setCls(b.dataset.tcls);
@@ -300,7 +336,8 @@ window.OM_SHEET_UI = (() => {
       };
       if (b.dataset.tcls === '*') return;
       b.ondragover = e => {
-        if (![...e.dataTransfer.types].includes('text/om-fold')) return;
+        const ty = [...e.dataTransfer.types];
+        if (!ty.includes('text/om-fold') && !ty.includes('text/om-tid')) return;
         e.preventDefault();
         b.classList.add('drop');
       };
@@ -309,9 +346,12 @@ window.OM_SHEET_UI = (() => {
         e.preventDefault();
         b.classList.remove('drop');
         const fold = e.dataTransfer.getData('text/om-fold');
-        if (!fold) return;
-        await setFoldCls(c, fold, b.dataset.tcls);
-        A().toast(`${fold} → ${(FOLD_CLS.find(x => x[0] === b.dataset.tcls) || ['', '미정'])[1]}`);
+        const tid = e.dataTransfer.getData('text/om-tid');
+        const ids = fold ? Object.keys(trs).filter(id => foldOf(trs[id]) === fold) : trs[tid] ? [tid] : [];
+        if (!ids.length) return;
+        await setTrCls(c, ids, b.dataset.tcls);
+        const lab = (SHEET_CLS.find(x => x[0] === b.dataset.tcls) || ['', '자동'])[1];
+        A().toast(`${fold || trs[tid].name} → ${lab}`);
         A().renderScene();
       };
     });
@@ -371,33 +411,28 @@ window.OM_SHEET_UI = (() => {
     const idsAll = Object.keys(trs)
       .filter(id => canSee(c, id))
       .sort((a, b) => (trs[a].ord || 0) - (trs[b].ord || 0) || String(trs[a].name || '').localeCompare(String(trs[b].name || '')));
-    const clsOn = c.gm && idsAll.some(id => foldOf(trs[id]));
+    const clsOn = c.gm && idsAll.length > 0;
     let clsPick = clsOn ? curCls() : '*';
-    if (clsPick !== '*' && !idsAll.some(id => foldCls(c, foldOf(trs[id]), idsAll) === clsPick)) clsPick = '*';
-    const ids = clsPick === '*' ? idsAll : idsAll.filter(id => foldCls(c, foldOf(trs[id]), idsAll) === clsPick);
+    if (clsPick !== '*' && !idsAll.some(id => trCls(c, id) === clsPick)) clsPick = '*';
+    const ids = clsPick === '*' ? idsAll : idsAll.filter(id => trCls(c, id) === clsPick);
     const FO = Array.isArray((c.r || {}).sfo) ? c.r.sfo : [];
     const foi = f => {
       const i = FO.indexOf(f);
       return i < 0 ? 1e4 + (/^야생/.test(f) ? 5e3 : 0) : i;
     }; /* 11-04 망령 「폴더끼리 드래그로 좌우 옮길 수 있게」: roster.sfo = 폴더 순서 (GM) · 없는 폴더는 이름순, 야생은 뒤로 */
-    const folds = [...new Set(ids.map(id => foldOf(trs[id])))].filter(Boolean).sort((a, b) => foi(a) - foi(b) || a.localeCompare(b));
+    /* 같은 던전의 야생은 보스 폴더를 앞에 */
+    const wkey = f => (!/^야생/.test(f) ? f : f.endsWith(' · 보스') ? f.slice(0, -5) + '\u0001' : f + '\u0002');
+    const folds = [...new Set(ids.map(id => foldOf(trs[id])))].filter(Boolean).sort((a, b) => foi(a) - foi(b) || wkey(a).localeCompare(wkey(b)));
     const nUn = ids.filter(id => !foldOf(trs[id])).length;
-    const isW = f => /^야생/.test(f || '');
-    const wN = ids.filter(id => isW(foldOf(trs[id]))).length;
     let F = folds.length ? curFold() : '*';
-    if (F !== '*' && (F === '@야생' ? !wN : F === '' ? !nUn : !folds.includes(F))) F = '*';
+    if (F !== '*' && (F === '' ? !nUn : !folds.includes(F))) F = '*';
     const fo = id => {
       const f = foldOf(trs[id]);
       return f ? folds.indexOf(f) : folds.length;
     };
-    /* 11-04: 위 폴더 줄에서는 「야생 · 던전」 폴더들을 칩 하나 「야생」(@야생)으로 · 「전체」 보기에서도 야생은 접는 묶음 하나 */
-    const shown =
-      F === '*'
-        ? ids.slice().sort((a, b) => fo(a) - fo(b))
-        : F === '@야생'
-          ? ids.filter(id => isW(foldOf(trs[id]))).sort((a, b) => fo(a) - fo(b))
-          : ids.filter(id => foldOf(trs[id]) === F);
-    const gk = f => (F === '*' && isW(f) ? '야생' : f || '미분류');
+    /* 12-02 망령 「야생측도 분류별로 제대로 나뉘어」: 「야생 · 던전」 · 「야생 · 던전 · 보스」 폴더를 칩 하나로 묶지 않고 따로 보인다 (11-04 의 「야생」 한 칩은 걷음) */
+    const shown = F === '*' ? ids.slice().sort((a, b) => fo(a) - fo(b)) : ids.filter(id => foldOf(trs[id]) === F);
+    const gk = f => f || '미분류';
     const CLs = F === '*' && folds.length;
     const CL = new Proxy({}, { get: (o, f) => (CLs && f !== '미분류' ? isCl(f) : CLs && isCl('미분류')) });
     const vis = shown.filter(id => !CL[gk(foldOf(trs[id]))]);
@@ -405,7 +440,7 @@ window.OM_SHEET_UI = (() => {
       UI.tid = vis.includes(c.seat) ? c.seat : vis[0] || shown[0] || ids[0] || '';
     const t = trs[UI.tid];
     const fchip = (v, lab, n) =>
-      `<button type="button" class="tfold ${F === v ? 'on' : ''}" data-tfold="${esc(v)}" ${c.gm && v !== '*' && v !== '' && v !== '@야생' ? 'draggable="true" title="끌어서 폴더 순서 바꾸기 · 시트 탭을 여기 놓으면 이 폴더로"' : ''}>${v === '*' || v === '' ? '' : '<i class="fic" aria-hidden="true"></i>'}${esc(lab)} <span class="n">${n}</span></button>`;
+      `<button type="button" class="tfold ${F === v ? 'on' : ''}" data-tfold="${esc(v)}" ${c.gm && v !== '*' && v !== '' ? 'draggable="true" title="끌어서 폴더 순서 바꾸기 · 시트 탭을 여기 놓으면 이 폴더로"' : ''}>${v === '*' || v === '' ? '' : '<i class="fic" aria-hidden="true"></i>'}${esc(lab)} <span class="n">${n}</span></button>`;
     /* 11-08 망령 「모두 동기화 버튼 만들어」: 지금 고른 폴더 칩(전체면 전부)에 있는 제작기 트레이너 — 「+ 새 트레이너」 시트는 뺀다 · 12-01 야생은 제작기에서 온 것(mkId)만 넣는다 */
     const syncIds = shown.filter(id => {
       const x = trs[id];
@@ -418,9 +453,8 @@ window.OM_SHEET_UI = (() => {
    ${
      folds.length
        ? `<div class="tfolds">${fchip('*', '전체', ids.length)}${folds
-           .filter(f => !isW(f))
            .map(f => fchip(f, f, ids.filter(id => foldOf(trs[id]) === f).length))
-           .join('')}${wN ? fchip('@야생', '야생', wN) : ''}${nUn ? fchip('', '미분류', nUn) : ''}</div>`
+           .join('')}${nUn ? fchip('', '미분류', nUn) : ''}</div>`
        : ''
    }
    <div class="ttabs">${shown
@@ -429,7 +463,7 @@ window.OM_SHEET_UI = (() => {
        const fk = f;
        const cl = !!CL[fk];
        const sep =
-         (F === '*' || F === '@야생') && folds.length && f !== lastF
+         F === '*' && folds.length && f !== lastF
            ? `<button type="button" class="tfsep${cl ? ' cl' : ''}" data-tfcl="${esc(fk)}" title="${cl ? '펼치기' : '접기'}">${cl ? '▸' : '▾'} ${esc(fk)}${cl ? ` <span class="n">${shown.filter(x => gk(foldOf(trs[x])) === fk).length}</span>` : ''}</button>`
            : '';
        lastF = f;
@@ -488,7 +522,6 @@ window.OM_SHEET_UI = (() => {
       b.ondrop = async e => {
         e.preventDefault();
         b.classList.remove('drop');
-        if (b.dataset.tfold === '@야생') return;
         const fd = e.dataTransfer.getData('text/om-fold');
         if (fd) {
           if (fd === b.dataset.tfold || !b.dataset.tfold) return;
