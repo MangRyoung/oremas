@@ -421,7 +421,7 @@ window.OM_SHEET_UI = (() => {
       return i < 0 ? 1e4 + (/^야생/.test(f) ? 5e3 : 0) : i;
     }; /* 11-04 망령 「폴더끼리 드래그로 좌우 옮길 수 있게」: roster.sfo = 폴더 순서 (GM) · 없는 폴더는 이름순, 야생은 뒤로 */
     /* 같은 던전의 야생은 보스 폴더를 앞에 */
-    const wkey = f => (!/^야생/.test(f) ? f : f.endsWith(' · 보스') ? f.slice(0, -5) + '\u0001' : f + '\u0002');
+    const wkey = f => (!/^야생/.test(f) ? f : f.endsWith(' · 보스') ? f.slice(0, -5) + ' 0' : f + ' 1');
     const folds = [...new Set(ids.map(id => foldOf(trs[id])))].filter(Boolean).sort((a, b) => foi(a) - foi(b) || wkey(a).localeCompare(wkey(b)));
     const nUn = ids.filter(id => !foldOf(trs[id])).length;
     let F = folds.length ? curFold() : '*';
