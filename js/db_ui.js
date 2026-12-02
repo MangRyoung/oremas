@@ -207,6 +207,10 @@ window.OM_DB_UI = (() => {
       return q.length >= 2 && r.search.toLowerCase().includes(q);
     });
   }
+  /* 12-02 망령 「여기선 왜 소지품 아이콘 안뜸?」: 고르기 창 소지품 목록 · 상세에도 제작기와 같은 아이콘 */
+  function itemIco(name) {
+    return UI.kind === 'item' ? MK_ITEMICON.html(name) : '';
+  }
   function drawList() {
     const md = $('.modal');
     if (!md) return;
@@ -220,7 +224,7 @@ window.OM_DB_UI = (() => {
         .slice(0, UI.lim)
         .map(
           r =>
-            `<div class="dbi ${r.name === UI.sel ? 'on' : ''}" data-n="${esc(r.name)}"><div class="dbh">${r.img ? `<img src="${esc(r.img)}">` : ''}${r.type ? A().typeChip(r.type) : ''}<b>${esc(r.name)}</b>${r.tags
+            `<div class="dbi ${r.name === UI.sel ? 'on' : ''}" data-n="${esc(r.name)}"><div class="dbh">${r.img ? `<img src="${esc(r.img)}">` : ''}${r.type ? A().typeChip(r.type) : ''}${itemIco(r.name)}<b>${esc(r.name)}</b>${r.tags
               .slice(0, 2)
               .map(t => `<span class="dbtag sm">${esc(t)}</span>`)
               .join('')}</div><div class="dbe">${esc(r.summary)}</div></div>`
@@ -264,7 +268,7 @@ window.OM_DB_UI = (() => {
     }
     const isGm = A().ST.role === 'gm';
     const ov = UI.kind === 'state' ? ((A().ST.state.dbx || {}).st || {})[r.key] : ((A().ST.state.dbx || {})[UI.kind] || {})[r.name];
-    el.innerHTML = `<div class="dbcard"><div class="dbth">${r.img ? `<img src="${esc(r.img)}">` : ''}${r.type ? A().typeChip(r.type) : ''}<b>${esc(r.name)}</b><span class="sp"></span>${r.tags.map(t => `<span class="dbtag">${esc(t)}</span>`).join('')}</div><div class="dbtb">${r.html}${UI.kind === 'move' ? mvAuto(r.name) : ''}</div><div class="dbfoot">${isGm ? `<button class="btn sm ghost" id="dbedit">수정</button><button class="btn sm ghost" id="dbdup">사본</button>${ov ? '<button class="btn sm ghost" id="dbrevert">기본으로</button>' : ''}<button class="btn sm ghost danger" id="dbdel">삭제</button>` : ''}<span class="sp"></span>${UI.pick ? `<button class="btn pri" id="dbpick">이 걸로</button>` : ''}</div></div>`;
+    el.innerHTML = `<div class="dbcard"><div class="dbth">${r.img ? `<img src="${esc(r.img)}">` : ''}${r.type ? A().typeChip(r.type) : ''}${itemIco(r.name)}<b>${esc(r.name)}</b><span class="sp"></span>${r.tags.map(t => `<span class="dbtag">${esc(t)}</span>`).join('')}</div><div class="dbtb">${r.html}${UI.kind === 'move' ? mvAuto(r.name) : ''}</div><div class="dbfoot">${isGm ? `<button class="btn sm ghost" id="dbedit">수정</button><button class="btn sm ghost" id="dbdup">사본</button>${ov ? '<button class="btn sm ghost" id="dbrevert">기본으로</button>' : ''}<button class="btn sm ghost danger" id="dbdel">삭제</button>` : ''}<span class="sp"></span>${UI.pick ? `<button class="btn pri" id="dbpick">이 걸로</button>` : ''}</div></div>`;
     const p = $('#dbpick', md);
     if (p) p.onclick = choose;
     if (UI.kind === 'state') {
