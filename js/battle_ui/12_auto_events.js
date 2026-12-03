@@ -3480,7 +3480,7 @@
     return d && d.hits ? d.hits.filter(h => h.hit > 0).map(h => (am ? Math.floor(h.value * am) : h.value)) : [];
   }
   /* 11-04 20:03 망령 「때렸을 때 적용된 배율 효과 로그에 보기 좋게 · 맞았을 때도 — 서로 뭐가 적용됐는지」: 대상 하나에 들어간 배율 — pub(전체기 · 날씨 · 필드 · 벽 · 화상 · 도우미 …) · atk(자속 · 소지품 · 특성 · 충전 …) · grd(받는 쪽 완화) */
-  function mulParts(r, md) {
+  function mulParts(r, md, atk) {
     const def = r.def;
     const crit = (r.hits || []).some(h => h.v === 2);
     const O = r._opt || {};
@@ -3530,9 +3530,23 @@
         ak.unshift(pub[i]);
         pub.splice(i, 1);
       }
-    return { pub, atk: ak, grd: gd };
+    const sa = statMulTxt(atk, D.atkStat, H0.am);
+    if (sa) (HIDE_IT.test(sa) ? ak : pub).push(sa);
+    const sd = statMulTxt(def, D.defStat, H0.dm);
+    return { pub, atk: ak, grd: gd, dst: sd ? [sd] : [] };
   }
   const HIDE_IT = /구애(머리띠|안경|스카프)|구애류/;
+  /* 12-03 망령 「카드에 받는 쪽 특방 ×1.3 처럼 능력치 배율도」: 대미지 계산에 실제로 쓴 능력치 배율(엔진 hits[].am · dm — 랭크 빼고 · 급소 무시 뒤) — 출처 이름까지.
+    받는 쪽은 dst 로 따로 돌려준다(grd 는 HP 창에서 곱하는 「위력 완화」라 섞지 않는다) */
+  function statMulTxt(mon, stat, v) {
+    if (!stat || !(+v > 0) || Math.abs(+v - 1) < 0.002) return '';
+    const F = (mon && mon.fx) || {};
+    const on = e => e && e.name && e.stats && e.stats[stat];
+    const cOn = FX() && FX().cmod && mon && FX().cmod(mon, stat) !== 1;
+    const names = [...(F.mults || []).filter(on), ...(cOn ? (F.cmults || []).filter(on) : [])].map(e => e.name);
+    const src = [...new Set(names)];
+    return `${STAT_KO[stat] || stat} ×${Math.round(+v * 1000) / 1000}${src.length ? ' (' + src.join(' · ') + ')' : ''}`;
+  }
   function atkMul(r, md) {
     const ck = id => {
       const el = md ? $('#' + id, md) : document.getElementById(id);

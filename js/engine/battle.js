@@ -12,21 +12,27 @@ window.OM_BATTLE = (() => {
   const floor = Math.floor;
 
   /* 능력치 실수치 × 랭크 × mod (get_status_values). ignore: -1 없음 / 0 상승(랭크+)·강화(배율) 무시 / 1 감소·저하 무시 / 2 랭크 상승만 / 3 배율 강화만 / 4 랭크 감소만 / 5 배율 저하만 / 6 랭크 변화 모두 / 7 랭크·배율 변화 모두 / 8 배율 변화 모두 */
+  /* 11-08 23:12: 매직룸 · 금제 · 서투름이면 소지품 배율(검은철구 · 반짝가루 …)을 뺀다
+    11-10 망령 「상태 · 날씨 토큰으로 자동」: 조건부 배율(근성 · 이상한비늘 · 플라워기프트 …)은 지금 조건이 맞을 때만 곱한다 */
+  /* 12-03 망령 「마제망토 특방 1.3배가 카드에 안 뜬다」 → 받는 쪽 능력치를 mod 로 통째 넘기고 있어 조건부 배율(cmod) · 소지품 무효(itemOffMult)가 대미지에서 빠졌다:
+    modMul = 그 위에 더 곱할 것(구애 · 순풍 · 습지), modStat = 배율을 읽을 능력(원더룸 — 실수치만 맞바꾸고 배율은 원래 능력 것) */
   function statValue(mon, stat, opt) {
     opt = opt || {};
     const base = stat === 'accuracy' || stat === 'evasion' ? 1 : mon.stats[STATS.indexOf(stat)] || 0;
+    const ms = opt.modStat || stat;
     let r = +((mon.rank || {})[stat] || 0),
-      m = +((mon.mod || {})[stat] || 1);
+      m = +((mon.mod || {})[ms] || 1);
     {
       const F = window.OM_FIELD;
-      const off = F && F.itemOffMult ? F.itemOffMult(mon, stat) : 1;
+      const off = F && F.itemOffMult ? F.itemOffMult(mon, ms) : 1;
       if (off && off !== 1) m = Math.round((m / off) * 1000) / 1000;
     }
     {
       const X = window.OM_FX;
-      const cm = X && X.cmod ? X.cmod(mon, stat) : 1;
+      const cm = X && X.cmod ? X.cmod(mon, ms) : 1;
       if (cm && cm !== 1) m = Math.round(m * cm * 1000) / 1000;
-    } /* 11-10 망령 「상태 · 날씨 토큰으로 자동」: 조건부 배율(근성 · 이상한비늘 · 플라워기프트 …)은 지금 조건이 맞을 때만 곱한다 */ /* 11-08 23:12: 매직룸 · 금제 · 서투름이면 소지품 배율(검은철구 · 반짝가루 …)을 뺀다 */
+    }
+    if (opt.modMul != null && +opt.modMul !== 1) m = Math.round(m * +opt.modMul * 1000) / 1000;
     if (opt.rank != null) r = +opt.rank;
     if (opt.mod != null) m = +opt.mod;
     const ig = opt.ignore == null ? -1 : +opt.ignore;
@@ -254,11 +260,8 @@ window.OM_BATTLE = (() => {
                       : o.ignoreDef
           : o.ignoreDef,
         /* 급소: 방어 측 상승은 늘 무시 + 호출자가 준 무시를 합친다 */ rank: +((def.rank || {})[defStat] || 0),
-        mod:
-          ((def.mod || {})[defStat] || 1) *
-          (o.choiceDef ? 1.5 : 1) *
-          (o.tailwindDef && defStat === 'speed' ? 2 : 1) *
-          (o.swampDef && defStat === 'speed' ? 0.25 : 1)
+        modStat: defStat,
+        modMul: (o.choiceDef ? 1.5 : 1) * (o.tailwindDef && defStat === 'speed' ? 2 : 1) * (o.swampDef && defStat === 'speed' ? 0.25 : 1)
       });
       /* 11-07 망령 「급소가 방어강화를 못 뚫는다 — 급소는 열매 반감 빼곤 방호를 다 뚫는다」: 받는 쪽 능력 배율(날씨 · 창에 넣은 방어 배율) ×1 초과도 급소면 버린다 */
       let D = dv.value * (crit ? Math.min(1, num(o.defMul, 1)) : num(o.defMul, 1));
@@ -273,7 +276,7 @@ window.OM_BATTLE = (() => {
         mx = floor(res);
       const rnd = (d(o, 16) + 84) / 100;
       const val = h > 0 ? floor(res * rnd) : 0;
-      out.push({ hit: h, crit, base: res, min: mn, max: mx, rnd, value: val, A, D, L, P: Pc, M, wall: wallCur });
+      out.push({ hit: h, crit, base: res, min: mn, max: mx, rnd, value: val, A, D, L, P: Pc, M, wall: wallCur, am: av.mod, dm: dv.mod });
       if (h > 0) {
         total += val;
         minSum += mn;

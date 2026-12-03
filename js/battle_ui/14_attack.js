@@ -3296,8 +3296,9 @@
           return `→ ${V(c, r.def).name}: ${hit}${mh}${cr ? ' · ' + cr : ''}${r.dmg ? ` · 대미지 ${Math.floor(r.dmg.total * am)}${r.hits.length > 1 ? ' (' + r.hits.length + '회)' : ''} · 상성 ×${r.eff.value}` : ' (변화기)'}${
             r.dmg
               ? (() => {
-                  const P = mulParts(r, md);
-                  return P.pub.length ? '\n   ✦ 배율  ' + P.pub.join(' · ') : '';
+                  const P = mulParts(r, md, atk);
+                  const all = [...P.pub, ...P.dst.map(t => '받는 쪽 ' + t)];
+                  return all.length ? '\n   ✦ 배율  ' + all.join(' · ') : '';
                 })()
               : ''
           }${(r.sec || []).map(x => '\n   ' + x.line).join('')}`;
@@ -3875,7 +3876,7 @@ ${(() => {
         dealtAny = true;
         const am = atkMul(r, md);
         /* 10-27 제보: HP 창에 감쇄 요소가 다 안 보였다 — 기본 대미지에 이미 들어간 배율을 적어 둔다. pub = 누구나 봐도 되는 것(전체기 · 화상 · 날씨 · 필드 · 벽 · 받는 쪽 완화 …), atk = 공격 쪽 보정(소지품 · 특성 · 자속 …, 공격 쪽을 다룰 수 있는 사람만) */
-        const hfx = mulParts(r, md);
+        const hfx = mulParts(r, md, atk);
         if (RESULT.mv.cat !== '변화') def.hitT = +nb.turn || 0; /* 11-09 감우 55: 이번 턴 공격을 받았다 (힘껏펀치류 실패) */
         {
           const T0 = +ctx().b.turn || 0;

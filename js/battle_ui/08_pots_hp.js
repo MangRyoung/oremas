@@ -336,7 +336,7 @@
     const isW = t => /」 피해 ×[\d.]+(?: \(더블\))? · 급소면 무시$/.test(String(t)),
       wG = (F.grd || []).filter(isW),
       gR = (F.grd || []).filter(t => !isW(t)); /* 11-09 망령: 벽 이름표(_wall)는 기본 대미지에 이미 들어간 것 — 「위력 완화」 칩 옆에 붙이지 않는다 */
-    const inB = [...(F.pub || []), ...wG, ...(seeAtk ? F.atk || [] : [])];
+    const inB = [...(F.pub || []), ...(F.dst || []).map(t => '받는 쪽 ' + t), ...wG, ...(seeAtk ? F.atk || [] : [])];
     const hidN = seeAtk ? 0 : (F.atk || []).length;
     return `<div class="hfx small" style="margin:6px 0;padding:6px 8px;border:1px dashed var(--line,#888);border-radius:8px"><div><b>기본 대미지에 이미 들어감</b> ${inB.length ? inB.map(chip).join(' ') : '<span class="dim">없음</span>'}${hidN ? ` <span class="dim">+ 공격 쪽 보정 ${hidN}개 (공격 쪽만 볼 수 있다)</span>` : ''}${lh.crit ? ' ' + chip('급소') : ''}</div>
    <div style="margin-top:4px"><b>여기서 곱함</b> ${chip('상성 ×' + lh.eff)} ${lh.guard && lh.guard !== 1 ? chip('위력 완화 ×' + lh.guard + (gR.length ? ' — ' + gR.join(' · ') : '')) : ''} <span class="dim">· 반감열매 · 대미지 보정 · 버티기는 아래 칸</span></div></div>`;
@@ -785,6 +785,7 @@
                   (A0.length ? '\n   ✦ 공격 쪽  ' + A0.join(' · ') : '') +
                   (() => {
                     const G = [
+                      ...(H.dst || []),
                       ...(H.grd || [])
                         .map(x => (saved ? x : String(x).replace(/\s*·?\s*빈사 견딤$/, '')))
                         .filter(x => !/」\s*(급소 없음)?$/.test(x))

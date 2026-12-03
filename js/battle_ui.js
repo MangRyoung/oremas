@@ -13110,7 +13110,7 @@ window.OM_BATTLE_UI = (() => {
     const isW = t => /」 피해 ×[\d.]+(?: \(더블\))? · 급소면 무시$/.test(String(t)),
       wG = (F.grd || []).filter(isW),
       gR = (F.grd || []).filter(t => !isW(t)); /* 11-09 망령: 벽 이름표(_wall)는 기본 대미지에 이미 들어간 것 — 「위력 완화」 칩 옆에 붙이지 않는다 */
-    const inB = [...(F.pub || []), ...wG, ...(seeAtk ? F.atk || [] : [])];
+    const inB = [...(F.pub || []), ...(F.dst || []).map(t => '받는 쪽 ' + t), ...wG, ...(seeAtk ? F.atk || [] : [])];
     const hidN = seeAtk ? 0 : (F.atk || []).length;
     return `<div class="hfx small" style="margin:6px 0;padding:6px 8px;border:1px dashed var(--line,#888);border-radius:8px"><div><b>기본 대미지에 이미 들어감</b> ${inB.length ? inB.map(chip).join(' ') : '<span class="dim">없음</span>'}${hidN ? ` <span class="dim">+ 공격 쪽 보정 ${hidN}개 (공격 쪽만 볼 수 있다)</span>` : ''}${lh.crit ? ' ' + chip('급소') : ''}</div>
    <div style="margin-top:4px"><b>여기서 곱함</b> ${chip('상성 ×' + lh.eff)} ${lh.guard && lh.guard !== 1 ? chip('위력 완화 ×' + lh.guard + (gR.length ? ' — ' + gR.join(' · ') : '')) : ''} <span class="dim">· 반감열매 · 대미지 보정 · 버티기는 아래 칸</span></div></div>`;
@@ -13559,6 +13559,7 @@ window.OM_BATTLE_UI = (() => {
                   (A0.length ? '\n   ✦ 공격 쪽  ' + A0.join(' · ') : '') +
                   (() => {
                     const G = [
+                      ...(H.dst || []),
                       ...(H.grd || [])
                         .map(x => (saved ? x : String(x).replace(/\s*·?\s*빈사 견딤$/, '')))
                         .filter(x => !/」\s*(급소 없음)?$/.test(x))
@@ -20461,7 +20462,7 @@ window.OM_BATTLE_UI = (() => {
     return d && d.hits ? d.hits.filter(h => h.hit > 0).map(h => (am ? Math.floor(h.value * am) : h.value)) : [];
   }
   /* 11-04 20:03 망령 「때렸을 때 적용된 배율 효과 로그에 보기 좋게 · 맞았을 때도 — 서로 뭐가 적용됐는지」: 대상 하나에 들어간 배율 — pub(전체기 · 날씨 · 필드 · 벽 · 화상 · 도우미 …) · atk(자속 · 소지품 · 특성 · 충전 …) · grd(받는 쪽 완화) */
-  function mulParts(r, md) {
+  function mulParts(r, md, atk) {
     const def = r.def;
     const crit = (r.hits || []).some(h => h.v === 2);
     const O = r._opt || {};
@@ -20511,9 +20512,23 @@ window.OM_BATTLE_UI = (() => {
         ak.unshift(pub[i]);
         pub.splice(i, 1);
       }
-    return { pub, atk: ak, grd: gd };
+    const sa = statMulTxt(atk, D.atkStat, H0.am);
+    if (sa) (HIDE_IT.test(sa) ? ak : pub).push(sa);
+    const sd = statMulTxt(def, D.defStat, H0.dm);
+    return { pub, atk: ak, grd: gd, dst: sd ? [sd] : [] };
   }
   const HIDE_IT = /구애(머리띠|안경|스카프)|구애류/;
+  /* 12-03 망령 「카드에 받는 쪽 특방 ×1.3 처럼 능력치 배율도」: 대미지 계산에 실제로 쓴 능력치 배율(엔진 hits[].am · dm — 랭크 빼고 · 급소 무시 뒤) — 출처 이름까지.
+    받는 쪽은 dst 로 따로 돌려준다(grd 는 HP 창에서 곱하는 「위력 완화」라 섞지 않는다) */
+  function statMulTxt(mon, stat, v) {
+    if (!stat || !(+v > 0) || Math.abs(+v - 1) < 0.002) return '';
+    const F = (mon && mon.fx) || {};
+    const on = e => e && e.name && e.stats && e.stats[stat];
+    const cOn = FX() && FX().cmod && mon && FX().cmod(mon, stat) !== 1;
+    const names = [...(F.mults || []).filter(on), ...(cOn ? (F.cmults || []).filter(on) : [])].map(e => e.name);
+    const src = [...new Set(names)];
+    return `${STAT_KO[stat] || stat} ×${Math.round(+v * 1000) / 1000}${src.length ? ' (' + src.join(' · ') + ')' : ''}`;
+  }
   function atkMul(r, md) {
     const ck = id => {
       const el = md ? $('#' + id, md) : document.getElementById(id);
@@ -24732,8 +24747,9 @@ window.OM_BATTLE_UI = (() => {
           return `→ ${V(c, r.def).name}: ${hit}${mh}${cr ? ' · ' + cr : ''}${r.dmg ? ` · 대미지 ${Math.floor(r.dmg.total * am)}${r.hits.length > 1 ? ' (' + r.hits.length + '회)' : ''} · 상성 ×${r.eff.value}` : ' (변화기)'}${
             r.dmg
               ? (() => {
-                  const P = mulParts(r, md);
-                  return P.pub.length ? '\n   ✦ 배율  ' + P.pub.join(' · ') : '';
+                  const P = mulParts(r, md, atk);
+                  const all = [...P.pub, ...P.dst.map(t => '받는 쪽 ' + t)];
+                  return all.length ? '\n   ✦ 배율  ' + all.join(' · ') : '';
                 })()
               : ''
           }${(r.sec || []).map(x => '\n   ' + x.line).join('')}`;
@@ -25311,7 +25327,7 @@ ${(() => {
         dealtAny = true;
         const am = atkMul(r, md);
         /* 10-27 제보: HP 창에 감쇄 요소가 다 안 보였다 — 기본 대미지에 이미 들어간 배율을 적어 둔다. pub = 누구나 봐도 되는 것(전체기 · 화상 · 날씨 · 필드 · 벽 · 받는 쪽 완화 …), atk = 공격 쪽 보정(소지품 · 특성 · 자속 …, 공격 쪽을 다룰 수 있는 사람만) */
-        const hfx = mulParts(r, md);
+        const hfx = mulParts(r, md, atk);
         if (RESULT.mv.cat !== '변화') def.hitT = +nb.turn || 0; /* 11-09 감우 55: 이번 턴 공격을 받았다 (힘껏펀치류 실패) */
         {
           const T0 = +ctx().b.turn || 0;
