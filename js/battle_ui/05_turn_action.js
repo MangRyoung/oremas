@@ -164,8 +164,11 @@
   /* 이번 턴에 ① 을 썼고 ② 가 아직 안 걸린 두 단계 고유가 있나 (숨긴 지시를 읽기 전에 거르는 값싼 확인) */
   function twoStageWaiting(b, tid) {
     const t = (b.trainers || {})[tid];
-    const done = ((((b.cmds || {})[tid] || {}).fired || {})._t || {}).pot || {};
-    return !!t && (t.unique || []).some(u => u && u.name && twoStage(u.eff) && preDoneOf(t, u.name) && !done['u:' + u.name]);
+    return !!t && (t.unique || []).some(u => u && u.name && twoStage(u.eff) && preDoneOf(t, u.name) && !twoFired(b, tid, u.name));
+  }
+  /* 이번 턴에 ② 를 이미 걸었나 (fireSpecial 이 cmds.fired._t.pot['u2:이름'] 에 적는다 — cmds 는 턴 개시에 비워진다) */
+  function twoFired(b, tid, name) {
+    return !!(((((b.cmds || {})[tid] || {}).fired || {})._t || {}).pot || {})['u2:' + name];
   }
   async function twoStageRun(c, mine, sayMissing) {
     const b = c.b;
@@ -194,7 +197,7 @@
           }
           continue;
         }
-        if ((((ctx().b.cmds || {})[tid] || {}).fired || {})._t && ((ctx().b.cmds[tid].fired._t || {}).pot || {})['u:' + u.name]) continue;
+        if (twoFired(ctx().b, tid, u.name)) continue;
         await fireSpecial(tid, null, 'uq', u.name, 'pre');
       }
     }

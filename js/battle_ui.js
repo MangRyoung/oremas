@@ -5352,8 +5352,11 @@ window.OM_BATTLE_UI = (() => {
   /* 이번 턴에 ① 을 썼고 ② 가 아직 안 걸린 두 단계 고유가 있나 (숨긴 지시를 읽기 전에 거르는 값싼 확인) */
   function twoStageWaiting(b, tid) {
     const t = (b.trainers || {})[tid];
-    const done = ((((b.cmds || {})[tid] || {}).fired || {})._t || {}).pot || {};
-    return !!t && (t.unique || []).some(u => u && u.name && twoStage(u.eff) && preDoneOf(t, u.name) && !done['u:' + u.name]);
+    return !!t && (t.unique || []).some(u => u && u.name && twoStage(u.eff) && preDoneOf(t, u.name) && !twoFired(b, tid, u.name));
+  }
+  /* 이번 턴에 ② 를 이미 걸었나 (fireSpecial 이 cmds.fired._t.pot['u2:이름'] 에 적는다 — cmds 는 턴 개시에 비워진다) */
+  function twoFired(b, tid, name) {
+    return !!(((((b.cmds || {})[tid] || {}).fired || {})._t || {}).pot || {})['u2:' + name];
   }
   async function twoStageRun(c, mine, sayMissing) {
     const b = c.b;
@@ -5382,7 +5385,7 @@ window.OM_BATTLE_UI = (() => {
           }
           continue;
         }
-        if ((((ctx().b.cmds || {})[tid] || {}).fired || {})._t && ((ctx().b.cmds[tid].fired._t || {}).pot || {})['u:' + u.name]) continue;
+        if (twoFired(ctx().b, tid, u.name)) continue;
         await fireSpecial(tid, null, 'uq', u.name, 'pre');
       }
     }
@@ -9893,6 +9896,8 @@ window.OM_BATTLE_UI = (() => {
       if (x.per) await A().set(sk === 'uq' ? ['battle', 'trainers', tid, 'uTurn', name] : ['battle', 'mons', mid, 'potTurn', name], T);
     } /* 【소진】 · 【탈진】: 쓴 턴을 적는다 */
     await A().set(['battle', 'cmds', tid, 'fired', m ? mid : '_t', 'pot', (sk === 'uq' ? 'u:' : 'e:') + name], 1);
+    /* 12-03 두 단계 고유: ② 를 건 것은 따로 적는다(① 도 같은 이름 'u:' 를 남기고, 대상이 있으면 그 포켓몬 칸에 적혀 ② 확인이 못 찾던 것 — ② 가 두 번 걸림) */
+    if (ST2 === 2) await A().set(['battle', 'cmds', tid, 'fired', '_t', 'pot', 'u2:' + name], 1);
     if (USUP && m) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', 'u:' + name], 1);
     if (m && sk !== 'uq') await shareMark(mid, name); /* 11-10 【공유】 */
     if (sk === 'uq') {

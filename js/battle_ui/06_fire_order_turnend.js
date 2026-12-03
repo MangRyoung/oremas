@@ -650,6 +650,8 @@
       if (x.per) await A().set(sk === 'uq' ? ['battle', 'trainers', tid, 'uTurn', name] : ['battle', 'mons', mid, 'potTurn', name], T);
     } /* 【소진】 · 【탈진】: 쓴 턴을 적는다 */
     await A().set(['battle', 'cmds', tid, 'fired', m ? mid : '_t', 'pot', (sk === 'uq' ? 'u:' : 'e:') + name], 1);
+    /* 12-03 두 단계 고유: ② 를 건 것은 따로 적는다(① 도 같은 이름 'u:' 를 남기고, 대상이 있으면 그 포켓몬 칸에 적혀 ② 확인이 못 찾던 것 — ② 가 두 번 걸림) */
+    if (ST2 === 2) await A().set(['battle', 'cmds', tid, 'fired', '_t', 'pot', 'u2:' + name], 1);
     if (USUP && m) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', 'u:' + name], 1);
     if (m && sk !== 'uq') await shareMark(mid, name); /* 11-10 【공유】 */
     if (sk === 'uq') {
