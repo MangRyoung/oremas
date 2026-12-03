@@ -120,11 +120,55 @@
       if (declared) await saveCmd(tid, true);
     }
   }
+  /* 12-03 망령 「은관 저장했는데도 표시가 안 된다」: 모의전에서 턴을 여는 화면이 상대 좌석이면 남의 숨긴 지시를 못 읽어 「저장된 지시가 없다」고 잘못 적고 ② 도 못 걸었다 —
+    ② 는 그 지시를 읽을 수 있는 화면만 다룬다: GM(PL 권한 중엔 좌석 주인 것 빼고) · 주인(lead). 남이 턴을 열었으면 주인 화면이 페이즈 1 동안 스스로 건다(twoStageOwner) */
+  function twoStageMine(c, tid) {
+    if (c.gm) return !(c.fair && seatOwned(c, tid));
+    return lead(c, tid);
+  }
   async function twoStageStart(late) {
     const c = ctx();
     if (!c.mgr || !c.ST.secret) return;
-    const b = c.b;
     await twoStageSaveMine(c);
+    const mine = tid => twoStageMine(c, tid);
+    await twoStageRun(c, mine, () => !late);
+  }
+  /* GM 화면이 PL 권한 중이면(누구든) 좌석 주인의 ② 는 건드리지 않는다 — 그때는 주인 화면이 건다 */
+  const gmLeavesSeats = rp => rp.gmHands === false || Object.values(rp.gmFair || {}).some(Boolean);
+  const TS2 = { busy: false, said: {} };
+  async function twoStageOwner() {
+    const c = ctx();
+    const b = c.b;
+    if (c.role !== 'seat' || !c.ST.secret || !b.started || (+b.phase || 0) !== 1 || TS2.busy) return;
+    const host = b.host || 'gm';
+    if (host === c.seat || (host === 'gm' && !gmLeavesSeats(c.ST.state.rp || {}))) return;
+    const mine = myTrainers(c).filter(t => lead(c, t));
+    if (!mine.some(tid => twoStageWaiting(b, tid))) return;
+    TS2.busy = true;
+    try {
+      const T = turnKey(b);
+      await twoStageRun(
+        c,
+        tid => mine.includes(tid),
+        (tid, name) => {
+          const k = T + '|' + tid + '|' + name;
+          if (TS2.said[k]) return false;
+          TS2.said[k] = 1;
+          return true;
+        }
+      );
+    } finally {
+      TS2.busy = false;
+    }
+  }
+  /* 이번 턴에 ① 을 썼고 ② 가 아직 안 걸린 두 단계 고유가 있나 (숨긴 지시를 읽기 전에 거르는 값싼 확인) */
+  function twoStageWaiting(b, tid) {
+    const t = (b.trainers || {})[tid];
+    const done = ((((b.cmds || {})[tid] || {}).fired || {})._t || {}).pot || {};
+    return !!t && (t.unique || []).some(u => u && u.name && twoStage(u.eff) && preDoneOf(t, u.name) && !done['u:' + u.name]);
+  }
+  async function twoStageRun(c, mine, sayMissing) {
+    const b = c.b;
     let rows = [];
     try {
       rows = await DBS().secretGet(c.ST.room, c.ST.secret, 'cmd');
@@ -132,13 +176,14 @@
       return;
     }
     for (const tid in b.trainers || {}) {
+      if (!mine(tid)) continue;
       const t = b.trainers[tid];
       const r = (rows || []).filter(q => cmdFresh(q, b)).find(q => q.id === tid);
       const up = (r && r.data && r.data.upots) || [];
       for (const u of t.unique || []) {
         if (!u || !u.name || !twoStage(u.eff) || !preDoneOf(t, u.name)) continue;
         if (!up.includes(u.name)) {
-          if (!late) {
+          if (sayMissing(tid, u.name)) {
             const found = !r
               ? '이번 턴에 저장된 지시가 없다'
               : `저장된 지시의 고유 선행: ${up.length ? up.map(n => '『' + n + '』').join(' ') : '없음'}`;

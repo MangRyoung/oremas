@@ -269,6 +269,7 @@
     if (b.endq && b.endq.step) endAdvance();
     if (b.started && (+b.phase || 0) >= 1) {
       if (c.role === 'seat') for (const tid of myTrainers(c).filter(t => lead(c, t))) selfCharge(tid).catch(e => console.warn('선행 차감', e));
+      if (c.role === 'seat') twoStageOwner().catch(e => console.warn('두 단계 고유 ② (주인)', e));
       if (+b.tstep >= 2 && (b.host || 'gm') !== c.seat && ((b.host || 'gm') !== 'gm' || c.fair))
         for (const tid of myTrainers(c).filter(t => lead(c, t)))
           selfPreFire(tid, (b.host || 'gm') === 'gm').catch(e => console.warn('선행 자동(주인)', e));
