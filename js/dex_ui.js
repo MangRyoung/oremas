@@ -362,6 +362,8 @@ window.OM_DEX_UI = (() => {
       } else d.part[mid] = got;
     } else if (!d.fwSeen.includes(mid)) d.fwSeen.push(mid);
     await A().set(['dex', viewer], d);
+    /* 12-05 망령 「데이터 공개」: o.reveal = 주인이 스스로 보여 준 것 — 로그는 fx 「공개」 줄 하나로, 상대의 「해석했을 때」는 부르지 않는다 */
+    if (o.reveal) return;
     const tag = `${o.forced ? '【강제】' : o.free ? '【효과】' : `【${Math.max(0, maxOf(vt) - d.used)}/시】【사전】`}${parts.length ? '【' + parts.map(p => (PARTS.find(x => x[0] === p) || [])[1]).join('·') + '】' : ''}`;
     /* 11-22 【은폐】: 해석을 건 효과(o.by · o.byMid)가 【은폐】면 이 줄도 주인에게만 (상대는 해석당한 줄 모른다 · 「출력」으로 공개 가능) */
     const CN = window.OM_BATTLE_UI && window.OM_BATTLE_UI.concealName;

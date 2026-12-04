@@ -262,7 +262,7 @@
       a.hp.cur -= v;
       lines.push(`${a.name} −${v} (1/8) → ${a.hp.cur}/${a.hp.max}`);
       if (R.extra === 'drain8' && d.hp.cur > 0) {
-        const [hv, hx] = HEALCUT(d, v);
+        const [hv, hx] = HEALCUT(d, v, '드레인');
         const h = Math.min(hv, d.hp.max - d.hp.cur);
         d.hp.cur += h;
         lines.push(`${d.name} +${h} 회복${hx}`);
@@ -4178,7 +4178,7 @@ ${(() => {
             else if (HEALINV(dA)) healInvCut(dA, drainAmount(dA, dealtD, AU.drain), lines, `드레인 (예상 대미지 ${dealtD}의 ${AU.drain})`);
             else {
               const v = drainAmount(dA, dealtD, AU.drain);
-              const [hv, hx] = HEALCUT(dA, v);
+              const [hv, hx] = HEALCUT(dA, v, '드레인');
               const h = Math.min(hv, dA.hp.max - dA.hp.cur);
               dA.hp.latest = dA.hp.cur;
               dA.hp.cur += h;

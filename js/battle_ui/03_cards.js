@@ -752,9 +752,9 @@
     if (st.Thrash && !(x && x.tman)) return { ko: '난동부리기', all: 0 };
     return null;
   }
-  /* 회복량 v → [줄인 값, 로그 꼬리] — 레이드 보스 회복 반감(fx healCut) */
-  const HEALCUT = (m, v) => {
-    const r = FX() && FX().healCut ? FX().healCut(m, v) : null;
+  /* 회복량 v → [줄인 값, 로그 꼬리] — 레이드 보스 회복 반감 · 비례 회복 반감(fx healCut) · src '드레인' = 비례 회복 반감은 빼고 */
+  const HEALCUT = (m, v, src) => {
+    const r = FX() && FX().healCut ? FX().healCut(m, v, src) : null;
     return r ? [r.v, ` (${r.why})`] : [v, ''];
   };
   /* 11-21 망령 「【지원】은 볼에서만 발동 — 필드 위에선 발동하지 않는다. 필드에서도 발동하는 계열은 【지원 (상위)】」:
@@ -1080,32 +1080,27 @@
   const DEX_RE =
     /(?:데이터|정보)(?:를|을)?\s*해석(?:했을|하였을|한)\s*(?:때|직후|경우)(?!에만)|『?데이터\s*해석』?\s*(?:을|를)\s*(?:했을|한)\s*(?:때|직후)(?!에만)/;
   const DEX_DONE = {};
-  async function dexReact(d) {
-    const c = ctx();
-    const b = c.b;
-    if (!b || !FX() || !d) return;
-    const tg = (b.mons || {})[d.mid];
-    const vt = (b.trainers || {})[d.viewer];
-    if (!tg || !vt) return;
-    const tk = turnKey(b);
+  /* 12-05 망령 「데이터 공개 — 만들어서 자동화」: 「해석했을 때」와 「데이터가 공개되었을 때」가 같은 틀로 돈다 —
+    글에서 계기 조항(re)을 찾은 편(team: 이 tid 와 같은 편)의 포텐셜 · 특성 · 고유를 모아, 구문이 있으면 (확인 뒤) 발동 · 없으면 「손으로」 줄 */
+  function reactCands(b, re, team, keep) {
     const clause = t =>
       String(t || '')
         .replace(/<br\s*\/?>/gi, '\n')
         .split(/(?=[①②③④⑤])|\n/)
-        .find(x => DEX_RE.test(x)) || '';
+        .find(x => re.test(x)) || '';
     const C = [];
     for (const mm of Object.values(b.mons || {})) {
-      if (!mm || !mm.entry || !(mm.hp && mm.hp.cur > 0) || !sameT(mm, d.viewer, b)) continue;
+      if (!mm || !mm.entry || !(mm.hp && mm.hp.cur > 0) || !sameT(mm, team, b)) continue;
       for (const p of potSrc(mm)) {
         const cl = clause(p.eff);
-        if (!cl) continue;
+        if (!cl || !keep(mm, cl)) continue;
         const ex = (mm.excl && mm.excl.name === p.name) || (mm.exclX || []).some(q => q && q.name === p.name);
         C.push({ who: mm.name, own: mm, tid: mm.tid, p, cl, kind: ex ? 'ex' : 'pot', a: FX().autoOf(mm, 'pot', p.name) });
       }
       if (mm.ability) {
         const te = String(mm.abilityEff || ((DB().traits || {})[mm.ability] || {}).multi || '');
         const cl = clause(te);
-        if (cl)
+        if (cl && keep(mm, cl))
           C.push({
             who: mm.name,
             own: mm,
@@ -1118,17 +1113,21 @@
       }
     }
     for (const t of Object.values(b.trainers || {})) {
-      if (!t || !sameT(t.id, d.viewer, b)) continue;
+      if (!t || !sameT(t.id, team, b)) continue;
       for (const q of uniqList(t)) {
         const cl = clause(q.p.eff);
-        if (!cl) continue;
+        if (!cl || !keep(null, cl)) continue;
         if (q.left !== null && q.left <= 0) continue;
         C.push({ who: t.name, own: null, tid: t.id, p: q.p, cl, kind: 'uq', a: FX().autoOf({ tid: t.id }, 'pot', q.p.name) });
       }
     }
-    const why = `데이터 해석 — ${vt.name || ''} → ${tg.name}${d.by ? ' (「' + String(d.by).replace(/[『』「」]/g, '') + '」)' : ''}`;
+    return C;
+  }
+  async function reactFire(C, tg, why, tag) {
+    const c = ctx();
+    const tk = turnKey(c.b);
     for (const x of C) {
-      const k = [tk, x.kind, x.own ? x.own.id : x.tid, x.p.name, 'dex', d.mid].join('|');
+      const k = [tk, x.kind, x.own ? x.own.id : x.tid, x.p.name, tag, tg.id].join('|');
       if (DEX_DONE[k]) continue;
       DEX_DONE[k] = 1;
       if (!c.gm && !ownT(c, x.tid)) continue;
@@ -1157,9 +1156,19 @@
             eff: String(x.p.eff || '')
           });
       } catch (e) {
-        console.warn('dexReact', e);
+        console.warn('textReact', e);
       }
     }
+  }
+  async function dexReact(d) {
+    const b = ctx().b;
+    if (!b || !FX() || !d) return;
+    const tg = (b.mons || {})[d.mid];
+    const vt = (b.trainers || {})[d.viewer];
+    if (!tg || !vt) return;
+    const C = reactCands(b, DEX_RE, d.viewer, () => true);
+    const why = `데이터 해석 — ${vt.name || ''} → ${tg.name}${d.by ? ' (「' + String(d.by).replace(/[『』「」]/g, '') + '」)' : ''}`;
+    await reactFire(C, tg, why, 'dex');
   }
   window.addEventListener('om:dexdone', e => {
     const d = e && e.detail;
@@ -1167,6 +1176,25 @@
     const b = ctx().b;
     if (!b || !(b.mons || {})[d.mid]) return;
     setTimeout(() => dexReact(d).catch(er => console.warn('dexReact', er)), 300);
+  });
+  /* 12-05 「데이터가 공개되었을 때」: fx 구문 「공개」가 끝나면(om:dexreveal) 공개된 포켓몬의 편이 계기를 본다 — 「자신의 데이터가 …」는 공개된 그 포켓몬만 */
+  const REVEAL_RE = /데이터(?:가|이)?\s*공개(?:되었을|되었던|된|됐을)\s*(?:때|직후|경우|턴)(?!에만)/;
+  async function revealReact(d) {
+    const b = ctx().b;
+    if (!b || !FX() || !d) return;
+    const tg = (b.mons || {})[d.mid];
+    if (!tg) return;
+    const keep = (mm, cl) => !/자신의\s*데이터/.test(cl) || (mm && mm.id === tg.id);
+    const C = reactCands(b, REVEAL_RE, tg, keep);
+    const why = `데이터 공개 — ${tg.name}${d.by ? ' (「' + String(d.by).replace(/[『』「」]/g, '') + '」)' : ''}`;
+    await reactFire(C, tg, why, 'reveal');
+  }
+  window.addEventListener('om:dexreveal', e => {
+    const d = e && e.detail;
+    if (!d) return;
+    const b = ctx().b;
+    if (!b || !(b.mons || {})[d.mid]) return;
+    setTimeout(() => revealReact(d).catch(er => console.warn('revealReact', er)), 300);
   });
   /* 11-25 망령 「고유 · 전용 꾸미기 웹툴에도 다」: 고유 색(u.color) · 전용 타입 색(excl.ty) — 컷인 띠 · 고유/전용 꼬리표. 글자색은 바탕 밝기로 검정/흰색 */
   const RCB_RE = /「반동\s*:\s*화상」/;
