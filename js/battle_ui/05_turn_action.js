@@ -3576,16 +3576,22 @@
     const b = c.b;
     const cur = CMD[tid];
     const mons = {};
+    const kind = {};
+    const mvName = {};
     if (!clear && cur) {
       for (const mid in cur.mons) {
         const m = b.mons[mid];
         if (!m || !m.entry) continue;
         const x = cur.mons[mid];
         mons[mid] = x.move === 'switch' ? 'switch' : x.move === '' || x.move == null ? 'none' : 'move';
+        if (mons[mid] !== 'move') continue;
+        const k = timeMoveKind(m, x.move);
+        if (k) kind[mid] = k;
+        if (enemyTids(c, tid).some(e => timeMoveSeen(mid, e))) mvName[mid] = String(x.move);
       }
     }
     try {
-      await A().set(['pub', tid, 'shape'], clear ? null : { turn: +b.turn || 0, mons });
+      await A().set(['pub', tid, 'shape'], clear ? null : { turn: +b.turn || 0, mons, kind, mv: mvName });
     } catch (e) {}
     try {
       let pre = null;

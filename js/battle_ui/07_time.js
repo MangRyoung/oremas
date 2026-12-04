@@ -130,7 +130,39 @@
     const rd = c.ST.state.ready || {};
     return enemyTids(c, tid).some(e => rd[e]);
   }
-  const SHAPE_KO = { switch: '교대하려고 한다…', move: '기술을 내보내려고 한다…', none: '움직일 기색이 없다…' };
+  /* 12-05 망령 「1체 대상에 교대/변화기/공격 판별, 해석되어 있으면 추가로 기술명 표시 — 타임을 이렇게 바꿔보자」:
+    지시 꼴(pub.shape)에 기술이면 kind(atk · status)를 같이 올리고, 그 포켓몬의 기술을 해석한 상대 트레이너가 있을 때만 기술 이름(mv)도 올린다(화면에서만 가리는 칸 — 해석 안 한 쪽에는 이름을 안 올림).
+    타임 결과는 교대 · 변화기 · 공격으로 나누고, 「타임」을 쓴 쪽이 그 포켓몬의 기술을 해석했으면 기술 이름까지 */
+  const SHAPE_KO = {
+    switch: '교대하려고 한다…',
+    move: '기술을 내보내려고 한다…',
+    status: '변화기를 내보내려고 한다…',
+    atk: '공격하려고 한다…',
+    none: '움직일 기색이 없다…'
+  };
+  function timeMoveKind(m, name) {
+    const mv = MVS(m).find(q => q && q.name === name);
+    if (!mv) return '';
+    return mv.cat === '변화' ? 'status' : 'atk';
+  }
+  /* 트레이너 viewer 쪽이 포켓몬 mid 의 기술을 해석했나 (도감 「기술」 또는 전체 해석 — 기술 지정 고르기 mselCands 와 같은 셈) */
+  function timeMoveSeen(mid, viewer) {
+    const DX = window.OM_DEX_UI;
+    if (!DX || !DX.scope) return false;
+    try {
+      const sc = DX.scope(mid, viewer, true);
+      return sc === 'all' || (Array.isArray(sc) && sc.includes('move'));
+    } catch (e) {
+      return false;
+    }
+  }
+  function timeResult(shape, m, viewer) {
+    const sh = shape.mons[m.id];
+    if (sh !== 'move') return { text: SHAPE_KO[sh] || '', mv: '' };
+    const k = (shape.kind || {})[m.id];
+    const nm = timeMoveSeen(m.id, viewer) ? (shape.mv || {})[m.id] || '' : '';
+    return { text: SHAPE_KO[k] || SHAPE_KO.move, mv: nm };
+  }
   function openMyosu(tid, pick) {
     const c = ctx();
     const b = c.b;
@@ -204,7 +236,7 @@
      return `<div class="card" style="margin-top:8px"><div><span class="tag uqt">포텐셜</span> <b>『${esc(String(PS.name || '').replace(/[『』]/g, ''))}』</b> <span class="small dim">— 상대의 선행 입력 (준비 완료한 상대)</span></div>${rows || '<div class="small dim">상대가 없다</div>'}</div>`;
    })()}
    ${blocked ? '<div class="card" style="border-color:var(--red);margin-top:8px">양 트레이너가 서로의 수를 읽고 있다는 것을 눈치챘다 — 이번 턴은 「타임」을 더 쓸 수 없다.</div>' : ''}
-   <div class="sec" style="margin-top:10px">상대 포켓몬 <span class="note">상대 트레이너가 「준비 완료」를 누른 뒤에만 볼 수 있다 · 보이는 건 교대인지 기술인지뿐</span></div>
+   <div class="sec" style="margin-top:10px">상대 포켓몬 <span class="note">상대 트레이너가 「준비 완료」를 누른 뒤에만 볼 수 있다 · 보이는 건 교대 · 변화기 · 공격 (기술을 해석한 상대면 기술 이름까지)</span></div>
    <div class="pg">${
      enemies
        .map(m0 => {
@@ -243,6 +275,7 @@
             return A().toast(`머리가 아파 더 이상 「타임」을 쓸 수 없다 (최대 ${lim}번)`);
           const shape = ((ctx().ST.state.pub || {})[m.tid] || {}).shape;
           const sh = shape && (+shape.turn || 0) === turn ? shape.mons[m.id] : null;
+          const res = sh ? timeResult(shape, m, tid) : null;
           if (!sh && !c.mgr) return A().toast('상대의 지시가 아직 저장되지 않았다');
           if (!again) {
             const nt = {
@@ -288,9 +321,10 @@
             my.used = nt.used;
           }
           const mv_ = V(c, m);
-          const txt = sh ? `「${mv_.name}」${sh === 'none' ? '은(는) ' : '은(는) '}${SHAPE_KO[sh]}` : '(GM) 저장된 지시 꼴이 없다';
+          const txt = res ? `「${mv_.name}」은(는) ${res.text}` : '(GM) 저장된 지시 꼴이 없다';
+          const mvLine = res && res.mv ? `<div class="small" style="margin-top:2px">기술 해석 — 『${esc(res.mv)}』</div>` : '';
           $('#tmRes', md).innerHTML =
-            `<div class="card hit" style="margin-top:10px"><div class="row" style="gap:10px"><div class="ti" style="${mv_.image ? `background-image:url('${cssu(mv_.image)}')` : ''}"></div><div style="flex:1"><div class="small dim">타임 결과 · 턴 ${turn}</div><b style="font-size:16px">${esc(txt)}</b></div></div></div>`;
+            `<div class="card hit" style="margin-top:10px"><div class="row" style="gap:10px"><div class="ti" style="${mv_.image ? `background-image:url('${cssu(mv_.image)}')` : ''}"></div><div style="flex:1"><div class="small dim">타임 결과 · 턴 ${turn}</div><b style="font-size:16px">${esc(txt)}</b>${mvLine}</div></div></div>`;
           md.querySelectorAll('[data-tm]').forEach(x => x.classList.toggle('on', x.dataset.tm === m.id));
           /* 11-24 「타임」을 사용한 턴 확인한 상대에게 선언 (고유 ②) — 이번 턴 이 상대에게 한 번 */
           if (DQ) {
