@@ -1371,7 +1371,10 @@ window.OM_BATTLE_UI = (() => {
   let STRUG = null;
   const XMV = {}; /* 11-03 「기술사용」 구문: 공격 창을 연 동안만 그 기술을 기술 목록 끝에 붙인다 */
   /* 11-15: 「아군이 「기능 확장」을 내보낼 때 「물리기」와 「특수기」 중 내보냈을 때 더 높은 대미지를 주는 쪽이 된다」(오토나시 고유 『이윽고 당신이 되는 이야기』) — 같은 편 트레이너 고유 · 그 포켓몬 포텐셜에서 찾는다 */
-  const BESTCAT_RE = /「\s*기능\s*확장\s*」\s*을\s*내보낼\s*때\s*「\s*물리기\s*」\s*와\s*「\s*특수기\s*」\s*중[^.]*더\s*높은\s*대미지/;
+  /* 12-05 「아군의 「기능 확장」이 아군의 「공격/특공」을 비교하여 높은 쪽을 골라 대미지를 준다」(히에다노 아큐 『구문지의 교습』)도 같은 것으로 */
+  const BESTCAT_RE =
+    /「\s*기능\s*확장\s*」\s*을\s*내보낼\s*때\s*「\s*물리기\s*」\s*와\s*「\s*특수기\s*」\s*중[^.]*더\s*높은\s*대미지|「\s*기능\s*확장\s*」\s*이\s*아군의\s*「\s*공격\s*\/\s*특공\s*」\s*을\s*비교하여\s*높은\s*쪽/;
+  const ALLY_XMV_RE = /아군의\s*「\s*기능\s*확장\s*」/;
   function bestCatOn(m) {
     try {
       if (!m || !m.tid) return null;
@@ -1384,7 +1387,14 @@ window.OM_BATTLE_UI = (() => {
         if (u) return u.name;
       }
       const p = potSrc(m).find(q => q && !q.ph && BESTCAT_RE.test(String(q.eff || '')));
-      return p ? p.name : null;
+      if (p) return p.name;
+      /* 12-05 「아군의 「기능 확장」이 …」 — 필드 위 같은 편 포켓몬의 포텐셜도 (구문지의 교습) */
+      for (const x of Object.values(b.mons || {})) {
+        if (!x || x.id === m.id || !x.entry || !(x.hp && x.hp.cur > 0) || !sameT(x, m, b)) continue;
+        const q = potSrc(x).find(z => z && !z.ph && ALLY_XMV_RE.test(String(z.eff || '')) && BESTCAT_RE.test(String(z.eff || '')));
+        if (q) return q.name;
+      }
+      return null;
     } catch (e) {
       return null;
     }
@@ -18804,13 +18814,15 @@ window.OM_BATTLE_UI = (() => {
   }
   const EVM = {
     /* 11-26 366 「자신의 「HP」가 회복했을 때 …」(가름 『마랑황신의 화옥』 · 『작열』 · 레밀리아 『뱀피릭』): 필드 포켓몬의 HP 가 늘면 (healWatch) — 주어 없으면 자신 · 「아군의」 · 「상대의」 */
+    /* 12-05 「「HP」를 회복한 상대를 …」(풍요의 약사 『생자개화』) — 「회복한 상대 · 아군」도 같은 계기 (주어 = 회복한 쪽) */
     healed: (t, mm, o, b) => {
-      const re = /(자신의|아군의|상대의|적의)?\s*「\s*HP\s*」\s*(?:가|를|이)?\s*회복\s*(?:했을|하였을|되었을|됐을)\s*때/g;
+      const re =
+        /(자신의|아군의|상대의|적의)?\s*「\s*HP\s*」\s*(?:가|를|이)?\s*회복\s*(?:했을|하였을|되었을|됐을)\s*때|「\s*HP\s*」\s*(?:를|을)\s*회복한\s*(상대|적|아군)/g;
       const src = b.mons[o.mid];
       if (!src) return null;
       let r;
       while ((r = re.exec(t))) {
-        const w = r[1] || '';
+        const w = r[1] || (r[2] ? r[2] + '의' : '');
         const rel = w === '아군의' ? 'ally' : w === '상대의' || w === '적의' ? 'foe' : 'self';
         if (rel === 'self' && mm.id !== o.mid) continue;
         if (rel === 'ally' && (mm.id === o.mid || !sameT(mm, src, b))) continue;

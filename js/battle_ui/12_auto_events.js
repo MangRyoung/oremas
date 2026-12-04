@@ -1753,13 +1753,15 @@
   }
   const EVM = {
     /* 11-26 366 「자신의 「HP」가 회복했을 때 …」(가름 『마랑황신의 화옥』 · 『작열』 · 레밀리아 『뱀피릭』): 필드 포켓몬의 HP 가 늘면 (healWatch) — 주어 없으면 자신 · 「아군의」 · 「상대의」 */
+    /* 12-05 「「HP」를 회복한 상대를 …」(풍요의 약사 『생자개화』) — 「회복한 상대 · 아군」도 같은 계기 (주어 = 회복한 쪽) */
     healed: (t, mm, o, b) => {
-      const re = /(자신의|아군의|상대의|적의)?\s*「\s*HP\s*」\s*(?:가|를|이)?\s*회복\s*(?:했을|하였을|되었을|됐을)\s*때/g;
+      const re =
+        /(자신의|아군의|상대의|적의)?\s*「\s*HP\s*」\s*(?:가|를|이)?\s*회복\s*(?:했을|하였을|되었을|됐을)\s*때|「\s*HP\s*」\s*(?:를|을)\s*회복한\s*(상대|적|아군)/g;
       const src = b.mons[o.mid];
       if (!src) return null;
       let r;
       while ((r = re.exec(t))) {
-        const w = r[1] || '';
+        const w = r[1] || (r[2] ? r[2] + '의' : '');
         const rel = w === '아군의' ? 'ally' : w === '상대의' || w === '적의' ? 'foe' : 'self';
         if (rel === 'self' && mm.id !== o.mid) continue;
         if (rel === 'ally' && (mm.id === o.mid || !sameT(mm, src, b))) continue;

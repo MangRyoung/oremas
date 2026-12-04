@@ -417,7 +417,10 @@
   let STRUG = null;
   const XMV = {}; /* 11-03 「기술사용」 구문: 공격 창을 연 동안만 그 기술을 기술 목록 끝에 붙인다 */
   /* 11-15: 「아군이 「기능 확장」을 내보낼 때 「물리기」와 「특수기」 중 내보냈을 때 더 높은 대미지를 주는 쪽이 된다」(오토나시 고유 『이윽고 당신이 되는 이야기』) — 같은 편 트레이너 고유 · 그 포켓몬 포텐셜에서 찾는다 */
-  const BESTCAT_RE = /「\s*기능\s*확장\s*」\s*을\s*내보낼\s*때\s*「\s*물리기\s*」\s*와\s*「\s*특수기\s*」\s*중[^.]*더\s*높은\s*대미지/;
+  /* 12-05 「아군의 「기능 확장」이 아군의 「공격/특공」을 비교하여 높은 쪽을 골라 대미지를 준다」(히에다노 아큐 『구문지의 교습』)도 같은 것으로 */
+  const BESTCAT_RE =
+    /「\s*기능\s*확장\s*」\s*을\s*내보낼\s*때\s*「\s*물리기\s*」\s*와\s*「\s*특수기\s*」\s*중[^.]*더\s*높은\s*대미지|「\s*기능\s*확장\s*」\s*이\s*아군의\s*「\s*공격\s*\/\s*특공\s*」\s*을\s*비교하여\s*높은\s*쪽/;
+  const ALLY_XMV_RE = /아군의\s*「\s*기능\s*확장\s*」/;
   function bestCatOn(m) {
     try {
       if (!m || !m.tid) return null;
@@ -430,7 +433,14 @@
         if (u) return u.name;
       }
       const p = potSrc(m).find(q => q && !q.ph && BESTCAT_RE.test(String(q.eff || '')));
-      return p ? p.name : null;
+      if (p) return p.name;
+      /* 12-05 「아군의 「기능 확장」이 …」 — 필드 위 같은 편 포켓몬의 포텐셜도 (구문지의 교습) */
+      for (const x of Object.values(b.mons || {})) {
+        if (!x || x.id === m.id || !x.entry || !(x.hp && x.hp.cur > 0) || !sameT(x, m, b)) continue;
+        const q = potSrc(x).find(z => z && !z.ph && ALLY_XMV_RE.test(String(z.eff || '')) && BESTCAT_RE.test(String(z.eff || '')));
+        if (q) return q.name;
+      }
+      return null;
     } catch (e) {
       return null;
     }
