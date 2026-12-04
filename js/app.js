@@ -5780,6 +5780,7 @@
       theme: 'dark',
       size: 15,
       narr: 1,
+      fx: 1,
       pav: 36,
       pshape: 'round',
       pside: 'left'
@@ -5790,6 +5791,42 @@
     } catch (e) {}
     if (!['off', 'with', 'only'].includes(c.oocm)) c.oocm = c.ooc ? 'with' : 'off';
     return c;
+  }
+  /* 12-04 망령 「로그 뽑을 때 표정 변경이랑 감정 연출 눌렀던 정보도 단어로나마」: 줄마다 「표정: 웃음 · 감정: 놀람」 낱말.
+     표정은 그 화자의 표정이 바뀐 줄에만(처음 나온 줄은 기본(0번)이 아닐 때만), 감정 연출은 쓸 때마다.
+     대사 없이 바꾼 것은 rp_ui markRp 가 남긴 글 없는 줄(data.mk). 표정 이름은 줄의 sx 번호를 지금 인물의 스탠딩 이름으로 읽는다 */
+  function standLabelOf(d) {
+    const U = window.OM_RP_UI;
+    if (!d || d.sx == null || !d.k || !U || !U.charOf) return '';
+    const c = U.charOf(d.k);
+    const st = c && (c.stands || [])[+d.sx];
+    return st ? st.label || `표정 ${+d.sx + 1}` : '';
+  }
+  function logFx() {
+    const last = {};
+    const EMO = window.OM_EMO;
+    const emName = k => (EMO && EMO.E && EMO.E[k] && EMO.E[k].ko) || k;
+    return r => {
+      const d = r.data || {};
+      if (r.kind !== 'chat' || d.bat || d.sms || isOoc(r)) return [];
+      const key = d.k || d.as || r.who;
+      const w = [];
+      if (d.mk) {
+        if (d.mk.lab) {
+          w.push('표정: ' + d.mk.lab);
+          last[key] = d.mk.lab;
+        }
+        if (d.mk.em) w.push('감정: ' + emName(d.mk.em));
+        return w;
+      }
+      const lab = standLabelOf(d);
+      if (lab) {
+        if (last[key] === undefined ? +d.sx !== 0 : last[key] !== lab) w.push('표정: ' + lab);
+        last[key] = lab;
+      }
+      if (d.em) w.push('감정: ' + emName(d.em));
+      return w;
+    };
   }
   /* 11-29 망령 「로그 내보내기 할 때 로그 제목 지정하는 기능 없어?」: 「로그 제목」 칸(lg_fn)에 적은 글 = 파일 이름이자 HTML 안의 제목(o.title). 비우면 방 이름 */
   function buildLogHtml(rows, o) {
@@ -5814,10 +5851,13 @@
  .bub img{display:block;max-width:360px;max-height:360px;border-radius:8px;margin:4px 0}
  .narr .bub{font-style:italic;color:${C.mute};background:transparent;border-style:dashed}
  .sys{justify-content:center}.sys .bub{font-size:12px;color:${C.mute};background:${C.sys};border-radius:999px;padding:3px 12px}
+ .fx{display:block;width:fit-content;font-size:11px;color:${C.mute};border:1px solid ${C.line};border-radius:999px;padding:0 8px;margin:0 0 4px}
+ .fxo{margin:2px 0}.fxo .bub{background:transparent;border:0;padding:0 4px;font-size:12px;color:${C.mute};max-width:none}.fxo .who{display:inline;color:${C.mute};margin-right:6px}
  .ooc .bub{opacity:.75;border-style:dashed}.ooc .who::after{content:" · 잡담";font-weight:400;color:${C.mute}}.dice .bub{border-left:4px solid #3b8bd6}.whisper .bub{border-left:4px solid #9b6bd6;opacity:.9}.sms .bub{border-left:4px solid #2f8f5b}.sms .who::before{content:"📱 "}
  .card{border:1px solid ${C.line};border-left:5px solid var(--tc);background:${C.card};padding:8px 12px;border-radius:6px;max-width:78%;line-height:1.5}.card .tag{display:inline-block;font-size:11px;background:var(--tc);color:#fff;padding:1px 7px;border-radius:3px;margin-right:6px}.card b{font-size:14px}.card .eff{color:${C.mute};font-size:12px;margin-top:4px;white-space:pre-wrap}.card .bl{font-size:13px}.card .bl.pos{color:#3aa65d}.card .bl.neg{color:#d9243f}`;
     let lastDay = '';
     const out = [];
+    const FX = logFx();
     for (const r of rows) {
       const d = r.data || {};
       const k = logKind(r);
@@ -5855,6 +5895,14 @@
         out.push(`<div class="m sys"><div class="bub">${esc2(t)}</div></div>`);
         continue;
       }
+      const fxw = o.fx && k === 'chat' ? FX(r) : [];
+      if (d.mk) {
+        if (fxw.length)
+          out.push(
+            `<div class="m fxo"><div class="bub"><span class="who">${esc2(chatName(r))}</span>${esc2(fxw.join(' · '))}</div><span class="tm">${hm}</span></div>`
+          );
+        continue;
+      }
       if (!d.t && !d.img) continue;
       const lf = k === 'chat' && !isOoc(r) ? lineFmt(d) : { narr: false, text: String(d.t || '') };
       const narr = o.narr && lf.narr;
@@ -5862,7 +5910,7 @@
       const who = k === 'whisper' ? `${r.who} → ${d.toName || d.to || ''}` : chatName(r);
       const av = +o.pav > 0 ? avatarOf(r) : '';
       out.push(
-        `<div class="m ${k} ${narr ? 'narr' : ''} ${isOoc(r) && o.oocm !== 'only' ? 'ooc' : ''}"><div class="av ${av ? '' : 'none'}" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub"><span class="who">${esc2(who)}</span>${o.img && d.img ? `<a href="${esc2(d.img)}" target="_blank"><img src="${esc2(d.img)}" alt=""></a>` : ''}${esc2(text)}</div><span class="tm">${hm}</span></div>`
+        `<div class="m ${k} ${narr ? 'narr' : ''} ${isOoc(r) && o.oocm !== 'only' ? 'ooc' : ''}"><div class="av ${av ? '' : 'none'}" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub"><span class="who">${esc2(who)}</span>${fxw.length ? `<span class="fx">${esc2(fxw.join(' · '))}</span>` : ''}${o.img && d.img ? `<a href="${esc2(d.img)}" target="_blank"><img src="${esc2(d.img)}" alt=""></a>` : ''}${esc2(text)}</div><span class="tm">${hm}</span></div>`
       );
     }
     /* 다른 도구(맵툴 로그 정리기)가 그대로 읽을 수 있게 원본 줄 · 초상 · 트레이너 이름을 JSON 으로 함께 넣는다 */
@@ -5889,6 +5937,10 @@
         if (r.kind === 'chat' && data && !data.as && !isOoc(r)) {
           const cn = chatName(r);
           if (cn && cn !== r.who) data = Object.assign({}, data, { as: cn });
+        }
+        if (r.kind === 'chat' && data && data.sx != null && !data.lab) {
+          const lab = standLabelOf(data);
+          if (lab) data = Object.assign({}, data, { lab });
         }
         if (r.kind === 'chat' && data && data.nf && data.t && !isOoc(r)) {
           const f = lineFmt(data);
@@ -5984,7 +6036,7 @@
    <div id="lg_sw" style="display:none"><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn xs ghost" data-lsq="scene">씬만</button><button class="btn xs ghost" data-lsq="battle">배틀만</button><button class="btn xs ghost" data-lsq="all">모두</button><button class="btn xs ghost" data-lsq="none">비우기</button><button class="btn xs ghost" data-lsq="last">마지막 하나</button></div><div class="lgsecs" id="lg_secs"><span class="small dim">구역을 읽는 중…</span></div>
     <p class="small muted" style="margin:4px 0 0">씬 오픈 ~ 씬 종료(플레이어 씬 · 장면 타이머 시작 ~ 종료 포함) · 배틀 시작 ~ 끝. 「씬마다 따로」를 누르면 고른 구역을 하나씩 파일로 받는다.</p></div>
    <p class="small lgcnt" id="lg_cnt">로그를 세는 중…</p></section>
-  <section class="lgc"><h4>🗂 넣을 것</h4><div class="ckr">${ck('chat', '대화', o.chat)}${ck('dice', '주사위', o.dice)}${ck('battle', '배틀 · 시스템', o.battle)}${ck('sms', '문자', o.sms)}${ck('whisper', '귓속말 (내 것만)', o.whisper)}</div></section>
+  <section class="lgc"><h4>🗂 넣을 것</h4><div class="ckr">${ck('chat', '대화', o.chat)}${ck('dice', '주사위', o.dice)}${ck('battle', '배틀 · 시스템', o.battle)}${ck('sms', '문자', o.sms)}${ck('whisper', '귓속말 (내 것만)', o.whisper)}${ck('fx', '표정 · 감정 연출', o.fx)}</div></section>
   <section class="lgc"><h4>💬 잡담 탭</h4><div class="ckr">${[
     ['off', '넣지 않기 (세션만)'],
     ['with', '함께 넣기'],
@@ -6171,14 +6223,18 @@
             ? ''
             : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
         };
+        const FX = logFx();
         const lines = keep
           .map(r => {
             const d = r.data || {};
             const k = logKind(r);
             const who = k === 'whisper' ? `${r.who} → ${d.toName || d.to || ''}` : chatName(r);
+            const fxw = c.fx && k === 'chat' ? FX(r) : [];
+            const fxt = fxw.length ? `(${fxw.join(' · ')}) ` : '';
+            if (d.mk) return fxt ? `[${tm(r)}] ${who ? who + ': ' : ''}${fxt.trim()}` : '';
             const t = d.clear ? '무대를 비웠다' : String(d.t || '') + (d.img ? ' [그림] ' + d.img : '');
             if (!t.trim()) return '';
-            return `[${tm(r)}] ${isOoc(r) && c.oocm !== 'only' ? '[잡담] ' : ''}${k === 'sms' ? '[문자] ' : k === 'whisper' ? '[귓속말] ' : ''}${who ? who + ': ' : ''}${t}`;
+            return `[${tm(r)}] ${isOoc(r) && c.oocm !== 'only' ? '[잡담] ' : ''}${k === 'sms' ? '[문자] ' : k === 'whisper' ? '[귓속말] ' : ''}${who ? who + ': ' : ''}${fxt}${t}`;
           })
           .filter(Boolean);
         blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/plain;charset=utf-8' });

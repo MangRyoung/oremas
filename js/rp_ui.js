@@ -1566,7 +1566,10 @@ window.OM_RP_UI = (() => {
     if (se)
       se.onclick = () =>
         openExpPick(se, c, async i => {
-          if (await setStandIdx(c, i)) A().toast(`표정: ${lb(i)}`);
+          if (await setStandIdx(c, i)) {
+            A().toast(`표정: ${lb(i)}`);
+            markRp(c, { lab: lb(i) });
+          }
           const inp = $('#rpline');
           if (inp) inp.focus({ preventScroll: true });
         });
@@ -2721,6 +2724,20 @@ window.OM_RP_UI = (() => {
       DBS().broadcast({ t: 'emo', key, em: k, at: Date.now() });
     } catch (e) {}
   } /* 무대에 없으면 올리고 나서 연출 (10-26 망령) */
+  /* 12-04 망령 「로그 뽑을 때 표정 변경이랑 감정 연출 눌렀던 정보도 단어로나마」: 대사 없이 바꾼 표정 · 감정 연출도 로그에 남긴다.
+     글(t) 없는 chat 줄(data.mk = {lab, em})이라 채팅 · 무대 · 배틀 말풍선에는 안 보이고(emoTick 은 data.em 만 보므로 다시 움직이지도 않음),
+     로그 저장(HTML · TXT)에만 「표정: 웃음 · 감정: 놀람」으로 나온다 */
+  function markRp(c, mk) {
+    const ST = A().ST;
+    if (!c || !mk || (!mk.lab && !mk.em) || !ST || !ST.room) return;
+    const m = {};
+    if (mk.lab) m.lab = String(mk.lab);
+    if (mk.em) m.em = String(mk.em);
+    const name = c.name || ST.name || '';
+    DBS()
+      .addLog(ST.room, ST.secret, 'chat', name, { mk: m, as: name, k: c.key, nf: 1 })
+      .catch(() => {});
+  }
   /* 무대에 올라온 줄에 감정(data.em)이 있으면 한 번만 — 방금 받은 줄만 (방에 들어올 때 지난 줄은 안 움직인다) */
   const EMO_SEEN = new Set();
   function emoTick(row) {
@@ -2762,6 +2779,7 @@ window.OM_RP_UI = (() => {
         if (!t && !(EMO && EMO.parse(t).em)) {
           A().toast(`표정: ${m[0]}`);
           if (EM) setTimeout(() => emoNow(EM), 120);
+          markRp(speakerChar(), { lab: m[0], em: EM });
           return;
         }
       }
@@ -2774,7 +2792,10 @@ window.OM_RP_UI = (() => {
         const pd = EMO.takePending();
         if (!EM && pd) EM = pd;
         if (!t) {
-          if (EM) emoNow(EM);
+          if (EM) {
+            emoNow(EM);
+            markRp(speakerChar(), { lab: m ? m[0] : '', em: EM });
+          }
           return;
         }
       }
@@ -9638,6 +9659,7 @@ window.OM_RP_UI = (() => {
       if (!t) {
         A().toast(`표정: ${m[0]}`);
         if (EM && c && c.key) setTimeout(() => emoKey(c.key, EM), 120);
+        markRp(c, { lab: m[0], em: EM });
         return null;
       }
     }
@@ -9648,7 +9670,10 @@ window.OM_RP_UI = (() => {
         t = pe.text;
       }
       if (!t) {
-        if (EM && c && c.key) emoKey(c.key, EM);
+        if (EM && c && c.key) {
+          emoKey(c.key, EM);
+          markRp(c, { lab: m ? m[0] : '', em: EM });
+        }
         return null;
       }
     }
