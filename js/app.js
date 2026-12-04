@@ -5766,6 +5766,19 @@
     return 'sys';
   }
   const LOGSAVE_KEY = 'om_logsave';
+  /* 12-05 망령 「디코에 올라오는 로그를 정리기로」 → 2번 「웹툴에서 바로 정리기로」: 저장한 HTML 을 docs 'mtloginbox' 에 올려 두면
+   * 정리기의 「웹툴에서 온 로그」 목록에 뜬다 (정리기가 불러올 때 자기 해석기로 읽는다 — 웹툴은 HTML 만 넘김) */
+  async function sendLogToOrganizer(html, title) {
+    const roomName = (ST.roomRow && ST.roomRow.name) || ST.room;
+    const id = `${ST.room}-${Date.now().toString(36)}`;
+    const data = { v: 1, title, room: roomName, roomId: ST.room, by: ST.name || '', at: Date.now(), size: html.length, html };
+    try {
+      await DBS().makerPut('mtloginbox', id, data);
+      toast('정리기 「웹툴에서 온 로그」 에도 올렸다');
+    } catch (e) {
+      toast('정리기에 올리지 못했다: ' + e.message);
+    }
+  }
   function logSaveCfg() {
     const d = {
       chat: 1,
@@ -6059,6 +6072,10 @@
          })()
        )}" title="제작기 「로그 정리기」 탭에서 이 방 로그를 바로 연다 — 캠페인 보관소에 올려 두면 어느 기기에서나 본다 (초상·주사위·배틀 카드 그대로)">제작기 정리기로 ↗</a>`
      : ''
+ }${
+   (window.OM_CONFIG || {}).organizerUrl
+     ? `<label class="small lgorgup" title="HTML 로 저장할 때 제작기 「로그 정리기」 의 「웹툴에서 온 로그」 목록에도 같이 올린다 — 디코에 올리지 않아도 정리기에서 바로 불러온다"><input type="checkbox" data-ls="orgup" ${o.orgup ? 'checked' : ''}> 정리기에도 올리기</label>`
+     : ''
  }<span class="sp"></span><button class="btn" id="lg_each" style="display:none" title="고른 구역마다 파일 하나씩 (HTML)">씬마다 따로</button><button class="btn" id="lg_txt">TXT 로</button><button class="btn pri" id="lg_html">HTML 로</button></div>`); /* 11-02 망령 「로그 저장할 때 로그명을 바꿀 수 있게」 */
     const read = () => {
       const c = logSaveCfg();
@@ -6215,7 +6232,7 @@
       const name = ((ST.roomRow && ST.roomRow.name) || ST.room).replace(/[\\/:*?"<>|]/g, '_');
       const rtag = c.rng === 'real' || c.rng === 'game' ? `_${(c.rf || '').slice(5).replace('-', '')}-${(c.rt || '').slice(5).replace('-', '')}` : '';
       const stamp = new Date().toISOString().slice(0, 10) + rtag;
-      let blob, fn;
+      let blob, fn, html;
       if (fmt === 'txt') {
         const tm = r => {
           const d = new Date(r.at);
@@ -6243,9 +6260,8 @@
         const title = String(($('#lg_fn', m) || {}).value || '')
           .trim()
           .replace(/\.(txt|html?)$/i, '');
-        blob = new Blob([buildLogHtml(keep, Object.assign({}, c, { title: title && sub && sub.tag ? `${title} · ${sub.tag}` : title }))], {
-          type: 'text/html;charset=utf-8'
-        });
+        html = buildLogHtml(keep, Object.assign({}, c, { title: title && sub && sub.tag ? `${title} · ${sub.tag}` : title }));
+        blob = new Blob([html], { type: 'text/html;charset=utf-8' });
         fn = `${name}_${c.oocm === 'only' ? '잡담' : '로그'}_${stamp}.html`;
       }
       {
@@ -6265,6 +6281,7 @@
         URL.revokeObjectURL(a.href);
         a.remove();
       }, 2000);
+      if (html && c.orgup && keep.length) sendLogToOrganizer(html, fn.replace(/\.html$/, ''));
       if (sub) return keep.length;
       closeModal();
       toast(keep.length ? `${keep.length}줄을 저장했다` : '저장할 줄이 없다 (빈 파일)');
