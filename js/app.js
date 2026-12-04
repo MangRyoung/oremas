@@ -2212,7 +2212,30 @@
     }
     return out;
   }
+  /* 12-05 망령 「만들어」 (하시히메 『영혼의 장작』 「필드 위의 포켓몬이 「빈사」가 된 턴」): 포켓몬의 HP 를 0 으로 만드는 쓰기에 battle.koTurn = 그 턴을 덧붙인다.
+     쓰러지는 길(공격 · 턴 종료 · 미룬 대미지 · 손 고침 …)이 여럿이라 쓰기 줄 한곳에서 본다 — 효과 엔진이 b.koTurn === b.turn 으로 읽는다 */
+  function koCurs(p, v) {
+    const at = (mons, out) => Object.keys(mons || {}).forEach(mid => out.push([mid, (((mons || {})[mid] || {}).hp || {}).cur]));
+    const out = [];
+    if (p[0] !== 'battle' || p.length > 5) return out;
+    if (p.length === 1) at((v || {}).mons, out);
+    else if (p[1] !== 'mons') return out;
+    else if (p.length === 2) at(v, out);
+    else if (p.length === 3) at({ [p[2]]: v }, out);
+    else if (p[3] === 'hp') out.push([p[2], p.length === 4 ? (v || {}).cur : p[4] === 'cur' ? v : undefined]);
+    return out;
+  }
+  function koStamp(ops) {
+    const b = (ST.state && ST.state.battle) || {};
+    const turn = +b.turn || 0;
+    if (!turn || +b.koTurn === turn) return [];
+    const hit = ops.some(([p, v]) =>
+      koCurs(p.map(String), v).some(([mid, cur]) => cur != null && +cur <= 0 && +((((b.mons || {})[mid] || {}).hp || {}).cur || 0) > 0)
+    );
+    return hit ? [[['battle', 'koTurn'], turn]] : [];
+  }
   function wqPush(ops) {
+    ops = ops.concat(koStamp(ops));
     if (WQ.room !== ST.room) {
       WQ.ops = [];
       WQ.wait.splice(0).forEach(f => f(false));

@@ -10,6 +10,24 @@
   /* 11-23 저녁 감우 256 (255번 「조건이 붙은 기술 타입 변경」): 구문 `기술타입`은 조건을 못 받으므로 글로 읽는다 — 「X」이 「날씨 : Y」일 때 「T」 기술이 된다 (여우구슬 · 날씨는 쉼표 · / 로 여럿) · 「X」이 자신의 「소지품 : 쥬얼」과 같은 「타입」의 기술이 된다 (광물성 안료 — 지금 든 「○○쥬얼」의 타입). 조건 없는 꼴(「X」이 「T」 기술이 된다)은 구문 몫이라 여기서 읽지 않는다 */
   const MVT_WX_RE = /「([^」:]+)」\s*(?:이|가|은|는)\s*「날씨\s*:\s*([^」]+)」\s*일\s*때\s*「([^」:]+)」\s*기술이\s*된다/g;
   const MVT_JW_RE = /「([^」:]+)」\s*(?:이|가|은|는)\s*자신의\s*「소지품\s*:\s*쥬얼」\s*과\s*같은\s*「타입」\s*의?\s*기술이\s*된다/g;
+  /* 12-05 망령 「만들어」 (밧다 쿤달라케사 『추락여승의 반마』 「【1/시】【자동】/「타입 : 고스트」에게 「카운터」가 「특수기」에도 발동한다」):
+     카운터 꼴(물리기 · 특수기만 되돌림)이 다른 분류로 받은 공격에도 — 되돌릴 상대가 그 타입이고 횟수가 남았을 때. 쓰면 【N/시】 −1 (potUses). 발동하면 알릴 줄, 아니면 null */
+  const COUNTER_CAT_RE = /((?:「\s*타입\s*[:：]\s*[^」]+」\s*(?:,|·)?\s*)+)에게\s*「([^」]+)」\s*(?:이|가)\s*「\s*(물리기|특수기)\s*」\s*에도\s*발동/;
+  function counterCatPot(a, k, mvName, cat) {
+    for (const p of potSrc(a)) {
+      if (!p || (p.ph && !p.apt)) continue;
+      const q = String(p.eff || '').match(COUNTER_CAT_RE);
+      if (!q || q[2].trim() !== String(mvName || '').trim() || q[3].replace('기', '') !== cat) continue;
+      const tys = [...q[1].matchAll(/「\s*타입\s*[:：]\s*([^」]+)」/g)].flatMap(x => x[1].split(/[,·\/]/).map(t => S().typeEn(t.trim())));
+      if (!tys.some(t => t && (k.types || []).includes(t))) continue;
+      const lim = +((String(p.eff).match(/【\s*(\d+)\s*\/\s*시\s*】/) || [])[1] || 0);
+      const left = lim ? (a.potUses && a.potUses[p.name] != null ? +a.potUses[p.name] : lim) : 1;
+      if (left <= 0) continue;
+      if (lim) a.potUses = Object.assign({}, a.potUses || {}, { [p.name]: left - 1 });
+      return `${a.name} 『${p.name}』 — 「${mvName}」이(가) ${cat}기에도 발동${lim ? ` (남은 ${left - 1}/${lim})` : ''}`;
+    }
+    return null;
+  }
   function mvTypeTxt(atk, mv, b) {
     try {
       if (!atk || !mv) return '';
@@ -4137,7 +4155,10 @@ ${(() => {
           const h = lt && lt.hit && lt.hit.lh;
           const T = +nb.turn || 0;
           const k = h && nb.mons[h.fromId];
-          if (!lt || +lt.turn !== T || !h || !k || (AU.counter.cat && h.cat !== AU.counter.cat))
+          const xcat =
+            lt && +lt.turn === T && h && k && AU.counter.cat && h.cat !== AU.counter.cat ? counterCatPot(a, k, RESULT.mv.name, h.cat) : null;
+          if (xcat) lines.push(xcat);
+          if (!lt || +lt.turn !== T || !h || !k || (AU.counter.cat && h.cat !== AU.counter.cat && !xcat))
             lines.push(`「${RESULT.mv.name}」 — 이번 턴 ${AU.counter.cat ? AU.counter.cat + '기로 ' : ''}받은 공격이 없어 실패`);
           else if (!k.entry || k.hp.cur <= 0) lines.push(`「${RESULT.mv.name}」 — ${k.name}이(가) 필드에 없어 실패`);
           else {

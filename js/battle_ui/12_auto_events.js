@@ -1891,6 +1891,15 @@
           )
       ),
     abiled: (t, mm, o, b) => becameEv('특성', t, mm, o, b, (w, d) => w.split(/[,·\/]/).some(x => nPV(x) === o.ab)),
+    /* 12-05 망령 「만들어」 (프레데리카 고유 『새장을 만지면』 「「전기발판」이 철거되었을 때」): 필드의 설치물이 사라지면 (objGoneWatch) — 어느 편 것이든 */
+    objgone: (t, mm, o) => {
+      const re = /「\s*([^」]+?)\s*」\s*(?:이|가)\s*철거\s*(?:되었을|됐을)\s*때/g;
+      let r;
+      while ((r = re.exec(t))) {
+        if (r[1].split(/[,·\/]/).some(x => x.replace(/\s/g, '') === o.o)) return { why: `「${o.o}」 철거`, cl: clauseAt(t, r.index) };
+      }
+      return null;
+    },
     weather: (t, mm, o, b) => {
       const re = /「?날씨\s*:\s*([^」]+?)」?\s*(?:이|가)\s*되었을\s*때/g;
       let r;
@@ -2656,6 +2665,26 @@
     for (const [ev, o] of Q) await evReact(ev, o);
   }
   const WX_SEEN = {};
+  /* 12-05 망령 「만들어」: 설치기(턴으로 줄지 않는 것)가 필드에서 사라진 순간 — 땅 타입이 밟아 치움 · 고속스핀 · 안개제거 · 손 고침 어느 길이든 → 계기 objgone */
+  const OBJ_SEEN = {};
+  async function objGoneWatch() {
+    const c = ctx();
+    const b = c.b;
+    if (!c.mgr || !b || !b.started) return;
+    const bk = String(b.started);
+    const now = {};
+    const objs = (b.field || {}).objects || {};
+    for (const side of Object.keys(objs))
+      for (const k of Object.keys(objs[side] || {})) if (+objs[side][k] > 0 && /^haz/.test(objCat(k)[0])) now[side + '|' + k] = 1;
+    const old = OBJ_SEEN[bk];
+    OBJ_SEEN[bk] = now;
+    if (!old) return;
+    for (const sk of Object.keys(old)) {
+      if (now[sk]) continue;
+      const [side, o] = sk.split('|');
+      await evReact('objgone', { o: o.replace(/\s/g, ''), side, key: sk + '@' + (Date.now() >> 10) });
+    }
+  }
   async function weatherWatch() {
     const c = ctx();
     const b = c.b;
@@ -2671,7 +2700,7 @@
     if (w) await evReact('weather', { w, key: w + '@' + (Date.now() >> 10) });
   }
   const EVENT_RE =
-    /받았을 때|받을 때 \d할|맞았을 때|했을 때|내보낼 때|내보냈을 때|쓰러뜨렸을|빈사(?:가| 상태가)? 되었을|상태가\s*(?:되었을|됐을)\s*때|교대(?:했을|할) 때|등장했을 때|턴 개시|【(?:등장|턴 종료|선행|사전|퇴장|함성|보급|탈진|지연|자동)/;
+    /받았을 때|받을 때 \d할|맞았을 때|했을 때|내보낼 때|내보냈을 때|쓰러뜨렸을|빈사(?:가| 상태가)? 되었을|상태가\s*(?:되었을|됐을)\s*때|철거(?:되었을|됐을)\s*때|교대(?:했을|할) 때|등장했을 때|턴 개시|【(?:등장|턴 종료|선행|사전|퇴장|함성|보급|탈진|지연|자동)/;
   function passiveOps(ops, text) {
     ops = (ops || []).filter(o => o && !['baseup', 'statadd', 'none'].includes(o.k));
     if (!ops.length)

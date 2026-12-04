@@ -258,6 +258,7 @@
     }
     leaveWatch().catch(e => console.warn('leave', e));
     weatherWatch().catch(e => console.warn('weather', e));
+    objGoneWatch().catch(e => console.warn('objgone', e));
     typeWatch().catch(e => console.warn('typed', e));
     trWatch().catch(e => console.warn('trait', e));
     symWatch().catch(e => console.warn('공생', e));
