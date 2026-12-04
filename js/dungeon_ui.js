@@ -649,6 +649,26 @@ window.OM_DG_UI = (() => {
     const marks = isGm ? detailMarks(r) : [];
     return `<div class="dg-dt-row"><span class="dg-dt-ic" style="background:${t.c}">${t.ic}</span><div class="dg-dt-body"><b>${H(r.n || '')}</b> <small>${t.k}${id === d.st ? ' · 시작' : ''}${isGm && !r.s ? ' · 안개' : ''}</small>${marks.map(x => `<span class="dg-chip">${x}</span>`).join('')}${isGm && r.m ? `<p>${H(r.m)}</p>` : ''}</div></div>`;
   }
+  /* 12-05 망령 「던전 칸에서 미궁(고유)랑 필드 효과 못 보는 거 불편해」: 던전 전체에 걸리는 『미궁 포텐셜』(야생 쪽 고유) · 필드 효과 — GM 만 (상세 창 · 던전 안 옆 칸) */
+  function allHTML(d) {
+    const mq = ((d && d.mq) || []).filter(q => q && q.name);
+    const fe = d && feNorm(d.fe);
+    if (!mq.length && !fe) return '';
+    const mqH = mq.length
+      ? `<div class="dg-ev-box"><b>『미궁 포텐셜』 <small>야생 쪽 고유</small></b>${mq.map(q => `<small><b>『${H(q.name)}』</b> ${H(q.eff || '')}</small>`).join('')}</div>`
+      : '';
+    const feEff = fe
+      ? String(fe.eff || '')
+          .split('\n')
+          .filter(z => z.trim())
+          .map(z => `<small>${H(z)}</small>`)
+          .join('')
+      : '';
+    const feH = fe
+      ? `<div class="dg-ev-box"><b>⛰ 필드 효과 · 《${H(FE_K[fe.type || 0])}/${H(fe.name)}》</b><small>${fe.count > 0 ? fe.count + '턴' : '무한'}${fe.loc ? ' · ' + H(fe.loc) : ''} · 조우 배틀 시작 때 야생 쪽이 전개</small>${feEff}</div>`
+      : '';
+    return `<div class="dg-all">${mqH}${feH}</div>`;
+  }
   function openDetail(id) {
     const d = all()[id];
     if (!d) return;
@@ -667,7 +687,7 @@ window.OM_DG_UI = (() => {
       .map(x => `<span class="dg-chip">${x}</span>`)
       .join('');
     A().openModal(
-      `<div class="mhead"><h2>${H(d.n || '이름 없는 던전')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="dg dg-dt"><div>${chips}</div>${rooms.length ? detailMapSVG(d, rooms) : ''}<div class="dg-dt-list">${rooms.map(([rid, r]) => detailRowHTML(rid, r, d, isGm)).join('') || '<p class="small dim">아직 공개된 방이 없다.</p>'}</div>${hidden ? `<p class="small dim">안개 속 방 ${hidden}개 — 들어가거나 GM 이 공개하면 보인다.</p>` : ''}</div>`
+      `<div class="mhead"><h2>${H(d.n || '이름 없는 던전')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="dg dg-dt"><div>${chips}</div>${isGm ? allHTML(d) : ''}${rooms.length ? detailMapSVG(d, rooms) : ''}<div class="dg-dt-list">${rooms.map(([rid, r]) => detailRowHTML(rid, r, d, isGm)).join('') || '<p class="small dim">아직 공개된 방이 없다.</p>'}</div>${hidden ? `<p class="small dim">안개 속 방 ${hidden}개 — 들어가거나 GM 이 공개하면 보인다.</p>` : ''}</div>`
     );
   }
   function idleHTML() {
@@ -1204,7 +1224,7 @@ window.OM_DG_UI = (() => {
        ? `<div class="dg-mini-meter" style="--p:${al / 100};--lc:${LVC[lv]}"></div><p><b style="color:${LVC[lv]}">경계도 ${al}% · ${LV[lv][1]}</b> — ${LV[lv][3]}</p>
    ${isGm ? `<div class="dg-acts"><button class="btn sm" data-a="al" data-v="20" data-w="발각">발각 +20</button><button class="btn sm" data-a="al" data-v="10" data-w="소란·도주">소란 +10</button><button class="btn sm" data-a="al" data-v="-10" data-w="몰래 통과">몰래 통과 −10</button><button class="btn sm ghost" data-a="al" data-v="5" data-w="">+5</button><button class="btn sm ghost" data-a="al" data-v="-5" data-w="">−5</button></div>${lv === 3 ? '<div class="dg-acts"><button class="btn sm danger" data-a="kick">강제 퇴출 처리 (던전에서 나가기)</button></div>' : ''}` : ''}`
        : ''
-   }</div>`;
+   }${isGm ? allHTML(d) : ''}</div>`;
     const ptc = `<div class="dg-card dgpt-card"><h4>일행 <small>PARTY · 동행 ${WN(d)}체</small></h4><div class="dgpt-list">${ptHTML(d) || '<p class="small dim">일행이 없다</p>'}</div>${isGm ? '<div class="dg-acts"><button class="btn sm" data-a="ptset">일행 편성</button></div>' : ''}<p class="dg-help">트레이너 줄을 누르면 동행 포켓몬을 고른다 (본인 · GM). HP · 상태는 시트 값.</p></div>`;
     const e = r && isGm ? encOf(r) : null;
     const encH = e
