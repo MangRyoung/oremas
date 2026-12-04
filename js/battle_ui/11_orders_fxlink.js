@@ -120,17 +120,21 @@
   /* 11-28 망령 「슬렌더 맨의 전용을 지시창에서 선택 시 괴상한촉수/카미카쿠시 선택이 가능해지도록」:
     구문 「실패무시 기술:X [미해석 …]」 — 걸려 있거나(sp nofail) 이번 턴 지시에 그 포텐셜을 선행 입력했으면 X 의 실패 조건(나온 뒤 첫 기술 · 나무열매 · 상태)을 넘긴다 */
   const nmSq = x => String(x || '').replace(/\s/g, '');
-  const nofailHits = (m, e, mv) => (!e.mv || !e.mv.length || e.mv.some(x => nmSq(x) === nmSq(mv && mv.name))) && (!FX().xOk || FX().xOk(e, m));
-  function nofailDecl(m, mv) {
+  /* 12-05 (핀 뱃지 『저주시계의 주시』 「「스피드 : -1」인 상대에게」 · 설표 『백일몽』 「「미래예지」 상태인 상대에게」): 대상(d)을 알면 상대 쪽 조건(상대랭크 · 상대상태)도 그 대상으로 본다 */
+  const nofailHits = (m, e, mv, d) =>
+    (!e.mv || !e.mv.length || e.mv.some(x => nmSq(x) === nmSq(mv && mv.name))) &&
+    (!FX().xOk || FX().xOk(e, m, d || null)) &&
+    (!d || !FX().dynOk || FX().dynOk(e, m, d, {}));
+  function nofailDecl(m, mv, d) {
     const x = ((cmdNow(m.tid, ctx().b) || {}).mons || {})[m.id];
     if (!x || !(x.pots || []).length) return false;
     return potSrc(m).some(
-      p => p && x.pots.includes(p.name) && ((p.auto || {}).ops || []).some(o => o && o.k === 'sp' && o.sp === 'nofail' && nofailHits(m, o, mv))
+      p => p && x.pots.includes(p.name) && ((p.auto || {}).ops || []).some(o => o && o.k === 'sp' && o.sp === 'nofail' && nofailHits(m, o, mv, d))
     );
   }
-  function nofailOk(m, mv) {
+  function nofailOk(m, mv, d) {
     if (!m || !mv) return false;
-    return spL(m, 'nofail').some(e => nofailHits(m, e, mv)) || nofailDecl(m, mv);
+    return spL(m, 'nofail').some(e => nofailHits(m, e, mv, d)) || nofailDecl(m, mv, d);
   }
   function mvBan(m, mv) {
     if (!m || !mv || mv.virt || mv.ext) return '';
