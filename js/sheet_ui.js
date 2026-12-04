@@ -2356,10 +2356,17 @@ window.OM_SHEET_UI = (() => {
   /* 12-01 망령 「야생 애들은 포트나 포텐셜이 제대로 안 불러와진 것 같은데 — 동기화 문제?」 → 「1번(제작기에서 온 야생도 동기화)」:
     제작기 「던전 생성」으로 만든 야생(t.wild + mkId)은 가져온 때의 사본이라 제작기에서 고친 포트 · 포텐셜이 안 들어왔다 — 동기화 대상에 넣는다.
     야생 시트의 꼴은 지킨다: 야생 · NPC · 던전 소속(wdg) 그대로, 포켓몬 id 는 던전이 만든 「트레이너id + m + 순번」(6체까지) 그대로, 보스 · 역할은 포텐셜 이름으로 다시 */
+  /* 12-05 「뒤틀림 하나로」: 방 몫(old.mkp — 제작기 포켓몬 id)이 있으면 그 포켓몬만 그 순서대로 · 이름은 방의 야생 이름 그대로 (한 트레이너를 여러 방에 나눠 쓰니) */
   function wildKeep(trainer, mons, old) {
     trainer.kind = 'npc';
     trainer.wild = true;
     if (old.wdg) trainer.wdg = old.wdg;
+    if (Array.isArray(old.mkp) && old.mkp.length) {
+      const pick = old.mkp.map(id => mons.find(m => m && m.id === id)).filter(Boolean);
+      mons.splice(0, mons.length, ...pick);
+      trainer.mkp = old.mkp.slice();
+      if (old.name) trainer.name = old.name;
+    }
     mons.splice(6);
     trainer.pids = mons.map((m, i) => {
       const names = (m.pots || []).map(p => p && p.name).filter(Boolean);

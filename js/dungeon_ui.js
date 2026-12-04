@@ -1683,14 +1683,23 @@ window.OM_DG_UI = (() => {
     };
   }
   /* 11-16 제작기 「던전 생성」의 야생 시트 = 제작기 트레이너 → 방 시트의 야생 트레이너 (제작기 포켓몬 시트를 그대로 — 전용 · 포텐셜 효과 · 소켓까지). 보스 = 포텐셜 「와일드 보스」 */
-  async function wFromMaker(mk, rid, ops, did) {
+  /* 12-05 망령 「수로 시트 정리 — 1(뒤틀림 하나로)」: 야생 트레이너 하나(뒤틀림 8체)를 여러 방에 나눠 잇는다 — 세션 노트 roomMons 와 같은 뜻 (방의 mkp 포켓몬만, 그 순서대로) */
+  function mkpNorm(L) {
+    return (Array.isArray(L) ? L : []).filter(s => typeof s === 'string' && /^[\w-]{3,40}$/.test(s)).slice(0, 6);
+  }
+  function mkpPick(mons, mkp) {
+    const L = mkpNorm(mkp);
+    return L.length ? L.map(id => mons.find(m => m && m.id === id)).filter(Boolean) : mons;
+  }
+  async function wFromMaker(mk, rid, ops, did, mkp) {
     const I = window.OM_IMPORT,
       DB = window.OM_STORE;
     if (!I || !I.party) throw new Error('가져오기 엔진(OM_IMPORT)이 없다');
     if (!DB || !DB.makerParty) throw new Error('제작기 읽기(makerParty)가 없다');
     const P = await DB.makerParty(mk);
     if (!P || !P.trainer) return '';
-    const { trainer: t0, mons } = I.party(P.trainer, P.pokemon || []);
+    const { trainer: t0, mons: all } = I.party(P.trainer, P.pokemon || []);
+    const mons = mkpPick(all, mkp);
     if (!mons.length) return '';
     const T = RO().trainers || {};
     let tid;
@@ -1708,6 +1717,7 @@ window.OM_DG_UI = (() => {
     tr.wild = true;
     tr.src = 'maker';
     tr.mkId = mk;
+    if (mkpNorm(mkp).length) tr.mkp = mkpNorm(mkp);
     tr.orderCount = {};
     tr.pids = [];
     if (did) tr.wdg = did;
@@ -1889,7 +1899,9 @@ window.OM_DG_UI = (() => {
       if (!o.e && typeof x.mk === 'string' && /^[\w-]{3,40}$/.test(x.mk)) {
         o.mk = x.mk;
         if (+x.eh) o.eh = 1;
-      } /* 11-16 제작기 던전 생성: 야생 시트 = 제작기 트레이너 (가져오기가 읽어 만든다) */
+        const mkp = mkpNorm(x.mkp);
+        if (mkp.length) o.mkp = mkp;
+      } /* 11-16 제작기 던전 생성: 야생 시트 = 제작기 트레이너 (가져오기가 읽어 만든다) · 12-05 mkp = 그 트레이너의 포켓몬 중 이 방 몫 */
       if (!o.e && x.w) {
         const w = wNorm(x.w);
         if (w) {
@@ -2129,7 +2141,8 @@ window.OM_DG_UI = (() => {
         for (const [rid, r] of Object.entries(d.r || {})) {
           if (!r.mk || r.e) continue;
           try {
-            const tid = await wFromMaker(r.mk, rid, ops, lk.slice(5));
+            const tid = await wFromMaker(r.mk, rid, ops, lk.slice(5), r.mkp);
+            delete r.mkp;
             if (tid) {
               r.e = tid;
               delete r.mk;
