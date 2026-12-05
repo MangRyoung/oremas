@@ -815,13 +815,15 @@
     if (!snapLocalSave(x)) A().toast('이 브라우저에 저장할 자리가 없다');
     return { id, server: false };
   }
+  /* 12-05 휴면 보관함(roster_rest.js)이 같은 표의 save 칸(id rest_…)을 쓴다 — 배틀 저장 목록에는 보이지 않게 */
+  const snapIsRest = r => !!(window.OM_REST && window.OM_REST.isRestId(r && r.id));
   async function snapList(kind) {
     const ST = A().ST;
     if (SNAPC.server !== false && DBS().snap) {
       try {
         const L = await DBS().snap.list(ST.room, ST.secret, kind);
         SNAPC.server = true;
-        return (L || []).map(r => Object.assign({}, r, { at: +new Date(r.at) || 0 }));
+        return (L || []).filter(r => !snapIsRest(r)).map(r => Object.assign({}, r, { at: +new Date(r.at) || 0 }));
       } catch (e) {
         if (!snapNoFn(e)) throw e;
         SNAPC.server = false;

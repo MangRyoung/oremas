@@ -1262,6 +1262,7 @@
     setTimeout(() => {
       if (ST.room !== id) return;
       for (const k of ['phone', 'bbs', 'tour', 'hall']) ensure(k).catch(() => {});
+      if (window.OM_REST) window.OM_REST.wakeSeat().catch(e => console.warn('[오레마스] 휴면 깨우기', e));
     }, 2500); /* 11-03: 휴대폰 · 게시판 · 둘러보기 · 전당(배틀 비우기 때 저장 제안)은 방이 뜬 뒤 한숨 돌리고 */
     ST.subH = {
       onPatch,
