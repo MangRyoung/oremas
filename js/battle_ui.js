@@ -8139,6 +8139,8 @@ window.OM_BATTLE_UI = (() => {
      【퇴장 (상대[, 방식])】 = 상대 포켓몬이 필드를 떠날 때 반대편 필드 위 포켓몬의 효과 (대상 = 떠난 포켓몬). 「X 상태인 상대에게 『이름』이 반드시 발동」이면 확률을 굴리지 않는다 */
   const FOE_EXIT_RE = /【퇴장\s*\(\s*상대\s*(?:[,，]\s*([^)]*?))?\s*\)】(?:【(?:[^【】]|【[^【】]*】)*】)*\s*\//;
   const SURE_ON_RE = /「\s*([^」]+?)\s*」\s*상태인\s*상대에게\s*『\s*([^』]+?)\s*』\s*(?:이|가)\s*반드시\s*발동/;
+  /* 떠나기 직전의 상태 (outReset 이 지우기 전) — 「X 상태인 상대에게」를 판정할 때 */
+  const PRE_EXIT_ST = {};
   async function foeExitTrig(mid, how) {
     const b = ctx().b;
     const m = b.mons[mid];
@@ -8155,9 +8157,9 @@ window.OM_BATTLE_UI = (() => {
           .trim();
         const sure = srcs.some(q => {
           const r = String(q.eff || '').match(SURE_ON_RE);
-          return !!r && r[2].trim() === nm && !!(m.states || {})[stEn(r[1])];
+          return !!r && r[2].trim() === nm && !!(PRE_EXIT_ST[mid] || m.states || {})[stEn(r[1])];
         });
-        await trigFire(x.id, s, hit, { why: `상대 ${m.name} 퇴장 (${how})${sure ? ' · 반드시 발동' : ''}`, pickIds: [mid], sure });
+        await trigFire(x.id, s, hit, { why: `상대 ${m.name} 퇴장 (${how})${sure ? ' · 반드시 발동' : ''}`, pickIds: [mid], offIds: [mid], sure });
       }
     }
   }
@@ -8275,6 +8277,7 @@ window.OM_BATTLE_UI = (() => {
           { auto: a, quiet: true, noEv: 1, head: `【${K}】 ${who} 『${nm}』 — ${o.why}`, eff: x.eff, pickIds: o.pickIds || [] },
           o.area ? { area: o.area } : {},
           o.sure ? { noRoll: true } : {},
+          o.offIds ? { ctx: { offIds: o.offIds } } : {},
           x.kind === 'uq' ? { uq: 1 } : {}
         )
       );
@@ -8625,6 +8628,7 @@ window.OM_BATTLE_UI = (() => {
     const nb0 = snap(c.b),
       nb = snap(nb0);
     const a0 = m.entry || '';
+    PRE_EXIT_ST[mid] = Object.assign({}, m.states || {});
     const L = outReset(nb, nb.mons[mid], { batton });
     if (pupOut) L.push(`${m.name} 「인형술사」 — 교대에 「바톤」 효과`);
     else if (opt.puppet === 'in') L.push(`들어오는 포켓몬의 「인형술사」 — 교대에 「바톤」 효과`);
