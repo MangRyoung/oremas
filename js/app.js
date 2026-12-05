@@ -3190,7 +3190,20 @@
     const total = rs.reduce((a, b) => a + b, 0) + mod;
     return { total, text: '[' + rs.join(',') + ']' + (mod ? (mod > 0 ? '+' : '') + mod : '') };
   }
+  /* 12-05 망령 「로그에 엑스트라는 이미지가 안 나온다」: 엑스트라 실루엣은 웹툴 안의 상대 주소(img/extra/…)라
+    저장한 로그 HTML · 로그 정리기에서 그림을 못 찾았다 — 로그 · 채팅에 싣는 초상은 절대 주소로 바꿔 준다 */
+  function absImg(u) {
+    if (!u || /^(https?:|data:|blob:)/i.test(u)) return u || '';
+    try {
+      return new URL(u, location.href).href;
+    } catch (e) {
+      return u;
+    }
+  }
   function avatarOf(r) {
+    return absImg(avatarSrc(r));
+  }
+  function avatarSrc(r) {
     const d = r.data || {};
     if (d.k && window.OM_RP_UI && window.OM_RP_UI.imgOfKey) {
       const u = window.OM_RP_UI.imgOfKey(d.k);
@@ -3200,7 +3213,7 @@
       const tr = Object.values((ST.state.roster || {}).trainers || {}).find(x => x.name === d.as);
       if (tr && tr.image) return tr.image;
       const n = Object.values((ST.state.graph || {}).nodes || {}).find(x => x.name === d.as);
-      return (n && n.img) || '';
+      return (n && n.img) || portraitOf(d.as, '');
     }
     const from = d.from;
     if (from === 'gm') {
