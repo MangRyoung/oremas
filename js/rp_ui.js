@@ -1205,6 +1205,11 @@ window.OM_RP_UI = (() => {
       root.querySelectorAll('[data-rp]').forEach(
         b =>
           (b.onclick = e => {
+            if (b.dataset.rp === 'spktools') {
+              e.stopPropagation();
+              spkToolsToggle();
+              return;
+            }
             if (b.dataset.rp === 'spkpop') {
               e.stopPropagation();
               $('#rpunder', el).classList.toggle('spkpop');
@@ -2110,6 +2115,23 @@ window.OM_RP_UI = (() => {
   }
   /* 모바일(760px 이하): 화자 칩 줄은 무대 아래에 깔지 않고 무대 버튼 줄 맨 앞(배경 왼쪽) 「🎭 화자」 버튼으로 여는 팝업에 담는다 (css .rpspkbtn · #rpunder.spkpop).
    칩 줄(#rpu_bar)은 그대로 다시 그려지고, 팝업은 #rpunder 의 클래스만 바꾼다. 화자 칩을 누르면 닫는다 */
+  const SPK_TOOLS_KEY = 'om_spktools';
+  const SPK_TOOLS = {
+    open: (() => {
+      try {
+        return localStorage.getItem(SPK_TOOLS_KEY) === '1';
+      } catch (e) {
+        return false;
+      }
+    })()
+  };
+  function spkToolsToggle() {
+    SPK_TOOLS.open = !SPK_TOOLS.open;
+    try {
+      localStorage.setItem(SPK_TOOLS_KEY, SPK_TOOLS.open ? '1' : '0');
+    } catch (e) {}
+    if (A().view === 'rp') A().renderScene();
+  }
   /* 12-05 망령 「(화자 칩 줄) 두 줄로 안 늘어났으면 좋겠어」: 데스크톱은 한 줄 + 가로 스크롤(css #rpu_bar>.spkbar.top) — 마우스 휠을 가로로 돌려 준다 */
   function bindSpkWheel(under) {
     const MQ = matchMedia('(max-width:760px)');
@@ -2234,7 +2256,11 @@ window.OM_RP_UI = (() => {
     for (const id in C.folders) if (!seen.has('f:' + id)) top += fgrp(id, C.folders[id]);
     for (const x of speakers) if (!seen.has(x.key) && !inFolder.has(x.key) && !C.hidden[x.key]) top += chipOf(x.key);
     const sub = '';
-    return `<div class="spkbar top" data-fzone="">${opened}${chipOf('gm')}<button class="spk add" data-rp="people" title="인물 — 새 인물 추가 · 모든 인물 · PC · 포켓몬의 이름 · 초상 · 스탠딩 · 메모 · 폴더"><i>👥</i><span>인물</span></button><button class="spk add" data-rp="extra" title="엑스트라 — 실루엣(젊은 남성 · 중년 여성 · 아이 …)을 골라 그 자리에서 이름 붙여 쓰기"><i>👤</i><span>엑스트라</span></button><button class="spk add" data-rp="spkedit" title="고른 인물의 표정·스탠딩"><i>✎</i><span>표정</span></button><button class="spk add" data-rp="spkmgr" title="화자 정리: 숨기기 · 폴더 이름 · 순서"><i>☰</i><span>정리</span></button><span class="spkdrop" data-fnew title="칩을 여기 끌어다 놓으면 새 폴더가 생긴다">＋📁</span>${top}</div>${sub}`;
+    /* 12-05 망령 「이 관리창을 따로 열기 전엔 버튼으로 숨겨놓고. 폴더는 GM 나레이션 옆 정도면 돼」: 인물 · 엑스트라 · 표정 · 정리 · 새 폴더는 「⋯」로 접어 두고(이 브라우저에 기억), 연 폴더는 GM 칩 바로 옆 */
+    const tools = SPK_TOOLS.open
+      ? `<button class="spk add" data-rp="people" title="인물 — 새 인물 추가 · 모든 인물 · PC · 포켓몬의 이름 · 초상 · 스탠딩 · 메모 · 폴더"><i>👥</i><span>인물</span></button><button class="spk add" data-rp="extra" title="엑스트라 — 실루엣(젊은 남성 · 중년 여성 · 아이 …)을 골라 그 자리에서 이름 붙여 쓰기"><i>👤</i><span>엑스트라</span></button><button class="spk add" data-rp="spkedit" title="고른 인물의 표정·스탠딩"><i>✎</i><span>표정</span></button><button class="spk add" data-rp="spkmgr" title="화자 정리: 숨기기 · 폴더 이름 · 순서"><i>☰</i><span>정리</span></button><span class="spkdrop" data-fnew title="칩을 여기 끌어다 놓으면 새 폴더가 생긴다">＋📁</span>`
+      : '';
+    return `<div class="spkbar top" data-fzone="">${chipOf('gm')}${opened}<button class="spk add spktools ${SPK_TOOLS.open ? 'on' : ''}" data-rp="spktools" title="${SPK_TOOLS.open ? '관리 버튼 접기' : '인물 · 엑스트라 · 표정 · 정리 · 새 폴더 펼치기'}"><i>${SPK_TOOLS.open ? '‹' : '⋯'}</i><span>${SPK_TOOLS.open ? '접기' : '관리'}</span></button>${tools}${top}</div>${sub}`;
   }
   /* 끌어서 순서 바꾸기 · 폴더에 넣기 (GM) */
   function bindSpkDrag(el) {
