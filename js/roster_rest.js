@@ -49,6 +49,21 @@ window.OM_REST = (() => {
     return true;
   }
 
+  /* 보관함 칸 지우기 — 서버는 GM 이나 맡긴 사람만 지우게 한다. PL 이 제 자리를 깨운 뒤엔 칸이 남는데, 다음에 GM 이 보관함을 열 때 치운다(cleanAwake) */
+  async function dropRow(tid) {
+    const ST = A().ST;
+    try {
+      await DBS().snap.del(ST.room, ST.secret, restId(tid));
+    } catch (e) {
+      console.warn('[오레마스] 휴면 칸은 GM 이 치운다', tid, e.message);
+    }
+  }
+  async function cleanAwake(L) {
+    const awake = L.filter(x => (roster().trainers || {})[x.tid]);
+    for (const x of awake) await dropRow(x.tid);
+    return L.filter(x => !awake.includes(x));
+  }
+
   /* 되돌린 트레이너를 돌려준다. 그 사이 같은 id 로 다시 불러온 시트가 있으면 덮지 않고 보관함도 그대로 둔다 */
   async function wakeOne(tid) {
     const ST = A().ST;
@@ -59,7 +74,7 @@ window.OM_REST = (() => {
     const ops = Object.entries(d.mons || {}).map(([id, m]) => [['roster', 'mons', id], m]);
     ops.push([['roster', 'trainers', tid], d.trainer]);
     await A().setMany(ops);
-    await DBS().snap.del(ST.room, ST.secret, restId(tid));
+    await dropRow(tid);
     return d.trainer;
   }
 
@@ -107,7 +122,7 @@ window.OM_REST = (() => {
     if (ST.role !== 'gm') return A().toast('GM 만 쓸 수 있다');
     let L = [];
     try {
-      L = await list();
+      L = await cleanAwake(await list());
     } catch (e) {
       return A().toast('휴면 보관함을 못 읽었다: ' + e.message);
     }
