@@ -280,6 +280,32 @@
       }
     }
   }
+  /* 12-05 망령 「수로쪽은 만들 수 있는 것들이 있을텐데?」 (메타몽 『변신수의 흉내』 「【1/시】【자동】/「특성 : 괴짜」의 대상을 「대각」으로 변경할 수 있다」):
+     그 포텐셜이 켜져 있고 횟수가 남았으면 【등장】 특성의 대상을 정면 · 대각 중 주인에게 묻는다 (대각을 고르면 횟수 −1). 없으면 예전처럼 */
+  const AIM_DIAG_RE = /「\s*특성\s*[:：]\s*([^」]+?)\s*」\s*의\s*대상을\s*「\s*대각\s*」\s*(?:으로|로)\s*변경할\s*수\s*있다/;
+  async function entryAimOpt(mid, abName) {
+    const b = ctx().b;
+    const m = b.mons[mid];
+    if (!m || !m.entry) return {};
+    const nq = x => String(x || '').replace(/[『』\s]/g, '');
+    const p = potSrc(m).find(q => {
+      const r = q && !potOffWhy(m, q.name) && String(q.eff || '').match(AIM_DIAG_RE);
+      return !!r && nq(r[1]) === nq(abName);
+    });
+    if (!p) return {};
+    const L = limOf(p, m.potUses || {}, m.potTurn || {});
+    const foes = Object.values(b.mons || {}).filter(x => x && x.entry && x.hp && x.hp.cur > 0 && !sameT(x, m, b));
+    const front = foes.find(x => x.entry === m.entry);
+    const diag = foes.find(x => x !== front);
+    if (!diag || (L.left !== null && L.left <= 0)) return front ? { pickIds: [front.id] } : {};
+    const pn = String(p.name).replace(/[『』]/g, '');
+    const q = `${m.name} 『${pn}』 — 「${nq(abName)}」의 대상을 대각의 ${secret(ctx(), diag) ? '상대 포켓몬' : diag.name}(으)로 바꿀까?${L.left !== null ? ` (남은 ${L.left})` : ''}`;
+    if (!(await remoteAsk(m, 'confirm', { name: pn, q }, () => askYes(q, '대각으로', '정면 그대로')))) return front ? { pickIds: [front.id] } : {};
+    if (L.mmax != null) await A().set(['battle', 'mons', mid, 'potUses', p.name], Math.max(0, (L.left == null ? L.mmax : L.left) - 1));
+    if (L.per) await A().set(['battle', 'mons', mid, 'potTurn', p.name], +b.turn || 0);
+    A().sysLog(`【포텐셜】 ${m.name} 『${pn}』 — 「${nq(abName)}」의 대상을 대각으로`, 'battle', { mid });
+    return { pickIds: [diag.id] };
+  }
   /* 등장·상시 자동 발동: 글에 【등장】/【상시】 표식이 있는 특성·소지품·포텐셜 */
   /* 지속형 구문: 걸어 두면 공격 창 · 순서 · HP 창이 알아서 읽는 것들 */
   const PASSIVE_K = [
@@ -1274,6 +1300,51 @@
     treatOf 가 그 포켓몬의 모든 기술에 그 태그를 붙인다. 대상이 필드를 떠나면(outReset) 사라진다(감우가 정한 기간) · 【N/시】 는 limOf 로 깎는다 */
   const THIRD_RE =
     /아군\s*전체가\s*「([^」]+)」\s*기술로\s*같은\s*대상을\s*공격했을\s*때\s*,?\s*대상이\s*내보내는\s*기술을\s*「([^」]+)」\s*기술로\s*만든다/;
+  /* 12-05 망령 「수로쪽은 만들 수 있는 것들이 있을텐데?」 (뒤틀림 고유 『굴절된 거울상의 적개심』 「② 【탈진】/①의 효과가 발동했을 때 그 상대를 2턴 동안 「혼란」 상태로 만든다」):
+     공격한 포켓몬의 트레이너 고유에 이 꼴이 있고 ① 구문(위력 강화)이 이 공격 · 맞은 상대에 맞으면(조건 토큰 xOk) 그 상대에게 상태 + 고유 횟수 −1 */
+  const UQ_AFTER_BOOST_RE = /①\s*의\s*효과가\s*발동했을\s*때\s*그\s*상대를\s*(\d+)\s*턴\s*동안\s*「\s*([^」]+?)\s*」\s*상태로\s*만든다/;
+  function uqBoostHits(u, a, d, mv) {
+    let ops = [];
+    try {
+      ops = FX().parse(String(u.auto || '')).ops || [];
+    } catch (e) {
+      return false;
+    }
+    const ty = mv.typeEn || (S().typeEn ? S().typeEn(mv.type) : mv.type);
+    return ops.some(o => o && o.k === 'boost' && (!(o.types || []).length || o.types.includes(ty)) && FX().xOk(o, a, d) && FX().dynOk(o, a, d, {}));
+  }
+  async function uqAfterBoost(mid, R) {
+    try {
+      if (!R || R.check || !R.mv || R.mv.cat === '변화') return;
+      const b = ctx().b;
+      const a = (b.mons || {})[mid];
+      const t = a && (b.trainers || {})[a.tid];
+      if (!t) return;
+      for (const u of t.unique || []) {
+        const q = u && u.name && String(u.eff || '').match(UQ_AFTER_BOOST_RE);
+        if (!q) continue;
+        const L = limOf(u, t.uUses || {}, t.uTurn || {});
+        if (L.left !== null && L.left <= 0) continue;
+        const hit = (R.targets || [])
+          .filter(r => r && r.acc && r.acc.hit && r.def && r.def.id !== mid)
+          .map(r => ctx().b.mons[r.def.id])
+          .find(d => d && d.hp && d.hp.cur > 0 && uqBoostHits(u, a, d, R.mv));
+        if (!hit) continue;
+        const nb0 = snap(ctx().b),
+          nb = snap(nb0);
+        const r = await FX().run(
+          FX().parse(`상태 ${q[2].replace(/\s/g, '')} 상대1체 ${q[1]}턴`).ops,
+          Object.assign({}, uiCtx(nb, nb.mons[mid], u.name), { pick: list => list.find(z => z.id === hit.id) || null })
+        );
+        const tt = nb.trainers[a.tid];
+        if (L.mmax != null) tt.uUses = Object.assign({}, tt.uUses || {}, { [u.name]: Math.max(0, (L.left == null ? L.mmax : L.left) - 1) });
+        if (L.per) tt.uTurn = Object.assign({}, tt.uTurn || {}, { [u.name]: +nb.turn || 0 });
+        if (await saveBattle(nb0, nb)) A().sysLog([`【고유】 ${t.name} 『${u.name}』 ② — ①이 발동한 상대`, ...r.lines].join('\n'), 'battle', { mid });
+      }
+    } catch (e) {
+      console.warn('고유 ①→②', e);
+    }
+  }
   async function thirdToneAfter(mid, R) {
     try {
       if (!R || R.check || !R.mv || R.mv.cat === '변화') return;
@@ -3270,14 +3341,21 @@
             );
             continue;
           }
-          if (await fireAuto(mid, kind, name, { quiet: true })) await A().set(['battle', 'mons', mid, 'abUses', name], left - 1);
+          if (await fireAuto(mid, kind, name, Object.assign({ quiet: true }, await entryAimOpt(mid, name))))
+            await A().set(['battle', 'mons', mid, 'abUses', name], left - 1);
           continue;
         }
       }
       if (tm.entry) {
         if (o2.how === '강제 교대') {
           if (!o2.passiveOnly && !FENT.includes(name)) FENT.push(name);
-        } else if (!o2.passiveOnly) await fireAuto(mid, kind, name, Object.assign({ quiet: true }, kind === 'item' ? { auto: a } : {}));
+        } else if (!o2.passiveOnly)
+          await fireAuto(
+            mid,
+            kind,
+            name,
+            Object.assign({ quiet: true }, kind === 'item' ? { auto: a } : {}, kind === 'trait' ? await entryAimOpt(mid, name) : {})
+          );
       } else if (tm.passive || (!tm.turnEnd && passiveOps(a.ops, etx2))) {
         if (!condNow(ctx().b, ctx().b.mons[mid], a.ops)) continue;
         const cur = ctx().b.mons[mid];

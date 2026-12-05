@@ -648,7 +648,37 @@
       return o;
     });
   };
+  /* 12-05 망령 「수로쪽은 만들 수 있는 것들이 있을텐데?」 (풍요의 약사 『약사의 생장』 「【페이즈체인지 : 2】/「숲의맹세」를 「시드플레어」로 변경한다」):
+     조건 없이 「기술 X」를 「기술 Y」로 바꾸는 포텐셜 — 켜져 있는(페이즈 · 지원 등으로 꺼지지 않은) 동안 기술 목록의 X 를 DB 의 Y 로. 「일 때」 · 「이번 턴」이 붙은 줄은 빼고 */
+  const MV_SWAP_RE = /「([^」:：]+)」\s*(?:을|를)\s*「([^」:：]+)」\s*(?:으로|로)\s*변경한다/;
+  const MV_SWAP_TAG_OK = /^(?:\s*【\s*(?:페이즈\s*체인지\s*[:：]\s*\d+|야생|자동)\s*】)*\s*$/;
+  function potMoveSwapApply(m, L) {
+    try {
+      const W = [];
+      for (const p of potSrc(m)) {
+        if (!p || !p.name || potOffWhy(m, p.name)) continue;
+        for (const cl of String(p.eff || '').split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])|\n/)) {
+          const sl = cl.indexOf('/');
+          const tag = sl >= 0 ? cl.slice(0, sl).replace(/^[①②③④⑤⑥⑦⑧⑨⑩]/, '') : '';
+          const body = sl >= 0 ? cl.slice(sl + 1) : cl;
+          const r = body.match(MV_SWAP_RE);
+          if (!r || !MV_SWAP_TAG_OK.test(tag) || /일\s*때|이번\s*턴/.test(body.slice(0, r.index))) continue;
+          W.push({ from: r[1].trim(), to: r[2].trim(), src: p.name });
+        }
+      }
+      if (!W.length || !window.OM_IMPORT) return L;
+      return L.map(x => {
+        const w = x && W.find(z => mvNameEq(z.from, x.name));
+        if (!w) return x;
+        const base = window.OM_IMPORT.move(w.to, !!x.half);
+        return base && !base.missing ? Object.assign({}, x, base, { swapFrom: { mv: x.name, src: w.src } }) : x;
+      });
+    } catch (e) {
+      return L;
+    }
+  }
   const mvModApply = (m, L) => {
+    L = potMoveSwapApply(m, L);
     L = selfTyApply(m, L);
     {
       const TR = treatOf(m);

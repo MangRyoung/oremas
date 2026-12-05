@@ -4803,6 +4803,7 @@ ${(() => {
         await comboXact(mid, RESULT);
         await sleepTalkAfter(mid, RESULT);
         await thirdToneAfter(mid, RESULT);
+        await uqAfterBoost(mid, RESULT);
         await orderUpAfter(mid, RESULT);
         if (RESULT.auto && RESULT.auto.drainUpPot) await potMark(mid, RESULT.auto.drainUpPot);
         await extraAtkAfter(mid, RESULT);
