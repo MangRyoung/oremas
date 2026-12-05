@@ -280,32 +280,6 @@
       }
     }
   }
-  /* 12-05 망령 「수로쪽은 만들 수 있는 것들이 있을텐데?」 (메타몽 『변신수의 흉내』 「【1/시】【자동】/「특성 : 괴짜」의 대상을 「대각」으로 변경할 수 있다」):
-     그 포텐셜이 켜져 있고 횟수가 남았으면 【등장】 특성의 대상을 정면 · 대각 중 주인에게 묻는다 (대각을 고르면 횟수 −1). 없으면 예전처럼 */
-  const AIM_DIAG_RE = /「\s*특성\s*[:：]\s*([^」]+?)\s*」\s*의\s*대상을\s*「\s*대각\s*」\s*(?:으로|로)\s*변경할\s*수\s*있다/;
-  async function entryAimOpt(mid, abName) {
-    const b = ctx().b;
-    const m = b.mons[mid];
-    if (!m || !m.entry) return {};
-    const nq = x => String(x || '').replace(/[『』\s]/g, '');
-    const p = potSrc(m).find(q => {
-      const r = q && !potOffWhy(m, q.name) && String(q.eff || '').match(AIM_DIAG_RE);
-      return !!r && nq(r[1]) === nq(abName);
-    });
-    if (!p) return {};
-    const L = limOf(p, m.potUses || {}, m.potTurn || {});
-    const foes = Object.values(b.mons || {}).filter(x => x && x.entry && x.hp && x.hp.cur > 0 && !sameT(x, m, b));
-    const front = foes.find(x => x.entry === m.entry);
-    const diag = foes.find(x => x !== front);
-    if (!diag || (L.left !== null && L.left <= 0)) return front ? { pickIds: [front.id] } : {};
-    const pn = String(p.name).replace(/[『』]/g, '');
-    const q = `${m.name} 『${pn}』 — 「${nq(abName)}」의 대상을 대각의 ${secret(ctx(), diag) ? '상대 포켓몬' : diag.name}(으)로 바꿀까?${L.left !== null ? ` (남은 ${L.left})` : ''}`;
-    if (!(await remoteAsk(m, 'confirm', { name: pn, q }, () => askYes(q, '대각으로', '정면 그대로')))) return front ? { pickIds: [front.id] } : {};
-    if (L.mmax != null) await A().set(['battle', 'mons', mid, 'potUses', p.name], Math.max(0, (L.left == null ? L.mmax : L.left) - 1));
-    if (L.per) await A().set(['battle', 'mons', mid, 'potTurn', p.name], +b.turn || 0);
-    A().sysLog(`【포텐셜】 ${m.name} 『${pn}』 — 「${nq(abName)}」의 대상을 대각으로`, 'battle', { mid });
-    return { pickIds: [diag.id] };
-  }
   /* 등장·상시 자동 발동: 글에 【등장】/【상시】 표식이 있는 특성·소지품·포텐셜 */
   /* 지속형 구문: 걸어 두면 공격 창 · 순서 · HP 창이 알아서 읽는 것들 */
   const PASSIVE_K = [
@@ -3341,21 +3315,14 @@
             );
             continue;
           }
-          if (await fireAuto(mid, kind, name, Object.assign({ quiet: true }, await entryAimOpt(mid, name))))
-            await A().set(['battle', 'mons', mid, 'abUses', name], left - 1);
+          if (await fireAuto(mid, kind, name, { quiet: true })) await A().set(['battle', 'mons', mid, 'abUses', name], left - 1);
           continue;
         }
       }
       if (tm.entry) {
         if (o2.how === '강제 교대') {
           if (!o2.passiveOnly && !FENT.includes(name)) FENT.push(name);
-        } else if (!o2.passiveOnly)
-          await fireAuto(
-            mid,
-            kind,
-            name,
-            Object.assign({ quiet: true }, kind === 'item' ? { auto: a } : {}, kind === 'trait' ? await entryAimOpt(mid, name) : {})
-          );
+        } else if (!o2.passiveOnly) await fireAuto(mid, kind, name, Object.assign({ quiet: true }, kind === 'item' ? { auto: a } : {}));
       } else if (tm.passive || (!tm.turnEnd && passiveOps(a.ops, etx2))) {
         if (!condNow(ctx().b, ctx().b.mons[mid], a.ops)) continue;
         const cur = ctx().b.mons[mid];
