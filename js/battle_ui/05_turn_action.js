@@ -2732,6 +2732,21 @@
     if (ctx().b.started) await autoEntryAll(ids, hows);
     return list.length;
   } /* pend 는 enterMon 이 지운다 — 먼저 지우면 set 의 낙관적 반영으로 m.pend 가 사라져 예약 에리어를 잃는다 */
+  /* 12-05 망령 「응 고쳐둬」 (서고 미궁 『일렁이는 마력』 「② 【등장 (선발)】/①을 즉시 발동한다」): 등장 계기는 첫 마디에서만 읽어 ② 의 이 꼴이 안 걸렸다 —
+     시합 개시 때 선발이 다 나온 뒤, 이 꼴이 있는 트레이너 고유(미궁 포텐셜 포함)를 그 트레이너의 필드 위 첫 포켓몬 기준으로 한 번 발동 */
+  const UQ_START_NOW_RE = /【\s*등장\s*\(\s*선발\s*\)\s*】\s*\/\s*[①②③④⑤⑥⑦⑧⑨⑩]\s*(?:의\s*효과)?\s*(?:을|를)\s*즉시\s*발동/;
+  async function uqStartNow() {
+    const b = ctx().b;
+    for (const [tid, t] of Object.entries(b.trainers || {})) {
+      const base = Object.values(b.mons || {}).find(m => m && m.tid === tid && m.entry && m.hp && m.hp.cur > 0);
+      if (!t || !base) continue;
+      for (const u of t.unique || []) {
+        if (!u || !u.name || !UQ_START_NOW_RE.test(String(u.eff || ''))) continue;
+        A().sysLog(`【${u.mq ? '미궁 포텐셜' : '고유'}】 ${t.name || ''} 『${u.name}』 — 【등장 (선발)】 즉시 발동`, 'battle', { mid: base.id });
+        await fireSpecial(tid, base.id, 'uq', u.name, 'free');
+      }
+    }
+  }
   async function startBattle() {
     const c = ctx();
     if (!c.mgr) return;
@@ -2759,6 +2774,7 @@
       const hw = {};
       for (const i of ids0) hw[i] = '선발';
       await autoEntryAll(ids0, hw);
+      await uqStartNow();
     } /* 선발 전원이 나온 뒤 등장 효과 (스피드 순) · 11-09 감우 54: 【등장 (선발)】 도 이때 */
     try {
       const DK = window.OM_DECK_UI;
