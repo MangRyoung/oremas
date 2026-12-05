@@ -3844,11 +3844,12 @@
       const auto = g.auto || {};
       {
         const pub = ST.state.pub || {};
+        const resting = id => !!(window.OM_REST && window.OM_REST.isResting(id));
         const gone = new Set([
           ...Object.keys(pub).filter(id => pub[id] && pub[id].gone && !trs[id]),
           ...Object.values(((ST.state.rp || {}).spk || {}).folders || {})
             .map(f => f && f.tid)
-            .filter(id => id && !trs[id])
+            .filter(id => id && !trs[id] && !resting(id))
         ]);
         for (const id of gone) {
           await cleanupTrainer(id);

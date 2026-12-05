@@ -13,6 +13,10 @@ window.OM_REST = (() => {
   const isRestId = id => String(id || '').startsWith(REST_PREFIX);
   const kb = n => Math.max(1, Math.round((+n || 0) / 1024)) + 'KB';
   const roster = () => (A().ST.state || {}).roster || { trainers: {}, mons: {} };
+  /* 12-05 망령 「화자 폴더들이 이상해졌는데」: 자는 트레이너 표시 roster.rest[tid] = 이름 — GM 화면의 reconcileNodes 가 「시트가 지워졌다」로 읽어
+    화자 폴더 · 관계도 노드를 걷지 않게(isResting). PL 이 깨우면 표시가 남을 수 있는데, GM 이 보관함을 열 때 치운다 */
+  const restMark = () => roster().rest || {};
+  const isResting = tid => restMark()[tid] != null;
 
   function monIdsOf(r, t) {
     const ids = new Set((t.pids || []).filter(id => (r.mons || {})[id]));
@@ -44,6 +48,7 @@ window.OM_REST = (() => {
     for (const id of monIdsOf(r, t)) mons[id] = r.mons[id];
     await DBS().snap.put(ST.room, ST.secret, restId(tid), 'save', t.name || tid, 0, { rest: 1, trainer: t, mons });
     const ops = Object.keys(mons).map(id => [['roster', 'mons', id], null]);
+    ops.push([['roster', 'rest', tid], t.name || tid]);
     ops.push([['roster', 'trainers', tid], null]);
     await A().setMany(ops);
     return true;
@@ -61,6 +66,8 @@ window.OM_REST = (() => {
   async function cleanAwake(L) {
     const awake = L.filter(x => (roster().trainers || {})[x.tid]);
     for (const x of awake) await dropRow(x.tid);
+    const stale = Object.keys(restMark()).filter(tid => (roster().trainers || {})[tid] || !L.some(x => x.tid === tid));
+    if (stale.length) await A().setMany(stale.map(tid => [['roster', 'rest', tid], null]));
     return L.filter(x => !awake.includes(x));
   }
 
@@ -73,6 +80,7 @@ window.OM_REST = (() => {
     if ((roster().trainers || {})[tid]) throw new Error(`${d.trainer.name || tid} — 방에 같은 시트가 이미 있어 깨우지 않았다 (보관함은 그대로)`);
     const ops = Object.entries(d.mons || {}).map(([id, m]) => [['roster', 'mons', id], m]);
     ops.push([['roster', 'trainers', tid], d.trainer]);
+    if (restMark()[tid] != null) ops.push([['roster', 'rest', tid], null]);
     await A().setMany(ops);
     await dropRow(tid);
     return d.trainer;
@@ -170,5 +178,5 @@ window.OM_REST = (() => {
     if ((t.src === 'maker' || t.mkId) && SU && SU.refreshFromMaker) setTimeout(() => SU.refreshFromMaker(tid), 600);
   }
 
-  return { isRestId, list, sleepOne, wakeOne, wakeSeat, openDialog };
+  return { isRestId, isResting, list, sleepOne, wakeOne, wakeSeat, openDialog };
 })();
