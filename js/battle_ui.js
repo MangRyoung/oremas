@@ -21622,6 +21622,21 @@ window.OM_BATTLE_UI = (() => {
   /* 12-05 망령 「만들어」 (밧다 쿤달라케사 『추락여승의 반마』 「【1/시】【자동】/「타입 : 고스트」에게 「카운터」가 「특수기」에도 발동한다」):
      카운터 꼴(물리기 · 특수기만 되돌림)이 다른 분류로 받은 공격에도 — 되돌릴 상대가 그 타입이고 횟수가 남았을 때. 쓰면 【N/시】 −1 (potUses). 발동하면 알릴 줄, 아니면 null */
   const COUNTER_CAT_RE = /((?:「\s*타입\s*[:：]\s*[^」]+」\s*(?:,|·)?\s*)+)에게\s*「([^」]+)」\s*(?:이|가)\s*「\s*(물리기|특수기)\s*」\s*에도\s*발동/;
+  /* 12-05 망령 「기술 머신 소모 안됨은 자동화」 (히에다노 아큐 전용 ① 「필드 위에 있는 한 아군 전체의 「소지품 : 기술머신」이 소모되지 않는다」):
+     필드 위 같은 편(자신 포함)의 포텐셜 · 전용 글에 이 꼴이 있으면 기능 확장으로 쓴 소모품(이름이 그 말로 시작)이 칸에서 빠지지 않는다. 찾으면 {who, name} */
+  const ITEM_KEEP_RE = /필드\s*위에\s*있는\s*한\s*아군\s*전체의\s*「\s*소지품\s*[:：]\s*([^」]+?)\s*」\s*(?:이|가)\s*소모되지\s*않는다/;
+  function itemKeepBy(b, am, item) {
+    const nm = String(item || '').replace(/\s/g, '');
+    for (const x of Object.values(b.mons || {})) {
+      if (!x || !x.entry || !(x.hp && x.hp.cur > 0) || !sameT(x, am, b)) continue;
+      for (const p of potSrc(x)) {
+        if (!p || (p.ph && !p.apt)) continue;
+        const q = String(p.eff || '').match(ITEM_KEEP_RE);
+        if (q && nm.startsWith(q[1].replace(/\s/g, ''))) return { who: x.name, name: String(p.name || '').replace(/[『』]/g, '') };
+      }
+    }
+    return null;
+  }
   function counterCatPot(a, k, mvName, cat) {
     for (const p of potSrc(a)) {
       if (!p || (p.ph && !p.apt)) continue;
@@ -25329,7 +25344,10 @@ ${(() => {
             String(v || '')
               .replace(/[『』]/g, '')
               .trim();
-          if (X.once && sl && nI(sl.item) === X.item) {
+          const keep = X.once && sl && nI(sl.item) === X.item ? itemKeepBy(nb, am, X.item) : null;
+          if (keep)
+            lines.push(`【기능 확장】 ${am.name} 「${X.item}」 → 「${RESULT.mv.name}」 — ${keep.who} 『${keep.name}』: 소지품이 소모되지 않는다`);
+          else if (X.once && sl && nI(sl.item) === X.item) {
             am.itemUsed = Object.assign({ name: sl.item, eff: sl.itemEff || '', turn: +nb.turn || 0 }, X.k ? { k: X.k } : {});
             if (FX()) FX().removeByName(am, sl.item);
             sl.item = '';
