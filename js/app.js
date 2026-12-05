@@ -1178,7 +1178,8 @@
       remember(id, row.name, '');
       ST.name = LS.get('om_name_' + id, '') || (tok && !asPl && (ACCT.get() || {}).name) || LS.get('om_nick', '') || '';
     }
-    const st = await loadState(id);
+    const st = await loadStateRetry(id, app, row.name);
+    if (st === LOAD_FAIL) return;
     ST.state = (st && st.data) || {};
     ST.v = (st && st.v) || 0;
     PATCH.pend.clear();
@@ -1570,6 +1571,31 @@
         localStorage.removeItem(STC.k(ST.room));
       } catch (e2) {}
     }
+  }
+  /* 12-05 망령 「새로고침하려니 방에 들어가는 중 로딩이 엄청 길게」: 큰 방(1.2MB)은 서버가 바쁠 때 om_get_state 가 시간 초과(57014)로 끊기는데,
+    그 오류가 그대로 던져져 「방에 들어가는 중…」에서 멈춰 있었다 — 몇 번 다시 읽고, 끝내 못 읽으면 까닭과 「다시 시도」를 보인다 */
+  const LOAD_FAIL = {};
+  const LOAD_TRIES = 4;
+  async function loadStateRetry(id, app, name) {
+    let last = null;
+    for (let i = 1; i <= LOAD_TRIES; i++) {
+      if (ST.room !== id) return LOAD_FAIL;
+      try {
+        return await loadState(id);
+      } catch (e) {
+        last = e;
+        console.warn('[오레마스] 방 상태 읽기 실패', i, e);
+        if (i < LOAD_TRIES) {
+          app.innerHTML = `<div class="lobby muted">방에 들어가는 중… 서버가 바빠 다시 읽는 중 (${i + 1}/${LOAD_TRIES})</div>`;
+          await new Promise(r => setTimeout(r, 1500 * i));
+        }
+      }
+    }
+    if (ST.room !== id) return LOAD_FAIL;
+    app.innerHTML = `<div class="lobby">「${esc(name || id)}」 상태를 읽지 못했다: ${esc((last && last.message) || '')}<br><button class="btn pri" id="loadRetry">다시 시도</button> <a href="#">로비로</a></div>`;
+    const b = $('#loadRetry', app);
+    if (b) b.onclick = () => route();
+    return LOAD_FAIL;
   }
   async function loadState(id) {
     const ca = stCacheGet(id);
