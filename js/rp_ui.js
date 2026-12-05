@@ -1178,6 +1178,7 @@ window.OM_RP_UI = (() => {
       under.innerHTML =
         '<div id="rpu_bar"></div><div class="rpfabbg" id="rpu_fabbg"></div><div id="rpu_in"></div><div id="rpu_fold"></div><div id="rpu_me"></div>';
       bindSpkPop(under);
+      bindSpkWheel(under);
     }
     const setH = (id, h) => {
       const bx = $('#' + id, under);
@@ -2109,6 +2110,21 @@ window.OM_RP_UI = (() => {
   }
   /* 모바일(760px 이하): 화자 칩 줄은 무대 아래에 깔지 않고 무대 버튼 줄 맨 앞(배경 왼쪽) 「🎭 화자」 버튼으로 여는 팝업에 담는다 (css .rpspkbtn · #rpunder.spkpop).
    칩 줄(#rpu_bar)은 그대로 다시 그려지고, 팝업은 #rpunder 의 클래스만 바꾼다. 화자 칩을 누르면 닫는다 */
+  /* 12-05 망령 「(화자 칩 줄) 두 줄로 안 늘어났으면 좋겠어」: 데스크톱은 한 줄 + 가로 스크롤(css #rpu_bar>.spkbar.top) — 마우스 휠을 가로로 돌려 준다 */
+  function bindSpkWheel(under) {
+    const MQ = matchMedia('(max-width:760px)');
+    $('#rpu_bar', under).addEventListener(
+      'wheel',
+      e => {
+        const bar = e.target.closest('.spkbar.top');
+        if (MQ.matches || !bar || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        if (bar.scrollWidth <= bar.clientWidth) return;
+        bar.scrollLeft += e.deltaY;
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+  }
   function bindSpkPop(under) {
     const MQ = matchMedia('(max-width:760px)');
     const close = () => under.classList.remove('spkpop');
