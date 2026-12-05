@@ -9396,15 +9396,29 @@ window.OM_BATTLE_UI = (() => {
       console.warn('선행 차감', e);
     }
   }
-  /* GM: PL 권한 중 좌석 트레이너 몫은 좌석 화면이 깎는데, 그 좌석(과 함께 지시하는 좌석)이 아무도 접속해 있지 않으면 GM 화면이 대신 깎는다 */
+  /* GM: 턴 개시 차감에서 빠진 몫을 GM 화면이 뒤따라 깎는다 (pcTurn 으로 한 번만 — 깎는 값은 같은 바탕에서 셈해 두 화면이 겹쳐도 한 번 깎인 것과 같다).
+    ① PL 권한 중 좌석 트레이너 몫은 좌석 화면이 깎는데, 그 좌석(과 함께 지시하는 좌석)이 아무도 접속해 있지 않을 때.
+    ② 12-06 망령 「4식 선행 입력하고 발동 안 되면 소모 안 되는 거 — 전에도 봤는데 그대로」: 좌석이 턴을 열면(플레이어도 배틀 진행) 그 화면의 preCharge 는
+       제 트레이너만 깎아 GM 몫(NPC · GM 이 불러온 파티)의 선행 4식 · 6령이 그 턴 통째로 안 깎였다 — 쓰지 못한 4식이 남는 꼴.
+       좌석이 연 턴이면 GM 몫도 여기서 깎는다 (GM 이 연 턴은 preCharge 가 깎는다 — 겹쳐 돌지 않게) */
+  function chargeMissed(c, tid, key) {
+    if (((c.b.trainers || {})[tid] || {}).pcTurn === key) return false;
+    if (!seatOwned(c, tid)) return (c.b.host || 'gm') !== 'gm';
+    return c.fair && !A().online(tid) && !coOf(c, tid).some(s => A().online(s));
+  }
+  /* GM 창이 여럿이면 하나만 (횟수는 「바꾼 만큼」을 더해 쓰므로 두 창이 같이 깎으면 두 번 빠진다) — 접속 중인 GM 중 id 가 가장 작은 창 */
+  function gmLead() {
+    const gms = (A().presList ? A().presList() : []).filter(p => p.role === 'gm');
+    if (!gms.length) return true;
+    const first = gms.slice().sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))[0];
+    return !!first.me;
+  }
   async function gmChargeOrphans() {
     const c = ctx();
     const b = c.b;
-    if (!c.gm || !c.fair || !b.started || (+b.phase || 0) < 1) return;
+    if (!c.gm || !b.started || (+b.phase || 0) < 1 || !gmLead()) return;
     const key = turnKey(b);
-    const T = Object.keys(b.trainers || {}).filter(
-      tid => seatOwned(c, tid) && (b.trainers[tid] || {}).pcTurn !== key && !A().online(tid) && !coOf(c, tid).some(s => A().online(s))
-    );
+    const T = Object.keys(b.trainers || {}).filter(tid => chargeMissed(c, tid, key));
     if (!T.length || BUSY.gpc === key + ':' + T.join(',')) return;
     BUSY.gpc = key + ':' + T.join(',');
     let rows;
