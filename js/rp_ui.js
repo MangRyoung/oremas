@@ -2210,10 +2210,17 @@ window.OM_RP_UI = (() => {
                 .map(chipOf)
                 .join('') || '<span class="dim small spke">비어 있다 — 칩을 끌어 놓아</span>'
             }<span class="spkdrop" data-fout title="여기에 끌어다 놓으면 폴더에서 뺀다">⤴</span></span>`;
+    /* 12-05 망령 「옆으로 정직하게 밀리면 찾기 힘드니까, 열어둔 폴더가 가장 앞에 오게」: 연 폴더는 줄 맨 앞에(최근에 연 것부터) — 나머지는 순서대로 */
+    const opened = SPK.fo
+      .slice()
+      .reverse()
+      .map(id => fgrp(id, C.folders[id]))
+      .join('');
+    for (const id of SPK.fo) seen.add('f:' + id);
     for (const it of C.order) {
       if (it.startsWith('f:')) {
         const id = it.slice(2);
-        if (C.folders[id]) {
+        if (C.folders[id] && !seen.has(it)) {
           top += fgrp(id, C.folders[id]);
           seen.add(it);
         }
@@ -2227,7 +2234,7 @@ window.OM_RP_UI = (() => {
     for (const id in C.folders) if (!seen.has('f:' + id)) top += fgrp(id, C.folders[id]);
     for (const x of speakers) if (!seen.has(x.key) && !inFolder.has(x.key) && !C.hidden[x.key]) top += chipOf(x.key);
     const sub = '';
-    return `<div class="spkbar top" data-fzone="">${chipOf('gm')}<button class="spk add" data-rp="people" title="인물 — 새 인물 추가 · 모든 인물 · PC · 포켓몬의 이름 · 초상 · 스탠딩 · 메모 · 폴더"><i>👥</i><span>인물</span></button><button class="spk add" data-rp="extra" title="엑스트라 — 실루엣(젊은 남성 · 중년 여성 · 아이 …)을 골라 그 자리에서 이름 붙여 쓰기"><i>👤</i><span>엑스트라</span></button><button class="spk add" data-rp="spkedit" title="고른 인물의 표정·스탠딩"><i>✎</i><span>표정</span></button><button class="spk add" data-rp="spkmgr" title="화자 정리: 숨기기 · 폴더 이름 · 순서"><i>☰</i><span>정리</span></button><span class="spkdrop" data-fnew title="칩을 여기 끌어다 놓으면 새 폴더가 생긴다">＋📁</span>${top}</div>${sub}`;
+    return `<div class="spkbar top" data-fzone="">${opened}${chipOf('gm')}<button class="spk add" data-rp="people" title="인물 — 새 인물 추가 · 모든 인물 · PC · 포켓몬의 이름 · 초상 · 스탠딩 · 메모 · 폴더"><i>👥</i><span>인물</span></button><button class="spk add" data-rp="extra" title="엑스트라 — 실루엣(젊은 남성 · 중년 여성 · 아이 …)을 골라 그 자리에서 이름 붙여 쓰기"><i>👤</i><span>엑스트라</span></button><button class="spk add" data-rp="spkedit" title="고른 인물의 표정·스탠딩"><i>✎</i><span>표정</span></button><button class="spk add" data-rp="spkmgr" title="화자 정리: 숨기기 · 폴더 이름 · 순서"><i>☰</i><span>정리</span></button><span class="spkdrop" data-fnew title="칩을 여기 끌어다 놓으면 새 폴더가 생긴다">＋📁</span>${top}</div>${sub}`;
   }
   /* 끌어서 순서 바꾸기 · 폴더에 넣기 (GM) */
   function bindSpkDrag(el) {
