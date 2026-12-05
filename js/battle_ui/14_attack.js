@@ -4807,6 +4807,7 @@ ${(() => {
         await orderUpAfter(mid, RESULT);
         if (RESULT.auto && RESULT.auto.drainUpPot) await potMark(mid, RESULT.auto.drainUpPot);
         await extraAtkAfter(mid, RESULT);
+        await multiTaskAfter(mid, RESULT, atk.hp);
         await swapOutAfter();
       } /* 11-22 「아군의 「소리」 기술에 뒤이어」 */
       /* 11-07 망령 「닌자 자동화가 없어요」: 「자신이 행동한 뒤 …」 포텐셜(닌자 ① 회피 ×1.33 턴 종료까지)은 공격을 적용한 뒤 저절로 건다 — 구문이 있고 횟수(【N/시】) 없는 것만 · 한 턴에 한 번 */

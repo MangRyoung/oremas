@@ -100,6 +100,32 @@ window.OM_FIELD = (() => {
       return null;
     }
   }
+  /* 12-05 망령 「일반적인 조이기가 아니라 드레인 1/8로 작동하게 하는거야」 (위커맨 『버드나무의 우리』 「【동조】/「조이기」 대미지를 「드레인 : 1/8」로 변경한다」):
+    조이기를 건 쪽(m.bindFrom)에게 이 꼴이 있으면 ③ 슬립 대미지 대신 ④ 드레인 — 조인 상대에게서 N/M 을 빼앗아 건 쪽이 그만큼 회복. 【동조】 줄은 동조 중일 때만 */
+  const BIND_DRAIN_RE = /「\s*조이기\s*」\s*대미지를\s*「\s*드레인\s*[:：]\s*(\d+)\s*\/\s*(\d+)\s*」\s*(?:으로|로)\s*변경/;
+  function bindDrainOf(bf) {
+    try {
+      const F = window.OM_FX;
+      if (!bf || !bf.entry || !(bf.hp && bf.hp.cur > 0) || !(F && F.FRAC)) return null;
+      for (const [name, eff] of F.FRAC.texts(bf, { ability: 1 })) {
+        const nm = String(name || '')
+          .replace(/[『』]/g, '')
+          .trim();
+        const cl = String(eff || '')
+          .split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])|\n/)
+          .find(x => BIND_DRAIN_RE.test(x));
+        if (!nm || !cl || (bf.potOff || {})[nm]) continue;
+        if (/【\s*동조\s*】/.test(cl.split('/')[0])) {
+          const B0 = ((window.OM_APP || {}).ST || {}).state || {};
+          const sp = F.syncPairs ? F.syncPairs(B0.battle || {}, bf) : null;
+          if (!(sp && sp.a && sp.a.has(bf.id))) continue;
+        }
+        const r = cl.match(BIND_DRAIN_RE);
+        return { n: +r[1], d: +r[2], name: nm };
+      }
+    } catch (e) {}
+    return null;
+  }
   /* 11-29 망령 「조이기 대미지로 트리거 체인지 배리어 안 먹은 듯」: 턴 종료 비례 대미지도 레이드 배리어에서 멈춘다 —
     turnEndStates · turnEndField 의 opt.floor = { of(m) → 배리어 HP, hit(m, 배리어, lines) → 깨짐 처리 } 를 부르는 동안만 FLOOR 에 둔다 */
   let FLOOR = null;
@@ -511,7 +537,7 @@ window.OM_FIELD = (() => {
         const [v, tx] = sf(m, 'Curse', 1, 4);
         dmg(m, v, lines, `「저주」 ${tx}`);
       }
-      if (st.Bind) {
+      if (st.Bind && !bindDrainOf(m.bindFrom && mons[m.bindFrom])) {
         /* 11-08 51-2 ⑪ 조임밴드: 조이기를 건 쪽(m.bindFrom)이 지니면 1/8 → 1/6 */ const bf = m.bindFrom && mons[m.bindFrom];
         const band = bf && /조임밴드/.test(itemsOf(bf));
         const [v, tx] = band ? [frac(m, 1, 6), '1/6 「조임밴드」'] : sf(m, 'Bind', 1, 8);
@@ -530,6 +556,14 @@ window.OM_FIELD = (() => {
     });
     /* ④ 드레인 */
     each((m, st, sleeping) => {
+      if (st.Bind) {
+        const bf = m.bindFrom && mons[m.bindFrom];
+        const bd = bindDrainOf(bf);
+        if (bd) {
+          const d = dmg(m, frac(m, bd.n, bd.d), lines, `「조이기」 드레인 ${bd.n}/${bd.d} (${bf.name} 『${bd.name}』)`);
+          if (d > 0) heal(bf, d, lines, `「조이기」 드레인(${m.name})`);
+        }
+      }
       if (st.LeechSeed) {
         const from = m.seedFrom || (m.side === 'left' ? 'right' : 'left') + '_' + m.entry;
         const to = slots[from];

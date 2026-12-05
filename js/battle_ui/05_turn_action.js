@@ -1897,6 +1897,47 @@
      · 다른 계기나 주어가 붙은 마디(「~했을 때 추가 공격」 · 「아군이 … 추가 공격」)는 여기서 보지 않는다 (앤 보니&메리 리드 · 은 『암부닌의 지원』) */
   const XATK_RE = /(?:(저|중|고)\s*확률로\s*)?(?:기술\s*)?「\s*([^」]+?)\s*」\s*에\s*의한\s*추가\s*공격을\s*(?:행한다|한다|내보낸다|얻는다)/;
   const XATK_DONE = {};
+  /* 12-05 망령 「HP : 가득일 때 자기가 기술을 내보내면 그 뒤 기술머신에 의한 추가 행동을 얻는 느낌」 (특성 『멀티태스킹』 「①「HP : 가득」일 때 기술을 내보내면 「기술머신」을 소모한다」):
+     기술을 낸 때 HP 가 가득이면(또는 「「변화기」를 내보낼 때 「특성 : 멀티태스킹」이 반드시 발동」 포텐셜 + 변화기) 지닌 기술머신의 「기능 확장」 기술로 추가 행동.
+     소모는 기능 확장 공격이 맡는다(아큐 전용 ①이면 안 줄어든다). 「「특성 : 멀티태스킹」에 【소진】을 부여」가 있으면 한 턴에 한 번 */
+  const MULTI_TASK = '멀티태스킹';
+  const MT_FORCE_RE = /「\s*변화기\s*」\s*를\s*내보낼\s*때\s*「\s*특성\s*[:：]\s*멀티태스킹\s*」\s*(?:이|가)\s*반드시\s*발동/;
+  const MT_ONCE_RE = /「\s*특성\s*[:：]\s*멀티태스킹\s*」\s*에\s*【\s*소진\s*】\s*을\s*부여/;
+  async function multiTaskAfter(mid, R, hp0) {
+    try {
+      if (!R || R.check || !R.mv || R.mv.ext || !FX()) return;
+      const b = ctx().b;
+      const a = (b.mons || {})[mid];
+      if (!a || !a.entry || !(a.hp && a.hp.cur > 0) || abNm(a) !== MULTI_TASK || (a.states || {}).TraitBroken) return;
+      const live = potSrc(a).filter(p => p && p.name && potLive(a, p));
+      const force = R.mv.cat === '변화' ? live.find(p => MT_FORCE_RE.test(String(p.eff || ''))) : null;
+      const full = hp0 && +hp0.cur >= +hp0.max;
+      if (!full && !force) return;
+      if (live.some(p => MT_ONCE_RE.test(String(p.eff || ''))) && didThisTurn(a, 'trait', MULTI_TASK, b)) return;
+      const tms = itemExtMoves(a).filter(x => x && x.ext && /^기술머신/.test(String(x.ext.item || '').replace(/\s/g, '')));
+      if (!tms.length) {
+        A().sysLog(`【특성】 ${a.name} 『${MULTI_TASK}』 — 지닌 「기술머신」이 없어 추가 행동 없음`, 'battle', { mid, gmPriv: 1 });
+        return;
+      }
+      const mv =
+        tms.length === 1
+          ? tms[0]
+          : await uiCtx(b, a, MULTI_TASK).pick(
+              tms.map(x => ({ id: x.name, name: x.name })),
+              '기술머신의 기술'
+            );
+      if (!mv) return;
+      await didMarkTrait(mid, MULTI_TASK);
+      if (force) await A().set(['battle', 'mons', mid, 'potTurn', force.name], +b.turn || 0);
+      await fireAuto(mid, 'trait', MULTI_TASK, {
+        auto: { name: MULTI_TASK, ops: FX().parse(`기술사용 ${mv.name}`).ops, text: '' },
+        quiet: true,
+        head: `【특성】 ${a.name} 『${MULTI_TASK}』${force ? ` (『${force.name}』)` : ''} — 기술머신으로 추가 행동`
+      });
+    } catch (e) {
+      console.warn('멀티태스킹', e);
+    }
+  }
   async function extraAtkAfter(mid, R) {
     try {
       if (!R || R.check || !R.mv || R.mv.cat === '변화' || !FX()) return;

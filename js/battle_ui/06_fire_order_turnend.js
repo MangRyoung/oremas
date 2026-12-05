@@ -2844,6 +2844,15 @@
           if (!m.entry || m.hp.cur <= 0) continue;
           for (const q of potSrc(m)) {
             if (!q || !q.name || q.ph) continue;
+            /* 12-05 (아큐 『서른 해의 기록자』 「②①이 발동한 턴 종료 시에 1/8의 비례 대미지를 입는다」): 이번 턴에 썼으면(potTurn) 그만큼 */
+            const dm = String(q.eff || '').match(/[①-⑳]\s*이\s*발동한\s*턴\s*종료\s*시에?\s*(\d+)\s*\/\s*(\d+)\s*의\s*비례\s*대미지를\s*입는다/);
+            if (dm && +(m.potTurn || {})[q.name] === T0 && m.hp.cur > 0) {
+              const v = Math.max(1, Math.floor((m.hp.max * +dm[1]) / +dm[2]));
+              m.hp.latest = m.hp.cur;
+              m.hp.cur = Math.max(0, m.hp.cur - v);
+              lines.push(`${m.name} 『${q.name}』 — 발동한 턴 종료 ${dm[1]}/${dm[2]} −${v}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}`);
+              if (m.hp.cur <= 0) m.entry = '';
+            }
             const mm = String(q.eff || '').match(
               /[①-⑳]\s*(?:\(\s*『[^』]+』\s*\))?\s*이\s*발동한\s*턴\s*종료\s*시\s*자신의\s*((?:「[^」]+」\s*[·,]?\s*)+)\s*(?:랭크\s*)?변화를\s*초기화/
             );

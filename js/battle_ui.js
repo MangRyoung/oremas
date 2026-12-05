@@ -7178,6 +7178,47 @@ window.OM_BATTLE_UI = (() => {
      · 다른 계기나 주어가 붙은 마디(「~했을 때 추가 공격」 · 「아군이 … 추가 공격」)는 여기서 보지 않는다 (앤 보니&메리 리드 · 은 『암부닌의 지원』) */
   const XATK_RE = /(?:(저|중|고)\s*확률로\s*)?(?:기술\s*)?「\s*([^」]+?)\s*」\s*에\s*의한\s*추가\s*공격을\s*(?:행한다|한다|내보낸다|얻는다)/;
   const XATK_DONE = {};
+  /* 12-05 망령 「HP : 가득일 때 자기가 기술을 내보내면 그 뒤 기술머신에 의한 추가 행동을 얻는 느낌」 (특성 『멀티태스킹』 「①「HP : 가득」일 때 기술을 내보내면 「기술머신」을 소모한다」):
+     기술을 낸 때 HP 가 가득이면(또는 「「변화기」를 내보낼 때 「특성 : 멀티태스킹」이 반드시 발동」 포텐셜 + 변화기) 지닌 기술머신의 「기능 확장」 기술로 추가 행동.
+     소모는 기능 확장 공격이 맡는다(아큐 전용 ①이면 안 줄어든다). 「「특성 : 멀티태스킹」에 【소진】을 부여」가 있으면 한 턴에 한 번 */
+  const MULTI_TASK = '멀티태스킹';
+  const MT_FORCE_RE = /「\s*변화기\s*」\s*를\s*내보낼\s*때\s*「\s*특성\s*[:：]\s*멀티태스킹\s*」\s*(?:이|가)\s*반드시\s*발동/;
+  const MT_ONCE_RE = /「\s*특성\s*[:：]\s*멀티태스킹\s*」\s*에\s*【\s*소진\s*】\s*을\s*부여/;
+  async function multiTaskAfter(mid, R, hp0) {
+    try {
+      if (!R || R.check || !R.mv || R.mv.ext || !FX()) return;
+      const b = ctx().b;
+      const a = (b.mons || {})[mid];
+      if (!a || !a.entry || !(a.hp && a.hp.cur > 0) || abNm(a) !== MULTI_TASK || (a.states || {}).TraitBroken) return;
+      const live = potSrc(a).filter(p => p && p.name && potLive(a, p));
+      const force = R.mv.cat === '변화' ? live.find(p => MT_FORCE_RE.test(String(p.eff || ''))) : null;
+      const full = hp0 && +hp0.cur >= +hp0.max;
+      if (!full && !force) return;
+      if (live.some(p => MT_ONCE_RE.test(String(p.eff || ''))) && didThisTurn(a, 'trait', MULTI_TASK, b)) return;
+      const tms = itemExtMoves(a).filter(x => x && x.ext && /^기술머신/.test(String(x.ext.item || '').replace(/\s/g, '')));
+      if (!tms.length) {
+        A().sysLog(`【특성】 ${a.name} 『${MULTI_TASK}』 — 지닌 「기술머신」이 없어 추가 행동 없음`, 'battle', { mid, gmPriv: 1 });
+        return;
+      }
+      const mv =
+        tms.length === 1
+          ? tms[0]
+          : await uiCtx(b, a, MULTI_TASK).pick(
+              tms.map(x => ({ id: x.name, name: x.name })),
+              '기술머신의 기술'
+            );
+      if (!mv) return;
+      await didMarkTrait(mid, MULTI_TASK);
+      if (force) await A().set(['battle', 'mons', mid, 'potTurn', force.name], +b.turn || 0);
+      await fireAuto(mid, 'trait', MULTI_TASK, {
+        auto: { name: MULTI_TASK, ops: FX().parse(`기술사용 ${mv.name}`).ops, text: '' },
+        quiet: true,
+        head: `【특성】 ${a.name} 『${MULTI_TASK}』${force ? ` (『${force.name}』)` : ''} — 기술머신으로 추가 행동`
+      });
+    } catch (e) {
+      console.warn('멀티태스킹', e);
+    }
+  }
   async function extraAtkAfter(mid, R) {
     try {
       if (!R || R.check || !R.mv || R.mv.cat === '변화' || !FX()) return;
@@ -12223,6 +12264,15 @@ window.OM_BATTLE_UI = (() => {
           if (!m.entry || m.hp.cur <= 0) continue;
           for (const q of potSrc(m)) {
             if (!q || !q.name || q.ph) continue;
+            /* 12-05 (아큐 『서른 해의 기록자』 「②①이 발동한 턴 종료 시에 1/8의 비례 대미지를 입는다」): 이번 턴에 썼으면(potTurn) 그만큼 */
+            const dm = String(q.eff || '').match(/[①-⑳]\s*이\s*발동한\s*턴\s*종료\s*시에?\s*(\d+)\s*\/\s*(\d+)\s*의\s*비례\s*대미지를\s*입는다/);
+            if (dm && +(m.potTurn || {})[q.name] === T0 && m.hp.cur > 0) {
+              const v = Math.max(1, Math.floor((m.hp.max * +dm[1]) / +dm[2]));
+              m.hp.latest = m.hp.cur;
+              m.hp.cur = Math.max(0, m.hp.cur - v);
+              lines.push(`${m.name} 『${q.name}』 — 발동한 턴 종료 ${dm[1]}/${dm[2]} −${v}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}`);
+              if (m.hp.cur <= 0) m.entry = '';
+            }
             const mm = String(q.eff || '').match(
               /[①-⑳]\s*(?:\(\s*『[^』]+』\s*\))?\s*이\s*발동한\s*턴\s*종료\s*시\s*자신의\s*((?:「[^」]+」\s*[·,]?\s*)+)\s*(?:랭크\s*)?변화를\s*초기화/
             );
@@ -26620,6 +26670,7 @@ ${(() => {
         await orderUpAfter(mid, RESULT);
         if (RESULT.auto && RESULT.auto.drainUpPot) await potMark(mid, RESULT.auto.drainUpPot);
         await extraAtkAfter(mid, RESULT);
+        await multiTaskAfter(mid, RESULT, atk.hp);
         await swapOutAfter();
       } /* 11-22 「아군의 「소리」 기술에 뒤이어」 */
       /* 11-07 망령 「닌자 자동화가 없어요」: 「자신이 행동한 뒤 …」 포텐셜(닌자 ① 회피 ×1.33 턴 종료까지)은 공격을 적용한 뒤 저절로 건다 — 구문이 있고 횟수(【N/시】) 없는 것만 · 한 턴에 한 번 */
