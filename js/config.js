@@ -5,5 +5,5 @@ window.OM_CONFIG={
   supabaseKey:"sb_publishable_HDcgWnb1QS1P6GOiBPqdAA_yBJNhU7R",
   makerTable:"docs",   /* 제작기 시트 테이블 (읽기만) */
   notesUrl:"https://mangryoung.github.io/mangketmon-notes/",   /* 세션 노트 (지도 · 관계도 가져오기) */
-  organizerUrl:"https://mangryoung.github.io/mangketmon-maker/?tab=log"   /* 제작기 「로그 정리기」 탭 — 「💾 로그 → 제작기 정리기로」 (10-25: 따로 있던 maptool-log 대신) */
+  organizerUrl:"https://mangryoung.github.io/mangketmon-maker/logtool/index.html"   /* 12-05 망령 「제작기 정리기 말고 따로 만든 정리기로」: 제작기 탭이 아니라 로그 정리기 단독 화면(같은 logtool) — 10-25 의 제작기 ?tab=log 를 대신 */
 };

@@ -6116,16 +6116,16 @@
  </div></div>
  <div class="lgft"><label class="small lgfn" title="적으면 파일 이름과 HTML 안의 제목이 이 글로 바뀐다">로그 제목 <input type="text" id="lg_fn" placeholder="비우면 자동 (방 이름 · 파일은 방 이름_로그_날짜)" maxlength="120"></label>${
    (window.OM_CONFIG || {}).organizerUrl
-     ? `<a class="btn" id="lg_org" target="mangketmon-maker" href="${esc(
+     ? `<a class="btn" id="lg_org" target="mtlog" href="${esc(
          (() => {
            const u = (window.OM_CONFIG || {}).organizerUrl;
            return u + (u.includes('?') ? '&' : '?') + 'oremas=' + encodeURIComponent(ST.room);
          })()
-       )}" title="제작기 「로그 정리기」 탭에서 이 방 로그를 바로 연다 — 캠페인 보관소에 올려 두면 어느 기기에서나 본다 (초상·주사위·배틀 카드 그대로)">제작기 정리기로 ↗</a>`
+       )}" title="로그 정리기(단독 화면)에서 이 방 로그를 바로 연다 — 캠페인 보관소에 올려 두면 어느 기기에서나 본다 (초상·주사위·배틀 카드 그대로)">로그 정리기로 ↗</a>`
      : ''
  }${
    (window.OM_CONFIG || {}).organizerUrl
-     ? `<label class="small lgorgup" title="HTML 로 저장할 때 제작기 「로그 정리기」 의 「웹툴에서 온 로그」 목록에도 같이 올린다 — 디코에 올리지 않아도 정리기에서 바로 불러온다"><input type="checkbox" data-ls="orgup" ${o.orgup ? 'checked' : ''}> 정리기에도 올리기</label>`
+     ? `<label class="small lgorgup" title="HTML 로 저장할 때 「로그 정리기」 의 「웹툴에서 온 로그」 목록에도 같이 올린다 — 디코에 올리지 않아도 정리기에서 바로 불러온다"><input type="checkbox" data-ls="orgup" ${o.orgup ? 'checked' : ''}> 정리기에도 올리기</label>`
      : ''
  }<span class="sp"></span><button class="btn" id="lg_each" style="display:none" title="고른 구역마다 파일 하나씩 (HTML)">씬마다 따로</button><button class="btn" id="lg_txt">TXT 로</button><button class="btn pri" id="lg_html">HTML 로</button></div>`); /* 11-02 망령 「로그 저장할 때 로그명을 바꿀 수 있게」 */
     const read = () => {
