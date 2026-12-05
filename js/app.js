@@ -5832,11 +5832,28 @@
   const LOGSAVE_KEY = 'om_logsave';
   /* 12-05 망령 「디코에 올라오는 로그를 정리기로」 → 2번 「웹툴에서 바로 정리기로」: 저장한 HTML 을 docs 'mtloginbox' 에 올려 두면
    * 정리기의 「웹툴에서 온 로그」 목록에 뜬다 (정리기가 불러올 때 자기 해석기로 읽는다 — 웹툴은 HTML 만 넘김) */
+  /* 12-06 이 방과 이어진 세션 노트 캠페인 {camp, name} (없으면 빈 칸) — 로그 정리기는 캠페인마다 보관소가 따로라 같이 넘긴다 */
+  async function notesCampOf() {
+    try {
+      const c = window.OM_NOTES && window.OM_NOTES.linked ? await window.OM_NOTES.linked() : null;
+      return c ? { camp: c.id, name: c.name || '' } : { camp: '', name: '' };
+    } catch (e) {
+      return { camp: '', name: '' };
+    }
+  }
+  /* 로그 저장 창의 「로그 정리기로 ↗」: 이어진 캠페인을 알면 &camp= · &cn= 를 붙여 그 캠페인 보관소로 연다 */
+  function orgCampHref(m) {
+    const a = m.querySelector('#lg_org');
+    if (!a) return;
+    notesCampOf().then(nt => {
+      if (nt.camp) a.href += '&camp=' + encodeURIComponent(nt.camp) + '&cn=' + encodeURIComponent(nt.name);
+    });
+  }
   async function sendLogToOrganizer(html, title) {
     const roomName = (ST.roomRow && ST.roomRow.name) || ST.room;
     const id = `${ST.room}-${Date.now().toString(36)}`;
-    const nt = (ST.state.rp || {}).notes || {};
-    const data = { v: 1, title, room: roomName, roomId: ST.room, camp: nt.camp || '', by: ST.name || '', at: Date.now(), size: html.length, html };
+    const nt = await notesCampOf();
+    const data = { v: 1, title, room: roomName, roomId: ST.room, camp: nt.camp, by: ST.name || '', at: Date.now(), size: html.length, html };
     try {
       await DBS().makerPut('mtloginbox', id, data);
       toast('정리기 「웹툴에서 온 로그」 에도 올렸다');
@@ -6133,9 +6150,7 @@
      ? `<a class="btn" id="lg_org" target="mtlog" href="${esc(
          (() => {
            const u = (window.OM_CONFIG || {}).organizerUrl;
-           const nt = (ST.state.rp || {}).notes || {};
-           const cq = nt.camp ? '&camp=' + encodeURIComponent(nt.camp) + '&cn=' + encodeURIComponent(nt.name || '') : '';
-           return u + (u.includes('?') ? '&' : '?') + 'oremas=' + encodeURIComponent(ST.room) + cq;
+           return u + (u.includes('?') ? '&' : '?') + 'oremas=' + encodeURIComponent(ST.room);
          })()
        )}" title="세션 노트의 로그 정리기에서 이 방 로그를 바로 연다 (방이 노트 캠페인과 이어져 있으면 그 캠페인 보관소로) — 캠페인 보관소에 올려 두면 어느 기기에서나 본다 (초상·주사위·배틀 카드 그대로)">로그 정리기로 ↗</a>`
      : ''
@@ -6144,6 +6159,7 @@
      ? `<label class="small lgorgup" title="HTML 로 저장할 때 세션 노트 「로그 정리기」 의 「웹툴에서 온 로그」 목록에도 같이 올린다 — 디코에 올리지 않아도 정리기에서 바로 불러온다"><input type="checkbox" data-ls="orgup" ${o.orgup ? 'checked' : ''}> 정리기에도 올리기</label>`
      : ''
  }<span class="sp"></span><button class="btn" id="lg_each" style="display:none" title="고른 구역마다 파일 하나씩 (HTML)">씬마다 따로</button><button class="btn" id="lg_txt">TXT 로</button><button class="btn pri" id="lg_html">HTML 로</button></div>`); /* 11-02 망령 「로그 저장할 때 로그명을 바꿀 수 있게」 */
+    orgCampHref(m);
     const read = () => {
       const c = logSaveCfg();
       m.querySelectorAll('[data-ls]').forEach(x => (c[x.dataset.ls] = x.checked ? 1 : 0));
