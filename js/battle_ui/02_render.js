@@ -537,6 +537,29 @@
   /* 11-23 저녁 감우 257 (백감우 고유 『쏟아지는 천화』 「【선행】【탈진】/필드의 상태가 「날씨 : 싸라기눈」일 때 이번 턴 아군의 「얼음」 기술을 「대상 : 상대 전체」로 변경한다」): 그 고유를 이번 턴에 발동했으면(trainers.uTurn) 그 트레이너 포켓몬의 그 타입(· 태그 · 이름) 공격기 중 1체 · 정면 기술의 범위를 바꾼다. 글에 날씨 조건이 있으면 지금 날씨도 본다 */
   const UQ_RANGE_RE =
     /(?:「\s*날씨\s*[:：]\s*([^」]+)」\s*일\s*때[^「\n]*)?아군의\s*「([^」:]+)」\s*기술을\s*「\s*(?:대상|범위)\s*[:：]\s*([^」]+?)\s*」\s*(?:으로|로)\s*변경/;
+  /* 12-05 망령 「수로쪽은 만들 수 있는 것들이 있을텐데?」 (위커맨 『번제목의 장작』 「【사전】/「특성 : 불의기름」일 때 이번 턴 내보내는 「숲의저주」를 「범위 : 상대 2체」로 변경한다」):
+     이번 턴에 발동한 포텐셜(potTurn = 이 턴)의 글이 이 꼴이면 그 기술의 범위를 바꾼다. 「특성 : X」일 때 가 붙어 있으면 지금 특성도 본다 */
+  const POT_TURN_RANGE_RE =
+    /(?:「\s*특성\s*[:：]\s*([^」]+?)\s*」\s*일\s*때\s*)?이번\s*턴\s*내보내는\s*「([^」]+)」\s*(?:을|를)\s*「\s*(?:범위|대상)\s*[:：]\s*([^」]+?)\s*」\s*(?:으로|로)\s*변경/;
+  function potTurnRangeApply(m, L) {
+    try {
+      const T = +(ctx().b || {}).turn || 0;
+      const R = [];
+      for (const p of potSrc(m)) {
+        if (!p || !p.name || p.ph || +(m.potTurn || {})[p.name] !== T) continue;
+        const r = String(p.eff || '').match(POT_TURN_RANGE_RE);
+        if (!r || (r[1] && String(m.ability || '').replace(/\s/g, '') !== r[1].replace(/\s/g, ''))) continue;
+        R.push({ mv: r[2].trim(), range: r[3].trim(), src: p.name });
+      }
+      if (!R.length) return L;
+      return L.map(x => {
+        const e = x && R.find(z => mvNameEq(z.mv, x.name));
+        return e ? Object.assign({}, x, { range: e.range }) : x;
+      });
+    } catch (e) {
+      return L;
+    }
+  }
   function uqRangeApply(m, L) {
     try {
       const b = ctx().b || {};
@@ -648,6 +671,7 @@
     }
     L = stageAccApply(m, L);
     L = uqRangeApply(m, L);
+    L = potTurnRangeApply(m, L);
     /* 태그 부여(취급) 뒤에 — 붙은 태그도 본다 */ {
       const rc = rndCatOf(m);
       if (rc)

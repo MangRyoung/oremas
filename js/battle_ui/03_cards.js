@@ -638,7 +638,8 @@
     const p = potSrc(m).find(q => q && q.name === name);
     if (!p || isExcl(m, p)) return;
     if (/【\s*보급\s*】/.test(String(p.eff || ''))) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', name], 1);
-    if (!/【\s*(소진|탈진)\s*】/.test(String(p.eff || ''))) return;
+    /* 12-05 「이번 턴 내보내는 「X」를 「범위 : R」로」(번제목의 장작)도 이번 턴 발동을 적어 둔다 — potTurnRangeApply 가 본다 */
+    if (!/【\s*(소진|탈진)\s*】/.test(String(p.eff || '')) && !POT_TURN_RANGE_RE.test(String(p.eff || ''))) return;
     await A().set(['battle', 'mons', mid, 'potTurn', name], +ctx().b.turn || 0);
   }
   function spBtn(m, s) {

@@ -83,6 +83,42 @@
         );
     } catch (e) {}
   }
+  /* 12-05 망령 「수로쪽은 만들 수 있는 것들이 있을텐데?」 (핀 뱃지 전용 『결산보고』 「【1/시】/「타임」을 사용할 수 있다. 이 효과로 확인한 상대를 「파멸의소원」 상태로 만든다」):
+     「타임」을 쓴 트레이너의 필드 위 포켓몬에게 이 꼴이 있고 횟수가 남았으면 그 효과로 쓴 타임인지 묻고, 그렇다면 확인한 상대에게 그 상태 + 횟수 −1 */
+  const TIME_MARK_RE = /「\s*타임\s*」\s*을\s*사용할\s*수\s*있다\.?\s*이\s*효과로\s*확인한\s*상대를\s*「\s*([^」]+?)\s*」\s*상태로\s*만든다/;
+  async function timePotMark(tid, target) {
+    const b = ctx().b;
+    for (const x of Object.values(b.mons || {})) {
+      if (!x || x.tid !== tid || !x.entry || !(x.hp && x.hp.cur > 0)) continue;
+      for (const p of potSrc(x)) {
+        const q = p && !p.ph && String(p.eff || '').match(TIME_MARK_RE);
+        if (!q) continue;
+        const L = limOf(p, x.potUses || {}, x.potTurn || {});
+        if (L.left !== null && L.left <= 0) continue;
+        const pn = String(p.name || '').replace(/[『』]/g, '');
+        const tn = secret(ctx(), target) ? '상대 포켓몬' : target.name;
+        if (
+          !(await askYes(
+            `${x.name} 『${pn}』로 쓴 「타임」인가?\n그렇다면 확인한 ${tn}을(를) 「${q[1]}」 상태로 만든다${L.left !== null ? ` (남은 ${L.left})` : ''}`,
+            '그렇다',
+            '아니다'
+          ))
+        )
+          return;
+        const nb0 = snap(ctx().b),
+          nb = snap(nb0);
+        const r = await FX().run(
+          FX().parse(`상태 ${q[1].replace(/\s/g, '')} 상대1체`).ops,
+          Object.assign({}, uiCtx(nb, nb.mons[x.id], pn), { pick: list => list.find(z => z.id === target.id) || null })
+        );
+        if (L.mmax != null)
+          nb.mons[x.id].potUses = Object.assign({}, nb.mons[x.id].potUses || {}, { [p.name]: Math.max(0, (L.left == null ? L.mmax : L.left) - 1) });
+        if (await saveBattle(nb0, nb))
+          A().sysLog([`【전용】 ${x.name} 『${pn}』 — 「타임」으로 확인한 상대`, ...r.lines].join('\n'), 'battle', { mid: x.id });
+        return;
+      }
+    }
+  }
   function timeOf(t, turn) {
     const x = (t && t.time) || {};
     const same = (+x.turn || 0) === turn;
@@ -315,6 +351,7 @@
               timePriv(ctx().b, tid)
             );
             timeTell(ctx(), tid);
+            await timePotMark(tid, m);
             if (enemyUsed) A().sysLog('양 트레이너는 서로가 서로의 수를 읽고 있다는 것을 눈치챘다!', 'battle');
             my.sw = nt.sw;
             my.target = m.id;

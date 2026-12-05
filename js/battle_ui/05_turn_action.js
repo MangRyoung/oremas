@@ -2884,6 +2884,32 @@
     for (const u of (t && t.unique) || []) if (u && u.name) out.push({ kind: 'uq', name: u.name, eff: String(u.eff || ''), u, t });
     return out;
   }
+  /* 12-05 망령 「수로쪽은 만들 수 있는 것들이 있을텐데?」 (핀 뱃지 『우라바이트』 「【퇴장 (상대, 통상 교대)】/대상에게 …」 · 『저주시계의 확정』 「「파멸의소원」 상태인 상대에게 『우라바이트』가 반드시 발동한다」):
+     【퇴장 (상대[, 방식])】 = 상대 포켓몬이 필드를 떠날 때 반대편 필드 위 포켓몬의 효과 (대상 = 떠난 포켓몬). 「X 상태인 상대에게 『이름』이 반드시 발동」이면 확률을 굴리지 않는다 */
+  const FOE_EXIT_RE = /【퇴장\s*\(\s*상대\s*(?:[,，]\s*([^)]*?))?\s*\)】(?:【(?:[^【】]|【[^【】]*】)*】)*\s*\//;
+  const SURE_ON_RE = /「\s*([^」]+?)\s*」\s*상태인\s*상대에게\s*『\s*([^』]+?)\s*』\s*(?:이|가)\s*반드시\s*발동/;
+  async function foeExitTrig(mid, how) {
+    const b = ctx().b;
+    const m = b.mons[mid];
+    if (!m) return;
+    const stEn = n => (FX() && FX().stEn ? FX().stEn(n) : n) || n;
+    for (const x of Object.values(b.mons || {})) {
+      if (!x || x.id === mid || !x.entry || !(x.hp && x.hp.cur > 0) || sameT(x, m, b)) continue;
+      const srcs = trigSrcs(x, b);
+      for (const s of srcs) {
+        const hit = tagHit(s.eff, 'foeexit');
+        if (!hit || (hit.arg && exitArgOk(hit.arg, how) !== 'yes')) continue;
+        const nm = String(s.name)
+          .replace(/[『』]/g, '')
+          .trim();
+        const sure = srcs.some(q => {
+          const r = String(q.eff || '').match(SURE_ON_RE);
+          return !!r && r[2].trim() === nm && !!(m.states || {})[stEn(r[1])];
+        });
+        await trigFire(x.id, s, hit, { why: `상대 ${m.name} 퇴장 (${how})${sure ? ' · 반드시 발동' : ''}`, pickIds: [mid], sure });
+      }
+    }
+  }
   /* 태그 뒤에 다른 【…】 를 지나 「/」가 와야 계기 — 「경호원」의 「【등장】【퇴장】 효과를 무효화」 같은 언급은 빼고 */
   function tagHit(eff, tag) {
     const t = String(eff || '').replace(/<br\s*\/?>/gi, '\n');
@@ -2892,9 +2918,11 @@
       .map(x => x.trim())
       .filter(Boolean);
     const re =
-      tag === 'exit'
-        ? /【퇴장(?:\s*\(([^)]*)\))?】(?:【(?:[^【】]|【[^【】]*】)*】)*\s*\//
-        : /【등장\s*\(\s*상대\s*(?:[,，]\s*([^)]*?))?\s*\)】(?:【(?:[^【】]|【[^【】]*】)*】)*\s*\//; /* 11-22 망령 「【등장 (상대, 강제 교대)】」: 쉼표 뒤 조각(등장 방식 · 「타입 : X」)을 arg 로 — foeArgOk 가 본다 */
+      tag === 'foeexit'
+        ? FOE_EXIT_RE
+        : tag === 'exit'
+          ? /【퇴장(?:\s*\(([^)]*)\))?】(?:【(?:[^【】]|【[^【】]*】)*】)*\s*\//
+          : /【등장\s*\(\s*상대\s*(?:[,，]\s*([^)]*?))?\s*\)】(?:【(?:[^【】]|【[^【】]*】)*】)*\s*\//; /* 11-22 망령 「【등장 (상대, 강제 교대)】」: 쉼표 뒤 조각(등장 방식 · 「타입 : X」)을 arg 로 — foeArgOk 가 본다 */
     for (let i = 0; i < cls.length; i++) {
       const r = cls[i].match(re);
       if (r)
@@ -2995,6 +3023,7 @@
         Object.assign(
           { auto: a, quiet: true, noEv: 1, head: `【${K}】 ${who} 『${nm}』 — ${o.why}`, eff: x.eff, pickIds: o.pickIds || [] },
           o.area ? { area: o.area } : {},
+          o.sure ? { noRoll: true } : {},
           x.kind === 'uq' ? { uq: 1 } : {}
         )
       );
@@ -3041,7 +3070,7 @@
     const why = `퇴장 (${how})`;
     for (const x of trigSrcs(m, b)) {
       const hit = tagHit(x.eff, 'exit');
-      if (!hit) continue;
+      if (!hit || /^\s*상대\s*(?:[,，]|$)/.test(hit.arg)) continue; /* 【퇴장 (상대 …)】 은 상대가 떠날 때 — foeExitTrig */
       /* 11-24 망령 「교대했을 때만」: 【퇴장 (「유체이탈」)】 = 그 기술의 유턴 효과로 교대해 나갈 때 — 그 기술이 맞은 대상이 구문의 「상대1체」 */ const xmvL =
         (String(hit.arg || '').match(/「[^」:：]+」/g) || []).map(s => s.replace(/[「」\s]/g, ''));
       const xmvOn =
@@ -3077,6 +3106,7 @@
       if (r && r.note) notes.push(r.note);
     }
     if (pend && area) await A().set(['battle', 'exitPend', m.side + '_' + area], { mid, how, tid: m.tid, turn: +b.turn || 0 });
+    if (o.phase !== 'in') await foeExitTrig(mid, how);
     if (notes.length)
       A().sysLog(`【계기】 ${m.name} ${why} — 발동 조건을 만족한 효과 (구문이 없어 손으로)\n${[...new Set(notes)].join('\n')}`, 'battle', {
         gmPriv: 1
