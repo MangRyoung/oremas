@@ -176,8 +176,13 @@
     atk: '공격하려고 한다…',
     none: '움직일 기색이 없다…'
   };
-  function timeMoveKind(m, name) {
-    const mv = MVS(m).find(q => q && q.name === name);
+  /* 12-05 망령 「비 pvp전 기준으로 해석 안하면 타임에 공격인지 변화인지 표시가 나오지 않습니다」: 지시의 move 는 기술 이름이 아니라 MVS 번호(cmdMoveOf 와 같음) —
+     이름으로 찾아 늘 못 찾고 kind 가 비었다(해석한 쪽은 기술 이름 칸에 번호가 올라갔다). 번호로 꺼낸 기술을 돌려준다 */
+  function timeMoveOf(m, idx) {
+    const mv = idx === '' || idx == null || idx === 'switch' ? null : MVS(m)[+idx];
+    return mv && mv.name ? mv : null;
+  }
+  function timeMoveKind(mv) {
     if (!mv) return '';
     return mv.cat === '변화' ? 'status' : 'atk';
   }

@@ -3677,9 +3677,10 @@
         const x = cur.mons[mid];
         mons[mid] = x.move === 'switch' ? 'switch' : x.move === '' || x.move == null ? 'none' : 'move';
         if (mons[mid] !== 'move') continue;
-        const k = timeMoveKind(m, x.move);
+        const mv = timeMoveOf(m, x.move);
+        const k = timeMoveKind(mv);
         if (k) kind[mid] = k;
-        if (enemyTids(c, tid).some(e => timeMoveSeen(mid, e))) mvName[mid] = String(x.move);
+        if (mv && enemyTids(c, tid).some(e => timeMoveSeen(mid, e))) mvName[mid] = String(mv.name);
       }
     }
     try {
