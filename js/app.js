@@ -5923,6 +5923,34 @@
       return w;
     };
   }
+  /* 12-06 망령 「로그 추출할 때 연속 묘사는 중간에 캐릭터명 다 빼고 붙여버리는 것도 — 내보낼 때 설정으로도」: 같은 화자가 잇달아 쓴 대화 줄(지문은 지문끼리 · 대사는 대사끼리)을
+    한 줄로 합친다. how 'name' = 줄바꿈으로(말풍선 하나 · 이름 한 번), 'join' = 띄어쓰기로 한 문단. 그림 · 표정 연출 · 잡담 경계가 있는 줄은 합치지 않는다 */
+  function mergeLogRows(rows, how) {
+    if (!how) return rows;
+    const FX = logFx();
+    const sep = how === 'join' ? ' ' : '\n';
+    const canJoin = (a, b) => {
+      const da = a.data || {},
+        db = b.data || {};
+      if (logKind(a) !== 'chat' || logKind(b) !== 'chat') return false;
+      if (!da.t || !db.t || da.img || db.img || da.clear || db.clear || da.mk || db.mk) return false;
+      if (isOoc(a) !== isOoc(b) || chatName(a) !== chatName(b) || FX(b).length) return false;
+      return lineFmt(da).narr === lineFmt(db).narr;
+    };
+    const out = [];
+    for (const r of rows) {
+      const last = out[out.length - 1];
+      if (!last || !canJoin(last, r)) {
+        out.push(r);
+        continue;
+      }
+      const a = lineFmt(last.data),
+        b = lineFmt(r.data);
+      const t = a.narr ? `*${String(a.text).trim()}${sep}${String(b.text).trim()}*` : `${String(last.data.t).trim()}${sep}${String(r.data.t).trim()}`;
+      out[out.length - 1] = Object.assign({}, last, { data: Object.assign({}, last.data, { t }) });
+    }
+    return out;
+  }
   /* 11-29 망령 「로그 내보내기 할 때 로그 제목 지정하는 기능 없어?」: 「로그 제목」 칸(lg_fn)에 적은 글 = 파일 이름이자 HTML 안의 제목(o.title). 비우면 방 이름 */
   function buildLogHtml(rows, o) {
     const esc2 = x =>
@@ -6139,7 +6167,14 @@
   ]
     .map(([v, l]) => `<label class="small"><input type="radio" name="lg_oocm" value="${v}" ${o.oocm === v ? 'checked' : ''}> ${l}</label>`)
     .join('')}</div>
-   <p class="small muted" style="margin:6px 0 0">「함께 넣기」는 잡담 줄을 점선 말풍선 · [잡담] 표시로. 「잡담만 따로」는 위 「넣을 것」과 상관없이 잡담 탭 줄만.</p></section>
+   <p class="small muted" style="margin:6px 0 0">「함께 넣기」는 잡담 줄을 점선 말풍선 · [잡담] 표시로. 「잡담만 따로」는 위 「넣을 것」과 상관없이 잡담 탭 줄만.</p>
+   <div class="ckr" style="margin-top:8px"><label class="small" title="같은 화자가 잇달아 쓴 지문 · 대사를 한 말풍선으로 (HTML · TXT 둘 다)">연속 줄 붙이기 <select data-lsv="merge">${[
+     ['', '끔'],
+     ['name', '이름 한 번 (줄은 나눠서)'],
+     ['join', '한 문단으로 이어 붙이기']
+   ]
+     .map(([v, l]) => `<option value="${v}" ${(o.merge || '') === v ? 'selected' : ''}>${l}</option>`)
+     .join('')}</select></label></div></section>
  </div><div>
   <section class="lgc"><h4>🎨 보기 <small>HTML 만</small></h4><div class="ckr">${ck('img', '올린 그림', o.img)}${ck('days', '날짜 구분선', o.days)}${ck('narr', '지문은 기울임', o.narr)}</div>
    <div class="ckr" style="margin-top:8px"><label class="small">포트레이트 <select data-lsv="pav"><option value="0" ${+o.pav === 0 ? 'selected' : ''}>없음</option><option value="28" ${+o.pav === 28 ? 'selected' : ''}>작게</option><option value="36" ${+o.pav === 36 ? 'selected' : ''}>보통</option><option value="52" ${+o.pav === 52 ? 'selected' : ''}>크게</option><option value="72" ${+o.pav === 72 ? 'selected' : ''}>아주 크게</option></select></label><label class="small">모양 <select data-lsv="pshape"><option value="round" ${o.pshape !== 'square' ? 'selected' : ''}>둥글게</option><option value="square" ${o.pshape === 'square' ? 'selected' : ''}>네모</option></select></label></div>
@@ -6311,7 +6346,7 @@
           return toast('읽지 못했다: ' + e.message);
         }
       }
-      const keep = keepLog(rows, c);
+      const keep = mergeLogRows(keepLog(rows, c), c.merge);
       const name = ((ST.roomRow && ST.roomRow.name) || ST.room).replace(/[\\/:*?"<>|]/g, '_');
       const rtag = c.rng === 'real' || c.rng === 'game' ? `_${(c.rf || '').slice(5).replace('-', '')}-${(c.rt || '').slice(5).replace('-', '')}` : '';
       const stamp = new Date().toISOString().slice(0, 10) + rtag;
