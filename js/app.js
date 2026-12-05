@@ -7280,6 +7280,7 @@
     return ex ? ex.img || `img/extra/${ex.type}.webp` : '';
   }
   window.OM_APP = {
+    resync,
     dexName,
     renderRoom,
     chatSty,

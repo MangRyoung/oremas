@@ -5284,13 +5284,32 @@ window.OM_BATTLE_UI = (() => {
   /* 페이즈 버튼 = 그 단계의 처리까지 (맵툴 progress_turn 처럼). 「턴 진행 ▶」은 다음 단계로 */
   /* 11-03 감우: 페이즈 버튼으로 지금보다 앞 단계로 갈 때는 묻는다 (지시 준비로 가면 지시 · 준비 · 순서가 지워진다). 「턴 진행 ▶」의 정상 진행은 묻지 않는다 (o.force) */
   const PH_NAME = { 0: '지시 준비', 1: '턴 개시', 2: '행동 순서', 3: '행동 처리', 5: '턴 종료' };
+  /* 12-05 망령 「가끔 이렇게 턴 개시 두번 나오면서 지시가 날아가는데」: 턴 개시가 두 번 돌면 두 번째가 그 사이 공개된 지시(battle.cmds)와 준비 완료를 지우고 선행 차감 · 턴 개시 자동도 또 했다.
+     ① 한 화면 안: 턴 개시가 도는 동안 다시 들어오면 무시(두 번 누름 · 단축키 + 단추) ② 묻는 사이 다른 화면이 페이즈를 바꿨으면 그만 ③ 화면 둘이 같이 열면 battle.tsOpen 표를 남기고, 잠시 뒤 표가 남의 것이면 뒤처리(로그 · 차감 · 자동)를 그쪽에 맡긴다 */
+  const TURN_OPEN = { busy: false, n: 0 };
   async function setPhase(p, o) {
+    if (+p === 1) {
+      if (TURN_OPEN.busy) return;
+      TURN_OPEN.busy = true;
+      try {
+        return await setPhase0(p, o);
+      } finally {
+        TURN_OPEN.busy = false;
+      }
+    }
+    return setPhase0(p, o);
+  }
+  async function setPhase0(p, o) {
     o = o || {};
     const c = ctx();
     if (!c.mgr) return;
     const b = c.b;
     p = +p;
     const cur = +b.phase || 0;
+    if (p === 1 && cur === 1) {
+      if (o.force) return A().toast('이번 턴은 이미 개시됐다');
+      if (!(await askYes('이번 턴은 이미 개시됐다. 턴 개시를 다시 할까?\n(공개된 지시 · 준비 완료가 지워진다)', '다시 한다', '그대로'))) return;
+    }
     if (!o.force && p < cur) {
       const q =
         p === 0
@@ -5324,11 +5343,16 @@ window.OM_BATTLE_UI = (() => {
           `제한 시간 종료 — 준비 안 된 자리(${notReady.map(t => (b.trainers[t] || {}).name || t).join(' · ')})는 행동 없음으로 두고 진행`,
           'battle'
         );
+      /* 서버 버전만 가볍게 보고(앞서 있으면 놓친 변경을 받아) 그 사이 다른 화면이 연 턴이면 그만 */
+      if (A().resync) await A().resync('턴 개시 전');
+      if ((+ctx().b.phase || 0) !== cur || (+ctx().b.turn || 0) !== (+b.turn || 0)) return A().toast('그 사이 다른 화면이 턴을 진행했다');
       if (!b.started) {
         await startBattle();
         if (!ctx().b.started) return;
         await new Promise(r => setTimeout(r, 2600));
       }
+      /* 표에 난수를 쓰지 않는다 (시뮬 씨앗 난수를 먹지 않게) — 화면 이름 · 시각 · 이 화면의 횟수 */
+      const tk = (c.gm ? 'gm:' + (A().ST.gmNick || '') : c.seat) + ':' + Date.now() + ':' + ++TURN_OPEN.n;
       /* 11-03 감우: 칸마다 따로 쓰던 것을 한 번에 (om_jset_many · 없으면 칸마다) */
       const ops = [
         [['ready'], {}],
@@ -5340,9 +5364,15 @@ window.OM_BATTLE_UI = (() => {
       if (b.swPur) ops.push([['battle', 'swPur'], null]);
       if (b.swOut) ops.push([['battle', 'swOut'], null]);
       ops.push([['battle', 'phase'], 1]);
+      ops.push([['battle', 'tsOpen'], { turn: +ctx().b.turn || 1, tk }]);
       /* 맵툴 set_turn_start: 턴을 연 순간 필드에 있던 포켓몬은 started (이 턴 도중에 들어온 포켓몬만 「교대 등장」) */
       for (const m of Object.values(ctx().b.mons || {})) if (m.entry && !m.started) ops.push([['battle', 'mons', m.id, 'started'], true]);
       if (!(await A().setMany(ops))) return;
+      await new Promise(r => setTimeout(r, 700));
+      if ((ctx().b.tsOpen || {}).tk !== tk) {
+        console.warn('턴 개시: 다른 화면이 같이 열었다 — 뒤처리는 그쪽에', ctx().b.tsOpen);
+        return;
+      }
       await preCharge();
       const TN = +ctx().b.turn || 1;
       cutPhase('턴 개시', `TURN ${TN}`);
