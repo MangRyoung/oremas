@@ -11620,6 +11620,33 @@ window.OM_BATTLE_UI = (() => {
       for (const x of uniqList(t))
         if (ok(x.p.eff, m) && !spent(x.p, t && t.uUses, t && t.uTurn)) out.push({ m, kind: 'uq', name: x.p.name, eff: x.p.eff, tag: '고유', t });
     }
+    if (step === 'end') out.push(...masterHealCands(b));
+    return out;
+  }
+  /* 12-05 망령 전달 (PL 「숙달회복 남아있으면 턴 종료 시 체크 타이밍을 줬으면 — 자동 진행으로 넘어가 버려서 못 쓸 때가 종종 있음」):
+     『숙달회복지령』 ② 「『지령』을 쓰지 않은 턴 종료 시 【임의】」 — 횟수가 남았고 이번 턴 『지령』(영창 포함)을 안 썼으면 턴 종료 확인 후보로 (필드 위 아군마다 한 줄, 하나 쓰면 나머지는 사라짐).
+     안 쓰고 「턴 종료 처리」를 누르면 예전처럼 다음 턴 지시 준비 동안 【임의】 창(b.rinne)이 열린다 */
+  function masterHealCands(b) {
+    const out = [];
+    for (const tid in b.trainers || {}) {
+      const t = b.trainers[tid];
+      const k = pKeys(b, tid, 'command').find(q => pName(b, tid, 'command', q) === '숙달회복지령');
+      if (!k || !(pN(b, tid, 'command_' + k) > 0)) continue;
+      const fd = ((b.cmds || {})[tid] || {}).fired || {};
+      if (Object.values(fd).some(x => x && x.command)) continue;
+      const left = pN(b, tid, 'command_' + k);
+      for (const m of Object.values(b.mons || {}))
+        if (m.tid === tid && m.entry && +(m.hp || {}).cur > 0)
+          out.push({
+            m,
+            t,
+            kind: 'cmd',
+            key: k,
+            name: '숙달회복지령',
+            tag: '지령',
+            eff: `② 『지령』을 쓰지 않은 턴 종료 — 【임의】로 ${m.name}에게 (남은 ${left})`
+          });
+    }
     return out;
   }
   /* 턴 마무리 (10-23): 단계마다 그 타이밍 포텐셜을 가진 트레이너의 주인 화면에만 묻는다 (플레이어 몫은 그 플레이어, NPC·GM 몫은 GM).
@@ -11882,6 +11909,12 @@ window.OM_BATTLE_UI = (() => {
       const fk = q.key + ':' + q.step + ':' + x.m.id + ':' + x.name;
       if (EFIRED[fk]) return;
       EFIRED[fk] = 1;
+      if (x.kind === 'cmd') {
+        await fireOrder(x.m.tid, x.m.id, 'command', x.key, 'free');
+        const fd = (((ctx().b.cmds || {})[x.m.tid] || {}).fired || {})[x.m.id];
+        if (!(fd && fd.command)) delete EFIRED[fk]; /* 「그만」을 눌렀으면 다시 누를 수 있게 */
+        return A().renderScene();
+      }
       if (x.kind === 'uq') {
         A().sysLog(`【고유】 ${x.t.name} 『${x.name}』 (${END_STEP[q.step]})`, 'battle', {
           mid: x.m.id,
