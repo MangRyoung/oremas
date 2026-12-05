@@ -3856,6 +3856,8 @@
         }
       })(),
       /* 11-09 감우 55: 우선도 조건 토큰 (아군/상대 · +/- · 숫자) */ types: moveTypes,
+      /* 12-05 조건 낱말 정면대상 · 대각대상 (『마저궁의 저돌』): 맞는 쪽이 맞은편 진영의 같은 에리어면 정면 (fx targets 'front' 와 같은 기준) */
+      front: atk && def && def !== atk && atk.entry && def.entry ? atk.side !== def.side && atk.entry === def.entry : null,
       cat: mv.cat,
       eff: eff,
       single: single,

@@ -1542,14 +1542,23 @@
   /* 따라가때리기 기술: 기술 태그·효과 글, 또는 효과 엔진이 붙인 「추격」 */
   const pursuitX2 = mv => /교대할 때 2배의 위력/.test(String((mv || {}).eff || ''));
   /* 11-22 망령 「미사그 자동화 전체 검토」 — 마리안네 『에코로케이션』 「①자신의 「소리」 기술에 「따라가때리기」 효과를 부여한다」: 특성 · 포텐셜 · 소지품 · 고유 글에 「자신의 「X」 기술에 「따라가때리기」 효과를 부여」가 있으면 X(태그 · 타입) 기술은 따라가때리기 */
-  const PURS_GRANT_RE = /자신의\s*「\s*([^」]+?)\s*」\s*기술에\s*「\s*따라가때리기\s*」\s*효과를\s*부여/;
+  /* 「따라가때리기」 효과를 기술에 주는 글 — 표 하나. ok = 지금 켜져 있는가
+     12-05 망령 「아탈란테는 왜 손으로」 (『마저궁의 사냥』 「『주인의 호령 : 능력』을 받았을 때 「10만마력」에 「따라가때리기」 효과를 부여」): 호령 능력의 배율이 걸려 있는 동안 */
+  const PURS_GRANT = [
+    { re: /자신의\s*「\s*([^」]+?)\s*」\s*기술에\s*「\s*따라가때리기\s*」\s*효과를\s*부여/, ok: () => true },
+    {
+      re: /『\s*주인의\s*호령\s*[:：]\s*능력\s*』\s*(?:을|를)\s*받았을\s*때\s*「\s*([^」]+?)\s*」\s*(?:에|에게)\s*「\s*따라가때리기\s*」\s*효과를\s*부여/,
+      ok: m => (((m && m.fx) || {}).mults || []).some(e => e && /주인의\s*호령[^←]*능력/.test(String(e.key || e.name || '')))
+    }
+  ];
   function pursGrant(mv, m) {
     if (!m || !mv) return '';
     try {
       const tags = [...(mv.tags || []), ...String(mv.tag || '').split(/[,\s]+/)].map(x => String(x).replace(/^#/, '').trim()).filter(Boolean);
       const tko = (S().typeKo ? S().typeKo(mv.typeEn) : '') || mv.type || '';
       for (const x of trigSrcs(m, ctx().b)) {
-        const mm = String(x.eff || '').match(PURS_GRANT_RE);
+        const g = PURS_GRANT.find(t => t.re.test(String(x.eff || '')) && t.ok(m));
+        const mm = g && String(x.eff || '').match(g.re);
         if (!mm) continue;
         const k = mm[1].replace(/\s/g, '');
         if (tags.includes(k) || tko === k || String(mv.name || '') === k) return String(x.name || '').replace(/[『』]/g, '');
