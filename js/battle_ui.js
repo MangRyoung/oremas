@@ -9467,6 +9467,17 @@ window.OM_BATTLE_UI = (() => {
     턴이 바뀔 때마다(GM 창) 필드 포켓몬의 특성 · 소지품 · 포텐셜 글을 보고, 도달한 것은 알린다. 지연 표시가 ① 줄에 있고 구문이 있으면 N번째 턴에 자동 발동 */
   const DELAY_SEEN = {};
   const DLY_RE = /【[^】]*지연\s*\((아군,\s*)?(\d+)\s*턴(\s*동안)?\)[^】]*】/;
+  /* 12-07 망령 「황야묘의 파동 — 명중 계기가 【지연】을 안 본다」: ① 줄의 【지연 (N턴)】 이 아직 안 됐으면(나온 지 N턴째 전) false · 【지연 (N턴 동안)】 이 지났으면 false.
+    아군 조건 지연 · 지연 없는 글은 true (계기가 따로 보는 일) */
+  function dlyOpen(m, eff, T) {
+    const first = String(eff || '')
+      .replace(/<br\s*\/?>/g, '\n')
+      .split(/(?=[②③④⑤])/)[0];
+    const mm = first.match(DLY_RE);
+    if (!mm || mm[1] || !+(m || {}).inT) return true;
+    const k = +T - +m.inT + 1;
+    return mm[3] ? k <= +mm[2] : k >= +mm[2];
+  }
   /* 10-27 망령: 자동 처리는 한 창만 — 「플레이어도 배틀 진행」이면 좌석도 진행 권한이라 창마다 따로 돌아 【지연】 이 두 번 찍혔다.
     접속 중인 GM 창이 있으면 그중 하나(id 가 가장 작은 것), 없으면 진행 권한 좌석 중 하나만 */
   function myPid() {
@@ -9712,6 +9723,10 @@ window.OM_BATTLE_UI = (() => {
             notes.push(`${lab} — 나온 지 ${N}턴째, 이제 쓸 수 있다 (때가 되면 그 포켓몬 카드에서 「발동」 — 저절로 쓰지 않음)`);
             return;
           }
+          if (li === 0 && a && a.ops && a.ops[0] && a.ops[0].c === 'on_hit') {
+            notes.push(`${lab} — 나온 지 ${N}턴째, 이제부터 명중하면 저절로 걸린다`);
+            return;
+          } /* 12-07 「조건 명중」 줄은 지연이 풀려도 바로 돌리지 않는다 — 명중 계기(hitAuto · dlyOpen)가 맡는다 */
           if (li === 0 && a && a.ops && a.ops.length && !a.manual) {
             fireAuto(m.id, kind, name, { quiet: true, head: `【지연】 ${lab} — 나온 지 ${N}턴째, 발동` }).catch(e => console.warn('delay', e));
           } else notes.push(`${lab} — 나온 지 ${N}턴째, 이번 턴부터 (손으로)`);
@@ -17678,6 +17693,14 @@ window.OM_BATTLE_UI = (() => {
   }
   /* 11-08 망령 「돌던지기가 「타입 : 물」에게 명중 했을 때 대상을 강제 교대」: 구문 첫 줄이 「조건 명중 [기술:…] [상대타입:…] [타입:…]」인 공격한 포켓몬의 포텐셜 · 특성 · 소지품 —
     공격을 적용한 뒤 맞은 대상마다 조건을 보고 저절로 (대상 = 맞은 포켓몬). 【N/시】 포텐셜은 【자동】 이 있어야 하고 횟수를 깎는다 (없으면 「발동」 하라고 알림) */
+  /* 12-07 망령 「파계승의 서원 ② 자동화」: 명중 계기로 돌릴 구문 — 맨 앞이 「조건 명중」이면 전부, 「선택:」 줄이면 「조건 명중」으로 시작하는 선택지 하나 (① 상시 줄은 등장 자동이 건다) */
+  function hitOps(ops) {
+    const isHit = o => o && o.k === 'cond' && o.c === 'on_hit';
+    if (isHit(ops[0])) return ops;
+    if (ops.length !== 1 || !ops[0] || ops[0].k !== 'choice') return null;
+    const opt = (ops[0].opts || []).find(z => z && z.ops && isHit(z.ops[0]));
+    return opt ? opt.ops : null;
+  }
   async function hitAuto(mid, R) {
     if (!FX() || !FX().hitOk || !R || !R.mv) return;
     const a0 = ctx().b.mons[mid];
@@ -17703,13 +17726,15 @@ window.OM_BATTLE_UI = (() => {
       if (!a) return;
       const au = FX().autoOf(a, kind, name);
       if (!au || !au.ops || !au.ops.length || au.manual) continue;
-      const c0 = au.ops[0];
-      if (!c0 || c0.k !== 'cond' || c0.c !== 'on_hit') continue;
+      const hops = hitOps(au.ops);
+      if (!hops) continue;
+      const c0 = hops[0];
       if (c0.once) {
         if ((a.hitOnce || {})[name]) continue;
         if (onceUse(c0)) await A().set(['battle', 'mons', mid, 'hitOnce', name], 1);
       }
       const eff = slotEff(a, kind, name);
+      if (!dlyOpen(a, eff, ctx().b.turn)) continue;
       const K = { pot: '포텐셜', trait: '특성', item: '소지품' }[kind] || '효과';
       for (const r of hits) {
         const d = ctx().b.mons[r.def.id];
@@ -17734,6 +17759,7 @@ window.OM_BATTLE_UI = (() => {
             }
           })(),
           foe: !sameT(a, d, ctx().b),
+          defRoles: rolesOf(d) /* 12-07 조건 명중 상대역할:X */,
           multi: hits.length > 1 || /전체|자신\s*이외/.test(String(R.mv.range || '')),
           defItems: [d.item, ...(d.items2 || []).map(q => q && q.item)].filter(Boolean).map(v =>
             String(v)
@@ -17759,12 +17785,20 @@ window.OM_BATTLE_UI = (() => {
             if (L.left !== null && L.left <= 0) continue;
           }
         } /* 11-09 망령 「더 자동화할 것」: 【N/시】뿐 아니라 【소진】 · 【탈진】도 본다 */
-        const ok = await fireAuto(mid, kind, name, {
-          quiet: true,
-          pickId: d.id,
-          hit: h,
-          head: `【${K}】 ${a.name} 『${name}』【자동】 — 「${R.mv.name}」이(가) ${d.name}에게 명중`
-        });
+        const ok = await fireAuto(
+          mid,
+          kind,
+          name,
+          Object.assign(
+            {
+              quiet: true,
+              pickId: d.id,
+              hit: h,
+              head: `【${K}】 ${a.name} 『${name}』【자동】 — 「${R.mv.name}」이(가) ${d.name}에게 명중`
+            },
+            hops === au.ops ? {} : { auto: { name, ops: hops, text: au.text } }
+          )
+        );
         if (ok && L) {
           const cur = ctx().b.mons[mid] || a;
           if (L.mmax != null) {
@@ -19156,6 +19190,17 @@ window.OM_BATTLE_UI = (() => {
       console.warn('didMarkTrait', e);
     }
   }
+  /* 「(공격|기술|접촉기|…)을 받았을 때」 낱말이 이번 공격에 맞는지 — hit 계기 둘(보통 · 감싸기)이 같이 쓴다 */
+  function hitKwOk(kw, o) {
+    if (kw === '공격' && o.cat === '변화') return false;
+    if (kw === '접촉기' && !o.ct) return false;
+    if (kw === '비접촉기' && (o.ct || o.cat === '변화')) return false;
+    if (kw === '물리기' && o.cat !== '물리') return false;
+    if (kw === '특수기' && o.cat !== '특수') return false;
+    return true;
+  }
+  const COVER_HIT_RE =
+    /「\s*([^」]+?)\s*」\s*의\s*효과를\s*받는\s*아군(?:이|가)\s*「?\s*(공격|기술|접촉기|비접촉기|물리기|특수기)\s*」?\s*(?:을|를)\s*(?:받았을|받을|맞았을)\s*때/;
   const EVM = {
     /* 11-26 366 「자신의 「HP」가 회복했을 때 …」(가름 『마랑황신의 화옥』 · 『작열』 · 레밀리아 『뱀피릭』): 필드 포켓몬의 HP 가 늘면 (healWatch) — 주어 없으면 자신 · 「아군의」 · 「상대의」 */
     /* 12-05 「「HP」를 회복한 상대를 …」(풍요의 약사 『생자개화』) — 「회복한 상대 · 아군」도 같은 계기 (주어 = 회복한 쪽) */
@@ -19289,6 +19334,24 @@ window.OM_BATTLE_UI = (() => {
       }
       return null;
     },
+    /* 12-07 망령 「감마선 조준 — 새로 만들어」: 「「X」로 「명중」이 상승했을 때」 = 자신이 기술 X 를 써서 자기 랭크가 그 능력치로 올랐을 때 (o.stats = 오른 능력치 키) */
+    rankup: (t, mm, o) => {
+      if (mm.id !== o.mid) return null;
+      const re = /「\s*([^」:：]+?)\s*」\s*(?:으로|로)\s*(?:자신의\s*)?((?:「[^」]+」\s*[·,]?\s*)+)\s*(?:이|가)\s*상승\s*(?:했을|하였을)\s*때/g;
+      const koKey = Object.fromEntries(Object.entries(STAT_KO).map(([k, v]) => [v, k]));
+      let r;
+      while ((r = re.exec(t))) {
+        if (nPV(r[1]) !== nPV(o.mv)) continue;
+        const want = (r[2].match(/「([^」]+)」/g) || []).map(x => koKey[x.replace(/[「」\s]/g, '')]).filter(Boolean);
+        if (want.length && !want.some(k => (o.stats || []).includes(k))) continue;
+        return {
+          why: `${mm.name} 「${o.mv}」로 ${(o.stats || []).map(k => STAT_KO[k] || k).join(' · ')} 상승`,
+          pick: null,
+          cl: clauseAt(t, r.index)
+        };
+      }
+      return null;
+    },
     typed: (t, mm, o, b) =>
       becameEv('타입', t, mm, o, b, (w, d) => {
         const want = w.split(/[,·\/]/).map(x => S().typeEn(x.trim()));
@@ -19395,6 +19458,13 @@ window.OM_BATTLE_UI = (() => {
       const atk = b.mons[o.mid],
         def = b.mons[o.tgt];
       if (!atk || !def || atk.id === def.id) return null;
+      {
+        /* 12-07 망령 「실로 감싸기」: 「「X」의 효과를 받는 아군이 「접촉기」를 받았을 때」 = 이번 턴 내가 X 로 감싸 준(coverBy) 아군이 맞았을 때 */
+        const cv = t.match(COVER_HIT_RE);
+        const cb = def.coverBy;
+        if (cv && cb && cb.mid === mm.id && +cb.t === +b.turn && nPV(cb.mv) === nPV(cv[1]) && def.id !== mm.id && hitKwOk(cv[2], o))
+          return { why: `${def.name}(「${cb.mv}」)이(가) ${atk.name}의 「${o.mv}」을(를) 받았다`, pick: o.mid, cl: clauseAt(t, cv.index) };
+      }
       const re = /(공격|기술|접촉기|비접촉기|물리기|특수기)\s*(?:을|를|에|의\s*공격을)?\s*(?:(?:받았을|받을|맞았을)\s*때|받으면|맞으면)/g;
       /* 11-26 프리벤터 수송 「「요격」 상태일 때 공격받으면」도 */ let r;
       while ((r = re.exec(t))) {
@@ -19416,12 +19486,7 @@ window.OM_BATTLE_UI = (() => {
         const ally = /아군(?:이|의)/.test(pre);
         if (ally ? mm.id === def.id || !sameT(mm, def, b) : mm.id !== def.id) continue;
         if (/상대(?:의|가|로부터)/.test(pre) && sameT(atk, def, b)) continue;
-        const kw = r[1];
-        if (kw === '공격' && o.cat === '변화') continue;
-        if (kw === '접촉기' && !o.ct) continue;
-        if (kw === '비접촉기' && (o.ct || o.cat === '변화')) continue;
-        if (kw === '물리기' && o.cat !== '물리') continue;
-        if (kw === '특수기' && o.cat !== '특수') continue;
+        if (!hitKwOk(r[1], o)) continue;
         let ok = true;
         const mvAlt = [];
         for (const q of pre.matchAll(/「([^」]+)」\s*(상태(?:인|에서|일\s*때)?)?/g)) {
@@ -22860,6 +22925,8 @@ window.OM_BATTLE_UI = (() => {
         const t = id && b.mons[id];
         if (!t || !t.entry || t.hp.cur <= 0) continue;
         if (r.acc && r.acc.hit === false) continue;
+        /* 12-07 망령 「실로 감싸기 자동화」: 누가 어느 기술로 이번 턴 감싸 주는지 적어 둔다 — 「「X」의 효과를 받는 아군이 … 받았을 때」 계기(EVM.hit)가 본다 */
+        await A().set(['battle', 'mons', id, 'coverBy'], { mid, mv: R.mv.name, t: +b.turn || 0 });
         await fireAuto(id, 'pot', R.mv.name, {
           auto: {
             name: R.mv.name,
@@ -26824,6 +26891,22 @@ ${(() => {
           await evReact('stance', { mid, tgt: mid, name: sm.stance, key: 's' + mid + ':' + sm.stance + ':' + (+ctx().b.orderIdx || 0) });
       } catch (e) {
         console.warn('evReact stance', e);
+      }
+      /* 12-07 망령 「감마선 조준」: 이 기술을 적용하는 사이 쓴 포켓몬 자신의 랭크가 오른 능력치가 있으면 「「X」로 「능력치」가 상승했을 때」 계기 (EVM.rankup) */
+      try {
+        const rk0 = ((nb0.mons || {})[mid] || {}).rank || {},
+          rk1 = (ctx().b.mons[mid] || {}).rank || {};
+        const ups = Object.keys(rk1).filter(k => (+rk1[k] || 0) > (+rk0[k] || 0));
+        if (!RESULT.check && ups.length)
+          await evReact('rankup', {
+            mid,
+            tgt: mid,
+            mv: RESULT.mv.name,
+            stats: ups,
+            key: 'ru' + mid + ':' + RESULT.mv.name + ':' + (+ctx().b.orderIdx || 0)
+          });
+      } catch (e) {
+        console.warn('evReact rankup', e);
       }
       /* 11-09 감우 55: 맞은 쪽의 「공격을 받았을 때」 포텐셜 · 고유 */ try {
         if (!RESULT.check)

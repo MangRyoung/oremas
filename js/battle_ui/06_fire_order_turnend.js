@@ -223,6 +223,10 @@
             notes.push(`${lab} — 나온 지 ${N}턴째, 이제 쓸 수 있다 (때가 되면 그 포켓몬 카드에서 「발동」 — 저절로 쓰지 않음)`);
             return;
           }
+          if (li === 0 && a && a.ops && a.ops[0] && a.ops[0].c === 'on_hit') {
+            notes.push(`${lab} — 나온 지 ${N}턴째, 이제부터 명중하면 저절로 걸린다`);
+            return;
+          } /* 12-07 「조건 명중」 줄은 지연이 풀려도 바로 돌리지 않는다 — 명중 계기(hitAuto · dlyOpen)가 맡는다 */
           if (li === 0 && a && a.ops && a.ops.length && !a.manual) {
             fireAuto(m.id, kind, name, { quiet: true, head: `【지연】 ${lab} — 나온 지 ${N}턴째, 발동` }).catch(e => console.warn('delay', e));
           } else notes.push(`${lab} — 나온 지 ${N}턴째, 이번 턴부터 (손으로)`);

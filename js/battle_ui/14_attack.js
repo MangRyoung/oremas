@@ -947,6 +947,8 @@
         const t = id && b.mons[id];
         if (!t || !t.entry || t.hp.cur <= 0) continue;
         if (r.acc && r.acc.hit === false) continue;
+        /* 12-07 망령 「실로 감싸기 자동화」: 누가 어느 기술로 이번 턴 감싸 주는지 적어 둔다 — 「「X」의 효과를 받는 아군이 … 받았을 때」 계기(EVM.hit)가 본다 */
+        await A().set(['battle', 'mons', id, 'coverBy'], { mid, mv: R.mv.name, t: +b.turn || 0 });
         await fireAuto(id, 'pot', R.mv.name, {
           auto: {
             name: R.mv.name,
@@ -4911,6 +4913,22 @@ ${(() => {
           await evReact('stance', { mid, tgt: mid, name: sm.stance, key: 's' + mid + ':' + sm.stance + ':' + (+ctx().b.orderIdx || 0) });
       } catch (e) {
         console.warn('evReact stance', e);
+      }
+      /* 12-07 망령 「감마선 조준」: 이 기술을 적용하는 사이 쓴 포켓몬 자신의 랭크가 오른 능력치가 있으면 「「X」로 「능력치」가 상승했을 때」 계기 (EVM.rankup) */
+      try {
+        const rk0 = ((nb0.mons || {})[mid] || {}).rank || {},
+          rk1 = (ctx().b.mons[mid] || {}).rank || {};
+        const ups = Object.keys(rk1).filter(k => (+rk1[k] || 0) > (+rk0[k] || 0));
+        if (!RESULT.check && ups.length)
+          await evReact('rankup', {
+            mid,
+            tgt: mid,
+            mv: RESULT.mv.name,
+            stats: ups,
+            key: 'ru' + mid + ':' + RESULT.mv.name + ':' + (+ctx().b.orderIdx || 0)
+          });
+      } catch (e) {
+        console.warn('evReact rankup', e);
       }
       /* 11-09 감우 55: 맞은 쪽의 「공격을 받았을 때」 포텐셜 · 고유 */ try {
         if (!RESULT.check)
