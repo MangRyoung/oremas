@@ -43,6 +43,12 @@ window.OM_IMPORT = (() => {
         )
       );
 
+  /* 12-06 망령 「마술의장」: 제작기 t.mcode(이름) → 제작기 fx 의 MCODES 에서 그 의장을 찾아 고유 포텐셜 끝에 붙인다 (mc:1 — 지시창에서 고유 포텐셜처럼 발동) */
+  function mcodeUnique(name) {
+    const L = (window.OM_FX && window.OM_FX.MCODES) || [];
+    const c = name ? L.find(x => x.name === name) : null;
+    return c ? { name: c.name, eff: c.eff, auto: c.auto, mc: 1 } : null;
+  }
   /* 제작기 트레이너 문서 → 배틀 트레이너 */
   function trainer(doc) {
     const d = (doc.data && doc.data.data) || doc.data || doc;
@@ -70,10 +76,11 @@ window.OM_IMPORT = (() => {
       ranks: Object.assign({ 육성: '', 지시: '', 통솔: '', 능력: '' }, d.ranks || {}),
       base: d.base || {},
       detail: d.detail || {},
-      unique: (d.unique || [])
+      unique: [...(d.unique || []), mcodeUnique(d.mcode)]
         .filter(u => u && u.name)
         .map(u => {
           const o = { name: u.name, eff: brN(u.eff || '') };
+          if (u.mc) o.mc = 1;
           for (const k of ['color', 'icon', 'sub']) if (u[k]) o[k] = String(u[k]).slice(0, 40);
           if (u.line) o.line = String(u.line).slice(0, 80);
           const dsl = String(u.auto || '').trim();

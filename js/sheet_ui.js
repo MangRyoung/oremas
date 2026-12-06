@@ -1167,8 +1167,9 @@ window.OM_SHEET_UI = (() => {
         ? `<div class="iedit" data-ie="${k}"${ml ? ' data-ml' : ''} title="눌러서 고치기">${h || `<span class="dim">${ph}</span>`}</div>`
         : `<div>${h || '<span class="dim">—</span>'}</div>`;
     const ucol = c => (/^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? c : '#b07cff');
+    /* 12-06 망령 「마술의장」: import.js 가 붙인 의장(u.mc)은 「마술의장」 표시 · 고유 포텐셜 수에 세지 않는다 */
     const uc = (u, i) =>
-      `<div class="potc tuqc${u.color || u.icon ? ' tuqx' : ''}" style="--ph:${ucol(u.color)}"><div class="poth"><span class="potk"><span>고유</span></span>${u.icon ? `<span class="tuqi">${esc(u.icon)}</span>` : ''}<b class="potn">${QE ? `<span class="iedit" data-ie="te:uniq_name_${i}" title="눌러서 이름 고치기">${esc(u.name) || '<span class="dim">이름</span>'}</span>` : esc(u.name)}${u.sub ? `<small class="tuqs">${esc(u.sub)}</small>` : ''}</b>${u.name ? uniqAutoBtn(u, i).replace('<div class="small" style="margin-top:2px">', '<div class="pota">') : ''}${QE ? `<button class="btn xs ghost danger potx" data-act="deluniq" data-i="${i}" title="지우기">×</button>` : ''}</div><div class="pote">${ie(`te:uniq_eff_${i}`, potFmt(u.eff), '눌러서 효과 쓰기', 1)}</div></div>`;
+      `<div class="potc tuqc${u.color || u.icon ? ' tuqx' : ''}" style="--ph:${ucol(u.color)}"><div class="poth"><span class="potk"><span>${u.mc ? '마술의장' : '고유'}</span></span>${u.icon ? `<span class="tuqi">${esc(u.icon)}</span>` : ''}<b class="potn">${QE ? `<span class="iedit" data-ie="te:uniq_name_${i}" title="눌러서 이름 고치기">${esc(u.name) || '<span class="dim">이름</span>'}</span>` : esc(u.name)}${u.sub ? `<small class="tuqs">${esc(u.sub)}</small>` : ''}</b>${u.name ? uniqAutoBtn(u, i).replace('<div class="small" style="margin-top:2px">', '<div class="pota">') : ''}${QE ? `<button class="btn xs ghost danger potx" data-act="deluniq" data-i="${i}" title="지우기">×</button>` : ''}</div><div class="pote">${ie(`te:uniq_eff_${i}`, potFmt(u.eff), '눌러서 효과 쓰기', 1)}</div></div>`;
     return `<div><div class="sh">자질</div>
     <div class="tqg">${['지시', '육성', '통솔', '능력']
       .map(k => {
@@ -1176,7 +1177,7 @@ window.OM_SHEET_UI = (() => {
         return `<div class="tqc" style="--rc:${rc(r)}"><div class="tqh"><span>${k}</span>${k === '육성' ? `<small>기본 Lv ${S().baseLevel(r)}<br>알까기 ${S().hatchCount(t)}회</small>` : ''}<span class="sp"></span><b class="tqr${QE ? ' on' : ''}" ${QE ? `data-trk="${k}" title="눌러서 랭크 바꾸기"` : ''}>${esc(r)}</b></div><div class="tqd">${ie('te:detail_' + k, esc(d[k] || ''), '눌러서 설명 쓰기')}</div></div>`;
       })
       .join('')}</div>
-    <div class="sh" style="margin-top:14px">고유 포텐셜 ${U.length}${QE ? '<span class="sp"></span><button class="btn xs" data-act="adduniq">＋ 고유 포텐셜</button>' : ''}</div>
+    <div class="sh" style="margin-top:14px">고유 포텐셜 ${U.filter(u => !(u && u.mc)).length}${QE ? '<span class="sp"></span><button class="btn xs" data-act="adduniq">＋ 고유 포텐셜</button>' : ''}</div>
     ${U.length ? `<div class="potl">${U.map(uc).join('')}</div>` : '<div class="dim small">없음</div>'}</div>
    ${bioSec(t)}`;
   }
