@@ -977,6 +977,9 @@
         L.push(`${x.name}은(는) 쓰러졌다!`);
       }
     }
+    /* 12-06 망령 (약사여래 전용 「「특성 : 대접」으로 회복한 아군 …」): 【등장】 · 발동 단추로 돈 특성도 「특성이 발동했을 때」 계기(trWatch)를 남긴다 — 상시 · 지속형(noRoll)은 발동이 아님 */
+    if (kind === 'trait' && !r.blocked && !opt.noRoll && nb.mons[mid] && abNm(nb.mons[mid]) === String(name || '').replace(/^특성\s*:\s*/, ''))
+      nb.mons[mid].trFire = { n: abNm(nb.mons[mid]), k: Date.now() };
     if (!(await saveBattle(nb0, nb, f, { n: m.name, s: name, img: opt.img != null ? opt.img : m.image || '' }))) return false;
     if (raidNew) raidCut(m);
     if (kind === 'item' && oneShot(m0, name) && !opt.quiet && (await askYes(`「${name}」을(를) 다 썼나? (소지품 칸에서 뺀다)`, '뺀다', '남긴다')))

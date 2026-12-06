@@ -1889,7 +1889,13 @@
     miss: (t, mm, o, b, nm) => {
       const atk = b.mons[o.mid],
         def = b.mons[o.tgt];
-      if (!atk || !def || mm.id !== def.id || sameT(atk, def, b)) return null;
+      if (!atk || !def || sameT(atk, def, b)) return null;
+      /* 12-06 망령 (후퇴술 「자신의 기술이 명중 판정에 의해서 명중하지 않았을 때」): 내 기술이 빗나갔을 때 — 쓴 쪽 */
+      if (mm.id === atk.id) {
+        const s0 = t.match(MISS_SELF_RE);
+        return s0 ? { why: `${atk.name}의 「${o.mv || '기술'}」이(가) ${def.name}에게 명중하지 않았다`, cl: clauseAt(t, s0.index) } : null;
+      }
+      if (mm.id !== def.id) return null;
       const re =
         /(?:「\s*정면\s*」|정면|상대|대상)(?:의|이|가)?\s*(?:기술|공격)(?:이|가)\s*(?:자신에게\s*)?(?:명중하지\s*(?:않았을|않을)|빗나갔을)\s*때/g;
       let r;
@@ -2623,6 +2629,7 @@
       A().sysLog(`【특성】 ${g.name} 「공생」 — ${x.name}에게 「${it}」을(를) 건넸다`, 'battle', { mid: g.id });
     }
   }
+  const MISS_SELF_RE = /자신의\s*(?:기술|공격)(?:이|가)\s*(?:명중\s*판정에\s*의해(?:서)?\s*)?(?:명중하지\s*(?:않았을|않을)|빗나갔을)\s*때/;
   const TR_SEEN = {};
   async function trWatch() {
     const c = ctx();
