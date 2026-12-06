@@ -37,6 +37,7 @@
 - **시뮬이 웹툴 원문에 기대는 곳** — 아래를 건드리면 시뮬도 같이 본다:
   - `sim/lib/webtool.js` `PATCH`: `battle_ui.js` 에 끼워 넣는 자리 넷(`function askYes(q, yes, no) {` · `function uiCtx(b, self, name, area) {` · `function openAttack(mid, opt) {` · 끝의 `return { illuMask, concealLog,`). 못 찾으면 시뮬이 오류로 멈춘다.
   - `sim/lib/webtool.js` `NAMES`: 시뮬이 이름으로 꺼내 쓰는 battle_ui 안쪽 함수 · 상수. **이름을 바꾸거나 지우기 전에 여기서 검색.** (eslint 가 「안 쓴다」고 해도 여기 있으면 쓰는 것 — 예: `semiOf`)
+  - `sim/lib/fight.js` 는 웹툴 공격 창 `openAttack` · HP 창 `openHp` 의 「굴리기 → 적용」을 **옮겨 쓴 것**이라 저절로 안 따라간다. `14_attack.js` · `08_pots_hp.js` 의 판정 · 적용을 고치거나 적용 뒤 부르는 계기 함수를 새로 만들면 `fight.js`(적용 뒤 계기는 `afterActHooks`)와 `NAMES` 도 같이 고친다(12-07 — 12-01 ~ 12-07 것이 통째로 빠져 있었다).
   - `sim/lib/env.js` `SRC_PATCH`: 제작기 `fx.js` 의 `function rmAll()` 과 `const r = rm(key) || …` 줄. **못 찾아도 조용히 넘어가므로** 그 두 줄을 고치면 정규식이 아직 맞는지 꼭 확인.
   - `sim/lib/fetch.js` 는 `js/config.js` 를 글자로 읽는다 → `config.js` 는 정렬하지 않는다(`.prettierignore`).
 - **시노비가미 방**(`js/sg_room.js` · 방 설정 `rp.sys = 'sg'`): 특기표 · 목표값 계산은 세션 노트 저장소의 `js/sg_db.js` 를 그대로 불러 쓴다(`index.html` 의 `OM_LAZY.sgdb` — 세션 노트에서 그 파일의 판 번호를 올리면 여기도 올린다). 시노비 테마 `css/shinobi.css` 는 화이트 테마 `css/white.css` 와 함께 `node tools/theme_light.js . ../mangketmon-notes` 가 만드는 파일이라 직접 고치지 않는다(칼데아 테마와는 무관 · 두 테마 모두 `html[data-lt]` 밝기 뒤집기를 같이 켠다).
