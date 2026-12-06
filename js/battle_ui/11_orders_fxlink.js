@@ -308,7 +308,7 @@
           window.OM_STAGE_UI; /* 11-15 망령 「호타루 이계 전개 제대로 해?」: 시트의 필드 전개 칸에 그 이계가 없으면 이름만 있는 《이계/이름》을 편다 — 「《이계/X》가 전개되어 있을 때」 조건이 서게 */
         const bare = () => ({
           type: 2,
-          name: String(sname).replace(/^(이계|필드|스타디움)\//, ''),
+          name: FX().stageName(sname),
           loc: '',
           img: '',
           eff: `「${nm}」 로 편 이계 (시트 필드 칸에 없어 이름만)`,

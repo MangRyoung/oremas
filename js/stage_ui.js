@@ -797,10 +797,7 @@ window.OM_STAGE_UI = (() => {
   }
   /* 11-09 감우 54-F: 구문 「이계 이름 [N턴]」 — 그 포켓몬(없으면 그 트레이너)의 필드 전개 칸에서 이름으로 찾아 편다. 돌려줌 = 편 이름 (못 찾으면 '') */
   async function deployByName(mid, tid, name, turns, ho) {
-    const n = x =>
-      String(x || '')
-        .replace(/[\s《》]/g, '')
-        .replace(/^(이계|필드|스타디움)\//, '');
+    const n = x => window.OM_FX.stageName(x).replace(/\s/g, '');
     const want = n(name);
     if (!want) return '';
     const L = entries();
