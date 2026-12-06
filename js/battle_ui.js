@@ -19669,6 +19669,11 @@ window.OM_BATTLE_UI = (() => {
     if (M.cure && ops.some(op => op && op.k === 'heal')) ops = ops.concat([{ k: 'cure', tgt: 'self', states: 'negative' }]);
     return Object.assign({}, a, { ops });
   }
+  /* 12-07 망령 (루시엘 『황야묘의 조준』 「【지원】/ 아군의 『조준술』이 발동했을 때 「특공 : +1」」 → 조준술을 쓴 아군의 특공): 볼 안(벤치) 포켓몬의
+    【지원】 포텐셜도 계기를 본다 — 특성 · 소지품 · 지원 아닌 포텐셜은 볼 안에선 안 돈다(살아 있나는 potSrc 의 supLive 가 가린다) */
+  function supBench(b) {
+    return Object.values(b.mons || {}).filter(m => m && !m.entry && potSrc(m).some(p => p && supKind(p.eff)));
+  }
   async function evReact(ev, o) {
     const c = ctx();
     const b = c.b;
@@ -19685,14 +19690,15 @@ window.OM_BATTLE_UI = (() => {
     }; /* 「…한 턴」 조건 (pot · trait 계기는 그 말이 계기 자체) */
     const mons = Object.values(b.mons || {}).filter(m => m && m.entry && m.hp && m.hp.cur > 0);
     const C = [];
-    for (const mm of mons) {
+    for (const mm of [...mons, ...supBench(b)]) {
       const src = [];
-      if (mm.ability) src.push(['trait', mm.ability, slotEff(mm, 'trait', mm.ability)]);
-      if (!IOFF(mm)) {
+      const onField = !!mm.entry;
+      if (onField && mm.ability) src.push(['trait', mm.ability, slotEff(mm, 'trait', mm.ability)]);
+      if (onField && !IOFF(mm)) {
         if (mm.item) src.push(['item', mm.item, slotEff(mm, 'item', mm.item)]);
         for (const q of mm.items2 || []) if (q && q.item && q.item !== mm.item) src.push(['item', q.item, q.itemEff || '']);
       }
-      for (const p of potSrc(mm)) if (p && p.name && !p.ph) src.push(['pot', p.name, String(p.eff || ''), p]);
+      for (const p of potSrc(mm)) if (p && p.name && !p.ph && (onField || supKind(p.eff))) src.push(['pot', p.name, String(p.eff || ''), p]);
       for (const [kind, name, eff, p] of src) {
         if (ev === 'hit' && kind !== 'pot') continue;
         /* 특성 = hitRules · 소지품 = OI().onHit 이 이미 */ const t = String(eff || '').replace(/<br\s*\/?>/gi, '\n');
