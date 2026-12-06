@@ -2093,6 +2093,11 @@ window.OM_RP_UI = (() => {
   }
   /* 트레이너별 폴더: 트레이너(as:이름) + 그 포켓몬(pm:id) 을 트레이너 이름 폴더에 담는다. 폴더에는 tid 를 남겨 다음 불러오기 때 같은 폴더를 다시 쓴다.
     이미 다른 폴더에 넣어 둔 칩·숨긴 칩은 건드리지 않는다 (손으로 정리한 건 그대로). 돌려줌: 옮긴 칩 수 */
+  /* 12-07 망령 「개선할 건 개선해」: 묶을 폴더 찾는 차례 — 트레이너 칩이 이미 들어 있는 폴더(손으로 넣은 것도) → 전에 묶기로 만든 폴더(tid)
+    → 그 포켓몬이 들어 있는 폴더. 트레이너를 「교사진」 에 넣어 두면 빠진 포켓몬도 「교사진」 으로 간다(포켓몬만 든 이름 폴더가 따로 생기지 않게) */
+  function trainerFolder(C, keys, fOf, tid) {
+    return fOf(keys[0]) || Object.keys(C.folders).find(x => C.folders[x].tid === tid) || keys.slice(1).map(fOf).find(Boolean);
+  }
   function folderTrainer(C, t) {
     const ST = A().ST;
     const mons = Object.values((ST.state.roster || {}).mons || {}).filter(m => m.tid === t.id);
@@ -2107,7 +2112,7 @@ window.OM_RP_UI = (() => {
           return ['_', '던전'];
         })()
       : null;
-    let id = wd ? Object.keys(C.folders).find(x => C.folders[x].wd === wd[0]) : Object.keys(C.folders).find(x => C.folders[x].tid === t.id);
+    let id = wd ? Object.keys(C.folders).find(x => C.folders[x].wd === wd[0]) : trainerFolder(C, keys, fOf, t.id);
     const loose = keys.filter(k => !fOf(k) && !C.hidden[k]);
     if (!loose.length) return 0;
     if (!id) {
@@ -2460,7 +2465,7 @@ window.OM_RP_UI = (() => {
       return `<div class="sgc ${fh ? 'hid' : ''} ${cl ? 'cl' : ''}" data-drop="${id}"><div class="sgh" ${id ? `draggable="true" data-fdrag="${id}"` : ''}><button class="sgb sgtog" data-fcl="${id || '_out'}" title="${cl ? '펼치기' : '접기'}">${cl ? '▸' : '▾'}</button>${id ? `<span class="sgi" title="끌어서 폴더 순서 바꾸기">📁</span><input type="text" class="sgname" data-fren="${id}" value="${esc(title)}" title="고치면 바로 저장"><small>${list.length}</small><button class="sgb" data-feye="${id}" title="${fh ? '폴더째 숨김 — 눌러서 화자 칸에 보이기' : '폴더가 화자 칸에 보임 — 눌러서 폴더째 숨기기'}">${fh ? '🙈' : '👁'}</button><button class="btn xs ghost danger" data-fdel="${id}" title="폴더만 없애고 안의 칩은 바깥으로">풀기</button>` : `<span class="sgi">◇</span><b>${title}</b><small>${list.length}</small>`}<span class="sgmv">여기로 옮기기</span></div><div class="sgl">${list.map(tile).join('') || '<div class="sge">비어 있다 — 칩을 끌어 놓아 줘</div>'}</div></div>`;
     };
     const md = A().openModal(`<div class="mhead"><h2>화자 정리</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   <div class="sgtool"><input type="search" id="sg_q" placeholder="이름으로 찾기" value="${esc(SM.q)}"><label class="small"><input type="checkbox" id="sg_pm" ${SM.pm ? 'checked' : ''}> 포켓몬 보이기</label><span class="sp"></span><button class="btn sm ghost" data-smk="clall" title="모든 폴더 접기">모두 접기</button><button class="btn sm ghost" data-smk="opall" title="모든 폴더 펴기">모두 펴기</button><button class="btn sm" data-smk="fadd">＋ 폴더</button><button class="btn sm ghost" data-smk="fauto" title="아직 폴더에 없는 트레이너·포켓몬을 트레이너 이름 폴더로 묶는다 (손으로 넣은 건 그대로)">트레이너별로 묶기</button></div>
+   <div class="sgtool"><input type="search" id="sg_q" placeholder="이름으로 찾기" value="${esc(SM.q)}"><label class="small"><input type="checkbox" id="sg_pm" ${SM.pm ? 'checked' : ''}> 포켓몬 보이기</label><span class="sp"></span><button class="btn sm ghost" data-smk="clall" title="모든 폴더 접기">모두 접기</button><button class="btn sm ghost" data-smk="opall" title="모든 폴더 펴기">모두 펴기</button><button class="btn sm" data-smk="fadd">＋ 폴더</button><button class="btn sm ghost" data-smk="fauto" title="아직 폴더에 없는 트레이너·포켓몬을 묶는다 — 트레이너(또는 그 포켓몬)가 이미 든 폴더가 있으면 그리로, 없으면 트레이너 이름 폴더를 만든다 (손으로 넣은 건 그대로)">트레이너별로 묶기</button></div>
    <div class="small dim" style="margin:4px 0 8px">칩을 끌어 다른 칸에 놓거나, 칩을 누르고 옮길 칸을 누른다. 👁 은 화자 칸에 보이기/숨기기 — 폴더 이름 옆 👁 은 폴더째. 「＋ 인물」로 넣은 인물만 × 로 지운다 — PC·포켓몬은 캐릭터 시트에서.</div>
    <div class="sgboard ${SM.sel ? 'moving' : ''}" id="sg_b">${card('', '바깥 (폴더 없음)', outside)}${fids.map(id => card(id, C.folders[id].name, (C.folders[id].keys || []).map(k => byKey[k]).filter(Boolean))).join('')}</div>`);
     md.classList.add('wide', 'sgmodal');
