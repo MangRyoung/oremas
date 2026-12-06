@@ -2227,7 +2227,8 @@ span.iedit{display:inline-block;min-width:3em}
 .qbn{display:flex;align-items:center;gap:6px;padding:7px 10px;border:0;border-left:3px solid transparent;background:transparent;color:var(--fg2);text-align:left;cursor:pointer;font-size:13px}
 .qbn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qbn em{font-style:normal;font-size:11px;color:var(--mute)}
 .qbn:hover{background:var(--panel2);color:var(--fg)}.qbn.on{border-left-color:var(--yel2);background:var(--panel2);color:var(--fg);font-weight:700}
-.qbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;max-height:52vh;overflow:auto;align-content:start;padding:2px}
+/* 12-07 망령 「배경 이름이 겹쳐서 안 보인다」: 콘솔 안(qbin)에서 줄이 그림 높이보다 낮게 눌려 아래 줄이 이름을 덮었다 → 줄 높이는 그림 높이 그대로(max-content) */
+.qbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));grid-auto-rows:max-content;gap:10px;max-height:52vh;overflow:auto;align-content:start;padding:2px}
 .qbt{position:relative;padding:0;border:2px solid var(--line);border-radius:8px;background:#000;overflow:hidden;cursor:pointer;aspect-ratio:16/9;display:block;transition:border-color .12s,transform .12s}
 .qbt img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
 .qbt:hover{border-color:var(--fg2)}.qbt:hover img{transform:scale(1.05)}
