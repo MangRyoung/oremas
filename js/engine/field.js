@@ -659,21 +659,7 @@ window.OM_FIELD = (() => {
           dead.push(m.id);
         } else lines.push(`${m.name} 「죽음의카운트」 ${c - 1}`);
       }
-      for (const [k, to, kn, tn] of [
-        ['Yawn', 'Sleep', '하품', '잠듦'],
-        ['Hibernation', 'Freeze', '동면', '얼음']
-      ]) {
-        if (!st[k]) continue;
-        const c = +st[k] || 0;
-        if (c > 1) continue;
-        const tb = tblock(m, to);
-        if (tb) lines.push(`${m.name} 「${kn}」 땅 위라서 「${tb}」가 「${tn}」을(를) 막았다`);
-        else if (isAbn(m)) lines.push(`${m.name} 「${kn}」 이미 상태 이상이라 「${tn}」 상태가 되지 않음`);
-        else {
-          setState(m, to);
-          lines.push(`${m.name} 「${kn}」 → 「${tn}」`);
-        }
-      }
+      delayedTurnEnd(m, st, lines);
       /* 소지품 (먹다남은음식 · 검은진흙 · 불꽃구슬 · 맹독구슬 · 끈적끈적바늘) — js/engine/items.js */
       if (m.hp.cur > 0 && window.OM_ITEMS) window.OM_ITEMS.turnEnd(m, lines, { heal, dmg, noHeal: 1 });
     });
@@ -684,6 +670,36 @@ window.OM_FIELD = (() => {
       }
     }
     return { lines, dead };
+  }
+
+  /* 지연 발생 상태: 카운트가 1 인 채로 턴 종료를 맞으면 다른 상태로 바뀐다 — [상태, 바뀔 상태, 이름, 바뀐 이름, 막는 검사, 걸 카운트]
+    검사 'abn' = 이미 상태 이상이면 안 바뀜 · 'immune' = 바뀔 상태의 면역(fx immuneHit)이 있으면 안 바뀜
+    12-06 망령 「공포」: 다음 턴 종료 시 「풀죽음」. 풀죽음은 상태 이상이 아니라 'abn' 검사를 하지 않고, 「정신력」 등 풀죽음 면역은 전이만 막는다(공포 자체는 걸림).
+    풀죽음(진행 once)은 같은 턴 종료의 상태 턴 줄이기에서 1 이 빠지므로 2 로 건다 — 다음 턴 행동하려 할 때 풀죽는다 */
+  const DELAYED = [
+    ['Yawn', 'Sleep', '하품', '잠듦', 'abn', null],
+    ['Hibernation', 'Freeze', '동면', '얼음', 'abn', null],
+    ['Fear', 'Flinch', '공포', '풀죽음', 'immune', 2]
+  ];
+  const delayedBlock = (m, to, check) => {
+    if (check === 'abn') return isAbn(m) ? '이미 상태 이상이라' : '';
+    const im = FX() && FX().immuneHit ? FX().immuneHit(m, to) : '';
+    return im ? `「${im}」 때문에` : '';
+  };
+  function delayedTurnEnd(m, st, lines) {
+    for (const [k, to, kn, tn, check, n] of DELAYED) {
+      if (!st[k]) continue;
+      const c = +st[k] || 0;
+      if (c > 1) continue;
+      const tb = tblock(m, to);
+      const why = tb ? '' : delayedBlock(m, to, check);
+      if (tb) lines.push(`${m.name} 「${kn}」 땅 위라서 「${tb}」가 「${tn}」을(를) 막았다`);
+      else if (why) lines.push(`${m.name} 「${kn}」 ${why} 「${tn}」 상태가 되지 않음`);
+      else {
+        setState(m, to, n);
+        lines.push(`${m.name} 「${kn}」 → 「${tn}」`);
+      }
+    }
   }
 
   /* ----- 필드 턴 종료 (field_turnend): 그래스필드 1/16 회복(땅 위), 불바다 1/8(불꽃 제외) ----- */
