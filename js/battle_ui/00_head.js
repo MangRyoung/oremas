@@ -63,6 +63,8 @@ window.OM_BATTLE_UI = (() => {
     STKIO.observe(bs);
   }
   const OI = () => window.OM_ITEMS; /* 소지품 자동화 (js/engine/items.js) */
+  /* 12-06 망령 「머리 꼬리표만 읽게」: 사용 제한 꼬리표(【보급】 · 【탈진】 · 【소진】)는 효과 글 머리(「…/」 앞)에 있을 때만 — 제작기 fx headTag 하나로 읽는다 */
+  const useTag = (eff, ...names) => !!(window.OM_FX && window.OM_FX.headTag && window.OM_FX.headTag(eff, ...names));
   const A = () => window.OM_APP,
     S = () => window.OM_STATS,
     B = () => window.OM_BATTLE,

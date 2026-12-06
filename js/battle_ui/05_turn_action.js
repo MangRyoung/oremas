@@ -3241,7 +3241,7 @@
       for (const x of trigSrcs(m, ctx().b)) {
         if (String(x.name || '').replace(/[『』]/g, '') !== n) continue;
         const t = String(x.eff || '').replace(/<br\s*\/?>/gi, '\n');
-        return t.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])|\n/).some(q => ILLU_PURS_RE.test(q) && /【\s*보급\s*】/.test(q));
+        return t.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])|\n/).some(q => ILLU_PURS_RE.test(q) && useTag(q, '보급'));
       }
     } catch (e) {}
     return false;

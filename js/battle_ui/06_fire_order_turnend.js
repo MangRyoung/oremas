@@ -611,7 +611,7 @@
       }
     }
     /* 11-11 망령 「고유로 보급 적혀 있으면 발동된 애가 보급 적용 — 걔는 못 걸고 그 옆은 되는 거지」: 고유 【보급】은 받은 포켓몬마다 등장당 1번 (potTurn._sup['u:이름'], 교대하면 지워짐) */
-    const USUP = sk === 'uq' && /【\s*보급\s*】/.test(String((x.p || {}).eff || ''));
+    const USUP = sk === 'uq' && useTag((x.p || {}).eff, '보급');
     if (
       USUP &&
       m &&
@@ -1300,7 +1300,7 @@
         x.potUses = Object.assign({}, x.potUses || {}, { [p.name]: Math.max(0, had - 1) });
       }
       await potMark(x.id, p.name);
-      if (/【\s*보급\s*】/.test(String(p.eff || ''))) {
+      if (useTag(p.eff, '보급')) {
         x.potTurn = x.potTurn || {};
         x.potTurn._sup = Object.assign({}, x.potTurn._sup || {}, { [p.name]: 1 });
       }
@@ -2981,7 +2981,7 @@
                 );
                 if (al && (L.left === null || L.left > 0)) {
                   rc = al;
-                  if (pp && /【\s*보급\s*】/.test(String(pp.eff || ''))) {
+                  if (pp && useTag(pp.eff, '보급')) {
                     m.potTurn = m.potTurn || {};
                     m.potTurn._sup = Object.assign({}, m.potTurn._sup || {}, { [pp.name]: 1 });
                   }

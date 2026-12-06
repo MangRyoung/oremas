@@ -64,6 +64,8 @@ window.OM_BATTLE_UI = (() => {
     STKIO.observe(bs);
   }
   const OI = () => window.OM_ITEMS; /* 소지품 자동화 (js/engine/items.js) */
+  /* 12-06 망령 「머리 꼬리표만 읽게」: 사용 제한 꼬리표(【보급】 · 【탈진】 · 【소진】)는 효과 글 머리(「…/」 앞)에 있을 때만 — 제작기 fx headTag 하나로 읽는다 */
+  const useTag = (eff, ...names) => !!(window.OM_FX && window.OM_FX.headTag && window.OM_FX.headTag(eff, ...names));
   const A = () => window.OM_APP,
     S = () => window.OM_STATS,
     B = () => window.OM_BATTLE,
@@ -3014,12 +3016,12 @@ window.OM_BATTLE_UI = (() => {
     const mm = e.match(/【(\d+)\/시】/);
     const mmax = mm ? +mm[1] : null;
     const ml = mmax == null ? null : uses[p.name] == null ? mmax : +uses[p.name];
-    const per = /【\s*소진\s*】/.test(e) ? 'turn' : /【\s*탈진\s*】/.test(e) ? 'tal' : '';
+    const per = useTag(e, '소진') ? 'turn' : useTag(e, '탈진') ? 'tal' : '';
     const T = +(ctx().b || {}).turn || 0;
     const ut = turns[p.name];
     const tl = !per ? null : ut == null ? 1 : per === 'turn' ? (+ut === T ? 0 : 1) : T - +ut <= 1 ? 0 : 1;
     /* 11-11 망령: 【보급】 = 필드에 나와 1번까지 — 다시 쓰려면 소지에 들어갔다 나와야 한다. 쓴 것은 potTurn._sup[이름] 에 적고 교대(필드를 떠남)하면 지운다 */ const sup =
-      /【\s*보급\s*】/.test(e);
+      useTag(e, '보급');
     const sl = sup ? (((turns || {})._sup || {})[p.name] ? 0 : 1) : null;
     const max = mmax != null ? mmax : per || sup ? 1 : null;
     const left =
@@ -3150,9 +3152,9 @@ window.OM_BATTLE_UI = (() => {
       if (sw) return { lab: '공유', title: sw };
     }
     const e = String(p.eff || '');
-    if (/【\s*보급\s*】/.test(e) && ((m.potTurn || {})._sup || {})[name])
+    if (useTag(e, '보급') && ((m.potTurn || {})._sup || {})[name])
       return { lab: '보급', title: '이번 등장에 이미 썼다 — 소지에 들어갔다 나오면 다시 쓸 수 있다 (【보급】)' };
-    const per = /【\s*소진\s*】/.test(e) ? 'turn' : /【\s*탈진\s*】/.test(e) ? 'tal' : '';
+    const per = useTag(e, '소진') ? 'turn' : useTag(e, '탈진') ? 'tal' : '';
     if (!per) return null;
     const T = +(ctx().b || {}).turn || 0;
     const ut = (m.potTurn || {})[name];
@@ -3201,9 +3203,9 @@ window.OM_BATTLE_UI = (() => {
     await priGrant(mid, name);
     const p = potSrc(m).find(q => q && q.name === name);
     if (!p || isExcl(m, p)) return;
-    if (/【\s*보급\s*】/.test(String(p.eff || ''))) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', name], 1);
+    if (useTag(p.eff, '보급')) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', name], 1);
     /* 12-05 「이번 턴 내보내는 「X」를 「범위 : R」로」(번제목의 장작)도 이번 턴 발동을 적어 둔다 — potTurnRangeApply 가 본다 */
-    if (!/【\s*(소진|탈진)\s*】/.test(String(p.eff || '')) && !POT_TURN_RANGE_RE.test(String(p.eff || ''))) return;
+    if (!useTag(p.eff, '소진', '탈진') && !POT_TURN_RANGE_RE.test(String(p.eff || ''))) return;
     await A().set(['battle', 'mons', mid, 'potTurn', name], +ctx().b.turn || 0);
   }
   function spBtn(m, s) {
@@ -8524,7 +8526,7 @@ window.OM_BATTLE_UI = (() => {
       for (const x of trigSrcs(m, ctx().b)) {
         if (String(x.name || '').replace(/[『』]/g, '') !== n) continue;
         const t = String(x.eff || '').replace(/<br\s*\/?>/gi, '\n');
-        return t.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])|\n/).some(q => ILLU_PURS_RE.test(q) && /【\s*보급\s*】/.test(q));
+        return t.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])|\n/).some(q => ILLU_PURS_RE.test(q) && useTag(q, '보급'));
       }
     } catch (e) {}
     return false;
@@ -10095,7 +10097,7 @@ window.OM_BATTLE_UI = (() => {
       }
     }
     /* 11-11 망령 「고유로 보급 적혀 있으면 발동된 애가 보급 적용 — 걔는 못 걸고 그 옆은 되는 거지」: 고유 【보급】은 받은 포켓몬마다 등장당 1번 (potTurn._sup['u:이름'], 교대하면 지워짐) */
-    const USUP = sk === 'uq' && /【\s*보급\s*】/.test(String((x.p || {}).eff || ''));
+    const USUP = sk === 'uq' && useTag((x.p || {}).eff, '보급');
     if (
       USUP &&
       m &&
@@ -10784,7 +10786,7 @@ window.OM_BATTLE_UI = (() => {
         x.potUses = Object.assign({}, x.potUses || {}, { [p.name]: Math.max(0, had - 1) });
       }
       await potMark(x.id, p.name);
-      if (/【\s*보급\s*】/.test(String(p.eff || ''))) {
+      if (useTag(p.eff, '보급')) {
         x.potTurn = x.potTurn || {};
         x.potTurn._sup = Object.assign({}, x.potTurn._sup || {}, { [p.name]: 1 });
       }
@@ -12465,7 +12467,7 @@ window.OM_BATTLE_UI = (() => {
                 );
                 if (al && (L.left === null || L.left > 0)) {
                   rc = al;
-                  if (pp && /【\s*보급\s*】/.test(String(pp.eff || ''))) {
+                  if (pp && useTag(pp.eff, '보급')) {
                     m.potTurn = m.potTurn || {};
                     m.potTurn._sup = Object.assign({}, m.potTurn._sup || {}, { [pp.name]: 1 });
                   }
@@ -19232,7 +19234,7 @@ window.OM_BATTLE_UI = (() => {
         }
       }
       r = t.match(/아군이\s*【\s*보급\s*】\s*포텐셜을\s*발동\s*(?:했을|하였을)\s*때/);
-      if (r && /【\s*보급\s*】/.test(String(o.eff || '')) && mm.id !== o.mid && sameT(mm, src, b))
+      if (r && useTag(o.eff, '보급') && mm.id !== o.mid && sameT(mm, src, b))
         return { why: `${src.name} 【보급】 『${o.name}』 발동`, restore: { mid: o.mid, name: o.name }, cl: clauseAt(t, r.index) };
       return null;
     },
@@ -20629,8 +20631,7 @@ window.OM_BATTLE_UI = (() => {
               if (L.left !== null && L.left <= 0) continue;
             }
             const ok = await fireAuto(mid, kind, name, { quiet: true });
-            if (ok && uq && /【\s*(소진|탈진)\s*】/.test(String(uq.eff || '')))
-              await A().set(['battle', 'trainers', m.tid, 'uTurn', name], +ctx().b.turn || 0);
+            if (ok && uq && useTag(uq.eff, '소진', '탈진')) await A().set(['battle', 'trainers', m.tid, 'uTurn', name], +ctx().b.turn || 0);
             if (ok && uq) {
               const L2 = limOf(uq, ((ctx().b.trainers || {})[m.tid] || {}).uUses || {}, {});
               if (L2.mmax != null)
@@ -22370,7 +22371,7 @@ window.OM_BATTLE_UI = (() => {
         }
         parts.push(`${k2}${v > 0 ? '+' : ''}${v}`);
       }
-      if (changed && /【\s*보급\s*】/.test(String(conv.eff || ''))) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', conv.name], 1);
+      if (changed && useTag(conv.eff, '보급')) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', conv.name], 1);
       const ops = FX().parse('랭크 ' + parts.join(' ')).ops || [];
       if (!ops.length) return;
       await fireAuto(mid, 'move', nm, {
@@ -25796,7 +25797,7 @@ ${(() => {
             const e = ((def.fx || {}).mods || []).find(x => x && x.kind === 'guard' && +x.v === 0 && x.name === r.acc.nul && +x.uses > 0);
             if (e) FX().consume(nb, [{ who: def.id, key: e.key, kind: 'guard' }]);
             const pp = potSrc(def).find(q => q && String(q.name || '').replace(/[『』]/g, '') === String(r.acc.nul).replace(/[『』]/g, ''));
-            if (pp && /【\s*보급\s*】/.test(String(pp.eff || ''))) {
+            if (pp && useTag(pp.eff, '보급')) {
               def.potTurn = def.potTurn || {};
               def.potTurn._sup = Object.assign({}, def.potTurn._sup || {}, { [pp.name]: 1 });
             }
@@ -26519,11 +26520,11 @@ ${(() => {
           if (!p) continue;
           const e = String(p.eff || '');
           am.potTurn = am.potTurn || {};
-          if (/【\s*보급\s*】/.test(e)) {
+          if (useTag(e, '보급')) {
             am.potTurn._sup = Object.assign({}, am.potTurn._sup || {});
             am.potTurn._sup[n] = 1;
           }
-          if (/【\s*(소진|탈진)\s*】/.test(e)) am.potTurn[n] = +nb.turn || 0;
+          if (useTag(e, '소진', '탈진')) am.potTurn[n] = +nb.turn || 0;
           const mx = e.match(/【(\d+)\/시】/);
           if (mx) {
             am.potUses = am.potUses || {};

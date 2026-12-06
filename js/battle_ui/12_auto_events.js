@@ -1880,7 +1880,7 @@
         }
       }
       r = t.match(/아군이\s*【\s*보급\s*】\s*포텐셜을\s*발동\s*(?:했을|하였을)\s*때/);
-      if (r && /【\s*보급\s*】/.test(String(o.eff || '')) && mm.id !== o.mid && sameT(mm, src, b))
+      if (r && useTag(o.eff, '보급') && mm.id !== o.mid && sameT(mm, src, b))
         return { why: `${src.name} 【보급】 『${o.name}』 발동`, restore: { mid: o.mid, name: o.name }, cl: clauseAt(t, r.index) };
       return null;
     },
@@ -3277,8 +3277,7 @@
               if (L.left !== null && L.left <= 0) continue;
             }
             const ok = await fireAuto(mid, kind, name, { quiet: true });
-            if (ok && uq && /【\s*(소진|탈진)\s*】/.test(String(uq.eff || '')))
-              await A().set(['battle', 'trainers', m.tid, 'uTurn', name], +ctx().b.turn || 0);
+            if (ok && uq && useTag(uq.eff, '소진', '탈진')) await A().set(['battle', 'trainers', m.tid, 'uTurn', name], +ctx().b.turn || 0);
             if (ok && uq) {
               const L2 = limOf(uq, ((ctx().b.trainers || {})[m.tid] || {}).uUses || {}, {});
               if (L2.mmax != null)

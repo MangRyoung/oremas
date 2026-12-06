@@ -471,7 +471,7 @@
         }
         parts.push(`${k2}${v > 0 ? '+' : ''}${v}`);
       }
-      if (changed && /【\s*보급\s*】/.test(String(conv.eff || ''))) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', conv.name], 1);
+      if (changed && useTag(conv.eff, '보급')) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', conv.name], 1);
       const ops = FX().parse('랭크 ' + parts.join(' ')).ops || [];
       if (!ops.length) return;
       await fireAuto(mid, 'move', nm, {
@@ -3897,7 +3897,7 @@ ${(() => {
             const e = ((def.fx || {}).mods || []).find(x => x && x.kind === 'guard' && +x.v === 0 && x.name === r.acc.nul && +x.uses > 0);
             if (e) FX().consume(nb, [{ who: def.id, key: e.key, kind: 'guard' }]);
             const pp = potSrc(def).find(q => q && String(q.name || '').replace(/[『』]/g, '') === String(r.acc.nul).replace(/[『』]/g, ''));
-            if (pp && /【\s*보급\s*】/.test(String(pp.eff || ''))) {
+            if (pp && useTag(pp.eff, '보급')) {
               def.potTurn = def.potTurn || {};
               def.potTurn._sup = Object.assign({}, def.potTurn._sup || {}, { [pp.name]: 1 });
             }
@@ -4620,11 +4620,11 @@ ${(() => {
           if (!p) continue;
           const e = String(p.eff || '');
           am.potTurn = am.potTurn || {};
-          if (/【\s*보급\s*】/.test(e)) {
+          if (useTag(e, '보급')) {
             am.potTurn._sup = Object.assign({}, am.potTurn._sup || {});
             am.potTurn._sup[n] = 1;
           }
-          if (/【\s*(소진|탈진)\s*】/.test(e)) am.potTurn[n] = +nb.turn || 0;
+          if (useTag(e, '소진', '탈진')) am.potTurn[n] = +nb.turn || 0;
           const mx = e.match(/【(\d+)\/시】/);
           if (mx) {
             am.potUses = am.potUses || {};

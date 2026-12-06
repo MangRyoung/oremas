@@ -450,12 +450,12 @@
     const mm = e.match(/【(\d+)\/시】/);
     const mmax = mm ? +mm[1] : null;
     const ml = mmax == null ? null : uses[p.name] == null ? mmax : +uses[p.name];
-    const per = /【\s*소진\s*】/.test(e) ? 'turn' : /【\s*탈진\s*】/.test(e) ? 'tal' : '';
+    const per = useTag(e, '소진') ? 'turn' : useTag(e, '탈진') ? 'tal' : '';
     const T = +(ctx().b || {}).turn || 0;
     const ut = turns[p.name];
     const tl = !per ? null : ut == null ? 1 : per === 'turn' ? (+ut === T ? 0 : 1) : T - +ut <= 1 ? 0 : 1;
     /* 11-11 망령: 【보급】 = 필드에 나와 1번까지 — 다시 쓰려면 소지에 들어갔다 나와야 한다. 쓴 것은 potTurn._sup[이름] 에 적고 교대(필드를 떠남)하면 지운다 */ const sup =
-      /【\s*보급\s*】/.test(e);
+      useTag(e, '보급');
     const sl = sup ? (((turns || {})._sup || {})[p.name] ? 0 : 1) : null;
     const max = mmax != null ? mmax : per || sup ? 1 : null;
     const left =
@@ -586,9 +586,9 @@
       if (sw) return { lab: '공유', title: sw };
     }
     const e = String(p.eff || '');
-    if (/【\s*보급\s*】/.test(e) && ((m.potTurn || {})._sup || {})[name])
+    if (useTag(e, '보급') && ((m.potTurn || {})._sup || {})[name])
       return { lab: '보급', title: '이번 등장에 이미 썼다 — 소지에 들어갔다 나오면 다시 쓸 수 있다 (【보급】)' };
-    const per = /【\s*소진\s*】/.test(e) ? 'turn' : /【\s*탈진\s*】/.test(e) ? 'tal' : '';
+    const per = useTag(e, '소진') ? 'turn' : useTag(e, '탈진') ? 'tal' : '';
     if (!per) return null;
     const T = +(ctx().b || {}).turn || 0;
     const ut = (m.potTurn || {})[name];
@@ -637,9 +637,9 @@
     await priGrant(mid, name);
     const p = potSrc(m).find(q => q && q.name === name);
     if (!p || isExcl(m, p)) return;
-    if (/【\s*보급\s*】/.test(String(p.eff || ''))) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', name], 1);
+    if (useTag(p.eff, '보급')) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', name], 1);
     /* 12-05 「이번 턴 내보내는 「X」를 「범위 : R」로」(번제목의 장작)도 이번 턴 발동을 적어 둔다 — potTurnRangeApply 가 본다 */
-    if (!/【\s*(소진|탈진)\s*】/.test(String(p.eff || '')) && !POT_TURN_RANGE_RE.test(String(p.eff || ''))) return;
+    if (!useTag(p.eff, '소진', '탈진') && !POT_TURN_RANGE_RE.test(String(p.eff || ''))) return;
     await A().set(['battle', 'mons', mid, 'potTurn', name], +ctx().b.turn || 0);
   }
   function spBtn(m, s) {
