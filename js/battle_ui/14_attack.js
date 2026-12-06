@@ -4094,8 +4094,10 @@ ${(() => {
             if (x.g && x.ok && ck2('t' + i + '_' + j)) {
               const d = nb.mons[r.def.id];
               if (!d) continue;
-              /* 11-03 「반사」: 상대의 변화기를 되받아친다 — 효과가 쓴 쪽에 */ const bo =
-                RESULT.mv.cat === '변화' && !RF && d.id !== mid && !sameT(d, a, nb) ? bncOf(d, RESULT.mv, RESULT.moveTypes || mtys(RESULT.mv)) : null;
+              /* 11-03 「반사」: 상대의 변화기를 되받아친다 — 효과가 쓴 쪽에. 12-06 「반무적」일 때 받은 변화기는 반사하지 않는다(매직미러 ②) */ const bo =
+                RESULT.mv.cat === '변화' && !RF && d.id !== mid && !sameT(d, a, nb) && !semiOf(d)
+                  ? bncOf(d, RESULT.mv, RESULT.moveTypes || mtys(RESULT.mv))
+                  : null;
               if (bo) {
                 lines.push(`${d.name} 「${bo.name}」 — 「${RESULT.mv.name}」를 되받아쳤다`);
                 {

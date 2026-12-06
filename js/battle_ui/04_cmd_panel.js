@@ -626,10 +626,13 @@
   }
   const spL = (m, k) => (FX() && FX().spOf ? FX().spOf(m, k) : []);
   /* 11-23 망령 「기술의 반사」 사양 (225번 노트): 맞는 쪽 d 의 「반사」 줄 가운데 이 기술에 걸리는 것. 분류 없음 + 타입 · 태그 없음 = 예전대로 변화기만 · 분류 없음 + 타입/태그 = 그 기술 전부 · 공격 = 대미지 기술 전부 · 물리/특수 = 그 분류만 */
+  /* 12-06 망령 「매직미러 ② 좀 어떻게」: 반사 줄의 제외 목록(e.x — 구문 「제외:가드스왑,…」)에 든 기술은 반사하지 않는다 */
   const bncOf = (d, mv, tys) => {
     if (!d || !mv) return null;
+    const mvN = String(mv.name || '').replace(/\s/g, '');
     return (
       spL(d, 'bounce').find(e => {
+        if ((e.x || []).includes(mvN)) return false;
         const c = e.cat || '';
         const fl = !!((e.types && e.types.length) || (e.tg && e.tg.length));
         if (mv.cat === '변화') {
