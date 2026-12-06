@@ -436,6 +436,14 @@ async function runBattle(W, opt) {
       spd,
       isOld
     });
+  /* 12-07 「시뮬레이터 업데이트」: 잠든 포켓몬이 「잠꼬대」를 가졌으면 그것을 낸다 (웹툴 sleepTalkAfter 가 다른 기술 하나를 무작위로 골라 잠든 채 내보낸다 — 이번에 시뮬에 이어짐).
+     앙코르 · 난동 · 차지 중이면 그대로 둔다 */
+  const sleepTalkPick = m => {
+    const st = m.states || {};
+    if (!st.Sleep || st.Thrash || st.Encore || m.charge) return null;
+    const mv = allMoves(m).find(x => String(x.name || '').replace(/\s/g, '') === '잠꼬대');
+    return mv ? { mv, tg: m, v: 0 } : null;
+  };
   const choose = (sd, m, plan) => {
     const pol = polOf(m);
     const fs = foes(sd);
@@ -1797,6 +1805,11 @@ async function runBattle(W, opt) {
           acts.push({ sd, m, sw });
           continue;
         }
+        const stk = sleepTalkPick(m);
+        if (stk) {
+          acts.push(Object.assign({ sd, m }, stk));
+          continue;
+        }
         let a = null;
         if (J && J.has(m.id) && !SLIPM[m.id]) {
           const j = J.get(m.id);
@@ -1961,9 +1974,30 @@ async function runBattle(W, opt) {
       const nl = C().order || [];
       if (nl.length === ORD.length) ORD = nl.slice();
     };
-    for (let oi = 0; oi < ORD.length; oi++) {
+    /* 12-07 망령 「시뮬레이터 업데이트」: 턴 도중 웹툴 addXact 가 행동 순서 끝에 붙인 추가 행동(구문 「추가행동」 계기 · 등장 · 손 발동)도 그 턴에 한다 — 전엔 처음 순서만 돌아 빠졌다 */
+    /* 「바로 다음 차례」로 끼운 것(웹툴 comboXact — 무희 · 뒤이어 내는 포텐셜)은 다음 차례 자리에, 나머지는 끝에 */
+    const ordXact = next => {
+      const has = new Set(ORD.filter(x => x.xact).map(x => x.mid + '|' + x.xact));
+      let ins = 0;
+      for (const x of C().order || []) {
+        if (!x || !x.xact || has.has(x.mid + '|' + x.xact)) continue;
+        has.add(x.mid + '|' + x.xact);
+        if (x.combo) ORD.splice(next + ins++, 0, x);
+        else ORD.push(x);
+      }
+    };
+    /* 12-07 웹툴처럼 행동 처리 동안은 phase 3 · orderIdx = 지금 차례 — 웹툴 함수(바로 다음 칸에 끼우는 추가 행동 · 차례 확인)가 지금 차례를 바로 본다. 끝나면 되돌린다 */
+    const ordAt = o => {
+      const b = C();
+      const li = (b.order || []).findIndex(x => x && x.mid === o.mid && (x.xact || '') === (o.xact || ''));
+      b.phase = 3;
+      if (li >= 0) b.orderIdx = li;
+    };
+    const PH0 = C().phase;
+    for (let oi = 0; ordXact(oi), oi < ORD.length; oi++) {
       if (oi > 0) await ordResort(oi);
       const o = ORD[oi];
+      ordAt(o);
       const m = C().mons[o.mid];
       if (!m || !m.entry || !alive(m)) continue;
       /* 11-15 11시 「추가 행동」(행동 순서 xact — 『네 마리의 용』 4배수 턴 가장 마지막 「드래곤옐」 · 「가장 마지막에 「X」에 의한 추가 행동」): 지금까지 그 자리의 원래 지시(공격)를 한 번 더 했다 → 적힌 기술로 (웹툴 openAttack xact 와 같다) */
@@ -2122,6 +2156,7 @@ async function runBattle(W, opt) {
       }
       if (!active('left').length || !active('right').length) break;
     }
+    C().phase = PH0;
     /* 4. 턴 종료: 「가장 마지막」 · 「턴 종료 시」 포텐셜 → 웹툴 turnEnd → 「턴 종료 이후」 · 숙달회복 ② */
     for (const step of ['last', 'end']) {
       for (const x of FN.endCands(C(), step)) if (x.kind === 'pot') await endPot(x);

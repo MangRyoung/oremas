@@ -35,7 +35,7 @@
 - **조각**: `js/battle_ui/` (16 조각) → `js/battle_ui.js`, `js/sg_room/` (18 조각) → `js/sg_room.js`. 다음으로 큰 `rp_ui.js` · `app.js` 도 4,000줄 단위로 커지면 같은 방식으로 나눈다(`tools/parts.js` 의 `TARGETS` 에 한 줄).
 - **판 번호 자리**: `index.html` 의 `<script src="…?v=">` 와 `window.OM_LAZY` 표(늦게 부르는 모듈). 제작기에서 불러오는 fx · potlint 는 `index.html` 의 `mangketmon-maker/js/…?v=` 줄.
 - **시뮬이 웹툴 원문에 기대는 곳** — 아래를 건드리면 시뮬도 같이 본다:
-  - `sim/lib/webtool.js` `PATCH`: `battle_ui.js` 에 끼워 넣는 자리 셋(`function askYes(q, yes, no) {` · `function uiCtx(b, self, name, area) {` · 끝의 `return { illuMask, concealLog,`). 못 찾으면 시뮬이 오류로 멈춘다.
+  - `sim/lib/webtool.js` `PATCH`: `battle_ui.js` 에 끼워 넣는 자리 넷(`function askYes(q, yes, no) {` · `function uiCtx(b, self, name, area) {` · `function openAttack(mid, opt) {` · 끝의 `return { illuMask, concealLog,`). 못 찾으면 시뮬이 오류로 멈춘다.
   - `sim/lib/webtool.js` `NAMES`: 시뮬이 이름으로 꺼내 쓰는 battle_ui 안쪽 함수 · 상수. **이름을 바꾸거나 지우기 전에 여기서 검색.** (eslint 가 「안 쓴다」고 해도 여기 있으면 쓰는 것 — 예: `semiOf`)
   - `sim/lib/env.js` `SRC_PATCH`: 제작기 `fx.js` 의 `function rmAll()` 과 `const r = rm(key) || …` 줄. **못 찾아도 조용히 넘어가므로** 그 두 줄을 고치면 정규식이 아직 맞는지 꼭 확인.
   - `sim/lib/fetch.js` 는 `js/config.js` 를 글자로 읽는다 → `config.js` 는 정렬하지 않는다(`.prettierignore`).

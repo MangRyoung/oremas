@@ -92,7 +92,7 @@ async function attack(H, W, mid, idx, targets, o) {
     })();
     let why = '';
     /* 11-28 망령: 구문 「실패무시 기술:X」는 「나온 뒤 첫 기술」 실패도 넘긴다 (웹툴 nofailOk 와 같은 판정) */
-    const noFail = FN.nofailOk ? FN.nofailOk(atk0, mv) : false;
+    const noFail = FN.nofailOk ? FN.nofailOk(atk0, mv, d0) : false;
     if (au.firstOnly && atk0.lastMove && !noFail) why = '필드에 나와 처음 내보낸 기술이 아니라';
     else if (au.failHit && (+atk0.hitT === T1 || (atk0.lastTaken && atk0.lastTaken.hit && +atk0.lastTaken.turn === T1))) why = '이번 턴 공격을 받아';
     else if (au.failNoAtk && d0 && d0 !== atk0 && FN.ordAtk && !FN.ordAtk(b, d0)) why = `${d0.name}이(가) 공격하지 않아`;
@@ -138,9 +138,17 @@ async function attack(H, W, mid, idx, targets, o) {
   const out = { mv: mv.name, lines: [], hits: [], fail: '' };
   /* 행동 판정 (창의 「행동 판정」 칸 — 시뮬은 늘 켠다) */
   let chk = null;
-  if (F && ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion'].some(k => (atk0.states || {})[k])) {
+  /* 12-07 웹툴 공격 창 행동 판정과 같은 옵션: skip = o.skipSt(잠꼬대로 고른 기술은 잠든 채로) · keep = 상태를 지키는 포텐셜(keepSt) · sleepOk = 「「잠듦」 상태일 때」로 시작하는 기술(잠꼬대 · 코골기) */
+  const SKIP = o.skipSt || '';
+  const actCheck = am =>
+    F.actionCheck(am, {
+      skip: SKIP ? [SKIP] : [],
+      keep: FN.keepSt ? FN.keepSt(atk0) : [],
+      sleepOk: /^\s*「\s*잠듦\s*」\s*상태일\s*때/.test(String((mv && mv.eff) || ''))
+    });
+  if (F && ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion'].some(k => k !== SKIP && (atk0.states || {})[k])) {
     let am = JSON.parse(JSON.stringify(atk0));
-    let r = F.actionCheck(am);
+    let r = actCheck(am);
     if (
       !r.ok &&
       atk0.side === 'left' &&
@@ -150,7 +158,7 @@ async function attack(H, W, mid, idx, targets, o) {
         (['Paralysis', 'Confusion'].some(k => (atk0.states || {})[k]) && cardTake(H, 'actReroll2', +b.turn || 0, atk0.tid)))
     ) {
       am = JSON.parse(JSON.stringify(atk0));
-      r = F.actionCheck(am);
+      r = actCheck(am);
     } /* 11-02 「다시 일어서」: 마비 · 혼란 · 얼음 행동 판정 한 번 다시 */
     if (!r.ok) {
       let self = 0;
@@ -184,6 +192,8 @@ async function attack(H, W, mid, idx, targets, o) {
     return out;
   }
   const atk = atk0;
+  const HP0 = Object.assign({}, atk0.hp),
+    RK0 = Object.assign({}, atk0.rank || {}); /* 12-07 내기 전 HP(멀티태스킹 「HP : 가득」) · 랭크(랭크 상승 계기) */
   /* 대상 */
   const slots = FN.allEntered(b);
   targets = (targets || []).filter(s => slots.some(z => z.slot === s));
@@ -204,7 +214,7 @@ async function attack(H, W, mid, idx, targets, o) {
     const k = atk.protectLast === t0 - 1 ? +atk.protectN || 0 : 0;
     const ch = Math.pow(1 / 3, k);
     const rl = rnd();
-    PR = { ok: rl < ch, chance: Math.round(ch * 1000) / 10, k };
+    PR = { ok: rl < ch, chance: Math.round(ch * 1000) / 10, k, atkOnly: !!(FN.protAtkOnly && FN.protAtkOnly(mv)) };
   }
   const PBY = FN.protBypass(mv);
   const NX = FX && FX.nextOf ? FX.nextOf(atk) : [];
@@ -276,8 +286,11 @@ async function attack(H, W, mid, idx, targets, o) {
     const wideBlock =
       def !== atk &&
       +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 &&
+      !(FN.allyAidMove && FN.allyAidMove(mv)) &&
       (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
-    const protBlock = def !== atk && !PBY && (def.flags || {}).protect === (+b.turn || 0) && def.hp.cur > 0;
+    /* 12-07 웹툴 12-01 「방어 기술 두 갈래」: 「공격 방어」로 건 방어는 변화기를 막지 않는다 (protStops) */
+    const protBlock =
+      def !== atk && !PBY && (def.flags || {}).protect === (+b.turn || 0) && def.hp.cur > 0 && (!FN.protStops || FN.protStops(def, mv));
     /* 11-15 트릭가드 · 에임가드 (웹툴 craftyBlock · aimBlock) */ const objOn = k => +(((f.objects || {})[def.side] || {})[k] || 0) > 0;
     const craftyBlock = def !== atk && def.side !== atk.side && mv.cat === '변화' && objOn('트릭가드');
     const aimBlock =
@@ -624,10 +637,11 @@ async function attack(H, W, mid, idx, targets, o) {
     const a = nb.mons[mid];
     const t0 = +nb.turn || 0;
     if (PR.ok) {
-      a.flags = Object.assign({}, a.flags || {}, { protect: t0 });
+      if (FN.protMark) FN.protMark(a, t0, PR.atkOnly);
+      else a.flags = Object.assign({}, a.flags || {}, { protect: t0 });
       a.protectLast = t0;
       a.protectN = PR.k + 1;
-      lines.push(`${a.name} 「기술 방어」`);
+      lines.push(PR.atkOnly ? `${a.name} 「공격 방어」 (변화기는 통과)` : `${a.name} 「기술 방어」`);
     } else {
       if (a.flags) delete a.flags.protect;
       a.protectLast = null;
@@ -635,6 +649,8 @@ async function attack(H, W, mid, idx, targets, o) {
       lines.push(`${a.name} 「기술 방어」 실패`);
     }
   }
+  /* 12-07 마룻바닥세워막기 「아군 전체를 「공격 방어」 상태로」 (웹툴 protTeamApply) */
+  if (FN.protTeamApply) FN.protTeamApply(nb, nb.mons[mid], mv, lines);
   /* 11-15 대타출동 (웹툴 3733 그대로): HP 1/4 → 대역인형 · 이미 있거나 HP 모자라면 실패 */ {
     const a = nb.mons[mid];
     if (a && /「대역인형」을\s*소환/.test(String(mv.eff || ''))) {
@@ -666,7 +682,11 @@ async function attack(H, W, mid, idx, targets, o) {
   if (PBY === 'clear')
     for (const r of res) {
       const d = nb.mons[r.def.id];
-      if (r.acc.hit && d && d.flags && d.flags.protect != null) delete d.flags.protect;
+      if (r.acc.hit && d && d.flags && d.flags.protect != null) {
+        delete d.flags.protect;
+        delete d.flags.protectAtk;
+        if (d.states) delete d.states.Protect;
+      }
     }
   const am = r => (r.stab ? 1.5 : 1) * (belt && r.eff && r.eff.value > 1 ? 1.2 : 1); /* 창의 atkMul: 자속 × 달인의띠 (적응력은 효과 엔진) */
   for (const r of res) {
@@ -741,6 +761,10 @@ async function attack(H, W, mid, idx, targets, o) {
       for (const x of r.sec || [])
         if (x.g && x.ok && x.ops) {
           const d = nb.mons[r.def.id];
+          if (d && statusBounce(H, nb, mid, d, mv, moveTypes, RF, lines)) {
+            await runOps(x.ops, nb.mons[mid]);
+            continue;
+          }
           if (d) {
             /* 11-23 위력이 강화(1/3→1/2) — 웹툴과 같다 */ let ops1 = x.ops;
             try {
@@ -875,6 +899,7 @@ async function attack(H, W, mid, idx, targets, o) {
     Fx.mods = (Fx.mods || []).filter(e => !(e.next && nk.includes(e.key)));
     Fx.prio = (Fx.prio || []).filter(e => !(e.next && nk.includes(e.key)));
   }
+  extItemSpend(FN, FX, nb, mid, mv, lines);
   await FN.saveBattle(nb0, nb);
   /* 11-15 방어 기술 덤 (웹툴 protRiderFire 그대로) */ if (FN.protRiderFire)
     for (const r of res) {
@@ -941,6 +966,8 @@ async function attack(H, W, mid, idx, targets, o) {
     try {
       if (!RF && FN.mvModAfter) await FN.mvModAfter(mid, RS);
     } catch (e) {}
+    await afterActHooks(FN, mid, RS, RF, HP0);
+    await rankupReact(FN, mid, mv, RK0);
     try {
       if (FN.hitAuto) await FN.hitAuto(mid, RS);
     } catch (e) {}
@@ -1028,9 +1055,139 @@ async function attack(H, W, mid, idx, targets, o) {
         if (H.logOn) W.OM_APP.sysLog('반사 공격 오류: ' + (e && e.message), 'battle');
       }
     }
+  await useQDrain(H, W, o);
   return out;
 }
 
+/* 12-07 망령 「시뮬레이터 업데이트」: 「기술사용」으로 적힌 기술(H.useQ)을 바로 이어서 낸다 — 웹툴은 공격 창을 그 기술로 연다(useMove).
+   기술은 그 포켓몬의 기술 목록(기능 확장 포함)에서 이름으로, 없으면 기술 DB 의 기술을 빌려 낸다. 대상이 안 정해졌으면 공격기는 가장 크게 들어갈 상대, 변화기는 기본 대상.
+   이어 낸 기술이 또 「기술사용」을 부르면 세 겹까지만 */
+const USE_DEPTH = 3;
+function useMoveOf(H, W, m, name) {
+  const FN = H.fn;
+  const eq = (a, b) => (FN.mvNameEq ? FN.mvNameEq(a, b) : a === b);
+  const L = FN.MVS(m);
+  const i = L.findIndex(x => x && eq(x.name, name));
+  if (i >= 0) return { i, mv: L[i], o: {} };
+  const mvO = W.OM_IMPORT && W.OM_IMPORT.move ? W.OM_IMPORT.move(name, false) : null;
+  if (!mvO || !mvO.cat) return null;
+  const virt = Object.assign({}, mvO, { virt: 1 });
+  return { i: -1, mv: virt, o: { mvObj: virt } };
+}
+function useTargets(H, W, m, mv, given) {
+  const FN = H.fn,
+    b = FN.ctx().b;
+  const slots = FN.allEntered(b);
+  const ok = (given || []).filter(s => slots.some(z => z.slot === s));
+  if (ok.length || mv.cat === '변화') return ok;
+  const foes = slots.filter(z => z.mon && z.mon.hp.cur > 0 && !FN.sameT(z.mon, m, b));
+  let best = null,
+    bv = -1;
+  for (const z of foes) {
+    const v = estimate(H, W, m, z.mon, mv) / Math.max(1, z.mon.hp.cur);
+    if (v > bv) {
+      bv = v;
+      best = z;
+    }
+  }
+  return best ? [best.slot] : [];
+}
+async function useQDrain(H, W, o) {
+  const Q = H.useQ;
+  if (!Q) return;
+  for (let i = 0; i < 3; i++) await new Promise(r => setImmediate(r)); /* 웹툴이 setTimeout 으로 미뤄 연 공격 창(잠꼬대)이 먼저 쌓이게 */
+  if (!Q.length) return;
+  const depth = ((o && o.useDepth) || 0) + 1;
+  if (depth > USE_DEPTH) {
+    Q.length = 0;
+    return;
+  }
+  const FN = H.fn;
+  while (Q.length) {
+    const u = Q.shift();
+    const m = FN.ctx().b.mons[u.mid];
+    if (!m || !m.entry || m.hp.cur <= 0) continue;
+    const pick = useMoveOf(H, W, m, u.mv);
+    if (!pick) {
+      if (H.logOn) W.OM_APP.sysLog(`【추가 공격】 ${m.name} 「${u.mv}」 — 기술을 찾지 못했다`, 'battle');
+      continue;
+    }
+    const tg = useTargets(H, W, m, pick.mv, u.targets);
+    if (H.logOn) W.OM_APP.sysLog(`【추가 공격】 ${m.name} 『${pick.mv.name}』${u.by ? ' — ' + u.by : ''}`, 'battle');
+    try {
+      await attack(H, W, m.id, pick.i, tg, Object.assign({}, pick.o, { useDepth: depth, skipSt: u.skipSt || '' }));
+    } catch (e) {}
+  }
+}
+/* 12-07 망령 「시뮬레이터 업데이트」: 「기능 확장」으로 쓴 1회용 소지품(기술머신 …)은 쓰면 칸에서 빠진다 — 웹툴 공격 창 적용과 같다. 전엔 시뮬이 빼지 않아 몇 번이고 다시 썼다.
+   필드 위 같은 편에 「아군 전체의 「소지품 : X」가 소모되지 않는다」(히에다노 아큐 전용 ①)가 있으면 안 빠진다 (웹툴 itemKeepBy) */
+function extItemSpend(FN, FX, nb, mid, mv, lines) {
+  const X = (mv || {}).ext;
+  const am = nb.mons[mid];
+  if (!X || !X.item || !X.once || !am) return;
+  const sl = X.k ? (am.items2 || [])[X.k - 1] : am;
+  const nI = v =>
+    String(v || '')
+      .replace(/[『』]/g, '')
+      .trim();
+  if (!sl || nI(sl.item) !== X.item) return;
+  const keep = FN.itemKeepBy ? FN.itemKeepBy(nb, am, X.item) : null;
+  if (keep) {
+    lines.push(`【기능 확장】 ${am.name} 「${X.item}」 → 「${mv.name}」 — ${keep.who} 『${keep.name}』: 소지품이 소모되지 않는다`);
+    return;
+  }
+  am.itemUsed = Object.assign({ name: sl.item, eff: sl.itemEff || '', turn: +nb.turn || 0 }, X.k ? { k: X.k } : {});
+  if (FX && FX.removeByName) FX.removeByName(am, sl.item);
+  sl.item = '';
+  sl.itemEff = '';
+  if (X.k) delete sl.itemOwn;
+  lines.push(`【기능 확장】 ${am.name} 「${X.item}」 → 「${mv.name}」 — 소지품을 다 썼다`);
+}
+/* 12-07 웹툴 공격 창 「적용」 끝의 계기 가운데 12-01 ~ 12-07 에 생긴 것 · 시뮬에 없던 것 — 웹툴과 같은 차례로 부른다.
+   쉬프트업(맞은 아군 이번 턴 스피드) 다음, 반사 공격이 아니면 뒤이어 내기(무희 · 콤보) · 잠꼬대 · 셋째 음 · 고유 ①→② · 싸리용 호령 · 공격한 직후 추가 공격 · 멀티태스킹 */
+async function afterActHooks(FN, mid, RS, RF, hp0) {
+  const call = async (name, ...args) => {
+    try {
+      if (FN[name]) await FN[name](mid, ...args);
+    } catch (e) {}
+  };
+  await call('shiftUpFire', RS);
+  if (RF) return;
+  await call('comboXact', RS);
+  await call('sleepTalkAfter', RS);
+  await call('thirdToneAfter', RS);
+  await call('uqAfterBoost', RS);
+  await call('orderUpAfter', RS);
+  await call('extraAtkAfter', RS);
+  await call('multiTaskAfter', RS, hp0);
+}
+/* 12-07 웹툴 12-07 「「X」로 「능력치」가 상승했을 때」 계기(감마선 조준): 이 기술을 적용하는 사이 쓴 포켓몬 자신의 랭크가 오른 능력치 */
+async function rankupReact(FN, mid, mv, rk0) {
+  try {
+    if (!FN.evReact) return;
+    const b = FN.ctx().b;
+    const rk1 = (b.mons[mid] || {}).rank || {};
+    const ups = Object.keys(rk1).filter(k => (+rk1[k] || 0) > (+(rk0 || {})[k] || 0));
+    if (ups.length) await FN.evReact('rankup', { mid, tgt: mid, mv: mv.name, stats: ups, key: 'ru' + mid + ':' + mv.name + ':' + (+b.turn || 0) });
+  } catch (e) {}
+}
+/* 12-07 「시뮬레이터 업데이트」: 상대의 변화기를 되받아치는 반사(매직미러 · 매직코트 …) — 웹툴 공격 창 적용과 같다 (11-03 「반사」 · 12-06 「반무적」일 때 받은 변화기는 반사하지 않는다).
+   반사하면 그 효과는 쓴 쪽에 — 반사 특성이면 「특성이 발동했을 때」 계기(trFire). 되받아쳤으면 true */
+function statusBounce(H, nb, mid, d, mv, moveTypes, RF, lines) {
+  const FN = H.fn;
+  const a = nb.mons[mid];
+  if (mv.cat !== '변화' || RF || !a || d.id === mid || FN.sameT(d, a, nb) || (FN.semiOf && FN.semiOf(d))) return false;
+  const f0 = H.get('bncOf');
+  const bo = f0 ? f0(d, mv, moveTypes) : null;
+  if (!bo) return false;
+  lines.push(`${d.name} 「${bo.name}」 — 「${mv.name}」를 되받아쳤다`);
+  const bn = String(bo.name || '')
+    .replace(/^특성\s*:\s*/, '')
+    .trim();
+  const abN = FN.abNm ? FN.abNm(d) : '';
+  if (bn && bn === abN) d.trFire = { n: bn, k: Date.now(), opp: mid };
+  return true;
+}
 /* 부가효과 굴림 = 웹툴 rollGroup (확률 보정 SECADJ 는 창 칸 기본값) */
 function rollG(FN, atk, def, g, SA, rnd) {
   let n = g.n;
