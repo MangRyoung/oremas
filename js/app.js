@@ -5893,6 +5893,7 @@
   function standLabelOf(d) {
     const U = window.OM_RP_UI;
     if (!d || d.sx == null || !d.k || !U || !U.charOf) return '';
+    if (+d.sx === -1) return '초상'; /* 12-07 rp_ui PORT_IDX: 스탠딩 대신 초상 칸 */
     const c = U.charOf(d.k);
     const st = c && (c.stands || [])[+d.sx];
     return st ? st.label || `표정 ${+d.sx + 1}` : '';

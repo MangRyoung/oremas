@@ -418,20 +418,29 @@ window.OM_RP_UI = (() => {
     const stands = (t.stands || []).length ? t.stands : node.stands || [];
     return { key, name: t.name, img: t.image, stands, active: t.standActive || 0, scale: t.standScale || node.standScale || 0, kind: 'sg', id: key };
   }
+  /* 12-07 망령 「스탠딩이 있어도 화자칸으로 말할 수 있게 체인지」: 표정 번호 -1 = 초상(화자 칸 그림)으로 선다 — 스탠딩이 없는 인물처럼 초상 그림을 테 두른 칸으로.
+    표정 고르기 창 · 입력줄 「@초상」 · 인물 관리 표정 줄에서 고른다. 보낸 줄에도 sx -1 로 남아 다시 보기 · 배틀 대사에서도 초상으로 */
+  const PORT_IDX = -1;
+  const PORT_LB = '초상';
+  const portOn = c => !!c && +c.active === PORT_IDX && !!c.img;
+  const portAble = c => !!c && !!c.img && (c.stands || []).length > 0;
+  const sxOk = (c, sx) => sx != null && (+sx === PORT_IDX ? !!(c && c.img) : !!(c && (c.stands || [])[+sx]));
   function standSrc(c) {
     if (!c) return '';
+    if (portOn(c)) return c.img;
     const s = (c.stands || [])[c.active] || (c.stands || [])[0];
     return (s && s.src) || c.img || '';
   }
   function standKind(c) {
     if (!c) return '';
+    if (portOn(c)) return 'portrait';
     const st = (c.stands || [])[c.active] || (c.stands || [])[0];
     return st && st.kind ? st.kind : '';
   }
   /* 10-27 망령: 방 설정 「상반신」 — 허리 높이(그림 맨 위에서 %). 그림마다 waist 로 따로 */
   function standWaist(c) {
     const sc = R().standCrop || {};
-    if (sc.mode !== 'bust') return 0;
+    if (sc.mode !== 'bust' || portOn(c)) return 0;
     const s = (c.stands || [])[c.active] || (c.stands || [])[0];
     return Math.max(30, Math.min(80, +(s && s.waist) || +sc.waist || 52));
   }
@@ -1396,7 +1405,7 @@ window.OM_RP_UI = (() => {
       psx = pr && pr.data ? pr.data.sx : null;
     for (const s of SLOTS) {
       let c = charOf(slots[s]);
-      if (c && psx != null && c.key === pk && (c.stands || [])[psx]) c = Object.assign({}, c, { active: psx });
+      if (c && c.key === pk && sxOk(c, psx)) c = Object.assign({}, c, { active: +psx });
       /* 큐에서 찍는 줄은 보낼 때의 표정으로 */ const src = standSrc(c);
       if (c && src)
         want[s] = {
@@ -1557,11 +1566,12 @@ window.OM_RP_UI = (() => {
     if (!box) return;
     const c = speakerChar();
     const st = c ? c.stands || [] : [];
-    const cur = c ? Math.min(st.length - 1, Math.max(0, +c.active || 0)) : 0;
-    const lb = i => (st[i] && st[i].label) || '표정 ' + (i + 1);
+    const cur = portOn(c) ? PORT_IDX : c ? Math.min(st.length - 1, Math.max(0, +c.active || 0)) : 0;
+    const lb = i => (i === PORT_IDX ? PORT_LB : (st[i] && st[i].label) || '표정 ' + (i + 1));
+    const curSrc = cur === PORT_IDX ? c.img : (st[cur] || {}).src;
     const h =
-      st.length >= 2
-        ? `<button type="button" class="expbtn" id="rpexp" title="${esc(c.name)} 표정 — 눌러서 고르기 (무대 그림이 바로 바뀐다 · 입력줄에 @${esc(lb(cur))} 처럼 써도 된다)"><i class="expbtn-im" style="${st[cur].src ? `background-image:url('${cssu(st[cur].src)}')` : ''}"></i><span class="expbtn-n">${esc(lb(cur))}</span><span class="spkpcar">▾</span></button>`
+      st.length >= 2 || portAble(c)
+        ? `<button type="button" class="expbtn" id="rpexp" title="${esc(c.name)} 표정 — 눌러서 고르기 (무대 그림이 바로 바뀐다 · 입력줄에 @${esc(lb(cur))} 처럼 써도 된다 · 「${PORT_LB}」 = 스탠딩 대신 초상 칸)"><i class="expbtn-im" style="${curSrc ? `background-image:url('${cssu(curSrc)}')` : ''}"></i><span class="expbtn-n">${esc(lb(cur))}</span><span class="spkpcar">▾</span></button>`
         : '';
     if (box._h !== h) {
       box.innerHTML = h;
@@ -1649,6 +1659,15 @@ window.OM_RP_UI = (() => {
             sub: [i === (+c.active || 0) ? '지금' : '', em && EMO.E[em] ? '감정 ' + EMO.E[em].ko + ' 같이' : ''].filter(Boolean).join(' · ')
           });
         });
+        if (portAble(c) && rank(t.q, [PORT_LB]))
+          out.push({
+            r: rank(t.q, [PORT_LB]),
+            o: st.length,
+            ins: '@' + PORT_LB,
+            lb: PORT_LB,
+            img: c.img,
+            sub: portOn(c) ? '지금' : '스탠딩 대신 초상 칸'
+          });
       } else {
         const EMO = window.OM_EMO;
         if (!EMO) return out;
@@ -1779,13 +1798,16 @@ window.OM_RP_UI = (() => {
     if (document.querySelector('.spkp') && document.querySelector('.spkp')._anchor === anchor) return closeSpkPick();
     closeSpkPick();
     const st = c.stands || [];
-    const cur = +c.active || 0;
+    const cur = portOn(c) ? PORT_IDX : +c.active || 0;
     const many = st.length > 12;
-    const lb = i => st[i].label || '표정 ' + (i + 1);
+    const lb = i => (i === PORT_IDX ? PORT_LB : st[i].label || '표정 ' + (i + 1));
+    const portIt = portAble(c)
+      ? `<button type="button" class="expp-it expp-port ${cur === PORT_IDX ? 'on' : ''}" data-i="${PORT_IDX}" data-q="${PORT_LB}" title="스탠딩 대신 초상(화자 칸 그림)으로 선다"><i class="expp-im" style="background-image:url('${cssu(c.img)}')"></i><span>${PORT_LB}</span></button>`
+      : '';
     const pop = document.createElement('div');
     pop.className = 'spkp expp';
     pop._anchor = anchor;
-    pop.innerHTML = `<div class="spkp-h expp-h"><b>${esc(c.name)}</b><small>표정 ${st.length}</small>${many ? '<input type="search" class="spkp-q" placeholder="표정 이름으로 찾기" autocomplete="off">' : ''}</div><div class="spkp-b"><div class="expp-g">${st.map((x, i) => `<button type="button" class="expp-it ${i === cur ? 'on' : ''}" data-i="${i}" data-q="${esc(lb(i).toLowerCase())}" title="${esc(lb(i))}"><i class="expp-im${x.src ? '' : ' noimg'}" style="${x.src ? `background-image:url('${cssu(x.src)}')` : ''}"></i><span>${esc(lb(i))}</span></button>`).join('')}</div></div><div class="expp-f small dim">입력줄에 <code>@표정 "대사"</code> 로 써도 바뀐다</div>`;
+    pop.innerHTML = `<div class="spkp-h expp-h"><b>${esc(c.name)}</b><small>표정 ${st.length}</small>${many ? '<input type="search" class="spkp-q" placeholder="표정 이름으로 찾기" autocomplete="off">' : ''}</div><div class="spkp-b"><div class="expp-g">${portIt}${st.map((x, i) => `<button type="button" class="expp-it ${i === cur ? 'on' : ''}" data-i="${i}" data-q="${esc(lb(i).toLowerCase())}" title="${esc(lb(i))}"><i class="expp-im${x.src ? '' : ' noimg'}" style="${x.src ? `background-image:url('${cssu(x.src)}')` : ''}"></i><span>${esc(lb(i))}</span></button>`).join('')}</div></div><div class="expp-f small dim">입력줄에 <code>@표정 "대사"</code> 로 써도 바뀐다</div>`;
     document.body.appendChild(pop);
     const place = () => {
       const r = anchor.getBoundingClientRect();
@@ -2740,6 +2762,7 @@ window.OM_RP_UI = (() => {
   }
   async function setStandByLabel(c, label) {
     if (!c) return false;
+    if (label === PORT_LB && portAble(c) && !(c.stands || []).some(s => s.label === PORT_LB)) return setStandIdx(c, PORT_IDX);
     const i = (c.stands || []).findIndex(s => (s.label || '') === label);
     if (i < 0) {
       A().toast(`「${label}」 표정이 없다${c.stands.length ? ': ' + c.stands.map(s => s.label).join(', ') : ' — 「표정」에서 먼저 넣어 줘'}`);
@@ -2850,7 +2873,7 @@ window.OM_RP_UI = (() => {
       }
       t = modeText(t);
       const sxc = speakerChar();
-      const SX = sxc && (sxc.stands || []).length >= 2 ? { sx: +sxc.active || 0 } : {};
+      const SX = sxc && ((sxc.stands || []).length >= 2 || portOn(sxc)) ? { sx: +sxc.active || 0 } : {};
       if (EM) SX.em = EM;
       {
         const SY = A().chatSty ? A().chatSty() : {};
@@ -3707,7 +3730,10 @@ window.OM_RP_UI = (() => {
     const st = c.stands || [];
     const npc = x.kind === 'npc';
     const node = x.node || {};
-    const strip = `<div class="ppstrip big">${st.map((s, i) => `<div role="button" tabindex="0" class="ppsti ${i === (+c.active || 0) ? 'on' : ''}" data-pps="${i}" title="눌러서 이 표정으로">${ppThumb(s.src, 'ppsth')}<small>${esc(s.label || '표정 ' + (i + 1))}</small></div>`).join('') || '<span class="small dim">스탠딩이 없다 — 초상으로 선다</span>'}</div>`;
+    const portT = portAble(c)
+      ? `<div role="button" tabindex="0" class="ppsti ${portOn(c) ? 'on' : ''}" data-pps="${PORT_IDX}" title="스탠딩 대신 초상(화자 칸 그림)으로 선다">${ppThumb(c.img, 'ppsth')}<small>${PORT_LB}</small></div>`
+      : '';
+    const strip = `<div class="ppstrip big">${st.length ? portT : ''}${st.map((s, i) => `<div role="button" tabindex="0" class="ppsti ${i === (+c.active || 0) && !portOn(c) ? 'on' : ''}" data-pps="${i}" title="눌러서 이 표정으로">${ppThumb(s.src, 'ppsth')}<small>${esc(s.label || '표정 ' + (i + 1))}</small></div>`).join('') || '<span class="small dim">스탠딩이 없다 — 초상으로 선다</span>'}</div>`;
     return `<div class="ppdh">${ppThumb(standSrc(c) || c.img, 'ppbig', x.name)}<div><b>${esc(x.name)}</b><span class="small dim"><em class="ppk k-${x.kind}">${PPK[x.kind]}</em>${x.sub ? esc(x.sub) + ' · ' : ''}${st.length ? '표정 ' + st.length + '장' : '스탠딩 없음'}</span></div></div>
    <div class="ppform">${
      npc
@@ -9546,7 +9572,7 @@ window.OM_RP_UI = (() => {
       if (!d.t || d.ch === 'ooc' || d.sms || d.bat || d.clear) return;
       const key0 = bsayKey(row);
       const gk = isGmK(key0);
-      const SXo = c0 => (c0 && d.sx != null && (c0.stands || [])[+d.sx] ? Object.assign({}, c0, { active: +d.sx }) : c0);
+      const SXo = c0 => (sxOk(c0, d.sx) ? Object.assign({}, c0, { active: +d.sx }) : c0);
       /* 11-08 망령 「배틀 때도 스탠딩 표정 · 감정 아이콘」: 보낼 때의 표정(sx)으로 */ const gc = gk ? SXo(charOf(key0)) : null;
       const key = gk ? 'gm' : key0;
       const c = key && key !== 'gm' ? SXo(charOf(key)) : null;
@@ -9727,7 +9753,7 @@ window.OM_RP_UI = (() => {
       }
     }
     const c2 = key === 'gm' ? charOf(myGmKey()) : charOf(key);
-    const X = c2 && (c2.stands || []).length >= 2 ? { sx: +c2.active || 0 } : {};
+    const X = c2 && ((c2.stands || []).length >= 2 || portOn(c2)) ? { sx: +c2.active || 0 } : {};
     if (EM) X.em = EM;
     return { t, X };
   }
