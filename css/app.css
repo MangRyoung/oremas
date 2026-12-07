@@ -5194,6 +5194,8 @@ body:has(.modalbg) .tour-ask{display:none}
 .phone .prprow{container-type:inline-size}
 /* 12-07 23:45 망령 「브금 칸이 늘어나게」: 단서가 빠진 자리만큼 곡 이름을 더 오래 보이게(600 → 480), 곡 이름을 숨긴 뒤에는 음량 막대가 남는 자리를 받는다 */
 @container (max-width:480px){.prpslot .bgmw .bt{display:none}html:not(#_) .phone .prprow .prpslot .bgmw input[type=range]{flex:1 1 88px;width:auto;max-width:200px}}
+/* 같은 때: 단추 글자가 다시 붙는 561 ~ 620px 는 곡 이름이 손톱만 해지니 그때도 숨기고 음량 막대에 준다 */
+@container (min-width:561px) and (max-width:620px){.prpslot .bgmw .bt{display:none}html:not(#_) .phone .prprow .prpslot .bgmw input[type=range]{flex:1 1 88px;width:auto;max-width:200px}}
 @container (max-width:530px){.prpslot .bgmw input[type=range]{width:40px;min-width:36px}}   /* 11-04 망령 「브금 줄이는 바 왜 없앴어」: 음량 바는 늘 남긴다 */
 @container (max-width:560px){.prpslot .prpl .prl{display:none}html:not(#_) .prpslot .prpl .plog{padding:0 9px!important}.prpslot .prpmore .prl{display:inline}}
 @container (max-width:400px){.prpslot .pl2{display:none}.prpslot,.prpslot .prpl,.prpslot .prpr{gap:4px}html:not(#_) .prpslot .plog{padding:0 7px!important}}
@@ -5219,7 +5221,7 @@ html:not(#_) .prpslot .bgmw .btn{height:22px;min-height:0;padding:0 7px!importan
 .phone .prprow .prpslot .rpbgmw{flex:1 1 auto;min-width:0;justify-content:flex-end}
 /* 12-07 23:45 망령 「브금 칸이 늘어나게」(단서를 더보기로 넣어 자리가 났다 · 11-09 23:07 「제 크기로 오른쪽 끝에」를 바꿈): BGM 덩어리가 오른쪽 빈 곳까지 늘어나고, 늘어난 몫은 곡 이름 칸이 받는다. 모자라면 곡 이름과 음량 막대가 같이 준다 */
 html:not(#_) .phone .prprow .prpslot .bgmw{flex:1 1 auto;max-width:none;min-width:0}
-html:not(#_) .phone .prprow .prpslot .bgmw .bt{max-width:none;flex:1 1 auto;min-width:0}
+html:not(#_) .phone .prprow .prpslot .bgmw .bt{max-width:none;flex:1 1 auto;min-width:48px}
 .phone .ptitle .prpgm{gap:0}
 .phone .prprow .prpslot .bgmw input[type=range]{flex:0 1 88px;width:88px;min-width:44px}
 .rpbtns.pslot{pointer-events:none}.rpbtns.pslot>*{pointer-events:auto}
