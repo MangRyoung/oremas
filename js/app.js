@@ -5872,6 +5872,32 @@
       if (nt.camp) a.href += '&camp=' + encodeURIComponent(nt.camp) + '&cn=' + encodeURIComponent(nt.name);
     });
   }
+  /* 12-07 망령 「PL 들은 정리기 따로 가지 말고 로그 저장이나 보내기 할 때 내 쪽으로 와야지」: 받은편지함(mtloginbox)에 둔 뒤 숨은 창으로 정리기를 열어
+    (?inbox=…&auto=1) 그 한 건을 바로 GM 보관소(= 세션 노트 「로그」 탭)에 올린다. 안 되면(캠페인을 모름 · 시간 초과) 받은편지함에 남아 GM 이 받는다 */
+  function inboxAutoImport(id, nt) {
+    return new Promise(res => {
+      const base = (window.OM_CONFIG || {}).organizerUrl;
+      if (!base || !nt.camp) return res({ ok: false, msg: '방이 세션 노트 캠페인과 이어져 있지 않아서' });
+      const f = document.createElement('iframe');
+      f.title = '로그 보관소로 보내는 중';
+      f.style.cssText = 'position:fixed;left:-9999px;top:0;width:10px;height:10px;border:0;opacity:0;pointer-events:none';
+      f.src = `${base}${base.includes('?') ? '&' : '?'}inbox=${encodeURIComponent(id)}&auto=1&camp=${encodeURIComponent(nt.camp)}&cn=${encodeURIComponent(nt.name || '')}`;
+      let timer = 0;
+      const done = r => {
+        clearTimeout(timer);
+        window.removeEventListener('message', onMsg);
+        f.remove();
+        res(r);
+      };
+      const onMsg = ev => {
+        const d = ev.data || {};
+        if (ev.origin === new URL(base, location.href).origin && d.mtlInbox === id) done({ ok: !!d.ok, msg: d.msg || '' });
+      };
+      timer = setTimeout(() => done({ ok: false, msg: '시간 초과' }), 60000);
+      window.addEventListener('message', onMsg);
+      document.body.appendChild(f);
+    });
+  }
   async function sendLogToOrganizer(html, title) {
     const roomName = (ST.roomRow && ST.roomRow.name) || ST.room;
     const id = `${ST.room}-${Date.now().toString(36)}`;
@@ -5879,10 +5905,14 @@
     const data = { v: 1, title, room: roomName, roomId: ST.room, camp: nt.camp, by: ST.name || '', at: Date.now(), size: html.length, html };
     try {
       await DBS().makerPut('mtloginbox', id, data);
-      toast('정리기 「웹툴에서 온 로그」 에도 올렸다');
     } catch (e) {
-      toast('정리기에 올리지 못했다: ' + e.message);
+      return toast('GM 보관소로 보내지 못했다: ' + e.message);
     }
+    toast('GM 보관소로 보내는 중…');
+    const r = await inboxAutoImport(id, nt);
+    toast(
+      r.ok ? `GM 보관소에 올렸다 — ${nt.name || '세션 노트'} 「로그」 탭에 떴다` : `GM 받은편지함에 남겼다 (${r.msg}) — GM 이 받으면 노트에 올라간다`
+    );
   }
   function logSaveCfg() {
     const d = {
@@ -5901,7 +5931,8 @@
       fx: 1,
       pav: 36,
       pshape: 'round',
-      pside: 'left'
+      pside: 'left',
+      orgup: ST.role === 'seat' ? 1 : 0
     };
     let c = d;
     try {
@@ -6216,7 +6247,7 @@
      : ''
  }${
    (window.OM_CONFIG || {}).organizerUrl
-     ? `<label class="small lgorgup" title="HTML 로 저장할 때 세션 노트 「로그 정리기」 의 「웹툴에서 온 로그」 목록에도 같이 올린다 — 디코에 올리지 않아도 정리기에서 바로 불러온다"><input type="checkbox" data-ls="orgup" ${o.orgup ? 'checked' : ''}> 정리기에도 올리기</label>`
+     ? `<label class="small lgorgup" title="저장할 때 GM 보관소(세션 노트 「로그」 탭)에도 같이 보낸다 — 정리기를 따로 열지 않아도 된다"><input type="checkbox" data-ls="orgup" ${o.orgup ? 'checked' : ''}> 저장하면서 GM 보관소로도</label><button class="btn" id="lg_send" title="파일로 내려받지 않고 GM 보관소(세션 노트 「로그」 탭)로만 보낸다">☁ GM 보관소로 보내기</button>`
      : ''
  }<span class="sp"></span><button class="btn" id="lg_each" style="display:none" title="고른 구역마다 파일 하나씩 (HTML)">씬마다 따로</button><button class="btn" id="lg_txt">TXT 로</button><button class="btn pri" id="lg_html">HTML 로</button></div>`); /* 11-02 망령 「로그 저장할 때 로그명을 바꿀 수 있게」 */
     orgCampHref(m);
@@ -6376,6 +6407,16 @@
       const rtag = c.rng === 'real' || c.rng === 'game' ? `_${(c.rf || '').slice(5).replace('-', '')}-${(c.rt || '').slice(5).replace('-', '')}` : '';
       const stamp = new Date().toISOString().slice(0, 10) + rtag;
       let blob, fn, html;
+      const ttl = String(($('#lg_fn', m) || {}).value || '')
+        .trim()
+        .replace(/\.(txt|html?)$/i, '');
+      const sendTitle = () => (ttl ? (sub && sub.tag ? `${ttl} · ${sub.tag}` : ttl) : `${name}_로그_${stamp}${sub && sub.tag ? '_' + sub.tag : ''}`);
+      if (fmt === 'send') {
+        if (!keep.length) return toast('보낼 줄이 없다');
+        closeModal();
+        await sendLogToOrganizer(buildLogHtml(keep, Object.assign({}, c, { title: sendTitle() })), sendTitle());
+        return keep.length;
+      }
       if (fmt === 'txt') {
         const tm = r => {
           const d = new Date(r.at);
@@ -6424,12 +6465,14 @@
         URL.revokeObjectURL(a.href);
         a.remove();
       }, 2000);
-      if (html && c.orgup && keep.length) sendLogToOrganizer(html, fn.replace(/\.html$/, ''));
+      if (c.orgup && keep.length)
+        sendLogToOrganizer(html || buildLogHtml(keep, Object.assign({}, c, { title: sendTitle() })), fn.replace(/\.(html|txt)$/, ''));
       if (sub) return keep.length;
       closeModal();
       toast(keep.length ? `${keep.length}줄을 저장했다` : '저장할 줄이 없다 (빈 파일)');
     };
     $('#lg_txt', m).onclick = () => go('txt');
+    if ($('#lg_send', m)) $('#lg_send', m).onclick = () => go('send');
     $('#lg_html', m).onclick = () => go('html');
     /* 11-13 22:00 망령 「씬별로 로그 분리하는 기능은?」: 고른 구역마다 HTML 하나씩 (파일 이름 끝에 차례 · 구역 이름) */
     $('#lg_each', m).onclick = async () => {
