@@ -5192,7 +5192,8 @@ body:has(.modalbg) .tour-ask{display:none}
 .prpslot .prpl{flex:none}.prpslot .prpr{margin-left:auto;min-width:0;flex:0 1 auto}
 /* 14:13 망령 「지도 열면 줄이 밀린다」: 한 줄 고정 — 칸이 모자라면 BGM 곡 이름 → 음량 막대 순으로 숨긴다 */
 .phone .prprow{container-type:inline-size}
-@container (max-width:600px){.prpslot .bgmw .bt{display:none}}
+/* 12-07 23:45 망령 「브금 칸이 늘어나게」: 단서가 빠진 자리만큼 곡 이름을 더 오래 보이게(600 → 480), 곡 이름을 숨긴 뒤에는 음량 막대가 남는 자리를 받는다 */
+@container (max-width:480px){.prpslot .bgmw .bt{display:none}html:not(#_) .phone .prprow .prpslot .bgmw input[type=range]{flex:1 1 88px;width:auto;max-width:200px}}
 @container (max-width:530px){.prpslot .bgmw input[type=range]{width:40px;min-width:36px}}   /* 11-04 망령 「브금 줄이는 바 왜 없앴어」: 음량 바는 늘 남긴다 */
 @container (max-width:560px){.prpslot .prpl .prl{display:none}html:not(#_) .prpslot .prpl .plog{padding:0 9px!important}.prpslot .prpmore .prl{display:inline}}
 @container (max-width:400px){.prpslot .pl2{display:none}.prpslot,.prpslot .prpl,.prpslot .prpr{gap:4px}html:not(#_) .prpslot .plog{padding:0 7px!important}}
