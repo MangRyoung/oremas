@@ -3134,39 +3134,52 @@
       } else if (/^\/령주$/.test(t)) {
         commandSeal();
       } else if (t.startsWith('/')) return toast('모르는 명령이야: /r /gr(GM) /w /as /s /img /clear /령주');
-      else if (ST.role === 'gm' && CHAN.cur !== 'o' && ST.chatAs && ST.chatAs !== 'gm') {
-        const R = window.OM_RP_UI;
-        const c = R && R.charOf ? R.charOf(ST.chatAs) : null;
-        const nm = c ? c.name : ST.chatAs.replace(/^(npc|as|pm):/, '');
-        await DBS().addLog(ST.room, ST.secret, 'chat', nm, Object.assign({ t, as: nm, k: ST.chatAs }, ch, nf, PX));
-      } /* GM 이 고른 인물로 · 11-09 망령 「채팅 설정 왜 적용 안 돼?」: 여기만 ch(내 말 색 sty)가 빠져 있었다 */
-      else if (
-        ST.role === 'seat' &&
-        CHAN.cur !== 'o' &&
-        ST.chatAs &&
-        ST.chatAs.startsWith('pm:') &&
-        (((ST.state.roster || {}).mons || {})[ST.chatAs.slice(3)] || {}).tid === ST.seat
-      ) {
-        const m = ST.state.roster.mons[ST.chatAs.slice(3)];
-        await DBS().addLog(ST.room, ST.secret, 'chat', m.name, Object.assign({ t, as: m.name, k: ST.chatAs }, ch, nf, PX));
-      } /* 10-25: 좌석이 내 포켓몬으로 */
       else {
-        const tr =
-          (CHAN.cur !== 'o' || ST.asPlGm) && ST.role === 'seat'
-            ? ((ST.state.roster || {}).trainers || {})[ST.seat] || (B().trainers || {})[ST.seat]
-            : null;
-        /* 11-02 망령: GM 이 PL 권한으로 앉아 있으면 잡담 탭도 그 자리 캐릭터로 */ const nm = tr && tr.name ? tr.name : ST.name;
-        await DBS().addLog(
-          ST.room,
-          ST.secret,
-          'chat',
-          nm,
-          Object.assign({ t }, ch, nf, tr && tr.name ? { as: nm, k: ST.seat } : {}, ST.role === 'gm' && ST.gmNick ? { gmn: ST.gmNick } : {}, PX)
-        );
-      } /* 세션 탭: 좌석은 캐릭터 이름으로 · 잡담 탭은 플레이어 닉 */
+        /* 12-07 망령 「앞에 나레이션 치고 뒤에 말하는 거 — 복합으로 치면 자동으로 분리」: 세션 탭 줄도 지문 + "대사" 를 나눠 보낸다 (rp_ui splitMixed) */
+        const R = window.OM_RP_UI;
+        const parts = CHAN.cur !== 'o' && R && R.splitMixed ? R.splitMixed(t, 'auto') : [t];
+        for (let i = 0; i < parts.length; i++) {
+          const PXi = Object.assign({}, PX);
+          if (i) delete PXi.em;
+          await postChatLine(parts[i], ch, nf, PXi);
+        }
+      }
     } catch (e) {
       toast('보내지 못했다: ' + e.message);
     }
+  }
+  /* 세션 · 잡담 탭 한 줄 저장 — 누구 이름으로 남길지(GM 이 고른 인물 · 좌석의 포켓몬 · 좌석 캐릭터 · 닉) */
+  async function postChatLine(t, ch, nf, PX) {
+    if (ST.role === 'gm' && CHAN.cur !== 'o' && ST.chatAs && ST.chatAs !== 'gm') {
+      const R = window.OM_RP_UI;
+      const c = R && R.charOf ? R.charOf(ST.chatAs) : null;
+      const nm = c ? c.name : ST.chatAs.replace(/^(npc|as|pm):/, '');
+      return DBS().addLog(ST.room, ST.secret, 'chat', nm, Object.assign({ t, as: nm, k: ST.chatAs }, ch, nf, PX));
+    } /* GM 이 고른 인물로 · 11-09 망령 「채팅 설정 왜 적용 안 돼?」: 여기만 ch(내 말 색 sty)가 빠져 있었다 */
+    else if (
+      ST.role === 'seat' &&
+      CHAN.cur !== 'o' &&
+      ST.chatAs &&
+      ST.chatAs.startsWith('pm:') &&
+      (((ST.state.roster || {}).mons || {})[ST.chatAs.slice(3)] || {}).tid === ST.seat
+    ) {
+      const m = ST.state.roster.mons[ST.chatAs.slice(3)];
+      return DBS().addLog(ST.room, ST.secret, 'chat', m.name, Object.assign({ t, as: m.name, k: ST.chatAs }, ch, nf, PX));
+    } /* 10-25: 좌석이 내 포켓몬으로 */
+    else {
+      const tr =
+        (CHAN.cur !== 'o' || ST.asPlGm) && ST.role === 'seat'
+          ? ((ST.state.roster || {}).trainers || {})[ST.seat] || (B().trainers || {})[ST.seat]
+          : null;
+      /* 11-02 망령: GM 이 PL 권한으로 앉아 있으면 잡담 탭도 그 자리 캐릭터로 */ const nm = tr && tr.name ? tr.name : ST.name;
+      return DBS().addLog(
+        ST.room,
+        ST.secret,
+        'chat',
+        nm,
+        Object.assign({ t }, ch, nf, tr && tr.name ? { as: nm, k: ST.seat } : {}, ST.role === 'gm' && ST.gmNick ? { gmn: ST.gmNick } : {}, PX)
+      );
+    } /* 세션 탭: 좌석은 캐릭터 이름으로 · 잡담 탭은 플레이어 닉 */
   }
   function resolveSeat(n) {
     if (n === 'GM' || n === 'gm') return 'gm';

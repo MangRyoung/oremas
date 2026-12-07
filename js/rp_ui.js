@@ -1549,11 +1549,49 @@ window.OM_RP_UI = (() => {
   };
   /* 입력줄 「자동 / 대사 / 지문」 (10-23 벨벳 참고): 따옴표 규칙을 몰라도 고른 대로 나간다 — 이 브라우저에서만 기억 */
   const MODES = {
-    auto: { lb: '자동', tip: '자동: 그냥 치면 지문, "…" 「…」 로 감싸면 대사', ph: '그냥 치면 지문 · "대사" 는 따옴표로 · @표정 "대사"' },
+    auto: {
+      lb: '자동',
+      tip: '자동: 그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 지문 뒤에 "대사" 를 이어 쓰면 두 줄로 나눠 보낸다',
+      ph: '그냥 치면 지문 · "대사" 는 따옴표로 · @표정 "대사"'
+    },
     say: { lb: '💬 대사', tip: '대사: 따옴표 없이 쳐도 대사로 나간다', ph: '대사로 보낸다 — 따옴표 없이 그냥 쳐도 돼' },
     narr: { lb: '✎ 지문', tip: '지문: 따옴표가 있어도 지문(행동·묘사)으로 나간다', ph: '지문으로 보낸다 — 행동 · 표정 · 상황 묘사' }
   };
   const QUOTED = /^["“「『].*["”」』]$/s;
+  /* 12-07 망령 「앞에 나레이션 치고 뒤에 말하는 거 생각보다 자주 있다 — 복합으로 치면 자동으로 분리」: 자동 모드에서 지문과 "대사" 를 한 줄에 쓰면
+    지문 줄 · 대사 줄로 차례대로 나눠 보낸다(오른쪽 세션 탭 입력줄도 — app.js sendChat). "…" “…” 만 대사로 본다(「…」 는 용어에도 쓰여서). 따옴표가 글자에 바로 붙으면(…"라고 말했다) 인용으로 보고 안 나눈다 */
+  const SPLIT_Q = /("[^"\n]+"|“[^”\n]+”)/;
+  const WORD_END = /[가-힣A-Za-z0-9]$/;
+  const WORD_START = /^[가-힣A-Za-z0-9]/;
+  function splitMixed(t, mode = SPK.mode) {
+    if (mode !== 'auto' || /^\*.+\*$/s.test(t)) return [t];
+    const seg = t.split(SPLIT_Q);
+    if (seg.length < 3 || (seg.length === 3 && !seg[0].trim() && !seg[2].trim())) return [t];
+    const out = [];
+    for (let i = 0; i < seg.length; i++) {
+      if (i % 2) {
+        if (WORD_END.test(seg[i - 1] || '') || WORD_START.test(seg[i + 1] || '')) return [t];
+        out.push(seg[i]);
+      } else if (/[가-힣A-Za-z0-9]/.test(seg[i])) out.push(seg[i].trim());
+    }
+    return out.length >= 2 ? out : [t];
+  }
+  async function postLine(ST, t, SX) {
+    if (ST.role === 'gm') {
+      if (SPK.key === 'gm')
+        return DBS().addLog(ST.room, ST.secret, 'chat', ST.name, Object.assign({ t, nf: 1 }, ST.gmNick ? { gmn: ST.gmNick } : {}, SX));
+      const c = charOf(SPK.key);
+      const name = c ? c.name : SPK.key.replace(/^(npc|as|pm):/, '');
+      return DBS().addLog(ST.room, ST.secret, 'chat', name, Object.assign({ t, as: name, k: SPK.key, nf: 1 }, SX));
+    }
+    if (SPK.key && SPK.key.startsWith('pm:')) {
+      const c = charOf(SPK.key);
+      return DBS().addLog(ST.room, ST.secret, 'chat', c ? c.name : ST.name, Object.assign({ t, as: c ? c.name : '', k: SPK.key, nf: 1 }, SX));
+    }
+    const c = charOf(ST.seat);
+    const nm = c ? c.name : ST.name;
+    return DBS().addLog(ST.room, ST.secret, 'chat', nm, Object.assign(c ? { t, as: nm, k: ST.seat, nf: 1 } : { t, nf: 1 }, SX));
+  }
   function modeText(t) {
     if (SPK.mode === 'say' && !QUOTED.test(t) && !/^\*.+\*$/s.test(t)) return '"' + t + '"';
     if (SPK.mode === 'narr' && QUOTED.test(t)) return '*' + t + '*';
@@ -2876,7 +2914,6 @@ window.OM_RP_UI = (() => {
           return;
         }
       }
-      t = modeText(t);
       const sxc = speakerChar();
       const SX = sxc && ((sxc.stands || []).length >= 2 || portOn(sxc)) ? { sx: +sxc.active || 0 } : {};
       if (EM) SX.em = EM;
@@ -2884,21 +2921,11 @@ window.OM_RP_UI = (() => {
         const SY = A().chatSty ? A().chatSty() : {};
         if (Object.keys(SY).length) SX.sty = SY;
       } /* 11-09 망령 「채팅 설정 왜 적용 안 돼?」: RP 무대 입력줄로 보낸 줄에도 내 말 색(글자 · 닉네임 · 말풍선) */
-      if (ST.role === 'gm') {
-        if (SPK.key === 'gm')
-          await DBS().addLog(ST.room, ST.secret, 'chat', ST.name, Object.assign({ t, nf: 1 }, ST.gmNick ? { gmn: ST.gmNick } : {}, SX));
-        else {
-          const c = charOf(SPK.key);
-          const name = c ? c.name : SPK.key.replace(/^(npc|as|pm):/, '');
-          await DBS().addLog(ST.room, ST.secret, 'chat', name, Object.assign({ t, as: name, k: SPK.key, nf: 1 }, SX));
-        }
-      } else if (SPK.key && SPK.key.startsWith('pm:')) {
-        const c = charOf(SPK.key);
-        await DBS().addLog(ST.room, ST.secret, 'chat', c ? c.name : ST.name, Object.assign({ t, as: c ? c.name : '', k: SPK.key, nf: 1 }, SX));
-      } else {
-        const c = charOf(ST.seat);
-        const nm = c ? c.name : ST.name;
-        await DBS().addLog(ST.room, ST.secret, 'chat', nm, Object.assign(c ? { t, as: nm, k: ST.seat, nf: 1 } : { t, nf: 1 }, SX));
+      const parts = splitMixed(t);
+      for (let i = 0; i < parts.length; i++) {
+        const SXi = Object.assign({}, SX);
+        if (i) delete SXi.em;
+        await postLine(ST, modeText(parts[i]), SXi);
       }
     } catch (e) /* 좌석이 자기 캐릭터로 말하면 캐릭터 이름으로 남긴다 (플레이어 닉 X) */ {
       A().toast('보내지 못했다: ' + e.message);
@@ -10489,6 +10516,7 @@ window.OM_RP_UI = (() => {
     acBind,
     acCharOf,
     linePrep,
+    splitMixed,
     psClear,
     onClueEv,
     openClueBox,
