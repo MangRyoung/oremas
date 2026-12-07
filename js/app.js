@@ -2879,6 +2879,16 @@
     return { narr: false, text: raw, q: false };
   }
   window.OM_LINE = lineFmt;
+  /* 12-07 망령(PL 의견) 「지문 중간에 따옴표 넣은 부분만 진하고 똑바로」: 지문으로 보이는 줄 안의 "…" “…” 는 굵게 · 똑바로(.nq).
+    새로 보내는 줄은 rp_ui splitMixed 가 지문 · 대사로 나누고, 나뉘지 않은 줄(예전 줄 · 「"…"라고 말했다」)은 여기서 눈에 띄게 */
+  const NARR_Q = /("[^"\n]+"|“[^”\n]+”)/;
+  function narrQ(text, escFn = esc) {
+    return String(text)
+      .split(NARR_Q)
+      .map((part, i) => (i % 2 ? `<b class="nq">${escFn(part)}</b>` : escFn(part)))
+      .join('');
+  }
+  window.OM_NARRQ = narrQ;
   /* ---------- 채팅 ---------- */
   /* 세션 / 잡담 대화창: 잡담 탭에서 보낸 말은 data.ch='ooc' 로 남고 세션 탭 · 무대 · 로그 정리기의 세션 로그에서 빠진다 (정리기에서는 OOC) */
   const CHAN = {
@@ -3576,7 +3586,7 @@
       const av = avatarOf(r);
       const lf = k === 'chat' && !isOoc(r) ? lineFmt(d) : { narr: false, text: String(d.t || '') };
       const sa = styAttr(d);
-      return `<div class="msg ${k} ${mine ? 'me' : ''} ${lf.narr ? 'narr' : ''}"><div class="av" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub" style="${sa.bub}"><span class="who" style="${sa.who}">${who}</span>${d.img ? `<a href="${esc(d.img)}" target="_blank" rel="noopener"><img class="cimg${k === 'whisper' ? ' wsm' : ''}" src="${esc(d.img)}" alt=""></a>` : ''}${esc(lf.text)}</div><span class="time">${t}</span></div>`;
+      return `<div class="msg ${k} ${mine ? 'me' : ''} ${lf.narr ? 'narr' : ''}"><div class="av" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub" style="${sa.bub}"><span class="who" style="${sa.who}">${who}</span>${d.img ? `<a href="${esc(d.img)}" target="_blank" rel="noopener"><img class="cimg${k === 'whisper' ? ' wsm' : ''}" src="${esc(d.img)}" alt=""></a>` : ''}${lf.narr ? narrQ(lf.text) : esc(lf.text)}</div><span class="time">${t}</span></div>`;
     }
     if (app) {
       if (HTML) {
@@ -5987,6 +5997,7 @@
  .who{display:block;font-size:12px;color:#f5d000;font-weight:700;margin-bottom:2px}.tm{font-size:11px;color:${C.mute};align-self:flex-end;white-space:nowrap}
  .bub img{display:block;max-width:360px;max-height:360px;border-radius:8px;margin:4px 0}
  .narr .bub{font-style:italic;color:${C.mute};background:transparent;border-style:dashed}
+ .narr .nq{font-style:normal;font-weight:700;color:${C.fg}}
  .sys{justify-content:center}.sys .bub{font-size:12px;color:${C.mute};background:${C.sys};border-radius:999px;padding:3px 12px}
  .fx{display:block;width:fit-content;font-size:11px;color:${C.mute};border:1px solid ${C.line};border-radius:999px;padding:0 8px;margin:0 0 4px}
  .fxo{margin:2px 0}.fxo .bub{background:transparent;border:0;padding:0 4px;font-size:12px;color:${C.mute};max-width:none}.fxo .who{display:inline;color:${C.mute};margin-right:6px}
@@ -6047,7 +6058,7 @@
       const who = k === 'whisper' ? `${r.who} → ${d.toName || d.to || ''}` : chatName(r);
       const av = +o.pav > 0 ? avatarOf(r) : '';
       out.push(
-        `<div class="m ${k} ${narr ? 'narr' : ''} ${isOoc(r) && o.oocm !== 'only' ? 'ooc' : ''}"><div class="av ${av ? '' : 'none'}" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub"><span class="who">${esc2(who)}</span>${fxw.length ? `<span class="fx">${esc2(fxw.join(' · '))}</span>` : ''}${o.img && d.img ? `<a href="${esc2(d.img)}" target="_blank"><img src="${esc2(d.img)}" alt=""></a>` : ''}${esc2(text)}</div><span class="tm">${hm}</span></div>`
+        `<div class="m ${k} ${narr ? 'narr' : ''} ${isOoc(r) && o.oocm !== 'only' ? 'ooc' : ''}"><div class="av ${av ? '' : 'none'}" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub"><span class="who">${esc2(who)}</span>${fxw.length ? `<span class="fx">${esc2(fxw.join(' · '))}</span>` : ''}${o.img && d.img ? `<a href="${esc2(d.img)}" target="_blank"><img src="${esc2(d.img)}" alt=""></a>` : ''}${narr ? narrQ(text, esc2) : esc2(text)}</div><span class="tm">${hm}</span></div>`
       );
     }
     /* 다른 도구(맵툴 로그 정리기)가 그대로 읽을 수 있게 원본 줄 · 초상 · 트레이너 이름을 JSON 으로 함께 넣는다 */

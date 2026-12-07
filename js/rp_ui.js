@@ -754,7 +754,7 @@ window.OM_RP_UI = (() => {
     }
     const line = (name, d, tw) => {
       const f = LF(d);
-      const tx = f.narr ? esc(f.text) : f.q ? esc(f.text.trim()) : '"' + esc(f.text) + '"';
+      const tx = f.narr ? (window.OM_NARRQ ? window.OM_NARRQ(f.text) : esc(f.text)) : f.q ? esc(f.text.trim()) : '"' + esc(f.text) + '"';
       return `<div class="dname"><span>${esc(name)}</span></div><div class="dtext ${f.narr ? 'narr' : ''}">${tw ? `<span class="tw-on"></span><span class="tw-off">${tx}</span>` : tx}</div>`;
     };
     /* 10-23 망령: 무대를 비웠거나(clear 줄) 말한 인물이 무대에서 사라졌으면 대사 상자도 내린다 (지문은 그대로) */

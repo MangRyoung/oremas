@@ -610,6 +610,8 @@ body.resizing{user-select:none;cursor:col-resize}
 @media (max-width:760px){.rl{flex-wrap:wrap;gap:4px 8px}.rl .rn{flex:1 0 auto}.rl .rx{flex:1 0 100%}.lgm .mhead{flex-wrap:wrap;gap:6px 8px}.lgm .mhead h2{flex:1 0 auto}.lgm .mhead .sp{display:none}.lgm .mhead #lgcnt{flex:1 0 100%;order:9}.lgtools input[type=search]{flex:1 0 100%}}
 .msg.narr .bub{font-style:italic;color:#555}
 .msg.me.narr .bub{color:#ffe3e8}   /* 내 말풍선(빨강)의 지문 — 회색(#555)이면 빨강 위에서 까맣게 보여 안 읽힌다 */
+/* 12-07 지문 안의 "대사" 는 굵게 · 똑바로 (app.js narrQ) */
+.narr .nq,.dtext.narr .nq{font-style:normal;font-weight:700;color:inherit}
 .spkbar{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px}
 .spk{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;background:#15161a;border:1px solid var(--line2);color:var(--fg2);padding:4px 6px;min-width:64px;cursor:pointer;font-size:11px}
 .spk i{width:44px;height:44px;border-radius:50%;background:#2a2b31 center/cover no-repeat;font-style:normal;display:flex;align-items:center;justify-content:center;font-family:var(--lab);color:#fff;border:2px solid transparent}
