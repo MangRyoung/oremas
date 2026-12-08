@@ -5898,6 +5898,17 @@
       document.body.appendChild(f);
     });
   }
+  /* 12-08 망령 「세션 노트에서 자체적으로 도달하거나 알람은 안 오네」: 자동으로 못 올려 받은편지함에 남으면 그 캠페인 노트(실시간 채널 nt:<캠페인>)에 알린다 —
+    노트 app.js onPing 의 t:'mtinbox' (GM 에게 🔔). 보관소에 바로 올라간 것은 정리기가 t:'mtlog' 로 알린다 */
+  function pingNotesInbox(camp, payload) {
+    const C = window.OM_CONFIG || {};
+    if (!camp || !C.supabaseUrl) return;
+    fetch(`${C.supabaseUrl}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: C.supabaseKey, Authorization: 'Bearer ' + C.supabaseKey },
+      body: JSON.stringify({ messages: [{ topic: 'nt:' + camp, event: 'nt', payload }] })
+    }).catch(() => {});
+  }
   async function sendLogToOrganizer(html, title) {
     const roomName = (ST.roomRow && ST.roomRow.name) || ST.room;
     const id = `${ST.room}-${Date.now().toString(36)}`;
@@ -5910,6 +5921,7 @@
     }
     toast('GM 보관소로 보내는 중…');
     const r = await inboxAutoImport(id, nt);
+    if (!r.ok) pingNotesInbox(nt.camp, { t: 'mtinbox', id, title, by: ST.name || '' });
     toast(
       r.ok ? `GM 보관소에 올렸다 — ${nt.name || '세션 노트'} 「로그」 탭에 떴다` : `GM 받은편지함에 남겼다 (${r.msg}) — GM 이 받으면 노트에 올라간다`
     );
