@@ -4583,8 +4583,8 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 /* 12-09 망령 「맵 보드 좌우가 좀 비는데 저기를 대사칸 · 스탠딩 이런 느낌으로 양쪽에서 나오게」: 아컴호러 탁자(.bsayL.tall — rp_ui sayFrame) —
    판의 왼쪽 · 오른쪽 가장자리에 좁게, 대사칸이 위 · 스탠딩이 아래로 쌓인다. 가운데(나레이션 · GM)는 판 위쪽 가운데 그대로 */
 .bsayL.tall .bsay.left,.bsayL.tall .bsay.right{flex-direction:column-reverse;max-width:min(26%,320px);bottom:0}
-.bsayL.tall .bsay.left{align-items:flex-start;left:8px}
-.bsayL.tall .bsay.right{align-items:flex-end;right:8px}
+.bsayL.tall .bsay.left{align-items:flex-start;left:16px}
+.bsayL.tall .bsay.right{align-items:flex-end;right:16px}
 .bsayL.tall .bsay.left .bsay-st,.bsayL.tall .bsay.right .bsay-st{margin:0;width:calc(clamp(120px,12vw,200px) * var(--bs,1));height:calc(clamp(170px,30vh,340px) * var(--bs,1));max-height:calc(var(--sayh,100vh) - 110px);background-position:center bottom}
 .bsayL.tall .bsay.left .bsay-bub,.bsayL.tall .bsay.right .bsay-bub{margin:0 0 -6px;z-index:1;max-width:100%;--skew:-3deg}
 .bsayL.tall .bsay:not(.hasimg) .bsay-bub{margin-bottom:14px}
