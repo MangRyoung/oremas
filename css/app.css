@@ -6006,3 +6006,5 @@ body.v-wide:not(.mkh-side):not(.mkh-top) .side .inbox{padding:5px 8px;border-top
 .bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-bub.rpb .dtext{display:grid;align-content:center;min-height:40cqw;padding:12cqw 12cqw 14cqw 14cqw;font-size:calc(14px * var(--bubfs,1));box-sizing:border-box}
 .bsayL.tall .bsay.center,.bsayL.tall .bsay.center:not(.hasimg){width:min(560px,70%);max-width:none}
 .bsayL.tall .bsay.center .bsay-bub.rpb{width:100%;box-sizing:border-box}
+.bsayL.tall .bsay.center{z-index:3}
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-st{height:calc(clamp(150px,25vh,280px) * var(--bs,1))}
