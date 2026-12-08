@@ -879,8 +879,7 @@ window.OM_RP_UI = (() => {
     let skin = null;
     if (bub.on && dlgHtml) {
       const narr = !!cap.text || !lastChat || LF(lastChat.data || {}).narr;
-      /* 10-23 망령: 칸을 비우면 오레마스 기본 그림(img/bubble/*.svg — 직접 그린 것). 절대 주소로 — CSS 변수 안의 상대 주소는 css/ 기준으로 풀려 버린다 */
-      const DEF = k => new URL('img/bubble/' + { c: 'plain', l: 'left', m: 'mid' }[k] + '.svg?v=3', location.href).href;
+      const DEF = bubbleDefault;
       if (narr) {
         skin = { v: 'c', src: bub.c || DEF('c') }; /* 10-23 망령: 인물이 친 지문은 그 인물이 선 쪽으로 조금 붙는다 */
         const sk = !cap.text && lastChat ? speakerKey(lastChat) : '';
@@ -7539,6 +7538,11 @@ window.OM_RP_UI = (() => {
     { k: 'r', btn: '오른쪽 대사', lab: '오른쪽', txt: '"오른쪽 화자 대사"', kx: 'rx', ky: 'ry', b0: 9, base: w => 79 - w },
     { k: 'n', btn: '지문', lab: '지문', txt: '이건 지문 상자', kx: 'nx', ky: 'ny', b0: 1, base: w => 50 - w / 2 }
   ];
+  /* 10-23 망령: 말풍선 그림 칸을 비우면 오레마스 기본 그림(img/bubble/*.svg — 직접 그린 것). 절대 주소로 — CSS 변수 안의 상대 주소는 css/ 기준으로 풀려 버린다.
+     kind = 'c' 꼬리 없음(지문) · 'l' 꼬리 왼쪽 · 'm' 꼬리 가운데 */
+  function bubbleDefault(kind) {
+    return new URL('img/bubble/' + { c: 'plain', l: 'left', m: 'mid' }[kind] + '.svg?v=3', location.href).href;
+  }
   function stOf(st) {
     const o = Object.assign({}, BUB_DEF);
     if (st) for (const k in BUB_DEF) if (st[k] != null) o[k] = st[k];
@@ -9765,7 +9769,10 @@ window.OM_RP_UI = (() => {
       const showImg = !!img && !(key === 'gm' && narr);
       const el = document.createElement('div');
       el.className = `bsay ${side}${narr ? ' narr' : ''}${showImg ? ' hasimg' : ''}`;
-      el.innerHTML = `${showImg ? `<i class="bsay-st" style="background-image:url('${cssu(img)}')"></i>` : ''}<div class="bsay-bub"><b>${esc(name)}</b><p>${body}</p></div>`;
+      const tall = !!(sayFrame() || {}).tall;
+      const bubHtml = tall ? sayBubbleHtml(name, body, narr) : `<div class="bsay-bub"><b>${esc(name)}</b><p>${body}</p></div>`;
+      el.innerHTML = `${showImg ? `<i class="bsay-st" style="background-image:url('${cssu(img)}')"></i>` : ''}${bubHtml}`;
+      if (tall) bubStyle(el.querySelector('.bsay-bub'), stOf(((ST.state.rp || {}).bubble || {}).st));
       el.querySelector('.bsay-bub').onclick = () => {
         el.classList.add('out');
         setTimeout(() => el.remove(), 250);
@@ -9780,6 +9787,14 @@ window.OM_RP_UI = (() => {
     } catch (e) {
       console.warn('battleSay', e);
     }
+  }
+  /* 12-09 망령 「대사칸은 우리 RP 에서 쓰는 대사칸 있잖아. 그걸 캐릭터 위에 배치해서 말풍선처럼 해야지」: 아컴호러 탁자(세로 대사창 — sayFrame 의 tall)의 대사칸은
+     RP 무대의 그림 말풍선 그대로 — 방에 정해 둔 말풍선 그림(rp.bubble, 없으면 기본 그림) + 이름표(.dname) + 글(.dtext). 대사는 꼬리 가운데 그림이 스탠딩 머리 위에, 지문은 꼬리 없는 그림 */
+  function sayBubbleHtml(name, body, narr) {
+    const bub = (ST.state.rp || {}).bubble || {};
+    const kind = narr ? 'c' : 'm';
+    const src = (bub.on && bub[kind]) || bubbleDefault(kind);
+    return `<div class="bsay-bub rpb" style="--bub:url('${cssu(src)}')"><div class="dname"><span>${esc(name)}</span></div><div class="dtext${narr ? ' narr' : ''}">${body}</div></div>`;
   }
   /* 11-08 망령 「배틀 때도 감정 아이콘」: 말풍선 스탠딩이 움직이고(emote.js 의 움직임) 말풍선 머리에 아이콘 + 소리 */
   function bsayEmo(box, em) {

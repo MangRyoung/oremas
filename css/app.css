@@ -5974,3 +5974,18 @@ body.v-wide:not(.mkh-side):not(.mkh-top) .phone .log{grid-area:log;flex:none;hei
 body.v-wide:not(.mkh-side):not(.mkh-top) .side:is(:hover,:focus-within) .log{height:min(52vh,420px)}
 body.v-wide:not(.mkh-side):not(.mkh-top) .phone>:not(.pbar):not(.ptitle):not(.ctabs):not(.log){grid-column:1/-1}
 body.v-wide:not(.mkh-side):not(.mkh-top) .side .inbox{padding:5px 8px;border-top-width:2px}}
+
+/* 12-09 망령 「대사칸은 우리 RP 에서 쓰는 대사칸 … 캐릭터 위에 배치해서 말풍선처럼」: 아컴호러 탁자의 세로 대사창(.bsayL.tall)은 검은 상자 대신 RP 무대의 그림 말풍선(.rpb — rp_ui sayBubbleHtml).
+   그림(--bub)을 칸 크기에 맞춰 늘려 깔고, 글이 길면 말풍선이 아래로 늘어난다. 말풍선은 자리(스탠딩)보다 넓어 판 안쪽으로 뻗고, 꼬리(가운데 아래)가 스탠딩 머리 위에 온다 */
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2,.center) .bsay-bub.rpb{position:relative;isolation:isolate;flex:none;width:clamp(240px,23vw,330px);max-width:none;min-width:0;min-height:0;aspect-ratio:5/2;margin:0 0 -12px;padding:12% 11% 13% 12%;background:none;box-shadow:none;transform:none;box-sizing:border-box;display:grid;align-content:center}
+.bsayL.tall .bsay.center .bsay-bub.rpb{width:min(560px,62%);aspect-ratio:auto;padding:26px 44px 30px;margin:0}
+.bsayL.tall .bsay.center:not(.hasimg) .bsay-bub.rpb{display:grid;gap:0}
+.bsay-bub.rpb>*{transform:none}
+.bsay-bub.rpb::before{content:'';position:absolute;inset:0;background:var(--bub) center/100% 100% no-repeat;z-index:-1}
+.bsay-bub.rpb .dname{position:absolute;left:6%;top:auto;bottom:calc(100% - 26px);margin:0;font-size:14px;padding:1px;transform:rotate(-3deg);z-index:1}
+.bsay-bub.rpb .dname span{padding:0 14px 0 10px}
+.bsay-bub.rpb .dtext{background:none;clip-path:none;border:0;min-height:0;padding:0;font-family:var(--bubfont,var(--font));font-weight:var(--bubwt,700);font-size:calc(15px * var(--bubfs,1));line-height:1.36;letter-spacing:-.01em;color:#fff;word-break:keep-all;overflow-wrap:anywhere;white-space:normal;transform:rotate(-2deg)}
+.bsay-bub.rpb .dtext.narr{font-style:normal;font-weight:500;color:#e8e8e8}
+.bsayL.tall .bsay:is(.left,.left2) .bsay-bub.rpb{align-self:flex-start}
+.bsayL.tall .bsay:is(.right,.right2) .bsay-bub.rpb{align-self:flex-end}
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2){overflow:visible}
