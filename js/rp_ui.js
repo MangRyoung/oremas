@@ -9772,7 +9772,7 @@ window.OM_RP_UI = (() => {
       const tall = !!(sayFrame() || {}).tall;
       const bubHtml = tall ? sayBubbleHtml(name, body, narr) : `<div class="bsay-bub"><b>${esc(name)}</b><p>${body}</p></div>`;
       el.innerHTML = `${showImg ? `<i class="bsay-st" style="background-image:url('${cssu(img)}')"></i>` : ''}${bubHtml}`;
-      if (tall) bubStyle(el.querySelector('.bsay-bub'), stOf(((ST.state.rp || {}).bubble || {}).st));
+      if (tall) bubStyle(el.querySelector('.bsay-bub'), stOf(((A().ST.state.rp || {}).bubble || {}).st));
       el.querySelector('.bsay-bub').onclick = () => {
         el.classList.add('out');
         setTimeout(() => el.remove(), 250);
@@ -9791,7 +9791,7 @@ window.OM_RP_UI = (() => {
   /* 12-09 망령 「대사칸은 우리 RP 에서 쓰는 대사칸 있잖아. 그걸 캐릭터 위에 배치해서 말풍선처럼 해야지」: 아컴호러 탁자(세로 대사창 — sayFrame 의 tall)의 대사칸은
      RP 무대의 그림 말풍선 그대로 — 방에 정해 둔 말풍선 그림(rp.bubble, 없으면 기본 그림) + 이름표(.dname) + 글(.dtext). 대사는 꼬리 가운데 그림이 스탠딩 머리 위에, 지문은 꼬리 없는 그림 */
   function sayBubbleHtml(name, body, narr) {
-    const bub = (ST.state.rp || {}).bubble || {};
+    const bub = (A().ST.state.rp || {}).bubble || {};
     const kind = narr ? 'c' : 'm';
     const src = (bub.on && bub[kind]) || bubbleDefault(kind);
     return `<div class="bsay-bub rpb" style="--bub:url('${cssu(src)}')"><div class="dname"><span>${esc(name)}</span></div><div class="dtext${narr ? ' narr' : ''}">${body}</div></div>`;
