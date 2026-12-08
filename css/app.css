@@ -5989,3 +5989,8 @@ body.v-wide:not(.mkh-side):not(.mkh-top) .side .inbox{padding:5px 8px;border-top
 .bsayL.tall .bsay:is(.left,.left2) .bsay-bub.rpb{align-self:flex-start}
 .bsayL.tall .bsay:is(.right,.right2) .bsay-bub.rpb{align-self:flex-end}
 .bsayL.tall .bsay:is(.left,.right,.left2,.right2){overflow:visible}
+/* 12-09 방에서 넷을 세워 보니: 스탠딩 그림이 칸보다 작게 들어가 말풍선과 머리 사이가 떴고, 넓은 말풍선 넷이 한 줄에서 서로 덮었다 —
+   스탠딩 칸을 자리보다 넓게 잡아 그림이 키를 채우게 하고, 안쪽 자리(left2 · right2)의 말풍선은 한 단 위로 올려 바깥 자리 말풍선과 어긋나게 둔다 */
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-st{width:150%;margin:0 -25%}
+.bsayL.tall .bsay:is(.left2,.right2) .bsay-bub.rpb{margin-bottom:92px}
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-st{max-height:calc(var(--sayh,100vh) - 240px)}
