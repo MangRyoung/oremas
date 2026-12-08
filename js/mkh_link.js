@@ -30,5 +30,9 @@ window.OM_MKH_UI = (() => {
   function logCard(d) {
     return window.MKH && window.MKH.roomlog ? window.MKH.roomlog.card(d) : null;
   }
-  return { render, logCard };
+  /* 배틀 대사창(rp_ui battleSay)이 스탠딩 · 대사를 띄울 자리(탁자의 지도 판). 탁자가 아직 없으면 null */
+  function sayBox() {
+    return window.MKH && window.MKH.room && window.MKH.room.sayBox ? window.MKH.room.sayBox() : null;
+  }
+  return { render, logCard, sayBox };
 })();

@@ -9424,15 +9424,20 @@ window.OM_RP_UI = (() => {
     const ci = document.getElementById('chatIn');
     if (ci) setTimeout(() => ci.focus({ preventScroll: true }), 60);
   }
+  /* 배틀 말풍선(대사창) 켜고 끄기 — 이 브라우저에만. 아컴호러 탁자의 메뉴도 이것을 부른다(망캄호러 room/table.js) */
+  function bsayToggle() {
+    BSP.on = !BSP.on;
+    LSs('om_bsay_on', BSP.on ? '1' : '0');
+    if (!BSP.on && BSAY.el) BSAY.el.innerHTML = '';
+    A().toast(BSP.on ? '배틀 말풍선을 켰다' : '배틀 말풍선을 껐다 (이 브라우저)');
+    return BSP.on;
+  }
   function bspkBind(el) {
     const box = el.querySelector('.bspk');
     el.querySelectorAll('[data-bspk="on"]').forEach(
       b =>
         (b.onclick = () => {
-          BSP.on = !BSP.on;
-          LSs('om_bsay_on', BSP.on ? '1' : '0');
-          if (!BSP.on && BSAY.el) BSAY.el.innerHTML = '';
-          A().toast(BSP.on ? '배틀 말풍선을 켰다' : '배틀 말풍선을 껐다 (이 브라우저)');
+          bsayToggle();
           A().renderScene();
         })
     );
@@ -9582,13 +9587,22 @@ window.OM_RP_UI = (() => {
     BSAY_DUO[side] = { key, at: Date.now() };
     return side;
   }
+  /* 대사창이 뜰 자리: 배틀 경기장 · 시노비 플롯 칸 아래 절반(.sgb-saybox) · 아컴호러 탁자의 지도 판.
+     duo = 진영이 아니라 자리 둘(왼쪽 · 오른쪽)을 번갈아 쓴다 · tall = 대사칸을 스탠딩 위에 쌓아 양옆에 좁게 세운다.
+     12-09 망령 「맵 보드 좌우가 좀 비는데 저기를 대사칸 · 스탠딩 이런 느낌으로 양쪽에서 나오게」: 아컴호러 판은 shadow root 안이라 연결 줄(OM_MKH_UI.sayBox)에 묻는다 */
+  function sayFrame() {
+    const own = document.querySelector('#scene .stadium, #scene .sgb-saybox');
+    if (own) return { el: own, duo: own.classList.contains('sgb-saybox'), tall: false };
+    const board = window.OM_MKH_UI && window.OM_MKH_UI.sayBox ? window.OM_MKH_UI.sayBox() : null;
+    return board ? { el: board, duo: true, tall: true } : null;
+  }
   /* 12-01 망령 「저기 반칸을 RP쪽의 스탠딩 대사 나오게」: 시노비 플롯 화면은 플롯 칸 아래 절반(.sgb-saybox)이 대사창 자리 */
   function bsayPlace() {
     const L = BSAY.el;
     if (!L) return;
-    const f = matchMedia('(max-width:760px)').matches
-      ? document.getElementById('scene')
-      : document.querySelector('#scene .stadium, #scene .sgb-saybox');
+    const frame = sayFrame();
+    const f = matchMedia('(max-width:760px)').matches ? document.getElementById('scene') : frame && frame.el;
+    L.classList.toggle('tall', !!(frame && frame.tall));
     if (!f || A().view !== 'battle') {
       L.style.display = 'none';
       return;
@@ -9617,7 +9631,7 @@ window.OM_RP_UI = (() => {
       const c = key && key !== 'gm' ? SXo(charOf(key)) : null;
       const name = c ? c.name : d.as || (d.from === 'gm' ? d.gmn || 'GM' : row.who || '');
       const narr = window.OM_LINE ? !!window.OM_LINE(d).narr : false;
-      const side = key === 'gm' || !key ? 'center' : document.querySelector('#scene .sgb-saybox') ? bsayDuoSide(key) : bsaySide(key, name);
+      const side = key === 'gm' || !key ? 'center' : (sayFrame() || {}).duo ? bsayDuoSide(key) : bsaySide(key, name);
       const img = key === 'gm' ? standSrc(gc) : c ? standSrc(c) || c.img : '';
       if (!BSAY.el) {
         BSAY.el = document.createElement('div');
@@ -10540,6 +10554,8 @@ window.OM_RP_UI = (() => {
     battleSay,
     bsayPlace,
     bsayClear,
+    bsayToggle,
+    bsayOn: () => BSP.on,
     typingHtml,
     autoFolder,
     bgmMuted,

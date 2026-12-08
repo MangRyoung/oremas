@@ -4580,6 +4580,15 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 @media (min-width:761px){#rpu_bar>.spkbar.top{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none}}
 /* 10-26 망령: 배틀 대사(bsay) — 스탠딩 칸이 그림보다 넓으면(크기 150% 등) 그림이 칸 가운데에 떠서 말풍선과 사이가 벌어졌다 — 그림을 말풍선 쪽 끝에 붙인다 (오른쪽은 좌우 반전이라 같은 값) */
 .bsay.left .bsay-st,.bsay.right .bsay-st{background-position:right bottom}
+/* 12-09 망령 「맵 보드 좌우가 좀 비는데 저기를 대사칸 · 스탠딩 이런 느낌으로 양쪽에서 나오게」: 아컴호러 탁자(.bsayL.tall — rp_ui sayFrame) —
+   판의 왼쪽 · 오른쪽 가장자리에 좁게, 대사칸이 위 · 스탠딩이 아래로 쌓인다. 가운데(나레이션 · GM)는 판 위쪽 가운데 그대로 */
+.bsayL.tall .bsay.left,.bsayL.tall .bsay.right{flex-direction:column-reverse;max-width:min(26%,320px);bottom:0}
+.bsayL.tall .bsay.left{align-items:flex-start;left:8px}
+.bsayL.tall .bsay.right{align-items:flex-end;right:8px}
+.bsayL.tall .bsay.left .bsay-st,.bsayL.tall .bsay.right .bsay-st{margin:0;width:calc(clamp(120px,12vw,200px) * var(--bs,1));height:calc(clamp(170px,30vh,340px) * var(--bs,1));max-height:calc(var(--sayh,100vh) - 110px);background-position:center bottom}
+.bsayL.tall .bsay.left .bsay-bub,.bsayL.tall .bsay.right .bsay-bub{margin:0 0 -6px;z-index:1;max-width:100%;--skew:-3deg}
+.bsayL.tall .bsay:not(.hasimg) .bsay-bub{margin-bottom:14px}
+.bsayL.tall .bsay.center.hasimg{top:6px;bottom:auto}
 /* 10-26 망령: 던전 대사 말풍선은 조금 낮게 — 왼쪽 위 HUD(기척 · 체크) 높이를 비켜 말하는 사람 바로 위에 둘 수 있게 */
 .rpstage.dgmode .dlg.skin.sm{bottom:2%;margin-left:0}
 /* 10-26 망령: 탐사 중 포켓몬 손보기 창 (던전 PT 칸의 동행 포켓몬을 누르면) · PT 의 4식/6령은 합계 한 줄 */
