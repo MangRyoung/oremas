@@ -41,5 +41,6 @@
   - `sim/lib/env.js` `SRC_PATCH`: 제작기 `fx.js` 의 `function rmAll()` 과 `const r = rm(key) || …` 줄. **못 찾아도 조용히 넘어가므로** 그 두 줄을 고치면 정규식이 아직 맞는지 꼭 확인.
   - `sim/lib/fetch.js` 는 `js/config.js` 를 글자로 읽는다 → `config.js` 는 정렬하지 않는다(`.prettierignore`).
 - **시노비가미 방**(`js/sg_room.js` · 방 설정 `rp.sys = 'sg'`): 특기표 · 목표값 계산은 세션 노트 저장소의 `js/sg_db.js` 를 그대로 불러 쓴다(`index.html` 의 `OM_LAZY.sgdb` — 세션 노트에서 그 파일의 판 번호를 올리면 여기도 올린다). 시노비 테마 `css/shinobi.css` 는 화이트 테마 `css/white.css` 와 함께 `node tools/theme_light.js . ../mangketmon-notes` 가 만드는 파일이라 직접 고치지 않는다(칼데아 테마와는 무관 · 두 테마 모두 `html[data-lt]` 밝기 뒤집기를 같이 켠다).
+- **아컴호러 방**(방 설정 `rp.sys = 'mkh'`): 이 저장소에는 연결 줄 `js/mkh_link.js`(`OM_LAZY.mkh`)와 `app.js` 의 룰 시스템 표 `SYS_BATTLE` 뿐이다. 탁자의 화면 · 규칙은 망캄호러 저장소(MangRyoung/mangkham-horror)의 `room/` 에 있고 그쪽 `version.json` 판 번호를 따라간다 — 탁자를 고칠 때는 그 저장소를 고친다. 탁자는 방 상태의 `battle.mkh`(자리에 앉은 PL 도 쓰는 자리), 조사자는 이어 둔 세션 노트의 조사자 시트.
 - `sim/ui/index.html` 안의 스크립트도 같은 모양으로 쓴다.
 - 웹툴과 세션 노트가 같이 쓰는 기능을 고치면 세션 노트 쪽도 같이 맞춘다. 룰 정정은 시뮬에도 반영한다.

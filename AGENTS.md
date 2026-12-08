@@ -40,5 +40,6 @@
   - `sim/lib/fight.js` 는 웹툴 공격 창 `openAttack` · HP 창 `openHp` 의 「굴리기 → 적용」을 **옮겨 쓴 것**이라 저절로 안 따라간다. `14_attack.js` · `08_pots_hp.js` 의 판정 · 적용을 고치거나 적용 뒤 부르는 계기 함수를 새로 만들면 `fight.js`(적용 뒤 계기는 `afterActHooks`)와 `NAMES` 도 같이 고친다(12-07 — 12-01 ~ 12-07 것이 통째로 빠져 있었다).
   - `sim/lib/env.js` `SRC_PATCH`: 제작기 `fx.js` 의 `function rmAll()` 과 `const r = rm(key) || …` 줄. **못 찾아도 조용히 넘어가므로** 그 두 줄을 고치면 정규식이 아직 맞는지 꼭 확인.
   - `sim/lib/fetch.js` 는 `js/config.js` 를 글자로 읽는다 → `config.js` 는 정렬하지 않는다(`.prettierignore`).
+- **아컴호러 방**(방 설정 `rp.sys = 'mkh'`): 이 저장소에는 연결 줄 `js/mkh_link.js`(`OM_LAZY.mkh`)와 `app.js` 의 룰 시스템 표 `SYS_BATTLE` 뿐이다. 탁자의 화면 · 규칙은 망캄호러 저장소(MangRyoung/mangkham-horror)의 `room/` 에 있고 그쪽 `version.json` 판 번호를 따라간다 — 탁자를 고칠 때는 그 저장소를 고친다. 탁자는 방 상태의 `battle.mkh`(자리에 앉은 PL 도 쓰는 자리), 조사자는 이어 둔 세션 노트의 조사자 시트.
 - `sim/ui/index.html` 안의 스크립트도 같은 모양으로 쓴다.
 - 웹툴과 세션 노트가 같이 쓰는 기능을 고치면 세션 노트 쪽도 같이 맞춘다. 룰 정정은 시뮬에도 반영한다.

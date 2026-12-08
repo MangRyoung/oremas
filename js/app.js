@@ -160,6 +160,7 @@
     tour: 'OM_TOUR',
     slim: 'OM_SLIM',
     sg: 'OM_SG_UI',
+    mkh: 'OM_MKH_UI' /* 연결 줄 js/mkh_link.js — 화면은 망캄호러 저장소의 room/ 을 불러 쓴다 */,
     sgdb: 'NT_SG_DB' /* 세션 노트 저장소의 js/sg_db.js — 특기표 · 목표값 계산을 그대로 쓴다 */
   };
   const LAZYP = {};
@@ -384,7 +385,7 @@
     ${
       me.admin
         ? `<div class="card"><h2>방 만들기</h2>
-     <div class="row"><input type="text" id="newName" placeholder="방 이름 (예: 무진)" style="flex:1;min-width:0"><select id="newSys" title="룰 시스템 — 방 설정에서 나중에 바꿀 수 있다"><option value="">망켓몬</option><option value="sg">시노비가미</option></select><button class="btn pri" id="mk">만들기</button></div>
+     <div class="row"><input type="text" id="newName" placeholder="방 이름 (예: 무진)" style="flex:1;min-width:0"><select id="newSys" title="룰 시스템 — 방 설정에서 나중에 바꿀 수 있다"><option value="">망켓몬</option><option value="sg">시노비가미</option><option value="mkh">아컴호러</option></select><button class="btn pri" id="mk">만들기</button></div>
      <p class="small muted">만든 계정이 그 방의 GM 이 된다. 플레이어에게는 방 링크만 주면 된다. 관리자 패널의 「방 기본값」이 처음부터 들어간다. 내 방 카드의 ⧉ 로 방을 통째로 복제할 수도 있다.</p></div>`
         : '<div class="card"><h2>방 만들기</h2><p class="small muted">방은 관리자 계정만 만들 수 있다. 관리자에게 방 링크를 받거나 GM · PL 권한을 달라고 해 줘.</p></div>'
     }
@@ -3703,7 +3704,14 @@
     );
   }
 
-  const viewName = (k, n) => (k === 'battle' && sgRoom() ? '플롯' : n);
+  /* 12-09 망령 「시노비가미처럼 웹툴에 아캄호러 방 설정」: 배틀 탭 자리를 다른 화면이 차지하는 룰 시스템 표 — rp.sys → [늦게 부르는 모듈, 그 모듈의 전역, 탭 이름].
+     표에 없는 값(망켓몬)은 원래 배틀 화면 */
+  const SYS_BATTLE = {
+    sg: ['sg', 'OM_SG_UI', '플롯'],
+    mkh: ['mkh', 'OM_MKH_UI', '탁자']
+  };
+  const sysBattle = () => SYS_BATTLE[((ST.state || {}).rp || {}).sys] || null;
+  const viewName = (k, n) => (k === 'battle' && sysBattle() ? sysBattle()[2] : n);
   function scene() {
     return ST.state.scene || 'rp';
   }
@@ -4045,8 +4053,9 @@
     };
     try {
       if (VIEW === 'battle') {
-        if (!sgRoom()) renderBattle(el);
-        else if (!lazyView('sg')) window.OM_SG_UI.render(el);
+        const other = sysBattle();
+        if (!other) renderBattle(el);
+        else if (!lazyView(other[0])) window[other[1]].render(el);
       } else if (VIEW === 'sheet') window.OM_SHEET_UI.render(el);
       else if (VIEW === 'graph') {
         if (!lazyView('graph')) window.OM_GRAPH_UI.render(el);
@@ -7059,6 +7068,7 @@
    ${sw('gmReadyEdit', rp.gmReadyEdit === true, 'GM 은 준비 완료 뒤에도 지시 보충', '지시 준비 단계에서 GM 권한이면 준비 완료한 트레이너의 지시도 고쳐 「저장」할 수 있다 — 지시형 묘사 등 플레이어가 적은 지시를 GM 이 읽기 모자란 데를 채울 때. 배틀 탭 「PL 권한」 중에는 안 된다')}
    ${sw('slotRule', rp.slotFree !== true, '트레이너마다 필드 1칸 (태그 · 3+3)', '한 진영의 트레이너 수와 에리어 수가 같을 때(2명 더블 · 3명 트리플) 트레이너마다 자기 칸 하나만 쓴다 — 남의 칸에는 못 내고, 같은 편이 전멸해야 빈 칸에 낼 수 있다. 끄면 누구든 빈 칸에 낼 수 있다 (NPC 가 3+3 으로 나올 때 등)')}
    ${sw('sgRoom', rp.sys === 'sg', '시노비가미 방 (플롯 배틀)', '배틀 탭이 시노비가미 플롯 화면으로 바뀐다 — 왼쪽 생명력 패널 · 속도 칸 0~7 · 플롯을 몰래 내고 한꺼번에 공개. 닌자는 이어 둔 세션 노트의 닌자 시트에서 불러온다')}
+   ${sw('mkhRoom', rp.sys === 'mkh', '아컴호러 방 (탁자)', '배틀 탭이 아컴호러 카드게임 탁자로 바뀐다 — 주요사건 · 주요목적 · 조우 덱 · 혼돈 주머니, 장소 카드와 길, 조사자 현황판과 매트. 조사자는 이어 둔 세션 노트(아컴호러 캠페인)의 조사자 시트에서 불러오고, 자리에 앉은 누구나 판을 만진다')}
    ${sw('noLead', rp.noLead === true, '통솔점 · 기술 소켓 없는 방', '이 방의 캠페인은 통솔점 · 기술 소켓 개념을 쓰지 않는다(몽환 세계 등) — 시트 탭의 통솔점 · 할인점 칸을 감추고, 이 방에서는 통솔점 · 기술점을 따지지 않는다')}`
     );
   })()}
@@ -7219,12 +7229,21 @@
         toast(sr.checked ? '필드 1칸 규칙 켬' : '필드 1칸 규칙 끔');
       }; /* 11-24 망령 */
     const sgSw = $('#sgRoom', m);
+    const mkhSw = $('#mkhRoom', m);
     if (sgSw)
       sgSw.onchange = async () => {
         await set(['rp', 'sys'], sgSw.checked ? 'sg' : null);
+        if (mkhSw) mkhSw.checked = false;
         sysLog(sgSw.checked ? '방 설정: 시노비가미 방 — 배틀 탭이 플롯 화면으로 바뀐다' : '방 설정: 시노비가미 방을 껐다');
         toast(sgSw.checked ? '시노비가미 방 켬' : '시노비가미 방 끔');
       }; /* 12-01 망령 */
+    if (mkhSw)
+      mkhSw.onchange = async () => {
+        await set(['rp', 'sys'], mkhSw.checked ? 'mkh' : null);
+        if (sgSw) sgSw.checked = false;
+        sysLog(mkhSw.checked ? '방 설정: 아컴호러 방 — 배틀 탭이 탁자로 바뀐다' : '방 설정: 아컴호러 방을 껐다');
+        toast(mkhSw.checked ? '아컴호러 방 켬' : '아컴호러 방 끔');
+      }; /* 12-09 망령 */
     const gh = $('#gmHands', m);
     if (gh)
       gh.onchange = async () => {
