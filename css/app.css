@@ -5959,4 +5959,18 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 /* 12-09 망령 「채팅창을 좀 위로 올리고 보드를 좌우 넓게 쓰는 게 나을 수도」: 넓게 쓰는 화면(body.v-wide — 아컴호러 탁자)은 넓은 창에서 채팅 창을 오른쪽 위에 짧게 띄우고, 그 아래로 판이 폭을 다 쓴다.
    12-09 망령 「채팅창이 확실히 좁아 보이는데」: 띄운 채팅 창은 380 × 430 이 아니라 창 너비의 34%(420 ~ 520px) × 480 으로.
    화면 전체가 같이 굴러 채팅 창도 위로 올라간다. 탁자 메뉴 「채팅 창 자리 바꾸기」(body.mkh-side)로 예전처럼 옆에 길게 둘 수 있다 */
-@media (min-width:1100px){body.v-wide:not(.mkh-side) .body{display:block;position:relative;overflow-y:auto}body.v-wide:not(.mkh-side) .scene{overflow:visible;min-height:100%}body.v-wide:not(.mkh-side) .side{position:absolute;top:0;right:0;width:clamp(420px,34vw,520px);height:480px}body.v-wide:not(.mkh-side) .resizer{display:none}}
+@media (min-width:1100px){body.v-wide:not(.mkh-side) .body{display:block;position:relative;overflow-y:auto}body.v-wide:not(.mkh-side) .scene{overflow:visible;min-height:100%}body.v-wide:not(.mkh-side) .resizer{display:none}
+body.v-wide.mkh-top .side{position:absolute;top:0;right:0;width:clamp(420px,34vw,520px);height:480px}
+/* 12-09 망령 (채팅 자리 예시샷 2) 「2느낌은 좋은데 한줄은 너무 적으니 좀 더 늘리고, 잡다한 테두리나 메뉴는 공간 활용 더」: 기본 자리 = 오른쪽 아래에 작게 붙는다(화면을 굴려도 그대로).
+   전화기 머리(●●● · 시각 · 방 이름)는 걷고, 탭과 도구 단추를 한 줄에, 테두리는 얇게. 글은 여섯 줄쯤 — 마우스를 올리거나 글을 치는 동안은 길게 펴진다 */
+body.v-wide:not(.mkh-side):not(.mkh-top) .side{position:fixed;right:20px;bottom:8px;width:clamp(380px,30vw,480px);height:auto;padding:0;z-index:40}
+body.v-wide:not(.mkh-side):not(.mkh-top) .scene{padding-bottom:250px}
+body.v-wide:not(.mkh-side):not(.mkh-top) .phone{display:grid;grid-template-columns:1fr auto;grid-template-areas:"tabs tools" "log log" "in in";border-width:2px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.55)}
+body.v-wide:not(.mkh-side):not(.mkh-top) .phone .pbar,body.v-wide:not(.mkh-side):not(.mkh-top) .phone .ptitle .pname{display:none}
+body.v-wide:not(.mkh-side):not(.mkh-top) .phone .ptitle{grid-area:tools;display:flex;align-items:center;padding:0 6px;border-bottom:0;font-size:12px}
+body.v-wide:not(.mkh-side):not(.mkh-top) .phone .ptitle .plt{display:none}
+body.v-wide:not(.mkh-side):not(.mkh-top) .phone .ctabs{grid-area:tabs;min-width:0}
+body.v-wide:not(.mkh-side):not(.mkh-top) .phone .log{grid-area:log;flex:none;height:178px;transition:height .18s ease-out}
+body.v-wide:not(.mkh-side):not(.mkh-top) .side:is(:hover,:focus-within) .log{height:min(52vh,420px)}
+body.v-wide:not(.mkh-side):not(.mkh-top) .phone>:not(.pbar):not(.ptitle):not(.ctabs):not(.log){grid-column:1/-1}
+body.v-wide:not(.mkh-side):not(.mkh-top) .side .inbox{padding:5px 8px;border-top-width:2px}}
