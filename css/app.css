@@ -5963,7 +5963,7 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 body.v-wide.mkh-top .side{position:absolute;top:0;right:0;width:clamp(420px,34vw,520px);height:480px}
 /* 12-09 망령 (채팅 자리 예시샷 2) 「2느낌은 좋은데 한줄은 너무 적으니 좀 더 늘리고, 잡다한 테두리나 메뉴는 공간 활용 더」: 기본 자리 = 오른쪽 아래에 작게 붙는다(화면을 굴려도 그대로).
    전화기 머리(●●● · 시각 · 방 이름)는 걷고, 탭과 도구 단추를 한 줄에, 테두리는 얇게. 글은 여섯 줄쯤 — 마우스를 올리거나 글을 치는 동안은 길게 펴진다 */
-body.v-wide:not(.mkh-side):not(.mkh-top) .side{position:fixed;right:20px;bottom:8px;width:clamp(380px,30vw,480px);height:auto;padding:0;z-index:40}
+body.v-wide:not(.mkh-side):not(.mkh-top) .side{position:fixed;right:20px;bottom:8px;width:clamp(380px,30vw,480px);height:auto;padding:0;z-index:46}
 body.v-wide:not(.mkh-side):not(.mkh-top) .scene{padding-bottom:320px}
 body.v-wide:not(.mkh-side):not(.mkh-top) .phone{display:grid;grid-template-columns:1fr auto;grid-template-areas:"tabs tools" "log log" "in in";border-width:2px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.55)}
 body.v-wide:not(.mkh-side):not(.mkh-top) .phone .pbar,body.v-wide:not(.mkh-side):not(.mkh-top) .phone .ptitle .pname{display:none}
