@@ -9638,7 +9638,9 @@ window.OM_RP_UI = (() => {
     const r = f.getBoundingClientRect();
     const mb = document.getElementById('mbar');
     const mbH = mb && getComputedStyle(mb).display !== 'none' ? mb.getBoundingClientRect().height : 0;
-    const top = Math.max(r.top, 0),
+    /* 12-09: 화면이 통째로 굴러가는 방(아컴호러 탁자)에서는 자리가 위 띠 밑으로 올라가므로, 굴러가는 칸(.body)의 위쪽에서 자른다 */
+    const hold = document.querySelector('.body');
+    const top = Math.max(r.top, hold ? hold.getBoundingClientRect().top : 0),
       bot = Math.min(r.bottom, innerHeight - mbH);
     L.style.display = bot - top > 80 ? '' : 'none';
     Object.assign(L.style, { left: r.left + 'px', top: top + 'px', width: r.width + 'px', height: Math.max(0, bot - top) + 'px' });
