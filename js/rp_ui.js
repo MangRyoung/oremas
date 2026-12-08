@@ -9773,6 +9773,7 @@ window.OM_RP_UI = (() => {
       const bubHtml = tall ? sayBubbleHtml(name, body, narr) : `<div class="bsay-bub"><b>${esc(name)}</b><p>${body}</p></div>`;
       el.innerHTML = `${showImg ? `<i class="bsay-st" style="background-image:url('${cssu(img)}')"></i>` : ''}${bubHtml}`;
       if (tall) bubStyle(el.querySelector('.bsay-bub'), stOf(((A().ST.state.rp || {}).bubble || {}).st));
+      if (tall && showImg) fitStandBox(el.querySelector('.bsay-st'), img);
       el.querySelector('.bsay-bub').onclick = () => {
         el.classList.add('out');
         setTimeout(() => el.remove(), 250);
@@ -9795,6 +9796,14 @@ window.OM_RP_UI = (() => {
     const kind = narr ? 'c' : 'm';
     const src = (bub.on && bub[kind]) || bubbleDefault(kind);
     return `<div class="bsay-bub rpb" style="--bub:url('${cssu(src)}')"><div class="dname"><span>${esc(name)}</span></div><div class="dtext${narr ? ' narr' : ''}">${body}</div></div>`;
+  }
+  /* 12-09 망령 「말풍선은 위치가 …」: 스탠딩 그림이 칸보다 작게 들어가면 말풍선과 머리 사이가 뜬다 — 그림의 가로세로 비를 칸에 알려 칸이 그림에 꼭 맞게 한다(css 의 .bsayL.tall .bsay-st 는 높이만 정한다) */
+  function fitStandBox(box, src) {
+    const probe = new Image();
+    probe.onload = () => {
+      if (probe.naturalWidth && probe.naturalHeight) box.style.aspectRatio = `${probe.naturalWidth} / ${probe.naturalHeight}`;
+    };
+    probe.src = src;
   }
   /* 11-08 망령 「배틀 때도 감정 아이콘」: 말풍선 스탠딩이 움직이고(emote.js 의 움직임) 말풍선 머리에 아이콘 + 소리 */
   function bsayEmo(box, em) {

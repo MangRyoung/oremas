@@ -5996,3 +5996,13 @@ body.v-wide:not(.mkh-side):not(.mkh-top) .side .inbox{padding:5px 8px;border-top
 .bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-st{max-height:calc(var(--sayh,100vh) - 240px)}
 /* 말풍선의 안쪽 여백은 % 로 주면 자리(좁은 기둥) 폭을 따라가 글 첫머리가 테두리에 묻혔다 — 말풍선 폭(--bw)에서 셈한다 */
 .bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-bub.rpb{--bw:clamp(240px,23vw,330px);width:var(--bw);padding:calc(var(--bw) * .12) calc(var(--bw) * .12) calc(var(--bw) * .13) calc(var(--bw) * .14)}
+/* 12-09 08:53 망령 「말풍선은 위치가 지랄 났는데?」: 넓은 말풍선(330px)이 지도 판을 덮고, 안쪽 자리 말풍선이 92px 떠서 제멋대로 흩어져 보였다 — 다시 잡는다.
+   ① 스탠딩 칸은 그림에 꼭 맞게(높이만 정하고 폭은 그림의 비 — rp_ui fitStandBox) → 말풍선이 머리 바로 위에 붙는다
+   ② 말풍선 폭은 자리 폭의 1.45배(200 ~ 300px)로 줄이고 글이 길면 아래로 늘어난다(여백은 말풍선 폭 기준 cqw)
+   ③ 안쪽 자리 말풍선은 반 단(46px)만 올려 벽돌처럼 어긋나게  ④ 가운데(지문 · GM)는 판 폭의 70%까지 */
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-st{width:auto;max-width:none;margin:0;aspect-ratio:3/5;height:calc(clamp(160px,28vh,320px) * var(--bs,1));max-height:max(120px,calc(var(--sayh,100vh) - 190px));background-size:100% 100%}
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-bub.rpb{container-type:inline-size;width:145%;min-width:200px;max-width:300px;aspect-ratio:auto;padding:0;margin:0 0 -10px;display:block}
+.bsayL.tall .bsay:is(.left2,.right2) .bsay-bub.rpb{margin-bottom:46px}
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-bub.rpb .dtext{display:grid;align-content:center;min-height:40cqw;padding:12cqw 12cqw 14cqw 14cqw;font-size:calc(14px * var(--bubfs,1));box-sizing:border-box}
+.bsayL.tall .bsay.center,.bsayL.tall .bsay.center:not(.hasimg){width:min(560px,70%);max-width:none}
+.bsayL.tall .bsay.center .bsay-bub.rpb{width:100%;box-sizing:border-box}
