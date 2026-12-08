@@ -2816,6 +2816,11 @@
       if (c) return c;
     }
     if (d.sgj && window.OM_SG_UI && window.OM_SG_UI.logCard) return window.OM_SG_UI.logCard(d);
+    /* 12-09 아컴호러 탁자가 남긴 줄(data.mkh): 탁자 조각을 받아 둔 뒤에는 그쪽이 카드로 그린다. 아직이면 아래 보통 글 줄로 */
+    if (d.mkh && window.OM_MKH_UI) {
+      const c = window.OM_MKH_UI.logCard(d);
+      if (c) return c;
+    }
     if (Array.isArray(d.rv) && d.rv.length) {
       const tg = (String(d.t || '').match(/^【([^】]+)】/) || [])[1] || '공개';
       return rvCard(d, tg);
@@ -3704,11 +3709,12 @@
     );
   }
 
-  /* 12-09 망령 「시노비가미처럼 웹툴에 아캄호러 방 설정」: 배틀 탭 자리를 다른 화면이 차지하는 룰 시스템 표 — rp.sys → [늦게 부르는 모듈, 그 모듈의 전역, 탭 이름].
-     표에 없는 값(망켓몬)은 원래 배틀 화면 */
+  /* 12-09 망령 「시노비가미처럼 웹툴에 아캄호러 방 설정」: 배틀 탭 자리를 다른 화면이 차지하는 룰 시스템 표 — rp.sys → [늦게 부르는 모듈, 그 모듈의 전역, 탭 이름, 넓게 쓰는가].
+     표에 없는 값(망켓몬)은 원래 배틀 화면.
+     12-09 망령 「채팅창을 좀 위로 올리고 보드를 좌우 넓게 쓰는 게 나을 수도」: 「넓게」인 화면은 넓은 창에서 채팅 창을 오른쪽 위에 짧게 띄우고 판이 폭을 다 쓴다(body.v-wide · css/app.css 끝) */
   const SYS_BATTLE = {
-    sg: ['sg', 'OM_SG_UI', '플롯'],
-    mkh: ['mkh', 'OM_MKH_UI', '탁자']
+    sg: ['sg', 'OM_SG_UI', '플롯', false],
+    mkh: ['mkh', 'OM_MKH_UI', '탁자', true]
   };
   const sysBattle = () => SYS_BATTLE[((ST.state || {}).rp || {}).sys] || null;
   const viewName = (k, n) => (k === 'battle' && sysBattle() ? sysBattle()[2] : n);
@@ -4028,6 +4034,7 @@
     }
     const el = $('#scene');
     if (!el) return;
+    document.body.classList.toggle('v-wide', VIEW === 'battle' && !!sysBattle() && sysBattle()[3]);
     document.body.classList.toggle('v-guide', VIEW === 'guide'); /* 10-25: 튜토리얼 탭이면 오른쪽에 감우 (guide_ui.js) */
     if (VIEW !== 'report' && VIEW !== 'guide') ST.lastView = VIEW;
     try {

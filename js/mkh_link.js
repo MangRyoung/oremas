@@ -26,5 +26,9 @@ window.OM_MKH_UI = (() => {
       );
     }
   }
-  return { render };
+  /* 채팅 줄 카드(data.mkh): 그리는 것도 망캄호러 쪽(room/log.js). 탁자 조각을 아직 안 받았으면 null — 웹툴이 보통 글 줄로 보인다 */
+  function logCard(d) {
+    return window.MKH && window.MKH.roomlog ? window.MKH.roomlog.card(d) : null;
+  }
+  return { render, logCard };
 })();

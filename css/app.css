@@ -5942,3 +5942,6 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 @media (max-width:760px){.mon.big.szl,.mon.big.szg{display:flex}.fgrid .area.giant{align-self:start}.szhead{min-height:130px;padding:24px 6px 5px}.szhero{min-height:150px}.area.giant .szhero{min-height:190px}.szhead .nm .nmt{font-size:15px}.szhero .szname b{font-size:17px}.szhead .sztag,.szhero .szname small{font-size:9px;letter-spacing:2px}.szhead .sztag{left:6px;top:6px}.szhero .szname{left:6px;bottom:6px}.szhead .szbadge,.szhero .szbadge{display:none}}
 /* 12-01 15:53 망령 「이거 밀리는 것 좀 어떻게 해봐」: 방 이름이 길면 위 띠 단추가 다음 줄로 밀렸다 — 어느 테마든 방 이름은 한 줄 말줄임(최대 340px) */
 .room .top .name{max-width:min(26vw,340px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 12-09 망령 「채팅창을 좀 위로 올리고 보드를 좌우 넓게 쓰는 게 나을 수도」: 넓게 쓰는 화면(body.v-wide — 아컴호러 탁자)은 넓은 창에서 채팅 창을 오른쪽 위에 짧게 띄우고, 그 아래로 판이 폭을 다 쓴다.
+   화면 전체가 같이 굴러 채팅 창도 위로 올라간다. 탁자 메뉴 「채팅 창 자리 바꾸기」(body.mkh-side)로 예전처럼 옆에 길게 둘 수 있다 */
+@media (min-width:1100px){body.v-wide:not(.mkh-side) .body{display:block;position:relative;overflow-y:auto}body.v-wide:not(.mkh-side) .scene{overflow:visible;min-height:100%}body.v-wide:not(.mkh-side) .side{position:absolute;top:0;right:0;height:430px}body.v-wide:not(.mkh-side) .resizer{display:none}}
