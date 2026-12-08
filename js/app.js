@@ -5909,11 +5909,25 @@
       body: JSON.stringify({ messages: [{ topic: 'nt:' + camp, event: 'nt', payload }] })
     }).catch(() => {});
   }
+  /* 12-09 망령 「할거 해」(타임라인 검토 3): 로그 저장 창에 적은 「캠페인 안 날짜」 — 받은편지함 문서의 cdate 로 실려 가 정리기가 로그 meta.cdate 에 적고,
+    세션 노트 타임라인의 「아직 타임라인에 없는 로그」에서 그 날짜로 바로 더한다 */
+  let logCdate = '';
   async function sendLogToOrganizer(html, title) {
     const roomName = (ST.roomRow && ST.roomRow.name) || ST.room;
     const id = `${ST.room}-${Date.now().toString(36)}`;
     const nt = await notesCampOf();
-    const data = { v: 1, title, room: roomName, roomId: ST.room, camp: nt.camp, by: ST.name || '', at: Date.now(), size: html.length, html };
+    const data = {
+      v: 1,
+      title,
+      room: roomName,
+      roomId: ST.room,
+      camp: nt.camp,
+      by: ST.name || '',
+      at: Date.now(),
+      size: html.length,
+      cdate: logCdate,
+      html
+    };
     try {
       await DBS().makerPut('mtloginbox', id, data);
     } catch (e) {
@@ -6259,10 +6273,12 @@
      : ''
  }${
    (window.OM_CONFIG || {}).organizerUrl
-     ? `<label class="small lgorgup" title="저장할 때 GM 보관소(세션 노트 「로그」 탭)에도 같이 보낸다 — 정리기를 따로 열지 않아도 된다"><input type="checkbox" data-ls="orgup" ${o.orgup ? 'checked' : ''}> 저장하면서 GM 보관소로도</label><button class="btn" id="lg_send" title="파일로 내려받지 않고 GM 보관소(세션 노트 「로그」 탭)로만 보낸다">☁ GM 보관소로 보내기</button>`
+     ? `<label class="small lgorgup" title="저장할 때 GM 보관소(세션 노트 「로그」 탭)에도 같이 보낸다 — 정리기를 따로 열지 않아도 된다"><input type="checkbox" data-ls="orgup" ${o.orgup ? 'checked' : ''}> 저장하면서 GM 보관소로도</label><input type="text" id="lg_cdate" class="lgcdate" style="width:150px" placeholder="캠페인 안 날짜 (선택)" title="GM 보관소로 보낼 때 같이 적어 두면 세션 노트 타임라인에서 이 날짜로 바로 더할 수 있다 — 예: 1788.09.26"><button class="btn" id="lg_send" title="파일로 내려받지 않고 GM 보관소(세션 노트 「로그」 탭)로만 보낸다">☁ GM 보관소로 보내기</button>`
      : ''
  }<span class="sp"></span><button class="btn" id="lg_each" style="display:none" title="고른 구역마다 파일 하나씩 (HTML)">씬마다 따로</button><button class="btn" id="lg_txt">TXT 로</button><button class="btn pri" id="lg_html">HTML 로</button></div>`); /* 11-02 망령 「로그 저장할 때 로그명을 바꿀 수 있게」 */
     orgCampHref(m);
+    logCdate = '';
+    if ($('#lg_cdate', m)) $('#lg_cdate', m).oninput = e => (logCdate = e.target.value.trim());
     const read = () => {
       const c = logSaveCfg();
       m.querySelectorAll('[data-ls]').forEach(x => (c[x.dataset.ls] = x.checked ? 1 : 0));
