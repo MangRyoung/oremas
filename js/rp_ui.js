@@ -8701,8 +8701,35 @@ window.OM_RP_UI = (() => {
     if (!c) return;
     const i = c.stands.findIndex(s => (s.label || '') === label);
     if (i < 0) return A().toast('그런 표정이 없다: ' + c.stands.map(s => s.label).join(', '));
-    await A().set(['roster', 'trainers', c.id, 'standActive'], i);
+    await setStandIdx(c, i);
     A().toast(`표정: ${label}`);
+  }
+  /* 12-09 망령 「표정 감정표현 기능도 쓰기 쉽게」: 아컴호러 탁자의 매트에 표정 · 감정 단추 줄이 있다(망캄호러 room/view.js moodBar).
+     그 줄이 읽고 누르는 것 셋 — 화자의 표정 목록 · 표정 바꾸기 · 대사 없는 감정 연출. 연출은 방 신호(emo)로 모두에게 가고, 배틀 화면에서는 대사창에 뜬다(bsayEmote) */
+  function standsOfKey(key) {
+    const c = charOf(key);
+    return c ? { labels: c.stands.map(stand => stand.label || ''), active: c.active } : { labels: [], active: 0 };
+  }
+  async function standSetKey(key, index) {
+    const c = charOf(key);
+    if (!c || !c.stands[index]) return;
+    await setStandIdx(c, index);
+    markRp(c, { lab: c.stands[index].label || '' });
+  }
+  function emoteKey(key, em) {
+    const c = charOf(key);
+    if (!c || !window.OM_EMO || !window.OM_EMO.E[em]) return;
+    bsayEmote({ key, em });
+    try {
+      DBS().broadcast({ t: 'emo', key, em, at: Date.now() });
+    } catch (e) {}
+    markRp(c, { em });
+  }
+  /* 대사 없는 감정 연출을 배틀 대사창에: 감정 이름을 지문처럼 적은 짧은 대사칸 + 스탠딩의 움직임 · 아이콘 */
+  function bsayEmote(p) {
+    const e = window.OM_EMO && window.OM_EMO.E[p.em];
+    if (!e || !p.key) return;
+    battleSay({ kind: 'chat', who: '', data: { t: `*${e.ko}*`, k: p.key, em: p.em } });
   }
 
   /* ----- 효과음: rp.se={name,src,at} 가 바뀌면 모두 한 번 울린다. 음량은 각자 (om_vol_se) ----- */
@@ -9576,10 +9603,11 @@ window.OM_RP_UI = (() => {
   }
   /* 12-01 망령 「두명 까진 동시에 나오게」: 시노비 플롯 대사창은 진영이 아니라 자리 둘(왼쪽 · 오른쪽)을 번갈아 쓴다 —
      이미 서 있는 사람은 제자리, 새 사람은 빈 자리(없으면 더 오래된 쪽)에 선다 */
-  const BSAY_DUO = { left: null, right: null };
-  function bsayDuoSide(key) {
+  /* 12-09 망령 「스탠딩은 마찬가지로 최대 4명까진 동시에 나올 수 있게」: 자리 목록은 대사창 자리(sayFrame)가 정한다 —
+     시노비 플롯 칸은 둘(left · right), 아컴호러 판은 넷(바깥 left · right, 안쪽 left2 · right2) */
+  const BSAY_DUO = {};
+  function bsayDuoSide(key, sides) {
     const shown = slot => !!(BSAY.el && BSAY.el.querySelector(`.bsay.${slot}`));
-    const sides = ['left', 'right'];
     const mine = sides.find(slot => BSAY_DUO[slot] && BSAY_DUO[slot].key === key && shown(slot));
     const free = sides.find(slot => !shown(slot));
     const oldest = sides.slice().sort((a, b) => (BSAY_DUO[a] || { at: 0 }).at - (BSAY_DUO[b] || { at: 0 }).at)[0];
@@ -9588,13 +9616,13 @@ window.OM_RP_UI = (() => {
     return side;
   }
   /* 대사창이 뜰 자리: 배틀 경기장 · 시노비 플롯 칸 아래 절반(.sgb-saybox) · 아컴호러 탁자의 지도 판.
-     duo = 진영이 아니라 자리 둘(왼쪽 · 오른쪽)을 번갈아 쓴다 · tall = 대사칸을 스탠딩 위에 쌓아 양옆에 좁게 세운다.
+     slots = 진영이 아니라 적힌 자리들을 번갈아 쓴다(없으면 진영대로) · tall = 대사칸을 스탠딩 위에 쌓아 양옆에 좁게 세운다.
      12-09 망령 「맵 보드 좌우가 좀 비는데 저기를 대사칸 · 스탠딩 이런 느낌으로 양쪽에서 나오게」: 아컴호러 판은 shadow root 안이라 연결 줄(OM_MKH_UI.sayBox)에 묻는다 */
   function sayFrame() {
     const own = document.querySelector('#scene .stadium, #scene .sgb-saybox');
-    if (own) return { el: own, duo: own.classList.contains('sgb-saybox'), tall: false };
+    if (own) return { el: own, slots: own.classList.contains('sgb-saybox') ? ['left', 'right'] : null, tall: false };
     const board = window.OM_MKH_UI && window.OM_MKH_UI.sayBox ? window.OM_MKH_UI.sayBox() : null;
-    return board ? { el: board, duo: true, tall: true } : null;
+    return board ? { el: board, slots: ['left', 'right', 'left2', 'right2'], tall: true } : null;
   }
   /* 12-01 망령 「저기 반칸을 RP쪽의 스탠딩 대사 나오게」: 시노비 플롯 화면은 플롯 칸 아래 절반(.sgb-saybox)이 대사창 자리 */
   function bsayPlace() {
@@ -9631,7 +9659,7 @@ window.OM_RP_UI = (() => {
       const c = key && key !== 'gm' ? SXo(charOf(key)) : null;
       const name = c ? c.name : d.as || (d.from === 'gm' ? d.gmn || 'GM' : row.who || '');
       const narr = window.OM_LINE ? !!window.OM_LINE(d).narr : false;
-      const side = key === 'gm' || !key ? 'center' : (sayFrame() || {}).duo ? bsayDuoSide(key) : bsaySide(key, name);
+      const side = key === 'gm' || !key ? 'center' : (sayFrame() || {}).slots ? bsayDuoSide(key, sayFrame().slots) : bsaySide(key, name);
       const img = key === 'gm' ? standSrc(gc) : c ? standSrc(c) || c.img : '';
       if (!BSAY.el) {
         BSAY.el = document.createElement('div');
@@ -9701,7 +9729,7 @@ window.OM_RP_UI = (() => {
           }
         }
         const vimg = key === 'gm' ? standSrc(gc) : c ? standSrc(c) || c.img : '';
-        const vs = side === 'right' ? 'right' : 'left';
+        const vs = side.startsWith('right') ? 'right' : 'left';
         const vn = document.createElement('div');
         vn.className = `bsvn ${vs}${vimg ? ' hasimg' : ''}${narr ? ' narr' : ''}`;
         vn._o = { side, narr, top: false, av, name, body: bodyH, end: Date.now() + ms };
@@ -10555,6 +10583,10 @@ window.OM_RP_UI = (() => {
     bsayPlace,
     bsayClear,
     bsayToggle,
+    bsayEmote,
+    standsOfKey,
+    standSetKey,
+    emoteKey,
     bsayOn: () => BSP.on,
     typingHtml,
     autoFolder,

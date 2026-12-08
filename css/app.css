@@ -4580,13 +4580,18 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 @media (min-width:761px){#rpu_bar>.spkbar.top{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none}}
 /* 10-26 망령: 배틀 대사(bsay) — 스탠딩 칸이 그림보다 넓으면(크기 150% 등) 그림이 칸 가운데에 떠서 말풍선과 사이가 벌어졌다 — 그림을 말풍선 쪽 끝에 붙인다 (오른쪽은 좌우 반전이라 같은 값) */
 .bsay.left .bsay-st,.bsay.right .bsay-st{background-position:right bottom}
-/* 12-09 망령 「맵 보드 좌우가 좀 비는데 저기를 대사칸 · 스탠딩 이런 느낌으로 양쪽에서 나오게」: 아컴호러 탁자(.bsayL.tall — rp_ui sayFrame) —
-   판의 왼쪽 · 오른쪽 가장자리에 좁게, 대사칸이 위 · 스탠딩이 아래로 쌓인다. 가운데(나레이션 · GM)는 판 위쪽 가운데 그대로 */
-.bsayL.tall .bsay.left,.bsayL.tall .bsay.right{flex-direction:column-reverse;max-width:min(26%,320px);bottom:0}
-.bsayL.tall .bsay.left{align-items:flex-start;left:16px}
-.bsayL.tall .bsay.right{align-items:flex-end;right:16px}
-.bsayL.tall .bsay.left .bsay-st,.bsayL.tall .bsay.right .bsay-st{margin:0;width:calc(clamp(120px,12vw,200px) * var(--bs,1));height:calc(clamp(170px,30vh,340px) * var(--bs,1));max-height:calc(var(--sayh,100vh) - 110px);background-position:center bottom}
-.bsayL.tall .bsay.left .bsay-bub,.bsayL.tall .bsay.right .bsay-bub{margin:0 0 -6px;z-index:1;max-width:100%;--skew:-3deg}
+/* 12-09 망령 「맵 보드 좌우가 좀 비는데 저기를 대사칸 · 스탠딩 이런 느낌으로 양쪽에서 나오게」 · 「최대 4명까진 동시에」: 아컴호러 탁자(.bsayL.tall — rp_ui sayFrame) —
+   판의 왼쪽 · 오른쪽 가장자리에 좁게, 대사칸이 위 · 스탠딩이 아래로 쌓인다. 자리는 넷: 바깥(left · right)과 그 안쪽(left2 · right2). 가운데(나레이션 · GM)는 판 위쪽 가운데 그대로 */
+.bsayL.tall{--slotw:min(17%,230px)}
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2){flex-direction:column-reverse;width:var(--slotw);max-width:var(--slotw);top:auto;bottom:0}
+.bsayL.tall .bsay:is(.left,.left2){align-items:flex-start;left:16px}
+.bsayL.tall .bsay:is(.right,.right2){align-items:flex-end;right:16px;left:auto}
+.bsayL.tall .bsay.left2{left:calc(24px + var(--slotw))}
+.bsayL.tall .bsay.right2{right:calc(24px + var(--slotw))}
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-st{margin:0;width:100%;height:calc(clamp(170px,30vh,340px) * var(--bs,1));max-height:calc(var(--sayh,100vh) - 110px);background-position:center bottom}
+.bsayL.tall .bsay:is(.right,.right2) .bsay-st{transform:scaleX(-1)}
+.bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-bub{margin:0 0 -6px;z-index:1;max-width:100%;--skew:-3deg}
+.bsayL.tall .bsay:is(.right,.right2) .bsay-bub{box-shadow:-5px 5px 0 var(--blue,#4aa3ff)}
 .bsayL.tall .bsay:not(.hasimg) .bsay-bub{margin-bottom:14px}
 .bsayL.tall .bsay.center.hasimg{top:6px;bottom:auto}
 /* 10-26 망령: 던전 대사 말풍선은 조금 낮게 — 왼쪽 위 HUD(기척 · 체크) 높이를 비켜 말하는 사람 바로 위에 둘 수 있게 */

@@ -1274,6 +1274,7 @@
         if (p && p.t === 'wh' && ST.role) pollWhispers();
         if (window.OM_CUTIN && p && p.t === 'cutin') window.OM_CUTIN.onEvent(p);
         if (window.OM_EMO && p && p.t === 'emo' && VIEW === 'rp') window.OM_EMO.onEvent(p);
+        if (window.OM_RP_UI && p && p.t === 'emo' && VIEW === 'battle') window.OM_RP_UI.bsayEmote(p);
         if (window.OM_HALL_UI && p && p.t === 'hall') window.OM_HALL_UI.onEvent(p);
         if (window.OM_BBS_UI && p && p.t === 'bbs') window.OM_BBS_UI.onEvent(p);
         if (window.OM_RP_UI && p && p.t === 'clue' && window.OM_RP_UI.onClueEv) window.OM_RP_UI.onClueEv(p);
