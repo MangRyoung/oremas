@@ -9223,10 +9223,10 @@ window.OM_RP_UI = (() => {
     const b = A().ST.state.battle || {};
     /* 12-01 16:55 망령 「포켓몬 쪽 처럼 화자 기능이 있어야 GM이 RP하기 편할 것」 → 16:59 「시노비가미일 땐 전장에 나와있는 애들이어야지」:
        시노비 방의 필드 = 탈락하지 않은 닌자(같은 이름의 인물 화자). 포켓몬 · 벤치 칸은 없다 */
-    /* 12-09 아컴호러 방의 필드 = 탁자에 앉은 조사자(자리 id 가 곧 화자 키) */
-    const investigators = Object.entries(b.trainers || {})
-      .filter(([, x]) => x && x.mkh)
-      .map(([id]) => id);
+    /* 12-09 아컴호러 방의 필드 = 탁자에 앉은 조사자(자리 id 가 곧 화자 키).
+       12-10 엑셀시어 2인 시험: 전에 편 탁자의 조사자도 화자로 남아 있어(battle.trainers 에 일곱) 대사창 자리가 밀렸다 — 지금 탁자(battle.mkh)의 앉은 차례만 */
+    const seated = (b.mkh && b.mkh.order) || null;
+    const investigators = (seated || Object.keys(b.trainers || {})).filter(id => b.trainers && b.trainers[id] && b.trainers[id].mkh);
     if (investigators.length) return { keys: investigators, field: new Set(investigators), front: investigators, bench: [] };
     const ninjas = Object.values(b.trainers || {}).filter(x => x && x.sg);
     if (ninjas.length) {
