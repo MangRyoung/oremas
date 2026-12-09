@@ -6016,6 +6016,15 @@
     const st = c && (c.stands || [])[+d.sx];
     return st ? st.label || `표정 ${+d.sx + 1}` : '';
   }
+  /* 12-10 망령 「로그도 웹툴 대사창 · 스탠딩 느낌으로」: 그 줄을 말할 때 서 있던 스탠딩 그림 주소 — 로그 파일(pack)에 su 로 실어 정리기 「무대 판」이 쓴다.
+    표정 번호가 없는 줄(스탠딩 한 장뿐인 인물)은 지금 서 있는 칸. 초상으로 말한 줄(-1)은 없음 */
+  function standSrcOf(d) {
+    const U = window.OM_RP_UI;
+    if (!d || !d.k || !U || !U.charOf || +d.sx === -1) return '';
+    const c = U.charOf(d.k);
+    const st = c && (c.stands || [])[d.sx != null ? +d.sx : +c.active || 0];
+    return st && st.src ? absImg(st.src) : '';
+  }
   function logFx() {
     const last = {};
     const EMO = window.OM_EMO;
@@ -6184,6 +6193,10 @@
         if (r.kind === 'chat' && data && data.sx != null && !data.lab) {
           const lab = standLabelOf(data);
           if (lab) data = Object.assign({}, data, { lab });
+        }
+        if (r.kind === 'chat' && data && !data.su && !data.sms && !isOoc(r)) {
+          const su = standSrcOf(data);
+          if (su) data = Object.assign({}, data, { su });
         }
         if (r.kind === 'chat' && data && data.nf && data.t && !isOoc(r)) {
           const f = lineFmt(data);
