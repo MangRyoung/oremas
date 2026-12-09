@@ -8712,7 +8712,8 @@ window.OM_RP_UI = (() => {
      그 줄이 읽고 누르는 것 셋 — 화자의 표정 목록 · 표정 바꾸기 · 대사 없는 감정 연출. 연출은 방 신호(emo)로 모두에게 가고, 배틀 화면에서는 대사창에 뜬다(bsayEmote) */
   function standsOfKey(key) {
     const c = charOf(key);
-    return c ? { labels: c.stands.map(stand => stand.label || ''), active: c.active } : { labels: [], active: 0 };
+    /* 12-09 09:06 망령 「표정은 등록된 것만 나오게」: 그림이 없는 표정 칸은 null 로 준다(차례 번호는 그대로 — 탁자가 건너뛴다) */
+    return c ? { labels: c.stands.map(stand => (stand.src ? stand.label || '' : null)), active: c.active } : { labels: [], active: 0 };
   }
   async function standSetKey(key, index) {
     const c = charOf(key);
