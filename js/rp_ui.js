@@ -9630,6 +9630,8 @@ window.OM_RP_UI = (() => {
     return board ? { el: board, slots: ['left', 'right', 'left2', 'right2'], tall: true } : null;
   }
   /* 12-01 망령 「저기 반칸을 RP쪽의 스탠딩 대사 나오게」: 시노비 플롯 화면은 플롯 칸 아래 절반(.sgb-saybox)이 대사창 자리 */
+  /* 세로 대사창(스탠딩 + 말풍선)이 서려면 필요한 높이(px) */
+  const SAY_ROOM = 320;
   function bsayPlace() {
     const L = BSAY.el;
     if (!L) return;
@@ -9645,8 +9647,15 @@ window.OM_RP_UI = (() => {
     const mbH = mb && getComputedStyle(mb).display !== 'none' ? mb.getBoundingClientRect().height : 0;
     /* 12-09: 화면이 통째로 굴러가는 방(아컴호러 탁자)에서는 자리가 위 띠 밑으로 올라가므로, 굴러가는 칸(.body)의 위쪽에서 자른다 */
     const hold = document.querySelector('.body');
-    const top = Math.max(r.top, hold ? hold.getBoundingClientRect().top : 0),
+    const holdTop = hold ? hold.getBoundingClientRect().top : 0;
+    let top = Math.max(r.top, holdTop),
       bot = Math.min(r.bottom, innerHeight - mbH);
+    /* 12-09 09:14 망령 「대사 쳐도 스탠딩 안 나오고 감정 눌러도 감정 안 나오는데」: 아컴호러 탁자는 화면이 길어 매트(표정 · 감정 단추)를 보고 있으면 지도 판이 화면 밖이다 —
+       판이 화면에 넉넉히(SAY_ROOM) 안 보이면 지금 보이는 탁자 화면 전체를 자리로 쓴다 */
+    if (frame && frame.tall && bot - top < SAY_ROOM) {
+      top = Math.max(holdTop, 0);
+      bot = innerHeight - mbH;
+    }
     L.style.display = bot - top > 80 ? '' : 'none';
     Object.assign(L.style, { left: r.left + 'px', top: top + 'px', width: r.width + 'px', height: Math.max(0, bot - top) + 'px' });
     /* 12-01 망령 (플롯 칸 대사창 그림) 「짤리는데?」: 스탠딩은 대사창 높이를 넘지 않는다 — 자리 높이를 css 에 알려 준다(--sayh) */
