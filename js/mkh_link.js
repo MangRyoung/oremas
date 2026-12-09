@@ -13,8 +13,29 @@ window.OM_MKH_UI = (() => {
     const { v } = await response.json();
     await A().loadScript(`${BASE}room/embed.js?v=${v}`);
   }
+  /* 12-09 09:54 망령 「탁자에서 BGM 틀 방법이 없네」: 탁자 위에 웹툴의 BGM 위젯(곡 · 음량 · 고르기 — rp_ui bgmWidgetHtml)을 한 줄 둔다.
+     탁자는 shadow root 안이라 웹툴 스타일이 안 닿으므로 위젯은 그 바깥(탁자 묶음 앞)에 놓는다. 곡이 바뀌었을 때만 다시 그린다 */
+  function bgmBar(el) {
+    const R = window.OM_RP_UI;
+    if (!R || !R.bgmWidgetHtml) return;
+    let bar = el.querySelector(':scope > .mkh-bgm');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'mkh-bgm';
+      el.prepend(bar);
+    }
+    const html = R.bgmWidgetHtml();
+    if (bar._html !== html) {
+      bar.innerHTML = html;
+      bar._html = html;
+      R.bindBgmWidget(bar);
+    }
+  }
   function render(el) {
-    if (window.MKH && window.MKH.room) return window.MKH.room.mount(el);
+    if (window.MKH && window.MKH.room) {
+      window.MKH.room.mount(el);
+      return bgmBar(el);
+    }
     el.innerHTML = '<div class="lobby muted">아컴호러 탁자를 불러오는 중…</div>';
     if (!loading) {
       loading = loadEmbed().then(

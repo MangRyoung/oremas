@@ -6012,3 +6012,6 @@ body.v-wide:not(.mkh-side):not(.mkh-top) .side .inbox{padding:5px 8px;border-top
 /* 12-09 로비 「접어 둔 방」(app.js FOLD): 내 방 목록 아래에 접힌 묶음 */
 .rmfold{margin-top:14px}.rmfold>summary{cursor:pointer;font-family:var(--head);font-size:15px;padding:6px 2px;opacity:.8}.rmfold>summary small{opacity:.7}
 .rmfold .rmgrid{margin-top:8px;opacity:.85}
+/* 12-09 아컴호러 탁자 위의 BGM 위젯 줄(js/mkh_link.js bgmBar) */
+.mkh-bgm{display:flex;justify-content:flex-end;padding:4px 8px 0}
+.mkh-bgm .bgmw{margin-right:0}
