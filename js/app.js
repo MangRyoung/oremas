@@ -46,6 +46,16 @@
       } catch (e) {}
     }
   };
+  /* 12-09 망령 「방도 슬슬 숨기기 설정 있긴 해야겠다」 — 고른 것: 「내 목록에서만 접기」 · 켜는 곳은 「로비 방 목록, 방 설정 안」.
+     안 쓰는 방(시험 방 등)을 내 로비의 「접어 둔 방」으로 내려 둔다. 남에게는 그대로 보이고 방도 그대로다. 이 기기의 이 계정에만 기억한다(localStorage om_fold_<uid>) */
+  const FOLD = {
+    list: uid => LS.get('om_fold_' + uid, []),
+    has: (uid, id) => FOLD.list(uid).includes(id),
+    set(uid, id, on) {
+      const rest = FOLD.list(uid).filter(x => x !== id);
+      LS.set('om_fold_' + uid, on ? rest.concat(id) : rest);
+    }
+  };
   /* 계정 로그인 (2026-10-23): 로그인 표(token)는 「로그인 유지」면 localStorage, 아니면 sessionStorage(창을 닫으면 로그아웃). 방에서는 비밀값 자리에 'u:'+token */
   const ACCT = {
     get() {
@@ -364,13 +374,16 @@
     } catch (e) {}
     const upd = r => String((peek[r.id] || {}).updated_at || '');
     const sorted = rooms.slice().sort((a, b) => upd(b).localeCompare(upd(a)));
+    const folded = FOLD.list(me.uid);
+    const open = sorted.filter(r => !folded.includes(r.id)),
+      kept = sorted.filter(r => folded.includes(r.id));
     const tile = r => {
       const pk = peek[r.id] || {};
       const bg = (pk.bg && pk.bg.src) || '';
       const gm = r.role === 'gm';
       const when = pk.updated_at ? ago(new Date(pk.updated_at).getTime()) : '';
       return `<div class="rmt ${gm ? 'gm' : 'pl'}" data-go="${esc(r.id)}" data-q="${esc(String(r.name || r.id).toLowerCase())}" tabindex="0" role="link" aria-label="${esc((r.name || r.id) + ' 들어가기')}"><div class="rmt-bg" style="${bg ? `background-image:url('${cssu(bg)}')` : ''}"></div><div class="rmt-in">
-   <div class="rmt-top"><span class="badge ${gm ? 'gm' : 'seat'}">${gm ? 'GM' : 'PL'}</span>${gm ? '' : `<span class="rmt-seat">${r.seat ? '자리 있음' : '자리 아직'}</span>`}<span class="sp"></span>${gm ? `<button type="button" class="rmb" data-rmren="${esc(r.id)}" title="방 이름 바꾸기" aria-label="방 이름 바꾸기">✎</button><button type="button" class="rmb" data-rmkill="${esc(r.id)}" title="방 지우기" aria-label="방 지우기">🗑</button>` : ''}${me.admin ? `<button type="button" class="rmb" data-rmcopy="${esc(r.id)}" title="방 복제 — 설정 · 무대 · 시트 · 권한을 그대로 새 방으로" aria-label="방 복제">⧉</button>` : ''}</div>
+   <div class="rmt-top"><span class="badge ${gm ? 'gm' : 'seat'}">${gm ? 'GM' : 'PL'}</span>${gm ? '' : `<span class="rmt-seat">${r.seat ? '자리 있음' : '자리 아직'}</span>`}<span class="sp"></span><button type="button" class="rmb" data-rmfold="${esc(r.id)}" title="${folded.includes(r.id) ? '내 방 목록으로 다시 올린다' : '내 로비에서 접어 둔다 — 방은 그대로, 남에게도 그대로 보인다'}">${folded.includes(r.id) ? '펼치기' : '접기'}</button>${gm ? `<button type="button" class="rmb" data-rmren="${esc(r.id)}" title="방 이름 바꾸기" aria-label="방 이름 바꾸기">✎</button><button type="button" class="rmb" data-rmkill="${esc(r.id)}" title="방 지우기" aria-label="방 지우기">🗑</button>` : ''}${me.admin ? `<button type="button" class="rmb" data-rmcopy="${esc(r.id)}" title="방 복제 — 설정 · 무대 · 시트 · 권한을 그대로 새 방으로" aria-label="방 복제">⧉</button>` : ''}</div>
    <div class="rmt-nm">${esc(r.name || r.id)}</div>
    <div class="rmt-meta">${pk.scene === 'battle' ? '⚔ 배틀' : '🎬 RP'}${pk.bg && pk.bg.name ? ' · ' + esc(pk.bg.name) : ''}${when ? ' · ' + esc(when) : ''}</div><span class="rmt-go">들어가기 ▶</span></div></div>`;
     };
@@ -380,7 +393,7 @@
    <div class="lbacts">${me.admin ? '<button class="btn sm pri" id="hmAdmin" title="계정 · 권한 · 방 · 방 기본값">⚙ 관리자 패널</button>' : ''}<button class="btn sm" id="hmMe">내 계정</button><button class="btn sm ghost" id="hmOut">로그아웃</button></div></header>
   <div class="lbgrid">
    <section class="lbmain"><div class="lbh"><h2>내 방 <small>${rooms.length}</small></h2><span class="sp"></span>${rooms.length > 4 ? '<input type="search" id="rmQ" placeholder="방 찾기" autocomplete="off">' : ''}</div>
-    ${rooms.length ? `<div class="rmgrid">${sorted.map(tile).join('')}</div>` : '<div class="empty lbempty">아직 권한이 있는 방이 없다. 오른쪽에서 방을 만들거나, 방 링크로 들어가 자리에 앉으면 여기 생긴다.</div>'}</section>
+    ${rooms.length ? `<div class="rmgrid">${open.map(tile).join('')}</div>${kept.length ? `<details class="rmfold"><summary>접어 둔 방 <small>${kept.length}</small></summary><div class="rmgrid">${kept.map(tile).join('')}</div></details>` : ''}` : '<div class="empty lbempty">아직 권한이 있는 방이 없다. 오른쪽에서 방을 만들거나, 방 링크로 들어가 자리에 앉으면 여기 생긴다.</div>'}</section>
    <aside class="lbside">
     ${
       me.admin
@@ -440,6 +453,14 @@
             'om_rooms',
             LS.get('om_rooms', []).filter(r => r.id !== id)
           );
+          renderHome();
+        })
+    );
+    app.querySelectorAll('[data-rmfold]').forEach(
+      b =>
+        (b.onclick = () => {
+          const id = b.dataset.rmfold;
+          FOLD.set(me.uid, id, !FOLD.has(me.uid, id));
           renderHome();
         })
     );
@@ -7107,9 +7128,13 @@
   ${card('🪑', '자리', `<div class="row"><button class="btn sm" id="seatMgr">자리 관리</button></div>`)}
   ${card('🔐', '입장', `${sw('acctOnly', !!(r.settings || {}).accountOnly, '계정 전용 방', '켜면 로그인해야 들어오고, 관리자가 PL 권한을 준 계정만 자리에 앉는다. 예전 방 링크 · GM 링크 · 기기에 기억된 자리는 안 먹힌다 (관리자는 언제나 GM)')}<div class="pf-note">GM · PL 권한은 로비의 「계정 관리」(관리자)에서 준다. 끈 방에서는 로그인한 누구나 들어와 자리에 앉을 수 있고, 앉으면 그 자리가 계정에 붙는다 (PL 권한이 저절로 생긴다).</div>`)}</div>`
       : '';
+    const myUid = (ACCT.get() || {}).uid || '';
+    const foldCard = myUid
+      ? `<div class="pf">${card('🗂', '내 로비', sw('foldRoom', FOLD.has(myUid, r.id), '이 방을 내 로비에서 접어 두기', '로비의 「접어 둔 방」으로 내려간다. 방은 그대로이고 남에게도 그대로 보인다 — 이 기기의 내 계정에만 기억한다'))}</div>`
+      : '';
     const m = openModal(`<div class="mhead"><h2>설정</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
   <div class="pf-tabs"><button data-stab="me" class="${SET_TAB === 'me' ? 'on' : ''}"><span>내 설정</span></button>${isGm ? `<button data-stab="room" class="${SET_TAB === 'room' ? 'on' : ''}"><span>방 설정</span></button>${window.OM_BBS_UI && window.OM_BBS_UI.dcMount ? `<button data-stab="dc" class="${SET_TAB === 'dc' ? 'on' : ''}"><span>디스코드</span></button>` : ''}` : `<button class="ghost" id="seatMgr2"><span>자리 옮기기</span></button>`}</div>
-  <div id="setBody" class="pf-host">${SET_TAB === 'room' && isGm ? room : SET_TAB === 'dc' && isGm ? '' : window.OM_PREFS ? window.OM_PREFS.html() : ''}</div>`);
+  <div id="setBody" class="pf-host">${SET_TAB === 'room' && isGm ? room : SET_TAB === 'dc' && isGm ? '' : (window.OM_PREFS ? window.OM_PREFS.html() : '') + foldCard}</div>`);
     m.classList.add('setmodal');
     m.querySelectorAll('[data-stab]').forEach(
       b =>
@@ -7127,6 +7152,8 @@
     if (SET_TAB === 'me' || !isGm) {
       const host = $('#setBody', m);
       if (window.OM_PREFS) window.OM_PREFS.bind(host);
+      const fold = $('#foldRoom', m);
+      if (fold) fold.onchange = () => FOLD.set(myUid, r.id, fold.checked);
       return;
     }
     /* 11-02 망령 「디스코드 설정은 설정 → 방 설정 옆에」: 학교 게시판 · 시트 「한 장 요약 → 디코로」가 가는 곳 (js/bbs_ui.js dcMount) */

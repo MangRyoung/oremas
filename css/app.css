@@ -6008,3 +6008,7 @@ body.v-wide:not(.mkh-side):not(.mkh-top) .side .inbox{padding:5px 8px;border-top
 .bsayL.tall .bsay.center .bsay-bub.rpb{width:100%;box-sizing:border-box}
 .bsayL.tall .bsay.center{z-index:3}
 .bsayL.tall .bsay:is(.left,.right,.left2,.right2) .bsay-st{height:calc(clamp(150px,25vh,280px) * var(--bs,1))}
+
+/* 12-09 로비 「접어 둔 방」(app.js FOLD): 내 방 목록 아래에 접힌 묶음 */
+.rmfold{margin-top:14px}.rmfold>summary{cursor:pointer;font-family:var(--head);font-size:15px;padding:6px 2px;opacity:.8}.rmfold>summary small{opacity:.7}
+.rmfold .rmgrid{margin-top:8px;opacity:.85}
