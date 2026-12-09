@@ -9856,10 +9856,26 @@ window.OM_RP_UI = (() => {
     if (!window.OM_EMO.play(box, em)) return;
     const icon = box.querySelector(':scope>.emo-bub');
     if (!icon) return;
-    const inner = /\bright2?\b/.test(box.className) ? 0.18 : 0.82;
     icon.classList.add('emo-head');
-    icon.style.left = st.offsetLeft + st.offsetWidth * inner + 'px';
-    icon.style.top = st.offsetTop + st.offsetHeight * 0.1 + 'px';
+    placeOnHead(icon, st, /\bright2?\b/.test(box.className) ? 0.18 : 0.82);
+  }
+  /* 스탠딩 칸은 그림보다 클 수 있다(그림은 칸 아래에 맞춰 줄어 들어간다 — 휴대폰의 큰 대사창) → 칸이 아니라 그 안의 그림 자리를 재서 머리 높이에 놓는다.
+     그림 크기를 아직 모르면 칸 크기로 먼저 놓고, 알게 되면 고쳐 놓는다. inner = 가로로 어디쯤(0 왼쪽 ~ 1 오른쪽) */
+  function placeOnHead(icon, st, inner) {
+    const put = (width, height) => {
+      icon.style.left = st.offsetLeft + (st.offsetWidth - width) / 2 + width * inner + 'px';
+      icon.style.top = st.offsetTop + (st.offsetHeight - height) + height * 0.1 + 'px';
+    };
+    put(st.offsetWidth, st.offsetHeight);
+    const src = (st.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/) || [])[1];
+    if (!src) return;
+    const probe = new Image();
+    probe.onload = () => {
+      if (!probe.naturalWidth || !probe.naturalHeight) return;
+      const scale = Math.min(st.offsetWidth / probe.naturalWidth, st.offsetHeight / probe.naturalHeight);
+      put(probe.naturalWidth * scale, probe.naturalHeight * scale);
+    };
+    probe.src = src;
   }
   /* 11-08 망령: 배틀 탭(오른쪽 채팅) 입력줄도 세션 무대 입력줄처럼 「@표정 "대사"」 · 「!감정 대사」 — 표정을 바꾸고, 줄에 sx(보낼 때 표정) · em(감정)을 붙인다.
     돌려줌 null = 보낼 줄 없음(표정만 바꿈 · 감정만 연출 · 없는 표정) / {t, X} */
