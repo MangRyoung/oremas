@@ -9621,10 +9621,23 @@ window.OM_RP_UI = (() => {
   /* 12-09 망령 「스탠딩은 마찬가지로 최대 4명까진 동시에 나올 수 있게」: 자리 목록은 대사창 자리(sayFrame)가 정한다 —
      시노비 플롯 칸은 둘(left · right), 아컴호러 판은 넷(바깥 left · right, 안쪽 left2 · right2) */
   const BSAY_DUO = {};
+  /* 12-10 망령 「대사창 스탠딩의 왼쪽 · 오른쪽 자리가 말한 차례에 따라 바뀌어요 — 어느 정도 고정시키는 편이 나을 듯」:
+     전장에 선 화자(아컴호러 = 탁자에 앉은 조사자 차례, 시노비 = 탈락하지 않은 닌자)는 그 차례대로 자리를 하나씩 정해 둔다 — 어느 창에서 봐도 같은 자리.
+     정해진 자리가 없는 화자(그 밖의 인물)는 비어 있는 자리 → 가장 오래된 자리, 다만 정해진 자리는 되도록 피한다 */
+  function bsayHomes(sides) {
+    const keys = battleSpkKeys(new Set()).front || [];
+    return Object.fromEntries(keys.slice(0, sides.length).map((key, index) => [key, sides[index]]));
+  }
   function bsayDuoSide(key, sides) {
+    const homes = bsayHomes(sides);
+    if (homes[key]) {
+      BSAY_DUO[homes[key]] = { key, at: Date.now() };
+      return homes[key];
+    }
+    const homeSlots = new Set(Object.values(homes));
     const shown = slot => !!(BSAY.el && BSAY.el.querySelector(`.bsay.${slot}`));
     const mine = sides.find(slot => BSAY_DUO[slot] && BSAY_DUO[slot].key === key && shown(slot));
-    const free = sides.find(slot => !shown(slot));
+    const free = sides.find(slot => !shown(slot) && !homeSlots.has(slot)) || sides.find(slot => !shown(slot));
     const oldest = sides.slice().sort((a, b) => (BSAY_DUO[a] || { at: 0 }).at - (BSAY_DUO[b] || { at: 0 }).at)[0];
     const side = mine || free || oldest;
     BSAY_DUO[side] = { key, at: Date.now() };
