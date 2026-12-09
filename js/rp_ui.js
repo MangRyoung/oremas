@@ -10230,6 +10230,13 @@ window.OM_RP_UI = (() => {
     }
   });
   /* RP 를 떠나면 채팅창 머리의 BGM · 콘솔 칸도 치운다 */
+  /* 12-09 10:05 망령 「BGM은 저기 넣자」(채팅창 머리, 방 이름과 아이콘 사이): 아컴호러 탁자도 RP 처럼 BGM 위젯을 채팅창 머리 칸(psSync)에 둔다.
+     넓은 화면에서 넣었으면 true — 좁은 화면은 false 를 돌려 탁자 위 줄(mkh_link bgmBar)을 그대로 쓰게 한다 */
+  function bgmSlot() {
+    const wide = innerWidth > 760 && !!document.querySelector('.side .phone .ptitle .plogs');
+    psSync(wide, `<span class="prpr"><span class="rpbgmw">${bgmWidgetHtml()}</span></span>`);
+    return wide;
+  }
   function psClear() {
     for (const id of ['prpslot', 'prprow', 'prpgm']) {
       const e = document.getElementById(id);
@@ -10615,6 +10622,7 @@ window.OM_RP_UI = (() => {
     linePrep,
     splitMixed,
     psClear,
+    bgmSlot,
     onClueEv,
     openClueBox,
     stageEnter,

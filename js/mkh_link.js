@@ -19,6 +19,10 @@ window.OM_MKH_UI = (() => {
     const R = window.OM_RP_UI;
     if (!R || !R.bgmWidgetHtml) return;
     let bar = el.querySelector(':scope > .mkh-bgm');
+    if (R.bgmSlot()) {
+      if (bar) bar.remove();
+      return;
+    }
     if (!bar) {
       bar = document.createElement('div');
       bar.className = 'mkh-bgm';
