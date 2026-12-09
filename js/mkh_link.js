@@ -41,19 +41,39 @@ window.OM_MKH_UI = (() => {
       return bgmBar(el);
     }
     el.innerHTML = '<div class="lobby muted">아컴호러 탁자를 불러오는 중…</div>';
-    if (!loading) {
-      loading = loadEmbed().then(
+    if (!el._waiting) {
+      el._waiting = true;
+      ensure().then(
         () => A().renderScene(),
-        error => {
-          loading = null;
-          A().toast('아컴호러 탁자를 불러오지 못했어요: ' + error.message);
-        }
+        error => A().toast('아컴호러 탁자를 불러오지 못했어요: ' + error.message)
       );
     }
   }
-  /* 채팅 줄 카드(data.mkh): 그리는 것도 망캄호러 쪽(room/log.js). 탁자 조각을 아직 안 받았으면 null — 웹툴이 보통 글 줄로 보인다 */
+  /* 탁자 조각(room/embed.js)을 한 번만 받는다. 실패하면 다음에 다시 */
+  function ensure() {
+    if (!loading) {
+      loading = loadEmbed().catch(error => {
+        loading = null;
+        throw error;
+      });
+    }
+    return loading;
+  }
+  /* 채팅 줄 카드(data.mkh): 그리는 것도 망캄호러 쪽(room/log.js). 탁자 조각을 아직 안 받았으면 null — 웹툴이 보통 글 줄로 보이고,
+     12-10 08:51 망령 「이런거 ui도 좀 꾸며봐」: 탁자 탭을 열지 않은 채팅에서도 조각을 받아 두고(warm), 준비되면 지난 줄까지 카드로 다시 그린다(app relog) */
   function logCard(d) {
-    return window.MKH && window.MKH.roomlog ? window.MKH.roomlog.card(d) : null;
+    if (window.MKH && window.MKH.roomlog) return window.MKH.roomlog.card(d);
+    warm();
+    return null;
+  }
+  let warmed = false;
+  function warm() {
+    if (warmed) return;
+    warmed = true;
+    ensure().then(
+      () => window.MKH.room.warm && window.MKH.room.warm(),
+      () => (warmed = false)
+    );
   }
   /* 배틀 대사창(rp_ui battleSay)이 스탠딩 · 대사를 띄울 자리(탁자의 지도 판). 탁자가 아직 없으면 null */
   function sayBox() {

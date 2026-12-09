@@ -3483,6 +3483,11 @@
     for (const h of H) if (id >= h.a && id <= h.z) return true;
     return false;
   }
+  /* 12-10 08:51 망령 「이런거 ui도 좀 꾸며봐」: 늦게 오는 모듈(아컴호러 탁자의 채팅 카드)이 준비되면 지난 줄도 그 카드로 다시 그린다 */
+  function relog() {
+    LOGV++;
+    renderLog();
+  }
   function renderLog(scroll) {
     const el = $('#log');
     if (!el) return;
@@ -7545,6 +7550,7 @@
     logSecs,
     logHides,
     renderLog,
+    relog,
     openClearLog,
     itemBanWhy,
     itemOk,
