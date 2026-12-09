@@ -9656,6 +9656,8 @@ window.OM_RP_UI = (() => {
       top = Math.max(holdTop, 0);
       bot = innerHeight - mbH;
     }
+    /* 12-09 아컴호러 탁자는 손 줄을 화면 아래에 붙여 둔다 — 스탠딩이 그 위에 서게 아래 끝을 손 줄 위로 올린다 */
+    if (frame && frame.tall && window.OM_MKH_UI.sayFloor) bot = Math.min(bot, window.OM_MKH_UI.sayFloor());
     L.style.display = bot - top > 80 ? '' : 'none';
     Object.assign(L.style, { left: r.left + 'px', top: top + 'px', width: r.width + 'px', height: Math.max(0, bot - top) + 'px' });
     /* 12-01 망령 (플롯 칸 대사창 그림) 「짤리는데?」: 스탠딩은 대사창 높이를 넘지 않는다 — 자리 높이를 css 에 알려 준다(--sayh) */

@@ -55,5 +55,9 @@ window.OM_MKH_UI = (() => {
   function sayBox() {
     return window.MKH && window.MKH.room && window.MKH.room.sayBox ? window.MKH.room.sayBox() : null;
   }
-  return { render, logCard, sayBox };
+  /* 대사창이 내려올 수 있는 아래 끝(화면 좌표) — 탁자가 화면 아래에 붙여 둔 손 줄 위쪽. 없으면 한계 없음 */
+  function sayFloor() {
+    return window.MKH && window.MKH.room && window.MKH.room.sayFloor ? window.MKH.room.sayFloor() : Infinity;
+  }
+  return { render, logCard, sayBox, sayFloor };
 })();
