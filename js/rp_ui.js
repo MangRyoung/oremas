@@ -9393,7 +9393,7 @@ window.OM_RP_UI = (() => {
     setTimeout(() => document.addEventListener('pointerdown', spkPickOut, true), 0);
   }
   /* ----- 10-25 망령: 배틀 화자 줄 (GM) — 「시합 개시 · 턴 진행」 줄 아래. GM · 배틀 중 트레이너/포켓몬(필드 먼저) · 인물(NPC)로 채팅 화자를 바꾼다.
-    접기 · 대사창(배틀 말풍선) 켜기/끄기 · 스탠딩 크기는 이 브라우저에만 (om_bspk_open · om_bsay_on · om_bsay_scale) */
+    접기 · 대사창(배틀 말풍선) 켜기/끄기 · 스탠딩 크기는 이 브라우저에만 (om_bspk_open), 대사창 켜기 · 스탠딩 크기는 방마다 따로(om_bsay_on_<방> · om_bsay_scale_<방>) */
   const LSg = (k, d) => {
     try {
       const v = localStorage.getItem(k);
@@ -9408,10 +9408,21 @@ window.OM_RP_UI = (() => {
     } catch (e) {}
   };
   const BSP = {
-    open: LSg('om_bspk_open', '1') !== '0',
-    on: LSg('om_bsay_on', '1') !== '0',
-    sc: Math.max(60, Math.min(200, +LSg('om_bsay_scale', '150') || 150))
+    open: LSg('om_bspk_open', '1') !== '0'
   };
+  /* 12-09 망령 「다른 쪽에서 꺼뒀더니 꺼져있구나 이건 분리 시켜놔」: 대사창 켜기는 이 브라우저의 방마다 따로 기억한다(안 정한 방은 켜짐).
+     전에는 열쇠 하나(om_bsay_on)라 한 방에서 끄면 아컴호러 방에서도 스탠딩이 안 떴다 */
+  function bsayOnKey() {
+    return 'om_bsay_on_' + (A().ST.room || '');
+  }
+  function bsayOn() {
+    return LSg(bsayOnKey(), '1') !== '0';
+  }
+  /* 스탠딩 크기(%)도 방마다 따로 — 이 방에서 안 정했으면 전에 쓰던 브라우저 공통 값(om_bsay_scale) */
+  function bsayScale() {
+    const saved = LSg('om_bsay_scale_' + (A().ST.room || ''), '') || LSg('om_bsay_scale', '150');
+    return Math.max(60, Math.min(200, +saved || 150));
+  }
   /* 📌 고정: GM 이 배틀 화자 줄에 늘 둘 화자 (방에 저장 rp.bspkPin) — 아직 한 번도 안 정했으면 숨기지 않은 인물(NPC) 전부 */
   function bspkPins() {
     const v = R().bspkPin;
@@ -9425,7 +9436,7 @@ window.OM_RP_UI = (() => {
     await A().set(['rp', 'bspkPin'], [...new Set(L)]);
   }
   function bsayToggleHtml() {
-    return `<button type="button" class="btn sm ${BSP.on ? 'pri' : 'ghost'} bsaytog" data-bspk="on" title="배틀 말풍선(대사창) 켜기 · 끄기 — 이 브라우저에서만">💬<span class="lbl"> 대사창</span> ${BSP.on ? 'ON' : 'OFF'}</button>`;
+    return `<button type="button" class="btn sm ${bsayOn() ? 'pri' : 'ghost'} bsaytog" data-bspk="on" title="배틀 말풍선(대사창) 켜기 · 끄기 — 이 브라우저의 이 방에서만">💬<span class="lbl"> 대사창</span> ${bsayOn() ? 'ON' : 'OFF'}</button>`;
   }
   function bspkHtml() {
     const ST = A().ST;
@@ -9440,7 +9451,7 @@ window.OM_RP_UI = (() => {
       return `<button type="button" class="spk ${k === cur ? 'on' : ''}${pin ? ' pin' : ''}" data-bspk-k="${esc(k)}" title="${esc(i.name)}${i.sub ? ' — ' + esc(i.sub) : ''}${pin ? ' · × 로 이 줄에서 빼기' : ''}">${pin ? `<u class="bspk-x" data-bspk-x="${esc(k)}" title="이 줄에서 빼기">×</u>` : ''}<i style="${i.av ? `background-image:url('${cssu(i.av)}')` : ''}">${i.av ? '' : esc(k === 'gm' ? 'GM' : [...i.name].slice(0, 2).join(''))}</i><span>${esc(k === 'gm' ? 'GM (나레이션)' : i.name)}</span>${bs.field.has(k) ? '<em class="bspk-fd">필드</em>' : ''}</button>`;
     };
     const sep = t => `<span class="bspk-sep">${t}</span>`;
-    return `<div class="bspk ${BSP.open ? '' : 'shut'}"><div class="bspk-h"><button type="button" class="btn sm ghost" data-bspk="fold" title="화자 줄 접기 · 펴기 (스탠딩 크기 · 미리보기도 여기)">🎭 화자 · 스탠딩 ${BSP.open ? '▴' : '▾'}</button>${BSP.open ? `<span class="bspk-opt"><label title="배틀 말풍선의 스탠딩 크기 — 이 브라우저에만">스탠딩 크기 <input type="range" min="60" max="200" step="10" value="${BSP.sc}" data-bspk="sc"><b data-bspk-v>${BSP.sc}%</b></label><button type="button" class="btn xs ghost" data-bspk="test" title="지금 화자로 말풍선 미리보기 (나만 보인다)">미리보기</button></span>` : `<span class="small dim bspk-now">지금 화자: <b>${esc(spkInfo(cur).name)}</b></span>`}</div>
+    return `<div class="bspk ${BSP.open ? '' : 'shut'}"><div class="bspk-h"><button type="button" class="btn sm ghost" data-bspk="fold" title="화자 줄 접기 · 펴기 (스탠딩 크기 · 미리보기도 여기)">🎭 화자 · 스탠딩 ${BSP.open ? '▴' : '▾'}</button>${BSP.open ? `<span class="bspk-opt"><label title="배틀 말풍선의 스탠딩 크기 — 이 브라우저에만">스탠딩 크기 <input type="range" min="60" max="200" step="10" value="${bsayScale()}" data-bspk="sc"><b data-bspk-v>${bsayScale()}%</b></label><button type="button" class="btn xs ghost" data-bspk="test" title="지금 화자로 말풍선 미리보기 (나만 보인다)">미리보기</button></span>` : `<span class="small dim bspk-now">지금 화자: <b>${esc(spkInfo(cur).name)}</b></span>`}</div>
    ${BSP.open ? `<div class="spkbar bspk-row">${chip('gm')}<button type="button" class="spk add" data-bspk="pin" title="배틀에 안 나온 인물을 이 줄에 늘 두기 (방 전체 · GM)"><i>＋</i><span>인물 추가</span></button><button type="button" class="spk add" data-bspk="more" title="모든 화자에서 찾아 이번만 말하기"><i>⋯</i><span>더 찾기</span></button>${bs.front.length ? sep('⚔ 필드') + bs.front.map(k => chip(k)).join('') : ''}${pins.length ? sep('📌 고정') + pins.map(k => chip(k, true)).join('') : ''}${bs.bench.length ? sep('벤치') + bs.bench.map(k => chip(k)).join('') : ''}</div>` : ''}</div>`;
   }
   function bspkSet(k, el) {
@@ -9458,11 +9469,11 @@ window.OM_RP_UI = (() => {
   }
   /* 배틀 말풍선(대사창) 켜고 끄기 — 이 브라우저에만. 아컴호러 탁자의 메뉴도 이것을 부른다(망캄호러 room/table.js) */
   function bsayToggle() {
-    BSP.on = !BSP.on;
-    LSs('om_bsay_on', BSP.on ? '1' : '0');
-    if (!BSP.on && BSAY.el) BSAY.el.innerHTML = '';
-    A().toast(BSP.on ? '배틀 말풍선을 켰다' : '배틀 말풍선을 껐다 (이 브라우저)');
-    return BSP.on;
+    const on = !bsayOn();
+    LSs(bsayOnKey(), on ? '1' : '0');
+    if (!on && BSAY.el) BSAY.el.innerHTML = '';
+    A().toast(on ? '배틀 말풍선을 켰다 (이 방)' : '배틀 말풍선을 껐다 (이 브라우저의 이 방)');
+    return on;
   }
   function bspkBind(el) {
     const box = el.querySelector('.bspk');
@@ -9549,11 +9560,10 @@ window.OM_RP_UI = (() => {
           });
       if (k === 'sc')
         b.oninput = () => {
-          BSP.sc = +b.value;
-          LSs('om_bsay_scale', String(BSP.sc));
+          LSs('om_bsay_scale_' + (A().ST.room || ''), String(+b.value));
           const v = box.querySelector('[data-bspk-v]');
-          if (v) v.textContent = BSP.sc + '%';
-          if (BSAY.el) BSAY.el.style.setProperty('--bs', BSP.sc / 100);
+          if (v) v.textContent = bsayScale() + '%';
+          if (BSAY.el) BSAY.el.style.setProperty('--bs', bsayScale() / 100);
         };
       if (k === 'test')
         b.onclick = () => {
@@ -9666,7 +9676,7 @@ window.OM_RP_UI = (() => {
   function battleSay(row, force) {
     try {
       if (A().view !== 'battle' || !row || row.kind !== 'chat') return;
-      if (!BSP.on && !force) return;
+      if (!bsayOn() && !force) return;
       const d = row.data || {};
       if (!d.t || d.ch === 'ooc' || d.sms || d.bat || d.clear) return;
       const key0 = bsayKey(row);
@@ -9764,7 +9774,7 @@ window.OM_RP_UI = (() => {
         }, ms);
         return;
       }
-      BSAY.el.style.setProperty('--bs', BSP.sc / 100);
+      BSAY.el.style.setProperty('--bs', bsayScale() / 100);
       bsayPlace();
       const L = BSAY.el;
       {
@@ -10625,7 +10635,7 @@ window.OM_RP_UI = (() => {
     standsOfKey,
     standSetKey,
     emoteKey,
-    bsayOn: () => BSP.on,
+    bsayOn,
     typingHtml,
     autoFolder,
     bgmMuted,
