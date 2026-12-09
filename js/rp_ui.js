@@ -9845,8 +9845,21 @@ window.OM_RP_UI = (() => {
         }, 2200);
       }
       const bub = box.querySelector('.bsay-bub,.bsvn-bub');
-      if (bub) setTimeout(() => EMO.play(bub, em), 120);
+      const onHead = !!st && !!box.closest('.bsayL.tall');
+      if (onHead) setTimeout(() => emoOnHead(box, st, em), 120);
+      else if (bub) setTimeout(() => EMO.play(bub, em), 120);
     } catch (e) {}
+  }
+  /* 12-09 14:29 망령 「이펙트가 스탠딩보다 훨씬 위에 뜨는데? ㅋㅋ」: 아컴호러 탁자의 세로 대사창(.bsayL.tall)은 말풍선이 스탠딩 위에 얹혀 있어
+     말풍선 머리의 아이콘이 스탠딩에서 한참 위로 떴다 — 그 대사창에서는 아이콘을 스탠딩 머리 옆(판 안쪽)에 붙인다. 다른 방의 대사창은 그대로 말풍선 머리 */
+  function emoOnHead(box, st, em) {
+    if (!window.OM_EMO.play(box, em)) return;
+    const icon = box.querySelector(':scope>.emo-bub');
+    if (!icon) return;
+    const inner = /\bright2?\b/.test(box.className) ? 0.18 : 0.82;
+    icon.classList.add('emo-head');
+    icon.style.left = st.offsetLeft + st.offsetWidth * inner + 'px';
+    icon.style.top = st.offsetTop + st.offsetHeight * 0.1 + 'px';
   }
   /* 11-08 망령: 배틀 탭(오른쪽 채팅) 입력줄도 세션 무대 입력줄처럼 「@표정 "대사"」 · 「!감정 대사」 — 표정을 바꾸고, 줄에 sx(보낼 때 표정) · em(감정)을 붙인다.
     돌려줌 null = 보낼 줄 없음(표정만 바꿈 · 감정만 연출 · 없는 표정) / {t, X} */
