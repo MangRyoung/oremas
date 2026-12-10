@@ -9978,7 +9978,7 @@ window.OM_RP_UI = (() => {
     const ST = A().ST;
     return ST.role === 'seat' && !!ST.seat && voteSeats(v).includes(ST.seat);
   }
-  /* 투표 열기 창의 「투표할 사람」 후보: 로스터 트레이너(추가 파티 ~n · 야생 빼고) + 로스터에 없는 앉은 자리. 분류는 시트 탭과 같은 trCls (PC · 객원 · NPC) */
+  /* 투표 열기 창의 「투표할 사람」 후보: 로스터 트레이너(추가 파티 ~n · 야생 빼고) + 로스터에 없는 앉은 자리. 분류는 시트 탭과 같은 trCls (PC · 객원 · NPC) — 거기서 못 정하면 제작기 종류(NPC 가 아니면 PC) */
   function voterCands() {
     const ST = A().ST;
     const ro = (ST.state.roster || {}).trainers || {};
@@ -9986,7 +9986,8 @@ window.OM_RP_UI = (() => {
     const SH = window.OM_SHEET_UI;
     const c = { r: ST.state.roster || {}, ST, gm: gm() };
     const ids = [...new Set(Object.keys(ro).concat(Object.keys(seats)))].filter(id => !String(id).includes('~') && !(ro[id] || {}).wild);
-    return ids.map(id => ({ id, name: seatName(id), cls: ro[id] && SH && SH.trCls ? SH.trCls(c, id) : '', sat: !!seats[id] }));
+    const clsOf = id => (ro[id] ? (SH && SH.trCls && SH.trCls(c, id)) || (ro[id].kind === 'npc' ? 'npc' : 'pc') : '');
+    return ids.map(id => ({ id, name: seatName(id), cls: clsOf(id), sat: !!seats[id] }));
   }
   function seatName(id) {
     const ST = A().ST;
