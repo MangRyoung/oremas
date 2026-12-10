@@ -9968,7 +9968,7 @@ window.OM_RP_UI = (() => {
     rp.vote = {id,q,opts:[{id,t}],anon,blind,open,at,who?:[좌석],res?:{n:{opt:표},win:[opt],total}}
     표는 각 좌석이 자기 칸 pub/<좌석>/vote = {id,opt,at} 에 넣는다 (좌석이 쓸 수 있는 곳). 같은 단추를 다시 누르면 취소, 다른 단추면 바꾸기.
     GM 이 마감하면 그때 표를 세어 rp.vote.res 에 박고 로그에 결과 한 줄. 「닫기」로 무대에서 내린다. 접기·펴기는 내 화면에서만 */
-  const VOTE = { fold: false, seen: '', hid: '' };
+  const VOTE = { seen: '', hid: '' };
   /* 12-10 망령 「투표 기능 권한자를 따로 정해둘 수 있게 · 이런 건 PC만 투표했으면」: v.who = 투표할 수 있는 자리 목록(없으면 앉은 자리 모두) */
   function voteSeats(v) {
     if (v && Array.isArray(v.who)) return v.who;
@@ -10039,25 +10039,17 @@ window.OM_RP_UI = (() => {
       const c = (t.n || {})[o.id] || 0;
       const pct = hide ? 0 : Math.round((c / Math.max(1, v.open ? Math.max(t.total, 1) : Math.max(t.total, 1))) * 100);
       const ws = (t.who || {})[o.id] || [];
-      return `<button class="vo ${myOpt === o.id ? 'mine' : ''} ${win.includes(o.id) ? 'win' : ''}" data-vote="${esc(o.id)}" ${mayVote ? '' : 'disabled'}><span class="vbar" style="width:${pct}%"></span><span class="vt">${win.includes(o.id) ? '👑 ' : ''}${esc(o.t)}</span>${!v.anon && !hide && ws.length ? `<span class="vwho">${ws.map(s => `<i title="${esc(seatName(s))}">${esc(seatName(s).slice(0, 2))}</i>`).join('')}</span>` : ''}<b class="vc">${hide ? '?' : c}</b></button>`;
+      return `<button class="vo ${myOpt === o.id ? 'mine' : ''} ${win.includes(o.id) ? 'win' : ''}" data-vote="${esc(o.id)}" ${mayVote ? '' : 'disabled'}><span class="vbar" style="width:${pct}%"></span><span class="vt">${win.includes(o.id) ? '👑 ' : ''}${esc(o.t)}</span>${!v.anon && !hide && ws.length ? `<span class="vwho">${ws.map(voterFace).join('')}</span>` : ''}<b class="vc">${hide ? '?' : c}</b></button>`;
     };
     const status = v.open
       ? `${t.total}/${seats.length || '?'}명 투표${v.blind ? ' · 결과는 마감 뒤' : ''}${v.anon ? ' · 익명' : ''}${Array.isArray(v.who) ? ` · ${voterNote(v)}` : ''}`
       : `마감 · ${t.total}표`;
-    const h = `<div class="vote ${VOTE.fold ? 'fold' : ''} ${v.open ? '' : 'done'}"><div class="vhead" data-vf="1"><b>🗳 ${v.open ? '투표' : '투표 결과'}</b><span class="vq">${esc(v.q)}</span><span class="vfold">${VOTE.fold ? '▾' : '▴'}</span><button class="vhide" data-vhide title="잠깐 숨기기 — 작은 단추로 줄어든다. 다시 누르면 펼쳐진다">숨기기</button></div>
-   ${VOTE.fold ? '' : `<div class="vopts">${v.opts.map(opt).join('')}</div><div class="vfoot"><span>${status}</span>${voteHint(v, myOpt)}<span class="sp"></span>${g ? (v.open ? `<button class="btn xs pri" data-vact="close">마감</button><button class="btn xs ghost" data-vact="cancel">취소</button>` : `<button class="btn xs" data-vact="again">다시 열기</button><button class="btn xs ghost" data-vact="dismiss">닫기</button>`) : ''}</div>`}</div>`;
+    const h = `<div class="vote ${v.open ? '' : 'done'}"><div class="vhead" data-vhide title="눌러서 작게 접기"><b>🗳 ${v.open ? '투표' : '투표 결과'}</b><span class="vq">${esc(v.q)}</span><span class="vhide">접기 ▴</span></div>
+   <div class="vopts">${v.opts.map(opt).join('')}</div><div class="vfoot"><span>${status}</span>${voteHint(v, myOpt)}<span class="sp"></span>${g ? (v.open ? `<button class="btn xs pri" data-vact="close">마감</button><button class="btn xs ghost" data-vact="cancel">취소</button>` : `<button class="btn xs" data-vact="again">다시 열기</button><button class="btn xs ghost" data-vact="dismiss">닫기</button>`) : ''}</div></div>`;
     if (box._h !== h) {
       box.innerHTML = h;
       box._h = h;
     }
-    box.querySelectorAll('[data-vf]').forEach(
-      b =>
-        (b.onclick = () => {
-          VOTE.fold = !VOTE.fold;
-          box._h = '';
-          drawVote(el);
-        })
-    );
     box.querySelectorAll('[data-vote]').forEach(
       b =>
         (b.onclick = async () => {
@@ -10071,13 +10063,29 @@ window.OM_RP_UI = (() => {
     box.querySelectorAll('[data-vact]').forEach(b => (b.onclick = () => voteAct(b.dataset.vact)));
     box.querySelectorAll('[data-vhide]').forEach(
       b =>
-        (b.onclick = e => {
-          e.stopPropagation();
+        (b.onclick = () => {
           VOTE.hid = voteKey(v);
           box._h = '';
           drawVote(el);
         })
     );
+    votePlace(box, el);
+  }
+  /* 12-10 망령 「투표 오른쪽 위에 배치해」: 무대 오른쪽 위 — 무대 단추 줄(#rpbtns)이 있으면 그 아래 */
+  function votePlace(box, el) {
+    const rb = $('#rpbtns', el);
+    const below = rb && rb.offsetHeight ? rb.offsetTop + rb.offsetHeight + 6 : 0;
+    box.style.top = below ? below + 'px' : '';
+  }
+  /* 투표한 사람 · 투표할 사람 얼굴: 시트 그림이 있으면 그림, 없으면 이름 두 글자 */
+  function voterFace(id) {
+    const nm = seatName(id);
+    const img = voterImg(id);
+    return img ? `<img class="vface" src="${esc(img)}" alt="" title="${esc(nm)}">` : `<i class="vface" title="${esc(nm)}">${esc(nm.slice(0, 2))}</i>`;
+  }
+  function voterImg(id) {
+    const t = ((A().ST.state.roster || {}).trainers || {})[id];
+    return t ? A().portraitOf(t.name, t.image) : '';
   }
   /* 12-10 망령 「투표창을 한번 띄워서 본 거 확인했으면 잠깐 숨겨둘 수도」: 숨기면 내 화면에서만 작은 단추로. 새 투표 · 다시 열기 · 마감 결과가 나오면 다시 펼쳐진다 */
   function drawVoteMini(box, v) {
@@ -10093,11 +10101,11 @@ window.OM_RP_UI = (() => {
       b =>
         (b.onclick = () => {
           VOTE.hid = '';
-          VOTE.fold = false;
           box._h = '';
           drawVote(box.closest('.rpwrap') || document);
         })
     );
+    votePlace(box, box.closest('.rpwrap') || document);
   }
   /* 숨김 표시는 투표 id + 열림/마감 — 마감되어 결과가 나오면 다시 펼쳐진다 */
   function voteKey(v) {
@@ -10153,7 +10161,6 @@ window.OM_RP_UI = (() => {
     if (id && id !== VOTE.seen) {
       const first = VOTE.seen === '';
       VOTE.seen = id;
-      VOTE.fold = false;
       VOTE.hid = '';
       if (!first && !gm() && canVote(v)) {
         A().toast('🗳 GM 이 투표를 열었다 — RP 무대에서 골라 줘');
@@ -10163,36 +10170,62 @@ window.OM_RP_UI = (() => {
       }
     } else if (!id && VOTE.seen) VOTE.seen = v ? VOTE.seen : '-';
   }
+  /* 12-10 망령 「투표 열기 UI 는 저게 최선이야? 투표할 사람은 이미지도 안 보여 주고」: 질문 · 보기 · 투표할 사람(얼굴 타일) · 방식(익명 · 결과는 마감 뒤) 네 칸 */
   function openVote() {
     const v = R().vote;
     if (v && v.open) {
-      VOTE.fold = false;
       VOTE.hid = '';
       A().renderScene();
       return A().toast('이미 투표 중 — 무대의 투표 칸에서 마감하거나 취소해 줘');
     }
     const md = A().openModal(`<div class="mhead"><h2>🗳 투표 열기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   <div class="row" style="margin-bottom:8px"><b style="width:64px">질문</b><input type="text" id="vo_q" style="flex:1" placeholder="예: 어느 길로 갈까?" maxlength="80"></div>
-   <div class="vo-ed" id="vo_opts"></div><button class="btn xs ghost" id="vo_add" style="margin:4px 0 10px">+ 보기 더하기</button>
-   <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><input type="checkbox" id="vo_anon"> 익명 — 누가 뭘 골랐는지 안 보인다 (수만 보인다)</label>
-   <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vo_blind"> 결과는 마감 뒤에 — 그 전엔 플레이어에게 수가 「?」로 보인다</label>
-   <div id="vo_who" style="margin-top:10px"></div>
-   <div class="small dim" style="margin-top:8px">고른 사람이 무대 위 투표 칸에서 고른다(마감 전까지 바꿀 수 있다). 마감하면 결과가 로그에 한 줄 남는다.</div>
-   <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn pri" id="vo_ok">투표 열기</button></div>`);
+   <div class="vf">
+    <section class="vf-s"><h4>질문</h4><input type="text" id="vo_q" class="vf-q" placeholder="예: 담임 선생님은 누구로?" maxlength="80"></section>
+    <section class="vf-s"><h4>보기 <small>2 ~ 6개 · Enter 로 다음 보기</small></h4><div class="vf-opts" id="vo_opts"></div><button type="button" class="vf-add" id="vo_add">+ 보기 더하기</button></section>
+    <section class="vf-s" id="vo_who"></section>
+    <section class="vf-s"><h4>방식</h4><div class="vf-tgs">
+     <label class="vf-tg"><input type="checkbox" id="vo_anon"><span><b>익명</b><small>누가 뭘 골랐는지 숨기고 수만 보인다</small></span></label>
+     <label class="vf-tg"><input type="checkbox" id="vo_blind"><span><b>결과는 마감 뒤</b><small>마감 전엔 플레이어에게 수가 「?」</small></span></label>
+    </div></section>
+   </div>
+   <div class="vf-foot"><small>마감 전까지 바꿀 수 있다 · 마감하면 결과가 로그에 한 줄 남는다</small><span class="sp"></span><button class="btn pri" id="vo_ok">투표 열기</button></div>`);
+    md.classList.add('vfm');
+    const getOpts = voteOptsEditor(md);
+    const pickWho = voterPick($('#vo_who', md));
+    $('#vo_ok', md).onclick = () => voteSubmit(md, getOpts(), pickWho());
+    setTimeout(() => {
+      const q = $('#vo_q', md);
+      if (q) q.focus();
+    }, 30);
+  }
+  /* 보기 칸: 번호 · 글 · 빼기. 마지막 칸에서 Enter 면 새 칸. 돌려주는 함수 = 지금 보기 글 목록 */
+  function voteOptsEditor(md) {
     const opts = ['', ''];
+    const HINT = ['예: 쿠레나이 아야메', '예: 브라니티 게일', '예: 세바스찬 론도'];
+    const add = () => {
+      if (opts.length >= 6) return A().toast('보기는 6개까지');
+      opts.push('');
+      draw();
+      const l = md.querySelector(`[data-oi="${opts.length - 1}"]`);
+      if (l) l.focus();
+    };
     const draw = () => {
       $('#vo_opts', md).innerHTML = opts
         .map(
           (o, i) =>
-            `<div class="row" style="margin-bottom:4px"><b style="width:64px" class="small">보기 ${i + 1}</b><input type="text" data-oi="${i}" value="${esc(o)}" style="flex:1" maxlength="40" placeholder="${['예: 숲길', '예: 해안길', '예: 그냥 여기 남는다'][i] || ''}">${opts.length > 2 ? `<button class="btn xs ghost" data-od="${i}" title="빼기">✕</button>` : ''}</div>`
+            `<div class="vf-o"><span class="vf-n">${i + 1}</span><input type="text" data-oi="${i}" value="${esc(o)}" maxlength="40" placeholder="${HINT[i] || ''}">${opts.length > 2 ? `<button type="button" class="vf-x" data-od="${i}" title="빼기">✕</button>` : ''}</div>`
         )
         .join('');
-      md.querySelectorAll('[data-oi]').forEach(
-        x =>
-          (x.oninput = () => {
-            opts[+x.dataset.oi] = x.value;
-          })
-      );
+      md.querySelectorAll('[data-oi]').forEach(x => {
+        x.oninput = () => (opts[+x.dataset.oi] = x.value);
+        x.onkeydown = e => {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          e.preventDefault();
+          const next = md.querySelector(`[data-oi="${+x.dataset.oi + 1}"]`);
+          if (next) next.focus();
+          else add();
+        };
+      });
       md.querySelectorAll('[data-od]').forEach(
         x =>
           (x.onclick = () => {
@@ -10202,88 +10235,71 @@ window.OM_RP_UI = (() => {
       );
     };
     draw();
-    const pickWho = voterPick($('#vo_who', md));
-    $('#vo_add', md).onclick = () => {
-      if (opts.length >= 6) return A().toast('보기는 6개까지');
-      opts.push('');
-      draw();
-      const l = md.querySelector(`[data-oi="${opts.length - 1}"]`);
-      if (l) l.focus();
-    };
-    $('#vo_ok', md).onclick = async () => {
-      const q = $('#vo_q', md).value.trim();
-      const os = opts.map(x => x.trim()).filter(Boolean);
-      if (!q) return A().toast('질문을 적어 줘');
-      if (os.length < 2) return A().toast('보기가 둘은 있어야 해');
-      if (pickWho() && !pickWho().length) return A().toast('투표할 사람을 한 명은 골라 줘');
-      const vote = {
-        id: Date.now().toString(36),
-        q,
-        opts: os.map((t, i) => ({ id: 'o' + i, t })),
-        anon: $('#vo_anon', md).checked ? 1 : 0,
-        blind: $('#vo_blind', md).checked ? 1 : 0,
-        who: pickWho(),
-        open: true,
-        at: Date.now()
-      };
-      if (await A().set(['rp', 'vote'], vote)) {
-        A().closeModal();
-        VOTE.fold = false;
-        A().sysLog(`🗳 투표 「${q}」 — ${os.join(' / ')}`);
-        A().renderScene();
-      }
-    };
-    setTimeout(() => {
-      const q = $('#vo_q', md);
-      if (q) q.focus();
-    }, 30);
+    $('#vo_add', md).onclick = add;
+    return () => opts.map(x => x.trim()).filter(Boolean);
   }
-  /* 투표 열기 창의 「투표할 사람」: PC만(PC · 객원) / 앉은 자리 모두 / 직접 고르기. 돌려주는 함수 = 자리 목록(앉은 자리 모두면 null) */
+  async function voteSubmit(md, os, who) {
+    const q = $('#vo_q', md).value.trim();
+    if (!q) return A().toast('질문을 적어 줘');
+    if (os.length < 2) return A().toast('보기가 둘은 있어야 해');
+    if (!who.length) return A().toast('투표할 사람을 한 명은 골라 줘');
+    const vote = {
+      id: Date.now().toString(36),
+      q,
+      opts: os.map((t, i) => ({ id: 'o' + i, t })),
+      anon: $('#vo_anon', md).checked ? 1 : 0,
+      blind: $('#vo_blind', md).checked ? 1 : 0,
+      who,
+      open: true,
+      at: Date.now()
+    };
+    if (await A().set(['rp', 'vote'], vote)) {
+      A().closeModal();
+      VOTE.hid = '';
+      A().sysLog(`🗳 투표 「${q}」 — ${os.join(' / ')}`);
+      A().renderScene();
+    }
+  }
+  /* 투표할 사람: 얼굴 타일을 눌러 넣고 빼기 + 한 번에 고르기(PC만 · 앉은 자리 · 모두 · 비우기). 처음엔 PC(PC · 객원), 없으면 앉은 자리. 돌려주는 함수 = 자리 목록 */
   function voterPick(box) {
     const cs = voterCands();
     const CLS = { pc: 'PC', guest: '객원', npc: 'NPC' };
-    const pcs = cs.filter(c => c.cls === 'pc' || c.cls === 'guest').map(c => c.id);
-    const st = { mode: pcs.length ? 'pc' : 'all', pick: new Set(pcs) };
+    const SETS = {
+      pc: cs.filter(c => c.cls === 'pc' || c.cls === 'guest').map(c => c.id),
+      sat: cs.filter(c => c.sat).map(c => c.id),
+      all: cs.map(c => c.id),
+      none: []
+    };
+    const pick = new Set(SETS.pc.length ? SETS.pc : SETS.sat);
+    const same = ids => ids.length === pick.size && ids.every(id => pick.has(id));
+    const chip = (k, t) => `<button type="button" class="vf-chip ${k !== 'none' && same(SETS[k]) ? 'on' : ''}" data-vset="${k}">${t}</button>`;
+    const tile = c => {
+      const img = voterImg(c.id);
+      return `<button type="button" class="vf-p ${pick.has(c.id) ? 'on' : ''}" data-vw="${esc(c.id)}" title="${esc(c.name)}"><span class="vf-av">${img ? `<img src="${esc(img)}" alt="">` : esc(c.name.slice(0, 2))}</span><b>${esc(c.name)}</b><small>${CLS[c.cls] || '자리'}${c.sat ? ' · 앉음' : ''}</small></button>`;
+    };
     const draw = () => {
-      const r = (k, t) =>
-        `<label class="small" style="display:inline-flex;gap:4px;align-items:center;margin-right:10px"><input type="radio" name="vo_wm" value="${k}" ${st.mode === k ? 'checked' : ''}> ${t}</label>`;
-      const list =
-        st.mode === 'pick'
-          ? `<div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px">${cs
-              .map(
-                c =>
-                  `<label class="small" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-vw="${esc(c.id)}" ${st.pick.has(c.id) ? 'checked' : ''}> ${esc(c.name)}<span class="dim">${CLS[c.cls] ? ' · ' + CLS[c.cls] : ''}${c.sat ? '' : ' · 빈 자리'}</span></label>`
-              )
-              .join('')}</div>`
-          : `<div class="small dim" style="margin-top:4px">${
-              st.mode === 'pc'
-                ? pcs.length
-                  ? cs
-                      .filter(c => st.pick.has(c.id))
-                      .map(c => esc(c.name))
-                      .join(' · ')
-                  : 'PC 로 분류된 사람이 없다'
-                : '자리에 앉은 사람 모두'
-            }</div>`;
-      box.innerHTML = `<b class="small" style="margin-right:8px">투표할 사람</b>${r('pc', `PC만 (${pcs.length})`)}${r('all', '앉은 자리 모두')}${r('pick', '직접 고르기')}${list}`;
-      box.querySelectorAll('[name="vo_wm"]').forEach(
+      box.innerHTML = `<h4>투표할 사람 <small>${pick.size}명</small><span class="sp"></span>${chip('pc', `PC만 ${SETS.pc.length}`)}${chip('sat', '앉은 자리')}${chip('all', '모두')}${chip('none', '비우기')}</h4>
+      <div class="vf-who">${cs.length ? cs.map(tile).join('') : '<div class="small dim">이 방에 불러온 트레이너 · 앉은 자리가 없다</div>'}</div>`;
+      box.querySelectorAll('[data-vw]').forEach(
         x =>
-          (x.onchange = () => {
-            st.mode = x.value;
-            if (st.mode === 'pc') st.pick = new Set(pcs);
+          (x.onclick = () => {
+            const id = x.dataset.vw;
+            if (pick.has(id)) pick.delete(id);
+            else pick.add(id);
             draw();
           })
       );
-      box.querySelectorAll('[data-vw]').forEach(
+      box.querySelectorAll('[data-vset]').forEach(
         x =>
-          (x.onchange = () => {
-            if (x.checked) st.pick.add(x.dataset.vw);
-            else st.pick.delete(x.dataset.vw);
+          (x.onclick = () => {
+            pick.clear();
+            SETS[x.dataset.vset].forEach(id => pick.add(id));
+            draw();
           })
       );
     };
     draw();
-    return () => (st.mode === 'all' ? null : [...st.pick]);
+    return () => [...pick];
   }
   /* 배틀 상단용 작은 BGM 위젯: 지금 곡 · 내 음량 · (GM) 다른 곡/BGM 창 · (플레이어) 소리 켜기 */
   let bgmOpen = false; /* 10-26 망령: 폰에서는 BGM 위젯을 작게 — ♪ 를 누르면 음량 · ⟳ · ■ 가 펼쳐진다 */
