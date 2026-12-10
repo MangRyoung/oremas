@@ -735,7 +735,7 @@ async function attack(H, W, mid, idx, targets, o) {
       ct: W.OM_APP.contactOf(mv) === 'O',
       multi: res.length > 1
     };
-    if (FX && r.mods) FX.consume(nb, r.mods.names);
+    if (FX && r.mods) lines.push(...(FX.consume(nb, r.mods.names) || []));
     if (def.flags && def.flags.endure) def.flags.endureUsed = 1;
   }
   if (MAU && FX) {

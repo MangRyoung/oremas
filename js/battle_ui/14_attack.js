@@ -685,6 +685,7 @@
         }
       } catch (e) {}
       await guard4Pre(c, atk, mv, x0, SEC);
+      await bondCover(atk, x0);
     }
     return openAttack(mid, SECO || undefined);
   }
@@ -722,6 +723,42 @@
       if (!m || !(m.flags || {}).swapOut) continue;
       await A().set(['battle', 'mons', m.id, 'flags', 'swapOut'], null);
       if (m.entry && m.hp.cur > 0) await freeSwitchUI(m.id, '바꿔라!');
+    }
+  }
+  /* 12-10 망령 「클로이 둘 도 자동화 검토」 (라게르타 『스캴드보르그의 발키리』 「①【1/시】【지원】/『유대』를 가진 아군이 공격의 대상이 되었을 때 임의 교대하여 필드에 나올 수 있다」):
+    공격 창을 열기 전, 맞을 자리의 『유대』 아군마다 같은 편 볼 안에 이 글을 가진 포켓몬이 있으면 주인에게 묻고 — 그 아군과 임의 교대해 그 자리로 나온다(자리로 노리니 이 공격을 대신 받는다) */
+  const BOND_COVER_RE = /『\s*유대\s*』\s*(?:를|을)\s*가진\s*아군이\s*공격의\s*대상이\s*되었을\s*때\s*임의\s*교대하여\s*필드에\s*나올\s*수\s*있다/;
+  function bondCoverOf(b, dm, used) {
+    for (const bm of Object.values(b.mons || {})) {
+      if (!bm || used.has(bm.id) || bm.entry || bm.pend || !(bm.hp && bm.hp.cur > 0) || !sameT(bm, dm, b)) continue;
+      const p = potSrc(bm).find(q => q && BOND_COVER_RE.test(String(q.eff || '')));
+      if (!p) continue;
+      const L = limOf(p, bm.potUses || {}, bm.potTurn || {});
+      if (L.left !== null && L.left <= 0) continue;
+      return { bm, p, L };
+    }
+    return null;
+  }
+  async function bondCover(atk, x0) {
+    const b = ctx().b;
+    const tg = x0.tm ? tgNow(b, x0, atk) : x0.targets || [];
+    const slots = allEntered(b);
+    const used = new Set();
+    for (const sl of tg) {
+      const z = slots.find(q => q.slot === sl);
+      const dm = z && z.mon;
+      if (!dm || sameT(dm, atk, b) || !(FX() && FX().bondOf && FX().bondOf(dm))) continue;
+      const hit = bondCoverOf(ctx().b, dm, used);
+      if (!hit) continue;
+      const { bm, p, L } = hit;
+      const q = `『${p.name}』 — ${dm.name}이(가) ${atk.name}의 공격 대상이 되었다.\n${bm.name}이(가) 임의 교대하여 대신 필드에 나올까?`;
+      if (!(await remoteAsk(bm, 'confirm', { name: p.name, q }, () => askYes(q, '나온다', '그대로')))) continue;
+      used.add(bm.id);
+      const area = dm.entry;
+      await exitMon(dm.id, { noAsk: true, sys: true, how: '임의 교대' });
+      await enterMon(bm.id, area, { sys: true, how: '임의 교대' });
+      if (L.mmax != null) await A().set(['battle', 'mons', bm.id, 'potUses', p.name], Math.max(0, (L.ml == null ? L.mmax : +L.ml) - 1));
+      A().sysLog(`【지원】 ${bm.name} 『${p.name}』 — ${dm.name} 대신 필드에 나와 공격을 받는다`, 'battle', { mid: bm.id });
     }
   }
   async function guard4Pre(c, atk, mv, x0, SEC) {
@@ -3993,7 +4030,7 @@ ${(() => {
           ...(HAS(atk, '방호패드') && A().contactOf && A().contactOf(RESULT.mv) === 'O' ? { pad: 1 } : {}),
           multi: RESULT.targets.length > 1
         };
-        if (FX() && r.mods) FX().consume(nb, r.mods.names);
+        if (FX() && r.mods) lines.push(...(FX().consume(nb, r.mods.names) || []));
         if (def.flags && def.flags.endure) def.flags.endureUsed = 1;
         sumL.push(
           `${def.name} ≈ ${r.hp ? r.hp.final : 0}${r.eff.value !== 1 ? ' ×' + r.eff.value : ''}${crit ? ' 급소' : ''}${r.acc.multi ? ' ' + r.hits.length + '타' : ''}`
