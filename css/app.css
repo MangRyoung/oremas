@@ -3038,6 +3038,11 @@ span.iedit{display:inline-block;min-width:3em}
 .vhead .vq{flex:1;min-width:0;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vote:not(.fold) .vhead .vq{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 .vhead .vfold{opacity:.7;font-size:12px}
+.vhead .vhide{flex:none;font:inherit;font-size:11px;line-height:18px;padding:0 7px;background:transparent;border:1px solid #6a6e7a;color:#c9c9d1;border-radius:9px;cursor:pointer}
+.vhead .vhide:hover{border-color:#fff;color:#fff}
+#voteov:has(.vmini){width:auto}
+.vote.vmini{padding:4px 8px;animation:none}
+.vote.vmini .vq{font-size:12px;font-weight:400;white-space:nowrap}
 .vopts{display:flex;flex-direction:column;gap:5px;margin-top:8px}
 .vo{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;background:#23252c;border:1px solid #4a4e5a;color:#eee;text-align:left;font:inherit;font-size:14px;cursor:pointer;overflow:hidden}
 .vo:disabled{cursor:default;opacity:1}
@@ -3057,6 +3062,7 @@ span.iedit{display:inline-block;min-width:3em}
 .vfoot .sp{flex:1}
 @media (max-width:760px){
  #voteov{left:8px;right:8px;top:100px;width:auto;transform:none}
+ #voteov:has(.vmini){left:auto}
  .vote{transform:none;padding:7px 8px;box-shadow:3px 3px 0 var(--red),0 4px 12px rgba(0,0,0,.5)}
  .vote>*{transform:none}
  .vote:not(.fold){max-height:calc(100% - 100px);overflow:auto}

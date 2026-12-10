@@ -3290,6 +3290,7 @@ window.OM_SHEET_UI = (() => {
     refreshFromMaker,
     potFmt,
     potKind,
+    trCls,
     POT_HUE,
     openCard,
     cardHTML,
