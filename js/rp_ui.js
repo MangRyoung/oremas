@@ -10029,7 +10029,7 @@ window.OM_RP_UI = (() => {
       t.who = live.who;
     }
     const mine = ST.role === 'seat' ? ((ST.state.pub || {})[ST.seat] || {}).vote || {} : {};
-    const myOpt = mine.id === v.id ? mine.opt : '';
+    const myOpt = mine.id === v.id && canVote(v) ? mine.opt : '';
     const hide = v.open && v.blind && !g;
     const max = Math.max(1, ...Object.values(t.n || {}));
     const seats = voteSeats(v);
