@@ -18430,6 +18430,8 @@ window.OM_BATTLE_UI = (() => {
       .map(x => x.trim())
       .filter(x => /【\s*준비\s*】/.test(x));
   }
+  /* 12-10 망령 (클로이 하트웰 『부동의 밀집대형』 「②【준비】/시합 중 아군의 『블로커』를 무효화한다」): 시합 개시 때 같은 편 PT 의 그 이름 포텐셜을 이번 배틀 동안 끈다 (potOff · 이미 걸린 효과도 뗀다) */
+  const PREP_ALLY_NULL_RE = /시합\s*중\s*아군의\s*『\s*([^』]+?)\s*』\s*(?:을|를)\s*무효화/;
   /* 11-23 망령 「상대 PT에 【프라이드 : EX】가 있을 때」: foes = 상대 편 파티 (prepCheck 가 넘긴다) */
   function prepEval(cl, party, foes) {
     const tyOf2 = m => tysOf(m);
@@ -18488,6 +18490,7 @@ window.OM_BATTLE_UI = (() => {
           : `${r[1] ? '상대 ' : ''}PT에 【프라이드 : ${r[2]}】 없음`
       };
     }
+    if ((r = cl.match(PREP_ALLY_NULL_RE))) return { allyNull: r[1] };
     if ((r = cl.match(/「([^」]+)」\s*「([^」]+)」\s*「([^」]+)」\s*중\s*하나를\s*고른다/))) return { pick: [r[1], r[2], r[3]] };
     return { allow: 1 };
   }
@@ -18499,7 +18502,8 @@ window.OM_BATTLE_UI = (() => {
       OK = [],
       AL = [],
       PK = [],
-      FP = [];
+      FP = [],
+      AN = [];
     for (const tid of Object.keys(b.trainers || {})) {
       const t = b.trainers[tid];
       if (!t) continue;
@@ -18527,6 +18531,10 @@ window.OM_BATTLE_UI = (() => {
           );
           if (r.pick) {
             PK.push({ tid, t, nm, opts: r.pick, cl });
+            continue;
+          }
+          if (r.allyNull) {
+            AN.push({ tid, who, nm, role: r.allyNull });
             continue;
           }
           if (r.allow) {
@@ -18560,6 +18568,7 @@ window.OM_BATTLE_UI = (() => {
         okL.push(`✔ ${x.who} 『${x.nm}』 — ${x.why}${ok ? ' · 발동' : ''}`);
       } else okL.push(`✔ ${x.who} 『${x.nm}』 — 조건 충족: ${x.why}${a && realOps(a) ? '' : ' (효과는 손으로 · 「발동」)'}`);
     }
+    okL.push(...(await prepAllyNull(AN)));
     /* 「셋 중 하나를 고른다」 → 기능 확장 (트레이너 · 시합 중) */
     for (const x of PK) {
       const already = (x.t.ext || []).some(e => e && x.opts.includes(e.mv));
@@ -18607,6 +18616,26 @@ window.OM_BATTLE_UI = (() => {
       A().openModal(
         `<div class="mhead"><h2>【준비】 조건 불충족</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="small" style="white-space:pre-wrap">${esc(W.join('\n'))}</div><div class="small dim" style="margin-top:8px">이 포텐셜은 이번 배틀 동안 발동하지 않는다 (카드 「발동」은 막히고, 강제 발동은 된다).</div>`
       );
+  }
+  /* 12-10 「시합 중 아군의 『X』를 무효화」: 같은 편 PT 에서 그 이름 포텐셜을 가진 포켓몬마다 potOff 를 적고, 등장 때 이미 걸린 효과를 뗀다 */
+  async function prepAllyNull(list) {
+    const out = [];
+    if (!list.length) return out;
+    const nb0 = snap(),
+      nb = snap(nb0);
+    const key = s => String(s || '').replace(/[『』\s]/g, '');
+    for (const x of list) {
+      const hit = [];
+      for (const m of Object.values(nb.mons || {})) {
+        if (!m || m.tid !== x.tid || !potSrc(m).some(p => p && key(p.name) === key(x.role))) continue;
+        m.potOff = Object.assign({}, m.potOff || {}, { [x.role]: `${x.who} 『${x.nm}』 【준비】` });
+        if (FX()) FX().removeByName(m, x.role);
+        hit.push(m.name);
+      }
+      out.push(`✔ ${x.who} 『${x.nm}』 — 시합 중 아군의 『${x.role}』 무효${hit.length ? ' (' + hit.join(' · ') + ')' : ' (PT 에 없음)'}`);
+    }
+    await saveBattle(nb0, nb);
+    return out;
   }
   /* 무효(준비 조건 불충족)인가 */
   /* 11-23 저녁 감우 256 (애디포시어 『이노센트』 「필드 위에 있는 한 중확률로 상대의 【함성】을 무효화한다」): 쓰러뜨린 쪽(k)의 상대 편 필드에 그 글을 가진 포켓몬이 살아 있으면 확률을 굴려, 맞으면 이번 【함성】 계기를 통째로 건너뛴다 (확률 글이 없으면 반드시). 쓰러진 포켓몬 자신은 필드 위가 아니라 세지 않는다 */
