@@ -25344,7 +25344,8 @@ window.OM_BATTLE_UI = (() => {
         abNote,
         protect: PR,
         bypass: PBY,
-        nextKeys: NX.map(e => e.key),
+        nextKeys: (!RF && FX() && FX().nextAll ? FX().nextAll(atk) : NX).map(e => e.key),
+        nextHit: NX.map(e => e.key),
         nextU: NX.some(e => e.uturn)
       };
       {
@@ -26646,7 +26647,7 @@ ${(() => {
         const had = (F.mods || []).some(e => e.next && nk.includes(e.key));
         F.mods = (F.mods || []).filter(e => !(e.next && nk.includes(e.key)));
         F.prio = (F.prio || []).filter(e => !(e.next && nk.includes(e.key)));
-        if (had) lines.push(`${a.name} 「다음 기술」 효과를 썼다`);
+        if (had) lines.push(`${a.name} 「다음 기술」 효과를 ${(RESULT.nextHit || []).length ? '썼다' : '쓰지 못하고 잃었다'}`);
       } /* 11-22 「추가효과 부여 … 1회」(다음 단일기 1회 — 크로노스 『시간정지』): 맞는 기술을 내보내면 그 부여를 뗀다 */
       {
         const a = RF ? null : nb.mons[mid];
