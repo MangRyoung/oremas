@@ -10113,7 +10113,7 @@ window.OM_RP_UI = (() => {
   }
   function voterNote(v) {
     const cs = voterCands();
-    const pcs = cs.filter(c => c.cls === 'pc' || c.cls === 'guest').map(c => c.id);
+    const pcs = cs.filter(c => c.cls === 'pc').map(c => c.id);
     const same = pcs.length && pcs.length === v.who.length && pcs.every(id => v.who.includes(id));
     return same ? 'PC만' : '정한 사람만';
   }
@@ -10260,12 +10260,14 @@ window.OM_RP_UI = (() => {
       A().renderScene();
     }
   }
-  /* 투표할 사람: 얼굴 타일을 눌러 넣고 빼기 + 한 번에 고르기(PC만 · 앉은 자리 · 모두 · 비우기). 처음엔 PC(PC · 객원), 없으면 앉은 자리. 돌려주는 함수 = 자리 목록 */
+  /* 투표할 사람: 얼굴 타일을 눌러 넣고 빼기 + 한 번에 고르기(PC만 · 객원 · 앉은 자리 · 모두 · 비우기). 처음엔 PC, 없으면 앉은 자리. 돌려주는 함수 = 자리 목록
+     12-10 망령 「PC만은 카렌 배소림 안달루시아 이 세 명 · 그 외 PC 항목은 객원」: PC만 = 분류 PC 만(객원 빼고) */
   function voterPick(box) {
     const cs = voterCands();
     const CLS = { pc: 'PC', guest: '객원', npc: 'NPC' };
     const SETS = {
-      pc: cs.filter(c => c.cls === 'pc' || c.cls === 'guest').map(c => c.id),
+      pc: cs.filter(c => c.cls === 'pc').map(c => c.id),
+      guest: cs.filter(c => c.cls === 'guest').map(c => c.id),
       sat: cs.filter(c => c.sat).map(c => c.id),
       all: cs.map(c => c.id),
       none: []
@@ -10278,7 +10280,7 @@ window.OM_RP_UI = (() => {
       return `<button type="button" class="vf-p ${pick.has(c.id) ? 'on' : ''}" data-vw="${esc(c.id)}" title="${esc(c.name)}"><span class="vf-av">${img ? `<img src="${esc(img)}" alt="">` : esc(c.name.slice(0, 2))}</span><b>${esc(c.name)}</b><small>${CLS[c.cls] || '자리'}${c.sat ? ' · 앉음' : ''}</small></button>`;
     };
     const draw = () => {
-      box.innerHTML = `<h4>투표할 사람 <small>${pick.size}명</small><span class="sp"></span>${chip('pc', `PC만 ${SETS.pc.length}`)}${chip('sat', '앉은 자리')}${chip('all', '모두')}${chip('none', '비우기')}</h4>
+      box.innerHTML = `<h4>투표할 사람 <small>${pick.size}명</small><span class="sp"></span>${chip('pc', `PC만 ${SETS.pc.length}`)}${chip('guest', `객원 ${SETS.guest.length}`)}${chip('sat', '앉은 자리')}${chip('all', '모두')}${chip('none', '비우기')}</h4>
       <div class="vf-who">${cs.length ? cs.map(tile).join('') : '<div class="small dim">이 방에 불러온 트레이너 · 앉은 자리가 없다</div>'}</div>`;
       box.querySelectorAll('[data-vw]').forEach(
         x =>
