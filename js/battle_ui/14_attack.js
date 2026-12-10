@@ -1005,6 +1005,19 @@
     }
   }
   const ACTFX = {}; /* 11-07 「행동한 뒤」 자동 — mid|포텐셜 → 건 턴 */
+  /* 12-10 망령 (애니 오클리 『버펄로 빌의 명사수』 · 『곡예 사격』): 「다음 기술」 거르개(fx nextFit)에 넘기는 이번 기술 — 이름 · 필중기인가(「필중기」 글 · 명중 0) · 맞는 포켓몬 */
+  function nextQ(mv, defs) {
+    const eff = String((mv && mv.eff) || '');
+    return {
+      mv: String((mv && mv.name) || ''),
+      sure: !!mv && (/「필중기」/.test(eff) || (mv.cat !== '변화' && String(mv.acc) !== '' && !+mv.acc)),
+      tgts: (defs || []).filter(Boolean).map(d => d.id)
+    };
+  }
+  function tgtMon(b, k) {
+    const [sd, ar] = String(k || '').split('_');
+    return (entered(b, sd) || {})[ar] || null;
+  }
   function openAttack(mid, opt) {
     opt = opt || {};
     const c = ctx();
@@ -2348,7 +2361,9 @@
         PR = { ok: rl < ch, chance: Math.round(ch * 1000) / 10, k, atkOnly: protAtkOnly(mv) };
       }
       const PBY = protBypass(mv);
-      const NX = !RF && FX() && FX().nextOf ? FX().nextOf(atk) : [];
+      const NXD = targets.map(k => tgtMon(b, k));
+      const NXQ = nextQ(mv, NXD);
+      const NX = !RF && FX() && FX().nextOf ? FX().nextOf(atk, NXQ) : [];
       const g = id => $('#' + id, md);
       const n = id => +g(id).value;
       const ck = id => g(id).checked;
@@ -2481,6 +2496,8 @@
               /(?:「([^」]+)」\s*상태인\s*상대에게\s*(?:내보내는\s*)?)?「([^」:]+)」(?:이|가)\s*(?:【\s*필중\s*】|필중)\s*(?:한다|된다)/g
             )) {
               if (nq(q[2]) !== nq(mv.name)) continue;
+              /* 12-10 「… 때 대상에게 다음 내보내는 「X」가 필중한다」(애니 오클리 『버펄로 빌의 명사수』)는 계기로 거는 「다음 기술」 — 늘 필중이 아니다 */
+              if (/다음\s*내보내는\s*$/.test(String(p.eff || '').slice(Math.max(0, q.index - 12), q.index))) continue;
               if (q[1]) {
                 const k = FX() && FX().stEn(q[1]);
                 if (!k || !(def.states || {})[k]) continue;
@@ -2508,7 +2525,7 @@
                 FX() &&
                 FX().nextOf &&
                 FX()
-                  .nextOf(atk)
+                  .nextOf(atk, nextQ(mv, [def]))
                   .some(e => e.sure)
               ) ||
               (() => {
@@ -2642,7 +2659,7 @@
             );
             if (pp) {
               const L = limOf(pp, def.potUses || {}, def.potTurn || {});
-              const NXa = (FX() && FX().nextOf ? FX().nextOf(atk) : []) || [];
+              const NXa = (FX() && FX().nextOf ? FX().nextOf(atk, nextQ(mv, [def])) : []) || [];
               if (!(L.left !== null && L.left <= 0) && (isPursuit(mv, atk) || isUturn(mv, atk) || NXa.some(e => e && (e.uturn || e.pursuit))))
                 mantraX = String(pp.name || '');
             }
@@ -4543,6 +4560,7 @@ ${(() => {
             else if (n > 1) {
               a.states.Thrash = n - 1;
               a.thrashOn = 1;
+              if (FX() && FX().stOnMark) FX().stOnMark(a, 'Thrash');
               lines.push(`${a.name} 「난동부리기」 — 앞으로 ${n - 1}번 더 (끝나면 혼란)`);
             }
           } else if (!a.states.Thrash && a.thrashOn) {
@@ -4585,6 +4603,7 @@ ${(() => {
             !(FX() && FX().immuneHit && FX().immuneHit(a, 'Thrash'))
           ) {
             a.states.Thrash = 2;
+            if (FX() && FX().stOnMark) FX().stOnMark(a, 'Thrash');
             lines.push(`${a.name} 『버서커』 — 2턴 동안 「난동부리기」`);
           }
         }

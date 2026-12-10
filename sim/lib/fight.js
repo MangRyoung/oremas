@@ -217,7 +217,16 @@ async function attack(H, W, mid, idx, targets, o) {
     PR = { ok: rl < ch, chance: Math.round(ch * 1000) / 10, k, atkOnly: !!(FN.protAtkOnly && FN.protAtkOnly(mv)) };
   }
   const PBY = FN.protBypass(mv);
-  const NX = FX && FX.nextOf ? FX.nextOf(atk) : [];
+  const NX =
+    FX && FX.nextOf
+      ? FX.nextOf(
+          atk,
+          FN.nextQ(
+            mv,
+            targets.map(k => FN.tgtMon(b, k))
+          )
+        )
+      : [];
   const moveTypes = mtys(mv);
   const atkTypes = atk.teraActive && atk.teraEn !== '-' ? [...atk.types, atk.teraEn] : atk.types;
   /* 창 칸 기본값 */
@@ -277,7 +286,9 @@ async function attack(H, W, mid, idx, targets, o) {
     const phys = mv.cat === '물리',
       spec = mv.cat === '특수';
     const sure =
-      sure0 || (!RF && (AF.surehit || (phys && AF.hitPhys) || (spec && AF.hitSpec) || !!(FX && FX.nextOf && FX.nextOf(atk).some(e => e.sure))));
+      sure0 ||
+      (!RF &&
+        (AF.surehit || (phys && AF.hitPhys) || (spec && AF.hitSpec) || !!(FX && FX.nextOf && FX.nextOf(atk, FN.nextQ(mv, [def])).some(e => e.sure))));
     const IG = FX ? FN.iuIgnore(atk, def) : {};
     const sureMv = sure || !+mv.acc;
     const autoMiss = (!RF && ((phys && DF.dodgePhys) || (spec && DF.dodgeSpec)) && !sureMv) || AF.acc0;

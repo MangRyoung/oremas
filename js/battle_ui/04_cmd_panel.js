@@ -622,6 +622,8 @@
         if (String(mv.contact || '') !== 'O') return false;
       } else if (e.cat !== mv.cat) return false;
     }
+    /* 12-10 망령 「필중기 체크 시켜」 (애니 오클리 『정밀 사격』): 줄 끝 「필중기」 = 필중기(「필중기」 글 · 명중 0)에만 */
+    if (e.sure && !nextQ(mv, []).sure) return false;
     return true;
   }
   const spL = (m, k) => (FX() && FX().spOf ? FX().spOf(m, k) : []);

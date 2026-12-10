@@ -656,9 +656,11 @@
         try {
           const lh = LHX(dm);
           const k = lh && ctx().b.mons[lh.fromId];
-          if (!k || k.hp.cur <= 0 || !k.entry || +lh.turn !== (+ctx().b.turn || 0) || sameT(k, dm, ctx().b)) continue;
+          if (!k || k.hp.cur <= 0 || !k.entry || +lh.turn !== (+ctx().b.turn || 0)) continue;
+          /* 12-10 망령 「아군 함성도 체크」 (쿨레르보 『정을 베는 죄악』 「【함성】/『유대』를 가진 아군이었을 때」): 같은 편을 쓰러뜨렸으면 「아군이었을 때」 글이 있는 【함성】만 (ko 의 allyV) */
+          const allyV = sameT(k, dm, ctx().b);
           if (shoutNull(k, ctx().b)) continue;
-          await evReact('ko', { mid: k.id, tgt: dm.id, mv: lh.move || '', key: dm.id });
+          await evReact('ko', { mid: k.id, tgt: dm.id, mv: lh.move || '', key: dm.id, allyV: allyV ? 1 : 0 });
         } catch (e) {
           console.warn('함성', e);
         }
@@ -1264,6 +1266,17 @@
   /* 무효(준비 조건 불충족)인가 */
   /* 11-23 저녁 감우 256 (애디포시어 『이노센트』 「필드 위에 있는 한 중확률로 상대의 【함성】을 무효화한다」): 쓰러뜨린 쪽(k)의 상대 편 필드에 그 글을 가진 포켓몬이 살아 있으면 확률을 굴려, 맞으면 이번 【함성】 계기를 통째로 건너뛴다 (확률 글이 없으면 반드시). 쓰러진 포켓몬 자신은 필드 위가 아니라 세지 않는다 */
   const SHOUT_NULL_RE = /상대의\s*【\s*함성\s*】\s*(?:을|를)\s*무효화/;
+  /* 12-10 망령 「유대 보유 조건도 체크 · 아군 함성도 체크」: 쓰러진 쪽 조건 — 「아군이었을 때」 글은 같은 편을 쓰러뜨렸을 때만(그 밖의 【함성】은 같은 편이면 안 건다) · 「『유대』를 가진」 글은 쓰러진 포켓몬이 『유대』 포텐셜을 가졌을 때만 */
+  const SHOUT_ALLY_RE = /아군이었을\s*때|아군을\s*쓰러뜨렸을\s*때/;
+  const SHOUT_BOND_RE = /『\s*유대\s*』\s*(?:를|을)\s*가진/;
+  function shoutVictimOk(cl, d, o) {
+    const c = String(cl || '')
+      .slice(0, 160)
+      .replace(/(.)(?:\n|[①-⑳])[\s\S]*$/, '$1');
+    if (!!o.allyV !== SHOUT_ALLY_RE.test(c)) return false;
+    if (SHOUT_BOND_RE.test(c) && !(d && FX() && FX().bondOf && FX().bondOf(d))) return false;
+    return true;
+  }
   function shoutNull(k, b) {
     try {
       for (const x of Object.values((b && b.mons) || {})) {
@@ -2055,6 +2068,7 @@
         }
       }
       /* 11-15: 「【함성】을 발동시키지 못한 턴」(폭식의 대죄 ③)은 계기가 아님 */ const d = b.mons[o.tgt];
+      if (!shoutVictimOk(clauseAt(t, r.index), d, o)) return null;
       const raw = allyK ? '' : String(r[1] || '').trim();
       if (raw) {
         const tm = raw.match(/타입\s*:\s*([^」)]+)/);
@@ -3939,7 +3953,7 @@
           FX() &&
           FX().nextOf &&
           FX()
-            .nextOf(atk)
+            .nextOf(atk, nextQ(mv, [def]))
             .some(e => e && e.sure)
         );
       /* 11-23 16:23 망령 「날씨로 필중이 된 기술도」: 기술 글의 「날씨 : X」… 「필중기」 문장이 지금 날씨와 맞으면 (wxLinks 와 같은 읽기) */ if (
@@ -4039,7 +4053,7 @@
               FX() &&
               FX().nextOf &&
               FX()
-                .nextOf(atk)
+                .nextOf(atk, nextQ(mv, [def]))
                 .some(e => /따라가때리기/.test(String(e.name || '')) || e.pursuit)
             )
           );

@@ -221,6 +221,8 @@ function load(W) {
   vm.runInContext(src, W, { filename: file });
   H.get = n => W.__BUI_GET(n);
   const NAMES = [
+    'nextQ',
+    'tgtMon',
     'redirectOf',
     'protRiderFire',
     'protRider',
