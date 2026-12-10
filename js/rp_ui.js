@@ -1685,8 +1685,8 @@ window.OM_RP_UI = (() => {
         const EMO = window.OM_EMO;
         st.forEach((x, i) => {
           const lb = String(x.label || '').trim();
-          if (!lb || /\s/.test(lb)) return;
-          const r = rank(t.q, [lb]);
+          if (!lb) return;
+          const r = rank(t.q, [lb, labKey(lb)]);
           if (!r) return;
           const em = EMO && EMO.fromLabel(lb);
           out.push({
@@ -2793,21 +2793,29 @@ window.OM_RP_UI = (() => {
   /* @등록명 → 그 표정으로 바꾼다 (뒤에 대사가 있으면 바꾸고 바로 말한다) */
   /* 11-29 망령 「서서 표정 추적에 @진지한 분노 같은 건 안 된다」: 표정 이름에 빈칸이 들어갈 수 있다 —
     「@」 뒤가 그 인물의 표정 이름으로 시작하면 그중 가장 긴 것, 없으면 예전처럼 빈칸 앞까지. 돌려줌 [표정 이름, 나머지] 또는 null */
+  /* 12-10 망령 「(세레나 어린 시절) @ 로 추적이 안 되네」: 띄어쓰기가 든 표정 이름(「어린 시절」)도 @ 후보에 나오고, 붙여 써도(@어린시절) 같은 표정 */
+  const labKey = lb => String(lb || '').replace(/\s+/g, '');
+  function standIdxByLabel(c, label) {
+    const st = (c && c.stands) || [];
+    const i = st.findIndex(s => (s.label || '') === label);
+    return i >= 0 ? i : st.findIndex(s => labKey(s.label) && labKey(s.label) === labKey(label));
+  }
   function atLabel(c, t) {
     if (!t || t[0] !== '@') return null;
     const body = t.slice(1);
+    const cut = w => body.startsWith(w) && (body.length === w.length || /[\s"“「『!]/.test(body[w.length]));
     const hit = ((c && c.stands) || [])
       .map(x => String(x.label || ''))
-      .filter(lb => lb && body.startsWith(lb) && (body.length === lb.length || /[\s"“「『!]/.test(body[lb.length])))
-      .sort((a, b) => b.length - a.length)[0];
-    if (hit) return [hit, body.slice(hit.length).trim()];
+      .flatMap(lb => [lb, labKey(lb)].filter(w => w && cut(w)).map(w => ({ lb, w })))
+      .sort((a, b) => b.w.length - a.w.length)[0];
+    if (hit) return [hit.lb, body.slice(hit.w.length).trim()];
     const m = body.match(/^(\S+)\s*([\s\S]*)$/);
     return m ? [m[1], m[2].trim()] : null;
   }
   async function setStandByLabel(c, label) {
     if (!c) return false;
     if (label === PORT_LB && portAble(c) && !(c.stands || []).some(s => s.label === PORT_LB)) return setStandIdx(c, PORT_IDX);
-    const i = (c.stands || []).findIndex(s => (s.label || '') === label);
+    const i = standIdxByLabel(c, label);
     if (i < 0) {
       A().toast(`「${label}」 표정이 없다${c.stands.length ? ': ' + c.stands.map(s => s.label).join(', ') : ' — 「표정」에서 먼저 넣어 줘'}`);
       return false;
@@ -8703,7 +8711,7 @@ window.OM_RP_UI = (() => {
     if (ST.role === 'gm') return A().toast('GM 은 콘솔 → 무대·스탠딩에서 바꿔');
     const c = charOf(ST.seat);
     if (!c) return;
-    const i = c.stands.findIndex(s => (s.label || '') === label);
+    const i = standIdxByLabel(c, label);
     if (i < 0) return A().toast('그런 표정이 없다: ' + c.stands.map(s => s.label).join(', '));
     await setStandIdx(c, i);
     A().toast(`표정: ${label}`);
