@@ -308,7 +308,7 @@ window.OM_SHEET_UI = (() => {
         .flatMap(t => [t.id, t.mkId])
         .filter(Boolean)
     );
-    return nt.npc.filter(x => !inRoom.has(x.id) && UI.mkHave[x.id]);
+    return (nt.npc || []).filter(x => !inRoom.has(x.id) && UI.mkHave[x.id]);
   }
   /* 제작기에서 포켓몬이 있는 트레이너 id (한 번 읽어 둔다) */
   function mkHaveLoad() {
@@ -347,8 +347,10 @@ window.OM_SHEET_UI = (() => {
     if (t.wild) return 'npc';
     const nm = String(t.name || '').trim();
     const nt = ntClsMap(c);
-    if (nt && isCls(nt.byId[t.mkId || t.id])) return nt.byId[t.mkId || t.id];
-    if (nt && isCls(nt.byName[nm])) return nt.byName[nm];
+    const byId = (nt && nt.byId) || {};
+    const byName = (nt && nt.byName) || {};
+    if (isCls(byId[t.mkId || t.id])) return byId[t.mkId || t.id];
+    if (isCls(byName[nm])) return byName[nm];
     const st = (c.ST || {}).state || {};
     const node = Object.values((st.graph || {}).nodes || {}).find(n => n && n.name === nm && isCls(n.kind));
     if (node) return node.kind;
