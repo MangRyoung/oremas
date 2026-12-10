@@ -23,9 +23,14 @@ window.OM_GRAPH_UI = (() => {
   const KIND = {
     pc: 'PC',
     guest: '객원',
+    pvp: 'PVP',
     npc: 'NPC',
     org: '조직'
   }; /* 11-04 망령 「PC · NPC · 객원 구분」: 객원(guest) — 세션 노트 시트 분류(cls)와 같은 이름 · 색 */
+  /* 12-10 망령 「PC · 객원 · 나머진 PVP」: 플레이어 쪽 종류(크게 그리고 「내 관계도」 후보) · 테두리 색 */
+  const PL_KINDS = ['pc', 'guest', 'pvp'];
+  const isPlKind = k => PL_KINDS.includes(k);
+  const KIND_RING = { pc: 'var(--red)', guest: '#d9891c', pvp: '#8a5cd6' };
   /* 11-21: 「📓 노트에서」로 가져온 GM 전용(노트 비공개) 인물 = n.sec — GM 이 아니면 관계도에서 그 노드와 그 선을 뺀다 */
   function G() {
     const g = A().ST.state.graph || { nodes: {}, edges: {} };
@@ -194,12 +199,12 @@ window.OM_GRAPH_UI = (() => {
       edges = g.edges || {};
     const nodeSvg = Object.values(nodes)
       .map(n => {
-        const r = n.kind === 'pc' || n.kind === 'guest' ? 30 : n.kind === 'org' ? 26 : 22;
+        const r = isPlKind(n.kind) ? 30 : n.kind === 'org' ? 26 : 22;
         const nimg = A().portraitOf(n.name, n.img);
         return `<g class="gn ${n.kind || 'npc'}" data-n="${n.id}" transform="translate(${n.x || 0},${n.y || 0})" style="cursor:${gm() ? 'grab' : 'pointer'}">
-    ${n.kind === 'org' ? `<rect x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}" transform="rotate(45)" fill="#111" stroke="${n.color || '#fff'}" stroke-width="3"/>` : `<circle r="${r + 4}" fill="${n.kind === 'pc' ? 'var(--red)' : n.kind === 'guest' ? '#d9891c' : '#fff'}"/><circle r="${r}" fill="#222"/>`}
+    ${n.kind === 'org' ? `<rect x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}" transform="rotate(45)" fill="#111" stroke="${n.color || '#fff'}" stroke-width="3"/>` : `<circle r="${r + 4}" fill="${KIND_RING[n.kind] || '#fff'}"/><circle r="${r}" fill="#222"/>`}
     ${nimg ? `<clipPath id="cp_${n.id}"><circle r="${r - 1}"/></clipPath><image href="${esc(nimg)}" x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}" clip-path="url(#cp_${n.id})" preserveAspectRatio="xMidYMid slice"/>` : `<text y="6" text-anchor="middle" font-size="16" fill="#fff" font-family="var(--lab)">${esc((n.name || '?').slice(0, 2))}</text>`}
-    <g transform="translate(0,${r + 16})"><rect x="-60" y="-11" width="120" height="20" fill="#000" stroke="${n.kind === 'pc' ? 'var(--red)' : n.kind === 'guest' ? '#d9891c' : '#fff'}" stroke-width="2" transform="skewX(-8)"/><text y="4" text-anchor="middle" font-size="12" fill="#fff" font-family="var(--lab)">${esc(n.name || '')}</text></g></g>`;
+    <g transform="translate(0,${r + 16})"><rect x="-60" y="-11" width="120" height="20" fill="#000" stroke="${KIND_RING[n.kind] || '#fff'}" stroke-width="2" transform="skewX(-8)"/><text y="4" text-anchor="middle" font-size="12" fill="#fff" font-family="var(--lab)">${esc(n.name || '')}</text></g></g>`;
       })
       .join('');
     const edgeSvg = Object.values(edges)
@@ -399,20 +404,20 @@ window.OM_GRAPH_UI = (() => {
     const ns = Object.values(G().nodes || {});
     if (gm()) {
       const hide = G().mineHide || {};
-      const pcs = ns.filter(n => (n.kind === 'pc' || n.kind === 'guest') && !hide[n.id]);
+      const pcs = ns.filter(n => isPlKind(n.kind) && !hide[n.id]);
       if (MODE.me && G().nodes[MODE.me]) return G().nodes[MODE.me];
       return pcs[0] || null;
     }
     const t = TRS()[A().ST.seat];
     if (!t) return null;
-    return ns.find(n => (n.kind === 'pc' || n.kind === 'guest') && n.name === t.name) || ns.find(n => n.name === t.name) || null;
+    return ns.find(n => isPlKind(n.kind) && n.name === t.name) || ns.find(n => n.name === t.name) || null;
   }
   const RR = rk => 150 + (10 - Math.max(0, Math.min(10, rk))) * 20; /* 랭크 10 → 150, 랭크 0 → 350 */
   function renderMine(el) {
     const g = G();
     const nodes = g.nodes || {};
     const me = myNode();
-    const pcs = Object.values(nodes).filter(n => n.kind === 'pc' || n.kind === 'guest');
+    const pcs = Object.values(nodes).filter(n => isPlKind(n.kind));
     const pick =
       gm() && pcs.length
         ? `<button type="button" class="btn sm gmepick" id="gmeList" title="가운데에 둘 사람 고르기 · 목록에서 보이기/숨기기">👥 목록 <b>${esc(me ? me.name : '')}</b> ▾</button>`
@@ -535,7 +540,8 @@ window.OM_GRAPH_UI = (() => {
     const KINDS = [
       ['pc', 'PC', n => kindOf(n) === 'pc'],
       ['guest', '객원', n => kindOf(n) === 'guest'],
-      ['npc', 'NPC', n => kindOf(n) !== 'pc' && kindOf(n) !== 'guest']
+      ['pvp', 'PVP', n => kindOf(n) === 'pvp'],
+      ['npc', 'NPC', n => !isPlKind(kindOf(n))]
     ];
     const tile = n => {
       const av = A().portraitOf(n.name, n.img || n.image);

@@ -258,10 +258,11 @@ window.OM_SHEET_UI = (() => {
   }
   /* 12-01 망령 「이거 GM인 나는 PC / 객원 / NPC 분류로 큰 대분류도 필요해」: 폴더 줄 위에 대분류 줄 (GM 화면만).
     12-02 망령 「NPC는 하나도 안담겼고 객원들은 다 PC로 가있고」 → 「세션 노트 분류」: 폴더가 아니라 트레이너마다 정한다.
-    차례: GM 이 끌어다 정한 것(roster.stk = {트레이너id: 'pc'|'guest'|'npc'}) → 야생 = NPC → 세션 노트 시트 분류(이름으로 짝) → 관계도 노드 종류 → 시트 종류 NPC → 자리 주인 = PC → 미정 */
+    차례: GM 이 끌어다 정한 것(roster.stk = {트레이너id: 'pc'|'guest'|'pvp'|'npc'}) → 야생 = NPC → 세션 노트 시트 분류(이름으로 짝) → 관계도 노드 종류 → 시트 종류 NPC → 자리 주인 = PC → 미정 */
   const SHEET_CLS = [
     ['pc', 'PC'],
     ['guest', '객원'],
+    ['pvp', 'PVP'],
     ['npc', 'NPC']
   ];
   const isCls = k => SHEET_CLS.some(([x]) => x === k);

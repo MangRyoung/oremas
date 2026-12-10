@@ -570,7 +570,7 @@ window.OM_NOTES = (() => {
         const nm = d.name || d.title;
         const id = nm && byName[nm];
         if (!id || !nodes[id] || nodes[id].kind === 'org') continue;
-        const kk = ['pc', 'guest', 'npc'].includes(d.cls) ? d.cls : k;
+        const kk = NT_CLS_KEYS.includes(d.cls) ? d.cls : k;
         if (nodes[id].kind !== kk) {
           ops.push([['graph', 'nodes', id, 'kind'], kk]);
           kc++;
@@ -1207,19 +1207,13 @@ window.OM_NOTES = (() => {
     y2gy = v => Math.round((+v || 0) / 0.9 + 500);
   const grKey = x => (x.kind === 'ents' ? x.id : x.kind + ':' + x.id);
   const grIsNode = x => x.kind === 'pc' || x.kind === 'npc' || (x.kind === 'ents' && (['인물', '조직'].includes(x.data.type) || !!x.data.face));
+  /* 세션 노트 시트 분류(js/cls.js) 이름들 — 12-10 PVP 더함 */
+  const NT_CLS_KEYS = ['pc', 'guest', 'pvp', 'npc'];
   const grName = x => (x.kind === 'ents' ? x.data.title || '' : x.data.name || '');
   /* 11-04 망령 「관계도에 PC · NPC · 객원 구분이 전혀 안 돼 있다」: 노트 시트 분류(cls = pc · guest · npc, 비면 문서 종류)를 노드 종류로 */
   const grKind = x =>
-    x.kind === 'ents'
-      ? x.data.type === '조직'
-        ? 'org'
-        : 'npc'
-      : ['pc', 'guest', 'npc'].includes(x.data.cls)
-        ? x.data.cls
-        : x.kind === 'npc'
-          ? 'npc'
-          : 'pc';
-  const isPcK = k => k === 'pc' || k === 'guest';
+    x.kind === 'ents' ? (x.data.type === '조직' ? 'org' : 'npc') : NT_CLS_KEYS.includes(x.data.cls) ? x.data.cls : x.kind === 'npc' ? 'npc' : 'pc';
+  const isPcK = k => k === 'pc' || k === 'guest' || k === 'pvp';
   const grImg = x => (x.kind === 'ents' ? x.data.face || x.data.photo || '' : x.data.image || x.data.face || '');
   const grDocId = k => {
     const i = String(k || '').indexOf(':');
