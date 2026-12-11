@@ -6881,8 +6881,9 @@ window.OM_BATTLE_UI = (() => {
         if (d.kind === 'pot' && wantCut(m, d.pot)) cutFire('m:' + m.id, m.image, m.name, `『${d.pot}』`, m.side === 'left' ? '#1f6fd1' : '#e3101f');
         return fireAuto(d.mid, d.kind, d.pot);
       }
+      /* 12-11 망령 「상대측 준비 완료인데도 포켓몬 타임은 저장된 지시가 없다」: 모의전(플레이어도 배틀 진행)에선 PL 도 mgr 이라 GM 바로 보기로 갔는데 PL 은 상대 비밀 지시를 못 읽는다 — 바로 보기는 GM 만, 나머지는 묘수 흐름 */
       case 'time':
-        return c.mgr ? requestTime(d.mid) : openMyosu(c.seat, d.mid);
+        return c.gm ? requestTime(d.mid) : openMyosu(c.seat, d.mid);
       case 'myosu':
         return openMyosu(d.tid);
       case 'stx': {
