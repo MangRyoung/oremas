@@ -261,7 +261,7 @@
          const et = b.trainers[e] || {};
          const pr = ((c.ST.state.pub || {})[e] || {}).pre;
          if (!rd[e]) return `<div class="small"><b>${esc(et.name || e)}</b> <span class="dim">— 아직 준비 전</span></div>`;
-         const ok = pr && (+pr.turn || 0) === turn;
+         const ok = pr && sameTurn(pr.turn, turn);
          const L = ok
            ? [
                ...(pr.u || []).map(n => `고유 『${esc(n)}』`),
@@ -315,7 +315,7 @@
           if (!again && my.sw === 0 && my.used >= lim && !force && !useUq)
             return A().toast(`머리가 아파 더 이상 「타임」을 쓸 수 없다 (최대 ${lim}번)`);
           const shape = ((ctx().ST.state.pub || {})[m.tid] || {}).shape;
-          const sh = shape && (+shape.turn || 0) === turn ? shape.mons[m.id] : null;
+          const sh = shape && sameTurn(shape.turn, turn) ? shape.mons[m.id] : null;
           const res = sh ? timeResult(shape, m, tid) : null;
           if (!sh && !c.mgr) return A().toast('상대의 지시가 아직 저장되지 않았다');
           if (!again) {

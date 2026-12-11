@@ -98,7 +98,7 @@
            .join('')}</select>${b.started ? ' 🔒' : ''}</label>
     ${!b.started ? `<button class="btn sm pri" data-act="start" title="연출(VS/경고)과 함께 시합을 시작한다. 동시 내밀기가 켜져 있으면 예약한 포켓몬이 한꺼번에 나온다">시합 개시</button>` : ''}
     <button class="btn sm pri" data-act="progress" title="지시 준비 → 턴 개시 → 행동 순서 → 행동 처리 → 턴 종료 → 다음 턴">턴 진행 ▶ ${(+b.phase || 0) === 1 ? (+b.tstep === 2 ? '행동 순서' : '다음') : ['턴 개시', '행동 순서', '행동 처리', '', '', '턴 종료'][+b.phase || 0] || ''}</button>${
-      simAny(b)
+      simAny(b) && b.started
         ? (() => {
             const np = Object.values(b.mons || {}).filter(m => m.pend).length;
             return `<button class="btn sm ${np ? 'pri' : 'ghost'}" data-act="pendgo" ${np ? '' : 'disabled'} title="예약한 포켓몬을 양쪽 동시에 내보낸다">동시 내밀기 실행${np ? ' (' + np + ')' : ''}</button>`;

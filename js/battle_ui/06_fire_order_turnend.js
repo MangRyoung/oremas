@@ -1045,7 +1045,7 @@
   }; /* 11-04 19:27: 숙달회복지령 ② 도 (c) */
   const cmdFresh = (r, b) => {
     const d = r && r.data;
-    return !!d && (d.turn == null || (+d.turn || 1) === (+(b || ctx().b).turn || 1));
+    return !!d && (d.turn == null || sameTurn(d.turn, (b || ctx().b).turn));
   };
   async function myCmd(c, tid, quiet) {
     let rows;

@@ -818,6 +818,8 @@ window.OM_BATTLE_UI = (() => {
     return !!(c.ST.state.seats || {})[tid] && !t.gmTake;
   }
   const turnKey = b => String(+b.turn || 0);
+  /* 12-11 망령 「선발 내밀기가 1턴 개시 전에 수행되어서 0턴 지시에 넣은 4식이 날아간」: 시합 개시 전(0턴)에 넣은 지시 · 선행 표시는 1턴 몫으로 본다 */
+  const sameTurn = (a, b) => (+a || 1) === (+b || 1);
   function mode(b) {
     return Math.max(1, Math.min(3, +b.mode || 2));
   } /* 기본 더블(2:2) */
@@ -1054,7 +1056,7 @@ window.OM_BATTLE_UI = (() => {
            .join('')}</select>${b.started ? ' 🔒' : ''}</label>
     ${!b.started ? `<button class="btn sm pri" data-act="start" title="연출(VS/경고)과 함께 시합을 시작한다. 동시 내밀기가 켜져 있으면 예약한 포켓몬이 한꺼번에 나온다">시합 개시</button>` : ''}
     <button class="btn sm pri" data-act="progress" title="지시 준비 → 턴 개시 → 행동 순서 → 행동 처리 → 턴 종료 → 다음 턴">턴 진행 ▶ ${(+b.phase || 0) === 1 ? (+b.tstep === 2 ? '행동 순서' : '다음') : ['턴 개시', '행동 순서', '행동 처리', '', '', '턴 종료'][+b.phase || 0] || ''}</button>${
-      simAny(b)
+      simAny(b) && b.started
         ? (() => {
             const np = Object.values(b.mons || {}).filter(m => m.pend).length;
             return `<button class="btn sm ${np ? 'pri' : 'ghost'}" data-act="pendgo" ${np ? '' : 'disabled'} title="예약한 포켓몬을 양쪽 동시에 내보낸다">동시 내밀기 실행${np ? ' (' + np + ')' : ''}</button>`;
@@ -4226,7 +4228,7 @@ window.OM_BATTLE_UI = (() => {
   /* 지난 턴에 고른 지시(교대 → 이미 나온 포켓몬 등)가 다음 턴까지 남지 않게: 턴이 바뀌면 버린다 (GM 화면은 턴 종료 때 비우지만 PL 화면은 여기서) */
   const cmdNow = (tid, b) => {
     const c = CMD[tid];
-    if (c && c.turn != null && c.turn !== (+b.turn || 0)) {
+    if (c && c.turn != null && !sameTurn(c.turn, b.turn)) {
       delete CMD[tid];
       return null;
     }
@@ -4524,7 +4526,7 @@ window.OM_BATTLE_UI = (() => {
     loadPeek().then(pk => {
       const el = document.getElementById('peekbox');
       if (!el || !pk) return;
-      if (pk.turn !== (ctx().b.turn || 0)) return;
+      if (!sameTurn(pk.turn, ctx().b.turn)) return;
       el.innerHTML = `<div class="chip" style="border-color:var(--yel);padding:4px 10px">타임 결과 · ${esc(pk.name)}: <b>${esc(pk.text)}</b></div>`;
     });
     return `<form id="cmdForm" class="cmdpanel" onsubmit="return false"><div id="peekbox"></div><div class="cmdtitle">지시 입력 <span class="dim small">${phase === 0 ? '지시 준비 페이즈' : '지금은 ' + ['', '턴 개시', '행동 순서', '행동 처리', '', '턴 종료'][phase] + ' — 입력은 저장만 된다'}</span></div>${blocks}</form>`;
@@ -6661,8 +6663,9 @@ window.OM_BATTLE_UI = (() => {
       }
       case 'start':
         return startBattle();
+      /* 12-11 망령 (0턴 지시의 4식이 날아감 · 그때 나온 등장 특성은 로그만): 시합 개시 전의 동시 내밀기 = 시합 개시 — 선발이 나오면서 등장 효과까지 한 번에 */
       case 'pendgo':
-        return applyPending();
+        return ctx().b.started ? applyPending() : startBattle();
       case 'exit':
         return exitMon(d.mid, { noAsk: true });
       case 'exitx':
@@ -8027,7 +8030,9 @@ window.OM_BATTLE_UI = (() => {
     }
     await A().set(['battle', 'mons', mid, 'pend'], area);
     A().sysLog(`${tnm} — 에리어 ${area.toUpperCase()} 내밀기 예약 ✓ (누가 나올지는 실행 때까지 비밀 · ${cnt()})`, 'battle');
-    A().toast(`${m.name} 내밀기 예약 (${area.toUpperCase()}) — ${c.mgr ? '「시합 개시」나 「내밀기 실행」을 누르면' : 'GM 이 실행하면'} 나온다`);
+    A().toast(
+      `${m.name} 내밀기 예약 (${area.toUpperCase()}) — ${c.mgr ? (b.started ? '「내밀기 실행」' : '「시합 개시」') + '을 누르면' : 'GM 이 실행하면'} 나온다`
+    );
     const nb = ctx().b;
     const L = pendCount(nb, 'left'),
       R = pendCount(nb, 'right');
@@ -10548,7 +10553,7 @@ window.OM_BATTLE_UI = (() => {
   }; /* 11-04 19:27: 숙달회복지령 ② 도 (c) */
   const cmdFresh = (r, b) => {
     const d = r && r.data;
-    return !!d && (d.turn == null || (+d.turn || 1) === (+(b || ctx().b).turn || 1));
+    return !!d && (d.turn == null || sameTurn(d.turn, (b || ctx().b).turn));
   };
   async function myCmd(c, tid, quiet) {
     let rows;
@@ -12914,7 +12919,7 @@ window.OM_BATTLE_UI = (() => {
          const et = b.trainers[e] || {};
          const pr = ((c.ST.state.pub || {})[e] || {}).pre;
          if (!rd[e]) return `<div class="small"><b>${esc(et.name || e)}</b> <span class="dim">— 아직 준비 전</span></div>`;
-         const ok = pr && (+pr.turn || 0) === turn;
+         const ok = pr && sameTurn(pr.turn, turn);
          const L = ok
            ? [
                ...(pr.u || []).map(n => `고유 『${esc(n)}』`),
@@ -12968,7 +12973,7 @@ window.OM_BATTLE_UI = (() => {
           if (!again && my.sw === 0 && my.used >= lim && !force && !useUq)
             return A().toast(`머리가 아파 더 이상 「타임」을 쓸 수 없다 (최대 ${lim}번)`);
           const shape = ((ctx().ST.state.pub || {})[m.tid] || {}).shape;
-          const sh = shape && (+shape.turn || 0) === turn ? shape.mons[m.id] : null;
+          const sh = shape && sameTurn(shape.turn, turn) ? shape.mons[m.id] : null;
           const res = sh ? timeResult(shape, m, tid) : null;
           if (!sh && !c.mgr) return A().toast('상대의 지시가 아직 저장되지 않았다');
           if (!again) {

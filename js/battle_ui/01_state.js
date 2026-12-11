@@ -342,6 +342,8 @@
     return !!(c.ST.state.seats || {})[tid] && !t.gmTake;
   }
   const turnKey = b => String(+b.turn || 0);
+  /* 12-11 망령 「선발 내밀기가 1턴 개시 전에 수행되어서 0턴 지시에 넣은 4식이 날아간」: 시합 개시 전(0턴)에 넣은 지시 · 선행 표시는 1턴 몫으로 본다 */
+  const sameTurn = (a, b) => (+a || 1) === (+b || 1);
   function mode(b) {
     return Math.max(1, Math.min(3, +b.mode || 2));
   } /* 기본 더블(2:2) */

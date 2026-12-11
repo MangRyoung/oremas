@@ -4,7 +4,7 @@
   /* 지난 턴에 고른 지시(교대 → 이미 나온 포켓몬 등)가 다음 턴까지 남지 않게: 턴이 바뀌면 버린다 (GM 화면은 턴 종료 때 비우지만 PL 화면은 여기서) */
   const cmdNow = (tid, b) => {
     const c = CMD[tid];
-    if (c && c.turn != null && c.turn !== (+b.turn || 0)) {
+    if (c && c.turn != null && !sameTurn(c.turn, b.turn)) {
       delete CMD[tid];
       return null;
     }
@@ -302,7 +302,7 @@
     loadPeek().then(pk => {
       const el = document.getElementById('peekbox');
       if (!el || !pk) return;
-      if (pk.turn !== (ctx().b.turn || 0)) return;
+      if (!sameTurn(pk.turn, ctx().b.turn)) return;
       el.innerHTML = `<div class="chip" style="border-color:var(--yel);padding:4px 10px">타임 결과 · ${esc(pk.name)}: <b>${esc(pk.text)}</b></div>`;
     });
     return `<form id="cmdForm" class="cmdpanel" onsubmit="return false"><div id="peekbox"></div><div class="cmdtitle">지시 입력 <span class="dim small">${phase === 0 ? '지시 준비 페이즈' : '지금은 ' + ['', '턴 개시', '행동 순서', '행동 처리', '', '턴 종료'][phase] + ' — 입력은 저장만 된다'}</span></div>${blocks}</form>`;

@@ -1370,8 +1370,9 @@
       }
       case 'start':
         return startBattle();
+      /* 12-11 망령 (0턴 지시의 4식이 날아감 · 그때 나온 등장 특성은 로그만): 시합 개시 전의 동시 내밀기 = 시합 개시 — 선발이 나오면서 등장 효과까지 한 번에 */
       case 'pendgo':
-        return applyPending();
+        return ctx().b.started ? applyPending() : startBattle();
       case 'exit':
         return exitMon(d.mid, { noAsk: true });
       case 'exitx':
@@ -2736,7 +2737,9 @@
     }
     await A().set(['battle', 'mons', mid, 'pend'], area);
     A().sysLog(`${tnm} — 에리어 ${area.toUpperCase()} 내밀기 예약 ✓ (누가 나올지는 실행 때까지 비밀 · ${cnt()})`, 'battle');
-    A().toast(`${m.name} 내밀기 예약 (${area.toUpperCase()}) — ${c.mgr ? '「시합 개시」나 「내밀기 실행」을 누르면' : 'GM 이 실행하면'} 나온다`);
+    A().toast(
+      `${m.name} 내밀기 예약 (${area.toUpperCase()}) — ${c.mgr ? (b.started ? '「내밀기 실행」' : '「시합 개시」') + '을 누르면' : 'GM 이 실행하면'} 나온다`
+    );
     const nb = ctx().b;
     const L = pendCount(nb, 'left'),
       R = pendCount(nb, 'right');
