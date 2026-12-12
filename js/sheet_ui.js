@@ -502,6 +502,7 @@ window.OM_SHEET_UI = (() => {
     const t = trs[UI.tid];
     const fchip = (v, lab, n) =>
       `<button type="button" class="tfold ${F === v ? 'on' : ''}" data-tfold="${esc(v)}" ${c.gm && v !== '*' && v !== '' ? 'draggable="true" title="끌어서 폴더 순서 바꾸기 · 시트 탭을 여기 놓으면 이 폴더로"' : ''}>${v === '*' || v === '' ? '' : '<i class="fic" aria-hidden="true"></i>'}${esc(lab)} <span class="n">${n}</span></button>`;
+    /* 12-12 망령 「17 이게 잘 안없어지는데」: 숫자는 동기화할 남은 수가 아니라 대상 트레이너 수 — 「· N명」으로 적어 헷갈리지 않게 */
     /* 11-08 망령 「모두 동기화 버튼 만들어」: 지금 고른 폴더 칩(전체면 전부)에 있는 제작기 트레이너 — 「+ 새 트레이너」 시트는 뺀다 · 12-01 야생은 제작기에서 온 것(mkId)만 넣는다 */
     const syncIds = shown.filter(id => {
       const x = trs[id];
@@ -535,7 +536,7 @@ window.OM_SHEET_UI = (() => {
        );
      })
      .join('')}
-    <span class="sp"></span>${c.gm ? `<button class="btn sm" data-act="import">제작기에서 가져오기</button>${syncIds.length ? `<button class="btn sm ghost" data-act="syncall" title="${F === '*' ? '이 방의' : '이 폴더의'} 제작기 트레이너 ${syncIds.length}명을 한꺼번에 다시 읽는다 (야생 · 방에서 만든 시트는 빼고) — 바뀌는 것을 한 창에 보여 주고 「적용」을 눌러야 쓴다">↻ 모두 동기화 (${syncIds.length})</button>` : ''}<button class="btn sm ghost" data-act="newtr">+ 새 트레이너</button><button class="btn sm ghost" data-act="sfolders" title="트레이너 탭을 폴더로 묶는다">폴더 정리</button><button class="btn sm ghost" data-act="restmgr" title="쓰지 않는 트레이너를 방 상태에서 빼 맡겨 둔다 — 입장 · 새로고침이 가벼워진다">휴면 보관함</button>` : c.seat ? `<button class="btn sm ${trs[c.seat] ? 'ghost' : 'pri'}" data-act="import" title="제작기에 있는 내 트레이너를 내 자리로 가져온다">${trs[c.seat] ? '내 파티 다시 불러오기' : '내 파티 불러오기'}</button>` : ''}</div>
+    <span class="sp"></span>${c.gm ? `<button class="btn sm" data-act="import">제작기에서 가져오기</button>${syncIds.length ? `<button class="btn sm ghost" data-act="syncall" title="${F === '*' ? '이 방의' : '이 폴더의'} 제작기 트레이너 ${syncIds.length}명을 한꺼번에 다시 읽는다 (야생 · 방에서 만든 시트는 빼고) — 바뀌는 것을 한 창에 보여 주고 「적용」을 눌러야 쓴다">↻ 모두 동기화 · ${syncIds.length}명</button>` : ''}<button class="btn sm ghost" data-act="newtr">+ 새 트레이너</button><button class="btn sm ghost" data-act="sfolders" title="트레이너 탭을 폴더로 묶는다">폴더 정리</button><button class="btn sm ghost" data-act="restmgr" title="쓰지 않는 트레이너를 방 상태에서 빼 맡겨 둔다 — 입장 · 새로고침이 가벼워진다">휴면 보관함</button>` : c.seat ? `<button class="btn sm ${trs[c.seat] ? 'ghost' : 'pri'}" data-act="import" title="제작기에 있는 내 트레이너를 내 자리로 가져온다">${trs[c.seat] ? '내 파티 다시 불러오기' : '내 파티 불러오기'}</button>` : ''}</div>
    ${t ? trainerView(c, t) : '<div class="empty">아직 트레이너가 없다.' + (c.gm ? ' 「제작기에서 가져오기」로 시작한다.' : c.seat ? ' 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. 남의 시트는 휴대폰 연락처에서 같은 방 코드로 들어와야 보인다.' : ' 자리에 앉은 뒤 「내 파티 불러오기」.') + '</div>'}
   </div>`;
     el.querySelectorAll('.ttab').forEach(
