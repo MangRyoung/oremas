@@ -381,6 +381,38 @@ window.OM_STORE = (() => {
     return { trainer: tr, pokemon: [...m.values()] };
   }
 
+  /* 12-12 망령 「동기화 했는데 왜 안없어지냐고」: 트레이너들과 그 포켓몬의 마지막 수정 시각만(글은 안 받는다) — 「모두 동기화」 남은 수.
+     돌려주는 것: { 트레이너 id: 가장 늦은 수정 시각(ms) } */
+  async function makerStamps(tids) {
+    const T = cfg().makerTable || 'docs';
+    if (!tids || !tids.length) return {};
+    const t = await sb().from(T).select('id,updated_at,pids:data->data->pids').eq('kind', 'trainers').in('id', tids);
+    if (t.error) throw err(t.error);
+    const out = {};
+    const owner = new Map();
+    for (const x of t.data || []) {
+      out[x.id] = Date.parse(x.updated_at) || 0;
+      for (const pid of Array.isArray(x.pids) ? x.pids : []) if (typeof pid === 'string') owner.set(pid, x.id);
+    }
+    const [a, b] = await Promise.all([
+      owner.size
+        ? sb()
+            .from(T)
+            .select('id,updated_at')
+            .eq('kind', 'pokemon')
+            .in('id', [...owner.keys()])
+        : { data: [] },
+      sb().from(T).select('id,updated_at,tid:data->>tid').eq('kind', 'pokemon').in('data->>tid', tids)
+    ]);
+    if (a.error) throw err(a.error);
+    if (b.error) throw err(b.error);
+    for (const x of [...(a.data || []), ...(b.data || [])]) {
+      const tid = x.tid || owner.get(x.id);
+      if (tid && tid in out) out[tid] = Math.max(out[tid], Date.parse(x.updated_at) || 0);
+    }
+    return out;
+  }
+
   /* ----- 이미지 올리기 (Storage 버킷 oremas). dataUrl(base64) 또는 Blob → 공개 주소 ----- */
   /* 10-26 용량 점검: 올리는 그림은 전부 webp 로 줄인다 (긴 변 2048 · 품질 .86 · 투명 배경 유지). gif · svg 는 그대로. 줄인 게 더 크면 원본 */
   async function shrinkUpload(blob, maxSide) {
@@ -662,6 +694,7 @@ window.OM_STORE = (() => {
     makerDocs,
     makerDocsSince,
     makerParty,
+    makerStamps,
     makerOne,
     makerPut
   };

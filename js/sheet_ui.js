@@ -502,7 +502,6 @@ window.OM_SHEET_UI = (() => {
     const t = trs[UI.tid];
     const fchip = (v, lab, n) =>
       `<button type="button" class="tfold ${F === v ? 'on' : ''}" data-tfold="${esc(v)}" ${c.gm && v !== '*' && v !== '' ? 'draggable="true" title="끌어서 폴더 순서 바꾸기 · 시트 탭을 여기 놓으면 이 폴더로"' : ''}>${v === '*' || v === '' ? '' : '<i class="fic" aria-hidden="true"></i>'}${esc(lab)} <span class="n">${n}</span></button>`;
-    /* 12-12 망령 「17 이게 잘 안없어지는데」: 숫자는 동기화할 남은 수가 아니라 대상 트레이너 수 — 「· N명」으로 적어 헷갈리지 않게 */
     /* 11-08 망령 「모두 동기화 버튼 만들어」: 지금 고른 폴더 칩(전체면 전부)에 있는 제작기 트레이너 — 「+ 새 트레이너」 시트는 뺀다 · 12-01 야생은 제작기에서 온 것(mkId)만 넣는다 */
     const syncIds = shown.filter(id => {
       const x = trs[id];
@@ -536,7 +535,7 @@ window.OM_SHEET_UI = (() => {
        );
      })
      .join('')}
-    <span class="sp"></span>${c.gm ? `<button class="btn sm" data-act="import">제작기에서 가져오기</button>${syncIds.length ? `<button class="btn sm ghost" data-act="syncall" title="${F === '*' ? '이 방의' : '이 폴더의'} 제작기 트레이너 ${syncIds.length}명을 한꺼번에 다시 읽는다 (야생 · 방에서 만든 시트는 빼고) — 바뀌는 것을 한 창에 보여 주고 「적용」을 눌러야 쓴다">↻ 모두 동기화 · ${syncIds.length}명</button>` : ''}<button class="btn sm ghost" data-act="newtr">+ 새 트레이너</button><button class="btn sm ghost" data-act="sfolders" title="트레이너 탭을 폴더로 묶는다">폴더 정리</button><button class="btn sm ghost" data-act="restmgr" title="쓰지 않는 트레이너를 방 상태에서 빼 맡겨 둔다 — 입장 · 새로고침이 가벼워진다">휴면 보관함</button>` : c.seat ? `<button class="btn sm ${trs[c.seat] ? 'ghost' : 'pri'}" data-act="import" title="제작기에 있는 내 트레이너를 내 자리로 가져온다">${trs[c.seat] ? '내 파티 다시 불러오기' : '내 파티 불러오기'}</button>` : ''}</div>
+    <span class="sp"></span>${c.gm ? `<button class="btn sm" data-act="import">제작기에서 가져오기</button>${syncIds.length ? `<button class="btn sm ghost" data-act="syncall" title="${F === '*' ? '이 방의' : '이 폴더의'} 제작기 트레이너 ${syncIds.length}명을 한꺼번에 다시 읽는다 (야생 · 방에서 만든 시트는 빼고) — 바뀌는 것을 한 창에 보여 주고 「적용」을 눌러야 쓴다">${syncLabel(syncIds, trs)}</button>` : ''}<button class="btn sm ghost" data-act="newtr">+ 새 트레이너</button><button class="btn sm ghost" data-act="sfolders" title="트레이너 탭을 폴더로 묶는다">폴더 정리</button><button class="btn sm ghost" data-act="restmgr" title="쓰지 않는 트레이너를 방 상태에서 빼 맡겨 둔다 — 입장 · 새로고침이 가벼워진다">휴면 보관함</button>` : c.seat ? `<button class="btn sm ${trs[c.seat] ? 'ghost' : 'pri'}" data-act="import" title="제작기에 있는 내 트레이너를 내 자리로 가져온다">${trs[c.seat] ? '내 파티 다시 불러오기' : '내 파티 불러오기'}</button>` : ''}</div>
    ${t ? trainerView(c, t) : '<div class="empty">아직 트레이너가 없다.' + (c.gm ? ' 「제작기에서 가져오기」로 시작한다.' : c.seat ? ' 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. 남의 시트는 휴대폰 연락처에서 같은 방 코드로 들어와야 보인다.' : ' 자리에 앉은 뒤 「내 파티 불러오기」.') + '</div>'}
   </div>`;
     el.querySelectorAll('.ttab').forEach(
@@ -2554,6 +2553,8 @@ window.OM_SHEET_UI = (() => {
   }
   async function commitTrainer(P, quiet) {
     const { r0, r, trainer, mons, old } = P;
+    /* 12-12: 동기화한 때 — 「모두 동기화」 숫자가 이것보다 늦게 바뀐 트레이너만 센다 */
+    trainer.mkSyncAt = Date.now();
     /* 바뀐 칸만 쓴다 (점검 2-4) — GM 도 로스터를 통째로 쓰지 않는다. 그림을 올리는 사이 남이 고친 시트가 지워지지 않게 */
     await A().setMany(A().diffOps(['roster'], r0, r, 3));
     if (!trainer.wild) await ensureNode(trainer);
@@ -2759,6 +2760,34 @@ window.OM_SHEET_UI = (() => {
     A().renderScene();
   }
 
+  /* 12-12 망령 「동기화 했는데 왜 안없어지냐고」: 버튼 숫자 = 동기화한 뒤(mkSyncAt) 제작기에서 다시 바뀐 트레이너 수. 0 이면 숫자를 안 붙인다.
+     제작기 수정 시각은 1분에 한 번만 읽는다(글은 안 받는다) — 읽기 전에는 숫자 없이 */
+  const STAMP = { at: 0, busy: false, map: {}, key: '' };
+  function syncLabel(ids, trs) {
+    const key = ids.map(id => trs[id].mkId || id).join(',');
+    if (!STAMP.busy && (key !== STAMP.key || Date.now() - STAMP.at > 60000)) loadStamps(key);
+    const stale = ids.filter(id => {
+      const t = trs[id];
+      const at = STAMP.map[t.mkId || id];
+      return at && !(+t.mkSyncAt >= at);
+    });
+    return stale.length ? `↻ 모두 동기화 (${stale.length})` : '↻ 모두 동기화';
+  }
+  async function loadStamps(key) {
+    if (!DBS().makerStamps || !key) return;
+    STAMP.busy = true;
+    try {
+      STAMP.map = await DBS().makerStamps(key.split(','));
+      STAMP.key = key;
+      STAMP.at = Date.now();
+      A().renderScene();
+    } catch (e) {
+      console.warn('makerStamps', e);
+      STAMP.at = Date.now();
+    } finally {
+      STAMP.busy = false;
+    }
+  }
   /* 11-08 망령 「모두 동기화」: 트레이너마다 제작기를 읽어(makerParty — 그 트레이너 · 포켓몬만) 준비 → 바뀌는 것을 한 창에(바뀐 트레이너 먼저) → 「적용」이면 바뀐 트레이너만 쓴다.
     바뀐 게 하나도 없을 때 「그래도 다시 읽기」면 전부 다시 쓴다. 제작기에서 못 찾은 트레이너는 창 맨 아래에 적고 건드리지 않는다 */
   let SYNCING = false;
