@@ -2998,9 +2998,7 @@ window.OM_RP_UI = (() => {
       return;
     }
     if (k === 'sound') {
-      userMuted = false;
-      unlocked = true;
-      syncBgm(true);
+      bgmSoundOn();
       A().renderScene();
       return;
     }
@@ -10321,11 +10319,25 @@ window.OM_RP_UI = (() => {
       return false;
     }
   };
+  /* 12-12 망령 「나만듣기(미리듣기)는 되는데 전체 듣기로는 안 들린다」: 내 설정 「BGM 정지」(단축키 M)가 켜져 있으면 미리듣기만 소리가 났다 — 정지 중이면 위젯에 보이고, 소리 켜기 단추가 정지도 푼다 */
+  function bgmSoundBtn(now) {
+    if (!now.src) return '';
+    if (bgmOff())
+      return '<button class="btn xs pri" data-bw="sound" title="내 설정에서 BGM 이 정지돼 있다 (단축키 M) — 누르면 다시 듣는다">🔇 BGM 정지됨 · 다시 듣기</button>';
+    if (!unlocked) return '<button class="btn xs pri" data-bw="sound" title="브라우저가 소리를 막아서 한 번 눌러야 들린다">소리 켜기</button>';
+    return '';
+  }
+  function bgmSoundOn() {
+    userMuted = false;
+    unlocked = true;
+    if (bgmOff() && window.OM_PREFS && window.OM_PREFS.setBgmMute) window.OM_PREFS.setBgmMute(false);
+    syncBgm(true);
+  }
   function bgmWidgetHtml() {
     const now = R().bgm || {};
     const G = bgmGroups();
     const ok = bgmOk();
-    return `<div class="bgmw ${bgmOpen ? 'open' : ''}"><span class="eq ${now.src ? '' : 'off'} ${ok ? 'lk' : ''}" data-bw="${ok ? 'open' : 'fold'}" title="${ok ? 'BGM 고르기 (폰: 음량 펼치기)' : '폰: 음량 펼치기'}">♪</span><span class="bt ${ok ? 'lk' : ''}" ${ok ? 'data-bw="open"' : ''} title="${esc(now.title ? (now.group ? gshort(now.group) + ' - ' : '') + now.title : '재생 중인 곡 없음')}${ok ? ' — 누르면 BGM 고르기' : ''}">${esc(now.title || 'BGM 없음')}</span><input type="range" min="0" max="1" step="0.05" value="${vol}" data-bw="vol" title="내 음량">${!unlocked && now.src ? '<button class="btn xs pri" data-bw="sound" title="브라우저가 소리를 막아서 한 번 눌러야 들린다">소리 켜기</button>' : ''}${ok ? `${now.group && G[now.group] ? `<button class="btn xs ghost" data-bw="rand" title="같은 그룹에서 다른 곡">⟳</button>` : ''}${now.q && now.group && G[now.group] ? `<button class="btn xs ghost" data-bw="next" title="이어 재생 — 다음 곡">⏭</button>` : ''}${now.src ? '<button class="btn xs ghost" data-bw="stop" title="모두에게 정지">■</button>' : ''}<button class="btn xs" data-bw="open" title="BGM 고르기 (모두에게)">BGM</button>` : ''}</div>`;
+    return `<div class="bgmw ${bgmOpen ? 'open' : ''}"><span class="eq ${now.src ? '' : 'off'} ${ok ? 'lk' : ''}" data-bw="${ok ? 'open' : 'fold'}" title="${ok ? 'BGM 고르기 (폰: 음량 펼치기)' : '폰: 음량 펼치기'}">♪</span><span class="bt ${ok ? 'lk' : ''}" ${ok ? 'data-bw="open"' : ''} title="${esc(now.title ? (now.group ? gshort(now.group) + ' - ' : '') + now.title : '재생 중인 곡 없음')}${ok ? ' — 누르면 BGM 고르기' : ''}">${esc(now.title || 'BGM 없음')}</span><input type="range" min="0" max="1" step="0.05" value="${vol}" data-bw="vol" title="내 음량">${bgmSoundBtn(now)}${ok ? `${now.group && G[now.group] ? `<button class="btn xs ghost" data-bw="rand" title="같은 그룹에서 다른 곡">⟳</button>` : ''}${now.q && now.group && G[now.group] ? `<button class="btn xs ghost" data-bw="next" title="이어 재생 — 다음 곡">⏭</button>` : ''}${now.src ? '<button class="btn xs ghost" data-bw="stop" title="모두에게 정지">■</button>' : ''}<button class="btn xs" data-bw="open" title="BGM 고르기 (모두에게)">BGM</button>` : ''}</div>`;
   }
   function psSync(on, html) {
     let sl = document.getElementById('prpslot');
@@ -10443,9 +10455,7 @@ window.OM_RP_UI = (() => {
       }
       el.onclick = async () => {
         if (k === 'sound') {
-          userMuted = false;
-          unlocked = true;
-          syncBgm(true);
+          bgmSoundOn();
           return A().renderScene();
         }
         if ((k === 'open' || k === 'fold') && el.classList.contains('eq') && bgmNarrow()) {
