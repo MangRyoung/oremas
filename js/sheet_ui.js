@@ -2773,6 +2773,12 @@ window.OM_SHEET_UI = (() => {
     });
     return stale.length ? `↻ 모두 동기화 (${stale.length})` : '↻ 모두 동기화';
   }
+  /* 바뀐 게 없어 다시 쓰지 않은 트레이너도 「확인했다」고 남긴다 — 숫자에서 빠지게 */
+  async function markSynced(list) {
+    const now = Date.now();
+    const ops = list.map(x => [['roster', 'trainers', x.P.trainer.id, 'mkSyncAt'], now]);
+    if (ops.length) await A().setMany(ops);
+  }
   async function loadStamps(key) {
     if (!DBS().makerStamps || !key) return;
     STAMP.busy = true;
@@ -2835,6 +2841,7 @@ window.OM_SHEET_UI = (() => {
           A().toast(`${x.P.trainer.name} 쓰지 못했다: ` + (e.message || e));
         }
       }
+      await markSynced(CH.length ? SAME : []);
       A().toast(
         `제작기 동기화 — ${n}명 갱신` +
           (CH.length && SAME.length ? ` · ${SAME.length}명은 바뀐 것 없음` : '') +
