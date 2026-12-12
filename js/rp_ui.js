@@ -4316,9 +4316,10 @@ window.OM_RP_UI = (() => {
   function lgChatRow(x) {
     return x.kind === 'chat' && x.data && !x.data.bat && !x.data.sms && !x.data.clear && (x.data.t || x.data.img);
   }
+  /* 12-12 메시지 고치기: 고침 줄은 원래 줄에 덮어쓰고 버린다 (app logEditsIn) */
   function lgMerge(rows) {
     const have = new Set(LG.rows.map(r => r.id));
-    for (const r of rows || [])
+    for (const r of A().logEditsIn ? A().logEditsIn(rows, LG.rows) : rows || [])
       if (!have.has(r.id)) {
         LG.rows.push(r);
         have.add(r.id);

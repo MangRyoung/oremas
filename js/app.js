@@ -1237,7 +1237,7 @@
       }
     }
     if (ST.role === 'gm') await applyNewRoomSystem(id);
-    ST.log = await DBS().getLogTail(id, 200);
+    ST.log = logEditsIn(await DBS().getLogTail(id, 200));
     ST.lastLogId = ST.log.length ? ST.log[ST.log.length - 1].id : 0;
     /* 새로고침해도 「PL 로 보기」 유지 (이 탭에서만) */
     /* 11-07 망령 「GM 이어도 PL 로 자리 한번 앉으면 다음부턴 기본적으론 그 자리 PL 로」: 이 탭 기록(sessionStorage)이 없으면 이 브라우저에 남긴 자리(om_aspl_keep_<방>)로 — 그 자리가 아직 방에 있을 때만. 「GM 으로」를 누르면 잊는다 */
@@ -1311,6 +1311,13 @@
       onLog: r => {
         PATCH.last = Date.now();
         logFill();
+        if (isLogEdit(r)) {
+          logEditsIn([r], ST.log);
+          ST.lastLogId = Math.max(ST.lastLogId, r.id);
+          LOGV++;
+          return renderLog(true);
+        }
+        logEditsIn([r]);
         if (r.id > ST.lastLogId) {
           ST.log.push(r);
           ST.lastLogId = r.id;
@@ -1366,11 +1373,13 @@
         const rows = await DBS().getLog(room, base, 200);
         if (ST.room !== room || !rows || !rows.length) return;
         const have = new Set(ST.log.map(x => x.id));
-        const add = rows.filter(r => !have.has(r.id));
-        if (!add.length) return;
+        const fresh = rows.filter(r => !have.has(r.id));
+        if (!fresh.length) return;
+        const add = logEditsIn(fresh, ST.log);
+        if (add.length < fresh.length) LOGV++;
         ST.log.push(...add);
         ST.log.sort((x, y) => x.id - y.id);
-        ST.lastLogId = Math.max(ST.lastLogId, ...add.map(r => r.id));
+        ST.lastLogId = Math.max(ST.lastLogId, ...fresh.map(r => r.id));
         renderLog(true);
       } catch (e) {}
     }, 2500);
@@ -1389,8 +1398,14 @@
           if (ST.room !== room) return;
           for (const r of rows)
             if (r.id > ST.lastLogId) {
-              ST.log.push(r);
               ST.lastLogId = r.id;
+              if (isLogEdit(r)) {
+                logEditsIn([r], ST.log);
+                LOGV++;
+                continue;
+              }
+              logEditsIn([r]);
+              ST.log.push(r);
               fresh.push(r);
             }
           if (rows.length < 500) break;
@@ -3401,6 +3416,69 @@
     }
   })();
   /* 같은 GM 이 두 창(또는 두 기기)에서 방을 열고 있으면 자동 공개 같은 배틀 로그가 거의 동시에 두 번 들어온다 (10-26 FFA 시험) — 같은 사람 · 같은 글 · 4초 안이면 한 번만 보인다 */
+  /* 12-12 망령 「메세지를 수정, 편집할 수 있는 기능」: 고친 글 · 지움은 새 로그 줄 {edit: 원래 줄 id, t} · {edit, del: 1} 로 남긴다 (서버의 원래 줄은 그대로).
+     읽어 들일 때 원래 줄에 덮어쓰고 고침 줄은 버린다 — 채팅 · 무대 · 로그 저장 · 노트 보내기가 모두 고친 글을 본다. 보낸 사람(서버가 적는 from 이 같음) · GM 의 고침만 따른다 */
+  const LOG_EDITS = new Map();
+  const isLogEdit = r => !!(r && r.kind === 'chat' && r.data && r.data.edit);
+  function logEditPut(tgt, e) {
+    const d = tgt.data || {};
+    if (e.from !== 'gm' && e.from !== d.from) return;
+    const orig = d.orig != null ? d.orig : String(d.t || '');
+    tgt.data = Object.assign({}, d, e.del ? { t: '', img: '', del: 1 } : { t: String(e.t || '') }, { edited: 1, orig });
+  }
+  function logEditsIn(rows, base) {
+    const out = [];
+    for (const r of rows || []) {
+      if (!isLogEdit(r)) {
+        const p = LOG_EDITS.get(ST.room + '|' + r.id);
+        if (p) logEditPut(r, p);
+        out.push(r);
+        continue;
+      }
+      const id = +r.data.edit;
+      LOG_EDITS.set(ST.room + '|' + id, r.data);
+      const tgt = out.find(x => x.id === id) || (base || []).find(x => x.id === id);
+      if (tgt) logEditPut(tgt, r.data);
+    }
+    return out;
+  }
+  function logEditable(r) {
+    const d = r.data || {};
+    if (r.kind !== 'chat' || d.bat || d.sms || d.clear || d.del || (!d.t && !d.img)) return false;
+    return ST.role === 'gm' || (ST.role === 'seat' && d.from === ST.seat);
+  }
+  function openLogEdit(id) {
+    const row = ST.log.find(x => +x.id === +id);
+    if (!row || !logEditable(row)) return;
+    const d = row.data || {};
+    const m = openModal(`<div class="mhead"><h2>메시지 고치기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+  <textarea id="ledT" rows="4" style="width:100%;box-sizing:border-box">${esc(d.t || '')}</textarea>
+  <div class="small dim" style="margin-top:4px">고친 글은 모두의 채팅 · 무대 · 로그 저장에 보이고 「(수정됨)」이 붙는다. 원래 글은 서버 기록에 남는다.${d.edited ? ' 처음 글: ' + esc(d.orig || '') : ''}</div>
+  <div class="row" style="gap:6px;margin-top:8px"><button class="btn pri" id="ledS">저장</button><button class="btn" id="ledD">지우기</button></div>`);
+    const send = async extra => {
+      try {
+        await DBS().addLog(ST.room, ST.secret, 'chat', row.who, Object.assign({ edit: row.id }, isOoc(row) ? { ch: 'ooc' } : {}, extra));
+        closeModal();
+      } catch (e) {
+        toast('고치지 못했다: ' + e.message);
+      }
+    };
+    $('#ledS', m).onclick = () => {
+      const t = $('#ledT', m).value.trim();
+      if (!t) return toast('빈 글로 두려면 「지우기」');
+      if (t === String(d.t || '')) return closeModal();
+      send({ t });
+    };
+    $('#ledD', m).onclick = e => {
+      const b = e.currentTarget;
+      if (!b.dataset.sure) {
+        b.dataset.sure = 1;
+        b.textContent = '한 번 더 누르면 지운다';
+        return;
+      }
+      send({ del: 1 });
+    };
+  }
   function logDup() {
     const seen = [];
     return r => {
@@ -3619,7 +3697,9 @@
       const av = avatarOf(r);
       const lf = k === 'chat' && !isOoc(r) ? lineFmt(d) : { narr: false, text: String(d.t || '') };
       const sa = styAttr(d);
-      return `<div class="msg ${k} ${mine ? 'me' : ''} ${lf.narr ? 'narr' : ''}"><div class="av" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub" style="${sa.bub}"><span class="who" style="${sa.who}">${who}</span>${d.img ? `<a href="${esc(d.img)}" target="_blank" rel="noopener"><img class="cimg${k === 'whisper' ? ' wsm' : ''}" src="${esc(d.img)}" alt=""></a>` : ''}${lf.narr ? narrQ(lf.text) : esc(lf.text)}</div><span class="time">${t}</span></div>`;
+      const ed = d.edited ? '<span class="ledited" title="고친 메시지">(수정됨)</span>' : '';
+      const eb = logEditable(r) ? `<button type="button" class="ledit" data-ledit="${r.id}" title="고치기 · 지우기">✎</button>` : '';
+      return `<div class="msg ${k} ${mine ? 'me' : ''} ${lf.narr ? 'narr' : ''}"><div class="av" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub" style="${sa.bub}"><span class="who" style="${sa.who}">${who}</span>${d.img ? `<a href="${esc(d.img)}" target="_blank" rel="noopener"><img class="cimg${k === 'whisper' ? ' wsm' : ''}" src="${esc(d.img)}" alt=""></a>` : ''}${lf.narr ? narrQ(lf.text) : esc(lf.text)}${ed}</div><span class="time">${t}</span>${eb}</div>`;
     }
     if (app) {
       if (HTML) {
@@ -3640,6 +3720,7 @@
         }
       }
     } else el.innerHTML = HTML;
+    el.querySelectorAll('[data-ledit]').forEach(bt => (bt.onclick = () => openLogEdit(bt.dataset.ledit)));
     el.querySelectorAll('[data-grpub]').forEach(
       bt =>
         (bt.onclick = async () => {
@@ -5890,7 +5971,7 @@
       after = rows[rows.length - 1].id;
       if (rows.length < 1000) break;
     }
-    return out;
+    return logEditsIn(out);
   }
   function logKind(r) {
     const d = r.data || {};
@@ -7576,6 +7657,7 @@
     ACCT,
     presList,
     gmLead,
+    logEditsIn,
     dupItems,
     dupItemText,
     logFill,

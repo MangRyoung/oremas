@@ -1030,6 +1030,8 @@ window.OM_NOTES = (() => {
           after = r[r.length - 1].id;
         }
       } else rows = await S().getLogTail(room, 1000);
+      /* 12-12 메시지 고치기: 고친 글로 보낸다 */
+      if (A().logEditsIn) rows = A().logEditsIn(rows);
     } catch (e) {
       return A().toast('로그를 읽지 못했다: ' + e.message);
     }
