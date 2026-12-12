@@ -96,6 +96,7 @@ window.OM_SKILL_UI = (() => {
     supA: 1,
     supAA: 2,
     penAuto: 1,
+    stepFail: 1,
     cards: { deck: '', c1: '', c2: '', c3: '' }
   };
   const KINDS = [
@@ -322,6 +323,10 @@ window.OM_SKILL_UI = (() => {
     x.tired = [];
     return x;
   };
+  /* 12-12 망령 「여기서 특정 트레이너 숨기기 · 실패한다고 꼭 부상 안 입게 · 부상 회복 쉽게」: 체크 목록에서 숨긴 트레이너(skill.trainers[tid].hide) · 실패 시 상태 단계 기본값(cfg.stepFail) */
+  const skHidden = tid => !!tsk(tid).hide;
+  const noStepDef = () => (+cfg().stepFail ? 0 : 1);
+  const keepOnReset = x => ({ comp: (x && x.comp) || [], ...(x && x.hide ? { hide: 1 } : {}) });
   const rankOf = (t, stat) => String(((t || {}).ranks || {})[stat] || '').trim();
   const qLv = (t, stat) => LAD[S().strip(rankOf(t, stat))] ?? 0;
   const baseLv = v => {
@@ -1311,6 +1316,27 @@ window.OM_SKILL_UI = (() => {
     return txt;
   }
   /* 장면 끝: 빈사 → 중상 */
+  /* 12-12 망령 「부상 회복할 방법 좀 더 쉽게」: 상태 탭에서 한 사람 · 모두를 한 단계씩 회복 (빈사 → 중상 → 부상 → 건강) */
+  async function healStep(tids) {
+    const T = trs();
+    const lines = [];
+    for (const tid of tids) {
+      const k = tsk(tid);
+      if (!k.inj || !T[tid]) continue;
+      await setT(tid, { inj: k.inj - 1 });
+      lines.push(`${T[tid].name} 「${STEP[k.inj]}」 → 「${STEP[k.inj - 1]}」`);
+    }
+    if (!lines.length) return A().toast('회복할 상태 단계가 없다');
+    sync();
+    A().sysLog(`◆ 상태 단계 회복\n${lines.join('\n')}`, 'battle');
+  }
+  function statusRowBtns(t, k) {
+    const heal = k.inj
+      ? `<button class="btn xs pri" data-sk="healone" data-tid="${t.id}" title="한 단계 회복 (${STEP[k.inj]} → ${STEP[k.inj - 1]})">▲ 회복</button>`
+      : '';
+    const hide = `<button class="btn xs ghost" data-sk="skhide" data-tid="${t.id}" title="체크 제시 「누가」 목록에서 ${k.hide ? '다시 보인다' : '뺀다 (상태 탭에는 남는다)'}">${k.hide ? '보이기' : '숨기기'}</button>`;
+    return `${heal}${hide}<button class="btn xs ghost" data-sk="resetone" data-tid="${t.id}">초기화</button>`;
+  }
   async function sceneEnd() {
     const L = [];
     for (const tid of Object.keys(trs())) {
@@ -1409,7 +1435,7 @@ window.OM_SKILL_UI = (() => {
     );
   }
   const F = {
-    noStep: 0,
+    noStep: null,
     label: '',
     stat: '지시',
     base: 3,
@@ -1565,7 +1591,7 @@ ${penFields('fail', X)}</div></div>
   function loadPreset(o) {
     o = upOffer(o);
     Object.assign(F, {
-      noStep: +o.noStep ? 1 : 0,
+      noStep: +o.noStep ? 1 : noStepDef(),
       label: o.label || '',
       stat: o.stat || '지시',
       base: o.base ?? 3,
@@ -1605,7 +1631,7 @@ ${penFields('fail', X)}</div></div>
       fit: Object.assign({ types: [], moves: [], abil: [], etc: '' }, o.fit || {}),
       pen: { fail: penNorm((o.pen || {}).fail), auto: cfg().penAuto ? 1 : 0 },
       ids,
-      noStep: +o.noStep ? 1 : 0,
+      noStep: o.noStep == null || o.noStep === '' ? noStepDef() : +o.noStep ? 1 : 0,
       at: Date.now(),
       ...gainOf(o)
     };
@@ -1701,7 +1727,7 @@ ${penFields('fail', X)}</div></div>
     const R = K.res || {};
     const C = cfg();
     const presets = K.presets || [];
-    const ids = F.ids || Object.keys(T);
+    const ids = (F.ids || Object.keys(T)).filter(id => !skHidden(id));
     const resCell = id => {
       const r = R[id];
       const done = r && O && r.offerId === O.id;
@@ -1756,9 +1782,10 @@ ${penFields('fail', X)}</div></div>
         ],
         whoN(F.who)
       )}</div></div>
-     <div class="skstep"><div class="skh"><i>2</i>누가 <small>눌러서 넣고 빼기</small></div>
+     <div class="skstep"><div class="skh"><i>2</i>누가 <small>눌러서 넣고 빼기 · 목록에서 빼 두려면 「상태」 탭의 「숨기기」</small></div>
       <span class="chips">${
         Object.values(T)
+          .filter(t => !skHidden(t.id))
           .map(t => {
             const cp = compOf(t.id, F.scene);
             return `<label class="chip skwhochip ${ids.includes(t.id) ? 'on' : ''}"><input type="checkbox" data-so-id="${t.id}" ${ids.includes(t.id) ? 'checked' : ''} hidden>${av(t.image, t.name)}<span class="skmonly">${cp.ids.map(id => av(mons()[id].image, mons()[id].name, 'sm')).join('')}</span> ${esc(t.name)}${tsk(t.id).inj ? ' · ' + STEP[tsk(t.id).inj] : ''}</label>`;
@@ -1817,7 +1844,7 @@ ${penFields('fail', X)}</div></div>
          [0, '한 단계 오른다 (기본)'],
          [1, '오르지 않는다']
        ],
-       F.noStep ? 1 : 0
+       (F.noStep == null ? noStepDef() : F.noStep) ? 1 : 0
      )}</div>${penBox(F.pen)}</div>
      <div class="skprev"><div class="skh">미리보기 <small>이대로 제시하면</small></div><div id="so_prev"></div></div>
      <div class="row skgo"><span class="small dim">제시하면 로그에 카드가 나가고, 대상은 상단 「스킬 체크」에서 굴린다</span><span class="sp"></span><button class="btn pri big" data-sk="offer">제시 (모두에게)</button></div></div>
@@ -1836,7 +1863,7 @@ ${penFields('fail', X)}</div></div>
            const mm = myosuMax(t),
              sm = supMax(t);
            const comp = k.comp.map(id => (mons()[id] || {}).name).filter(Boolean);
-           return `<div class="skrow wrap">${av(t.image, t.name, 'big')}<div class="skwho"><b>${esc(t.name)}</b><small>${SK.map(s => s + ' ' + esc(rankOf(t, s) || '-')).join(' · ')}</small></div>
+           return `<div class="skrow wrap ${k.hide ? 'skhid' : ''}">${av(t.image, t.name, 'big')}<div class="skwho"><b>${esc(t.name)}</b>${k.hide ? ' <span class="tag">체크 목록에서 숨김</span>' : ''}<small>${SK.map(s => s + ' ' + esc(rankOf(t, s) || '-')).join(' · ')}</small></div>
        <span class="skstat"><small>상태</small>${seg(
          'inj_' + t.id,
          STEP.map((n, i) => [i, n]),
@@ -1848,11 +1875,11 @@ ${penFields('fail', X)}</div></div>
            .filter(id => mons()[id])
            .map(id => `${av(mons()[id].image, mons()[id].name)}<b style="font-size:12px">${esc(mons()[id].name)}</b>`)
            .join('') || '<b>—</b>'
-       }</span></span><span class="sp"></span><button class="btn xs ghost" data-sk="resetone" data-tid="${t.id}">초기화</button></div>`;
+       }</span></span><span class="sp"></span>${statusRowBtns(t, k)}</div>`;
          })
          .join('') || '<div class="dim small">로스터에 트레이너가 없다</div>'
      }</div>
-     <div class="row" style="margin-top:10px;gap:6px"><button class="btn" data-sk="scene" title="빈사인 트레이너를 중상으로 되돌린다">장면 끝 (빈사 → 중상)</button><button class="btn ghost" data-sk="session" title="묘수 · 초상 능력 · 상태 단계 모두 초기화">세션 시작 (전부 초기화)</button><span class="sp"></span><span class="small dim">휴식은 「휴식」 탭에서 단계별로</span></div></div>`;
+     <div class="row" style="margin-top:10px;gap:6px"><button class="btn pri" data-sk="healall" title="상태 단계가 있는 트레이너 모두 한 단계씩 회복 (빈사 → 중상 → 부상 → 건강)">모두 한 단계 회복</button><button class="btn" data-sk="scene" title="빈사인 트레이너를 중상으로 되돌린다">장면 끝 (빈사 → 중상)</button><button class="btn ghost" data-sk="session" title="묘수 · 초상 능력 · 상태 단계 모두 초기화">세션 시작 (전부 초기화)</button><span class="sp"></span><span class="small dim">휴식은 「휴식」 탭에서 단계별로</span></div></div>`;
     const restTab = (() => {
       const kind = F.restKind || 'long';
       const R = restCfg(kind);
@@ -1928,7 +1955,7 @@ ${penFields('fail', X)}</div></div>
       return `<div class="skcard"><div class="sec">판정</div><div class="skcfg">
      <label>대성공: 목표 + <input type="number" class="n xs" id="sc_crit" value="${C.crit}" min="1" max="12"> 이상 (6·6 은 언제나)</label></div>
     <div class="sec" style="margin-top:10px">상태 단계</div><div class="skcfg">
-     <label>부상: 모든 판정 − <input type="number" class="n xs" id="sc_injPen" value="${C.injPen}" min="0" max="5"></label><label>부상 될 때 6령 <input type="number" class="n xs" id="sc_injOc" value="${C.injOc}" min="0" max="5"> 개 소실</label><label>중상 될 때 4식 <input type="number" class="n xs" id="sc_injOo" value="${C.injOo}" min="0" max="5"> 개 소실</label></div>
+     <label>부상: 모든 판정 − <input type="number" class="n xs" id="sc_injPen" value="${C.injPen}" min="0" max="5"></label><label>부상 될 때 6령 <input type="number" class="n xs" id="sc_injOc" value="${C.injOc}" min="0" max="5"> 개 소실</label><label>중상 될 때 4식 <input type="number" class="n xs" id="sc_injOo" value="${C.injOo}" min="0" max="5"> 개 소실</label><label class="tg" title="체크를 제시할 때 6번 「실패하면 — 상태 단계」의 기본값. 체크마다 바꿀 수 있다"><input type="checkbox" id="sc_stepFail" ${+C.stepFail ? 'checked' : ''}> 실패하면 상태 단계 한 단계 오름 (기본값)</label></div>
     <div class="sec" style="margin-top:10px">커버</div><div class="skcfg">
      <label class="tg" title="선택 규칙 · 은열쇠 덱을 쓰는 캠페인은 끈다 (덱이 실패의 대가를 받는다)"><input type="checkbox" id="sc_coverOn" ${+C.coverOn ? 'checked' : ''}> 커버 쓰기</label><label>커버한 포켓몬 대미지 (최대 HP) <input type="text" class="n xs" id="sc_coverHp" value="${esc(C.coverHp)}" placeholder="1/4"></label><label title="트레이너 한 명이 휴식(짧은 이상) 사이에 받을 수 있는 커버 · 0 = 제한 없음">받는 커버 휴식 사이 <input type="number" class="n xs" id="sc_coverN" value="${+C.coverN || 0}" min="0" max="9">회</label><label class="tg"><input type="checkbox" id="sc_coverBall" ${+C.coverBall ? 'checked' : ''}> 볼 안의 포켓몬도 커버할 수 있다</label></div>
     <div class="sec" style="margin-top:10px">포켓몬 · 특화 횟수</div><div class="skcfg">
@@ -2248,7 +2275,20 @@ ${penFields('fail', X)}</div></div>
           return openGm('offer');
         }
         if (k === 'resetone') {
-          await A().set(['skill', 'trainers', el.dataset.tid], Object.assign({ myosu: 0, sup: 0, inj: 0 }, { comp: tsk(el.dataset.tid).comp }));
+          await A().set(['skill', 'trainers', el.dataset.tid], Object.assign({ myosu: 0, sup: 0, inj: 0 }, keepOnReset(tsk(el.dataset.tid))));
+          return re('status');
+        }
+        if (k === 'skhide') {
+          await setT(el.dataset.tid, { hide: skHidden(el.dataset.tid) ? 0 : 1 });
+          F.ids = null;
+          return re('status');
+        }
+        if (k === 'healone') {
+          await healStep([el.dataset.tid]);
+          return re('status');
+        }
+        if (k === 'healall') {
+          await healStep(Object.keys(T));
           return re('status');
         }
         if (k === 'scene') {
@@ -2259,7 +2299,7 @@ ${penFields('fail', X)}</div></div>
           if (!confirm('묘수 · 초상 능력 · 상태 단계를 모두 초기화할까? (동행 지정은 남긴다)')) return;
           A().closeModal();
           const N = {};
-          for (const [tid, x] of Object.entries(st().trainers || {})) N[tid] = { myosu: 0, sup: 0, inj: 0, comp: (x && x.comp) || [] };
+          for (const [tid, x] of Object.entries(st().trainers || {})) N[tid] = Object.assign({ myosu: 0, sup: 0, inj: 0 }, keepOnReset(x));
           await A().set(['skill', 'trainers'], N);
           await A().set(['skill', 'hist'], []);
           return A().sysLog('◆ 세션 시작 — 스킬 체크 자원 · 상태 단계 모두 초기화', 'battle');
@@ -2305,6 +2345,7 @@ ${penFields('fail', X)}</div></div>
             supA: nv('sc_supA', 0, 9, 1),
             supAA: nv('sc_supAA', 0, 9, 2),
             penAuto: g('sc_penAuto').checked ? 1 : 0,
+            stepFail: g('sc_stepFail').checked ? 1 : 0,
             cards: {
               deck: g('sc_deck').value,
               c1: (g('sc_c1') || {}).value || '',
@@ -2314,6 +2355,7 @@ ${penFields('fail', X)}</div></div>
           });
           A().closeModal();
           await A().set(['skill', 'cfg'], n);
+          F.noStep = null;
           sync();
           return A().toast('저장했다');
         }

@@ -6059,3 +6059,4 @@ body.v-wide:not(.mkh-side):not(.mkh-top) .side .inbox{padding:5px 8px;border-top
 /* 12-09 아컴호러 탁자 위의 BGM 위젯 줄(js/mkh_link.js bgmBar) */
 .mkh-bgm{display:flex;justify-content:flex-end;padding:4px 8px 0}
 .mkh-bgm .bgmw{margin-right:0}
+.skrow.skhid { opacity: 0.55; } /* 12-12 스킬 체크 목록에서 숨긴 트레이너 (상태 탭) */
