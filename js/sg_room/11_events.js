@@ -143,5 +143,5 @@
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
   }
 
-  return { render, rpBar, logCard };
+  return { render, rpBar, logCard, seatNinjas, ninjaEntry };
 })();

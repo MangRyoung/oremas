@@ -88,6 +88,28 @@
       fx: h.fx || ''
     }));
   }
+  /* 시트 하나 → 방의 닌자 칸 (있던 칸의 다른 값은 그대로 두고 시트 값으로 덮는다) */
+  function ninjaOf(x) {
+    const old = (battle().trainers || {})[x.id] || {};
+    return Object.assign({}, old, {
+      name: x.name,
+      image: x.image,
+      stands: x.stands,
+      standActive: x.standActive,
+      side: x.npc ? 'right' : 'left',
+      sg: fromSheet(x.sheet, x.npc ? 'NPC' : '닌자', x.full)
+    });
+  }
+  /* 12-13 망령 「시노비 시험에 PL 들이 링크로 접속하면 자리 앉을 수 있게」: 자리 고르기 창(app.js)이 아직 방에 없는 세션 노트 닌자(PC 시트)도 띄우고,
+    거기 앉으면 그 시트로 닌자 칸을 만든다. seatNinjas = 방에 없는 PC 닌자 목록 · ninjaEntry = 그 닌자 칸 값(앉은 자리 비밀값으로 app.js 가 쓴다) */
+  async function seatNinjas() {
+    const have = battle().trainers || {};
+    return (await sheetList()).filter(x => !x.npc && !have[x.id]).map(x => ({ id: x.id, name: x.name, image: x.image }));
+  }
+  async function ninjaEntry(id) {
+    const x = (await sheetList()).find(y => y.id === id && !y.npc);
+    return x ? ninjaOf(x) : null;
+  }
   async function openLoad() {
     let list;
     try {
@@ -104,20 +126,7 @@
     m.querySelector('#sgbLoadGo').onclick = async () => {
       const ids = [...m.querySelectorAll('input:checked')].map(i => i.value);
       const ops = [];
-      for (const x of list.filter(y => ids.includes(y.id))) {
-        const old = (battle().trainers || {})[x.id] || {};
-        ops.push([
-          ['battle', 'trainers', x.id],
-          Object.assign({}, old, {
-            name: x.name,
-            image: x.image,
-            stands: x.stands,
-            standActive: x.standActive,
-            side: x.npc ? 'right' : 'left',
-            sg: fromSheet(x.sheet, x.npc ? 'NPC' : '닌자', x.full)
-          })
-        ]);
-      }
+      for (const x of list.filter(y => ids.includes(y.id))) ops.push([['battle', 'trainers', x.id], ninjaOf(x)]);
       /* 12-01 20:51 용어를 새 번역으로 바꾸며: 방에 남은 옛 표(표 이름 「변조표」)가 굴림과 안 맞게 되므로, 불러올 때마다 DB 의 상태이상 표를 다시 받는다 */
       try {
         const docs = await S().makerDocs('sgdb');

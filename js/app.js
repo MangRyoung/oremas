@@ -6826,6 +6826,44 @@
     renderRoom();
     toast('GM 권한으로 돌아왔다');
   }
+  /* 자리 고르기 창 위 안내 — 시노비 방은 닌자 자리 */
+  const seatHow = () =>
+    sgRoom()
+      ? '이름을 적고 닌자 자리에 앉으면 된다. GM 이 불러온 닌자 말고도, 세션 노트 시노비 캠페인에 만든 내 닌자 시트(「세션 노트 닌자」 칸)에 앉으면 그 시트를 바로 불러온다.'
+      : '이름을 적고 앉으면 된다. 앉은 뒤 시트 탭에서 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. GM 이 먼저 불러온 트레이너가 있으면 그 자리에 바로 앉을 수도 있다.';
+  /* 12-13 망령 「시노비 시험에 PL 들이 링크로 접속하면 자리 앉을 수 있게」: 아직 자리가 없는 사람에게 방에 안 불러온 세션 노트 닌자(PC 시트)도 자리로 띄운다(sg_room seatNinjas).
+    앉으면 앉은 자리의 비밀값으로 그 닌자 칸을 쓴다(sgLoadSeat) — GM 이 「닌자 불러오기」를 먼저 누르지 않아도 된다 */
+  async function addSgSeats(m, sitAt) {
+    let L = [];
+    try {
+      L = await (await ensure('sg')).seatNinjas();
+    } catch (e) {
+      return;
+    }
+    const seats = ST.state.seats || {};
+    L = L.filter(x => !seats[x.id]);
+    if (!L.length || !document.body.contains(m)) return;
+    const tile = x =>
+      `<div class="sgt seatt" data-q="${esc(x.name)}"><i style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}">${x.image ? '' : esc(String(x.name).slice(0, 1))}</i><span class="seatw"><span class="sgn">${esc(x.name)}</span><small>세션 노트 닌자 · 앉으면 불러와요</small></span><span class="seatact"><button class="btn xs pri" data-seat="${esc(x.id)}" data-sgload="1">앉기</button></span></div>`;
+    const card = `<div class="sgc"><div class="sgh"><span class="sgi">📜</span><b style="flex:1">세션 노트 닌자</b><small class="seatn">${L.length}</small></div><div class="sgl">${L.map(tile).join('')}</div></div>`;
+    let bd = $('#stb', m);
+    if (!bd) {
+      const em = $('.empty', m);
+      if (em) em.outerHTML = '<div class="sgboard seatbd" id="stb"></div>';
+      bd = $('#stb', m);
+    }
+    if (!bd) return;
+    bd.insertAdjacentHTML('beforeend', card);
+    bd.querySelectorAll('[data-sgload]').forEach(bt => (bt.onclick = () => sitAt(bt)));
+  }
+  async function sgLoadSeat(id, secret) {
+    try {
+      const ent = await (await ensure('sg')).ninjaEntry(id);
+      if (ent) await DBS().setState(ST.room, secret, ['battle', 'trainers', id], ent);
+    } catch (e) {
+      toast('닌자를 불러오지 못했다: ' + e.message + ' — GM 에게 「닌자 불러오기」를 부탁하자');
+    }
+  }
   function openSeatPicker() {
     const b = B();
     const ro = (ST.state.roster || {}).trainers || {};
@@ -6931,7 +6969,7 @@
     };
     const m =
       openModal(`<div class="mhead"><h2>${isPl ? '자리 옮기기' : '자리 고르기'}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-  <p class="small muted">이름을 적고 앉으면 된다. 앉은 뒤 시트 탭에서 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. GM 이 먼저 불러온 트레이너가 있으면 그 자리에 바로 앉을 수도 있다. 한 번 앉은 자리는 로그인했으면 계정에(어느 기기에서든 같은 자리), 아니면 이 브라우저에 기억되고, 남이 앉을 수 없다 (${canMove ? '로그인한 계정은 아래 「여기로 옮기기」로 스스로 옮긴다' : '로그인한 계정은 스스로 옮길 수 있고, 아니면 GM 이 비워 준다'}).</p>
+  <p class="small muted">${seatHow()} 한 번 앉은 자리는 로그인했으면 계정에(어느 기기에서든 같은 자리), 아니면 이 브라우저에 기억되고, 남이 앉을 수 없다 (${canMove ? '로그인한 계정은 아래 「여기로 옮기기」로 스스로 옮긴다' : '로그인한 계정은 스스로 옮길 수 있고, 아니면 GM 이 비워 준다'}).</p>
   ${multi ? `<p class="small"><b>한 사람이 여러 자리에 앉을 수 있다</b> — 빈 자리의 「＋ 앉기」로 앉아 있던 자리는 그대로 두고 더 앉는다. 말하기 · 지시는 지금 쓰는 자리(「나」)로 하고, 내 다른 자리는 「이 자리로」로 바꾼다.${own.size > 1 ? ` 지금 내 자리 ${own.size}개.` : ''}</p>` : ''}
   ${isPl && !canMove ? '<p class="small" style="color:var(--red2)">이 자리는 로그인 없이(링크 비밀값으로) 앉은 자리라 스스로 옮기지 못한다 — 로그인하고 다시 앉거나 GM 에게 비워 달라고 하자.</p>' : ''}
   <div class="row" style="margin-bottom:8px"><label>내 이름</label><input type="text" id="seatName" value="${esc(ST.name && ST.name !== 'GM' ? ST.name : '')}" placeholder="플레이어 이름" style="flex:1">${ST.role === 'seat' ? (canMove ? '<button class="btn" data-move="new" title="지금 자리를 비우고 파티 없는 새 자리에 앉는다">새 자리로 옮기기</button>' + (multi ? '<button class="btn" data-more="new" title="지금 자리는 그대로 두고 파티 없는 새 자리에도 앉는다">＋ 새 자리 더 앉기</button>' : '') : '') : '<button class="btn pri" data-seat="new">새 자리에 앉기</button>'}</div>
@@ -6975,28 +7013,28 @@
           });
         };
     }
-    m.querySelectorAll('[data-seat]').forEach(
-      bt =>
-        (bt.onclick = async () => {
-          const name = $('#seatName', m).value.trim();
-          if (!name) return toast('이름을 적어 줘');
-          LS.set('om_name_' + ST.room, name);
-          const info = LS.get('om_seat_' + ST.room, null);
-          const tok = !params().pl && ACCT.tok();
-          const secret = tok ? 'u:' + tok : (info && info.secret) || rnd(24);
-          const seatId = bt.dataset.seat === 'new' ? 'p' + rnd(8).toLowerCase() : bt.dataset.seat;
-          bt.dataset.seat = seatId;
-          try {
-            const ok = await DBS().claimSeat(ST.room, seatId, secret, name);
-            if (!ok) return toast('누군가 먼저 앉은 자리다');
-            if (!tok) LS.set('om_seat_' + ST.room, { seat: bt.dataset.seat, secret, name });
-            closeModal();
-            route();
-          } catch (e) {
-            toast('앉지 못했다: ' + e.message);
-          }
-        })
-    );
+    const sitAt = async bt => {
+      const name = $('#seatName', m).value.trim();
+      if (!name) return toast('이름을 적어 줘');
+      LS.set('om_name_' + ST.room, name);
+      const info = LS.get('om_seat_' + ST.room, null);
+      const tok = !params().pl && ACCT.tok();
+      const secret = tok ? 'u:' + tok : (info && info.secret) || rnd(24);
+      const seatId = bt.dataset.seat === 'new' ? 'p' + rnd(8).toLowerCase() : bt.dataset.seat;
+      bt.dataset.seat = seatId;
+      try {
+        const ok = await DBS().claimSeat(ST.room, seatId, secret, name);
+        if (!ok) return toast('누군가 먼저 앉은 자리다');
+        if (!tok) LS.set('om_seat_' + ST.room, { seat: bt.dataset.seat, secret, name });
+        if (bt.dataset.sgload) await sgLoadSeat(seatId, secret);
+        closeModal();
+        route();
+      } catch (e) {
+        toast('앉지 못했다: ' + e.message);
+      }
+    };
+    m.querySelectorAll('[data-seat]').forEach(bt => (bt.onclick = () => sitAt(bt)));
+    if (sgRoom() && !ST.role) addSgSeats(m, sitAt);
     m.querySelectorAll('[data-free]').forEach(
       bt =>
         (bt.onclick = async () => {
