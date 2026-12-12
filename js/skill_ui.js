@@ -1746,7 +1746,7 @@ ${penFields('fail', X)}</div></div>
          const byRep = rr && rr !== id;
          const t = T[id] || trs()[id] || {};
          const cm = (tsk(id).comp || []).map(x => mons()[x]).filter(Boolean);
-         return `<div class="skrow wrap">${av(t.image, t.name)}${cm.length ? `<span class="skprow" title="동행: ${esc(cm.map(m => m.name).join(', '))}">${cm.map(m => av(m.image, m.name, 'sm')).join('')}</span>` : ''}<b>${esc(t.name)}</b>${byRep ? `<span class="small dim">대표 ${esc((trs()[rr] || {}).name || '')} 가 굴렸다 · ${R[rr] && !R[rr].pend ? esc(RES[R[rr].ri]) : '묘수 고민 중'}</span>` : resCell(id)}<span class="sp"></span>${done && r.pend ? `<button class="btn xs" data-sk="settle" data-tid="${id}" title="묘수를 쓰지 않고 실패를 확정한다">실패 확정</button>` : ''}${done && r.ri === 1 && !r.pend && !r.penDone && penHas(O.pen.fail) ? `<button class="btn xs" data-sk="penapply" data-tid="${id}">묶음 걸기</button>` : ''}${byRep ? '' : `<button class="btn xs ghost" data-sk="rollfor" data-tid="${id}">${done ? '열기' : '대신 굴리기'}</button>`}</div>`;
+         return `<div class="skrow wrap">${av(t.image, t.name)}${cm.length ? `<span class="skprow" title="동행: ${esc(cm.map(m => m.name).join(', '))}">${cm.map(m => av(m.image, m.name, 'sm')).join('')}</span>` : ''}<b>${esc(t.name)}</b>${byRep ? `<span class="small dim">대표 ${esc((trs()[rr] || {}).name || '')} 가 굴렸다 · ${R[rr] && !R[rr].pend ? esc(RES[R[rr].ri]) : '묘수 고민 중'}</span>` : resCell(id)}<span class="sp"></span>${done && r.pend ? `<button class="btn xs" data-sk="settle" data-tid="${id}" title="묘수를 쓰지 않고 실패를 확정한다">실패 확정</button>` : ''}${done && r.ri === 1 && !r.pend && !r.penDone && penHas(O.pen.fail) ? `<button class="btn xs" data-sk="penapply" data-tid="${id}">묶음 걸기</button>` : ''}${byRep ? '' : `<button class="btn xs ghost" data-sk="rollfor" data-tid="${id}">${done ? '열기' : '대신 굴리기'}</button>`}${done ? `<button class="btn xs ghost" data-sk="discard" data-tid="${id}" title="이 굴림을 없던 것으로 — 다시 굴릴 수 있다">판정 버리기</button>` : ''}</div>`;
        })
        .join('')}</div></div>`
         : ''
@@ -2278,6 +2278,10 @@ ${penFields('fail', X)}</div></div>
           await A().set(['skill', 'trainers', el.dataset.tid], Object.assign({ myosu: 0, sup: 0, inj: 0 }, keepOnReset(tsk(el.dataset.tid))));
           return re('status');
         }
+        if (k === 'discard') {
+          if (!(await discardRoll(el.dataset.tid, false))) return;
+          return re('offer');
+        }
         if (k === 'skhide') {
           await setT(el.dataset.tid, { hide: skHidden(el.dataset.tid) ? 0 : 1 });
           F.ids = null;
@@ -2761,6 +2765,14 @@ ${penFields('fail', X)}</div></div>
         })
     );
     md.querySelectorAll('[data-myosu]').forEach(b => (b.onclick = () => myosu(tid, free)));
+    md.querySelectorAll('[data-discard]').forEach(
+      b =>
+        (b.onclick = async () => {
+          if (!(await discardRoll(tid, free))) return;
+          A().closeModal();
+          setTimeout(() => openPlayer(tid), 200);
+        })
+    );
     md.querySelectorAll('[data-accept]').forEach(
       b =>
         (b.onclick = async () => {
@@ -3185,6 +3197,7 @@ ${penFields('fail', X)}</div></div>
     const dice = `<div class="skformula"><span class="skdie tot" style="--c:${COL[r.ri]}"><small>2d6${r.rolls && r.rolls.length > 1 ? ' (' + r.rolls.map(x => x.join('+')).join(' / ') + ')' : ''}</small>${r.dice.join(' + ')}</span>${(r.parts || []).map(p => `<em>${p[1] < 0 ? '−' : '+'}</em><span class="skdie"><small>${esc(p[0])}</small>${Math.abs(p[1])}</span>`).join('')}<em>=</em><span class="skdie tot" style="--c:${COL[r.ri]}"><small>합계</small>${r.total}</span><em>vs</em><span class="skdie tg"><small>목표</small>${r.target}</span></div>`;
     return `<div class="skbig" style="background:${COL[r.ri]}"><div class="skbigt">${RES[r.ri]}</div><div class="skbigs">합계 ${r.total} / 목표 ${r.target}${r.npcTxt ? ' · ' + esc(r.npcTxt) : ''}</div></div>${dice}
    ${r.pend ? `<div class="row" style="margin-top:8px;gap:6px"><span class="small">실패 — 묘수로 다시 굴릴 수 있다 (${mm - k.myosu}/${mm})</span><span class="sp"></span>${canMyosu ? '<button class="btn sm pri" data-myosu="1">묘수 · 다시 굴리기</button>' : ''}<button class="btn sm" data-accept="1">실패 받아들이기</button></div>` : ''}
+   <div class="row" style="margin-top:6px"><span class="sp"></span><button class="btn xs ghost" data-discard="1" title="잘못 굴렸을 때 — 이 굴림을 없던 것으로 하고 다시 굴린다 (로그에 남는다)">판정 버리기</button></div>
    ${r.step ? `<div class="small" style="margin-top:4px">상태: ${STEP[r.step.prev]} → <b>${STEP[r.step.now]}</b>${r.cover ? ` — ${esc(r.cover.name)} 이(가) 막아 「${STEP[r.step.prev]}」 그대로` : ''}</div>` : ''}
    <details class="skdet"><summary>굴림 자세히</summary><div class="pre small" style="white-space:pre-wrap">${esc(r.text.split('\n').slice(1).join('\n'))}</div></details>`;
   }
@@ -3297,6 +3310,40 @@ ${penFields('fail', X)}</div></div>
     } catch (e) {}
     sync();
     setTimeout(() => openPlayer(tid), 300);
+  }
+  /* 12-12 파편 「한번 굴리면 실패를 받아들이는 것 말고는 상호작용할 방법이 없다 — 판정 버리기가 필요하다」:
+    굴림을 없던 것으로 — 결과를 지우고, 이 굴림으로 오른 상태 단계 · 쓴 묘수는 되돌린다. 이미 건 패널티 묶음 · 덱 패널티는 되돌리지 않는다(로그에 적음) */
+  async function discardRoll(tid, free) {
+    const r = resOf(tid, free);
+    const t = trs()[tid] || {};
+    if (!r) return false;
+    if (
+      !confirm(
+        `${t.name || ''} 의 이번 판정(${RES[r.ri]} · 합계 ${r.total} / ${r.target})을 버릴까?\n오른 상태 단계와 쓴 묘수는 되돌린다 (이미 건 패널티는 그대로).`
+      )
+    )
+      return false;
+    const k = tsk(tid);
+    const patch = {};
+    const back = [];
+    const last = r.step2 || r.step;
+    if (r.step && !r.cover && k.inj === last.now && last.now !== r.step.prev) {
+      patch.inj = r.step.prev;
+      back.push(`상태 「${STEP[last.now]}」 → 「${STEP[r.step.prev]}」`);
+    }
+    if (r.myosu && k.myosu > 0) {
+      patch.myosu = k.myosu - 1;
+      back.push('묘수 1 되돌림');
+    }
+    if (Object.keys(patch).length) await setT(tid, patch);
+    await A().set(resPath(tid, free), null);
+    const kept = r.penDone || (r.step && !r.cover) ? ' · 이미 건 패널티(묶음 · 잃은 4식 6령 · 덱 카드)는 그대로' : '';
+    A().sysLog(
+      `${t.name || ''} 판정을 버렸다 (${RES[r.ri]} · 합계 ${r.total} / ${r.target})${back.length ? ' — ' + back.join(' · ') : ''}${kept}`,
+      'dice'
+    );
+    sync();
+    return true;
   }
   /* 묘수: 실패한 굴림을 같은 보정으로 다시 */
   async function myosu(tid, free) {
