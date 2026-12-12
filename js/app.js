@@ -3826,6 +3826,13 @@
         .map(([k, v]) => Object.assign({ id: k }, v))
     ];
   }
+  /* 12-12 망령 「이거 두번씩 뜨는데」: GM 창이 여럿이면(같은 계정 두 창 · GM 둘) 저절로 도는 GM 처리를 한 창만 — 접속 중인 GM 중 id 가 가장 작은 창 */
+  function gmLead() {
+    const gms = presList().filter(p => p.role === 'gm');
+    if (!gms.length) return true;
+    const first = gms.slice().sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))[0];
+    return !!first.me;
+  }
   /* 10-24 망령: 위 띠 접속자는 잘려 보이니, 누르면 전체 목록 창 (내 이름 바꾸기는 그 안에서) */
   function openWho() {
     const list = presList();
@@ -7568,6 +7575,7 @@
     acctKey,
     ACCT,
     presList,
+    gmLead,
     dupItems,
     dupItemText,
     logFill,

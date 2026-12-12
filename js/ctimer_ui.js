@@ -13,6 +13,8 @@ window.OM_CTIMER = (() => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   const gm = () => A() && A().ST.role === 'gm';
+  /* 12-12 망령 「이거 두번씩 뜨는데」: 좌석 요청(씬 오픈 · 씬 종료)을 대신 처리하는 일은 GM 창 하나만 — 두 창이 같이 처리해 공지 · 로그가 두 번 찍혔다 */
+  const gmAuto = () => gm() && (!A().gmLead || A().gmLead());
   const T0 = () => (A().ST.state.rp || {}).ctimer || null;
   /* 자리에 앉은 좌석 — 아무도 안 앉았으면(GM 혼자 미리 볼 때) 로스터 트레이너 · 시간 통이 이미 있는 사람도 */
   /* 12-12 망령 「이것도 그 숨김 설정에 연동되게」: 스킬 체크 상태 탭에서 숨긴 트레이너(skill.trainers[id].hide)는 장면 타이머 목록에서도 뺀다 — 지금 씬 주인은 남긴다 */
@@ -472,7 +474,7 @@ window.OM_CTIMER = (() => {
       /* GM 처리(좌석 요청)는 GM 이 배틀 화면에 있어도 돈다 */
       if (T && T.on) {
         /* GM: 좌석의 「내 씬 종료」 요청을 대신 처리 */
-        if (gm() && T.run) {
+        if (gmAuto() && T.run) {
           const p = ((app.ST.state.pub || {})[T.run] || {}).ctEnd;
           if (p && +p.run === +(T.runAt || 0) && !WARN['e' + T.runAt]) {
             WARN['e' + T.runAt] = 1;
@@ -482,9 +484,9 @@ window.OM_CTIMER = (() => {
             });
           }
         }
-        if (gm() && plOk(T) && T.run) rpApply(T);
+        if (gmAuto() && plOk(T) && T.run) rpApply(T);
         /* 11-13: 좌석의 「씬 오픈」 요청 — 아무 씬도 안 흐를 때만, 요청마다 한 번 */
-        if (gm() && plOk(T) && !T.run && !OPENING) {
+        if (gmAuto() && plOk(T) && !T.run && !OPENING) {
           const P = app.ST.state.pub || {};
           for (const s of seats()) {
             const q = (P[s] || {}).ctOpen;
