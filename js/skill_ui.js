@@ -1879,7 +1879,7 @@ ${penFields('fail', X)}</div></div>
          })
          .join('') || '<div class="dim small">로스터에 트레이너가 없다</div>'
      }</div>
-     <div class="row" style="margin-top:10px;gap:6px"><button class="btn pri" data-sk="healall" title="상태 단계가 있는 트레이너 모두 한 단계씩 회복 (빈사 → 중상 → 부상 → 건강)">모두 한 단계 회복</button><button class="btn" data-sk="scene" title="빈사인 트레이너를 중상으로 되돌린다">장면 끝 (빈사 → 중상)</button><button class="btn ghost" data-sk="session" title="묘수 · 초상 능력 · 상태 단계 모두 초기화">세션 시작 (전부 초기화)</button><span class="sp"></span><span class="small dim">휴식은 「휴식」 탭에서 단계별로</span></div></div>`;
+     <div class="row" style="margin-top:10px;gap:6px"><button class="btn pri" data-sk="healall" title="상태 단계가 있는 트레이너 모두 한 단계씩 회복 (빈사 → 중상 → 부상 → 건강)">모두 한 단계 회복</button><button class="btn" data-sk="keybase" title="은열쇠 덱 손패를 각자 저장한 「기본 손패」로 · 코스트를 처음 값으로 (기본 손패가 없는 사람은 손패 그대로)">은열쇠 시작 상태로</button><button class="btn" data-sk="scene" title="빈사인 트레이너를 중상으로 되돌린다">장면 끝 (빈사 → 중상)</button><button class="btn ghost" data-sk="session" title="묘수 · 초상 능력 · 상태 단계 모두 초기화">세션 시작 (전부 초기화)</button><span class="sp"></span><span class="small dim">휴식은 「휴식」 탭에서 단계별로</span></div></div>`;
     const restTab = (() => {
       const kind = F.restKind || 'long';
       const R = restCfg(kind);
@@ -2289,6 +2289,14 @@ ${penFields('fail', X)}</div></div>
         }
         if (k === 'healone') {
           await healStep([el.dataset.tid]);
+          return re('status');
+        }
+        if (k === 'keybase') {
+          const DK = window.OM_DECK_UI;
+          if (!DK || !DK.beat) return A().toast('덱 기능이 없다');
+          if (!confirm('은열쇠 손패를 각자의 「기본 손패」로 되돌리고 코스트를 처음 값으로 할까?')) return;
+          const L = await DK.beat('base', Object.keys(T));
+          A().toast(L.length ? '은열쇠를 시작 상태로 되돌렸다' : '되돌릴 덱이 없다');
           return re('status');
         }
         if (k === 'healall') {

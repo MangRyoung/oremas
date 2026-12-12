@@ -140,7 +140,31 @@ window.OM_DECK_UI = (() => {
     dk.opt = Object.assign({}, OPT0, dk.opt || {});
     for (const k of ['pile', 'disc', 'out', 'order', 'holders', 'res', 'log']) if (!Array.isArray(dk[k])) dk[k] = [];
     for (const h in dk.hands) if (!Array.isArray(dk.hands[h])) dk.hands[h] = [];
+    if (!dk.base || typeof dk.base !== 'object') dk.base = {};
     return dk;
+  }
+  /* 12-12 파편 「긴 휴식에 기본으로 설정해 둔 은열쇠가 다 갈렸다 — 소모한 걸 회복하는 것과 기본 설정을 초기화하는 게 무슨 관계」:
+    손패 주인마다 「기본 손패」(dk.base[tid])를 저장해 두면 긴 휴식 · GM 「시작 상태로」가 그 손패로 되돌린다.
+    기본 카드는 손패 → 버린 카드 → 덱 순으로 찾아 손으로 가져오고(제외된 카드는 그대로), 기본에 없는 손패는 덱에 섞는다 */
+  function toBase(dk, tid) {
+    const want = (dk.base || {})[tid];
+    if (!Array.isArray(want) || !want.length) return null;
+    const hand = (dk.hands[tid] || []).slice();
+    const out = [];
+    let miss = 0;
+    const takeFrom = (arr, c) => {
+      const i = arr.indexOf(c);
+      if (i < 0) return false;
+      arr.splice(i, 1);
+      return true;
+    };
+    for (const c of want) {
+      if (takeFrom(hand, c) || takeFrom(dk.disc, c) || takeFrom(dk.pile, c)) out.push(c);
+      else miss++;
+    }
+    dk.hands[tid] = out;
+    dk.pile = shuffle([...dk.pile, ...hand]);
+    return { n: out.length, back: hand.length, miss };
   }
   function copies(dk) {
     const out = [];
@@ -372,7 +396,7 @@ window.OM_DECK_UI = (() => {
     const cn = cid => (cards[cid] || {}).n || '?';
     const H = p.h || who;
     const by = H === who || !who || who === 'gm' ? hName(H) : `${hName(H)} (${hName(who)} 조작)`;
-    const HOLDER_OPS = ['draw', 'play', 'reveal', 'discard', 'commit', 'top', 'bottom', 'give', 'exile', 'mull', 'res', 'take'];
+    const HOLDER_OPS = ['draw', 'play', 'reveal', 'discard', 'commit', 'top', 'bottom', 'give', 'exile', 'mull', 'res', 'take', 'setbase'];
     if (HOLDER_OPS.includes(op)) {
       if (!H || H === 'gm') return E('손패 주인을 골라 줘.');
       if (!isGm && H !== who) return E('다른 사람의 손패는 건드릴 수 없어.');
@@ -686,6 +710,13 @@ window.OM_DECK_UI = (() => {
         R.pub.push(`${by} → ${hName(to)} · 카드 ${picked.length}장 건넴${dk.opt.hp ? '\n' + picked.map(c => cardLine(cards[c])).join('\n') : ''}`);
         logL(`${by} → ${hName(to)} · ${picked.length}장`);
         R.msg = `${hName(to)}에게 건넸어.`;
+        return R;
+      }
+      case 'setbase': {
+        dk.base[H] = hand.slice();
+        R.pub.push(`${by} · 지금 손패 ${hand.length}장을 기본 손패로 저장 (긴 휴식 · 시작 상태로 되돌릴 때 이 손패)`);
+        logL(`${by} · 기본 손패 ${hand.length}장 저장`);
+        R.msg = hand.length ? '기본 손패로 저장했어.' : '기본 손패를 비웠어 (긴 휴식은 예전처럼 뽑는다).';
         return R;
       }
       case 'mull': {
@@ -1252,9 +1283,10 @@ window.OM_DECK_UI = (() => {
     const grid = hand.length
       ? `<div class="pdhand">${hand.map((cid, i) => cardHtml(dk.cards[cid], { sel: PV.sel.includes(i), attr: mine ? `data-pdc="${i}"` : '' })).join('')}</div>`
       : `<div class="ph-empty sm">손패가 비어 있다${mine ? ' — 위에서 뽑아 줘' : ''}</div>`;
+    const baseN = ((dk.base || {})[H] || []).length;
     const tools =
       mine && hand.length
-        ? `<div class="pdtools"><button class="btn xs ghost" data-pd="selall">모두 고르기</button><span class="sp"></span><button class="btn xs ghost ${PV.arm === 'mull' ? 'arm' : ''}" data-pd="mull">${PV.arm === 'mull' ? '한 번 더 누르면 실행' : '손패 전부 덱에 섞기'}</button></div>`
+        ? `<div class="pdtools"><button class="btn xs ghost" data-pd="selall">모두 고르기</button><button class="btn xs ${baseN ? 'ghost' : ''}" data-pd="setbase" title="긴 휴식 · GM 「시작 상태로」 때 이 손패로 되돌린다${baseN ? ` (지금 기본 ${baseN}장)` : ''}">${baseN ? `기본 손패 ${baseN}장 · 다시 저장` : '지금 손패를 기본 손패로'}</button><span class="sp"></span><button class="btn xs ghost ${PV.arm === 'mull' ? 'arm' : ''}" data-pd="mull">${PV.arm === 'mull' ? '한 번 더 누르면 실행' : '손패 전부 덱에 섞기'}</button></div>`
         : '';
     const peek =
       PV.peek && PV.peek.d === did && Date.now() - PV.peek.at < 120000
@@ -1442,6 +1474,8 @@ window.OM_DECK_UI = (() => {
           case 'mull':
             if (!arm('mull')) return redraw();
             return run({ op: 'mull', h: H }).then(redraw);
+          case 'setbase':
+            return run({ op: 'setbase', h: H }).then(redraw);
           case 'peekx':
             PV.peek = null;
             return redraw();
@@ -2350,6 +2384,43 @@ window.OM_DECK_UI = (() => {
     const L = Object.keys(D).filter(id => (D[id].holders || []).includes(tid));
     return L.find(id => id === db.cur) || L[0] || '';
   }
+  /* 긴 휴식 손패: 기본 손패가 있으면 그것으로 되돌리고, 없으면 손패는 그대로 두고 버린 카드만 덱에 섞는다(혼자 쓰는 덱) — 12-12 예전엔 손패까지 섞었다 */
+  function restHand(dk, did, tid, L) {
+    const b = toBase(dk, tid);
+    if (b) {
+      L.push(
+        `〔${dk.name}〕 ${hName(tid)} · 긴 휴식 — 기본 손패 ${b.n}장으로${b.back ? ` · 다른 손패 ${b.back}장은 덱에` : ''}${b.miss ? ` · 못 찾은 ${b.miss}장(제외됨)` : ''}`
+      );
+      return;
+    }
+    const ex = exemptSet(did);
+    const solo = (dk.holders || []).length <= 1;
+    const disc = solo ? dk.disc.filter(c => !isExempt(dk, c, ex)) : [];
+    if (solo) dk.disc = dk.disc.filter(c => isExempt(dk, c, ex));
+    dk.pile = shuffle([...dk.pile, ...disc]);
+    L.push(`〔${dk.name}〕 ${hName(tid)} · 긴 휴식 — 손패는 그대로${solo ? ` · 버린 카드 ${disc.length}장을 덱에 섞음` : ''}`);
+  }
+  /* 11-01: 긴 휴식에 증상 카드 1장 빼기 (옛 상흔은 전부) */
+  function restPen(db, dk, did, tid, L) {
+    if (!dk.opt.pk) return;
+    for (const kd of ['scarOut', 'heal']) {
+      const R2 = exec(db, { op: 'pen', d: did, h: tid, kind: kd, why: '긴 휴식' }, 'gm', true);
+      if (R2.pub && R2.pub.length) L.push(`〔${dk.name}〕 ${R2.pub[0]}`);
+    }
+  }
+  /* 11-01: 코스트는 긴 휴식에만 처음 값으로 (12-12 GM 「시작 상태로」도) */
+  function restCost(dk, tid, L) {
+    const cr = dk.opt.cr;
+    const def = cr && dk.res.find(r => r.n === cr);
+    if (!def) return;
+    ensureHolder(dk, tid);
+    const rv = dk.rv[tid];
+    const b = +rv[cr] || 0;
+    const s0 = +def.s || 0;
+    if (b === s0) return;
+    rv[cr] = s0;
+    L.push(`〔${dk.name}〕 ${hName(tid)} · ${cr} ${b} → ${s0}`);
+  }
   /* GM 화면: kind = battle(배틀 시작 · 덱 설정 bd) · start(던전 시작 · 손패가 비었으면 sd) · rest(n 장 · 'reset' = 긴 휴식: 손패 · 버린 카드를 섞고 sd 장) */
   async function beat(kind, tids, n) {
     if (!gm()) return [];
@@ -2364,41 +2435,26 @@ window.OM_DECK_UI = (() => {
       ensureHolder(dk, tid);
       let k = 0;
       const fill = () => Math.max(0, (+dk.opt.hl || 0) - handLoad(dk, did, tid)); /* 11-01: 손패 한도가 될 때까지 */
+      if (kind === 'base') {
+        const b = toBase(dk, tid);
+        L.push(
+          b
+            ? `〔${dk.name}〕 ${hName(tid)} · 시작 상태로 — 기본 손패 ${b.n}장${b.back ? ` · 다른 손패 ${b.back}장은 덱에` : ''}${b.miss ? ` · 못 찾은 ${b.miss}장(제외됨)` : ''}`
+            : `〔${dk.name}〕 ${hName(tid)} · 기본 손패가 저장돼 있지 않아 손패는 그대로`
+        );
+        restCost(dk, tid, L);
+        continue;
+      }
       if (kind === 'battle') k = dk.opt.fl && +dk.opt.hl ? fill() : +dk.opt.bd || 0;
       else if (kind === 'start') {
         if (!+dk.opt.sd || handLoad(dk, did, tid) > 0) continue;
         k = +dk.opt.sd;
       } else if (kind === 'rest') {
         if (n === 'reset') {
-          const ex = exemptSet(did);
-          const hand = dk.hands[tid] || [];
-          const back = hand.filter(c => !isExempt(dk, c, ex));
-          dk.hands[tid] = hand.filter(c => isExempt(dk, c, ex));
-          const solo = (dk.holders || []).length <= 1;
-          const disc = solo ? dk.disc.filter(c => !isExempt(dk, c, ex)) : [];
-          if (solo) dk.disc = dk.disc.filter(c => isExempt(dk, c, ex));
-          dk.pile = shuffle([...dk.pile, ...back, ...disc]);
-          L.push(`〔${dk.name}〕 ${hName(tid)} · 긴 휴식 — 손패 ${back.length}장${solo ? ` · 버린 카드 ${disc.length}장` : ''}을 덱에 섞음`);
-          if (dk.opt.pk) {
-            for (const kd of ['scarOut', 'heal']) {
-              const R2 = exec(db, { op: 'pen', d: did, h: tid, kind: kd, why: '긴 휴식' }, 'gm', true);
-              if (R2.pub && R2.pub.length) L.push(`〔${dk.name}〕 ${R2.pub[0]}`);
-            }
-          } /* 11-01: 긴 휴식에 증상 카드 1장 빼기 (옛 상흔은 전부) */
-          {
-            const cr = dk.opt.cr;
-            const def = cr && dk.res.find(r => r.n === cr);
-            if (def) {
-              const rv = dk.rv[tid];
-              const b = +rv[cr] || 0;
-              const s0 = +def.s || 0;
-              if (b !== s0) {
-                rv[cr] = s0;
-                L.push(`〔${dk.name}〕 ${hName(tid)} · ${cr} ${b} → ${s0}`);
-              }
-            }
-          } /* 11-01: 코스트는 긴 휴식에만 처음 값으로 */
-          k = +dk.opt.sd || 3;
+          restHand(dk, did, tid, L);
+          restPen(db, dk, did, tid, L);
+          restCost(dk, tid, L);
+          k = (dk.base || {})[tid] && dk.base[tid].length ? 0 : Math.max(0, (+dk.opt.sd || 3) - handLoad(dk, did, tid));
         } else {
           k = Math.max(0, Math.floor(+n || 0));
           if (k > 0 && dk.opt.fl && +dk.opt.hl) k = fill();
@@ -2418,7 +2474,7 @@ window.OM_DECK_UI = (() => {
       A().toast('덱을 저장하지 못했다');
       return [];
     }
-    const head = { battle: '배틀 시작', start: '시작 손패', rest: n === 'reset' ? '긴 휴식' : '휴식' }[kind] || '';
+    const head = { battle: '배틀 시작', start: '시작 손패', base: 'GM · 시작 상태로', rest: n === 'reset' ? '긴 휴식' : '휴식' }[kind] || '';
     A().sysLog(`🃏 ${head} · 은열쇠 뽑기\n${L.join('\n')}`, 'sys');
     redrawSoon();
     return L;
