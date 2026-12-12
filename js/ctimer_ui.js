@@ -15,13 +15,27 @@ window.OM_CTIMER = (() => {
   const gm = () => A() && A().ST.role === 'gm';
   const T0 = () => (A().ST.state.rp || {}).ctimer || null;
   /* 자리에 앉은 좌석 — 아무도 안 앉았으면(GM 혼자 미리 볼 때) 로스터 트레이너 · 시간 통이 이미 있는 사람도 */
-  const seats = () => {
+  /* 12-12 망령 「이것도 그 숨김 설정에 연동되게」: 스킬 체크 상태 탭에서 숨긴 트레이너(skill.trainers[id].hide)는 장면 타이머 목록에서도 뺀다 — 지금 씬 주인은 남긴다 */
+  const skHidden = (st, s) => !!(((st.skill || {}).trainers || {})[s] || {}).hide;
+  const seatsAll = () => {
     const st = A().ST.state;
     const L = Object.keys(st.seats || {});
     const base = L.length ? L : Object.keys((st.roster || {}).trainers || {});
     const bk = Object.keys(((st.rp || {}).ctimer || {}).bank || {});
     return [...new Set([...base, ...bk.filter(k => base.includes(k) || L.length === 0)])];
   };
+  const seats = () => {
+    const st = A().ST.state;
+    const run = ((st.rp || {}).ctimer || {}).run;
+    return seatsAll().filter(s => s === run || !skHidden(st, s));
+  };
+  const setHidden = (s, on) => A().set(['skill', 'trainers', s, 'hide'], on ? 1 : 0);
+  function hiddenRowHtml() {
+    const st = A().ST.state;
+    const H = seatsAll().filter(s => skHidden(st, s));
+    if (!H.length) return '';
+    return `<div class="small dim" style="margin-top:8px">숨긴 자리 (스킬 체크와 같이) — ${H.map(s => `<button class="btn xs ghost" data-m="unhide" data-s="${esc(s)}">${esc(nameOf(s))} 보이기</button>`).join(' ')}</div>`;
+  }
   const nameOf = s => {
     const ST = A().ST;
     return (((ST.state.roster || {}).trainers || {})[s] || {}).name || ((ST.state.seats || {})[s] || {}).name || s;
@@ -628,9 +642,10 @@ window.OM_CTIMER = (() => {
       el.innerHTML = L.length
         ? L.map(
             s =>
-              `<div class="ctmrow"><b>${T.run === s ? (T.since ? '▶ ' : '⏸ ') : ''}${esc(nameOf(s))}</b><i>${fmt(rem(T, s, now))}</i><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="-60000">−1분</button><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="60000">+1분</button><button class="btn xs ${T.run === s ? '' : 'pri'}" data-m="start" data-s="${esc(s)}">${T.run === s ? (T.since ? '⏸ 멈춤' : '▶ 이어서') : '▶ 씬 시작'}</button>${T.run === s ? `<button class="btn xs" data-m="end">■ 씬 종료</button>` : ''}</div>`
+              `<div class="ctmrow"><b>${T.run === s ? (T.since ? '▶ ' : '⏸ ') : ''}${esc(nameOf(s))}</b><i>${fmt(rem(T, s, now))}</i><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="-60000">−1분</button><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="60000">+1분</button><button class="btn xs ${T.run === s ? '' : 'pri'}" data-m="start" data-s="${esc(s)}">${T.run === s ? (T.since ? '⏸ 멈춤' : '▶ 이어서') : '▶ 씬 시작'}</button>${T.run === s ? `<button class="btn xs" data-m="end">■ 씬 종료</button>` : ''}<button class="btn xs ghost" data-m="hide" data-s="${esc(s)}" title="이 목록 · 스킬 체크 「누가」에서 뺀다">숨기기</button></div>`
           ).join('')
         : '<div class="small dim">아직 자리에 앉은 플레이어가 없다</div>';
+      el.innerHTML += hiddenRowHtml();
     };
     rows();
     const iv = setInterval(() => {
@@ -648,6 +663,7 @@ window.OM_CTIMER = (() => {
         await fill(md.querySelector('#ctBase').value);
       } else if (k === 'onoff') await setOn(!(T0() || {}).on);
       else if (k === 'adj') await adj(b.dataset.s, +b.dataset.d);
+      else if (k === 'hide' || k === 'unhide') await setHidden(b.dataset.s, k === 'hide');
       else if (k === 'start') {
         const t = T0() || {};
         if (t.run === b.dataset.s) await (t.since ? pause() : resume());
