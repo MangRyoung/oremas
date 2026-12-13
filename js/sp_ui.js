@@ -44,7 +44,9 @@ window.OM_SP_UI = (() => {
       }));
   const hasAuto = e => !!(e && e.auto && e.auto.ops && e.auto.ops.length);
   const COLORS = ['#e4002b', '#ff8a00', '#ffd12e', '#3ddc84', '#4aa3ff', '#9b5cff', '#ff4fa3', '#222'];
-  /* 배틀의 트레이너 → SP 주인 (로스터 쪽 우선) */
+  /* 배틀의 트레이너 → SP 주인 (로스터 쪽 우선)
+    12-13 망령 「함께 지시하기로 합류한 진형이면 SP 등록을 못 한다」: 합류한 트레이너(t.mates)도 저마다 SP 주인 —
+    SP 는 각자의 시트(roster)에 살고, 포켓몬은 그 사람이 데려온 것(mon.otid)만 대상 · 기준으로 고른다. key = 창 안에서 주인을 가리키는 값 */
   function owners() {
     const b = ST().state.battle || {};
     const r = ST().state.roster || { trainers: {} };
@@ -54,16 +56,39 @@ window.OM_SP_UI = (() => {
       if (!t) continue;
       const rid = t.srcTid || tid;
       const rt = (r.trainers || {})[rid];
+      const mates = (t.mates || []).filter(x => x && x.id);
       out.push({
         tid,
-        name: t.name || tid,
+        key: tid,
+        split: mates.length > 0,
+        name: (mates.length && t.name0) || t.name || tid,
         side: t.side || '',
         img: trainerImg(rt || t),
         sps: fix(rt ? rt.sps : t.sps),
         path: rt ? ['roster', 'trainers', rid, 'sps'] : ['battle', 'trainers', tid, 'sps']
       });
+      for (const x of mates) out.push(mateOwner(t, tid, x, (r.trainers || {})[x.id]));
     }
     return out;
+  }
+  function mateOwner(t, tid, x, rt) {
+    return {
+      tid,
+      key: tid + ':' + x.id,
+      mate: x.id,
+      mateSeat: x.seat || '',
+      name: x.name || (rt && rt.name) || x.id,
+      side: t.side || '',
+      img: trainerImg(rt) || x.image || '',
+      sps: fix(rt ? rt.sps : x.sps),
+      path: rt ? ['roster', 'trainers', x.id, 'sps'] : ['battle', 'trainers', tid, 'mates', String((t.mates || []).indexOf(x)), 'sps']
+    };
+  }
+  /* 이 주인의 포켓몬인가 — 합류 진형이면 데려온 사람(mon.otid)으로 가른다 */
+  function ownMon(m, o) {
+    if (!m || m.tid !== o.tid) return false;
+    if (o.mate) return m.otid === o.mate;
+    return !o.split || !m.otid || m.otid === o.tid;
   }
   function trainerImg(t) {
     if (!t) return '';
@@ -75,7 +100,7 @@ window.OM_SP_UI = (() => {
     if (gm()) return true;
     const seat = ST().seat;
     if (!seat) return false;
-    if (o.tid === seat) return true;
+    if (o.tid === seat || (o.mateSeat && o.mateSeat === seat)) return true;
     try {
       const c = BU().ctx();
       return !!(c && c.role === 'seat' && ((((ST().state.roster || {}).trainers || {})[o.tid] || {}).co || []).includes(seat));
@@ -106,12 +131,12 @@ window.OM_SP_UI = (() => {
          .map(l => `<li>${esc(l)}</li>`)
          .join('') || '<li class="dim">효과 글 없음</li>'
      }</ul>
-     <div class="row spa"><button class="btn sm pri" data-spf="${k}" data-tid="${esc(o.tid)}" title="${e.prob >= 100 ? '바로 발동 — 컷인이 모두에게 뜬다' : 'd100 을 굴려 ' + e.prob + ' 이하면 발동'}">발동</button>${e.prob < 100 || hasAuto(e) ? `<button class="btn sm ghost" data-spf="${k}" data-tid="${esc(o.tid)}" data-force="1" title="굴리지 않고 성공으로 · 구문의 조건 · 확인도 건너뛴다 (주인 · GM)">강제 발동</button>` : ''}<span class="sp"></span><button class="btn xs ghost" data-spe="${k}" data-tid="${esc(o.tid)}">✎ 고치기</button><button class="btn xs ghost danger" data-spd="${k}" data-tid="${esc(o.tid)}">삭제</button></div></div></div>`;
+     <div class="row spa"><button class="btn sm pri" data-spf="${k}" data-tid="${esc(o.key)}" title="${e.prob >= 100 ? '바로 발동 — 컷인이 모두에게 뜬다' : 'd100 을 굴려 ' + e.prob + ' 이하면 발동'}">발동</button>${e.prob < 100 || hasAuto(e) ? `<button class="btn sm ghost" data-spf="${k}" data-tid="${esc(o.key)}" data-force="1" title="굴리지 않고 성공으로 · 구문의 조건 · 확인도 건너뛴다 (주인 · GM)">강제 발동</button>` : ''}<span class="sp"></span><button class="btn xs ghost" data-spe="${k}" data-tid="${esc(o.key)}">✎ 고치기</button><button class="btn xs ghost danger" data-spd="${k}" data-tid="${esc(o.key)}">삭제</button></div></div></div>`;
     const md = A()
       .openModal(`<div class="mhead"><h2>SP · 서포터</h2><span class="small dim" style="margin-left:8px">밖에서 돕는 조력자의 한 수 — 확률 · 효과를 적어 두고 배틀에서 발동</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   ${L.length ? L.map(o => `<div class="spown"><div class="spoh"><b>${esc(o.name)}</b><small>${o.sps.length}개</small><span class="sp"></span><button class="btn sm" data-spn="${esc(o.tid)}">＋ 새 SP</button></div>${o.sps.map((e, k) => card(o, e, k)).join('') || '<div class="dim small" style="padding:8px 2px">아직 SP 가 없다 — 「＋ 새 SP」</div>'}</div>`).join('') : '<div class="dim">이 진영에 내 트레이너가 없다.</div>'}`);
+   ${L.length ? L.map(o => `<div class="spown"><div class="spoh"><b>${esc(o.name)}</b><small>${o.sps.length}개</small><span class="sp"></span><button class="btn sm" data-spn="${esc(o.key)}">＋ 새 SP</button></div>${o.sps.map((e, k) => card(o, e, k)).join('') || '<div class="dim small" style="padding:8px 2px">아직 SP 가 없다 — 「＋ 새 SP」</div>'}</div>`).join('') : '<div class="dim">이 진영에 내 트레이너가 없다.</div>'}`);
     md.classList.add('wide', 'spmodal');
-    const own = t => L.find(o => o.tid === t);
+    const own = k => L.find(o => o.key === k);
     md.querySelectorAll('[data-spn]').forEach(b => (b.onclick = () => edit(own(b.dataset.spn), -1, re)));
     md.querySelectorAll('[data-spe]').forEach(b => (b.onclick = () => edit(own(b.dataset.tid), +b.dataset.spe, re)));
     md.querySelectorAll('[data-spd]').forEach(
@@ -262,7 +287,7 @@ window.OM_SP_UI = (() => {
 
   function cutOf(o, e) {
     return {
-      tok: 'sp:' + o.tid,
+      tok: 'sp:' + (o.key || o.tid),
       src: e.img || o.img || '',
       tag: `${o.name}의 서포터!`,
       ment: `『${e.name}』`,
@@ -275,7 +300,7 @@ window.OM_SP_UI = (() => {
   function pickAnchor(o) {
     const b = ST().state.battle || {};
     const ms = Object.values(b.mons || {})
-      .filter(m => m && m.tid === o.tid && m.entry && m.hp && m.hp.cur > 0)
+      .filter(m => ownMon(m, o) && m.entry && m.hp && m.hp.cur > 0)
       .sort((x, y) => String(x.entry).localeCompare(String(y.entry)));
     if (!ms.length) return Promise.resolve('');
     if (ms.length === 1) return Promise.resolve(ms[0].id);
@@ -306,7 +331,7 @@ window.OM_SP_UI = (() => {
   function pickParty(o, e) {
     const b = ST().state.battle || {};
     const ms = Object.values(b.mons || {})
-      .filter(m => m && m.tid === o.tid && m.hp && m.hp.cur > 0)
+      .filter(m => ownMon(m, o) && m.hp && m.hp.cur > 0)
       .sort(
         (x, y) => (x.entry ? 0 : 1) - (y.entry ? 0 : 1) || String(x.entry || '').localeCompare(String(y.entry || '')) || (x.slot || 0) - (y.slot || 0)
       );
