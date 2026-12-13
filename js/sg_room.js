@@ -173,7 +173,7 @@ window.OM_SG_UI = (() => {
       [['battle', 'trainers', x.id, 'image'], x.image || t.image || '']
     ];
   }
-  const standsKey = list => (list || []).map(s => (s.label || '') + '=' + (s.src || '')).join('|');
+  const standsKey = list => (list || []).map(s => [s.label, s.src, s.kind, +s.point || 0].join('=')).join('|');
   async function pullStands(id) {
     const x = (await sheetList()).find(y => y.id === id);
     if (!x || !(battle().trainers || {})[id]) return -1;
