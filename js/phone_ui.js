@@ -29,7 +29,22 @@ window.OM_PHONE_UI = (() => {
     ['long', '대대적', '긴 휴식']
   ]; /* 11-12 짧은 휴식 없앰 */ /* 10-28 중간 휴식 */
   const gm = () => A().ST.role === 'gm';
-  const trs = () => (A().ST.state.roster || {}).trainers || {};
+  /* 12-13 (웹툴 피드백) 「폰도 시트 탭과 연동 다수라 먹통인 기능이 다수 — 수정 필요」 → 망령 「시노비에 맞는 것만 남기기」:
+     시노비 방에서는 휴대폰 주인이 로스터 트레이너가 아니라 방의 닌자(battle.trainers 의 sg 칸 — 자리 id = 닌자 id).
+     포켓몬 앱(파티 · 협력자 · 캘린더 · 덱)은 숨기고, 연락처 · 문자 · 메모장 · SNS · 게시판 · 설정만 */
+  const sgRoom = () => (A().ST.state.rp || {}).sys === 'sg';
+  const SG_HIDE_APPS = ['party', 'conf', 'cal', 'deck'];
+  function sgNinjas() {
+    const T = (A().ST.state.battle || {}).trainers || {};
+    return Object.fromEntries(
+      Object.entries(T)
+        .filter(([, c]) => c && c.sg)
+        .map(([id, c]) => [id, { id, name: c.name, image: c.image || '' }])
+    );
+  }
+  const trs = () => (sgRoom() ? sgNinjas() : (A().ST.state.roster || {}).trainers || {});
+  const noOwnerText = () =>
+    sgRoom() ? '아직 내 닌자가 방에 없다 — GM 이 닌자를 불러오면 쓸 수 있다' : '아직 내 파티가 없다 — 시트 탭에서 「내 파티 불러오기」';
   const G = () => A().ST.state.graph || { nodes: {}, edges: {} };
   const cal = () => A().ST.state.calendar || {};
   const PH = { screen: 'home', tid: '', tab: '', draft: {}, cq: '', ownOpen: false };
@@ -280,7 +295,7 @@ window.OM_PHONE_UI = (() => {
       ['bbs', '📋', '게시판', !!window.OM_BBS_UI, window.OM_BBS_UI ? window.OM_BBS_UI.unread() : 0],
       ['deck', '🃏', '덱', !!window.OM_DECK_UI],
       ['set', '⚙️', '설정', 1]
-    ];
+    ].filter(([k]) => !sgRoom() || !SG_HIDE_APPS.includes(k));
     const code = t && !t.npc ? roomOf2(t.id) : '';
     const when = [dateKo(today()), cal().phase || '', cal().weather || ''].filter(Boolean).join(' · ');
     const rs = rooms()
@@ -289,7 +304,7 @@ window.OM_PHONE_UI = (() => {
       .sort((a, b) => b.L[b.L.length - 1].id - a.L[a.L.length - 1].id)
       .slice(0, 3);
     return `<div class="ph-wall ph-wall3 ${gm() && PH.ownOpen ? 'ph-picking' : ''}">
-   <div class="ph-me">${av(t ? t.name : '', t && t.image, 'big')}<div class="ph-mei"><b>${esc(t ? t.name : '—')}</b><small>${t && t.npc ? esc(KINDN[t.kind] || 'NPC') + ' · 관계도' : code ? '파티 코드 ' + esc(code) : '파티 코드 없음'}</small><small class="ph-when">${esc(when)}</small></div></div>
+   <div class="ph-me">${av(t ? t.name : '', t && t.image, 'big')}<div class="ph-mei"><b>${esc(t ? t.name : '—')}</b><small>${t && t.npc ? esc(KINDN[t.kind] || 'NPC') + ' · 관계도' : sgRoom() ? '닌자' : code ? '파티 코드 ' + esc(code) : '파티 코드 없음'}</small><small class="ph-when">${esc(when)}</small></div></div>
    ${
      gm()
        ? `<div class="ph-owner"><span>누구의 휴대폰</span><button type="button" id="phOwner" class="ph-ownbtn">${esc(t ? t.name : '고르기')} <i>${PH.ownOpen ? '▴' : '▾'}</i></button></div>${PH.ownOpen ? ownerPickHtml() : ''}`
@@ -651,7 +666,7 @@ window.OM_PHONE_UI = (() => {
   function smsRooms(t) {
     const rs = rooms();
     return `<div class="ph-head green"><button class="ph-back" data-ph="home">‹</button><div><b>문자</b><small>${esc(spk().name)} · 로그에는 안 보인다</small></div>${A().ST.role ? '<button class="btn xs" data-ph="smsnew" title="1:1 · 단톡방">＋ 새 문자</button>' : ''}</div>
-   <div class="ph-list">${rs.length ? '' : `<div class="ph-empty">${!A().ST.role ? '자리에 앉아야 문자를 쓸 수 있다' : !owner() ? '아직 내 파티가 없다 — 시트 탭에서 「내 파티 불러오기」' : '연락처에서 사람을 누르면 1:1, 「＋ 새 문자」에서 여럿을 고르면 단톡방이 생긴다.'}</div>`}${rs
+   <div class="ph-list">${rs.length ? '' : `<div class="ph-empty">${!A().ST.role ? '자리에 앉아야 문자를 쓸 수 있다' : !owner() ? noOwnerText() : '연락처에서 사람을 누르면 1:1, 「＋ 새 문자」에서 여럿을 고르면 단톡방이 생긴다.'}</div>`}${rs
      .map(r => {
        const L = smsLogs(r.id);
        const last = L[L.length - 1];
@@ -844,7 +859,7 @@ window.OM_PHONE_UI = (() => {
     const compose = snsCan()
       ? `<div class="sn-new">${avs(S.cid)}<div class="sn-nb"><textarea id="snIn" rows="2" placeholder="${esc(S.name)} 으로 올리기 · #태그 · @이름">${esc(PH.snDraft || '')}</textarea>
     <div class="sn-nr">${PH.snImg ? `<span class="sn-att"><img src="${esc(PH.snImg)}" alt=""><button type="button" data-ph="snimgx" title="그림 빼기">✕</button></span>` : ''}<label class="ph-clip" title="그림 붙이기 (붙여넣기도 된다)">📷<input type="file" accept="image/*" id="snFile" hidden></label><button type="button" class="sn-vis ${PH.snFo ? 'on' : ''}" data-ph="snvis" title="${PH.snFo ? '친구만 본다 — 누르면 전체 공개' : '모두가 본다 — 누르면 친구만'}">${PH.snFo ? '🔒 친구만' : '🌐 전체'}</button><span class="sp"></span><button class="btn xs pri" data-ph="snpost">올리기</button></div></div></div>`
-      : `<div class="ph-empty sm">${!A().ST.role ? '자리에 앉으면 글을 올릴 수 있다' : '시트 탭에서 「내 파티 불러오기」를 하면 글을 올릴 수 있다'}</div>`;
+      : `<div class="ph-empty sm">${!A().ST.role ? '자리에 앉으면 글을 올릴 수 있다' : sgRoom() ? noOwnerText() : '시트 탭에서 「내 파티 불러오기」를 하면 글을 올릴 수 있다'}</div>`;
     const cards = M.map(({ r, likes, cms }) => {
       const d = r.data;
       const liked = likes.has(me);

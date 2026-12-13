@@ -64,6 +64,7 @@
     } catch (e) {}
   }
   async function nextRound(end) {
+    if (end) await recordHall();
     await releaseHeld();
     if (!end) await bossRoundEnd();
     if (!end) await fieldRoundRoll();

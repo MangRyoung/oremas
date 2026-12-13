@@ -264,6 +264,7 @@ window.OM_SG_UI = (() => {
     } catch (e) {}
   }
   async function nextRound(end) {
+    if (end) await recordHall();
     await releaseHeld();
     if (!end) await bossRoundEnd();
     if (!end) await fieldRoundRoll();
@@ -3374,6 +3375,123 @@ window.OM_SG_UI = (() => {
       setTimeout(() => modal.isConnected && modal.querySelector('.sgb-sum') && openSummary(id, tabNow), 400);
     });
   }
+  /* ── 조각 10_tabs.js — 시노비 방의 시트 탭 · 전투 기록(전당 자리) ── */
+  /* 12-13 (웹툴 피드백) 「시트 탭도 푸키먼의 기능이 그대로 — 남긴다면 별도로 시노비 쪽에 연동해서」: 시노비 방의 시트 탭 = 방에 들어온 닌자들.
+     카드 = 얼굴 · 이름 · 공개된 유파 · 계급 · 남은 생명력. 내가 다루는 닌자는 「한 장 요약」, 모두 「세션 노트」(노트의 공개 설정대로 보인다). GM 은 「닌자 불러오기」.
+     app.js 의 SYS_TABS 가 시트 · 전당 탭을 이 두 화면으로 바꿔 그린다 */
+  const TABS = { camp: '', asked: false };
+  function noteCamp(after) {
+    if (TABS.camp || TABS.asked) return TABS.camp;
+    TABS.asked = true;
+    window.OM_NOTES.linked().then(
+      camp => {
+        TABS.camp = (camp && camp.id) || '';
+        if (TABS.camp) after();
+      },
+      () => {}
+    );
+    return '';
+  }
+  function noteHref(c) {
+    if (!TABS.camp) return '';
+    return `${window.OM_NOTES.NOTES_URL}#c=${encodeURIComponent(TABS.camp)}&v=${c.side === 'right' ? 'sgnpc' : 'sgpc'}`;
+  }
+  function sheetCardHtml(c) {
+    const sheet = sheetOf(c.id) || {};
+    const metas = [sheet.school, sheet.rank].filter(Boolean).map(metaHtml).join('');
+    const face = `<span class="sgb-shface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
+    const state = c.dead ? '사망' : c.out ? '탈락' : `생명력 ${lifeLeft(c)}`;
+    const href = noteHref(c);
+    const sum = canEdit(c.id) ? `<button type="button" class="btn xs" data-tsum="${esc(c.id)}">한 장 요약</button>` : '';
+    const note = href ? `<a class="btn xs ghost" href="${esc(href)}" target="_blank" rel="noopener">세션 노트</a>` : '';
+    return `<div class="sgb-shcard ${c.dead || c.out ? 'off' : ''}">${face}<div class="sgb-shinfo"><b>${esc(c.name)}</b><div class="sgb-ninhead">${metas}</div><small class="muted">${c.side === 'right' ? 'NPC · ' : ''}${state}</small></div><div class="sgb-shbtns">${sum}${note}</div></div>`;
+  }
+  function renderSheets(el) {
+    const before = SHEETS.key;
+    loadSheets().then(() => SHEETS.key !== before && el.isConnected && renderSheets(el));
+    noteCamp(() => el.isConnected && renderSheets(el));
+    const L = chars();
+    const load = isGm() ? '<button type="button" class="btn sm" data-tload>닌자 불러오기</button>' : '';
+    const empty = `<div class="empty">${isGm() ? '아직 방에 닌자가 없어요 — 「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : '아직 방에 닌자가 없어요 — GM 이 닌자를 불러오면 여기에 나와요.'}</div>`;
+    el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>닌자 시트</h2><span class="sgb-sp"></span>${load}</div><p class="small muted">시트 고치기 · 공개 설정은 세션 노트에서 해요. 다른 닌자는 공개로 둔 것만 보여요.</p>${L.length ? `<div class="sgb-shgrid">${L.map(sheetCardHtml).join('')}</div>` : empty}</div>`;
+    el.onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.tsum) openSummary(b.dataset.tsum);
+      if (b.dataset.tload != null) openLoad();
+    };
+  }
+  /* 12-13 (웹툴 피드백) 「전당 … 시노비가미에서는 삭제해도 될 듯 · 혹은 전투 결과 정리용으로 바꾸는 것도」 → 망령 「전투 결과 정리용으로 바꾸기」:
+     「전투 끝」을 누르면 battle.sg.hall 에 한 줄 — 사이클 · 라운드 · 전장 · 닌자마다 남은 생명력 · 탈락 · 사망(최근 HALL_MAX 개). GM 은 메모를 달고 지울 수 있다 */
+  const HALL_MAX = 40;
+  function hallEntry() {
+    return {
+      t: Date.now(),
+      cycle: cycleNow(),
+      round: round(),
+      field: meta().field || '평지',
+      ninjas: chars().map(c => ({
+        id: c.id,
+        name: c.name,
+        image: c.image || '',
+        npc: c.side === 'right',
+        left: lifeLeft(c),
+        dead: !!c.dead,
+        out: !!c.out
+      })),
+      memo: ''
+    };
+  }
+  async function recordHall() {
+    if (!chars().length) return;
+    await A().set(['battle', 'sg', 'hall'], (meta().hall || []).concat(hallEntry()).slice(-HALL_MAX));
+  }
+  function hallNinjaHtml(n) {
+    const face = `<span class="sgb-shface sm" style="${n.image ? `background-image:url('${cssu(n.image)}')` : ''}">${n.image ? '' : esc((n.name || '').slice(0, 1))}</span>`;
+    const state = n.dead ? '<b class="bad">사망</b>' : n.out ? '<b class="bad">탈락</b>' : `생명력 ${n.left}`;
+    return `<span class="sgb-hallnin ${n.dead || n.out ? 'off' : ''}">${face}<span>${esc(n.name)}${n.npc ? ' <small class="muted">NPC</small>' : ''}<small>${state}</small></span></span>`;
+  }
+  function hallCardHtml(h, index) {
+    const when = new Date(h.t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const memo = isGm()
+      ? `<textarea rows="2" data-hmemo="${index}" placeholder="메모 — 승패 · 무엇을 걸고 싸웠는지">${esc(h.memo || '')}</textarea>`
+      : h.memo
+        ? `<div class="small pre">${esc(h.memo)}</div>`
+        : '';
+    const del = isGm() ? `<button type="button" class="btn xs ghost danger" data-hdelrow="${index}" aria-label="이 기록 지우기">×</button>` : '';
+    return `<div class="sgb-hallcard"><div class="row sgb-hallhead"><b>사이클 ${h.cycle} · ${h.round}라운드</b><span class="sgb-meta">${esc(h.field)}</span><span class="sgb-sp"></span><small class="muted">${esc(when)}</small>${del}</div><div class="sgb-hallnins">${(h.ninjas || []).map(hallNinjaHtml).join('')}</div>${memo}</div>`;
+  }
+  function setHallMemo(index, memo) {
+    return A().set(
+      ['battle', 'sg', 'hall'],
+      (meta().hall || []).map((h, i) => (i === index ? Object.assign({}, h, { memo }) : h))
+    );
+  }
+  function renderHall(el) {
+    /* 메모를 적는 동안에는 다시 그리지 않는다(다른 사람의 신호로 적던 글이 사라지지 않게) */
+    const typing = document.activeElement;
+    if (typing && typing.dataset && typing.dataset.hmemo != null && el.contains(typing)) return;
+    const L = meta().hall || [];
+    const body = L.length
+      ? L.map((h, i) => [h, i])
+          .reverse()
+          .map(([h, i]) => hallCardHtml(h, i))
+          .join('')
+      : '<div class="empty">아직 남은 전투가 없어요 — 플롯 화면에서 「전투 끝」을 누르면 여기에 남아요.</div>';
+    el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>전투 기록</h2><span class="sgb-sp"></span><small class="muted">최근 ${HALL_MAX}번까지</small></div>${body}</div>`;
+    el.onclick = e => {
+      const b = e.target.closest('[data-hdelrow]');
+      if (b && confirm('이 전투 기록을 지울까요?'))
+        A().set(
+          ['battle', 'sg', 'hall'],
+          L.filter((_, i) => i !== +b.dataset.hdelrow)
+        );
+    };
+    el.onchange = e => {
+      const t = e.target;
+      if (t.dataset.hmemo != null) setHallMemo(+t.dataset.hmemo, t.value);
+    };
+  }
   /* ── 조각 11_events.js — render · 누르기 ── */
   function render(el) {
     if (!el.querySelector(':scope > .sgb')) {
@@ -3539,5 +3657,5 @@ window.OM_SG_UI = (() => {
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
   }
 
-  return { render, rpBar, logCard, seatNinjas, ninjaEntry, watchAsks, rpAct };
+  return { render, rpBar, logCard, seatNinjas, ninjaEntry, watchAsks, rpAct, renderSheets, renderHall };
 })();

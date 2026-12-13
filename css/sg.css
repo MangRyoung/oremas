@@ -470,3 +470,23 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 button.sgb-tag{background:transparent;font-family:inherit;cursor:pointer}
 /* 12-01 21:45 휴대폰: 패널 머리 줄의 GM 단추에 이름이 밀려 안 보이던 것 — 좁은 화면에서는 이름이 한 줄을 차지하고 단추가 아래로 넘어간다 */
 @media (max-width:760px){.sgb-side .sgb-ph{flex-wrap:wrap}.sgb-side .sgb-ph>b{flex:1 0 60%}}
+/* 12-13 시노비 방 시트 탭 · 전투 기록 탭 (sg_room 10_tabs.js) */
+.sgb-tab{padding:12px 14px;max-width:1100px;margin:0 auto}
+.sgb-tabhead{align-items:center;gap:8px;margin-bottom:4px}
+.sgb-tabhead h2{margin:0;font-size:20px}
+.sgb-shgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px}
+.sgb-shcard{display:flex;align-items:center;gap:10px;border:1px solid var(--line,#444);padding:10px;background:var(--panel,transparent)}
+.sgb-shcard.off{opacity:.55}
+.sgb-shface{flex:none;width:54px;height:54px;border:1px solid var(--line,#444);background:#0002 center top/cover no-repeat;display:flex;align-items:center;justify-content:center;font-weight:700}
+.sgb-shface.sm{width:30px;height:30px;font-size:12px}
+.sgb-shinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.sgb-shinfo>b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgb-shbtns{display:flex;flex-direction:column;gap:4px;flex:none}
+.sgb-hallcard{border:1px solid var(--line,#444);padding:10px 12px;margin-top:10px;background:var(--panel,transparent)}
+.sgb-hallhead{align-items:center;gap:8px;flex-wrap:wrap}
+.sgb-hallnins{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.sgb-hallnin{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#444);padding:3px 8px 3px 3px}
+.sgb-hallnin>span{display:flex;flex-direction:column;line-height:1.25;font-size:13px}
+.sgb-hallnin small{font-size:11px}
+.sgb-hallnin.off{opacity:.6}
+.sgb-hallcard textarea{width:100%;box-sizing:border-box;margin-top:4px}

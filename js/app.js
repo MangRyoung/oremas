@@ -3825,7 +3825,11 @@
     mkh: ['mkh', 'OM_MKH_UI', '탁자', true]
   };
   const sysBattle = () => SYS_BATTLE[((ST.state || {}).rp || {}).sys] || null;
-  const viewName = (k, n) => (k === 'battle' && sysBattle() ? sysBattle()[2] : n);
+  /* 12-13 (웹툴 피드백) 「시트 탭도 푸키먼의 기능이 그대로 · 전당은 전투 결과 정리용으로」: 룰 시스템마다 바꿔 그리는 탭 — 탭 → [그리는 함수, 탭 이름].
+     모듈은 SYS_BATTLE 의 것(시노비 = OM_SG_UI renderSheets · renderHall) */
+  const SYS_TABS = { sg: { sheet: ['renderSheets', '시트'], hall: ['renderHall', '전투 기록'] } };
+  const sysTab = k => (SYS_TABS[((ST.state || {}).rp || {}).sys] || {})[k] || null;
+  const viewName = (k, n) => (k === 'battle' && sysBattle() ? sysBattle()[2] : sysTab(k) ? sysTab(k)[1] : n);
   function scene() {
     return ST.state.scene || 'rp';
   }
@@ -4178,7 +4182,9 @@
       return true;
     };
     try {
-      if (VIEW === 'battle') {
+      if (sysTab(VIEW) && sysBattle()) {
+        if (!lazyView(sysBattle()[0])) window[sysBattle()[1]][sysTab(VIEW)[0]](el);
+      } else if (VIEW === 'battle') {
         const other = sysBattle();
         if (!other) renderBattle(el);
         else if (!lazyView(other[0])) window[other[1]].render(el);
