@@ -3186,7 +3186,10 @@
         await DBS().addLog(ST.room, ST.secret, 'chat', ST.name, { t: '', clear: 1 });
       } else if (/^\/령주$/.test(t)) {
         commandSeal();
-      } else if (t.startsWith('/')) return toast('모르는 명령이야: /r /gr(GM) /w /as /s /img /clear /령주');
+      } else if ((m = t.match(/^\/보구(?:\s+(.+))?$/))) {
+        /* 12-13 망령 「/보구 (서번트 이름) 하면 미리 설정한 보구 일러스트」: 그림은 「✎ 표정」 창의 보구 칸 (rp_ui nobleFire) */
+        if (window.OM_RP_UI && window.OM_RP_UI.nobleFire) window.OM_RP_UI.nobleFire((m[1] || '').trim());
+      } else if (t.startsWith('/')) return toast('모르는 명령이야: /r /gr(GM) /w /as /s /img /clear /령주 /보구');
       else {
         /* 12-07 망령 「앞에 나레이션 치고 뒤에 말하는 거 — 복합으로 치면 자동으로 분리」: 세션 탭 줄도 지문 + "대사" 를 나눠 보낸다 (rp_ui splitMixed) */
         const R = window.OM_RP_UI;
