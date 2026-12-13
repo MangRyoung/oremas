@@ -43,9 +43,11 @@ window.OM_CTIMER = (() => {
     return (((ST.state.roster || {}).trainers || {})[s] || {}).name || ((ST.state.seats || {})[s] || {}).name || s;
   };
   const baseMs = T => Math.max(1, +(T && T.base) || 30) * 60000;
+  /* 12-13 망령 「씬 개시할 때 타이머 소모 안하는 옵션도 — 개인플 같은거」: T.free = 지금 씬은 시간 통을 안 쓴다(씬은 열리지만 남은 시간이 그대로) */
+  const flows = (T, s) => T.run === s && T.since && !T.free;
   function rem(T, s, now) {
     const b = T.bank && T.bank[s] != null ? +T.bank[s] : baseMs(T);
-    return b - (T.run === s && T.since ? (now || Date.now()) - T.since : 0);
+    return b - (flows(T, s) ? (now || Date.now()) - T.since : 0);
   }
   function fmt(ms) {
     const neg = ms < 0;
@@ -83,9 +85,10 @@ window.OM_CTIMER = (() => {
     T.run = s;
     T.since = now;
     T.runAt = now; /* 11-13 fresh: 씬마다 기본 시간으로 새로 */
+    T.free = !!o.free;
     return save(
       T,
-      `${prev ? `${nameOf(prev)} 씬 멈춤(남은 ${fmt(rem(T, prev, now))}) → ` : ''}${nameOf(s)} 씬 시작 — 남은 ${fmt(rem(T, s, now))}`,
+      `${prev ? `${nameOf(prev)} 씬 멈춤(남은 ${fmt(rem(T, prev, now))}) → ` : ''}${nameOf(s)} 씬 시작 — ${T.free ? `개인플 · 시간 안 씀 (남은 ${fmt(rem(T, s, now))} 그대로)` : `남은 ${fmt(rem(T, s, now))}`}`,
       o.noSec ? null : { k: 'scene', op: 'open', n: nameOf(s) }
     );
   }
@@ -106,11 +109,13 @@ window.OM_CTIMER = (() => {
     if (!T.run) return;
     const s = T.run;
     commit(T, Date.now());
+    const wasFree = !!T.free;
     T.run = '';
     T.since = 0;
+    T.free = false;
     return save(
       T,
-      `${nameOf(s)} 씬 종료${byPl ? ' (본인)' : ''} — 남은 ${fmt(rem(T, s))}`,
+      `${nameOf(s)} 씬 종료${wasFree ? ' (개인플)' : ''}${byPl ? ' (본인)' : ''} — 남은 ${fmt(rem(T, s))}`,
       byPl && T.pl !== false ? null : { k: 'scene', op: 'close' }
     );
   }
@@ -146,13 +151,15 @@ window.OM_CTIMER = (() => {
   /* ---------- 좌석: 내 씬 종료 요청 ---------- */
   /* 11-13 21:39 망령 「씬 오픈 · 씬 종료는 PL 도」: 좌석은 rp 를 못 쓰니 pub.<좌석>.ctOpen 에 적고 GM 화면이 대신 연다 — 공지 [씬 오픈] + 자기 시계. 끝낼 때도 공지 [씬 종료] */
   const plOk = T => !!(T && T.on && T.pl !== false);
-  async function plOpen() {
+  async function plOpen(free) {
     const ST = A().ST,
       T = T0();
     if (ST.role !== 'seat' || !plOk(T)) return;
     if (T.run && T.run !== ST.seat) return A().toast(`지금은 ${nameOf(T.run)} 씬 — 끝난 뒤에 열 수 있다`);
     if (T.run === ST.seat) return;
-    if (await A().set(['pub', ST.seat, 'ctOpen'], { at: Date.now() })) A().toast('씬 오픈을 알렸다 — GM 화면에서 열린다');
+    const req = free ? { at: Date.now(), free: 1 } : { at: Date.now() };
+    if (await A().set(['pub', ST.seat, 'ctOpen'], req))
+      A().toast(free ? '개인플 씬 오픈을 알렸다 — 시간은 안 쓴다' : '씬 오픈을 알렸다 — GM 화면에서 열린다');
   }
   /* ---------- 11-15 망령 「웹툴 RP 에서 PL 들도 씬을 열고 닫게 — 자기들끼리 개인플 할 때도 있으니까」 ----------
     장면 타이머가 꺼져 있을 때(켜져 있으면 위의 시계 버튼 그대로) 좌석 줄에 「▶ 씬 오픈」 · 「■ 씬 종료」. GM 화면이 없어도 된다:
@@ -386,7 +393,7 @@ window.OM_CTIMER = (() => {
 .ctz .ctc b{font-weight:600;max-width:6.5em;overflow:hidden;text-overflow:ellipsis}
 .ctside .ctc b{max-width:5em}
 .ctz .ctc i{font-style:normal;font-variant-numeric:tabular-nums;font-size:12px}
-.ctz .ctc.run{border-color:#ffd12e;background:rgba(255,209,46,.16)}
+.ctz .ctc.run{border-color:#ffd12e;background:rgba(255,209,46,.16)}.ctz .ctc.free{border-color:#7fd3a8;background:rgba(127,211,168,.16)}.ctz .ctc.free i{color:#7fd3a8!important}
 .ctz .ctc.over{border-color:#ff5a74}
 .ctz .ctc.gmk{cursor:pointer}.ctz .ctc.gmk:hover{border-color:rgba(255,255,255,.45)}
 .ctz .ctb{padding:1px 6px;border-radius:7px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);font:inherit;cursor:pointer;flex:none}
@@ -407,7 +414,8 @@ window.OM_CTIMER = (() => {
     const cls = ['ctc', run && T.since ? 'run' : '', run && !T.since ? 'pz' : '', r < 0 ? 'over' : r < 60000 ? 'low' : '', G ? 'gmk' : '']
       .filter(Boolean)
       .join(' ');
-    return `<span class="${cls}" ${G ? `data-ct="start" data-s="${esc(s)}" title="${run ? (T.since ? '지금 씬 주인 — 누르면 일시 정지' : '일시 정지 중 — 누르면 이어서') : '눌러서 이 사람 씬 시작'}"` : ''}>${run ? (T.since ? '▶' : '⏸') : ''}<b>${esc(nameOf(s))}</b><i>${fmt(r)}</i></span>`;
+    const free = run && T.free;
+    return `<span class="${cls}${free ? ' free' : ''}" ${G ? `data-ct="start" data-s="${esc(s)}" title="${run ? (free ? '개인플 — 시간을 안 쓰는 씬' : T.since ? '지금 씬 주인 — 누르면 일시 정지' : '일시 정지 중 — 누르면 이어서') : '눌러서 이 사람 씬 시작'}"` : ''}>${run ? (free ? '∞' : T.since ? '▶' : '⏸') : ''}<b>${esc(nameOf(s))}</b><i>${free ? '개인플' : fmt(r)}</i></span>`;
   }
   /* ① 채팅창 머리: 모두의 남은 시간 */
   function sideHtml(T, now) {
@@ -425,9 +433,11 @@ window.OM_CTIMER = (() => {
         return `<div class="ctr1"><span class="ctl">⏱ 대기</span></div><div class="ctr2"><button class="ctb" data-ct="open" title="장면 타이머 설정 · 씬 시작">⚙</button></div>`;
       return (
         `<div class="ctr1">${chip(T, T.run, now, true)}</div><div class="ctr2">` +
-        (T.since
-          ? `<button class="ctb" data-ct="pause" title="일시 정지">⏸</button>`
-          : `<button class="ctb" data-ct="resume" title="이어서">▶</button>`) +
+        (T.free
+          ? ''
+          : T.since
+            ? `<button class="ctb" data-ct="pause" title="일시 정지">⏸</button>`
+            : `<button class="ctb" data-ct="resume" title="이어서">▶</button>`) +
         `<button class="ctb endb" data-ct="end" title="이 씬 종료 — 남은 시간이 멈춘다">■</button><button class="ctb" data-ct="open" title="장면 타이머 설정">⚙</button></div>`
       );
     }
@@ -438,7 +448,9 @@ window.OM_CTIMER = (() => {
       const bt = mine
         ? `<button class="ctb endb" data-ct="plend" title="내 씬을 끝내고 시계를 멈춘다${T.pl !== false ? ' · [씬 종료] 공지' : ''}">■ 씬 종료</button>`
         : plOk(T) && !T.run
-          ? `<button class="ctb" data-ct="plopen" ${waiting ? 'disabled' : ''} title="내 씬을 연다 — [씬 오픈] 공지 + 내 시계가 흐른다 (GM 화면이 처리)">${waiting ? '… 여는 중' : '▶ 씬 오픈'}</button>`
+          ? waiting
+            ? `<button class="ctb" disabled>… 여는 중</button>`
+            : `<button class="ctb" data-ct="plopen" title="내 씬을 연다 — [씬 오픈] 공지 + 내 시계가 흐른다 (GM 화면이 처리)">▶ 씬 오픈</button><button class="ctb" data-ct="plopenfree" title="개인플 — 씬은 열지만 내 시간은 안 쓴다">∞ 개인플</button>`
           : '';
       return `<div class="ctr1">${chip(T, ST.seat, now, false)}</div>${bt ? `<div class="ctr2">${bt}</div>` : ''}`;
     }
@@ -495,8 +507,8 @@ window.OM_CTIMER = (() => {
             OPENING = 1;
             (async () => {
               try {
-                await notice('n_open', '씬 오픈', `${nameOf(s)}`);
-                await start(s, { noSec: 1 });
+                await notice('n_open', '씬 오픈', `${nameOf(s)}${q.free ? ' (개인플)' : ''}`);
+                await start(s, { noSec: 1, free: !!q.free });
               } finally {
                 OPENING = 0;
               }
@@ -608,12 +620,13 @@ window.OM_CTIMER = (() => {
     const k = b.dataset.ct;
     if (k === 'plend') return plEnd();
     if (k === 'plopen') return plOpen();
+    if (k === 'plopenfree') return plOpen(true);
     if (k === 'psopen') return plScene('open');
     if (k === 'psend') return plScene('close');
     if (!gm()) return;
     if (k === 'start') {
       const T = T0() || {};
-      if (T.run === b.dataset.s) return T.since ? pause() : resume();
+      if (T.run === b.dataset.s) return T.free ? null : T.since ? pause() : resume();
       return start(b.dataset.s);
     }
     if (k === 'pause') return pause();
@@ -627,7 +640,7 @@ window.OM_CTIMER = (() => {
     const T = T0() || { base: 30, bank: {} };
     const md = A()
       .openModal(`<div class="mhead"><h2>⏱ 커뮤 장면 타이머</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-  <div class="small dim" style="margin:4px 0 10px">체스 시계처럼 자리마다 시간 통이 하나 — 지금 씬 주인 시계만 흐르고, 씬이 끝나면 남은 시간이 멈춰 다음 씬에 이어 쓴다. 0 이 지나면 알림 + 넘친 시간(+m:ss)을 센다. 오른쪽 채팅창 위 줄에 모두의 남은 시간, 제일 아래 내 줄에 지금 씬 주인과 조작 단추가 뜬다. 채팅창 위 이름을 누르면 그 사람 씬 시작 · 다시 누르면 일시 정지.</div>
+  <div class="small dim" style="margin:4px 0 10px">체스 시계처럼 자리마다 시간 통이 하나 — 지금 씬 주인 시계만 흐르고, 씬이 끝나면 남은 시간이 멈춰 다음 씬에 이어 쓴다. 0 이 지나면 알림 + 넘친 시간(+m:ss)을 센다. 오른쪽 채팅창 위 줄에 모두의 남은 시간, 제일 아래 내 줄에 지금 씬 주인과 조작 단추가 뜬다. 채팅창 위 이름을 누르면 그 사람 씬 시작 · 다시 누르면 일시 정지. 「∞ 개인플」로 열면 씬은 열리지만 그 사람 시간은 줄지 않는다(플레이어도 내 줄에서 고를 수 있다).</div>
   <div class="row" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><label>한 사람당</label><input type="number" id="ctBase" min="1" max="600" value="${+T.base || 30}" style="width:5em"><span>분</span><button class="btn sm pri" data-m="fill">모두 이 시간으로 채우기</button><span class="sp" style="flex:1"></span><button class="btn sm ${T.on ? '' : 'pri'}" data-m="onoff">${T.on ? '화면에서 숨기기' : '화면에 띄우기'}</button></div>
   <div id="ctRows" style="margin-top:10px"></div>`);
     const rows = () => {
@@ -644,7 +657,7 @@ window.OM_CTIMER = (() => {
       el.innerHTML = L.length
         ? L.map(
             s =>
-              `<div class="ctmrow"><b>${T.run === s ? (T.since ? '▶ ' : '⏸ ') : ''}${esc(nameOf(s))}</b><i>${fmt(rem(T, s, now))}</i><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="-60000">−1분</button><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="60000">+1분</button><button class="btn xs ${T.run === s ? '' : 'pri'}" data-m="start" data-s="${esc(s)}">${T.run === s ? (T.since ? '⏸ 멈춤' : '▶ 이어서') : '▶ 씬 시작'}</button>${T.run === s ? `<button class="btn xs" data-m="end">■ 씬 종료</button>` : ''}<button class="btn xs ghost" data-m="hide" data-s="${esc(s)}" title="이 목록 · 스킬 체크 「누가」에서 뺀다">숨기기</button></div>`
+              `<div class="ctmrow"><b>${T.run === s ? (T.since ? '▶ ' : '⏸ ') : ''}${esc(nameOf(s))}</b><i>${fmt(rem(T, s, now))}</i><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="-60000">−1분</button><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="60000">+1분</button><button class="btn xs ${T.run === s ? '' : 'pri'}" data-m="start" data-s="${esc(s)}">${T.run === s ? (T.free ? '∞ 개인플 중' : T.since ? '⏸ 멈춤' : '▶ 이어서') : '▶ 씬 시작'}</button>${T.run === s ? '' : `<button class="btn xs" data-m="startfree" data-s="${esc(s)}" title="씬은 열지만 이 사람 시간은 안 쓴다">∞ 개인플</button>`}${T.run === s ? `<button class="btn xs" data-m="end">■ 씬 종료</button>` : ''}<button class="btn xs ghost" data-m="hide" data-s="${esc(s)}" title="이 목록 · 스킬 체크 「누가」에서 뺀다">숨기기</button></div>`
           ).join('')
         : '<div class="small dim">아직 자리에 앉은 플레이어가 없다</div>';
       el.innerHTML += hiddenRowHtml();
@@ -668,9 +681,11 @@ window.OM_CTIMER = (() => {
       else if (k === 'hide' || k === 'unhide') await setHidden(b.dataset.s, k === 'hide');
       else if (k === 'start') {
         const t = T0() || {};
-        if (t.run === b.dataset.s) await (t.since ? pause() : resume());
-        else await start(b.dataset.s);
-      } else if (k === 'end') await end();
+        if (t.run === b.dataset.s) {
+          if (!t.free) await (t.since ? pause() : resume());
+        } else await start(b.dataset.s);
+      } else if (k === 'startfree') await start(b.dataset.s, { free: true });
+      else if (k === 'end') await end();
       rows();
     });
   }
