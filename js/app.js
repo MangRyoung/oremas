@@ -6116,7 +6116,8 @@
     if (!d || !d.k || !U || !U.charOf || +d.sx === -1) return '';
     const c = U.charOf(d.k);
     const st = c && (c.stands || [])[d.sx != null ? +d.sx : +c.active || 0];
-    return st && st.src ? absImg(st.src) : '';
+    /* 12-13: 아컴호러 적의 카드 그림 스탠딩은 그 화면에서만 만든 blob 주소라 로그에 싣지 않는다(정리기는 초상 · 이름으로) */
+    return st && st.src && !String(st.src).startsWith('blob:') ? absImg(st.src) : '';
   }
   function logFx() {
     const last = {};

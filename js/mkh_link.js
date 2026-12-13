@@ -35,9 +35,31 @@ window.OM_MKH_UI = (() => {
       R.bindBgmWidget(bar);
     }
   }
+  /* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면 좋겠고」: 탁자 위에 배틀 · 시노비 방과 같은 화자 줄(rp_ui bspkHtml — GM · 조사자 · 판 위의 적 · 고정 인물,
+     누르면 그 화자로 말한다)을 둔다. GM 만(아무 화자로나 말할 수 있는 것은 GM 뿐). 탁자는 shadow root 라 BGM 줄처럼 그 바깥(탁자 묶음 앞)에 둔다 */
+  function speakerBar(el) {
+    const R = window.OM_RP_UI;
+    let bar = el.querySelector(':scope > .mkh-bspk');
+    const html = R && R.bspkHtml && A().ST.role === 'gm' ? R.bspkHtml() : '';
+    if (!html) {
+      if (bar) bar.remove();
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'mkh-bspk';
+      el.prepend(bar);
+    }
+    if (bar._html !== html) {
+      bar.innerHTML = html;
+      bar._html = html;
+      R.bspkBind(bar);
+    }
+  }
   function render(el) {
     if (window.MKH && window.MKH.room) {
       window.MKH.room.mount(el);
+      speakerBar(el);
       return bgmBar(el);
     }
     el.innerHTML = '<div class="lobby muted">아컴호러 탁자를 불러오는 중…</div>';
@@ -83,5 +105,12 @@ window.OM_MKH_UI = (() => {
   function sayFloor() {
     return window.MKH && window.MKH.room && window.MKH.room.sayFloor ? window.MKH.room.sayFloor() : Infinity;
   }
-  return { render, logCard, sayBox, sayFloor };
+  /* 판 위의 적(화자 줄 · 화자 고르기 창)과 그 적의 화자 모양(카드 그림 스탠딩) — 탁자 조각(room/embed.js foes · foeChar)이 아직 없으면 빈 것 */
+  function foes() {
+    return window.MKH && window.MKH.room && window.MKH.room.foes ? window.MKH.room.foes() : [];
+  }
+  function foeChar(name) {
+    return window.MKH && window.MKH.room && window.MKH.room.foeChar ? window.MKH.room.foeChar(name) : null;
+  }
+  return { render, logCard, sayBox, sayFloor, foes, foeChar };
 })();

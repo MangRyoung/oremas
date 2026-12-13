@@ -393,7 +393,7 @@ window.OM_RP_UI = (() => {
             id: n.id,
             twin: ninjaTwin(name)
           }
-        : { key, name, img: A().portraitOf(name, ''), stands: extraStands(name), active: 0, kind: 'npc', id: '', chipImg: 1 };
+        : npcLoose(key, name);
     }
     const t = ((ST.state.roster || {}).trainers || {})[key];
     if (!t) return ninjaChar(key);
@@ -404,6 +404,15 @@ window.OM_RP_UI = (() => {
      표정 번호는 닌자 쪽(standActive)에 적는다(kind 'sg') */
   /* 12-01 18:40 망령 「8 해야할 일 다 하렴」(화자 표정 하나로): 관계도 인물과 이름이 같은 닌자가 그 인물의 스탠딩을 빌려 쓰면, 표정 번호는 닌자 쪽 하나만 쓴다 —
      인물 화자도 닌자의 번호를 읽고(charOf) 거기에 적는다(setStandIdx). 닌자가 시트에서 가져온 제 스탠딩이 있으면 그림 목록이 달라 따로 둔다 */
+  /* 관계도에 없는 이름의 인물: 엑스트라(실루엣) → 아컴호러 방이면 판 위 적의 카드 그림 스탠딩 → 이름만.
+     12-13 망령 「몬스터들도 스탠딩 느낌이 좀 있음 좋겠는데」: 적 카드의 그림 칸으로 만든 그림(망캄호러 room/foeart.js — 그 화면에서만 만드는 blob 주소).
+     그 이름의 엑스트라 · 인물에 스탠딩을 올려 두면 그것이 먼저다 */
+  function npcLoose(key, name) {
+    const loose = { key, name, img: A().portraitOf(name, ''), stands: extraStands(name), active: 0, kind: 'npc', id: '', chipImg: 1 };
+    if (loose.img || loose.stands.length || R().sys !== 'mkh' || !window.OM_MKH_UI || !window.OM_MKH_UI.foeChar) return loose;
+    const foe = window.OM_MKH_UI.foeChar(name);
+    return foe ? Object.assign(loose, { img: foe.img, stands: foe.stands, foe: foe.code }) : loose;
+  }
   function ninjaTwin(name) {
     const found = Object.entries((A().ST.state.battle || {}).trainers || {}).find(
       ([, t]) => t && t.sg && t.name === name && !(t.stands || []).length
@@ -9207,7 +9216,7 @@ window.OM_RP_UI = (() => {
     }
     const c = charOf(key);
     if (!c) return { key, name: key.replace(/^(npc|as|pm):/, ''), sub: '', av: '', kind: '' };
-    let sub = c.kind === 'pm' ? '포켓몬' : c.kind === 'pc' ? 'PC' : '인물';
+    let sub = c.kind === 'pm' ? '포켓몬' : c.kind === 'pc' ? 'PC' : c.foe ? '적' : '인물';
     if (c.kind === 'pm') {
       const t = ((ST.state.roster || {}).trainers || {})[c.tid];
       if (t) sub = '포켓몬 · ' + t.name;
@@ -9234,7 +9243,10 @@ window.OM_RP_UI = (() => {
        12-10 엑셀시어 2인 시험: 전에 편 탁자의 조사자도 화자로 남아 있어(battle.trainers 에 일곱) 대사창 자리가 밀렸다 — 지금 탁자(battle.mkh)의 앉은 차례만 */
     const seated = (b.mkh && b.mkh.order) || null;
     const investigators = (seated || Object.keys(b.trainers || {})).filter(id => b.trainers && b.trainers[id] && b.trainers[id].mkh);
-    if (investigators.length) return { keys: investigators, field: new Set(investigators), front: investigators, bench: [] };
+    if (b.mkh || investigators.length) {
+      const foes = mkhFoeKeys();
+      return { keys: investigators.concat(foes), field: new Set(investigators), front: investigators, bench: [], foes };
+    }
     const ninjas = Object.values(b.trainers || {}).filter(x => x && x.sg);
     if (ninjas.length) {
       const front = ninjas.filter(t => !t.sg.out).map(t => 'npc:' + t.name);
@@ -9263,6 +9275,11 @@ window.OM_RP_UI = (() => {
     const rest = [...new Set(bench)].filter(k => !front.includes(k));
     return { keys: [...front, ...rest], field, front, bench: rest };
   }
+  /* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면」: 아컴호러 판 위의 적(같은 이름은 하나) — 화자 키는 인물처럼 npc:이름 */
+  function mkhFoeKeys() {
+    const ui = window.OM_MKH_UI;
+    return ui && ui.foes ? ui.foes().map(foe => 'npc:' + foe.name) : [];
+  }
   function pickSections() {
     const ST = A().ST;
     if (!gm()) {
@@ -9280,7 +9297,8 @@ window.OM_RP_UI = (() => {
     const C = spkConf();
     const secs = [{ id: 'gm', name: '', keys: ['gm'] }];
     const bs = battleSpkKeys(have);
-    if (bs.keys.length) secs.push({ id: 'bat', name: '⚔ 배틀 중', keys: bs.keys });
+    if (bs.front.length || bs.bench.length) secs.push({ id: 'bat', name: '⚔ 배틀 중', keys: bs.front.concat(bs.bench) });
+    if ((bs.foes || []).length) secs.push({ id: 'foe', name: '👹 판 위의 적', keys: bs.foes });
     const rc = recentSpk().filter(k => have.has(k));
     if (rc.length) secs.push({ id: 'rec', name: '🕘 최근', keys: rc });
     const inF = new Set();
@@ -9459,7 +9477,7 @@ window.OM_RP_UI = (() => {
     };
     const sep = t => `<span class="bspk-sep">${t}</span>`;
     return `<div class="bspk ${BSP.open ? '' : 'shut'}"><div class="bspk-h"><button type="button" class="btn sm ghost" data-bspk="fold" title="화자 줄 접기 · 펴기 (스탠딩 크기 · 미리보기도 여기)">🎭 화자 · 스탠딩 ${BSP.open ? '▴' : '▾'}</button>${BSP.open ? `<span class="bspk-opt"><label title="배틀 말풍선의 스탠딩 크기 — 이 브라우저에만">스탠딩 크기 <input type="range" min="60" max="200" step="10" value="${bsayScale()}" data-bspk="sc"><b data-bspk-v>${bsayScale()}%</b></label><button type="button" class="btn xs ghost" data-bspk="test" title="지금 화자로 말풍선 미리보기 (나만 보인다)">미리보기</button></span>` : `<span class="small dim bspk-now">지금 화자: <b>${esc(spkInfo(cur).name)}</b></span>`}</div>
-   ${BSP.open ? `<div class="spkbar bspk-row">${chip('gm')}<button type="button" class="spk add" data-bspk="pin" title="배틀에 안 나온 인물을 이 줄에 늘 두기 (방 전체 · GM)"><i>＋</i><span>인물 추가</span></button><button type="button" class="spk add" data-bspk="more" title="모든 화자에서 찾아 이번만 말하기"><i>⋯</i><span>더 찾기</span></button>${bs.front.length ? sep('⚔ 필드') + bs.front.map(k => chip(k)).join('') : ''}${pins.length ? sep('📌 고정') + pins.map(k => chip(k, true)).join('') : ''}${bs.bench.length ? sep('벤치') + bs.bench.map(k => chip(k)).join('') : ''}</div>` : ''}</div>`;
+   ${BSP.open ? `<div class="spkbar bspk-row">${chip('gm')}<button type="button" class="spk add" data-bspk="pin" title="배틀에 안 나온 인물을 이 줄에 늘 두기 (방 전체 · GM)"><i>＋</i><span>인물 추가</span></button><button type="button" class="spk add" data-bspk="more" title="모든 화자에서 찾아 이번만 말하기"><i>⋯</i><span>더 찾기</span></button>${bs.front.length ? sep(bs.foes ? '조사자' : '⚔ 필드') + bs.front.map(k => chip(k)).join('') : ''}${(bs.foes || []).length ? sep('👹 적') + bs.foes.map(k => chip(k)).join('') : ''}${pins.length ? sep('📌 고정') + pins.map(k => chip(k, true)).join('') : ''}${bs.bench.length ? sep('벤치') + bs.bench.map(k => chip(k)).join('') : ''}</div>` : ''}</div>`;
   }
   function bspkSet(k, el) {
     const ST = A().ST;
@@ -9473,6 +9491,13 @@ window.OM_RP_UI = (() => {
     }
     const ci = document.getElementById('chatIn');
     if (ci) setTimeout(() => ci.focus({ preventScroll: true }), 60);
+  }
+  /* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면」: 화면 밖(아컴호러 탁자의 적 창 「이 적으로 말하기」 — 망캄호러 room/host.js speakAs)에서 화자를 바꾼다.
+     화자 줄 · 채팅 화자 단추도 따라 바뀐다 */
+  function speakAs(key) {
+    bspkSet(key, document.querySelector('.bspk'));
+    A().renderScene();
+    A().toast(`화자: ${spkInfo(key).name}`);
   }
   /* 배틀 말풍선(대사창) 켜고 끄기 — 이 브라우저에만. 아컴호러 탁자의 메뉴도 이것을 부른다(망캄호러 room/table.js) */
   function bsayToggle() {
@@ -10841,6 +10866,7 @@ window.OM_RP_UI = (() => {
     bsayPlace,
     bsayClear,
     bsayToggle,
+    speakAs,
     bsayEmote,
     standsOfKey,
     standSetKey,

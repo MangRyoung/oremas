@@ -6064,4 +6064,6 @@ body.v-wide:not(.mkh-side):not(.mkh-top) .side .inbox{padding:5px 8px;border-top
 /* 12-09 아컴호러 탁자 위의 BGM 위젯 줄(js/mkh_link.js bgmBar) */
 .mkh-bgm{display:flex;justify-content:flex-end;padding:4px 8px 0}
 .mkh-bgm .bgmw{margin-right:0}
+/* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면」: 아컴호러 탁자 위 화자 줄(mkh_link speakerBar — 조사자 · 판 위의 적 · 고정 인물) */
+.mkh-bspk{padding:4px 10px 6px}.mkh-bspk .bspk{margin-top:0;padding-top:0;border-top:0}
 .skrow.skhid { opacity: 0.55; } /* 12-12 스킬 체크 목록에서 숨긴 트레이너 (상태 탭) */
