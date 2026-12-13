@@ -24,6 +24,11 @@
     draw();
   }
   const sheetOf = id => SHEETS.map[id] || null;
+  /* 12-13 「비밀 → 추가 비밀 같은 게 있는 경우도」: 비밀을 넘길 때 세션 노트 시트의 추가 비밀(secretsX)도 함께 — 넘기는 글은 이 함수 하나로 */
+  const secretOf = sheet =>
+    [(sheet || {}).secret, ...((sheet || {}).secretsX || []).filter(x => x && x.t).map(x => `【${x.n || '추가 비밀'}】\n${x.t}`)]
+      .filter(Boolean)
+      .join('\n\n');
   const charOf = id => chars().find(c => c.id === id);
   const henCount = (c, auto) => (c.hencho || []).filter(h => henOf(h).auto === auto).length;
   const lockedOf = (c, auto) => (c.locks || []).filter(l => henOf(l.h).auto === auto).map(l => l.what);

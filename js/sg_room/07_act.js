@@ -22,7 +22,7 @@
           .filter(t => t !== targetId)
           .map(t => [path(t, 'info', targetId, what), true])
       );
-      const secret = what === '비밀' ? (sheetOf(targetId) || {}).secret || '' : '거처를 알려 줬어요';
+      const secret = what === '비밀' ? secretOf(sheetOf(targetId)) : '거처를 알려 줬어요';
       return tellInfo(c, to, `${target.name}의 ${what}`, what === '비밀' && secret ? `비밀 — ${secret}` : secret);
     },
     async ougi(c, rest, to) {
@@ -44,7 +44,7 @@
       const sheet = sheetOf(c.id) || {};
       const art = (sheet.ougi || []).find(o => what === '오의|' + o.n);
       if (art) await A().setMany(givers(c.id, to).map(t => [['battle', 'sg', 'know', c.id + '|' + art.n, t], true]));
-      const text = art ? ougiText(art) : what === '비밀' ? `비밀 — ${sheet.secret || '(시트에 비밀이 비어 있어요)'}` : '거처를 알려 줬어요';
+      const text = art ? ougiText(art) : what === '비밀' ? `비밀 — ${secretOf(sheet) || '(시트에 비밀이 비어 있어요)'}` : '거처를 알려 줬어요';
       return tellInfo(c, to, art ? `${c.name}의 오의 『${art.n}』 정보` : `${c.name}의 ${what}`, text);
     }
   };

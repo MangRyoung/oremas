@@ -104,7 +104,7 @@
     if (truth) return truthOut(c, t, truth);
     await A().set(path(c.id, 'info', t.id, what), true);
     notePerson(c.id, t.name, { [INFO_FIELD[what]]: true });
-    const secret = what === '비밀' ? (sheetOf(t.id) || {}).secret || '' : '';
+    const secret = what === '비밀' ? secretOf(sheetOf(t.id)) : '';
     if (secret) await S().addLog(A().ST.room, A().ST.secret, 'whisper', t.name, { t: `【${t.name}의 비밀】\n${secret}`, to: c.id, toName: c.name });
     if (secret || what !== '비밀') return A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요${secret ? ' (내용은 귓속말로)' : ''}`, 'battle');
     A().sysLog(`${c.name} — ${t.name}의 ${what}을(를) 얻었어요. GM 이 「넘기기」의 (GM 전달)로 내용을 전해 주세요`, 'battle');
