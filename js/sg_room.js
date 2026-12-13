@@ -3119,7 +3119,10 @@ window.OM_SG_UI = (() => {
   async function setScene(id, kind) {
     const owner = id === 'gm' ? { name: '마스터' } : charOf(id);
     if (!meta().scene) return startScene(`${id}|${kind}`);
-    await A().set(['battle', 'sg', 'scene'], Object.assign({}, meta().scene, { id, n: owner.name, kind }));
+    const scene = Object.assign({}, meta().scene, { id, n: owner.name, kind });
+    const ops = [[['battle', 'sg', 'scene'], scene]];
+    if (scene.key) ops.push(...['id', 'n', 'kind'].map(f => [['battle', 'sg', 'cyclog', scene.key, f], scene[f]]));
+    await A().setMany(ops);
     A().sysLog(`【장면】 ${owner.name}의 ${kind} 장면으로 바꿨어요`, 'battle');
   }
   function sceneOwnerCardHtml(owner) {
