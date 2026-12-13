@@ -4104,6 +4104,10 @@
         if (window.OM_SKILL_UI.sync) window.OM_SKILL_UI.sync();
       }
     } catch (e) {}
+    /* 12-13 (웹툴 피드백) 「재굴림 확인 창이 다른 탭으로 이동해야 표시되거나 사라지네요」: 시노비 방의 다시 굴림 카드 · 되돌림 청은 어느 탭에서나 */
+    try {
+      if (sgRoom() && window.OM_SG_UI && window.OM_SG_UI.watchAsks) window.OM_SG_UI.watchAsks();
+    } catch (e) {}
     if (window.OM_DB_UI) {
       window.OM_DB_UI.applyOverride(ST.state.dbx);
       if (ST.role === 'gm' && window.OM_DB_UI.startAuto) window.OM_DB_UI.startAuto();

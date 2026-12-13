@@ -224,8 +224,15 @@
     window.OM_RP_UI.bspkBind(ROOT);
   }
   let ROOT = null;
+  /* 12-13 (웹툴 피드백) 「재굴림 확인 창이 다른 탭으로 이동해야 표시되거나, 넘기기를 눌러도 다른 탭으로 이동해야 사라지네요」:
+     다시 굴림 카드 · 되돌림 청 받기는 플롯 화면이 없어도 돈다 — 웹툴이 탭마다 다시 그릴 때 부르는 watchAsks(app.js renderScene) 하나로 */
+  function watchAsks() {
+    drawReroll();
+    watchRedo();
+  }
   function draw() {
     drawRpBar();
+    watchAsks();
     if (!ROOT || !ROOT.isConnected) return;
     const L = chars();
     ROOT.querySelector('.sgb-bar').innerHTML = toolbarHtml();
@@ -238,7 +245,5 @@
     placeRuler(ROOT.querySelector('.sgb-area'), now);
     effects(L);
     askShots(L);
-    drawReroll();
-    watchRedo();
     loadSheets();
   }

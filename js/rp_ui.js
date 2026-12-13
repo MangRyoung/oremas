@@ -2987,6 +2987,8 @@ window.OM_RP_UI = (() => {
           .catch(() => {});
       return window.OM_PHONE_UI.open(null, t ? { tid: t.id } : null);
     }
+    /* 12-13 (웹툴 피드백) 「씬 오픈 옆에 있는 굴림/대화 버튼을 눌러도 반응이 없네요」: 시노비 방은 포켓몬 트레이너 대신 내 닌자로(sg_room rpAct) */
+    if ((k === 'roll' || k === 'talk') && R().sys === 'sg' && window.OM_SG_UI && window.OM_SG_UI.rpAct) return window.OM_SG_UI.rpAct(k);
     if (k === 'roll') {
       const K = window.OM_SKILL_UI;
       if (!K) return;

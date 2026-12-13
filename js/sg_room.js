@@ -2543,8 +2543,15 @@ window.OM_SG_UI = (() => {
     window.OM_RP_UI.bspkBind(ROOT);
   }
   let ROOT = null;
+  /* 12-13 (웹툴 피드백) 「재굴림 확인 창이 다른 탭으로 이동해야 표시되거나, 넘기기를 눌러도 다른 탭으로 이동해야 사라지네요」:
+     다시 굴림 카드 · 되돌림 청 받기는 플롯 화면이 없어도 돈다 — 웹툴이 탭마다 다시 그릴 때 부르는 watchAsks(app.js renderScene) 하나로 */
+  function watchAsks() {
+    drawReroll();
+    watchRedo();
+  }
   function draw() {
     drawRpBar();
+    watchAsks();
     if (!ROOT || !ROOT.isConnected) return;
     const L = chars();
     ROOT.querySelector('.sgb-bar').innerHTML = toolbarHtml();
@@ -2557,8 +2564,6 @@ window.OM_SG_UI = (() => {
     placeRuler(ROOT.querySelector('.sgb-area'), now);
     effects(L);
     askShots(L);
-    drawReroll();
-    watchRedo();
     loadSheets();
   }
   /* ── 조각 10_fx.js — 연출: 수리검 · 인법 줄 · 오의 컷인 · 상태 보고 울리기 ── */
@@ -3395,6 +3400,26 @@ window.OM_SG_UI = (() => {
     window.OM_RP_UI.setSpeaker('npc:' + c.name, ROOT);
     A().toast(`화자: ${c.name}`);
   }
+  /* 12-13 (웹툴 피드백) 「씬 오픈 옆에 있는 굴림/대화 버튼을 눌러도 반응이 없네요」: RP 아래 띠의 굴림 · 대화는 포켓몬 트레이너를 찾다 아무것도 못 했다.
+     내 닌자 = 앉은 자리의 닌자, GM 은 지금 화자로 고른 닌자. 굴림 = 그 닌자의 판정 창, 대화 = 그 닌자로 말하기(채팅 칸에 초점) */
+  function myNinja() {
+    if (A().ST.seat && charOf(A().ST.seat)) return charOf(A().ST.seat);
+    if (!isGm()) return null;
+    const as = String(A().ST.chatAs || '');
+    return chars().find(c => as === 'npc:' + c.name || as === 'as:' + c.name) || null;
+  }
+  function rpAct(k) {
+    const c = myNinja();
+    if (!c)
+      return A().toast(
+        isGm() ? '화자를 닌자로 고르거나, 닌자 카드의 「판정」을 눌러요' : '내 닌자가 아직 방에 없어요 — GM 에게 닌자 불러오기를 부탁해요'
+      );
+    if (k === 'roll') return openJudge(c.id);
+    if (isGm()) return window.OM_RP_UI.speakAs('npc:' + c.name);
+    const ci = document.getElementById('chatIn');
+    if (ci) ci.focus({ preventScroll: true });
+    return A().toast(`${c.name}(으)로 말해요`);
+  }
   function clickCard(e) {
     const token = e.target.closest('.sgb-tk');
     if (token) return speakAs(token.dataset.id);
@@ -3514,5 +3539,5 @@ window.OM_SG_UI = (() => {
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
   }
 
-  return { render, rpBar, logCard, seatNinjas, ninjaEntry };
+  return { render, rpBar, logCard, seatNinjas, ninjaEntry, watchAsks, rpAct };
 })();
