@@ -49,7 +49,7 @@
     const face = owner && owner.image ? `<span class="sgb-shface sm" style="background-image:url('${cssu(owner.image)}')"></span>` : '';
     const canDecl = isGm() || (cell.id && cell.id !== 'gm' && canEdit(cell.id));
     const decl = canDecl
-      ? `<input data-cdecl="${esc(key)}" value="${esc(cell.decl || '')}" placeholder="선언 — 이 장면에서 하려는 것 (예: ○○의 비밀을 노린 정보 판정)">`
+      ? `<input type="text" data-cdecl="${esc(key)}" value="${esc(cell.decl || '')}" placeholder="선언 — 이 장면에서 하려는 것 (예: ○○의 비밀을 노린 정보 판정)">`
       : cell.decl
         ? `<div class="sgb-cycdecl">선언 · ${esc(cell.decl)}</div>`
         : '';
