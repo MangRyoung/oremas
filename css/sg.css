@@ -490,3 +490,15 @@ button.sgb-tag{background:transparent;font-family:inherit;cursor:pointer}
 .sgb-hallnin small{font-size:11px}
 .sgb-hallnin.off{opacity:.6}
 .sgb-hallcard textarea{width:100%;box-sizing:border-box;margin-top:4px}
+.sgb-cycphase{margin-top:14px}
+.sgb-cycphase h3{margin:0 0 6px;font-size:15px;border-bottom:1px solid var(--line,#444);padding-bottom:3px}
+.sgb-cycphase.cur h3{border-bottom-width:2px}
+.sgb-cycphase h3 small{font-weight:400;opacity:.75}
+.sgb-cycscene{border:1px solid var(--line,#444);padding:8px 10px;margin-top:8px;background:var(--panel,transparent)}
+.sgb-cycscene.now{border-width:2px}
+.sgb-cycscene input{width:100%;box-sizing:border-box;margin:6px 0 2px}
+.sgb-cycdecl{margin:6px 0 2px;font-size:14px}
+.sgb-cycrows{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6}
+.sgb-cycv{font-size:12px;margin-left:4px}
+.sgb-cycv.ok{color:var(--good,#3a7d44)}
+.sgb-cycv.bad{color:var(--bad,#b03030)}

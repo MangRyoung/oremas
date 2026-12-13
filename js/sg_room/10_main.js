@@ -17,7 +17,8 @@
   async function startScene(value) {
     const [id, kind] = value.split('|');
     const owner = id === 'gm' ? { name: '마스터' } : charOf(id);
-    await A().set(['battle', 'sg', 'scene'], { id, n: owner.name, kind });
+    const scene = { id, n: owner.name, kind, key: 's' + Date.now() };
+    await A().setMany([[['battle', 'sg', 'scene'], scene], sceneLogOp(scene)]);
     A().sysLog(`【장면】 사이클 ${cycleNow()} — ${owner.name}의 ${kind} 장면`, 'battle');
   }
   async function endScene() {
@@ -67,6 +68,7 @@
       [path(id, 'emoPick'), null]
     ]);
     A().sysLog(`${c.name} → ${other ? other.name : '?'} : 감정 「${name}」`, 'battle');
+    noteCycle({ who: c.name, text: `→ ${other ? other.name : '?'} 감정 「${name}」` });
     if (other) noteFeel(id, other.name, name);
   }
   /* 12-01 15:25 망령 「맺은 감정은 시트 인물란에도 자동으로」(「응 그게 좋을 듯」) → 18:11 「개선할거 다 시작」: 감정을 맺거나 바꾸면 그 닌자의 세션 노트 시트 인물란에 적는다.
@@ -103,6 +105,7 @@
     const truth = what === '비밀' ? mundaneTruth(t) : null;
     if (truth) return truthOut(c, t, truth);
     await A().set(path(c.id, 'info', t.id, what), true);
+    noteCycle({ who: c.name, text: `${t.name}의 ${what}을(를) 얻었어요` });
     notePerson(c.id, t.name, { [INFO_FIELD[what]]: true });
     const secret = what === '비밀' ? secretOf(sheetOf(t.id)) : '';
     if (secret) await S().addLog(A().ST.room, A().ST.secret, 'whisper', t.name, { t: `【${t.name}의 비밀】\n${secret}`, to: c.id, toName: c.name });

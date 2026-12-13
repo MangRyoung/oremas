@@ -3827,8 +3827,13 @@
   const sysBattle = () => SYS_BATTLE[((ST.state || {}).rp || {}).sys] || null;
   /* 12-13 (웹툴 피드백) 「시트 탭도 푸키먼의 기능이 그대로 · 전당은 전투 결과 정리용으로」: 룰 시스템마다 바꿔 그리는 탭 — 탭 → [그리는 함수, 탭 이름].
      모듈은 SYS_BATTLE 의 것(시노비 = OM_SG_UI renderSheets · renderHall) */
-  const SYS_TABS = { sg: { sheet: ['renderSheets', '시트'], hall: ['renderHall', '전투 기록'] } };
+  /* 12-13 망령 「응. 캘린더는 싸이클 별 선언이랑 결과 기록으로 쓰지?」: 시노비 방의 캘린더 = 사이클 기록(renderCycles) · 던전 탭은 숨긴다(SYS_TABS_OFF) */
+  const SYS_TABS = {
+    sg: { sheet: ['renderSheets', '시트'], calendar: ['renderCycles', '사이클 기록'], hall: ['renderHall', '전투 기록'] }
+  };
+  const SYS_TABS_OFF = { sg: ['dungeon'] };
   const sysTab = k => (SYS_TABS[((ST.state || {}).rp || {}).sys] || {})[k] || null;
+  const sysTabOff = k => (SYS_TABS_OFF[((ST.state || {}).rp || {}).sys] || []).includes(k);
   const viewName = (k, n) => (k === 'battle' && sysBattle() ? sysBattle()[2] : sysTab(k) ? sysTab(k)[1] : n);
   function scene() {
     return ST.state.scene || 'rp';
@@ -4122,6 +4127,7 @@
       VIEW = scene();
     }
     if (!VIEW) VIEW = scene();
+    if (sysTabOff(VIEW)) VIEW = 'rp';
     if (!window.OM_DG_UI && ST.room && (ST.role === 'gm' || ((ST.state.dg || {}).field || {}).mode === 'dungeon') && !LAZYP._dg) {
       LAZYP._dg = 1;
       ensure('dungeon')
@@ -4135,7 +4141,7 @@
       const DGU = window.OM_DG_UI,
         dgOn = !!(DGU && DGU.on()); /* 10-26 던전 탭 (dungeon_ui.js): GM 전용 — 플레이어는 RP 무대의 작은 지도(크게 펼치기)로 본다 */
       tabs.innerHTML =
-        VIEWS.filter(([k]) => !VIEWS_OFF.includes(k) && (k !== 'dungeon' || (DGU && ST.role === 'gm')))
+        VIEWS.filter(([k]) => !VIEWS_OFF.includes(k) && !sysTabOff(k) && (k !== 'dungeon' || (DGU && ST.role === 'gm')))
           .map(
             ([k, n]) =>
               `<button data-s="${k}" class="${VIEW === k ? 'on' : ''} ${scene() === k || (k === 'dungeon' && dgOn) ? 'stage' : ''} ${k === 'dungeon' && dgOn && VIEW !== 'dungeon' ? 'dgnew' : ''}" title="${scene() === k ? '지금 무대' : k === 'dungeon' && dgOn ? '던전 탐색 중' : ''}">${viewName(k, n)}</button>`

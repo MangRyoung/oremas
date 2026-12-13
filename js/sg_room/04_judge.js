@@ -241,6 +241,7 @@
     const selfDamage = roll.wound + roll.fire + roll.fallDmg;
     if (selfDamage) await meleeDamage(id, selfDamage);
     if (roll.fumble) await afterFumble(id, opt.calm);
+    await noteJudgeRow(c, skill, label, roll, opt);
     const result = { ok: roll.ok, fumble: roll.fumble, special: roll.special };
     if (opt.then) await opt.then(result);
     return result;
