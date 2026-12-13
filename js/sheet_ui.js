@@ -2585,7 +2585,24 @@ window.OM_SHEET_UI = (() => {
       standActive: 0
     });
   }
-  /* 바뀌는 것: 트레이너(이름 · 자질 · 고유) · 포켓몬(들어옴 · 빠짐 · 레벨 · 타입 · 특성 · 소지품 · 기술 · 포텐셜 · 전용 · 자동화 구문 · 종족치 · 실수치). 그림 주소 · 방에서 쓴 값(HP · 상태 · 횟수)은 보지 않는다 */
+  /* 12-13 망령 「그림 주소도 비교 대상으로 하고」: 대표 그림 · 스탠딩(이름표마다 그림 주소)이 바뀐 것도 동기화 목록에 */
+  function imageRows(a, b) {
+    const R = [];
+    if (String(a.image || '') !== String(b.image || '')) R.push('대표 그림이 바뀜');
+    const byLabel = x => new Map((x.stands || []).filter(s => s && s.src).map((s, i) => [String(s.label || i + 1), String(s.src)]));
+    const A0 = byLabel(a),
+      B0 = byLabel(b);
+    const add = [...B0.keys()].filter(k => !A0.has(k));
+    const del = [...A0.keys()].filter(k => !B0.has(k));
+    const ch = [...B0.keys()].filter(k => A0.has(k) && A0.get(k) !== B0.get(k));
+    const o = [];
+    if (add.length) o.push(`＋ ${add.join(' · ')}`);
+    if (del.length) o.push(`－ ${del.join(' · ')}`);
+    if (ch.length) o.push(`그림 바뀜 ${ch.join(' · ')}`);
+    if (o.length) R.push(`스탠딩: ${o.join('  ')}`);
+    return R;
+  }
+  /* 바뀌는 것: 트레이너(이름 · 자질 · 고유 · 그림) · 포켓몬(들어옴 · 빠짐 · 레벨 · 타입 · 특성 · 소지품 · 기술 · 포텐셜 · 전용 · 자동화 구문 · 종족치 · 실수치 · 그림). 방에서 쓴 값(HP · 상태 · 횟수)은 보지 않는다 */
   function syncDiff(P) {
     const { r0, r, trainer, old } = P;
     const L = [];
@@ -2627,6 +2644,7 @@ window.OM_SHEET_UI = (() => {
       );
       if (x) T.push(x);
     }
+    T.push(...imageRows(old, trainer));
     if (T.length) L.push({ h: trainer.name, rows: T });
     const oldIds = old.pids || [],
       newIds = trainer.pids || [];
@@ -2699,6 +2717,7 @@ window.OM_SHEET_UI = (() => {
       }
       if (J(a.base) !== J(b.base)) R.push('종족치가 바뀜');
       else if (J(a.stats) !== J(b.stats)) R.push('실수치가 바뀜');
+      R.push(...imageRows(a, b));
       if (R.length) L.push({ h: mn, rows: R });
     }
     for (const id of oldIds)
@@ -2765,13 +2784,14 @@ window.OM_SHEET_UI = (() => {
   /* 12-12 망령 「동기화 했는데 왜 안없어지냐고」: 버튼 숫자 = 동기화한 뒤(mkSyncAt) 제작기에서 다시 바뀐 트레이너 수. 0 이면 숫자를 안 붙인다.
      제작기 수정 시각은 1분에 한 번만 읽는다(글은 안 받는다) — 읽기 전에는 숫자 없이 */
   const STAMP = { at: 0, busy: false, map: {}, key: '' };
+  /* 동기화한 뒤(mkSyncAt) 제작기 수정 시각 at 이 더 늦다 */
+  const behindMaker = (t, at) => !(+t.mkSyncAt >= at);
   function syncLabel(ids, trs) {
     const key = ids.map(id => trs[id].mkId || id).join(',');
     if (!STAMP.busy && (key !== STAMP.key || Date.now() - STAMP.at > 60000)) loadStamps(key);
     const stale = ids.filter(id => {
-      const t = trs[id];
-      const at = STAMP.map[t.mkId || id];
-      return at && !(+t.mkSyncAt >= at);
+      const at = STAMP.map[trs[id].mkId || id];
+      return at && behindMaker(trs[id], at);
     });
     return stale.length ? `↻ 모두 동기화 (${stale.length})` : '↻ 모두 동기화';
   }
@@ -2796,10 +2816,48 @@ window.OM_SHEET_UI = (() => {
       STAMP.busy = false;
     }
   }
+  /* 12-13 망령 「변동 사항 없는 것도 굳이 일일히 다 읽어야 돼? 용량 낭비 아닌가」: 수정 시각만 먼저 받아(makerStamps — 글은 안 받는다)
+    동기화한 뒤 제작기에서 바뀐 트레이너만 읽는다. 한 번도 동기화 시각이 없거나 시각을 못 받으면 읽는다 */
+  async function staleIds(ids) {
+    const trs = ctx().r.trainers || {};
+    const key = ids.map(id => (trs[id] || {}).mkId || id);
+    if (!DBS().makerStamps) return ids;
+    try {
+      STAMP.map = await DBS().makerStamps(key);
+      STAMP.key = key.join(',');
+      STAMP.at = Date.now();
+    } catch (e) {
+      console.warn('makerStamps', e);
+      return ids;
+    }
+    return ids.filter(id => {
+      const t = trs[id];
+      const at = t && STAMP.map[t.mkId || id];
+      return !t || !at || behindMaker(t, at);
+    });
+  }
+  let SYNCING = false;
+  /* 바뀐 트레이너만 읽고, 하나도 없으면 묻는다 — 「그래도 다시 읽기」면 전부 */
+  async function syncAll(ids) {
+    if (!ctx().gm || !ids.length || SYNCING) return;
+    SYNCING = true;
+    let todo;
+    try {
+      todo = await staleIds(ids);
+    } finally {
+      SYNCING = false;
+    }
+    if (todo.length) return syncRead(todo, ids.length - todo.length);
+    const again = await syncAsk(
+      [],
+      `모두 동기화 (${ids.length}명 중 0명)`,
+      `동기화한 뒤 제작기에서 바뀐 트레이너가 없어 ${ids.length}명 모두 읽지 않았다 — 「그래도 다시 읽기」를 누르면 전부 읽는다`
+    );
+    if (again) return syncRead(ids, 0);
+  }
   /* 11-08 망령 「모두 동기화」: 트레이너마다 제작기를 읽어(makerParty — 그 트레이너 · 포켓몬만) 준비 → 바뀌는 것을 한 창에(바뀐 트레이너 먼저) → 「적용」이면 바뀐 트레이너만 쓴다.
     바뀐 게 하나도 없을 때 「그래도 다시 읽기」면 전부 다시 쓴다. 제작기에서 못 찾은 트레이너는 창 맨 아래에 적고 건드리지 않는다 */
-  let SYNCING = false;
-  async function syncAll(ids) {
+  async function syncRead(ids, skipped) {
     const c = ctx();
     if (!c.gm || !ids.length || SYNCING) return;
     SYNCING = true;
@@ -2830,8 +2888,13 @@ window.OM_SHEET_UI = (() => {
       const CH = PL.filter(ch),
         SAME = PL.filter(x => !ch(x));
       const shown = [...CH, ...SAME];
-      const note = miss.length ? '제작기에서 못 찾아 건드리지 않는다: ' + miss.join(', ') : '';
-      const title = `모두 동기화 (${PL.length}명 중 ${CH.length}명)`;
+      const note = [
+        miss.length ? '제작기에서 못 찾아 건드리지 않는다: ' + miss.join(', ') : '',
+        skipped ? `동기화한 뒤 제작기에서 바뀌지 않은 ${skipped}명은 읽지 않았다` : ''
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      const title = `모두 동기화 (${PL.length + skipped}명 중 ${CH.length}명)`;
       if (!(await syncAsk(shown, title, note))) return A().toast('동기화 취소 — 아무것도 안 바꿨다');
       const go = CH.length ? CH : PL;
       let n = 0;
