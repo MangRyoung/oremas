@@ -40,7 +40,9 @@ window.OM_SP_UI = (() => {
             ? { dsl: String(x.auto.dsl), ops: Array.isArray(x.auto.ops) ? x.auto.ops : [] }
             : null,
         tg: x.tg === 'party' ? 'party' : '',
-        tn: Math.max(0, Math.min(6, Math.round(+x.tn) || 0))
+        tn: Math.max(0, Math.min(6, Math.round(+x.tn) || 0)),
+        from: String(x.from || ''),
+        fromImg: String(x.fromImg || '')
       }));
   const hasAuto = e => !!(e && e.auto && e.auto.ops && e.auto.ops.length);
   const COLORS = ['#e4002b', '#ff8a00', '#ffd12e', '#3ddc84', '#4aa3ff', '#9b5cff', '#ff4fa3', '#222'];
@@ -65,7 +67,9 @@ window.OM_SP_UI = (() => {
         side: t.side || '',
         img: trainerImg(rt || t),
         sps: fix(rt ? rt.sps : t.sps),
-        path: rt ? ['roster', 'trainers', rid, 'sps'] : ['battle', 'trainers', tid, 'sps']
+        path: rt ? ['roster', 'trainers', rid, 'sps'] : ['battle', 'trainers', tid, 'sps'],
+        spx: fix((t.spx || {}).own || []),
+        spxPath: ['battle', 'trainers', tid, 'spx', 'own']
       });
       for (const x of mates) out.push(mateOwner(t, tid, x, (r.trainers || {})[x.id]));
     }
@@ -81,7 +85,9 @@ window.OM_SP_UI = (() => {
       side: t.side || '',
       img: trainerImg(rt) || x.image || '',
       sps: fix(rt ? rt.sps : x.sps),
-      path: rt ? ['roster', 'trainers', x.id, 'sps'] : ['battle', 'trainers', tid, 'mates', String((t.mates || []).indexOf(x)), 'sps']
+      path: rt ? ['roster', 'trainers', x.id, 'sps'] : ['battle', 'trainers', tid, 'mates', String((t.mates || []).indexOf(x)), 'sps'],
+      spx: fix((t.spx || {})[x.id] || []),
+      spxPath: ['battle', 'trainers', tid, 'spx', x.id]
     };
   }
   /* 이 주인의 포켓몬인가 — 합류 진형이면 데려온 사람(mon.otid)으로 가른다 */
@@ -123,21 +129,35 @@ window.OM_SP_UI = (() => {
     const card = (
       o,
       e,
-      k
-    ) => `<div class="spc" style="--spc:${esc(e.color || '#ffd12e')}">${e.img ? `<i class="spimg" style="background-image:url('${cssu(e.img)}')"></i>` : '<i class="spimg none">SP</i>'}
-    <div class="spb"><div class="sph"><b>『${esc(e.name)}』</b>${hasAuto(e) ? `<span class="spau" title="${esc(e.auto.dsl)}">⚙ 자동${e.tg === 'party' ? ' · 소지 ' + (e.tn ? e.tn + '체' : '전원') : ''}</span>` : ''}<span class="spp ${e.prob >= 100 ? 'all' : ''}">${e.prob >= 100 ? '확정' : e.prob + '%'}</span></div>${e.theme ? `<div class="spt">${esc(e.theme)}</div>` : ''}
+      k,
+      x
+    ) => `<div class="spc${x ? ' spx' : ''}" style="--spc:${esc(e.color || '#ffd12e')}">${e.img ? `<i class="spimg" style="background-image:url('${cssu(e.img)}')"></i>` : '<i class="spimg none">SP</i>'}
+    <div class="spb"><div class="sph"><b>『${esc(e.name)}』</b>${x ? `<span class="spfrom">지원 · ${esc(e.from || '?')}</span>` : ''}${hasAuto(e) ? `<span class="spau" title="${esc(e.auto.dsl)}">⚙ 자동${e.tg === 'party' ? ' · 소지 ' + (e.tn ? e.tn + '체' : '전원') : ''}</span>` : ''}<span class="spp ${e.prob >= 100 ? 'all' : ''}">${e.prob >= 100 ? '확정' : e.prob + '%'}</span></div>${e.theme ? `<div class="spt">${esc(e.theme)}</div>` : ''}
      <ul class="spe">${
        effLines(e.eff)
          .map(l => `<li>${esc(l)}</li>`)
          .join('') || '<li class="dim">효과 글 없음</li>'
      }</ul>
-     <div class="row spa"><button class="btn sm pri" data-spf="${k}" data-tid="${esc(o.key)}" title="${e.prob >= 100 ? '바로 발동 — 컷인이 모두에게 뜬다' : 'd100 을 굴려 ' + e.prob + ' 이하면 발동'}">발동</button>${e.prob < 100 || hasAuto(e) ? `<button class="btn sm ghost" data-spf="${k}" data-tid="${esc(o.key)}" data-force="1" title="굴리지 않고 성공으로 · 구문의 조건 · 확인도 건너뛴다 (주인 · GM)">강제 발동</button>` : ''}<span class="sp"></span><button class="btn xs ghost" data-spe="${k}" data-tid="${esc(o.key)}">✎ 고치기</button><button class="btn xs ghost danger" data-spd="${k}" data-tid="${esc(o.key)}">삭제</button></div></div></div>`;
+     ${spBtns(o, e, k, x)}</div></div>`;
     const md = A()
       .openModal(`<div class="mhead"><h2>SP · 서포터</h2><span class="small dim" style="margin-left:8px">밖에서 돕는 조력자의 한 수 — 확률 · 효과를 적어 두고 배틀에서 발동</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   ${L.length ? L.map(o => `<div class="spown"><div class="spoh"><b>${esc(o.name)}</b><small>${o.sps.length}개</small><span class="sp"></span><button class="btn sm" data-spn="${esc(o.key)}">＋ 새 SP</button></div>${o.sps.map((e, k) => card(o, e, k)).join('') || '<div class="dim small" style="padding:8px 2px">아직 SP 가 없다 — 「＋ 새 SP」</div>'}</div>`).join('') : '<div class="dim">이 진영에 내 트레이너가 없다.</div>'}`);
+   ${L.length ? L.map(o => `<div class="spown"><div class="spoh"><b>${esc(o.name)}</b><small>${o.sps.length}개</small><span class="sp"></span><button class="btn sm" data-sxa="${esc(o.key)}" title="다른 트레이너의 SP 를 이 배틀에서만 빌려 온다">＋ 지원</button><button class="btn sm" data-spn="${esc(o.key)}">＋ 새 SP</button></div>${o.sps.map((e, k) => card(o, e, k)).join('')}${o.spx.map((e, k) => card(o, e, k, 1)).join('')}${o.sps.length || o.spx.length ? '' : '<div class="dim small" style="padding:8px 2px">아직 SP 가 없다 — 「＋ 새 SP」 · 「＋ 지원」</div>'}</div>`).join('') : '<div class="dim">이 진영에 내 트레이너가 없다.</div>'}`);
     md.classList.add('wide', 'spmodal');
     const own = k => L.find(o => o.key === k);
     md.querySelectorAll('[data-spn]').forEach(b => (b.onclick = () => edit(own(b.dataset.spn), -1, re)));
+    md.querySelectorAll('[data-sxa]').forEach(b => (b.onclick = () => pickSupport(own(b.dataset.sxa), re)));
+    md.querySelectorAll('[data-sxd]').forEach(b => (b.onclick = () => dropSupport(own(b.dataset.tid), +b.dataset.sxd, re)));
+    md.querySelectorAll('[data-sxf]').forEach(
+      b =>
+        (b.onclick = async () => {
+          const o = own(b.dataset.tid);
+          const e = o && o.spx[+b.dataset.sxf];
+          if (!e) return;
+          b.disabled = true;
+          await fire(Object.assign({}, o, { name: e.from || o.name, img: e.fromImg || o.img }), e, !!b.dataset.force);
+          A().closeModal();
+        })
+    );
     md.querySelectorAll('[data-spe]').forEach(b => (b.onclick = () => edit(own(b.dataset.tid), +b.dataset.spe, re)));
     md.querySelectorAll('[data-spd]').forEach(
       b =>
@@ -283,6 +303,77 @@ window.OM_SP_UI = (() => {
       A().closeModal();
       back && back();
     };
+  }
+
+  /* SP 카드 아래 단추 — 내 SP 는 발동 · 강제 · 고치기 · 삭제, 빌려 온 지원(x)은 발동 · 강제 · 빼기 */
+  function spBtns(o, e, k, x) {
+    const f = x ? 'data-sxf' : 'data-spf';
+    const tid = `data-tid="${esc(o.key)}"`;
+    const go = `<button class="btn sm pri" ${f}="${k}" ${tid} title="${e.prob >= 100 ? '바로 발동 — 컷인이 모두에게 뜬다' : 'd100 을 굴려 ' + e.prob + ' 이하면 발동'}">발동</button>`;
+    const force =
+      e.prob < 100 || hasAuto(e)
+        ? `<button class="btn sm ghost" ${f}="${k}" ${tid} data-force="1" title="굴리지 않고 성공으로 · 구문의 조건 · 확인도 건너뛴다 (주인 · GM)">강제 발동</button>`
+        : '';
+    const tail = x
+      ? `<button class="btn xs ghost danger" data-sxd="${k}" ${tid} title="이 배틀에서 뺀다 (빌려 준 사람의 시트는 그대로)">빼기</button>`
+      : `<button class="btn xs ghost" data-spe="${k}" ${tid}>✎ 고치기</button><button class="btn xs ghost danger" data-spd="${k}" ${tid}>삭제</button>`;
+    return `<div class="row spa">${go}${force}<span class="sp"></span>${tail}</div>`;
+  }
+  /* 12-13 망령 「SP 를 미리 추가해 두는 게 아니라 밖에서 지원 느낌으로 따로 — 올가마리의 SP 를 메츠 · 이오나에게」:
+    다른 트레이너(제작기 시트 · 방 시트)의 SP 를 이 배틀에서만 빌려 붙인다 → battle.trainers[tid].spx[own | 합류한 사람 id].
+    빌려 준 사람의 시트는 그대로 · 배틀을 새로 차리면 사라진다 · 발동 컷인과 로그는 빌려 준 사람 이름으로 */
+  async function supportSources(o) {
+    const out = [];
+    const seen = new Set();
+    const add = (id, t) => {
+      const sps = fix(t && t.sps);
+      if (!sps.length || seen.has(id) || id === (o.mate || o.tid)) return;
+      seen.add(id);
+      out.push({ name: t.name || id, img: trainerImg(t), sps });
+    };
+    for (const [id, t] of Object.entries((ST().state.roster || {}).trainers || {})) add(id, t);
+    try {
+      for (const r of (await DBS().makerDocs('trainers')) || []) add('mk:' + r.id, (r.data && r.data.data) || r.data || {});
+    } catch (e) {
+      A().toast('제작기 시트를 불러오지 못했다 — 방 시트의 SP 만 보인다');
+    }
+    return out;
+  }
+  async function pickSupport(o, back) {
+    if (!o) return;
+    const src = await supportSources(o);
+    const row = (s, i) =>
+      `<div class="spown"><div class="spoh"><b>${esc(s.name)}</b><small>${s.sps.length}개</small></div>${s.sps
+        .map(
+          (e, k) =>
+            `<div class="row" style="gap:6px;align-items:center;padding:3px 0"><button class="btn sm" data-sxp="${i}:${k}">빌려 오기</button><b>『${esc(e.name)}』</b><span class="small dim">${esc(effLines(e.eff)[0] || e.theme || '')}</span></div>`
+        )
+        .join('')}</div>`;
+    const md = A().openModal(
+      `<div class="mhead"><h2>지원 SP — ${esc(o.name)}에게</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="small dim" style="margin-bottom:8px">다른 트레이너의 SP 를 이 배틀에서만 빌려 온다 (그 사람의 시트는 그대로)</div>${src.map(row).join('') || '<div class="dim">SP 를 가진 트레이너가 없다 — 제작기나 방 시트에서 먼저 만든다</div>'}`
+    );
+    md.classList.add('wide', 'spmodal');
+    md.querySelectorAll('[data-sxp]').forEach(
+      b =>
+        (b.onclick = async () => {
+          const [i, k] = b.dataset.sxp.split(':').map(Number);
+          const s = src[i];
+          const e = s && s.sps[k];
+          if (!e) return;
+          await A().set(o.spxPath, o.spx.concat([Object.assign({}, e, { from: s.name, fromImg: s.img || '' })]));
+          A().toast(`${s.name}의 『${e.name}』 → ${o.name} 지원`);
+          A().closeModal();
+          back && back();
+        })
+    );
+  }
+  async function dropSupport(o, k, back) {
+    const e = o && o.spx[k];
+    if (!e || !confirm(`${e.from || ''}의 『${e.name}』 지원을 이 배틀에서 뺄까?`)) return;
+    const L = o.spx.slice();
+    L.splice(k, 1);
+    await A().set(o.spxPath, L);
+    back && back();
   }
 
   function cutOf(o, e) {
