@@ -2574,6 +2574,8 @@ window.OM_SG_UI = (() => {
      결과(얻은 정보 · 맺은 감정 · 전투 끝)는 rows 에 저절로 붙는다. 장면 밖에서 생긴 것(사이클 끝 회복 판정 등)은 그 페이즈의 「장면 밖」 칸(c1 · climax)에 */
   const phaseKey = () => (meta().climax ? 'climax' : 'c' + cycleNow());
   const cyclog = () => meta().cyclog || {};
+  /* 같은 1ms 에 두 줄(판정 + 얻은 정보)이 생겨도 열쇠가 겹치지 않게 붙이는 차례 번호 */
+  let cycSeq = 0;
   function logCell(scene) {
     return {
       t: Date.now(),
@@ -2596,7 +2598,8 @@ window.OM_SG_UI = (() => {
     const ops = [];
     if (!cyclog()[key]) ops.push([['battle', 'sg', 'cyclog', key], logCell(scene && scene.key ? scene : {})]);
     const t = Date.now();
-    ops.push([['battle', 'sg', 'cyclog', key, 'rows', 'r' + t + d6()], Object.assign({ t }, row)]);
+    cycSeq += 1;
+    ops.push([['battle', 'sg', 'cyclog', key, 'rows', `r${t}_${cycSeq}`], Object.assign({ t, n: cycSeq }, row)]);
     await A().setMany(ops);
   }
   /* 판정 한 번을 적는다 — 전투 밖 판정만(전투 중 명중 · 회피는 전투 기록 쪽) */
@@ -2611,7 +2614,7 @@ window.OM_SG_UI = (() => {
   }
   function cycSceneHtml(key, cell) {
     const now = (meta().scene || {}).key === key;
-    const rows = Object.values(cell.rows || {}).sort((a, b) => a.t - b.t);
+    const rows = Object.values(cell.rows || {}).sort((a, b) => a.t - b.t || (a.n || 0) - (b.n || 0));
     const owner = cell.id && cell.id !== 'gm' ? charOf(cell.id) : null;
     const face = owner && owner.image ? `<span class="sgb-shface sm" style="background-image:url('${cssu(owner.image)}')"></span>` : '';
     const canDecl = isGm() || (cell.id && cell.id !== 'gm' && canEdit(cell.id));
