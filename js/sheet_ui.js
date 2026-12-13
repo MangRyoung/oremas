@@ -2689,10 +2689,12 @@ window.OM_SHEET_UI = (() => {
         const x = sd('전용', en(a), en(b));
         if (x) R.push(x);
       }
+      /* 12-13 망령 「동기화 이미 바꾼게 왜 자꾸 바꾸는 목록으로 뜨는거야」: 구문은 글(dsl)로 견준다 — 방 상태(jsonb)가 ops 객체의 열쇠 순서를 바꿔 통째로 견주면 늘 「바뀜」이었다 */
       {
         const A0 = a.auto || {},
           B0 = b.auto || {};
-        const ks = [...new Set([...Object.keys(A0), ...Object.keys(B0)])].filter(k => J(A0[k]) !== J(B0[k]));
+        const dslOf = x => String((x && x.dsl) || '').trim();
+        const ks = [...new Set([...Object.keys(A0), ...Object.keys(B0)])].filter(k => dslOf(A0[k]) !== dslOf(B0[k]));
         if (ks.length) R.push('자동화 구문: ' + ks.map(k => `『${k}』${!A0[k] ? ' 새로' : !B0[k] ? ' 빠짐' : ' 바뀜'}`).join(' · '));
       }
       if (J(a.base) !== J(b.base)) R.push('종족치가 바뀜');
