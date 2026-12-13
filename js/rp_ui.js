@@ -8375,6 +8375,108 @@ window.OM_RP_UI = (() => {
     const has = !!gmProfs()[n];
     return `<div class="row small" style="margin:-4px 0 8px;gap:6px;align-items:center"><span class="tag">${own ? `「${esc(n)}」 전용` : '공용 GM'}</span><span class="dim">${own ? '이 닉으로 쓴 줄만 이 그림 · 스탠딩을 쓴다' : has ? `「${esc(n)}」 전용 프로필이 따로 있다` : '닉이 다른 GM 끼리 같은 프로필을 쓰는 중'}</span><span class="sp"></span>${own ? '<button class="btn xs ghost" data-gmprof="shared">공용 편집</button><button class="btn xs ghost danger" data-gmprof="drop">공용으로 돌아가기</button>' : has ? `<button class="btn xs ghost" data-gmpgo>「${esc(n)}」 전용 열기</button>` : `<button class="btn xs" data-gmprof="make">「${esc(n)}」 전용 프로필 만들기</button>`}</div>`;
   }
+  /* 12-13 망령 「포켓몬 표정 칸에 보구 전용 칸 · /보구 (서번트 이름) · 배틀 중에도」: 표정 · 스탠딩 창 맨 아래 「보구 일러스트」 한 칸(가로 그림 · 예시 1216×832).
+     저장은 스탠딩과 같은 자리의 np = {src, title} (포켓몬 · 관계도 인물 · PC). 채팅 「/보구 이름」 이 이 그림으로 보구 연출(cutin.js np)을 모두에게 띄운다 */
+  function noblePath(c) {
+    if (!c || !c.id) return null;
+    if (c.kind === 'pm') return ['roster', 'mons', c.id];
+    if (c.kind === 'pc') return ['roster', 'trainers', c.id];
+    if (c.kind === 'npc') return ['graph', 'nodes', c.id];
+    return null;
+  }
+  function nobleOf(c) {
+    const path = noblePath(c);
+    if (!path) return null;
+    const o = path.reduce((x, k) => (x || {})[k], A().ST.state);
+    return o && o.np && o.np.src ? o.np : null;
+  }
+  /* 12-13 망령 「보구 컷씬에 나오는 이름은 전용 포텐셜 이름과 연동」: 포켓몬은 시트의 전용 포텐셜(m.excl) 이름을 그대로 쓴다.
+     전용 포텐셜이 없는 포켓몬 · 관계도 인물 · PC 는 보구 칸에 적은 이름 */
+  function nobleExcl(c) {
+    const m = c.kind === 'pm' ? ((A().ST.state.roster || {}).mons || {})[c.id] : null;
+    return String((m && m.excl && m.excl.name) || '')
+      .replace(/^『|』$/g, '')
+      .trim();
+  }
+  const nobleCut = (c, np) => ({ img: np.src, name: c.name, title: nobleExcl(c) || np.title || '' });
+  function nobleSlotHtml(c, canEdit) {
+    if (!noblePath(c)) return '';
+    const np = nobleOf(c) || {};
+    const pic = np.src ? `<img src="${esc(np.src)}" alt="" loading="lazy">` : '<span class="small dim">보구 그림 없음</span>';
+    if (!canEdit)
+      return np.src
+        ? `<section class="npslot"><b>⚔ 보구${nobleExcl(c) || np.title ? ' — ' + esc(nobleExcl(c) || np.title) : ''}</b><div class="npprev">${pic}</div></section>`
+        : '';
+    const off = np.src ? '' : 'disabled';
+    return `<section class="npslot"><div class="row small"><b>⚔ 보구 일러스트</b><span class="dim">가로 그림 (예: 1216×832) · 채팅에 <code>/보구 ${esc(c.name)}</code></span></div>
+    <div class="npprev">${pic}</div>
+    <div class="row">${nobleNameHtml(c, np)}<button class="btn xs" data-np="show" ${off}>▶ 미리보기</button><button class="btn xs ghost danger" data-np="del" ${off}>지우기</button></div>
+    ${dzHtml('np_dz', '보구 그림을 끌어 놓기', '클릭해서 고르기 · 끌어 놓기 · 다시 올리면 교체')}</section>`;
+  }
+  /* 보구 이름 칸: 전용 포텐셜이 있으면 그 이름을 보여 주기만(시트에서 고친다), 없으면 직접 적는다 */
+  function nobleNameHtml(c, np) {
+    const ex = nobleExcl(c);
+    if (ex)
+      return `<span class="npname" style="flex:1" title="시트의 전용 포텐셜 이름 — 시트에서 고치면 컷씬도 바뀐다">『${esc(ex)}』 <span class="small dim">전용 포텐셜과 연동</span></span>`;
+    return `<input type="text" id="np_t" value="${esc(np.title || '')}" placeholder="보구 이름 (비우면 「보구 해방」)" style="flex:1">`;
+  }
+  function bindNobleSlot(md, c, key) {
+    const path = noblePath(c);
+    if (!path || !$('.npslot', md)) return;
+    const title = () => ($('#np_t', md) ? $('#np_t', md).value.trim() : '');
+    const reopen = () => {
+      A().closeModal();
+      openStands(key);
+    };
+    /* Ctrl+V 붙여넣기는 이 창의 스탠딩 칸 몫 — 보구 칸은 끌어 놓기 · 클릭만 (bindDz 가 붙여넣기를 따로 잡지 않게) */
+    md._dzPaste = 1;
+    bindDz(md, '#np_dz', async fs => {
+      const src = await upImg(fs[0], 'np_' + c.id);
+      await A().set([...path, 'np'], { src, title: title() });
+      A().toast('보구 그림을 넣었다');
+      reopen();
+    });
+    if ($('#np_t', md))
+      $('#np_t', md).onchange = () => {
+        if (nobleOf(c)) A().set([...path, 'np', 'title'], title());
+      };
+    md.querySelectorAll('[data-np]').forEach(
+      b =>
+        (b.onclick = async () => {
+          const np = nobleOf(c);
+          if (!np) return;
+          if (b.dataset.np === 'show') return window.OM_CUTIN && window.OM_CUTIN.npLocal(nobleCut(c, np));
+          if (!(await askOk(`「${c.name}」 의 보구 그림을 지울까?`, '지운다'))) return;
+          await A().set([...path, 'np'], null);
+          reopen();
+        })
+    );
+  }
+  /* /보구 이름 — 보구 그림이 있는 포켓몬 · 관계도 인물 · PC 중 이름이 같은 것(없으면 이름이 들어 있는 것). 이름을 안 쓰면 지금 화자.
+     플레이어는 제 자리의 PC 와 그 포켓몬만, GM 은 누구든 */
+  function nobleFind(name) {
+    const S = A().ST.state;
+    const keys = [
+      ...Object.keys((S.roster || {}).mons || {}).map(id => 'pm:' + id),
+      ...Object.values((S.graph || {}).nodes || {}).map(n => 'npc:' + n.name),
+      ...Object.keys((S.roster || {}).trainers || {})
+    ];
+    const has = keys.map(charOf).filter(c => c && nobleOf(c));
+    return has.find(c => c.name === name) || has.find(c => String(c.name).includes(name)) || null;
+  }
+  function nobleFire(name) {
+    const ST = A().ST;
+    const c = name ? nobleFind(name) : speakerChar();
+    if (!c)
+      return A().toast(
+        name ? `보구 그림이 있는 「${name}」 이(가) 없다 — 「✎ 표정」 창 맨 아래 보구 칸에서 넣어 줘` : '누구의 보구인지 — /보구 이름'
+      );
+    const np = nobleOf(c);
+    if (!np) return A().toast(`「${c.name}」 의 보구 그림이 없다 — 「✎ 표정」 창 맨 아래 보구 칸에서 넣어 줘`);
+    const mine = !!ST.seat && (c.id === ST.seat || c.tid === ST.seat);
+    if (!gm() && !mine) return A().toast('보구 연출은 그 마스터나 GM 만');
+    window.OM_CUTIN.np(nobleCut(c, np));
+  }
   function openStands(key) {
     const c = charOf(key);
     if (!c) return A().toast('그 인물이 없다');
@@ -8408,9 +8510,11 @@ window.OM_RP_UI = (() => {
    }
    ${canEdit ? `<div class="row stscale"><b>스탠딩 크기</b><input type="range" id="st_sc" min="40" max="200" step="5" value="${c.scale || 100}" style="flex:1"><b id="st_sc_v">${c.scale || 100}%</b><button class="btn xs ghost" id="st_sc0">원래대로</button></div><div class="small dim" style="margin:-4px 0 8px">이 인물의 모든 표정에 같이 적용 · 발밑 기준 · 움직이면 무대에 바로 보이고 손을 떼면 저장</div>` : ''}
    <div class="stxg">${cur.map(card).join('') || '<div class="empty small">아직 스탠딩이 없다 — 시트 그림(초상)을 쓴다</div>'}</div>
+   ${nobleSlotHtml(c, canEdit)}
    ${canEdit ? `<details class="stmore"><summary>그림 주소로 추가</summary><div class="row"><input type="text" id="st_l" placeholder="라벨" style="width:120px"><input type="text" id="st_u" placeholder="그림 주소 (투명 PNG 전신 권장)" style="flex:1"><button class="btn sm" data-st="add">추가</button></div></details>` : ''}
    <details class="stmore"><summary>도움말</summary><div class="small dim">채팅할 때 「사용 중」인 스탠딩이 무대에 선다. 없으면 초상(시트 그림)을 쓴다. 그림을 누르면 그 표정으로 바뀌고, 채팅에서 <code>/s 라벨</code> 로도 바꿀 수 있다. 숫자 칸은 보정 — 위로 올릴 px (음수면 내림). 모양: 「스탠딩」은 틀 없이 전신으로, 「초상」은 네모 틀 안에 선다 (「자동」은 그림 비율로 정한다).</div></details>`);
     md.classList.add('stmodal2');
+    if (canEdit) bindNobleSlot(md, c, key);
     {
       const gi = $('[data-gmimg]', md);
       if (gi)
@@ -10899,6 +11003,7 @@ window.OM_RP_UI = (() => {
     mapData: mapS,
     openConsole,
     openStands,
+    nobleFire,
     openPeople,
     setMyStand,
     charOf,

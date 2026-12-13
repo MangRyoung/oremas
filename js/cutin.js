@@ -5,6 +5,7 @@
    · phase(text) : 페이즈 띠 (지시 준비 / 턴 개시 / 행동 순서 / 행동 처리 / 턴 종료)
    · seal(D)     : 령주 발동 연출 ({name, use, left})
    · evo(D)      : 메가진화 · 폼체인지 · 폼 복귀 연출 ({kind:'mega'|'form'|'back', from:{name,img}, to:{name,img}, color})
+   · np(D)       : 보구 연출 ({img, name, title}) — 채팅 /보구
    보내는 쪽은 바로 그리고 broadcast 로 같은 방의 모두에게 보낸다 (저장하지 않는다). */
 'use strict';
 window.OM_CUTIN = (() => {
@@ -555,6 +556,36 @@ window.OM_CUTIN = (() => {
     DBS().broadcast({ t: 'cutin', k: 'seal', D });
   }
 
+  /* ----- 보구 연출 -----
+     12-13 망령 「/보구 (서번트 이름) 하면 미리 설정한 보구 일러스트 · 배틀 중에도」: 가로 그림 한 장(예시 1216×832)을 금빛 띠 사이로 펼치고(그림은 잘리지 않게 통째로 · 양옆은 같은 그림을 흐리게 깔아 채움),
+     아래에 서번트 이름 · 보구 이름. 누르면 바로 닫힌다. D = {img 보구 그림, name 서번트, title 보구 이름(비면 「보구 해방」)} */
+  const NP_MS = 5600;
+  function npLocal(D) {
+    D = D || {};
+    if (String(cfg().on) === '0' || !D.img) return;
+    const r = root('cut');
+    r.className = 'cutov npcut';
+    fit(r);
+    r.innerHTML = `<div class="full np-dim"></div><div class="stage">
+    <div class="np-pic"><img class="np-bg" src="${esc(D.img)}" alt=""><img class="np-fg" src="${esc(D.img)}" alt=""></div>
+    <div class="np-bar np-top"></div><div class="np-bar np-bot"></div>
+    <div class="np-txt">${D.name ? `<div class="np-t1">${esc(D.name)}</div>` : ''}<div class="np-t2">${letters(D.title || '보구 해방')}</div></div></div><div class="full np-flash"></div>`;
+    r.onclick = () => r.remove();
+    setTimeout(() => {
+      if (r.parentNode) r.remove();
+    }, NP_MS);
+  }
+  /* 효과음 목록에 「NP」 가 있으면 그것, 없으면 cut */
+  function npSe() {
+    const U = window.OM_RP_UI;
+    se(U && U.seUrlOf && U.seUrlOf('NP') ? 'NP' : 'cut');
+  }
+  function np(D) {
+    npLocal(D);
+    npSe();
+    DBS().broadcast({ t: 'cutin', k: 'np', D });
+  }
+
   function onEvent(p) {
     if (!p || p.t !== 'cutin') return;
     if (p.k === 'fire') {
@@ -572,7 +603,10 @@ window.OM_CUTIN = (() => {
     } else if (p.k === 'seal') {
       sealSe();
       sealLocal(p.D);
+    } else if (p.k === 'np') {
+      npSe();
+      npLocal(p.D);
     }
   }
-  return { synth, preview, fire, vs, raid, phase, evo, evoLocal, seal, sealLocal, onEvent, fireLocal, vsLocal, raidLocal };
+  return { synth, preview, fire, vs, raid, phase, evo, evoLocal, seal, sealLocal, np, npLocal, onEvent, fireLocal, vsLocal, raidLocal };
 })();
