@@ -2016,7 +2016,7 @@
       ['asPlBtn', 'PL 로 보기 (권한만)'],
       ['asGmBtn', 'GM 으로 돌아가기'],
       ['toLobby', '← 로비로']
-    ].filter(([id]) => $('#' + id));
+    ].filter(([id]) => $('#' + id) && !sysBtnOff(id));
     const m = openModal(
       `<div class="mhead"><h2>메뉴</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="mmenu">${items.map(([id, l]) => `<button class="btn" data-mm="${id}">${esc(l)}</button>`).join('')}</div><div class="small dim" style="margin-top:10px">접속 중: ${esc(($('#presence') || {}).textContent || '')}</div>`
     );
@@ -3831,10 +3831,15 @@
   /* 12-13 (웹툴 피드백) 「시트 탭도 푸키먼의 기능이 그대로 · 전당은 전투 결과 정리용으로」: 룰 시스템마다 바꿔 그리는 탭 — 탭 → [그리는 함수, 탭 이름].
      모듈은 SYS_BATTLE 의 것(시노비 = OM_SG_UI renderSheets · renderHall) */
   /* 12-13 망령 「응. 캘린더는 싸이클 별 선언이랑 결과 기록으로 쓰지?」: 시노비 방의 캘린더 = 사이클 기록(renderCycles) · 던전 탭은 숨긴다(SYS_TABS_OFF) */
+  /* 12-14 망령 「시노비는 포켓몬 측에서 남은 기능들의 호환성 문제가 있던데. 아컴호러는 괜찮은지 살펴봐」: 아컴호러 방의 시트 탭 = 조사자(망캄호러 room/web.js),
+     던전 · 캘린더 · 전당은 포켓몬 것이라 숨긴다(캠페인 기록지 · 진행 기록은 탁자 메뉴). 위 띠의 포켓몬 단추(스킬 체크 · 도감 · DB · 레디메이드)도 숨긴다(SYS_BTNS_OFF — body[data-sys]) */
   const SYS_TABS = {
-    sg: { sheet: ['renderSheets', '시트'], calendar: ['renderCycles', '사이클 기록'], hall: ['renderHall', '전투 기록'] }
+    sg: { sheet: ['renderSheets', '시트'], calendar: ['renderCycles', '사이클 기록'], hall: ['renderHall', '전투 기록'] },
+    mkh: { sheet: ['renderSheets', '조사자'] }
   };
-  const SYS_TABS_OFF = { sg: ['dungeon'] };
+  const SYS_TABS_OFF = { sg: ['dungeon'], mkh: ['dungeon', 'calendar', 'hall'] };
+  const SYS_BTNS_OFF = { mkh: ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'] };
+  const sysBtnOff = id => (SYS_BTNS_OFF[((ST.state || {}).rp || {}).sys] || []).includes(id);
   const sysTab = k => (SYS_TABS[((ST.state || {}).rp || {}).sys] || {})[k] || null;
   const sysTabOff = k => (SYS_TABS_OFF[((ST.state || {}).rp || {}).sys] || []).includes(k);
   const viewName = (k, n) => (k === 'battle' && sysBattle() ? sysBattle()[2] : sysTab(k) ? sysTab(k)[1] : n);
@@ -4167,6 +4172,7 @@
     const el = $('#scene');
     if (!el) return;
     document.body.classList.toggle('v-wide', VIEW === 'battle' && !!sysBattle() && sysBattle()[3]);
+    document.body.dataset.sys = ((ST.state || {}).rp || {}).sys || '';
     document.body.classList.toggle('v-guide', VIEW === 'guide'); /* 10-25: 튜토리얼 탭이면 오른쪽에 감우 (guide_ui.js) */
     if (VIEW !== 'report' && VIEW !== 'guide') ST.lastView = VIEW;
     try {
@@ -6850,7 +6856,9 @@
   const seatHow = () =>
     sgRoom()
       ? '이름을 적고 닌자 자리에 앉으면 된다. GM 이 불러온 닌자 말고도, 세션 노트 시노비 캠페인에 만든 내 닌자 시트(「세션 노트 닌자」 칸)에 앉으면 그 시트를 바로 불러온다.'
-      : '이름을 적고 앉으면 된다. 앉은 뒤 시트 탭에서 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. GM 이 먼저 불러온 트레이너가 있으면 그 자리에 바로 앉을 수도 있다.';
+      : ((ST.state || {}).rp || {}).sys === 'mkh'
+        ? '이름을 적고 내 조사자 자리에 앉으면 된다. 조사자는 이어 둔 세션 노트(아컴호러 캠페인)의 조사자 시트에서 탁자를 펼 때 불러온다.'
+        : '이름을 적고 앉으면 된다. 앉은 뒤 시트 탭에서 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. GM 이 먼저 불러온 트레이너가 있으면 그 자리에 바로 앉을 수도 있다.';
   /* 12-13 망령 「시노비 시험에 PL 들이 링크로 접속하면 자리 앉을 수 있게」: 아직 자리가 없는 사람에게 방에 안 불러온 세션 노트 닌자(PC 시트)도 자리로 띄운다(sg_room seatNinjas).
     앉으면 앉은 자리의 비밀값으로 그 닌자 칸을 쓴다(sgLoadSeat) — GM 이 「닌자 불러오기」를 먼저 누르지 않아도 된다 */
   async function addSgSeats(m, sitAt) {

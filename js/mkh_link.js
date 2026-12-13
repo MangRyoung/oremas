@@ -112,5 +112,26 @@ window.OM_MKH_UI = (() => {
   function foeChar(name) {
     return window.MKH && window.MKH.room && window.MKH.room.foeChar ? window.MKH.room.foeChar(name) : null;
   }
-  return { render, logCard, sayBox, sayFloor, foes, foeChar };
+  /* 12-14 망령 「아컴호러는 (포켓몬 기능 호환) 괜찮은지 살펴봐」: 시트 탭 = 조사자(renderSheets), RP 아래 띠의 내 캐릭터(meInfo) · 굴림 · 대화(rpAct) — 망캄호러 room/web.js.
+     탁자 조각이 아직 없으면 받아 오게 하고(다 되면 웹툴이 다시 그린다) 그동안은 빈 것 */
+  function renderSheets(el) {
+    if (window.MKH && window.MKH.room && window.MKH.room.renderSheets) return window.MKH.room.renderSheets(el);
+    el.innerHTML = '<div class="lobby muted">아컴호러 조사자를 불러오는 중…</div>';
+    ensure().then(
+      () => A().renderScene(),
+      () => {}
+    );
+  }
+  function meInfo(key) {
+    if (window.MKH && window.MKH.room && window.MKH.room.meInfo) return window.MKH.room.meInfo(key);
+    warm();
+    return null;
+  }
+  function rpAct(kind) {
+    ensure().then(
+      () => window.MKH.room.rpAct(kind),
+      () => {}
+    );
+  }
+  return { render, logCard, sayBox, sayFloor, foes, foeChar, renderSheets, meInfo, rpAct };
 })();

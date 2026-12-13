@@ -2989,6 +2989,8 @@ window.OM_RP_UI = (() => {
     }
     /* 12-13 (웹툴 피드백) 「씬 오픈 옆에 있는 굴림/대화 버튼을 눌러도 반응이 없네요」: 시노비 방은 포켓몬 트레이너 대신 내 닌자로(sg_room rpAct) */
     if ((k === 'roll' || k === 'talk') && R().sys === 'sg' && window.OM_SG_UI && window.OM_SG_UI.rpAct) return window.OM_SG_UI.rpAct(k);
+    /* 12-14 망령 「아컴호러는 괜찮은지 살펴봐」: 아컴호러 방은 굴림 = 탁자의 판정 고르기, 대화 = 채팅 칸으로(망캄호러 room/web.js rpAct) */
+    if ((k === 'roll' || k === 'talk') && R().sys === 'mkh' && window.OM_MKH_UI) return window.OM_MKH_UI.rpAct(k);
     if (k === 'roll') {
       const K = window.OM_SKILL_UI;
       if (!K) return;
@@ -10662,6 +10664,21 @@ window.OM_RP_UI = (() => {
     });
   }
   /* ----- 아래 띠: 내 캐릭터 · 굴림(스킬 체크) · 폰 · 대화(장면 등장) · 소지 포켓몬 현황 ----- */
+  /* 12-14 망령 「아컴호러는 괜찮은지 살펴봐」: 아컴호러 방의 내 캐릭터 = 조사자(자리 PL 은 내 자리, GM 은 지금 화자가 조사자일 때) — 이름 · 초상 · 체력 · 정신력 · 자원 · 단서(망캄호러 room/web.js meInfo).
+     포켓몬 부상 · 지침 · 스킬 체크 · 소지 포켓몬은 안 보인다. 조사자가 아니면 null */
+  function mkhMe() {
+    if (R().sys !== 'mkh' || !window.OM_MKH_UI || !window.OM_MKH_UI.meInfo) return null;
+    const ST = A().ST;
+    const key = ST.role === 'seat' ? ST.seat : gm() ? ST.chatAs : '';
+    return key ? window.OM_MKH_UI.meInfo(key) : null;
+  }
+  function mkhMeBar() {
+    const me = mkhMe();
+    const who = me
+      ? `<div class="meid"><i class="ph-av" style="${me.image ? `background-image:url('${cssu(me.image)}')` : ''}"></i><div><b>${esc(me.name)}</b><small>${esc(me.status)}</small></div></div>`
+      : `<div class="meid"><div><b>${gm() ? 'GM' : esc(A().ST.name || '')}</b><small>${gm() ? '화자로 조사자를 고르면 그 조사자가 여기 선다' : '자리 없음'}</small></div></div>`;
+    return `<div class="mebar mkhbar">${who}${window.OM_CTIMER && window.OM_CTIMER.slotHtml ? window.OM_CTIMER.slotHtml() : ''}<div class="mebtns"><button class="btn sm" data-rp="roll" title="탁자에서 판정 고르기">🎲 굴림</button><button class="btn sm" data-rp="phone" title="휴대폰">📱 폰</button><button class="btn sm ghost" data-rp="talk" title="${me ? esc(me.name) + ' (으)로 말하기' : '대사 입력'}">💬 대화</button>${gm() ? `<button class="btn sm ghost" data-rp="notice" title="공지 띄우기 (GM 콘솔 「공지」)">📢 공지</button><button class="btn sm ghost ${mapOpen ? 'on' : ''}" data-rp="map" title="지도 펴기 / 접기">🗺 지도</button><button class="btn sm ghost ${R().clue ? 'on' : ''}" data-rp="cluebox" title="단서 보관함 — 보낸 단서 전체">🔍 단서</button>` : ''}</div></div>`;
+  }
   function meTrainer() {
     const ST = A().ST;
     const T = (ST.state.roster || {}).trainers || {};
@@ -10724,6 +10741,7 @@ window.OM_RP_UI = (() => {
   function meBarHtml() {
     const ST = A().ST;
     if (!ST.role) return '';
+    if (R().sys === 'mkh') return mkhMeBar();
     const t = meTrainer();
     const K = window.OM_SKILL_UI;
     const k = t && K ? K.tsk(t.id) : {};
