@@ -9432,9 +9432,13 @@ window.OM_RP_UI = (() => {
       localStorage.setItem(k, v);
     } catch (e) {}
   };
-  const BSP = {
-    open: LSg('om_bspk_open', '1') !== '0'
-  };
+  /* 화자 줄 펴기 · 접기 — 이 브라우저에 기억. 12-13 망령 「(휴대폰) 세 줄이 안되게 해 + 접어둬」: 휴대폰의 아컴호러 방은 따로 기억하고 처음에는 접어 둔다 */
+  function bspkOpenKey() {
+    return R().sys === 'mkh' && matchMedia('(max-width:760px)').matches ? 'om_bspk_open_mkhm' : 'om_bspk_open';
+  }
+  function bspkOpen() {
+    return LSg(bspkOpenKey(), bspkOpenKey() === 'om_bspk_open' ? '1' : '0') !== '0';
+  }
   /* 12-09 망령 「다른 쪽에서 꺼뒀더니 꺼져있구나 이건 분리 시켜놔」: 대사창 켜기는 이 브라우저의 방마다 따로 기억한다(안 정한 방은 켜짐).
      전에는 열쇠 하나(om_bsay_on)라 한 방에서 끄면 아컴호러 방에서도 스탠딩이 안 떴다 */
   function bsayOnKey() {
@@ -9476,8 +9480,8 @@ window.OM_RP_UI = (() => {
       return `<button type="button" class="spk ${k === cur ? 'on' : ''}${pin ? ' pin' : ''}" data-bspk-k="${esc(k)}" title="${esc(i.name)}${i.sub ? ' — ' + esc(i.sub) : ''}${pin ? ' · × 로 이 줄에서 빼기' : ''}">${pin ? `<u class="bspk-x" data-bspk-x="${esc(k)}" title="이 줄에서 빼기">×</u>` : ''}<i style="${i.av ? `background-image:url('${cssu(i.av)}')` : ''}">${i.av ? '' : esc(k === 'gm' ? 'GM' : [...i.name].slice(0, 2).join(''))}</i><span>${esc(k === 'gm' ? 'GM (나레이션)' : i.name)}</span>${bs.field.has(k) ? '<em class="bspk-fd">필드</em>' : ''}</button>`;
     };
     const sep = t => `<span class="bspk-sep">${t}</span>`;
-    return `<div class="bspk ${BSP.open ? '' : 'shut'}"><div class="bspk-h"><button type="button" class="btn sm ghost" data-bspk="fold" title="화자 줄 접기 · 펴기 (스탠딩 크기 · 미리보기도 여기)">🎭 화자 · 스탠딩 ${BSP.open ? '▴' : '▾'}</button>${BSP.open ? `<span class="bspk-opt"><label title="배틀 말풍선의 스탠딩 크기 — 이 브라우저에만">스탠딩 크기 <input type="range" min="60" max="200" step="10" value="${bsayScale()}" data-bspk="sc"><b data-bspk-v>${bsayScale()}%</b></label><button type="button" class="btn xs ghost" data-bspk="test" title="지금 화자로 말풍선 미리보기 (나만 보인다)">미리보기</button></span>` : `<span class="small dim bspk-now">지금 화자: <b>${esc(spkInfo(cur).name)}</b></span>`}</div>
-   ${BSP.open ? `<div class="spkbar bspk-row">${chip('gm')}<button type="button" class="spk add" data-bspk="pin" title="배틀에 안 나온 인물을 이 줄에 늘 두기 (방 전체 · GM)"><i>＋</i><span>인물 추가</span></button><button type="button" class="spk add" data-bspk="more" title="모든 화자에서 찾아 이번만 말하기"><i>⋯</i><span>더 찾기</span></button>${bs.front.length ? sep(bs.foes ? '조사자' : '⚔ 필드') + bs.front.map(k => chip(k)).join('') : ''}${(bs.foes || []).length ? sep('👹 적') + bs.foes.map(k => chip(k)).join('') : ''}${pins.length ? sep('📌 고정') + pins.map(k => chip(k, true)).join('') : ''}${bs.bench.length ? sep('벤치') + bs.bench.map(k => chip(k)).join('') : ''}</div>` : ''}</div>`;
+    return `<div class="bspk ${bspkOpen() ? '' : 'shut'}"><div class="bspk-h"><button type="button" class="btn sm ghost" data-bspk="fold" title="화자 줄 접기 · 펴기 (스탠딩 크기 · 미리보기도 여기)">🎭 화자 · 스탠딩 ${bspkOpen() ? '▴' : '▾'}</button>${bspkOpen() ? `<span class="bspk-opt"><label title="배틀 말풍선의 스탠딩 크기 — 이 브라우저에만">스탠딩 크기 <input type="range" min="60" max="200" step="10" value="${bsayScale()}" data-bspk="sc"><b data-bspk-v>${bsayScale()}%</b></label><button type="button" class="btn xs ghost" data-bspk="test" title="지금 화자로 말풍선 미리보기 (나만 보인다)">미리보기</button></span>` : `<span class="small dim bspk-now">지금 화자: <b>${esc(spkInfo(cur).name)}</b></span>`}</div>
+   ${bspkOpen() ? `<div class="spkbar bspk-row">${chip('gm')}<button type="button" class="spk add" data-bspk="pin" title="배틀에 안 나온 인물을 이 줄에 늘 두기 (방 전체 · GM)"><i>＋</i><span>인물 추가</span></button><button type="button" class="spk add" data-bspk="more" title="모든 화자에서 찾아 이번만 말하기"><i>⋯</i><span>더 찾기</span></button>${bs.front.length ? sep(bs.foes ? '조사자' : '⚔ 필드') + bs.front.map(k => chip(k)).join('') : ''}${(bs.foes || []).length ? sep('👹 적') + bs.foes.map(k => chip(k)).join('') : ''}${pins.length ? sep('📌 고정') + pins.map(k => chip(k, true)).join('') : ''}${bs.bench.length ? sep('벤치') + bs.bench.map(k => chip(k)).join('') : ''}</div>` : ''}</div>`;
   }
   function bspkSet(k, el) {
     const ST = A().ST;
@@ -9563,8 +9567,7 @@ window.OM_RP_UI = (() => {
       const k = b.dataset.bspk;
       if (k === 'fold')
         b.onclick = () => {
-          BSP.open = !BSP.open;
-          LSs('om_bspk_open', BSP.open ? '1' : '0');
+          LSs(bspkOpenKey(), bspkOpen() ? '0' : '1');
           A().renderScene();
         };
       if (k === 'more')
@@ -9687,6 +9690,7 @@ window.OM_RP_UI = (() => {
   /* 12-01 망령 「저기 반칸을 RP쪽의 스탠딩 대사 나오게」: 시노비 플롯 화면은 플롯 칸 아래 절반(.sgb-saybox)이 대사창 자리 */
   /* 세로 대사창(스탠딩 + 말풍선)이 서려면 필요한 높이(px) */
   const SAY_ROOM = 320;
+  const SAY_FLOOR_MIN = 120;
   function bsayPlace() {
     const L = BSAY.el;
     if (!L) return;
@@ -9703,16 +9707,21 @@ window.OM_RP_UI = (() => {
     /* 12-09: 화면이 통째로 굴러가는 방(아컴호러 탁자)에서는 자리가 위 띠 밑으로 올라가므로, 굴러가는 칸(.body)의 위쪽에서 자른다 */
     const hold = document.querySelector('.body');
     const holdTop = hold ? hold.getBoundingClientRect().top : 0;
+    /* 12-09 아컴호러 탁자는 손 줄을 화면 아래에 붙여 둔다 — 스탠딩이 그 위에 서게 아래 끝을 손 줄 위로 올린다 */
+    const floor = Math.min(innerHeight - mbH, frame && frame.tall && window.OM_MKH_UI.sayFloor ? window.OM_MKH_UI.sayFloor() : Infinity);
     let top = Math.max(r.top, holdTop),
-      bot = Math.min(r.bottom, innerHeight - mbH);
+      bot = Math.min(r.bottom, floor);
     /* 12-09 09:14 망령 「대사 쳐도 스탠딩 안 나오고 감정 눌러도 감정 안 나오는데」: 아컴호러 탁자는 화면이 길어 매트(표정 · 감정 단추)를 보고 있으면 지도 판이 화면 밖이다 —
        판이 화면에 넉넉히(SAY_ROOM) 안 보이면 지금 보이는 탁자 화면 전체를 자리로 쓴다 */
+    /* 12-13 망령 「추천대로」(판이 짧으면 스탠딩이 판 아래 매트 위까지 내려와 섰다): 판이 화면에 보이면(SAY_FLOOR_MIN 넘게) 판 아래 끝에 세운다 —
+       자리가 SAY_ROOM 보다 낮으면 위로만 늘린다(판 위쪽 줄에 걸쳐 선다). 판이 거의 안 보일 때만 보이는 탁자 화면 전체를 쓴다 */
     if (frame && frame.tall && bot - top < SAY_ROOM) {
-      top = Math.max(holdTop, 0);
-      bot = innerHeight - mbH;
+      if (bot - top > SAY_FLOOR_MIN) top = Math.max(holdTop, 0, bot - SAY_ROOM);
+      else {
+        top = Math.max(holdTop, 0);
+        bot = floor;
+      }
     }
-    /* 12-09 아컴호러 탁자는 손 줄을 화면 아래에 붙여 둔다 — 스탠딩이 그 위에 서게 아래 끝을 손 줄 위로 올린다 */
-    if (frame && frame.tall && window.OM_MKH_UI.sayFloor) bot = Math.min(bot, window.OM_MKH_UI.sayFloor());
     L.style.display = bot - top > 80 ? '' : 'none';
     Object.assign(L.style, { left: r.left + 'px', top: top + 'px', width: r.width + 'px', height: Math.max(0, bot - top) + 'px' });
     /* 12-01 망령 (플롯 칸 대사창 그림) 「짤리는데?」: 스탠딩은 대사창 높이를 넘지 않는다 — 자리 높이를 css 에 알려 준다(--sayh) */
@@ -9835,7 +9844,7 @@ window.OM_RP_UI = (() => {
         .replace(/\n/g, '<br>');
       const showImg = !!img && !(key === 'gm' && narr);
       const el = document.createElement('div');
-      el.className = `bsay ${side}${narr ? ' narr' : ''}${showImg ? ' hasimg' : ''}`;
+      el.className = `bsay ${side}${narr ? ' narr' : ''}${showImg ? ' hasimg' : ''}${c && c.foe ? ' foe' : ''}`;
       const tall = !!(sayFrame() || {}).tall;
       const bubHtml = tall ? sayBubbleHtml(name, body, narr) : `<div class="bsay-bub"><b>${esc(name)}</b><p>${body}</p></div>`;
       el.innerHTML = `${showImg ? `<i class="bsay-st" style="background-image:url('${cssu(img)}')"></i>` : ''}${bubHtml}`;
