@@ -419,16 +419,13 @@ window.OM_RP_UI = (() => {
     );
     return found ? found[0] : '';
   }
-  /* 12-13 망령 「이거 왜 이래?」(닌자 스탠딩이 검은 네모 초상 틀로 섬): 세션 노트 닌자 시트의 「스탠딩」 칸 그림은 정사각에 가까워도 투명 전신 그림이라
-    모양을 안 고른 것(자동)은 스탠딩으로 세운다. 초상으로 세우려면 노트에서 모양을 「초상」으로 고른다 */
-  const ninjaStandShape = (t, stands) => (t.sg ? stands.map(s => (s && !s.kind ? Object.assign({}, s, { kind: 'stand' }) : s)) : stands);
   function ninjaChar(key) {
     const state = A().ST.state;
     const t = ((state.battle || {}).trainers || {})[key];
     /* 12-09 망령 「시노비가미처럼 웹툴에 아캄호러 방」: 아컴호러 조사자(battle.trainers[id].mkh — 망캄호러 room/host.js 가 올린다)도 같은 식으로 화자가 된다 */
     if (!t || !(t.sg || t.mkh)) return null;
     const node = Object.values((state.graph || {}).nodes || {}).find(x => x.name === t.name) || {};
-    const stands = ninjaStandShape(t, (t.stands || []).length ? t.stands : node.stands || []);
+    const stands = (t.stands || []).length ? t.stands : node.stands || [];
     return { key, name: t.name, img: t.image, stands, active: t.standActive || 0, scale: t.standScale || node.standScale || 0, kind: 'sg', id: key };
   }
   /* 12-07 망령 「스탠딩이 있어도 화자칸으로 말할 수 있게 체인지」: 표정 번호 -1 = 초상(화자 칸 그림)으로 선다 — 스탠딩이 없는 인물처럼 초상 그림을 테 두른 칸으로.
