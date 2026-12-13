@@ -106,6 +106,31 @@
     const have = battle().trainers || {};
     return (await sheetList()).filter(x => !x.npc && !have[x.id]).map(x => ({ id: x.id, name: x.name, image: x.image }));
   }
+  /* 12-13 (웹툴 피드백) 「스탠딩 추가 자체는 생겼는데 … 시노비 웹툴에선 스탠딩 선택이 없어서」: 세션 노트 닌자 시트에서 올린 스탠딩 · 그림만 방의 닌자에 다시 받는다
+    (생명력 · 상태 같은 방 상태는 그대로). 표정 창의 「노트에서 다시 받기」 · 시트 탭을 열 때(syncStands) 부른다. 받은 장 수를 돌려준다 */
+  function standsOps(x) {
+    const t = (battle().trainers || {})[x.id] || {};
+    const count = (x.stands || []).length;
+    return [
+      [['battle', 'trainers', x.id, 'stands'], x.stands || []],
+      [['battle', 'trainers', x.id, 'standActive'], Math.min(+t.standActive || 0, Math.max(0, count - 1))],
+      [['battle', 'trainers', x.id, 'image'], x.image || t.image || '']
+    ];
+  }
+  const standsKey = list => (list || []).map(s => (s.label || '') + '=' + (s.src || '')).join('|');
+  async function pullStands(id) {
+    const x = (await sheetList()).find(y => y.id === id);
+    if (!x || !(battle().trainers || {})[id]) return -1;
+    await A().setMany(standsOps(x));
+    return (x.stands || []).length;
+  }
+  /* 내가 다루는 닌자(GM 은 모두)의 스탠딩이 노트와 다르면 조용히 맞춘다 */
+  async function syncStands() {
+    const have = battle().trainers || {};
+    const list = (await sheetList()).filter(x => have[x.id] && canEdit(x.id) && standsKey(x.stands) !== standsKey(have[x.id].stands));
+    if (list.length) await A().setMany(list.flatMap(standsOps));
+    return list.length;
+  }
   async function ninjaEntry(id) {
     const x = (await sheetList()).find(y => y.id === id && !y.npc);
     return x ? ninjaOf(x) : null;

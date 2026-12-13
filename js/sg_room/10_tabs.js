@@ -2,7 +2,7 @@
   /* 12-13 (웹툴 피드백) 「시트 탭도 푸키먼의 기능이 그대로 — 남긴다면 별도로 시노비 쪽에 연동해서」: 시노비 방의 시트 탭 = 방에 들어온 닌자들.
      카드 = 얼굴 · 이름 · 공개된 유파 · 계급 · 남은 생명력. 내가 다루는 닌자는 「한 장 요약」, 모두 「세션 노트」(노트의 공개 설정대로 보인다). GM 은 「닌자 불러오기」.
      app.js 의 SYS_TABS 가 시트 · 전당 탭을 이 두 화면으로 바꿔 그린다 */
-  const TABS = { camp: '', asked: false };
+  const TABS = { camp: '', asked: false, synced: false };
   function noteCamp(after) {
     if (TABS.camp || TABS.asked) return TABS.camp;
     TABS.asked = true;
@@ -26,12 +26,22 @@
     const state = c.dead ? '사망' : c.out ? '탈락' : `생명력 ${lifeLeft(c)}`;
     const href = noteHref(c);
     const sum = canEdit(c.id) ? `<button type="button" class="btn xs" data-tsum="${esc(c.id)}">한 장 요약</button>` : '';
+    const stands = canEdit(c.id)
+      ? `<button type="button" class="btn xs" data-tstand="${esc(c.id)}">표정 · 스탠딩 ${(((battle().trainers || {})[c.id] || {}).stands || []).length}</button>`
+      : '';
     const note = href ? `<a class="btn xs ghost" href="${esc(href)}" target="_blank" rel="noopener">세션 노트</a>` : '';
-    return `<div class="sgb-shcard ${c.dead || c.out ? 'off' : ''}">${face}<div class="sgb-shinfo"><b>${esc(c.name)}</b><div class="sgb-ninhead">${metas}</div><small class="muted">${c.side === 'right' ? 'NPC · ' : ''}${state}</small></div><div class="sgb-shbtns">${sum}${note}</div></div>`;
+    return `<div class="sgb-shcard ${c.dead || c.out ? 'off' : ''}">${face}<div class="sgb-shinfo"><b>${esc(c.name)}</b><div class="sgb-ninhead">${metas}</div><small class="muted">${c.side === 'right' ? 'NPC · ' : ''}${state}</small></div><div class="sgb-shbtns">${sum}${stands}${note}</div></div>`;
   }
   function renderSheets(el) {
     const before = SHEETS.key;
     loadSheets().then(() => SHEETS.key !== before && el.isConnected && renderSheets(el));
+    if (!TABS.synced) {
+      TABS.synced = true;
+      syncStands().then(
+        n => n && A().toast(`세션 노트의 스탠딩을 닌자 ${n}명에 받았어요`),
+        () => {}
+      );
+    }
     noteCamp(() => el.isConnected && renderSheets(el));
     const L = chars();
     const load = isGm() ? '<button type="button" class="btn sm" data-tload>닌자 불러오기</button>' : '';
@@ -41,6 +51,7 @@
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.tsum) openSummary(b.dataset.tsum);
+      if (b.dataset.tstand) window.OM_RP_UI.openStands(b.dataset.tstand);
       if (b.dataset.tload != null) openLoad();
     };
   }

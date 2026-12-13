@@ -162,6 +162,31 @@ window.OM_SG_UI = (() => {
     const have = battle().trainers || {};
     return (await sheetList()).filter(x => !x.npc && !have[x.id]).map(x => ({ id: x.id, name: x.name, image: x.image }));
   }
+  /* 12-13 (웹툴 피드백) 「스탠딩 추가 자체는 생겼는데 … 시노비 웹툴에선 스탠딩 선택이 없어서」: 세션 노트 닌자 시트에서 올린 스탠딩 · 그림만 방의 닌자에 다시 받는다
+    (생명력 · 상태 같은 방 상태는 그대로). 표정 창의 「노트에서 다시 받기」 · 시트 탭을 열 때(syncStands) 부른다. 받은 장 수를 돌려준다 */
+  function standsOps(x) {
+    const t = (battle().trainers || {})[x.id] || {};
+    const count = (x.stands || []).length;
+    return [
+      [['battle', 'trainers', x.id, 'stands'], x.stands || []],
+      [['battle', 'trainers', x.id, 'standActive'], Math.min(+t.standActive || 0, Math.max(0, count - 1))],
+      [['battle', 'trainers', x.id, 'image'], x.image || t.image || '']
+    ];
+  }
+  const standsKey = list => (list || []).map(s => (s.label || '') + '=' + (s.src || '')).join('|');
+  async function pullStands(id) {
+    const x = (await sheetList()).find(y => y.id === id);
+    if (!x || !(battle().trainers || {})[id]) return -1;
+    await A().setMany(standsOps(x));
+    return (x.stands || []).length;
+  }
+  /* 내가 다루는 닌자(GM 은 모두)의 스탠딩이 노트와 다르면 조용히 맞춘다 */
+  async function syncStands() {
+    const have = battle().trainers || {};
+    const list = (await sheetList()).filter(x => have[x.id] && canEdit(x.id) && standsKey(x.stands) !== standsKey(have[x.id].stands));
+    if (list.length) await A().setMany(list.flatMap(standsOps));
+    return list.length;
+  }
   async function ninjaEntry(id) {
     const x = (await sheetList()).find(y => y.id === id && !y.npc);
     return x ? ninjaOf(x) : null;
@@ -3479,7 +3504,7 @@ window.OM_SG_UI = (() => {
   /* 12-13 (웹툴 피드백) 「시트 탭도 푸키먼의 기능이 그대로 — 남긴다면 별도로 시노비 쪽에 연동해서」: 시노비 방의 시트 탭 = 방에 들어온 닌자들.
      카드 = 얼굴 · 이름 · 공개된 유파 · 계급 · 남은 생명력. 내가 다루는 닌자는 「한 장 요약」, 모두 「세션 노트」(노트의 공개 설정대로 보인다). GM 은 「닌자 불러오기」.
      app.js 의 SYS_TABS 가 시트 · 전당 탭을 이 두 화면으로 바꿔 그린다 */
-  const TABS = { camp: '', asked: false };
+  const TABS = { camp: '', asked: false, synced: false };
   function noteCamp(after) {
     if (TABS.camp || TABS.asked) return TABS.camp;
     TABS.asked = true;
@@ -3503,12 +3528,22 @@ window.OM_SG_UI = (() => {
     const state = c.dead ? '사망' : c.out ? '탈락' : `생명력 ${lifeLeft(c)}`;
     const href = noteHref(c);
     const sum = canEdit(c.id) ? `<button type="button" class="btn xs" data-tsum="${esc(c.id)}">한 장 요약</button>` : '';
+    const stands = canEdit(c.id)
+      ? `<button type="button" class="btn xs" data-tstand="${esc(c.id)}">표정 · 스탠딩 ${(((battle().trainers || {})[c.id] || {}).stands || []).length}</button>`
+      : '';
     const note = href ? `<a class="btn xs ghost" href="${esc(href)}" target="_blank" rel="noopener">세션 노트</a>` : '';
-    return `<div class="sgb-shcard ${c.dead || c.out ? 'off' : ''}">${face}<div class="sgb-shinfo"><b>${esc(c.name)}</b><div class="sgb-ninhead">${metas}</div><small class="muted">${c.side === 'right' ? 'NPC · ' : ''}${state}</small></div><div class="sgb-shbtns">${sum}${note}</div></div>`;
+    return `<div class="sgb-shcard ${c.dead || c.out ? 'off' : ''}">${face}<div class="sgb-shinfo"><b>${esc(c.name)}</b><div class="sgb-ninhead">${metas}</div><small class="muted">${c.side === 'right' ? 'NPC · ' : ''}${state}</small></div><div class="sgb-shbtns">${sum}${stands}${note}</div></div>`;
   }
   function renderSheets(el) {
     const before = SHEETS.key;
     loadSheets().then(() => SHEETS.key !== before && el.isConnected && renderSheets(el));
+    if (!TABS.synced) {
+      TABS.synced = true;
+      syncStands().then(
+        n => n && A().toast(`세션 노트의 스탠딩을 닌자 ${n}명에 받았어요`),
+        () => {}
+      );
+    }
     noteCamp(() => el.isConnected && renderSheets(el));
     const L = chars();
     const load = isGm() ? '<button type="button" class="btn sm" data-tload>닌자 불러오기</button>' : '';
@@ -3518,6 +3553,7 @@ window.OM_SG_UI = (() => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.tsum) openSummary(b.dataset.tsum);
+      if (b.dataset.tstand) window.OM_RP_UI.openStands(b.dataset.tstand);
       if (b.dataset.tload != null) openLoad();
     };
   }
@@ -3761,5 +3797,5 @@ window.OM_SG_UI = (() => {
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
   }
 
-  return { render, rpBar, logCard, seatNinjas, ninjaEntry, watchAsks, rpAct, renderSheets, renderHall, renderCycles };
+  return { render, rpBar, logCard, seatNinjas, ninjaEntry, pullStands, syncStands, watchAsks, rpAct, renderSheets, renderHall, renderCycles };
 })();

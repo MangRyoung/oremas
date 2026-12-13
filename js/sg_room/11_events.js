@@ -163,5 +163,5 @@
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
   }
 
-  return { render, rpBar, logCard, seatNinjas, ninjaEntry, watchAsks, rpAct, renderSheets, renderHall, renderCycles };
+  return { render, rpBar, logCard, seatNinjas, ninjaEntry, pullStands, syncStands, watchAsks, rpAct, renderSheets, renderHall, renderCycles };
 })();

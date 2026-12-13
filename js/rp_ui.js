@@ -8481,7 +8481,11 @@ window.OM_RP_UI = (() => {
     const c = charOf(key);
     if (!c) return A().toast('그 인물이 없다');
     const ST = A().ST;
-    const canEdit = gm() || (c.kind === 'pc' && c.id === ST.seat) || (c.kind === 'pm' && c.tid === ST.seat);
+    /* 12-13 (웹툴 피드백) 시노비 닌자(kind 'sg'): 스탠딩은 세션 노트 닌자 시트에서 올리므로 여기서는 고르기만 — GM 과 그 닌자 자리의 PL.
+      그림 목록은 「노트에서 다시 받기」(sg_room pullStands)로 새로 받는다 */
+    const sgNin = c.kind === 'sg';
+    const canEdit = !sgNin && (gm() || (c.kind === 'pc' && c.id === ST.seat) || (c.kind === 'pm' && c.tid === ST.seat));
+    const canUse = canEdit || (sgNin && (gm() || c.id === ST.seat));
     const KINDS = [
       ['', '모양 자동'],
       ['stand', '스탠딩'],
@@ -8492,7 +8496,7 @@ window.OM_RP_UI = (() => {
     const cur = c.stands.map(s => Object.assign({}, s));
     let act = Math.max(0, Math.min(c.active || 0, cur.length - 1));
     const card = (s, i) => `<div class="stxc ${i === act ? 'on' : ''}">
-    <div class="stxp" ${canEdit ? `data-st="use" data-i="${i}" title="눌러서 이 표정으로"` : ''}>${s.src ? `<img src="${esc(s.src)}" alt="" loading="lazy">` : '<span class="small dim">그림 없음</span>'}${i === act ? '<span class="stxon">사용 중</span>' : ''}${s.kind ? `<span class="stxk">${s.kind === 'stand' ? '스탠딩' : '초상'}</span>` : ''}</div>
+    <div class="stxp" ${canUse ? `data-st="use" data-i="${i}" title="눌러서 이 표정으로"` : ''}>${s.src ? `<img src="${esc(s.src)}" alt="" loading="lazy">` : '<span class="small dim">그림 없음</span>'}${i === act ? '<span class="stxon">사용 중</span>' : ''}${s.kind ? `<span class="stxk">${s.kind === 'stand' ? '스탠딩' : '초상'}</span>` : ''}</div>
     ${
       canEdit
         ? `<div class="stxf"><input type="text" class="stxl" data-sl="${i}" value="${esc(s.label || '')}" placeholder="라벨"><input type="number" class="n stxn" data-sp="${i}" value="${+s.point || 0}" title="보정 — 위로 올릴 px (음수면 내림)"><input type="number" class="n stxn" data-swa="${i}" value="${+s.waist || ''}" min="30" max="80" placeholder="허리%" title="상반신(방 설정)일 때 이 그림의 허리 높이 % — 그림 맨 위에서 허리까지. 비우면 방 설정 값"></div>
@@ -8509,12 +8513,33 @@ window.OM_RP_UI = (() => {
        : ''
    }
    ${canEdit ? `<div class="row stscale"><b>스탠딩 크기</b><input type="range" id="st_sc" min="40" max="200" step="5" value="${c.scale || 100}" style="flex:1"><b id="st_sc_v">${c.scale || 100}%</b><button class="btn xs ghost" id="st_sc0">원래대로</button></div><div class="small dim" style="margin:-4px 0 8px">이 인물의 모든 표정에 같이 적용 · 발밑 기준 · 움직이면 무대에 바로 보이고 손을 떼면 저장</div>` : ''}
+   ${sgNin && canUse ? `<div class="row small dim" style="margin:-4px 0 8px">스탠딩은 세션 노트 닌자 시트(고치기 → 「스탠딩」)에서 올려요. 올린 뒤 받아 오기<span class="sp"></span><button class="btn xs" data-stpull>노트에서 다시 받기</button></div>` : ''}
    <div class="stxg">${cur.map(card).join('') || '<div class="empty small">아직 스탠딩이 없다 — 시트 그림(초상)을 쓴다</div>'}</div>
    ${nobleSlotHtml(c, canEdit)}
    ${canEdit ? `<details class="stmore"><summary>그림 주소로 추가</summary><div class="row"><input type="text" id="st_l" placeholder="라벨" style="width:120px"><input type="text" id="st_u" placeholder="그림 주소 (투명 PNG 전신 권장)" style="flex:1"><button class="btn sm" data-st="add">추가</button></div></details>` : ''}
    <details class="stmore"><summary>도움말</summary><div class="small dim">채팅할 때 「사용 중」인 스탠딩이 무대에 선다. 없으면 초상(시트 그림)을 쓴다. 그림을 누르면 그 표정으로 바뀌고, 채팅에서 <code>/s 라벨</code> 로도 바꿀 수 있다. 숫자 칸은 보정 — 위로 올릴 px (음수면 내림). 모양: 「스탠딩」은 틀 없이 전신으로, 「초상」은 네모 틀 안에 선다 (「자동」은 그림 비율로 정한다).</div></details>`);
     md.classList.add('stmodal2');
     if (canEdit) bindNobleSlot(md, c, key);
+    if (sgNin && canUse)
+      md.querySelectorAll('[data-st="use"]').forEach(
+        b =>
+          (b.onclick = async () => {
+            await setStandIdx(c, +b.dataset.i);
+            A().closeModal();
+            openStands(key);
+          })
+      );
+    {
+      const pull = $('[data-stpull]', md);
+      if (pull)
+        pull.onclick = async () => {
+          const n = await window.OM_SG_UI.pullStands(c.id).catch(e => (A().toast(e.message), null));
+          if (n == null) return;
+          A().toast(n < 0 ? '세션 노트에 이 닌자의 시트가 없어요' : `스탠딩 ${n}장을 받았어요`);
+          A().closeModal();
+          openStands(key);
+        };
+    }
     {
       const gi = $('[data-gmimg]', md);
       if (gi)
@@ -8808,6 +8833,9 @@ window.OM_RP_UI = (() => {
           .filter(n => gmProfs()[n])
           .map(n => ({ key: 'gm@' + n, name: 'GM · ' + n })),
         ...Object.values((ST.state.roster || {}).trainers || {}).map(t => ({ key: t.id, name: t.name })),
+        ...Object.entries((ST.state.battle || {}).trainers || {})
+          .filter(([, t]) => t && t.sg)
+          .map(([id, t]) => ({ key: id, name: t.name + ' (닌자)' })),
         ...Object.values((ST.state.graph || {}).nodes || {}).map(n => ({ key: 'npc:' + n.name, name: n.name + ' (NPC)' }))
       ];
       const md = A().openModal(
