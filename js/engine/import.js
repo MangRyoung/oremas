@@ -33,6 +33,12 @@ window.OM_IMPORT = (() => {
     if (o && typeof o === 'object') for (const k of ['move', 'type', 'trait']) if (o[k]) r[k] = 1;
     return r;
   };
+  /* 12-13 망령 「제작기에서도 보구 컷씬 — 서로 연동」: 제작기 포켓몬의 보구 일러스트 p.np(그림 주소)를 방 포켓몬의 np = {src} 로.
+     보구 이름은 따로 옮기지 않는다 — 웹툴이 전용 포텐셜(excl) 이름을 쓴다 (rp_ui nobleExcl) */
+  const nobleOf = v => {
+    const src = String((v && typeof v === 'object' ? v.src : v) || '');
+    return /^https?:\/\//.test(src) ? { src } : null;
+  };
   const standsOf = a =>
     (Array.isArray(a) ? a : [])
       .filter(x => x && x.src)
@@ -431,6 +437,7 @@ window.OM_IMPORT = (() => {
       image: d.image || '',
       stands: standsOf(d.stands),
       standActive: +d.standActive || 0,
+      np: nobleOf(d.np),
       memo: d.memo || '',
       cutLine: (() => {
         const out = {};

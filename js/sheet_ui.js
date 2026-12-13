@@ -2541,6 +2541,7 @@ window.OM_SHEET_UI = (() => {
           m.stands = om.stands;
           m.standActive = om.standActive || 0;
         }
+        keepNoble(m, om);
         if (!(m.fields || []).length && (om.fields || []).length) m.fields = om.fields;
         if (!(m.forms || []).length && (om.forms || []).length) m.forms = om.forms;
         recalc(m, trainer);
@@ -2585,6 +2586,13 @@ window.OM_SHEET_UI = (() => {
       standActive: 0
     });
   }
+  /* 12-13 망령 「제작기에서도 보구 컷씬 — 서로 연동」: 다시 가져올 때 보구 그림은 제작기 것이 앞선다. 제작기 칸이 비었으면 방(「✎ 표정」 창)에서 넣은 것을 지키고,
+     방에서 적어 둔 보구 이름(전용 포텐셜이 없을 때 쓰는 것)도 지킨다 */
+  function keepNoble(m, om) {
+    if (!om.np) return;
+    if (!m.np) m.np = om.np;
+    else if (om.np.title) m.np = Object.assign({}, m.np, { title: om.np.title });
+  }
   /* 12-13 망령 「그림 주소도 비교 대상으로 하고」: 대표 그림 · 스탠딩(이름표마다 그림 주소)이 바뀐 것도 동기화 목록에 */
   function imageRows(a, b) {
     const R = [];
@@ -2600,6 +2608,7 @@ window.OM_SHEET_UI = (() => {
     if (del.length) o.push(`－ ${del.join(' · ')}`);
     if (ch.length) o.push(`그림 바뀜 ${ch.join(' · ')}`);
     if (o.length) R.push(`스탠딩: ${o.join('  ')}`);
+    if (b.np && String((a.np || {}).src || '') !== String(b.np.src || '')) R.push('보구 그림이 바뀜');
     return R;
   }
   /* 바뀌는 것: 트레이너(이름 · 자질 · 고유 · 그림) · 포켓몬(들어옴 · 빠짐 · 레벨 · 타입 · 특성 · 소지품 · 기술 · 포텐셜 · 전용 · 자동화 구문 · 종족치 · 실수치 · 그림). 방에서 쓴 값(HP · 상태 · 횟수)은 보지 않는다 */
