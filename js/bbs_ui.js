@@ -342,7 +342,8 @@ window.OM_BBS_UI = (() => {
         const b = await API().boards(room(), sec());
         S.boards = b || [];
       }
-      const L = await API().feed(room(), sec(), full ? 0 : S.ver);
+      /* 게시판이 하나도 없는 방은 새 줄도 없다 — 목록만 확인한다(닫혀 있을 때) */
+      const L = S.boards.length || S.open ? await API().feed(room(), sec(), full ? 0 : S.ver) : [];
       if (full) S.rows.clear();
       for (const r of L || []) {
         S.rows.set(String(r.id), r);
@@ -1291,7 +1292,14 @@ window.OM_BBS_UI = (() => {
     });
   }
 
-  /* 열려 있으면 20초 · 닫혀 있으면(웹툴만) 90초마다 새 줄. 닫히면 웹툴 기본 env 로 돌아간다 */
+  /* 12-14 망령 「supa 사용량도 체크나 개선하고」: 웹툴은 새 글 신호({t:'bbs'})가 오면 바로 읽는다 — 주기 읽기는 신호를 놓쳤을 때의 안전망이라 열림 60초 · 닫힘 5분, 가려 둔 창은 건너뛴다(세션 노트 안의 게시판은 신호가 없어 20초 그대로) */
+  const BBS_POLL_MS = { open: 60000, closed: 300000, noSignal: 20000 };
+  function pollGap() {
+    if (!window.OM_APP) return S.open ? BBS_POLL_MS.noSignal : 0;
+    if (document.visibilityState !== 'visible') return 0;
+    return S.open ? BBS_POLL_MS.open : BBS_POLL_MS.closed;
+  }
+  /* 새 줄 주기 읽기. 닫히면 웹툴 기본 env 로 돌아간다 */
   setInterval(() => {
     if (S.open && (!S.md || !document.body.contains(S.md))) S.open = false;
     if (!S.open && S.env) {
@@ -1302,7 +1310,7 @@ window.OM_BBS_UI = (() => {
     }
     if (window.OM_APP && window.OM_STORE) fab();
     if (!room()) return;
-    const gap = S.open ? 20000 : window.OM_APP ? 90000 : 0;
+    const gap = pollGap();
     if (gap && Date.now() - S.lastPoll > gap && !S.noSql) pull();
   }, 2000);
   document.addEventListener('click', onClick);
@@ -1320,7 +1328,7 @@ window.OM_BBS_UI = (() => {
     }, 0);
   });
   return {
-    V: 12,
+    V: 13,
     dcMount,
     openBoard,
     mount,
