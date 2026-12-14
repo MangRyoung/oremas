@@ -87,9 +87,10 @@
      12-01 망령 「범위계가 아닌 인법은 한 명만」: 자동화 구문에 범위가 없으면 한 명만(동그라미 고르기), 범위N 이면 N명까지 · 범위면 원하는 만큼(체크).
      12-01 15:40 망령 「인법도 대상지정 칸을 저런 식으로 하지 말고 좀 더 압축 … 줄을 넘기지 않고」: 상대는 이름 알약 대신 얼굴 동그라미(그림이 없으면 이름 두 글자 · 이름은 풍선말),
      보정 칸은 「보정」을 눌러야 펼쳐진다(자동화 구문이 읽은 값이 있으면 펼친 채) — 상대 · 보정 · 쓰기가 한 줄 */
-  const faceHtml = c => `<span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span>`;
+  const faceHtml = c =>
+    `<span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image || !c.id ? '' : esc(initialOf(c))}</span>`;
   const targetChipHtml = (t, input) =>
-    `<label class="sgb-tgt" title="${esc(t.name)}"><input ${input} value="${esc(t.id)}"><span style="${t.image ? `background-image:url('${cssu(t.image)}')` : ''}">${t.image ? '' : esc(t.name.slice(0, 2))}</span></label>`;
+    `<label class="sgb-tgt" title="${esc(t.name)}"><input ${input} value="${esc(t.id)}"><span style="${t.image ? `background-image:url('${cssu(t.image)}')` : ''}">${t.image ? '' : esc(initialOf(t))}</span></label>`;
   function ninpoUseHtml(c, n, index, foes, locked) {
     if (n.type === '장비') return '<small class="muted">장비 — 늘 적용</small>';
     const attack = n.type === '공격';

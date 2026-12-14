@@ -3838,7 +3838,8 @@
     mkh: { sheet: ['renderSheets', '조사자'] }
   };
   const SYS_TABS_OFF = { sg: ['dungeon'], mkh: ['dungeon', 'calendar', 'hall'] };
-  const SYS_BTNS_OFF = { mkh: ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'] };
+  /* 12-14 망령 「시노비가미도 … 전체적으로 검토하고 개선」: 시노비 방도 위 띠의 포켓몬 단추를 숨긴다 — 판정은 닌자 카드, DB 는 시트 탭의 「시노비 DB」(세션 노트) */
+  const SYS_BTNS_OFF = { sg: ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'], mkh: ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'] };
   const sysBtnOff = id => (SYS_BTNS_OFF[((ST.state || {}).rp || {}).sys] || []).includes(id);
   const sysTab = k => (SYS_TABS[((ST.state || {}).rp || {}).sys] || {})[k] || null;
   const sysTabOff = k => (SYS_TABS_OFF[((ST.state || {}).rp || {}).sys] || []).includes(k);
@@ -7697,6 +7698,7 @@
     return ex ? ex.img || `img/extra/${ex.type}.webp` : '';
   }
   window.OM_APP = {
+    askOk,
     resync,
     dexName,
     renderRoom,

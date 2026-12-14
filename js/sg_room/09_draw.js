@@ -165,7 +165,7 @@
         area.appendChild(tk);
       }
       tk.title = c.name;
-      tk.textContent = c.image ? '' : c.name.slice(0, 1);
+      tk.textContent = c.image ? '' : initialOf(c);
       tk.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
       tk.className = `sgb-tk ${c.pos == null ? 'wait' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.dead ? 'dead' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
       if (c.pos == null) {

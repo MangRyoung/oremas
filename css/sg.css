@@ -13,7 +13,7 @@
 .sgb-panel.npc{border-left:3px solid var(--red,#e4002b)}
 .sgb-panel.out{opacity:.5}
 .sgb-ph{display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap}
-.sgb-face{width:28px;height:28px;border-radius:50%;flex:none;background:#000 center/cover no-repeat;border:1px solid var(--line2,#555)}
+.sgb-face{width:28px;height:28px;border-radius:50%;flex:none;background:#000 center/cover no-repeat;border:1px solid var(--line2,#555);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;line-height:1}
 .sgb-spd{font-family:var(--mono,monospace);font-size:12px;color:var(--yel,#ffd12e)}
 .sgb-lifes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
 .sgb-life{padding:3px 0;font-size:12px;background:#06250f;border:1px solid var(--ok,#3ddc84);color:var(--ok,#3ddc84);cursor:pointer}
@@ -502,3 +502,6 @@ button.sgb-tag{background:transparent;font-family:inherit;cursor:pointer}
 .sgb-cycv{font-size:12px;margin-left:4px}
 .sgb-cycv.ok{color:var(--good,#3a7d44)}
 .sgb-cycv.bad{color:var(--bad,#b03030)}
+/* 12-14 전체 검토: 왼쪽 칸 머리의 이름이 단추 · 수치에 밀려 한 글자만 남던 것 — 이름에 최소 너비를 주고 모자라면 줄을 넘긴다 */
+.sgb-side .sgb-ph,.sgb-acthead{flex-wrap:wrap}
+.sgb-side .sgb-ph>b,.sgb-acthead>b{flex:1 1 4.5em;min-width:4.5em}

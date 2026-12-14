@@ -110,15 +110,29 @@
      시노비 전용 띠(10_fx.js judgeBand — 먹 붓 자국 · 주사위 눈 · 달성치/목표)로 방의 모두에게 띄운다 (battle.sg.fx kind 'judge'). */
   /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다.
      결과에 따라 이어지는 처리는 opt.then(결과) 으로 넘긴다 — 다시 굴릴 때 그 처리까지 다시 하게 */
-  /* 시트의 특기를 못 읽을 때 목표값을 묻는다 — 묻는 창이 막힌 브라우저에서는 판정을 그만둔다(멈추지 않게) */
+  /* 시트의 특기를 못 읽을 때(지정특기가 비어 있거나 특기표에 없는 이름) 목표값을 웹툴 창으로 묻는다 — 닫으면 판정을 그만둔다.
+     12-14 전체 검토: 브라우저 입력 창(prompt)이라 자동 진행 · 휴대폰에서 멈췄다(12-01 「브라우저 입력 창은 싫어함」) */
   function askGoal(skill) {
-    try {
-      const typed = prompt(`《${skill}》 판정 목표값 (시트의 특기를 읽을 수 없어 직접 적어요)`, '7');
-      return typed != null && +typed > 0 ? +typed : null;
-    } catch (e) {
-      A().toast(`《${skill}》 목표값을 물을 수 없어 판정을 건너뛰어요`);
-      return null;
-    }
+    return new Promise(resolve => {
+      const modal = A().openModal(
+        `<div class="mhead"><h2>판정 목표값</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">${skill ? `《${esc(skill)}》은(는) 특기표에 없어요.` : '지정특기가 비어 있어요 — 세션 노트 닌자 시트에서 지정특기를 고르면 저절로 셈해요.'} 이번 판정의 목표값을 적어 주세요.</div><div class="sgb-actline"><label class="sgb-mod">목표값 <input type="number" data-goal value="7" min="2" max="20"></label><span class="sgb-sp"></span><button type="button" class="btn pri" data-goalok>이 값으로 굴리기</button></div>`
+      );
+      let done = false;
+      const finish = value => {
+        if (done) return;
+        done = true;
+        resolve(value);
+      };
+      modal.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.x != null) return finish(null);
+        if (b.dataset.goalok == null) return;
+        const typed = +modal.querySelector('[data-goal]').value;
+        A().closeModal();
+        finish(typed > 0 ? typed : null);
+      });
+    });
   }
   /* 12-01 망령 「소지품 세개는 자동화도 해두고」 · 18:28 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 방에서 가장 최근에 굴린 판정 하나를 적어 두고(04_reroll noteJudge),
      신통환 · 둔갑부를 누르면 그 판정이 낸 결과를 되돌린 뒤 같은 조건으로 다시 굴려 뒤따르는 처리(opt.then)까지 다시 한다 */
@@ -193,7 +207,7 @@
     const auto = targetOf(id, skill);
     let goal = opt.goal != null ? opt.goal : auto ? auto.value : null;
     if (goal == null) {
-      goal = askGoal(skill);
+      goal = await askGoal(skill);
       if (goal == null) return null;
     }
     const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;

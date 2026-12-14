@@ -84,7 +84,10 @@
     el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>사이클 기록</h2><span class="sgb-sp"></span></div><p class="small muted">장면을 시작하면 칸이 생겨요. 선언은 장면 주인과 GM 이 적고, 전투 밖 판정 · 얻은 정보 · 맺은 감정 · 전투 끝은 저절로 붙어요.</p>${body}</div>`;
     el.onclick = e => {
       const b = e.target.closest('[data-cdel]');
-      if (b && confirm('이 장면 기록을 지울까요?')) A().set(['battle', 'sg', 'cyclog', b.dataset.cdel], null);
+      if (b)
+        A()
+          .askOk('이 장면 기록을 지울까요?', '지우기', '그만')
+          .then(yes => yes && A().set(['battle', 'sg', 'cyclog', b.dataset.cdel], null));
     };
     el.onchange = e => {
       const t = e.target;

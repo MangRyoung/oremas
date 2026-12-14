@@ -44,11 +44,14 @@
       return A().toast('플롯을 못 읽었어요: ' + e.message);
     }
     const missing = live.filter(c => !(plots[c.id] >= 1 && plots[c.id] <= 6));
-    if (
-      missing.length &&
-      !confirm(`아직 플롯을 안 낸 닌자: ${missing.map(c => c.name).join(' · ')}\n그래도 공개할까요? (안 낸 닌자는 대기선에 남아요)`)
-    )
-      return;
+    const goOn =
+      !missing.length ||
+      (await A().askOk(
+        `아직 플롯을 안 낸 닌자: ${missing.map(c => c.name).join(' · ')}\n그래도 공개할까요? (안 낸 닌자는 대기선에 남아요)`,
+        '공개',
+        '그만'
+      ));
+    if (!goOn) return;
     const ops = live.filter(c => plots[c.id]).flatMap(c => plotOps(c, plots[c.id]));
     ops.push([['battle', 'sg', 'phase'], 'open'], [['ready'], {}]);
     await A().setMany(ops);

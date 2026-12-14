@@ -22,7 +22,7 @@
   function sheetCardHtml(c) {
     const sheet = sheetOf(c.id) || {};
     const metas = [sheet.school, sheet.rank].filter(Boolean).map(metaHtml).join('');
-    const face = `<span class="sgb-shface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
+    const face = `<span class="sgb-shface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span>`;
     const state = c.dead ? '사망' : c.out ? '탈락' : `생명력 ${lifeLeft(c)}`;
     const href = noteHref(c);
     const sum = canEdit(c.id) ? `<button type="button" class="btn xs" data-tsum="${esc(c.id)}">한 장 요약</button>` : '';
@@ -44,7 +44,10 @@
     }
     noteCamp(() => el.isConnected && renderSheets(el));
     const L = chars();
-    const load = isGm() ? '<button type="button" class="btn sm" data-tload>닌자 불러오기</button>' : '';
+    const db = TABS.camp
+      ? `<a class="btn sm ghost" href="${esc(`${window.OM_NOTES.NOTES_URL}#c=${encodeURIComponent(TABS.camp)}&v=sgdb`)}" target="_blank" rel="noopener">시노비 DB</a>`
+      : '';
+    const load = db + (isGm() ? '<button type="button" class="btn sm" data-tload>닌자 불러오기</button>' : '');
     const empty = `<div class="empty">${isGm() ? '아직 방에 닌자가 없어요 — 「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : '아직 방에 닌자가 없어요 — GM 이 닌자를 불러오면 여기에 나와요.'}</div>`;
     el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>닌자 시트</h2><span class="sgb-sp"></span>${load}</div><p class="small muted">시트 고치기 · 공개 설정은 세션 노트에서 해요. 다른 닌자는 공개로 둔 것만 보여요.</p>${L.length ? `<div class="sgb-shgrid">${L.map(sheetCardHtml).join('')}</div>` : empty}</div>`;
     el.onclick = e => {
@@ -119,10 +122,16 @@
     el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>전투 기록</h2><span class="sgb-sp"></span><small class="muted">최근 ${HALL_MAX}번까지</small></div>${body}</div>`;
     el.onclick = e => {
       const b = e.target.closest('[data-hdelrow]');
-      if (b && confirm('이 전투 기록을 지울까요?'))
-        A().set(
-          ['battle', 'sg', 'hall'],
-          L.filter((_, i) => i !== +b.dataset.hdelrow)
+      if (!b) return;
+      A()
+        .askOk('이 전투 기록을 지울까요?', '지우기', '그만')
+        .then(
+          yes =>
+            yes &&
+            A().set(
+              ['battle', 'sg', 'hall'],
+              (meta().hall || []).filter((_, i) => i !== +b.dataset.hdelrow)
+            )
         );
     };
     el.onchange = e => {

@@ -38,6 +38,19 @@ window.OM_SG_UI = (() => {
     Object.entries(battle().trainers || {})
       .filter(([, t]) => t && t.sg)
       .map(([id, t]) => Object.assign({ id, name: t.name || id, image: t.image || '' }, t.sg));
+  /* 12-14 전체 검토: 그림 없는 닌자의 머리글자 — 방에 같은 첫 글자가 또 있으면(「시험 갑」 · 「시험 을」) 마지막 글자로 갈라 보인다 */
+  function initialOf(c) {
+    const name = String((c && c.name) || '').replace(/\s/g, '');
+    const first = name.slice(0, 1);
+    const clash = chars().some(
+      o =>
+        o.id !== c.id &&
+        String(o.name || '')
+          .replace(/\s/g, '')
+          .slice(0, 1) === first
+    );
+    return clash ? name.slice(-1) : first;
+  }
   const seated = id => !!(A().ST.state.seats || {})[id];
   const mine = id => A().ST.seat === id;
   const canEdit = id => isGm() || mine(id);
@@ -269,11 +282,14 @@ window.OM_SG_UI = (() => {
       return A().toast('플롯을 못 읽었어요: ' + e.message);
     }
     const missing = live.filter(c => !(plots[c.id] >= 1 && plots[c.id] <= 6));
-    if (
-      missing.length &&
-      !confirm(`아직 플롯을 안 낸 닌자: ${missing.map(c => c.name).join(' · ')}\n그래도 공개할까요? (안 낸 닌자는 대기선에 남아요)`)
-    )
-      return;
+    const goOn =
+      !missing.length ||
+      (await A().askOk(
+        `아직 플롯을 안 낸 닌자: ${missing.map(c => c.name).join(' · ')}\n그래도 공개할까요? (안 낸 닌자는 대기선에 남아요)`,
+        '공개',
+        '그만'
+      ));
+    if (!goOn) return;
     const ops = live.filter(c => plots[c.id]).flatMap(c => plotOps(c, plots[c.id]));
     ops.push([['battle', 'sg', 'phase'], 'open'], [['ready'], {}]);
     await A().setMany(ops);
@@ -429,15 +445,29 @@ window.OM_SG_UI = (() => {
      시노비 전용 띠(10_fx.js judgeBand — 먹 붓 자국 · 주사위 눈 · 달성치/목표)로 방의 모두에게 띄운다 (battle.sg.fx kind 'judge'). */
   /* 2D6 판정 한 번 — kind: 'hit' 명중 · 'info' 정보 · 'emo' 감정 · 'etc'. calm = 전투 밖 판정(펌블치에 속도를 안 쓴다). 결과를 채팅에 적고 {ok, fumble, special} 을 돌려준다.
      결과에 따라 이어지는 처리는 opt.then(결과) 으로 넘긴다 — 다시 굴릴 때 그 처리까지 다시 하게 */
-  /* 시트의 특기를 못 읽을 때 목표값을 묻는다 — 묻는 창이 막힌 브라우저에서는 판정을 그만둔다(멈추지 않게) */
+  /* 시트의 특기를 못 읽을 때(지정특기가 비어 있거나 특기표에 없는 이름) 목표값을 웹툴 창으로 묻는다 — 닫으면 판정을 그만둔다.
+     12-14 전체 검토: 브라우저 입력 창(prompt)이라 자동 진행 · 휴대폰에서 멈췄다(12-01 「브라우저 입력 창은 싫어함」) */
   function askGoal(skill) {
-    try {
-      const typed = prompt(`《${skill}》 판정 목표값 (시트의 특기를 읽을 수 없어 직접 적어요)`, '7');
-      return typed != null && +typed > 0 ? +typed : null;
-    } catch (e) {
-      A().toast(`《${skill}》 목표값을 물을 수 없어 판정을 건너뛰어요`);
-      return null;
-    }
+    return new Promise(resolve => {
+      const modal = A().openModal(
+        `<div class="mhead"><h2>판정 목표값</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">${skill ? `《${esc(skill)}》은(는) 특기표에 없어요.` : '지정특기가 비어 있어요 — 세션 노트 닌자 시트에서 지정특기를 고르면 저절로 셈해요.'} 이번 판정의 목표값을 적어 주세요.</div><div class="sgb-actline"><label class="sgb-mod">목표값 <input type="number" data-goal value="7" min="2" max="20"></label><span class="sgb-sp"></span><button type="button" class="btn pri" data-goalok>이 값으로 굴리기</button></div>`
+      );
+      let done = false;
+      const finish = value => {
+        if (done) return;
+        done = true;
+        resolve(value);
+      };
+      modal.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.x != null) return finish(null);
+        if (b.dataset.goalok == null) return;
+        const typed = +modal.querySelector('[data-goal]').value;
+        A().closeModal();
+        finish(typed > 0 ? typed : null);
+      });
+    });
   }
   /* 12-01 망령 「소지품 세개는 자동화도 해두고」 · 18:28 「판정직후 사용 누르면 기존 판정 결과를 되돌리고 리롤 시키게 해」: 방에서 가장 최근에 굴린 판정 하나를 적어 두고(04_reroll noteJudge),
      신통환 · 둔갑부를 누르면 그 판정이 낸 결과를 되돌린 뒤 같은 조건으로 다시 굴려 뒤따르는 처리(opt.then)까지 다시 한다 */
@@ -512,7 +542,7 @@ window.OM_SG_UI = (() => {
     const auto = targetOf(id, skill);
     let goal = opt.goal != null ? opt.goal : auto ? auto.value : null;
     if (goal == null) {
-      goal = askGoal(skill);
+      goal = await askGoal(skill);
       if (goal == null) return null;
     }
     const ambition = henCount(c, 'hit_up') ? (opt.kind === 'hit' ? 1 : -1) : 0;
@@ -1731,9 +1761,10 @@ window.OM_SG_UI = (() => {
      12-01 망령 「범위계가 아닌 인법은 한 명만」: 자동화 구문에 범위가 없으면 한 명만(동그라미 고르기), 범위N 이면 N명까지 · 범위면 원하는 만큼(체크).
      12-01 15:40 망령 「인법도 대상지정 칸을 저런 식으로 하지 말고 좀 더 압축 … 줄을 넘기지 않고」: 상대는 이름 알약 대신 얼굴 동그라미(그림이 없으면 이름 두 글자 · 이름은 풍선말),
      보정 칸은 「보정」을 눌러야 펼쳐진다(자동화 구문이 읽은 값이 있으면 펼친 채) — 상대 · 보정 · 쓰기가 한 줄 */
-  const faceHtml = c => `<span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}"></span>`;
+  const faceHtml = c =>
+    `<span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image || !c.id ? '' : esc(initialOf(c))}</span>`;
   const targetChipHtml = (t, input) =>
-    `<label class="sgb-tgt" title="${esc(t.name)}"><input ${input} value="${esc(t.id)}"><span style="${t.image ? `background-image:url('${cssu(t.image)}')` : ''}">${t.image ? '' : esc(t.name.slice(0, 2))}</span></label>`;
+    `<label class="sgb-tgt" title="${esc(t.name)}"><input ${input} value="${esc(t.id)}"><span style="${t.image ? `background-image:url('${cssu(t.image)}')` : ''}">${t.image ? '' : esc(initialOf(t))}</span></label>`;
   function ninpoUseHtml(c, n, index, foes, locked) {
     if (n.type === '장비') return '<small class="muted">장비 — 늘 적용</small>';
     const attack = n.type === '공격';
@@ -2511,7 +2542,7 @@ window.OM_SG_UI = (() => {
         area.appendChild(tk);
       }
       tk.title = c.name;
-      tk.textContent = c.image ? '' : c.name.slice(0, 1);
+      tk.textContent = c.image ? '' : initialOf(c);
       tk.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
       tk.className = `sgb-tk ${c.pos == null ? 'wait' : sizeOf(c).cls} ${c.out ? 'out' : ''} ${c.dead ? 'dead' : ''} ${c.kind !== '닌자' ? 'npc' : ''} ${mine(c.id) ? 'mine' : ''}`;
       if (c.pos == null) {
@@ -2679,7 +2710,10 @@ window.OM_SG_UI = (() => {
     el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>사이클 기록</h2><span class="sgb-sp"></span></div><p class="small muted">장면을 시작하면 칸이 생겨요. 선언은 장면 주인과 GM 이 적고, 전투 밖 판정 · 얻은 정보 · 맺은 감정 · 전투 끝은 저절로 붙어요.</p>${body}</div>`;
     el.onclick = e => {
       const b = e.target.closest('[data-cdel]');
-      if (b && confirm('이 장면 기록을 지울까요?')) A().set(['battle', 'sg', 'cyclog', b.dataset.cdel], null);
+      if (b)
+        A()
+          .askOk('이 장면 기록을 지울까요?', '지우기', '그만')
+          .then(yes => yes && A().set(['battle', 'sg', 'cyclog', b.dataset.cdel], null));
     };
     el.onchange = e => {
       const t = e.target;
@@ -3219,7 +3253,7 @@ window.OM_SG_UI = (() => {
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`)
       .join('');
-    const portrait = `<button type="button" class="sgb-portrait" ${sum} style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(c.name.slice(0, 1))}</button>`;
+    const portrait = `<button type="button" class="sgb-portrait" ${sum} style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</button>`;
     const buttons = !own
       ? ''
       : `<button type="button" class="btn xs pri" data-judgeopen="${esc(c.id)}" title="판정 · 명중 · 감정 맺기 · 거처 얻기 · 비밀 얻기">🎲 판정</button><button type="button" class="btn xs" data-act="${esc(c.id)}|ninpo" title="인법 · 오의 · 정보 넘기기">인법</button>`;
@@ -3480,7 +3514,7 @@ window.OM_SG_UI = (() => {
     const c = charOf(id);
     const sheet = sheetOf(id) || {};
     const head = [sheet.school, sheet.sub, sheet.rank, sheet.cover, sheet.belief].filter(Boolean).map(metaHtml).join('');
-    const face = `<span class="sgb-sumface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
+    const face = `<span class="sgb-sumface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span>`;
     const modal = A().openModal(
       `<div class="sgb-sum"><div class="sgb-sumhead">${face}<div><h2>${esc(c.name)}</h2><div class="sgb-ninhead">${head}</div></div><span class="sgb-sp"></span><button class="btn ghost" data-x>닫기</button></div>${panelHtml(c)}${infoHtml(c)}${sumSheetHtml(id, sheet, sumFeelHtml(c))}</div>`
     );
@@ -3524,7 +3558,7 @@ window.OM_SG_UI = (() => {
   function sheetCardHtml(c) {
     const sheet = sheetOf(c.id) || {};
     const metas = [sheet.school, sheet.rank].filter(Boolean).map(metaHtml).join('');
-    const face = `<span class="sgb-shface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc((c.name || '').slice(0, 1))}</span>`;
+    const face = `<span class="sgb-shface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span>`;
     const state = c.dead ? '사망' : c.out ? '탈락' : `생명력 ${lifeLeft(c)}`;
     const href = noteHref(c);
     const sum = canEdit(c.id) ? `<button type="button" class="btn xs" data-tsum="${esc(c.id)}">한 장 요약</button>` : '';
@@ -3546,7 +3580,10 @@ window.OM_SG_UI = (() => {
     }
     noteCamp(() => el.isConnected && renderSheets(el));
     const L = chars();
-    const load = isGm() ? '<button type="button" class="btn sm" data-tload>닌자 불러오기</button>' : '';
+    const db = TABS.camp
+      ? `<a class="btn sm ghost" href="${esc(`${window.OM_NOTES.NOTES_URL}#c=${encodeURIComponent(TABS.camp)}&v=sgdb`)}" target="_blank" rel="noopener">시노비 DB</a>`
+      : '';
+    const load = db + (isGm() ? '<button type="button" class="btn sm" data-tload>닌자 불러오기</button>' : '');
     const empty = `<div class="empty">${isGm() ? '아직 방에 닌자가 없어요 — 「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : '아직 방에 닌자가 없어요 — GM 이 닌자를 불러오면 여기에 나와요.'}</div>`;
     el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>닌자 시트</h2><span class="sgb-sp"></span>${load}</div><p class="small muted">시트 고치기 · 공개 설정은 세션 노트에서 해요. 다른 닌자는 공개로 둔 것만 보여요.</p>${L.length ? `<div class="sgb-shgrid">${L.map(sheetCardHtml).join('')}</div>` : empty}</div>`;
     el.onclick = e => {
@@ -3621,10 +3658,16 @@ window.OM_SG_UI = (() => {
     el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>전투 기록</h2><span class="sgb-sp"></span><small class="muted">최근 ${HALL_MAX}번까지</small></div>${body}</div>`;
     el.onclick = e => {
       const b = e.target.closest('[data-hdelrow]');
-      if (b && confirm('이 전투 기록을 지울까요?'))
-        A().set(
-          ['battle', 'sg', 'hall'],
-          L.filter((_, i) => i !== +b.dataset.hdelrow)
+      if (!b) return;
+      A()
+        .askOk('이 전투 기록을 지울까요?', '지우기', '그만')
+        .then(
+          yes =>
+            yes &&
+            A().set(
+              ['battle', 'sg', 'hall'],
+              (meta().hall || []).filter((_, i) => i !== +b.dataset.hdelrow)
+            )
         );
     };
     el.onchange = e => {
@@ -3737,7 +3780,10 @@ window.OM_SG_UI = (() => {
         .set(['battle', 'sg', 'ougiNow'], null)
         .then(() => ougiEffect(now));
     }
-    if (D.end != null) return confirm('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.') && nextRound(true);
+    if (D.end != null)
+      return A()
+        .askOk('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.', '전투 끝', '그만')
+        .then(yes => yes && nextRound(true));
     if (D.plot) {
       const [id, n] = D.plot.split('|');
       MY.plots[id] = +n;
@@ -3789,7 +3835,10 @@ window.OM_SG_UI = (() => {
       ]);
       return A().sysLog(`${c.name} — ${c.out ? '전투에 복귀' : '탈락'}`, 'battle');
     }
-    if (D.rm && confirm('이 닌자를 방에서 뺄까요?')) return A().set(['battle', 'trainers', D.rm], null);
+    if (D.rm)
+      return A()
+        .askOk('이 닌자를 방에서 뺄까요?', '빼기', '그만')
+        .then(yes => yes && A().set(['battle', 'trainers', D.rm], null));
   }
   function onChange(e) {
     const t = e.target;

@@ -37,6 +37,19 @@ window.OM_SG_UI = (() => {
     Object.entries(battle().trainers || {})
       .filter(([, t]) => t && t.sg)
       .map(([id, t]) => Object.assign({ id, name: t.name || id, image: t.image || '' }, t.sg));
+  /* 12-14 전체 검토: 그림 없는 닌자의 머리글자 — 방에 같은 첫 글자가 또 있으면(「시험 갑」 · 「시험 을」) 마지막 글자로 갈라 보인다 */
+  function initialOf(c) {
+    const name = String((c && c.name) || '').replace(/\s/g, '');
+    const first = name.slice(0, 1);
+    const clash = chars().some(
+      o =>
+        o.id !== c.id &&
+        String(o.name || '')
+          .replace(/\s/g, '')
+          .slice(0, 1) === first
+    );
+    return clash ? name.slice(-1) : first;
+  }
   const seated = id => !!(A().ST.state.seats || {})[id];
   const mine = id => A().ST.seat === id;
   const canEdit = id => isGm() || mine(id);

@@ -103,7 +103,10 @@
         .set(['battle', 'sg', 'ougiNow'], null)
         .then(() => ougiEffect(now));
     }
-    if (D.end != null) return confirm('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.') && nextRound(true);
+    if (D.end != null)
+      return A()
+        .askOk('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.', '전투 끝', '그만')
+        .then(yes => yes && nextRound(true));
     if (D.plot) {
       const [id, n] = D.plot.split('|');
       MY.plots[id] = +n;
@@ -155,7 +158,10 @@
       ]);
       return A().sysLog(`${c.name} — ${c.out ? '전투에 복귀' : '탈락'}`, 'battle');
     }
-    if (D.rm && confirm('이 닌자를 방에서 뺄까요?')) return A().set(['battle', 'trainers', D.rm], null);
+    if (D.rm)
+      return A()
+        .askOk('이 닌자를 방에서 뺄까요?', '빼기', '그만')
+        .then(yes => yes && A().set(['battle', 'trainers', D.rm], null));
   }
   function onChange(e) {
     const t = e.target;
