@@ -323,14 +323,16 @@ window.OM_SG_UI = (() => {
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'peek'], null]);
     if (!end) roundEndRolls();
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
-    ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
+    /* 12-14 전체 검토: 쓰는 순간 방 상태가 바로 바뀌므로 다음 라운드 수는 쓰기 전에 잡는다(알림이 한 라운드 앞서 나갔다) */
+    const nextNo = end ? 1 : round() + 1;
+    ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], nextNo], [['ready'], {}]);
     if (end) chars().forEach(c => c.dead || ops.push([path(c.id, 'out'), false]));
     if (end) chars().forEach(c => c.yoma && ops.push([path(c.id, 'yoma'), null]));
     /* 12-01 17:52 점검: 전투가 끝나면 그 전투에서만 쓰던 것(마지막 판정 · 손으로 고친 펌블치 · 걸려 있던 대미지 · 고르기)을 치운다 */
     if (end) ops.push([['battle', 'sg', 'lastJudge'], null]);
     if (end) chars().forEach(c => ops.push([path(c.id, 'fumbleMod'), null], [path(c.id, 'hurt'), null], [path(c.id, 'shot'), null]));
     await A().setMany(ops);
-    A().sysLog(end ? '【전투 종료】' : `【라운드 ${round() + 1}】 플롯을 정해 주세요`, 'battle');
+    A().sysLog(end ? '【전투 종료】' : `【라운드 ${nextNo}】 플롯을 정해 주세요`, 'battle');
   }
 
   /* ── 조각 04_judge.js — 시트 읽기 · 목표값 · 2D6 판정 · 효과음 ── */
@@ -1642,7 +1644,10 @@ window.OM_SG_UI = (() => {
         `불사신 — ${fixed ? `【${fixed}】 ${MOD_AUTO[fixed].healFrom}` : `1D6(${roll})`} − 쓴 횟수 ${uses}${modSum(o, 'healLess') ? ` − ${modSum(o, 'healLess')}` : ''} = 생명력 ${amount}점 회복 (칸을 눌러 주세요)`
       );
     }
-    if (base.guard) plan.lines.push(`절대방어 — 생명력 감소를 ${base.guard + modSum(o, 'guard')}점까지 줄여요 (꺼진 칸을 다시 눌러 되돌려 주세요)`);
+    if (base.guard) {
+      plan.guard = base.guard + modSum(o, 'guard');
+      plan.lines.push(`절대방어 — 생명력 감소를 ${plan.guard}점까지 줄여요`);
+    }
     if (base.note) plan.lines.push(base.note);
     if (modHas(o, 'payLife')) plan.lines.push(`【생명소비】 — 생명력 ${uses}점을 내야 해요 (칸을 눌러 주세요)`);
     for (const m of modsOf(o)) {
@@ -1653,8 +1658,41 @@ window.OM_SG_UI = (() => {
     return plan;
   }
   /* 오의 효과를 실제로 적용 — 처음 보는 오의는 바로, 이미 본 오의는 깨기 판정을 기다렸다가 쓴 쪽이 「오의 효과 적용」을 누른다 */
+  /* 12-14 전체 검토: 절대방어는 글만 띄우고 사람이 칸을 되돌려야 했다 — 그 닌자에게 걸려 있는 대미지(동시 행동으로 미뤄 둔 것 held · 굴리기 전 접근전 hurt · 고르기 전 사격전 shot)를
+     경감 점수만큼 먼저 깎는다. 걸린 것이 없으면(이미 칸을 잃은 뒤) 예전처럼 칸을 눌러 되돌리라고 알린다. 상태이상(집단전)은 생명력 감소가 아니라 안 깎는다 */
+  async function applyGuard(id, amount) {
+    const c = charOf(id);
+    let left = amount;
+    const take = points => {
+      const cut = Math.min(left, Math.max(0, +points || 0));
+      left -= cut;
+      return (+points || 0) - cut;
+    };
+    const ops = [];
+    const held = (meta().held || []).map(h =>
+      h.id !== id
+        ? h
+        : Object.assign({}, h, { list: h.list.map(d => (d.kind === '집단전' ? d : Object.assign({}, d, { n: take(d.n) }))).filter(d => d.n > 0) })
+    );
+    if (left < amount) ops.push([['battle', 'sg', 'held'], held.filter(h => h.list.length)]);
+    const before = left;
+    const hurt = take(c.hurt);
+    if (left < before) ops.push([path(id, 'hurt'), hurt || null]);
+    const beforeShot = left;
+    const shot = c.shot ? take(c.shot.n) : 0;
+    if (left < beforeShot) ops.push([path(id, 'shot'), shot ? Object.assign({}, c.shot, { n: shot }) : null]);
+    if (ops.length) await A().setMany(ops);
+    const blocked = amount - left;
+    A().sysLog(
+      blocked
+        ? `절대방어 — ${c.name}에게 걸려 있던 대미지 ${blocked}점을 막았어요${left ? ` (남은 경감 ${left}점 — 이미 잃은 칸이 있으면 눌러 되돌려 주세요)` : ''}`
+        : `절대방어 — ${c.name}에게 걸려 있는 대미지가 없어요. 이미 잃은 칸을 ${amount}점까지 눌러 되돌려 주세요`,
+      'battle'
+    );
+  }
   async function ougiEffect(now) {
     if ((now.lines || []).length) await A().sysLog(now.lines.join('\n'), 'battle');
+    if (now.guard) await applyGuard(now.id, now.guard);
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
   }
   async function ougiHit(now, target) {
@@ -1682,7 +1720,7 @@ window.OM_SG_UI = (() => {
     const mods = modsOf(o);
     A().closeModal();
     await A().sysLog(
-      `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${o.desc ? '\n「' + o.desc + '」' : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 파훼${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
+      `【오의】 ${c.name}${now.targets.length ? ' → ' + now.targets.map(t => charOf(t).name).join(' · ') : ''} 『${o.n || '이름 없는 오의'}』 — ${o.fx || ''} · 지정특기 《${o.skill || ''}》${mods.length ? ' · 개조 ' + mods.join(' · ') : ''} · ${uses}번째${o.desc ? '\n「' + o.desc + '」' : ''}${canBreak ? `\n이미 본 오의 — 정보를 가진 사람은 《${o.skill}》 판정으로 오의 파훼${plan.breakMod ? ` (보정 ${plan.breakMod})` : ''}. 아무도 안 깨면 쓴 쪽이 「오의 효과 적용」` : ''}${byRoll ? `\n오의 정보는 간파 판정 《${o.skill || ''}》에 성공해야 얻어요` : '\n지켜본 사람은 이 오의의 정보를 얻어요'}`,
       'battle'
     );
     await A().setMany([
@@ -2905,16 +2943,14 @@ window.OM_SG_UI = (() => {
   /* 사이클 끝(GM): 상태이상 회복 판정(cycleEnd)을 돌린 뒤 다음 사이클로 — 마지막 사이클이면 클라이맥스 페이즈를 알린다 */
   async function nextCycle() {
     await cycleEnd();
-    const last = cycleNow() >= cycleMax();
+    const was = cycleNow();
+    const last = was >= cycleMax();
     await A().setMany([
       [['battle', 'sg', 'scene'], null],
-      [['battle', 'sg', 'cycle'], last ? cycleNow() : cycleNow() + 1],
+      [['battle', 'sg', 'cycle'], last ? was : was + 1],
       [['battle', 'sg', 'climax'], last ? true : null]
     ]);
-    A().sysLog(
-      last ? `【사이클 ${cycleNow()} 끝】 메인 페이즈가 끝났어요 — 클라이맥스 페이즈` : `【사이클 ${cycleNow() + 1}】 장면을 시작해 주세요`,
-      'battle'
-    );
+    A().sysLog(last ? `【사이클 ${was} 끝】 메인 페이즈가 끝났어요 — 클라이맥스 페이즈` : `【사이클 ${was + 1}】 장면을 시작해 주세요`, 'battle');
   }
   /* 감정 판정: 성공하면 감정표 1D6 을 굴려 두 사람에게 emoPick 을 적는다 — 각자(와 GM) 패널에서 플러스 · 마이너스 가운데 하나를 고른다 */
   async function emoJudge(id, targetId, skill, mod) {

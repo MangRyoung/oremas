@@ -85,13 +85,15 @@
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'peek'], null]);
     if (!end) roundEndRolls();
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
-    ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], end ? 1 : round() + 1], [['ready'], {}]);
+    /* 12-14 전체 검토: 쓰는 순간 방 상태가 바로 바뀌므로 다음 라운드 수는 쓰기 전에 잡는다(알림이 한 라운드 앞서 나갔다) */
+    const nextNo = end ? 1 : round() + 1;
+    ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], nextNo], [['ready'], {}]);
     if (end) chars().forEach(c => c.dead || ops.push([path(c.id, 'out'), false]));
     if (end) chars().forEach(c => c.yoma && ops.push([path(c.id, 'yoma'), null]));
     /* 12-01 17:52 점검: 전투가 끝나면 그 전투에서만 쓰던 것(마지막 판정 · 손으로 고친 펌블치 · 걸려 있던 대미지 · 고르기)을 치운다 */
     if (end) ops.push([['battle', 'sg', 'lastJudge'], null]);
     if (end) chars().forEach(c => ops.push([path(c.id, 'fumbleMod'), null], [path(c.id, 'hurt'), null], [path(c.id, 'shot'), null]));
     await A().setMany(ops);
-    A().sysLog(end ? '【전투 종료】' : `【라운드 ${round() + 1}】 플롯을 정해 주세요`, 'battle');
+    A().sysLog(end ? '【전투 종료】' : `【라운드 ${nextNo}】 플롯을 정해 주세요`, 'battle');
   }
 

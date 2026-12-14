@@ -35,16 +35,14 @@
   /* 사이클 끝(GM): 상태이상 회복 판정(cycleEnd)을 돌린 뒤 다음 사이클로 — 마지막 사이클이면 클라이맥스 페이즈를 알린다 */
   async function nextCycle() {
     await cycleEnd();
-    const last = cycleNow() >= cycleMax();
+    const was = cycleNow();
+    const last = was >= cycleMax();
     await A().setMany([
       [['battle', 'sg', 'scene'], null],
-      [['battle', 'sg', 'cycle'], last ? cycleNow() : cycleNow() + 1],
+      [['battle', 'sg', 'cycle'], last ? was : was + 1],
       [['battle', 'sg', 'climax'], last ? true : null]
     ]);
-    A().sysLog(
-      last ? `【사이클 ${cycleNow()} 끝】 메인 페이즈가 끝났어요 — 클라이맥스 페이즈` : `【사이클 ${cycleNow() + 1}】 장면을 시작해 주세요`,
-      'battle'
-    );
+    A().sysLog(last ? `【사이클 ${was} 끝】 메인 페이즈가 끝났어요 — 클라이맥스 페이즈` : `【사이클 ${was + 1}】 장면을 시작해 주세요`, 'battle');
   }
   /* 감정 판정: 성공하면 감정표 1D6 을 굴려 두 사람에게 emoPick 을 적는다 — 각자(와 GM) 패널에서 플러스 · 마이너스 가운데 하나를 고른다 */
   async function emoJudge(id, targetId, skill, mod) {
