@@ -23,12 +23,26 @@ window.OM_TOUR = (() => {
     {
       s: '#sceneTabs',
       t: '장면 탭',
-      d: 'RP · 배틀 · 시트 · 관계도 · 캘린더 · 제보 · 튜토리얼. GM 이 무대(RP · 배틀)를 바꾸면 모두 그쪽으로 따라가고, 나머지 탭은 각자 본다.'
+      d: 'RP · 배틀 · 시트 · 관계도 · 캘린더 · 제보 · 튜토리얼. GM 이 무대(RP · 배틀)를 바꾸면 모두 그쪽으로 따라가고, 나머지 탭은 각자 본다.',
+      dSg: 'RP · 플롯 · 시트 · 관계도 · 사이클 기록 · 전투 기록. GM 이 무대(RP · 플롯)를 바꾸면 모두 그쪽으로 따라가고, 나머지 탭은 각자 본다.'
     },
     { s: '#presence', t: '접속 중', d: '지금 들어와 있는 사람. 누르면 전체 목록 창이 열리고, 거기서 내 이름도 바꾼다.' },
-    { s: '#seatBtn', t: '자리', d: '내 트레이너 자리에 앉는다. 앉으면 내 시트와 포켓몬을 고칠 수 있다.', only: 'view', ms: MENU },
+    {
+      s: '#seatBtn',
+      t: '자리',
+      d: '내 트레이너 자리에 앉는다. 앉으면 내 시트와 포켓몬을 고칠 수 있다.',
+      dSg: '내 닌자 자리에 앉는다. 앉으면 플롯을 내고 내 닌자로 판정 · 인법 · 오의를 쓴다.',
+      only: 'view',
+      ms: MENU
+    },
     { v: 'rp', m: 'scene', s: '.rpinput', t: '입력줄', d: '화자를 고르고 대사나 지문을 친다. 표정 · 자동/대사/지문 단추도 여기.' },
-    { v: 'rp', s: '[data-rp="phone"],#mbar [data-m="phone"]', t: '휴대폰', d: '게임 안 휴대폰. 문자 · 연락처 · SNS · 캘린더.' },
+    {
+      v: 'rp',
+      s: '[data-rp="phone"],#mbar [data-m="phone"]',
+      t: '휴대폰',
+      d: '게임 안 휴대폰. 문자 · 연락처 · SNS · 캘린더.',
+      dSg: '게임 안 휴대폰. 연락처 · 문자 · 메모장 · SNS.'
+    },
     { v: 'rp', s: '[data-rp="gm"]', t: 'GM 콘솔', d: '배경 · 음악 · 공지 · 연출 · 지도 · 투표가 모여 있다.', gm: 1 },
     { pc: 1, s: '#side', t: '채팅', d: '세션 로그와 잡담. 주사위는 /r 1d100, 귓속말은 /w 이름 메시지.' },
     { mo: 1, s: '#mbar', t: '아래 바', d: '무대 · 채팅 · 휴대폰 · 맨 위 · 메뉴(☰). 상단 단추는 ☰ 안에 있다.' },
@@ -263,6 +277,9 @@ window.OM_TOUR = (() => {
     run(c, { title: '화면에서 찾기' });
   }
 
+  /* 12-14 시노비 전체 검토(PL 자리): 시노비 방의 PL 에게도 「트레이너 · 포켓몬 · 배틀」로 짚어 줬다 — 시노비 방이면 dSg 풀이를 쓴다 */
+  const sgRoom = () => (((window.OM_APP.ST.state || {}).rp || {}).sys || '') === 'sg';
+  const baseSteps = () => (sgRoom() ? BASE.map(step => (step.dSg ? Object.assign({}, step, { d: step.dSg }) : step)) : BASE);
   /* ----- 처음 들어온 방: 둘러보기 쪽지 ----- */
   const KEY = () => 'om_tour_' + role();
   const seen = () => {
@@ -291,7 +308,7 @@ window.OM_TOUR = (() => {
       }
       mark();
       d.remove();
-      if (b.dataset.ta === 'go') run(BASE, { title: '처음 둘러보기' });
+      if (b.dataset.ta === 'go') run(baseSteps(), { title: '처음 둘러보기' });
     };
     /* 11-03 감우 (검토 19): 20초 뒤 작은 칩으로 접힌다 (누르면 다시 펼침). 창(모달)이 열려 있는 동안은 CSS 가 숨긴다 */
     setTimeout(() => {
@@ -307,5 +324,5 @@ window.OM_TOUR = (() => {
     tick = null;
     setTimeout(offer, 900);
   }, 700);
-  return { run, find, has, close, base: () => run(BASE, { title: '처음 둘러보기' }), FIND };
+  return { run, find, has, close, base: () => run(baseSteps(), { title: '처음 둘러보기' }), FIND };
 })();
