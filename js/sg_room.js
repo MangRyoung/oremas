@@ -1437,6 +1437,8 @@ window.OM_SG_UI = (() => {
     const alive = FIELDS.filter(f => (c.life || {})[f] !== false);
     const need = Math.min(+c.shot.n, alive.length);
     const spare = Math.min(+c.shot.n - need, (+c.ex || 0) - (+c.exLost || 0));
+    /* 12-14 전체 검토: 남은 분야가 잃을 수와 같으면 고를 것이 없다 — 창 없이 바로 처리 */
+    if (alive.length === need) return takeShot(c, alive, spare);
     const m = A().openModal(
       `<h3>${shotKind(c)} 대미지 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">${esc(c.shot.from ? c.shot.from + ' 쪽' : '공격한 쪽')}이 잃을 분야 ${need}개를 골라요${spare > 0 ? ` · 남는 ${spare}점은 추가 생명력에서` : ''}</div>
       ${skillTableHtml(id, '')}<div class="small muted" style="margin:6px 0">표의 분야 이름을 눌러도 골라져요.</div>
@@ -1455,16 +1457,19 @@ window.OM_SG_UI = (() => {
       const picked = [...m.querySelectorAll('.sgb-shot input:checked')].map(x => x.value);
       if (picked.length !== need) return A().toast(`분야를 ${need}개 골라 주세요 (지금 ${picked.length}개)`);
       A().closeModal();
-      A().setMany([
-        ...picked.map(f => [path(id, 'life', f), false]),
-        ...(spare > 0 ? [[path(id, 'exLost'), (+c.exLost || 0) + spare]] : []),
-        [path(id, 'shot'), null]
-      ]);
-      A().sysLog(
-        `${c.name} — ${shotKind(c)} 대미지: ${picked.join(' · ') || '분야 없음'}${spare > 0 ? ` · 추가 생명력 ${spare}` : ''} 잃음${c.shot.from ? ` (${c.shot.from} 쪽이 고름)` : ''}`,
-        'battle'
-      );
+      takeShot(c, picked, spare);
     };
+  }
+  function takeShot(c, picked, spare) {
+    A().setMany([
+      ...picked.map(f => [path(c.id, 'life', f), false]),
+      ...(spare > 0 ? [[path(c.id, 'exLost'), (+c.exLost || 0) + spare]] : []),
+      [path(c.id, 'shot'), null]
+    ]);
+    A().sysLog(
+      `${c.name} — ${shotKind(c)} 대미지: ${picked.join(' · ') || '분야 없음'}${spare > 0 ? ` · 추가 생명력 ${spare}` : ''} 잃음${c.shot.from ? ` (${c.shot.from} 쪽이 고름)` : ''}`,
+      'battle'
+    );
   }
   /* 12-01 17:06 망령 「같은 플롯일 땐 공격 처리가 즉시 적용되는게 아니라 플롯에서 다 행동 끝나면 동시 적용 처리 되는 룰도」:
      때린 닌자와 같은 속도 칸에 다른 닌자가 있으면(동시 행동) 대미지를 바로 넣지 않고 방에 모아 둔다(battle.sg.held) —

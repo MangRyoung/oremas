@@ -157,7 +157,7 @@ window.OM_NOTES = (() => {
              : ''
          }
     ${gm ? `<p class="small dim" style="margin-top:10px">${secOf(L.id) ? '이 브라우저의 세션 노트 권한(계정 또는 GM 비밀구)으로 가져온다 — 노트에서 GM 이면 「GM만」 문서까지.' : '이 브라우저에는 세션 노트 GM 비밀구가 없어 「모두」로 공개된 것만 가져온다. 세션 노트를 GM 으로 한 번 열면 다음부터 같이 쓴다.'}</p><div class="row" style="gap:6px;margin-top:6px"><button class="btn sm ghost" data-nt="wclean" title="관계도 연동이 예전에 노트 「인물」 항목으로 올린 던전 야생(「야생 · …」, 웹툴이 만든 것만)을 노트에서 지운다">🧹 노트의 야생 인물 정리</button><button class="btn sm ghost" data-nt="other">다른 캠페인과 잇기</button><button class="btn sm ghost" data-nt="unlink">잇기 풀기</button></div>` : ''}`
-       : `<p style="margin-top:0">세션 노트 캠페인과 이으면, 지도 · 관계도를 캠페인을 다시 고르지 않고 한 번에 가져오고, 세션 노트 시트에서 「⚔ 웹툴로」 를 누르면 이 방으로 트레이너를 보낸다.</p><div class="row"><button class="btn pri" data-nt="other">캠페인 고르기</button></div>`
+       : `<p style="margin-top:0">세션 노트 캠페인과 이으면, 지도 · 관계도를 캠페인을 다시 고르지 않고 한 번에 가져오고, ${((A().ST.state || {}).rp || {}).sys === 'sg' ? '이 방의 「닌자 불러오기」 · 장면표 · 도안이 그 캠페인의 닌자 시트를 읽는다.' : '세션 노트 시트에서 「⚔ 웹툴로」 를 누르면 이 방으로 트레이너를 보낸다.'}</p><div class="row"><button class="btn pri" data-nt="other">캠페인 고르기</button></div>`
    }`);
     md.querySelectorAll('[data-nt]').forEach(
       b =>
