@@ -24,7 +24,6 @@ function packs() {
 }
 function build(W, pack, opts) {
   opts = opts || {};
-  const SP = species();
   const rank = (pack.lv && pack.lv.육성) || opts.rank || 'C';
   const tdoc = {
     id: 'wild_' + (pack.id || 'x'),
@@ -64,26 +63,6 @@ function build(W, pack, opts) {
       return x;
     }
     throw new Error('무리 「' + pack.name + '」 에 야생 DB 가 아닌 항목이 있어요 (가상 종은 빠졌어요): ' + JSON.stringify(m));
-    const base = sp.base.slice();
-    if (m.boss) base[0] += 15;
-    const doc = {
-      id: `${tdoc.id}_${i}`,
-      data: {
-        name: m.name || sp.name,
-        t1: sp.types[0] || '-',
-        t2: sp.types[1] || '-',
-        base,
-        ability: sp.ability || '',
-        item: '',
-        moves: (m.moves || sp.moves || []).map(n => ({ name: n })),
-        pride: m.boss ? 'B' : sp.pride || 'C',
-        dist: +(m.dist || 0) + (+pack.lvAdd || 0),
-        pots: []
-      }
-    };
-    const x = W.OM_IMPORT.pokemon(doc, tr);
-    tag(x, m.boss);
-    return x;
   });
   return { trainer: tr, mons };
 }
