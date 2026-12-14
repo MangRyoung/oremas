@@ -7678,7 +7678,7 @@ window.OM_RP_UI = (() => {
     if (!plan.n && !Object.keys(plan.add).length) return A().toast(`가져올 새 곡이 없다${skip ? ' (' + skip + '은 건너뜀)' : ''}`);
     const X = bgmX();
     for (const g in plan.add) X.add[g] = Object.assign({}, X.add[g] || {}, plan.add[g]);
-    await A().set(['rp', 'bgmX'], X);
+    await saveBgmX(X);
     BG.pull = null;
     A().toast(`「${name || id}」에서 ${plan.n}곡을 가져왔다${skip ? ' (' + skip + '은 건너뜀)' : ''}`);
     re();
@@ -7893,7 +7893,7 @@ window.OM_RP_UI = (() => {
       X.add[g][t] = direct(u);
       delete X.del[g + '\u0001' + t];
       BG.ed = more ? { g, sn0: '', t: '', u: '' } : null;
-      await A().set(['rp', 'bgmX'], X);
+      await saveBgmX(X);
       A().toast(`「${t}」 ${E.sn0 ? '고쳤다' : '넣었다'}`);
       re();
       if (more) {
@@ -8038,7 +8038,7 @@ window.OM_RP_UI = (() => {
             const X = bgmX();
             if (X.add[g] && X.add[g][sn]) delete X.add[g][sn];
             else X.del[g + '\u0001' + sn] = 1;
-            await A().set(['rp', 'bgmX'], X);
+            await saveBgmX(X);
             return re();
           }
           if (k === 'pull') {
@@ -8064,7 +8064,7 @@ window.OM_RP_UI = (() => {
             const X = bgmX();
             X.add[n.trim()] = X.add[n.trim()] || {};
             delete X.del[n.trim()];
-            await A().set(['rp', 'bgmX'], X);
+            await saveBgmX(X);
             return re();
           }
           if (k === 'gren') {
@@ -8073,7 +8073,7 @@ window.OM_RP_UI = (() => {
             const X = bgmX();
             X.add[n.trim()] = Object.assign({}, X.add[n.trim()] || {}, G[g]);
             X.del[g] = 1;
-            await A().set(['rp', 'bgmX'], X);
+            await saveBgmX(X);
             return re();
           }
           if (k === 'gdel') {
@@ -8082,13 +8082,13 @@ window.OM_RP_UI = (() => {
             X.del[g] = 1;
             delete X.add[g];
             if (BG.g === g) BG.g = '';
-            await A().set(['rp', 'bgmX'], X);
+            await saveBgmX(X);
             return re();
           }
           if (k === 'undel') {
             const X = bgmX();
             X.del = {};
-            await A().set(['rp', 'bgmX'], X);
+            await saveBgmX(X);
             return re();
           }
         })
@@ -8163,6 +8163,10 @@ window.OM_RP_UI = (() => {
     PV.g = '';
     PV.s = '';
     PV.title = '';
+  }
+  /* 12-14 망령 「supa 사용량도 체크나 개선하고」: 방에서 더한 브금 목록(rp.bgmX)을 곡 하나 고칠 때마다 통째로(평균 6KB) 쓰고 모두에게 보내던 것 → 바뀐 곡 칸만. 칸이 아직 없으면 그 칸을 통째로(diffOps 가 그렇게 한다) */
+  function saveBgmX(next) {
+    return A().setDiff(['rp', 'bgmX'], R().bgmX, next, 3);
   }
   function bgmX() {
     const X = JSON.parse(JSON.stringify(R().bgmX || {}));

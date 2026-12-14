@@ -867,7 +867,7 @@ window.OM_DB_UI = (() => {
     const at = maxAt(rows);
     if (at) dbx.mkSeen = at;
     dbx.at = Date.now();
-    await A().set(['dbx'], dbx);
+    await A().setMany(dbxOps(dbx));
     MKX = null;
     mkxP = null;
     A().toast(
@@ -976,7 +976,7 @@ window.OM_DB_UI = (() => {
         for (const x of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[x]) !== JSON.stringify(b[x])) dbN++;
       }
       dbx.at = Date.now();
-      ops.push([['dbx'], dbx]);
+      ops.push(...dbxOps(dbx));
     }
     const rp0 = A().ST.state.rp || {},
       rp1 = pick.rp || {};
@@ -1075,6 +1075,13 @@ window.OM_DB_UI = (() => {
     }
   }
   /* 12-14 망령 「supa 사용량도 체크나 개선하고」: 시노비가미 · 아컴호러 방(rp.sys)은 포켓몬 DB · 상태이상 기준을 쓰지 않는다 — 제작기에서 받아 오지 않는다(2분마다 · 창을 볼 때마다 두 번씩 읽던 것). */
+  /* 12-14 망령 「supa 사용량도 체크나 개선하고」: 방 DB(dbx)를 제작기에서 받아 올 때마다 통째로(평균 50KB) 쓰고 모두에게 보내던 것 → 바뀐 항목 칸만(dbx.종류.이름).
+     한꺼번에 너무 많이 바뀌었으면(처음 받기 등) 예전처럼 통째로 한 번 */
+  const DBX_OPS_MAX = 60;
+  function dbxOps(next) {
+    const ops = A().diffOps(['dbx'], A().ST.state.dbx, next, 2);
+    return ops.length > DBX_OPS_MAX ? [[['dbx'], next]] : ops;
+  }
   function pokemonRoom() {
     return !((A().ST.state || {}).rp || {}).sys;
   }
@@ -1108,7 +1115,7 @@ window.OM_DB_UI = (() => {
         return;
       }
       dbx.at = Date.now();
-      await A().set(['dbx'], dbx);
+      await A().setMany(dbxOps(dbx));
       MKX = null;
       mkxP = null;
       const tot = c.n + c.ns + c.nr;
