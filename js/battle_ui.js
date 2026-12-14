@@ -22331,874 +22331,37 @@ window.OM_BATTLE_UI = (() => {
       }
     }
     let MCLU = false;
-    for (const slot of targets) {
-      if (ALIVE.ACCKEEP && ALIVE.ACCKEEP[slot]) {
-        res.push(ALIVE.ACCKEEP[slot]);
-        continue;
-      }
-      /* 11-05 은열쇠 명중 다시: 다른 대상 결과는 그대로 */ const [side, area] = slot.split('_');
-      const def = entered(b, side)[area];
-      if (!def) continue;
-      const AF = atk.flags || {},
-        DF = def.flags || {};
-      const phys = mv.cat === '물리',
-        spec = mv.cat === '특수';
-      /* 11-08 20:55 망령 「버텨라 ① 턴 종료 시까지 아군을 「회피율 : 0」 — 자동화 안 돼 있다」 → 「회피 랭크 · 보정 무시」로 (물러나! · 피해라! ② 「그 기술에 대해 회피율 : 0」도 같이 — 필중기로 회피가 막혔을 때) */ const EVA0 =
-        def !== atk && (!!DF.endure || (phys && !!DF.dodgePhys) || (spec && !!DF.dodgeSpec));
-      /* 11-08 23:4x 망령 「버텨라 자동화 한거 아니었냐? 왜 빗나간거임」(최북 『빙산바람』 7410/6800 빗나감): 『버텨라!』 ① 「회피율 : 0」 → 망령 11-08 「필중이랑은 좀 다르고. 명중률이 반드시 100이 된다에 가까워」: 명중 굴림의 목표를 100% 로 (필중 아님). 「회피 N할」 추가 굴림도 끈다 (망령 「버텨라 중에는 그것도 꺼」). 기술 방어 · 와이드가드 · 무효 · 「맞출 수 없다!」는 그대로 */ const ENDSURE =
-        def !== atk && !!DF.endure && !AF.acc0;
-      const tySure = (() => {
-        const m = String(mv.eff || '').match(/「타입\s*:\s*([^」]+)」(?:이|가)\s*(?:내보내면|사용하면)[^.]*「필중기」/);
-        return !!m && tysOf(atk).includes(S().typeEn(m[1].trim()));
-      })(); /* 11-05 맹독: 「타입 : 독」이 사용하면 「필중기」 */
-      /* 11-08 51-2 ⑯~⑳ · ④ · ⑤ · ⑬: 받는 쪽 상태(록온 · 마음의눈 = 필중 · 반무적 무시, 대검돌격 · 작아지기 = 필중 · 위력 2배, 반무적 = 자동 빗나감) · 미클열매 · 포커스렌즈 · 메트로놈 */
-      const DST = def.states || {};
-      const LKO = def !== atk && !!(DST.LockOn || DST.Gaze) && (!def.lockFrom || def.lockFrom === atk.id);
-      /* 건 포켓몬의 기술만 */ const GRS = def !== atk && !!DST.GlaiveRush;
-      const MINI =
-        def !== atk &&
-        !!DST.Minimize &&
-        (/다이브/.test(String(mv.tag || '')) || /「작아지기」/.test(String(mv.eff || ''))); /* 상태 DB: 상대의 「다이브」 기술이 2배 위력으로 필중 */
-      const SM =
-        def !== atk
-          ? (() => {
-              const st = (def && def.states) || {};
-              const g = (((DB().states || {}).groups || []).find(x => x.l === '반무적') || {}).s || SEMI0;
-              return g.find(k => k !== 'Protect' && st[k]) || '';
-            })()
-          : '';
-      /* 11-26 05:51 망령 「방어 관통 — 표기는 되는데 안 뚫린다」: 상태 DB 반무적 묶음에 「방어」(Protect)도 들어 있어 반무적 자동 빗나감(0/0)이 관통보다 먼저 막았다 — 「방어」는 아래 protBlock(관통 · 해제 반영)에만 맡긴다 */ const smKo =
-        SM ? stKoU(SM) : '';
-      const semiMiss =
-        !!SM &&
-        !LKO &&
-        !noGuard(atk) &&
-        !noGuard(def) &&
-        !String(mv.eff || '').includes(smKo) &&
-        !(SM === 'Fly' && /하늘에\s*(?:떠\s*)?있는\s*대상/.test(String(mv.eff || ''))) &&
-        !semiPass(atk, mv, smKo);
-      const MCL =
-        def !== atk &&
-        +mv.acc > 0 &&
-        HAS(atk, '미클열매') &&
-        atk.hp.cur <= Math.floor(atk.hp.max / 4) &&
-        !/일격기/.test(String(mv.eff || '') + String(mv.tag || ''));
-      if (MCL) MCLU = true;
-      const FCL = def !== atk && +mv.acc > 0 && HAS(atk, '포커스렌즈') && actedB4(b, def);
-      const MTR =
-        mv.cat !== '변화' && HAS(atk, '메트로놈') && atk.metro && nmMv(atk.metro.name) === nmMv(mv.name)
-          ? Math.min(2, Math.round((1 + 0.1 * (+atk.metro.n || 0)) * 100) / 100)
-          : 1;
-      const SMX = !!SM && !semiMiss && new RegExp('「' + smKo + '」[^.]{0,24}2배의 위력').test(String(mv.eff || ''));
-      const XP = (GRS ? 2 : 1) * (MINI ? 2 : 1) * (SMX ? 2 : 1) * MTR; /* 지진 → 구멍 안 · 파도타기 → 물 안 · 회오리 → 하늘 위 = 2배 */
-      /* 11-23 글 「(「X」 상태인 상대에게 내보내는) 「기술」이 【필중】 한다」(디케 『아버지의 위광』) */ let txSure = '';
-      try {
-        const nq = x => String(x || '').replace(/\s/g, '');
-        for (const p of potSrc(atk)) {
-          {
-            const L0 = limOf(p, atk.potUses || {}, atk.potTurn || {});
-            if (L0.left !== null && L0.left <= 0) continue;
-          }
-          /* 11-23 【보급】 · 【N/시】 · 【탈진】을 다 썼으면 안 걸린다 */ for (const q of String((p && p.eff) || '').matchAll(
-            /(?:「([^」]+)」\s*상태인\s*상대에게\s*(?:내보내는\s*)?)?「([^」:]+)」(?:이|가)\s*(?:【\s*필중\s*】|필중)\s*(?:한다|된다)/g
-          )) {
-            if (nq(q[2]) !== nq(mv.name)) continue;
-            /* 12-10 「… 때 대상에게 다음 내보내는 「X」가 필중한다」(애니 오클리 『버펄로 빌의 명사수』)는 계기로 거는 「다음 기술」 — 늘 필중이 아니다 */
-            if (/다음\s*내보내는\s*$/.test(String(p.eff || '').slice(Math.max(0, q.index - 12), q.index))) continue;
-            if (q[1]) {
-              const k = FX() && FX().stEn(q[1]);
-              if (!k || !(def.states || {})[k]) continue;
-            }
-            txSure = p.name;
-            break;
-          }
-          if (txSure) break;
-        }
-      } catch (e) {}
-      const sure =
-        !!txSure ||
-        LKO ||
-        GRS ||
-        MINI ||
-        tySure ||
-        abSure ||
-        ck('asure') ||
-        md.dataset.wsure === '1' ||
-        (!RF &&
-          (AF.surehit ||
-            (phys && AF.hitPhys) ||
-            (spec && AF.hitSpec) ||
-            !!(
-              FX() &&
-              FX().nextOf &&
-              FX()
-                .nextOf(atk, nextQ(mv, [def]))
-                .some(e => e.sure)
-            ) ||
-            (() => {
-              try {
-                return !!(def !== atk && FX() && FX().attackMods(roleV(atk), roleV(def), moveQuery(atk, def, mv, moveTypes, 1, !multiTarget)).sh);
-              } catch (e) {
-                return false;
-              }
-            })()));
-      /* 11-23 구문 「필중화」 */ const PCR = {};
-      const CQ = (() => {
-        try {
-          return B().critStage(atk, def, {
-            input: n('acrit'),
-            order: n('acritord') + orderCrit(atk, def).v + moveCritOf(mv) + keenCritOf(atk) + itemCrit(atk, def) + crAdj(atk, def)
-          });
-        } catch (e) {
-          return 0;
-        }
-      })();
-      const PQ = x => Object.assign(x, { pcr: PCR, crit: CQ, sureMv: x.sureMv || sure });
-      /* 11-09 감우 54-B: 판정마다 굴리는 확률(대상 한 명마다 같은 PCR) · 급소 랭크 · 필중기 조건 */ const IG = FX()
-        ? iuIgnore(roleV(atk), roleV(def), PQ(moveQuery(atk, def, mv, moveTypes, 1, !multiTarget)))
-        : {};
-      const sureMv = sure || !+mv.acc;
-      /* 10-26 망령 판정: 「필중기」는 『피해라!』『물러나!』로 피할 수 없다 */ const autoMiss =
-        (!RF && ((phys && DF.dodgePhys) || (spec && DF.dodgeSpec)) && !sureMv) ||
-        AF.acc0; /* 11-23 반사 공격에는 『물러나!』『피해라!』 타이밍이 없다 */
-      /* 사이코필드: 땅 위의 포켓몬은 상대의 선공 기술(우선도 +1 이상)을 받지 않는다 */
-      const psyBlock =
-        f.terrain.type === '사이코필드' &&
-        !sameT(def, atk) &&
-        grd(def) &&
-        (FX() ? FX().prioOf(atk, mv) : +mv.prio || 0) >= 1; /* 11-07 망령: 우선도 +0.5 같은 소수는 막지 않는다 — +1 이상만 */
-      const itImm = OI() && mv.cat !== '변화' ? OI().immune(def, moveTypes) : '';
-      /* 11-09 망령 「A·B·E 다 고치기」: 「완화 ×0」 = 효과가 없다 (방탄 · 방진 · 텔레파시 · 조건부 무효) — 상성 · 조건을 보고 명중 판정 전에 막는다 */ let NUL =
-        '';
-      try {
-        if (FX() && FX().nullOf && def !== atk) {
-          const e0 =
-            mv.cat === '변화'
-              ? null
-              : B().effectiveness(moveTypes, def, {
-                  scrappy: scrL(atk, def),
-                  multiMode: +g('amulti').value,
-                  atkTypes,
-                  force: g('aforce').value === '' ? null : +g('aforce').value
-                });
-          NUL = FX().nullOf(
-            roleV(atk),
-            roleV(def),
-            PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, e0 ? e0.value : 1, !multiTarget), { stab: !!(e0 && e0.stab) }))
-          );
-        }
-      } catch (e) {
-        NUL = '';
-      }
-      /* 11-23 망령 (오렐리오 고유 『성화를 받드는 손』 「【소진】【방호】/아군이 「불꽃」 기술(대미지)을 받으면 무효화하고 「특공 : +1」한다」) */ if (
-        !NUL &&
-        def !== atk &&
-        mv.cat !== '변화'
-      ) {
-        const an = allyNul(b, def, moveTypes, anulKey(atk, mv));
-        if (an) NUL = an.name;
-      }
-      /* 11-23 망령 「특성 만트라 룬 자동화 되어 있음?」: 룬 = 【방호】/자신의 「타입1」과 같은 기술을 무효화 (변화기 포함 · 같은 편 기술 · 특성 무시는 빼고). 만트라(같은 타입 공격 회피)는 아래 mantraH */ if (
-        !NUL &&
-        def !== atk &&
-        abNm(def) === '룬' &&
-        def.hp &&
-        def.hp.cur > 0 &&
-        !sameT(def, atk, b) &&
-        !moldOn(atk, mv, mtys(mv))
-      ) {
-        const t1 = (tysOf(def) || [])[0];
-        if (t1 && t1 !== '-' && (moveTypes || []).includes(t1)) NUL = '룬';
-      }
-      /* 와이드가드(「전체기 방어」): 그 진영이 받는 전체기(대상 2체 이상 · 범위가 전체인 기술)를 막는다 — 같은 편 전체기도 */ const wideBlock =
-        def !== atk &&
-        +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 &&
-        !allyAidMove(mv) &&
-        (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
-      /* 11-22 망령 「특성 엔진 처리」: 너럭바위 = 【방호】/아군이 「타입 : 바위」일 때 아군 전체에 대한 「전체기」를 무효화 (그 편 필드에 너럭바위 + 다른 바위 타입 아군) · 프렌드쉽 = 아군에 대한 「전체기」가 반드시 빗나간다 (같은 편끼리 맞는 전체기) */
-      const SPRD = !allyAidMove(mv) && (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
-      const rockH =
-        def !== atk && SPRD && !moldOn(atk, mv, mtys(mv))
-          ? abOnField(b, '너럭바위', def, true).find(h =>
-              Object.values(b.mons || {}).some(
-                x => x && x.entry && x.hp && x.hp.cur > 0 && x.id !== h.id && sameT(x, h, b) && tysOf(x).includes('Rock')
-              )
-            )
-          : null;
-      const friendH = def !== atk && SPRD && sameT(def, atk, b) ? abOnField(b, '프렌드쉽', def, true)[0] : null;
-      /* 11-23 망령 「「특성 : 만트라」로 기술을 회피했을 때 … 자동화 안 돼 있어?」: 만트라 = 자신과 같은 타입의 공격을 회피 (기술 타입 중 하나라도 자신의 타입이면 · 변화기 · 특성 무시는 빼고). 회피로 처리하고 적용 때 「특성 : 만트라」 발동 계기(trFire)를 남긴다 */
-      /* 11-23 망령 「포켓몬 이름을 직접 지정」(메리 『샴언니의 우애』 「「엘리자 철허스트」에 대한 「지진」이 반드시 빗나간다」): 맞는 쪽 편(자신 포함) 필드 위 포켓몬의 포텐셜 글 */ let nameMissH =
-        null;
-      try {
-        const nq = x => String(x || '').replace(/\s/g, '');
-        for (const x of Object.values(b.mons || {})) {
-          if (!x || !x.entry || !(x.hp && x.hp.cur > 0) || !sameT(x, def, b)) continue;
-          for (const p of potSrc(x)) {
-            const q = String((p && p.eff) || '').match(/「([^」:]+)」에\s*대한\s*「([^」:]+)」(?:이|가)\s*반드시\s*빗나간다/);
-            /* 이름은 낱말마다 앞부분만 맞아도 (「엘리 철허스트」 = 엘리자 철허스트) */ const nmEq = (w, n) => {
-              if (nq(w) === nq(n)) return true;
-              const A = String(w).trim().split(/\s+/),
-                B2 = String(n).trim().split(/\s+/);
-              return A.length === B2.length && A.every((x, i) => x.length >= 2 && B2[i].startsWith(x));
-            };
-            if (q && nmEq(q[1], def.name) && nq(q[2]) === nq(mv.name)) {
-              nameMissH = { name: x.name, pot: p.name };
-              break;
-            }
-          }
-          if (nameMissH) break;
-        }
-      } catch (e) {}
-      const mantraH =
-        def !== atk &&
-        mv.cat !== '변화' &&
-        abNm(def) === '만트라' &&
-        def.hp &&
-        def.hp.cur > 0 &&
-        !moldOn(atk, mv, mtys(mv)) &&
-        (moveTypes || []).some(t => t && t !== '-' && tysOf(def).includes(t));
-      /* 11-24 망령 (묘선공주 『속세를 벗어나다』 「【1/시】【자동】/「특성 : 만트라」가 「따라가때리기」「유턴」 기술에도 발동한다」 · 「효과가 부여된 것도」): 태그 · 효과 글 · 부여(추격 · 다음기술 유턴/추격)로 그런 기술이면 만트라로 회피 — 횟수는 적용 때 깎는다(evPot) */ let mantraX =
-        '';
-      if (!mantraH && def !== atk && mv.cat !== '변화' && abNm(def) === '만트라' && def.hp && def.hp.cur > 0 && !moldOn(atk, mv, mtys(mv))) {
-        try {
-          const pp = potSrc(def).find(
-            p => p && /「\s*특성\s*:\s*만트라\s*」\s*(?:이|가)[^.\n]*(?:따라가때리기|유턴)[^.\n]*기술에도\s*발동/.test(String(p.eff || ''))
-          );
-          if (pp) {
-            const L = limOf(pp, def.potUses || {}, def.potTurn || {});
-            const NXa = (FX() && FX().nextOf ? FX().nextOf(atk, nextQ(mv, [def])) : []) || [];
-            if (!(L.left !== null && L.left <= 0) && (isPursuit(mv, atk) || isUturn(mv, atk) || NXa.some(e => e && (e.uturn || e.pursuit))))
-              mantraX = String(pp.name || '');
-          }
-        } catch (e) {}
-      }
-      /* 11-15 망령 「지원 기술 다 개선」: 트릭가드(「변화기 방어」) = 그 진영이 상대에게서 받는 변화기를 막는다 · 에임가드(「필중기 방어」) = 그 진영이 상대에게서 받는 필중기를 막는다 (둘 다 턴 종료까지) */
-      const objOn = k => +(((f.objects || {})[def.side] || {})[k] || 0) > 0;
-      const craftyBlock = def !== atk && def.side !== atk.side && mv.cat === '변화' && objOn('트릭가드');
-      const aimBlock =
-        def !== atk && def.side !== atk.side && objOn('에임가드') && (/「필중기」/.test(String(mv.eff || '')) || (mv.cat !== '변화' && !+mv.acc));
-      const effPre =
-        mv.cat === '변화'
-          ? null
-          : B().effectiveness(moveTypes, def, {
-              scrappy: scrL(atk, def),
-              multiMode: +g('amulti').value,
-              atkTypes,
-              force: g('aforce').value === '' ? null : +g('aforce').value,
-              ironBall: HAS(def, '검은철구'),
-              ringTarget: HAS(def, '겨냥표적'),
-              vsOver: vsOf(atk, def, mv, moveTypes),
-              floating: (def.states || {}).MagnetRise || (def.states || {}).Telekinesis || (FX() && FX().floating(def)) || HAS(def, '풍선')
-            });
-      /* 11-05 망령: 조건부 회피 강화(약점회피 「회피 ×1.1 굉장」) — 상성을 명중 판정 전에 본다 */ const EVM =
-        FX() && FX().evaMods && def !== atk
-          ? FX().evaMods(
-              roleV(atk),
-              roleV(def),
-              PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
-            )
-          : { v: 1, names: [] };
-      /* 11-08: 때리는 쪽 「명중×N」 줄(기술 · 태그 조건) */ const ACM =
-        FX() && FX().accMods && def !== atk
-          ? FX().accMods(
-              roleV(atk),
-              roleV(def),
-              PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
-            )
-          : { v: 1, names: [] };
-      /* 11-11 망령 「【1/시】【선행】/자신의 「전체기」가 상대의 「방어」 등의 기술을 관통한다 — 관통 · 해제 자동화, 관통(해제) 당하지 않는다도」:
-       공격하는 쪽 지속 줄 「위력 ×1 방어관통|방어해제 [전체기 …] [이번턴]」(FX attackMods pp · pb) + 기술 글(protBypass) · 맞는 쪽 「완화 ×1 관통무시」(np)나 글 「관통(해제) 당하지 않는다」면 둘 다 안 통한다 */
-      const PPM = (() => {
-        try {
-          return FX() && def !== atk
-            ? FX().attackMods(
-                roleV(atk),
-                roleV(def),
-                PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
-              )
-            : {};
-        } catch (e) {
-          return {};
-        }
-      })();
-      /* 11-26 05:51 망령 「방어 관통 — 표기는 되는데 방어가 안 뚫린다」: 관통 판정이 상성을 1(보통) · 자속 없음으로 물어서 「굉장」 · 자속 · 급소 같은 조건이 붙은 관통 줄이 여기선 안 맞고, 대미지 쪽(진짜 상성)에서만 맞아 「관통」 글만 떴다 — 대미지 쪽과 같은 물음으로 */ const NPX =
-        def !== atk && noPierce(def);
-      const BYP = NPX ? '' : PBY === 'clear' || PPM.pb ? 'clear' : PBY || (PPM.pp ? 'pass' : '');
-      /* 11-11 망령 「방어 상태를 해제해도 기술 방어가 여전히 유지」: 「방어」 상태(states.Protect)만 본다 — 기술 방어를 쓰면 상태와 flags.protect 를 같이 걸고, 상태 창에서 풀면 막기도 풀린다 */
-      /* 11-23 망령 「기술의 반사」: 공격 기술을 반사하는 상대 — 이미 반사된 기술 · 「반무적」일 때 받은 기술은 반사하지 않는다. 적용하면 반사한 쪽의 추가 행동(반사 공격)이 다음 칸에 선다 */ const reflH =
-        def !== atk && !RF && mv.cat !== '변화' && !sameT(def, atk, b) && def.hp.cur > 0 && !SM ? bncOf(def, mv, moveTypes) : null;
-      const protBlock = def !== atk && !BYP && !!(def.states || {}).Protect && def.hp.cur > 0 && protStops(def, mv);
-      /* 11-07: 상태 DB 「방어」(Protect)도 같은 막기 */ const accRoll0 = () =>
-        protBlock
-          ? { prot: 1, sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${def.name} 「기술 방어」 — 기술을 막았다` }
-          : reflH
-            ? {
-                sure: false,
-                hit: false,
-                target: 0,
-                roll: 0,
-                acc: 0,
-                eva: 0,
-                refl: String(reflH.name || '반사'),
-                note: `${def.name} 「${String(reflH.name || '반사')}」 — 「${mv.name}」을(를) 반사했다`
-              }
-            : wideBlock && !BYP
-              ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${SIDE_KO[def.side]} 「와이드가드」 — 전체기를 막았다` }
-              : rockH
-                ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${rockH.name} 「너럭바위」 — 전체기를 무효화했다` }
-                : friendH
-                  ? {
-                      sure: false,
-                      hit: false,
-                      target: 0,
-                      roll: 0,
-                      acc: 0,
-                      eva: 0,
-                      note: `${friendH.name} 「프렌드쉽」 — 아군에 대한 전체기가 빗나갔다`
-                    }
-                  : nameMissH
-                    ? {
-                        sure: false,
-                        hit: false,
-                        target: 0,
-                        roll: 0,
-                        acc: 0,
-                        eva: 0,
-                        note: `${nameMissH.name} 『${nameMissH.pot}』 — ${def.name}에 대한 「${mv.name}」이(가) 빗나갔다`
-                      }
-                    : mantraH
-                      ? {
-                          sure: false,
-                          hit: false,
-                          target: 0,
-                          roll: 0,
-                          acc: 0,
-                          eva: 0,
-                          evTrait: '만트라',
-                          note: `${def.name} 「만트라」 — 자신과 같은 타입의 공격을 회피했다`
-                        }
-                      : mantraX
-                        ? {
-                            sure: false,
-                            hit: false,
-                            target: 0,
-                            roll: 0,
-                            acc: 0,
-                            eva: 0,
-                            evTrait: '만트라',
-                            evPot: mantraX,
-                            note: `${def.name} 『${mantraX.replace(/[『』]/g, '')}』 — 「만트라」가 추격 · 유턴 기술에도 발동해 회피했다`
-                          }
-                        : craftyBlock
-                          ? {
-                              sure: false,
-                              hit: false,
-                              target: 0,
-                              roll: 0,
-                              acc: 0,
-                              eva: 0,
-                              note: `${SIDE_KO[def.side]} 「트릭가드」 — 변화기를 막았다`
-                            }
-                          : aimBlock
-                            ? {
-                                sure: false,
-                                hit: false,
-                                target: 0,
-                                roll: 0,
-                                acc: 0,
-                                eva: 0,
-                                note: `${SIDE_KO[def.side]} 「에임가드」 — 필중기를 막았다`
-                              }
-                            : itImm
-                              ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${def.name}의 「${itImm}」 — 효과가 없다` }
-                              : NUL
-                                ? {
-                                    sure: false,
-                                    hit: false,
-                                    target: 0,
-                                    roll: 0,
-                                    acc: 0,
-                                    eva: 0,
-                                    nul: NUL,
-                                    note: `${def.name}의 「${NUL}」 — 효과가 없다`
-                                  }
-                                : psyBlock
-                                  ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: '사이코필드 — 땅 위라 선공 기술 무효' }
-                                  : semiMiss
-                                    ? {
-                                        sure: false,
-                                        hit: false,
-                                        target: 0,
-                                        roll: 0,
-                                        acc: 0,
-                                        eva: 0,
-                                        note: `${def.name} 「${smKo}」 — 기술을 받지 않는다`
-                                      }
-                                    : autoMiss
-                                      ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: '지령으로 회피/명중 0' }
-                                      : B().accuracy(
-                                          atk,
-                                          def,
-                                          {
-                                            acc:
-                                              (md.dataset.wacc ? +md.dataset.wacc : ACCX(def)) &&
-                                              (md.dataset.wacc ? +md.dataset.wacc : +ACCX(def)) + (MCL ? 20 : 0)
-                                          },
-                                          {
-                                            accMult: n('aacc') * ACM.v * (FCL ? 1.2 : 1),
-                                            sureHit: sure,
-                                            starry: f.weather.type === '별하늘',
-                                            fog: f.weather.type === '짙은안개',
-                                            fogImmune: tysOf(atk).some(
-                                              t => t === 'Poison' || t === 'Fairy'
-                                            ) /* 11-01 망령: 독 · 페어리 「타입」 포켓몬만 면제 (맵툴 캠페인 calculate_attack) */,
-                                            gravity: (f.etc || {})['중력'] > 0,
-                                            wideLens: HAS(atk, '광각렌즈'),
-                                            ignoreAcc: IG.acc,
-                                            ignoreEva: EVA0 ? 7 : IG.eva,
-                                            evaMult: EVA0 ? 1 : EVM.v
-                                          }
-                                        );
-      /* 11-03 「회피 N할」: 맞은 쪽의 회피 효과 — 필중이 아니면 한 번 더 굴린다 */ const accRoll = () => {
-        let r = accRoll0();
-        if (ENDSURE && r && !r.sure && +r.acc > 0 && !r.hit) r = Object.assign({}, r, { hit: true, target: 10000, end100: 1 });
-        else if (ENDSURE && r && !r.sure && +r.acc > 0) r = Object.assign({}, r, { target: 10000, end100: 1 });
-        if (r && r.hit && !r.sure && !ENDSURE && def !== atk && !sameT(def, atk, b)) {
-          const ev = spL(def, 'evade').find(
-            e =>
-              spHit(e, mv, moveTypes) &&
-              (!(e.it && e.it.length) || e.it.some(n => HAS(def, n))) &&
-              (() => {
-                try {
-                  return !FX().dynOk || FX().dynOk(e, def, atk, moveQuery(atk, def, mv, moveTypes, 1, !multiTarget));
-                } catch (_) {
-                  return true;
-                }
-              })()
-          );
-          /* 11-23 10:32 회피 N할 · 중확률 … 자세:X 상태:Y (조건 낱말) */ /* 11-23 회피 N할 … 소지품:X */ if (ev) {
-            const rl = 1 + Math.floor(Math.random() * 100);
-            const pc = ev.pcl && FX().percentOf ? FX().percentOf(ev.pcl) : +ev.pct;
-            if (rl <= pc)
-              return Object.assign({}, r, {
-                hit: false,
-                evTrait: String(ev.name || '')
-                  .replace(/^특성\s*:\s*/, '')
-                  .trim(),
-                note: `${def.name} 「${ev.name}」 ${pc}% 회피 (${rl})`
-              });
-          }
-        }
-        return r;
-      };
-      const acc = accRoll();
-      if (txSure && acc) acc.txSure = txSure;
-      /* 효과 엔진: 상성을 먼저 보고 강화·완화·급소 조건을 맞춘다 */
-      let mods = FX()
-        ? FX().attackMods(
-            roleV(atk),
-            roleV(def),
-            PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
-          )
-        : { boost: 1, guard: 1, cg: 0, cr: 0, cx: '', names: [] };
-      const AIG = areaBoostIgn(b, atk, def, mv);
-      if (AIG) mods = boostOff(mods, atk, AIG, def);
-      {
-        const TBI = defBoostIgn(b, atk, def);
-        if (TBI) mods = boostOff(mods, atk, TBI, def);
-      } /* 11-26 타입이 내보낸 기술의 위력 강화 무시 */ /* 11-14 에리어 이동 턴 · 상대 전체기 위력 강화 무시 */
-      {
-        const ig = OI() && OI().defGuard(def, mv.cat);
-        if (ig) {
-          mods.guard = (mods.guard || 1) * ig.v;
-          mods.names = (mods.names || []).concat([{ key: '_i', who: def.id, txt: ig.txt }]);
-        }
-      }
-      /* 11-23 방 시험(219번 2-10): 특성 둘이함께 ③ 「「전체기」로 받을 대미지가 2배」 — 글에 「명중했을 때」가 있어 등장 때 저절로 안 걸리던 것. 전체기(대상 2체 이상 · 범위 전체)면 받는 쪽 ×2 (손으로 이미 걸어 둔 완화 줄이 있으면 겹치지 않는다 · 특성 무시는 빼고) */
-      if (
-        def !== atk &&
-        mv.cat !== '변화' &&
-        abNm(def) === '둘이함께' &&
-        (multiTarget || /전체|자신\s*이외/.test(String(mv.range || ''))) &&
-        !moldOn(atk, mv, mtys(mv)) &&
-        !((def.fx || {}).mods || []).some(e => e && e.kind === 'guard' && +e.v === 2 && /둘이함께/.test(String(e.name || '')))
-      ) {
-        mods.guard = (mods.guard || 1) * 2;
-        mods.names = (mods.names || []).concat([{ key: '_two', who: def.id, txt: `${def.name} 「둘이함께」 전체기로 받는 대미지 ×2` }]);
-      }
-      /* 11-09 감우 54-D: 이 대상에 대한 추가 효과 규칙 (기술 · 상대 상태 · 소지품 · 해석 … 조건) */ try {
-        const SI = secInfo(
-          atk,
-          def,
-          mv,
-          moveTypes,
-          PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
-        );
-        SECXM[def.id] = SI;
-        if (!SECXM._) SECXM._ = SI;
-        if (SI.nm.length) mods.names = (mods.names || []).concat(SI.nm.map((t, i) => ({ key: '_sx' + i, who: atk.id, txt: `${atk.name} ${t}` })));
-        if (SI.imm) mods.names = (mods.names || []).concat([{ key: '_sxi', who: def.id, txt: `${def.name} 「${SI.imm}」 추가 효과를 받지 않는다` }]);
-      } catch (e) {}
-      if (EVM.names.length && +mv.acc && !sure) mods.names = (mods.names || []).concat(EVM.names);
-      if (ACM.names.length && +mv.acc && !sure) mods.names = (mods.names || []).concat(ACM.names);
-      const iu = (atk.fx || {}).ignoreUp,
-        iuD = (def.fx || {}).ignoreUp;
-      let igDef = +g('aigdef').value,
-        igAtk = +g('aigatk').value;
-      const igW = c =>
-        ({
-          0: '상승·강화',
-          1: '감소·저하',
-          2: '상승(랭크)',
-          3: '강화(배율)',
-          4: '감소(랭크)',
-          5: '저하(배율)',
-          6: '랭크 변화',
-          7: '변화 모두',
-          8: '배율 변화'
-        })[c] || '상승';
-      const IGN = k => (IG.nm && IG.nm[k]) || (k === 'def' || k === 'eva' ? iu && iu.name : iuD && iuD.name) || '';
-      if (IG.def != null && igDef === -1) {
-        igDef = IG.def;
-        mods.names = (mods.names || []).concat([{ key: '_iu', who: atk.id, txt: `${atk.name} 「${IGN('def')}」 상대의 방어 ${igW(IG.def)} 무시` }]);
-      }
-      if (IG.atk != null && igAtk === -1) {
-        igAtk = IG.atk;
-        mods.names = (mods.names || []).concat([{ key: '_iuD', who: def.id, txt: `${def.name} 「${IGN('atk')}」 공격 쪽 ${igW(IG.atk)} 무시` }]);
-      }
-      if (IG.eva != null && +mv.acc)
-        mods.names = (mods.names || []).concat([{ key: '_iuE', who: atk.id, txt: `${atk.name} 「${IGN('eva')}」 상대의 회피 ${igW(IG.eva)} 무시` }]);
-      if (IG.acc != null && +mv.acc)
-        mods.names = (mods.names || []).concat([{ key: '_iuA', who: def.id, txt: `${def.name} 「${IGN('acc')}」 공격 쪽 명중 ${igW(IG.acc)} 무시` }]);
-      /* 기술 글 「대상의 랭크 변화를 무시한다」(성스러운칼 · 야금야금 …): 방어 쪽 랭크를 위아래 모두 무시 */ if (
-        igDef === -1 &&
-        /대상의\s*랭크\s*변화를\s*무시/.test(String(mv.eff || ''))
-      ) {
-        igDef = 6;
-        mods.names = (mods.names || []).concat([{ key: '_mvig', who: atk.id, txt: `「${mv.name}」 대상의 랭크 변화 무시` }]);
-      }
-      const OC = orderCrit(atk, def);
-      if (OC.v) mods.names = (mods.names || []).concat([{ key: '_ord', who: atk.id, txt: OC.txt }]);
-      if (BCN) mods.names = (mods.names || []).concat([{ key: '_bc', who: atk.id, txt: BCN }]);
-      try {
-        if (def !== atk && (def.states || {}).Protect && (PBY || PPM.pp || PPM.pb))
-          mods.names = (mods.names || []).concat([
-            {
-              key: '_pp',
-              who: atk.id,
-              txt: NPX
-                ? `${def.name} — 「방어」 관통(해제)을 받지 않는다`
-                : `「방어」 ${BYP === 'clear' ? '해제' : '관통'}${PPM.pb || PPM.pp ? ' — ' + atk.name + ' 「' + (PPM.pb || PPM.pp) + '」' : ' — 「' + mv.name + '」'}`
-            }
-          ]);
-      } catch (e) {}
-      try {
-        const DT = tysOf(def);
-        const VE = (FX() && FX().effOver ? FX().effOver(roleV(atk), def, moveQuery(atk, def, mv, moveTypes, 1, !multiTarget)) : []).filter(x =>
-          DT.includes(x.ty)
-        );
-        if (VE.length)
-          mods.names = (mods.names || []).concat(
-            VE.map(x => ({
-              key: '_vs' + x.name + x.ty,
-              who: atk.id,
-              txt: `${atk.name} 「${x.name}」 「타입 : ${S().typeKo(x.ty)}」에게 상성 ×${x.v}`
-            }))
-          );
-      } catch (e) {}
-      const MVC = moveCritOf(mv),
-        KNC = keenCritOf(atk);
-      if (MVC) mods.names = (mods.names || []).concat([{ key: '_mvc', who: atk.id, txt: `「${mv.name}」 급소 +${MVC}` }]);
-      if (KNC) mods.names = (mods.names || []).concat([{ key: '_knc', who: atk.id, txt: `${atk.name} 「예리${KNC}」 급소 +${KNC}` }]);
-      {
-        /* 11-11 망령 「거북손데스 C+4 여야 되는데 C+2 — 최종 급소율 확인이 안 된다」: 소지품 · 랭크 몫의 급소도 배율 줄에 (예전엔 계산엔 들어가도 줄에 안 보였다) */ const ICV =
-          itemCrit(atk, def);
-        if (ICV)
-          mods.names = (mods.names || []).concat([
-            { key: '_icr', who: atk.id, txt: `${atk.name} 소지품 「${IT(atk) || '?'}」 급소 ${ICV > 0 ? '+' : ''}${ICV}` }
-          ]);
-        const RCV = +((atk.rank || {}).critical || 0);
-        if (RCV) mods.names = (mods.names || []).concat([{ key: '_rcr', who: atk.id, txt: `${atk.name} 급소 랭크 ${RCV > 0 ? '+' : ''}${RCV}` }]);
-      }
-      {
-        const NT = [];
-        const A1 = t => NT.push({ key: '_51a' + NT.length, who: atk.id, txt: t }),
-          D1 = t => NT.push({ key: '_51d' + NT.length, who: def.id, txt: t });
-        if (LKO) D1(`${def.name} 「${stKoU(DST.LockOn ? 'LockOn' : 'Gaze')}」 — 이 기술은 필중`);
-        if (GRS) D1(`${def.name} 「대검돌격」 — 필중 · 위력 ×2`);
-        if (MINI) D1(`${def.name} 「작아지기」 — 필중 · 위력 ×2`);
-        if (SM && !semiMiss)
-          D1(
-            `${def.name} 「${smKo}」 — ${LKO ? '록온 · 마음의눈으로' : noGuard(atk) || noGuard(def) ? '「노가드」로' : '이 기술은'} 맞는다${SMX ? ' · 위력 ×2' : ''}`
-          );
-        if (MCL) A1(`${atk.name} 「미클열매」 — 명중 +20 (적용하면 다 쓴다)`);
-        if (FCL) A1(`${atk.name} 「포커스렌즈」 — 먼저 행동한 ${def.name}에게 명중 ×1.2`);
-        if (MTR > 1) A1(`${atk.name} 「메트로놈」 — 같은 기술 ${(+atk.metro.n || 0) + 1}번째 · 위력 ×${MTR}`);
-        if (UMB(def) && n('aweather') !== 1 && mv.cat !== '변화') D1(`${def.name} 「만능우산」 — 날씨 배율 없음`);
-        if (UMA && wxNow(b)) A1(`${atk.name} 「만능우산」 — 날씨의 효과를 받지 않는다`);
-        if (HAS(def, '가벼운돌')) D1(`${def.name} 「가벼운돌」 — 기술 효과에 의한 위력 강화를 무시 (손으로)`);
-        if (HAS(atk, '가벼운돌')) A1(`${atk.name} 「가벼운돌」 — 「일렉트릭볼」 등의 효과가 반드시 발동 (손으로)`);
-        if (NT.length) mods.names = (mods.names || []).concat(NT);
-      }
-      if (mods.cx !== 'none' && CRR(def).never) {
-        mods.cx = 'none';
-        mods.names = (mods.names || []).concat([{ key: '_crn', who: def.id, txt: `${def.name} 급소에 맞지 않는다 (급소 규칙)` }]);
-      }
-      /* 특성 · 포텐셜 글 「기술이 자신의 급소에 맞지 않는다」 (조가비갑옷 · 전투무장 · 가시갑옷 …): 구문 없이도 급소 없음 */ if (
-        mods.cx !== 'none'
-      ) {
-        const nc = [[def.ability, def.abilityEff], ...potSrc(def).map(p => [p.name, p.eff])].find(
-          ([n, e]) => n && /자신의\s*급소에\s*맞지\s*않는다/.test(String(e || ''))
-        );
-        if (nc) {
-          mods.cx = 'none';
-          mods.names = (mods.names || []).concat([{ key: '_nc', who: def.id, txt: `${def.name} 「${nc[0]}」 급소에 맞지 않는다` }]);
-        }
-      }
-      /* 11-07 망령 「예민해지기 확급 자동화가 안 되어 있다」: 공격 쪽이 「예민해지기」(LaserFocus) 상태면 반드시 급소 — 급소에 맞지 않는 쪽(조가비갑옷 · 급소 규칙)이 이긴다 */ if (
-        mods.cx !== 'none' &&
-        (atk.states || {}).LaserFocus
-      ) {
-        mods.cx = 'sure';
-        mods.names = (mods.names || []).concat([{ key: '_lf', who: atk.id, txt: `${atk.name} 「예민해지기」 — 반드시 급소` }]);
-      }
-      /* 연속기 (맵툴 attack_target): 2~5회처럼 횟수가 범위면 첫 명중 뒤로는 확정, 2회·3회처럼 고정이면 매 회 명중 판정 (스킬링크면 첫 명중 뒤 확정) · 빗나가면 거기서 멈춘다 */
-      let hits = [];
-      if (acc.hit) {
-        const sl = ck('askill');
-        const mx = +mv.max || 1,
-          mn = +mv.min || 1;
-        const MH = mx > mn ? minHitOf(atk) : null;
-        if (MH && !n('ahits') && !sl && mods.names)
-          mods.names = (mods.names || []).concat([{ key: '_mh', who: atk.id, txt: `${atk.name} 「${MH.name}」 최소 ${Math.min(MH.n, mx)}회` }]);
-        const cnt = n('ahits') || B().multiHits(mv, { skillLink: sl, min: MH ? MH.n : 0 });
-        const fixedN = mx > 1 && mn === mx && !sl && !acc.sure;
-        const stage = B().critStage(atk, def, {
-          input: n('acrit'),
-          order: n('acritord') + OC.v + MVC + KNC + (mods.cr || 0) - (mods.cg || 0) + itemCrit(atk, def) + crAdj(atk, def)
-        });
-        if (cnt > 1) acc.multi = { cnt, kind: mx > 1 && mn === mx ? 'fixed' : 'range', sl, more: [] };
-        for (let i = 0; i < cnt; i++) {
-          if (i > 0 && fixedN) {
-            const a2 = accRoll();
-            acc.multi.more.push(a2);
-            if (!a2.hit) {
-              acc.multi.stop = i + 1;
-              break;
-            }
-          }
-          const cr =
-            mods.cx === 'none'
-              ? { crit: false, roll: 0, chance: 0 }
-              : B().critical(stage, {
-                  type: g('acrittype').value !== '' ? +g('acrittype').value : +CRR(atk).tbl || 0,
-                  forced: ck('acritforce') || mods.cx === 'sure' || !!CRR(atk).sure
-                });
-          hits.push({ v: cr.crit ? 2 : 1, cr, stage });
-        }
-      }
-      const objs = (f.objects || {})[side] || {};
-      const wall = {};
-      const WIG = wallIgn(atk, mv, mtys(mv)) && Object.keys(WALLS).some(k => objs[k] > 0);
-      if (!WIG) for (const k in WALLS) if (objs[k] > 0 && !(k === '얼음의장벽' && mtys(mv).includes('Fire'))) wall[WALLS[k]] = 1;
-      if (objs['얼음의장벽'] > 0 && mtys(mv).includes('Fire') && mv.cat !== '변화') {
-        delete objs['얼음의장벽'];
-        A()
-          .set(['battle', 'field', 'objects', side, '얼음의장벽'], null)
-          .then(ok => {
-            if (ok) A().sysLog(`「불꽃」 기술 『${mv.name}』 — ${SIDE_KO[side]} 「얼음의장벽」이 녹아 철거됐다`, 'battle');
-          });
-      } /* 10-25: 대미지 계산 전에 철거 */
-      const spw = SPW && !(ALIVE.APOWM && SPMAP[String(mv.name || '').trim()] !== 'psywave') ? SPW(def) : null;
-      let powT = spw && spw.pow != null ? spw.pow : +g('apow').value;
-      if (mods.pset && mv.cat !== '변화' && !ALIVE.APOWM) powT = +mods.pset;
-      /* 11-09 감우 54-C: 「위력 =N」 (연단염소의 주조 — 방어 +2 이상이면 히트스탬프 위력 100) */ if (SPW && !spw && mods.names)
-        mods.names.push({ key: '_spm', who: atk.id, txt: `변칙 위력 ${mv.name}: 손으로 위력 ${powT}` });
-      if (!spw && powT > 0 && mv.cat !== '변화' && OI() && OI().moveKind && OI().moveKind(mv) === 'knock' && OI().knockable(def)) {
-        powT = Math.floor(powT * 1.5);
-        mods.names = (mods.names || []).concat([{ key: '_ko', who: atk.id, txt: `「${mv.name}」 ${def.name} 소지품 있음 — 위력 ×1.5 (${powT})` }]);
-      } /* 11-06 탁쳐서떨구기: 뺄 수 있는 소지품을 지닌 대상만 (점착이어도) */
-      /* 미스트필드: 땅 위 대상이 받는 드래곤 반감 · 눈(싸라기눈) 얼음 타입 방어 1.5 · 모래바람 바위 타입 특방 1.5 · 원더룸 방어↔특방 실수치 */
-      const dS = g('adef').value || (mv.cat === '특수' ? 'specialdefense' : 'defense');
-      const fieldT = n('afield') * (f.terrain.type === '미스트필드' && moveTypes.includes('Dragon') && grd(def) ? 0.5 : 1);
-      const { v: defMul, wt } = UMB(def) ? { v: 1, wt: '' } : wxDefMul(b, def, dS); /* 51-2 ⑫ 만능우산 */
-      if (defMul !== 1 && mods.names)
-        mods.names.push({ key: '_w', who: def.id, txt: `${def.name} 「${wt}」 ${dS === 'defense' ? '방어' : '특방'} ×${defMul}` });
-      if (fieldT !== n('afield') && mods.names) mods.names.push({ key: '_t', who: def.id, txt: `${def.name} 「미스트필드」 드래곤 ×0.5` });
-      /* 11-18 망령 제보 「급소가 상대 방호를 무시 못 해 — 방호 포텐셜 효과가 급소에 맞았는데도 그대로」(잔다르크 『거짓된 성녀』 공격 쪽 상승·강화 무시): 급소면 받는 쪽 【방호】 포텐셜의 「공격 쪽 상승 · 강화 무시」를 끈다 (완화 배율은 원래 급소면 1 이하를 버림) */
-      let igAtkC;
-      {
-        if (IG.atk != null && +g('aigatk').value === -1) {
-          const nm = String(IGN('atk') || '')
-            .replace(/[『』]/g, '')
-            .trim();
-          const pp =
-            nm &&
-            potSrc(def).find(
-              q =>
-                q &&
-                String(q.name || '')
-                  .replace(/[『』]/g, '')
-                  .trim() === nm
-            );
-          if (pp && /【\s*방호\s*】/.test(String(pp.eff || ''))) {
-            igAtkC = -1;
-            if (hits.some(h => h.v === 2))
-              mods.names = (mods.names || []).concat([{ key: '_iuC', who: def.id, txt: `급소 — ${def.name} 「${nm}」(【방호】) 무시` }]);
-          }
-        }
-      }
-      let MVP = null,
-        DOPT = null;
-      const dmg =
-        mv.cat === '변화' || !powT || (spw && spw.fixed) || (MAU && MAU.delay)
-          ? null
-          : B().damage(
-              foulAtk(ATKD(def, mv), def, mv),
-              aceDef(atk, def),
-              (MVP = Object.assign(
-                {},
-                mv,
-                { pow: powT },
-                ALIVE.ATY
-                  ? { typeEn: ALIVE.ATY, type: S().typeKo(ALIVE.ATY) }
-                  : skinOf(atk, mv)
-                    ? { typeEn: skinOf(atk, mv).ty, type: S().typeKo(skinOf(atk, mv).ty) }
-                    : rndOf(mv)
-                      ? { typeEn: rndOf(mv), type: S().typeKo(rndOf(mv)) }
-                      : wxMoveTy(b, mv, atk)
-                        ? { typeEn: wxMoveTy(b, mv, atk), type: S().typeKo(wxMoveTy(b, mv, atk)) }
-                        : {}
-              )),
-              (DOPT = {
-                critMul: +g('acritmul').value || critMulOf(atk),
-                hits: hits.map(h => h.v),
-                powStep: spw ? 0 : powStepOf(mv),
-                free1: n('afree1') * (mods.boost || 1),
-                free2: n('afree2') * XP,
-                item1: AIG ? Math.min(1, n('aitem1')) : n('aitem1'),
-                item2: AIG ? Math.min(1, n('aitem2')) : n('aitem2'),
-                trait: AIG ? Math.min(1, n('atrait')) : n('atrait'),
-                weather: UMB(def) ? 1 : n('aweather'),
-                fieldMul: fieldT,
-                defMul,
-                wonder: RM('원더룸') && !(window.OM_FIELD && window.OM_FIELD.roomImm && window.OM_FIELD.roomImm(def)),
-                helping: ck('ahelp') ? helpMul(atk) : 0,
-                charge: ck('acharge'),
-                lifeOrb: AIG ? false : ck('alife'),
-                multiTarget,
-                wall,
-                wallSize: mode(b) >= 2 ? 2 : 1,
-                atkStat: g('aatk').value || undefined,
-                defStat: g('adef').value || undefined,
-                ignoreAtk: igAtk,
-                ignoreAtkC: igAtkC,
-                ignoreDef: igDef,
-                watersport: (f.etc || {})['물놀이'] > 0,
-                mudsport: (f.etc || {})['흙놀이'] > 0,
-                scarf: HAS(atk, '구애스카프'),
-                choiceDef: false,
-                tailwindDef: ((f.objects || {})[side] || {})['순풍'] > 0,
-                swampDef: ((f.objects || {})[side] || {})['습원'] > 0
-              })
-            );
-      const eff = dmg
-        ? B().effectiveness(moveTypes, def, {
-            scrappy: scrL(atk, def),
-            multiMode: +g('amulti').value,
-            atkTypes,
-            force: g('aforce').value === '' ? null : +g('aforce').value,
-            ironBall: HAS(def, '검은철구'),
-            ringTarget: HAS(def, '겨냥표적'),
-            vsOver: vsOf(atk, def, mv, moveTypes),
-            floating: (def.states || {}).MagnetRise || (def.states || {}).Telekinesis || (FX() && FX().floating(def)) || HAS(def, '풍선')
-          })
-        : null;
-      const stab = eff ? eff.stab : false;
-      if (WIG) {
-        mods.names = mods.names || [];
-        mods.names.push({ key: '_wig', who: atk.id, txt: `${atk.name} 『익스펜션 : 격투』 — 「장벽」 무시` });
-      }
-      if (dmg && dmg.wall < 1) {
-        mods.names = mods.names || [];
-        mods.names.push({
-          key: '_wall',
-          who: def.id,
-          txt: `${def.name} 「${wallNames(objs, catEn(mv.cat), tyOf(mv)).join('·') || '벽'}」 피해 ×${dmg.wall}${mode(b) >= 2 ? ' (더블)' : ''} · 급소면 무시`
-        });
-      }
-      const guard0 = (endHalf(def) ? 0.5 : 1) * (mods.guard || 1),
-        guardC0 = (endHalf(def) ? 0.5 : 1) * Math.max(1, mods.guard || 1);
-      const endure0 = ((!!DF.endure && !DF.endureUsed) || !!mods.endure) && !AF.noEndure;
-      /* 11-17 시노비 「강철의도끼 반동이 보코열매 적용 전 대미지 기준」: 반감열매 칸은 처음부터 켜져 보이는데 첫 계산(이 줄)에는 안 들어가 예상 대미지 · 반동 · 드레인이 열매 전 값이었다 — 처음부터 같이 건다 */ const berry0 =
-        !!(dmg && OI() && OI().resist(def, { mt: moveTypes, cat: mv.cat, eff: eff.value, multi: multiTarget }));
-      const hp = dmg
-        ? B().hpDamageHits(def, perOf(dmg), eff.value, {
-            ...hsOpt(def, mv.cat, mods),
-            stab,
-            adaptability: ck('aadapt'),
-            expertBelt: ck('abelt'),
-            guard: guard0,
-            guardCrit: guardC0,
-            crit: hits.map(h => h.v === 2),
-            berryHalf: berry0,
-            endHalf: endHalf(def),
-            endure: endure0,
-            hpFloor: raidFloor(def)
-          })
-        : null;
-      /* 급소를 뒤집은 대미지 (10-24 망령): HP 창에서 피해 적용 전에 급소 여부를 바꿀 수 있게 — 맞은 타마다 전부 급소 / 전부 급소 아님 */
-      const dmgAlt =
-        dmg && DOPT.hits.some(v => v > 0)
-          ? (() => {
-              const anyC = DOPT.hits.includes(2);
-              try {
-                return B().damage(
-                  foulAtk(ATKD(def, mv), def, mv),
-                  aceDef(atk, def),
-                  MVP,
-                  Object.assign({}, DOPT, { hits: DOPT.hits.map(v => (v === 0 ? 0 : anyC ? 1 : 2)) })
-                );
-              } catch (e) {
-                return null;
-              }
-            })()
-          : null;
-      res.push({
-        pclear: BYP === 'clear' && !!(def.states || {}).Protect,
-        pnote:
-          NPX && (PBY || PPM.pp || PPM.pb)
-            ? `${def.name} — 「방어」 관통(해제)을 받지 않는다`
-            : BYP && (def.states || {}).Protect && def !== atk
-              ? `「방어」 ${BYP === 'clear' ? '해제' : '관통'}${PPM.pb || PPM.pp ? ' — 「' + (PPM.pb || PPM.pp) + '」' : ''}`
-              : '',
-        _mv: MVP,
-        _opt: DOPT,
-        slot,
-        def,
-        acc,
-        hits,
-        dmg,
-        dmgAlt,
-        eff,
-        stab,
-        hp,
-        guard: guard0,
-        guardCrit: guardC0,
-        endHalf: endHalf(def),
-        endure: endure0,
-        berryU: berry0,
-        manual: 1,
-        mods,
-        spw,
-        sec: [
-          ...(spw && acc.hit ? [{ ok: true, line: spw.note }] : []),
-          ...(acc.hit && !(mv.cat !== '변화' && eff && +eff.value === 0)
-            ? secGroups(atk, def, MAU ? MAU.groups.filter(g => g.who === 'target') : null, mv)
-            : [])
-        ]
-      });
-    } /* 11-04 망령 (관사): 상성 ×0 으로 안 맞은 대상(비행에게 땅고르기)에게는 부가효과도 없다 */
+    for (const slot of targets)
+      MCLU = atkRollTarget({
+        ALIVE,
+        res,
+        b,
+        atk,
+        mv,
+        g,
+        MCLU,
+        abSure,
+        ck,
+        md,
+        RF,
+        moveTypes,
+        multiTarget,
+        n,
+        f,
+        atkTypes,
+        mtys,
+        PBY,
+        ACCX,
+        BCN,
+        UMA,
+        SPW,
+        MAU,
+        ATKD,
+        rndOf,
+        RM,
+        tyOf,
+        slot
+      }); /* 11-04 망령 (관사): 상성 ×0 으로 안 맞은 대상(비행에게 땅고르기)에게는 부가효과도 없다 */
     const anyHit = res.some(r => r.acc.hit);
     const once = MAU ? MAU.groups.filter(g => g.who !== 'target' && (anyHit || g.when === 'use')).map(g => rollGroup(atk, null, g)) : [];
     /* 10-22 망령: 행동 판정을 통과했으면(혼란 · 마비 …) 그 결과(남은 턴)를 「적용」 때까지 들고 간다 — 예전엔 여기서 덮어써서 혼란 턴이 안 줄었다 */
@@ -23219,68 +22382,7 @@ window.OM_BATTLE_UI = (() => {
       nextHit: NX.map(e => e.key),
       nextU: NX.some(e => e.uturn)
     };
-    {
-      /* 굴린 시점에 로그로 (자속·보정 같은 공격 쪽 내부 정보는 빼고) */
-      const L = res.map(r => {
-        const hit = r.acc.prot
-          ? '「기술 방어」로 막힘'
-          : r.acc.refl
-            ? `「${r.acc.refl}」로 반사`
-            : r.acc.sure
-              ? '필중'
-              : r.acc.hit
-                ? `명중 ${r.acc.roll}/${r.acc.target}${r.acc.end100 ? ' (『버텨라!』 회피율 0 — 명중률 100)' : ''}`
-                : `빗나감 ${r.acc.roll}/${r.acc.target}${!r.acc.target && r.acc.note ? ` (${r.acc.note})` : ''}`;
-        if (!r.acc.hit) return `→ ${V(c, r.def).name}: ${hit}`;
-        /* 10-27 제보: 급소 아님도 굴림 숫자를 남긴다 (오류 확인용) — 터지면 「급소!」, 아니면 「급소 ✗」. 변화기는 적지 않는다 */ const cr = r.dmg
-          ? r.hits
-              .map((h, k) => {
-                const n = r.hits.length > 1 ? k + 1 + '타 ' : '';
-                const rc = h.cr && h.cr.chance ? `${h.cr.roll}/${h.cr.chance}` : '없음';
-                const cs = h.stage != null ? `C+${Math.max(0, Math.floor(+h.stage || 0))} · ` : '';
-                return h.v === 2 ? `급소!(${n}${cs}${rc})` : `급소 ✗(${n}${cs}${rc})`;
-              })
-              .join(' · ')
-          : '';
-        const am = atkMul(r);
-        const mu = r.acc.multi;
-        const mh = mu
-          ? ` · ${mu.kind === 'fixed' ? mu.cnt + '회 연속기' : '연속기 ' + mu.cnt + '회'}${mu.sl ? '「스킬링크」' : ''}${mu.more.length ? ' (이후 명중 ' + mu.more.map(a => (a.hit ? a.roll + '/' + a.target : '빗나감 ' + a.roll + '/' + a.target)).join(' · ') + ')' : ''} → ${r.hits.length}번 맞았다!${r._opt && r._opt.powStep && r.hits.length > 1 ? ' (위력 ' + r.hits.map((h, k) => +r._mv.pow + r._opt.powStep * k).join('→') + ')' : ''}`
-          : '';
-        return `→ ${V(c, r.def).name}: ${hit}${mh}${cr ? ' · ' + cr : ''}${r.dmg ? ` · 대미지 ${Math.floor(r.dmg.total * am)}${r.hits.length > 1 ? ' (' + r.hits.length + '회)' : ''} · 상성 ×${r.eff.value}` : ' (변화기)'}${
-          r.dmg
-            ? (() => {
-                const P = mulParts(r, md, atk);
-                const all = [...P.pub, ...P.dst.map(t => '받는 쪽 ' + t)];
-                return all.length ? '\n   ✦ 배율  ' + all.join(' · ') : '';
-              })()
-            : ''
-        }${(r.sec || []).map(x => '\n   ' + x.line).join('')}`;
-      });
-      const PO = (b.order || []).find(o => o.mid === mid && o.pursuitHit && String(o.move) === String(mv.name));
-      const PV = PO && b.mons[PO.pursuitHit];
-      if (PV && res.some(r => r.def.id === PV.id))
-        cutFire('m:' + atk.id, atk.image, `${atk.name}의 따라가때리기!`, `『${mv.name}』 → ${PV.name}`, atk.side === 'left' ? '#1f6fd1' : '#e3101f');
-      A().sysLog(
-        `${ALIVE.ACCNOTE ? ALIVE.ACCNOTE + '\n' : ''}【공격】 ${atk.name} 『${mv.name}』${RF ? ' · 반사 공격(「' + String(RF.by || '반사') + '」)' : ''}${PV && res.some(r => r.def.id === PV.id) ? (pursuitX2(mv) ? ' · 따라가때리기 ×2' : ' · 따라가때리기') : ''} ${ALIVE.ATY ? esc(S().typeKo(ALIVE.ATY)) + '(타입 변경)' : skinOf(atk, mv) ? esc(S().typeKo(skinOf(atk, mv).ty)) + '(' + esc(skinOf(atk, mv).name) + ')' : rndOf(mv) ? esc(S().typeKo(rndOf(mv))) + '(무작위)' : esc(mv.type || '')} ${mv.cat || ''}${+g('apow').value ? ' 위력 ' + g('apow').value : ''}
-${(() => {
-  const t = (($('#amef', md) || {}).textContent || '').match(/^(?:【(?:[^【】]|【[^【】]*】)*】\s*)+/);
-  const parts = [
-    ...(t
-      ? t[0]
-          .trim()
-          .replace(/】\s*【/g, ' · ')
-          .replace(/^【|】$/g, '')
-          .split(' · ')
-      : []
-    ).filter(x => !/^(소지품|특성)\s/.test(x))
-  ];
-  return parts.length ? '✦ 기술  ' + [...new Set(parts)].join(' · ') + '\n' : '';
-})()}${PR ? `「기술 방어」 ${PR.ok ? '성공' : '실패'}${PR.k ? ` (연속 ${PR.k + 1}번째 · 성공 확률 ${PR.chance}%)` : ''}\n` : ''}${L.join('\n')}${once.length ? '\n' + once.map(x => '· ' + x.line).join('\n') : ''}`,
-        'battle',
-        { mid: atk.id, img: atk.image || '' }
-      );
-    }
+    atkRollLog({ res, c, md, atk, b, mid, mv, ALIVE, RF, rndOf, g, PR, once });
     const agRow = (x, key, who) =>
       x.g && x.ok
         ? `<label class="small agr"><input type="checkbox" data-ag="${key}" checked> ${who ? esc(who) + ' · ' : ''}${esc(x.line)}</label>`
@@ -23425,112 +22527,7 @@ ${(() => {
         recompute();
       })
     );
-    /* 11-05 은열쇠 배틀 카드 단추 */ {
-      const LST = [];
-      res.forEach((r, i) => {
-        const def = r.def;
-        const aT = s3tid(b, atk),
-          dT = s3tid(b, def);
-        const foe = def.side !== atk.side;
-        if (!r.acc.hit && !r.acc.prot && !r.acc.note && !r.acc.sure && mv.cat !== '변화') {
-          const x = s3card(c, aT, '명중다시', /아군/);
-          if (x) LST.push({ i, t: aT, x, act: 'acc', lab: `${def.name} — 빗나감 · 명중 다시` });
-        }
-        if (foe && r.acc.hit && !r.acc.sure && mv.cat !== '변화' && (+r.acc.target || 0) > 0 && (+r.acc.target || 0) < 10000) {
-          const x = s3card(c, dT, '명중다시', /상대/);
-          if (x) LST.push({ i, t: dT, x, act: 'acc', lab: `${def.name} 가 맞음 — 명중 다시` });
-        }
-        if (foe && r.acc.hit && r.dmg && r._mv && r.hits.some(h => h.v === 2 && (+h.stage || 0) <= 1)) {
-          const x = s3card(c, dT, '급소무효');
-          if (x) LST.push({ i, t: dT, x, act: 'crit', lab: `${def.name} — 급소(C+1 이하)를 일반 명중으로` });
-        }
-        if (
-          foe &&
-          r.acc.hit &&
-          r.dmg &&
-          r.hp &&
-          r.hp.after <= 0 &&
-          def.hp.cur > 0 &&
-          r.dmg.total > 0 &&
-          Math.floor(r.hp.final * (r.dmg.min / r.dmg.total)) < def.hp.cur
-        ) {
-          const x = s3card(c, dT, '난수다시');
-          if (x) LST.push({ i, t: dT, x, act: 'dmg', lab: `${def.name} — 난수 차이로 쓰러짐 · 난수 다시` });
-        }
-        if (foe && r.acc.hit)
-          (r.sec || []).forEach((y, j) => {
-            if (y && y.ok && y.g && y.g.sec && (+y.g.n || 10) <= 3) {
-              const x = s3card(c, dT, '부가무시');
-              if (x) LST.push({ i, j, t: dT, x, act: 'sec', lab: `${def.name} — ${y.line} 무시` });
-            }
-          });
-      });
-      if (LST.length) {
-        const ar = $('#ares', md);
-        ar.insertAdjacentHTML(
-          'afterbegin',
-          `<div class="card" style="margin:0 0 6px;padding:6px 10px;border-color:#b48cff"><b class="small" style="color:#b48cff">🗝 은열쇠 배틀 카드</b> <span class="small dim">자기 포켓몬에게만 · 쓰면 버림</span><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${LST.map((o, q) => `<button class="btn sm" data-a3="${q}">「${esc(o.x.n)}」 ${esc(o.lab)}</button>`).join('')}</div></div>`
-        );
-        ar.querySelectorAll('[data-a3]').forEach(
-          bt =>
-            (bt.onclick = async () => {
-              const o = LST[+bt.dataset.a3];
-              if (!o) return;
-              ar.querySelectorAll('[data-a3]').forEach(z => (z.disabled = true));
-              const r = res[o.i];
-              const tn = (((A().ST.state.roster || {}).trainers || {})[o.t] || {}).name || '';
-              await s3use(o.t, o.lab);
-              if (o.act === 'acc') {
-                ALIVE.ACCKEEP = {};
-                res.forEach((rr, j) => {
-                  if (j !== o.i && rr.slot) ALIVE.ACCKEEP[rr.slot] = rr;
-                });
-                ALIVE.ACCNOTE = `【은열쇠】 ${tn} 『${o.x.n}』 — ${o.lab}`;
-                try {
-                  clickIn(md, '#aroll');
-                } finally {
-                  ALIVE.ACCKEEP = null;
-                  ALIVE.ACCNOTE = '';
-                }
-                return;
-              }
-              if (o.act === 'crit') {
-                r.hits.forEach((h, k) => {
-                  if (h.v === 2 && (+h.stage || 0) <= 1) {
-                    const cb = md.querySelector(`[data-crk="${o.i}.${k}"]`);
-                    if (cb) {
-                      cb.checked = false;
-                      cb.dispatchEvent(new Event('change'));
-                    }
-                  }
-                });
-                A().sysLog(`【은열쇠】 ${tn} 『${o.x.n}』 — ${V(c, r.def).name} 의 급소를 일반 명중으로`, 'battle');
-                return;
-              }
-              if (o.act === 'dmg') {
-                const was = r.hp.final;
-                try {
-                  r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), r.def, r._mv, r._opt);
-                } catch (e) {}
-                const cc = $('#dmgc_' + o.i, md);
-                if (cc) cc.innerHTML = `<b class="mono">${r.dmg.total}</b> <span class="small dim">(${r.dmg.min}~${r.dmg.max}) · 난수 다시</span>`;
-                recompute();
-                A().sysLog(
-                  `【은열쇠】 ${tn} 『${o.x.n}』 — ${V(c, r.def).name} 대미지 난수 다시 (${was} → ${r.hp.final}${r.hp.after > 0 ? ' · 버텼다' : ''})`,
-                  'battle'
-                );
-                return;
-              }
-              if (o.act === 'sec') {
-                const cb = md.querySelector(`[data-ag="t${o.i}_${o.j}"]`);
-                if (cb) cb.checked = false;
-                A().sysLog(`【은열쇠】 ${tn} 『${o.x.n}』 — ${V(c, r.def).name} : ${(r.sec[o.j] || {}).line || '추가 효과'} 무시`, 'battle');
-                return;
-              }
-            })
-        );
-      }
-    }
+    atkRollSilverKeys({ res, b, atk, mv, c, md, ALIVE, ATKD, recompute });
     $('#aapply', md).disabled = false;
     /* 11-03 감우 (검토 16): 굴린 뒤 결과 표로 부드럽게 내려가고, 휴대폰은 창 위에 붙는 요약 한 줄(명중 · 급소 · 대미지) */
     aSum(
@@ -23543,6 +22540,1075 @@ ${(() => {
         .join('<span class="asep">|</span>')
     );
     aScroll(md);
+  }
+  /* 12-14 attackRoll 에서 떼어 냄 — 동작 그대로 */
+  function atkRollTarget({
+    ALIVE,
+    res,
+    b,
+    atk,
+    mv,
+    g,
+    MCLU,
+    abSure,
+    ck,
+    md,
+    RF,
+    moveTypes,
+    multiTarget,
+    n,
+    f,
+    atkTypes,
+    mtys,
+    PBY,
+    ACCX,
+    BCN,
+    UMA,
+    SPW,
+    MAU,
+    ATKD,
+    rndOf,
+    RM,
+    tyOf,
+    slot
+  }) {
+    if (ALIVE.ACCKEEP && ALIVE.ACCKEEP[slot]) {
+      res.push(ALIVE.ACCKEEP[slot]);
+      return MCLU;
+    }
+    /* 11-05 은열쇠 명중 다시: 다른 대상 결과는 그대로 */ const [side, area] = slot.split('_');
+    const def = entered(b, side)[area];
+    if (!def) return MCLU;
+    const AF = atk.flags || {},
+      DF = def.flags || {};
+    const phys = mv.cat === '물리',
+      spec = mv.cat === '특수';
+    /* 11-08 20:55 망령 「버텨라 ① 턴 종료 시까지 아군을 「회피율 : 0」 — 자동화 안 돼 있다」 → 「회피 랭크 · 보정 무시」로 (물러나! · 피해라! ② 「그 기술에 대해 회피율 : 0」도 같이 — 필중기로 회피가 막혔을 때) */ const EVA0 =
+      def !== atk && (!!DF.endure || (phys && !!DF.dodgePhys) || (spec && !!DF.dodgeSpec));
+    /* 11-08 23:4x 망령 「버텨라 자동화 한거 아니었냐? 왜 빗나간거임」(최북 『빙산바람』 7410/6800 빗나감): 『버텨라!』 ① 「회피율 : 0」 → 망령 11-08 「필중이랑은 좀 다르고. 명중률이 반드시 100이 된다에 가까워」: 명중 굴림의 목표를 100% 로 (필중 아님). 「회피 N할」 추가 굴림도 끈다 (망령 「버텨라 중에는 그것도 꺼」). 기술 방어 · 와이드가드 · 무효 · 「맞출 수 없다!」는 그대로 */ const ENDSURE =
+      def !== atk && !!DF.endure && !AF.acc0;
+    const tySure = (() => {
+      const m = String(mv.eff || '').match(/「타입\s*:\s*([^」]+)」(?:이|가)\s*(?:내보내면|사용하면)[^.]*「필중기」/);
+      return !!m && tysOf(atk).includes(S().typeEn(m[1].trim()));
+    })(); /* 11-05 맹독: 「타입 : 독」이 사용하면 「필중기」 */
+    /* 11-08 51-2 ⑯~⑳ · ④ · ⑤ · ⑬: 받는 쪽 상태(록온 · 마음의눈 = 필중 · 반무적 무시, 대검돌격 · 작아지기 = 필중 · 위력 2배, 반무적 = 자동 빗나감) · 미클열매 · 포커스렌즈 · 메트로놈 */
+    const DST = def.states || {};
+    const LKO = def !== atk && !!(DST.LockOn || DST.Gaze) && (!def.lockFrom || def.lockFrom === atk.id);
+    /* 건 포켓몬의 기술만 */ const GRS = def !== atk && !!DST.GlaiveRush;
+    const MINI =
+      def !== atk &&
+      !!DST.Minimize &&
+      (/다이브/.test(String(mv.tag || '')) || /「작아지기」/.test(String(mv.eff || ''))); /* 상태 DB: 상대의 「다이브」 기술이 2배 위력으로 필중 */
+    const SM =
+      def !== atk
+        ? (() => {
+            const st = (def && def.states) || {};
+            const g = (((DB().states || {}).groups || []).find(x => x.l === '반무적') || {}).s || SEMI0;
+            return g.find(k => k !== 'Protect' && st[k]) || '';
+          })()
+        : '';
+    /* 11-26 05:51 망령 「방어 관통 — 표기는 되는데 안 뚫린다」: 상태 DB 반무적 묶음에 「방어」(Protect)도 들어 있어 반무적 자동 빗나감(0/0)이 관통보다 먼저 막았다 — 「방어」는 아래 protBlock(관통 · 해제 반영)에만 맡긴다 */ const smKo =
+      SM ? stKoU(SM) : '';
+    const semiMiss =
+      !!SM &&
+      !LKO &&
+      !noGuard(atk) &&
+      !noGuard(def) &&
+      !String(mv.eff || '').includes(smKo) &&
+      !(SM === 'Fly' && /하늘에\s*(?:떠\s*)?있는\s*대상/.test(String(mv.eff || ''))) &&
+      !semiPass(atk, mv, smKo);
+    const MCL =
+      def !== atk &&
+      +mv.acc > 0 &&
+      HAS(atk, '미클열매') &&
+      atk.hp.cur <= Math.floor(atk.hp.max / 4) &&
+      !/일격기/.test(String(mv.eff || '') + String(mv.tag || ''));
+    if (MCL) MCLU = true;
+    const FCL = def !== atk && +mv.acc > 0 && HAS(atk, '포커스렌즈') && actedB4(b, def);
+    const MTR =
+      mv.cat !== '변화' && HAS(atk, '메트로놈') && atk.metro && nmMv(atk.metro.name) === nmMv(mv.name)
+        ? Math.min(2, Math.round((1 + 0.1 * (+atk.metro.n || 0)) * 100) / 100)
+        : 1;
+    const SMX = !!SM && !semiMiss && new RegExp('「' + smKo + '」[^.]{0,24}2배의 위력').test(String(mv.eff || ''));
+    const XP = (GRS ? 2 : 1) * (MINI ? 2 : 1) * (SMX ? 2 : 1) * MTR; /* 지진 → 구멍 안 · 파도타기 → 물 안 · 회오리 → 하늘 위 = 2배 */
+    /* 11-23 글 「(「X」 상태인 상대에게 내보내는) 「기술」이 【필중】 한다」(디케 『아버지의 위광』) */ let txSure = '';
+    try {
+      const nq = x => String(x || '').replace(/\s/g, '');
+      for (const p of potSrc(atk)) {
+        {
+          const L0 = limOf(p, atk.potUses || {}, atk.potTurn || {});
+          if (L0.left !== null && L0.left <= 0) continue;
+        }
+        /* 11-23 【보급】 · 【N/시】 · 【탈진】을 다 썼으면 안 걸린다 */ for (const q of String((p && p.eff) || '').matchAll(
+          /(?:「([^」]+)」\s*상태인\s*상대에게\s*(?:내보내는\s*)?)?「([^」:]+)」(?:이|가)\s*(?:【\s*필중\s*】|필중)\s*(?:한다|된다)/g
+        )) {
+          if (nq(q[2]) !== nq(mv.name)) continue;
+          /* 12-10 「… 때 대상에게 다음 내보내는 「X」가 필중한다」(애니 오클리 『버펄로 빌의 명사수』)는 계기로 거는 「다음 기술」 — 늘 필중이 아니다 */
+          if (/다음\s*내보내는\s*$/.test(String(p.eff || '').slice(Math.max(0, q.index - 12), q.index))) continue;
+          if (q[1]) {
+            const k = FX() && FX().stEn(q[1]);
+            if (!k || !(def.states || {})[k]) continue;
+          }
+          txSure = p.name;
+          break;
+        }
+        if (txSure) break;
+      }
+    } catch (e) {}
+    const sure =
+      !!txSure ||
+      LKO ||
+      GRS ||
+      MINI ||
+      tySure ||
+      abSure ||
+      ck('asure') ||
+      md.dataset.wsure === '1' ||
+      (!RF &&
+        (AF.surehit ||
+          (phys && AF.hitPhys) ||
+          (spec && AF.hitSpec) ||
+          !!(
+            FX() &&
+            FX().nextOf &&
+            FX()
+              .nextOf(atk, nextQ(mv, [def]))
+              .some(e => e.sure)
+          ) ||
+          (() => {
+            try {
+              return !!(def !== atk && FX() && FX().attackMods(roleV(atk), roleV(def), moveQuery(atk, def, mv, moveTypes, 1, !multiTarget)).sh);
+            } catch (e) {
+              return false;
+            }
+          })()));
+    /* 11-23 구문 「필중화」 */ const PCR = {};
+    const CQ = (() => {
+      try {
+        return B().critStage(atk, def, {
+          input: n('acrit'),
+          order: n('acritord') + orderCrit(atk, def).v + moveCritOf(mv) + keenCritOf(atk) + itemCrit(atk, def) + crAdj(atk, def)
+        });
+      } catch (e) {
+        return 0;
+      }
+    })();
+    const PQ = x => Object.assign(x, { pcr: PCR, crit: CQ, sureMv: x.sureMv || sure });
+    /* 11-09 감우 54-B: 판정마다 굴리는 확률(대상 한 명마다 같은 PCR) · 급소 랭크 · 필중기 조건 */ const IG = FX()
+      ? iuIgnore(roleV(atk), roleV(def), PQ(moveQuery(atk, def, mv, moveTypes, 1, !multiTarget)))
+      : {};
+    const sureMv = sure || !+mv.acc;
+    /* 10-26 망령 판정: 「필중기」는 『피해라!』『물러나!』로 피할 수 없다 */ const autoMiss =
+      (!RF && ((phys && DF.dodgePhys) || (spec && DF.dodgeSpec)) && !sureMv) ||
+      AF.acc0; /* 11-23 반사 공격에는 『물러나!』『피해라!』 타이밍이 없다 */
+    /* 사이코필드: 땅 위의 포켓몬은 상대의 선공 기술(우선도 +1 이상)을 받지 않는다 */
+    const psyBlock =
+      f.terrain.type === '사이코필드' &&
+      !sameT(def, atk) &&
+      grd(def) &&
+      (FX() ? FX().prioOf(atk, mv) : +mv.prio || 0) >= 1; /* 11-07 망령: 우선도 +0.5 같은 소수는 막지 않는다 — +1 이상만 */
+    const itImm = OI() && mv.cat !== '변화' ? OI().immune(def, moveTypes) : '';
+    /* 11-09 망령 「A·B·E 다 고치기」: 「완화 ×0」 = 효과가 없다 (방탄 · 방진 · 텔레파시 · 조건부 무효) — 상성 · 조건을 보고 명중 판정 전에 막는다 */ let NUL =
+      '';
+    try {
+      if (FX() && FX().nullOf && def !== atk) {
+        const e0 =
+          mv.cat === '변화'
+            ? null
+            : B().effectiveness(moveTypes, def, {
+                scrappy: scrL(atk, def),
+                multiMode: +g('amulti').value,
+                atkTypes,
+                force: g('aforce').value === '' ? null : +g('aforce').value
+              });
+        NUL = FX().nullOf(
+          roleV(atk),
+          roleV(def),
+          PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, e0 ? e0.value : 1, !multiTarget), { stab: !!(e0 && e0.stab) }))
+        );
+      }
+    } catch (e) {
+      NUL = '';
+    }
+    /* 11-23 망령 (오렐리오 고유 『성화를 받드는 손』 「【소진】【방호】/아군이 「불꽃」 기술(대미지)을 받으면 무효화하고 「특공 : +1」한다」) */ if (
+      !NUL &&
+      def !== atk &&
+      mv.cat !== '변화'
+    ) {
+      const an = allyNul(b, def, moveTypes, anulKey(atk, mv));
+      if (an) NUL = an.name;
+    }
+    /* 11-23 망령 「특성 만트라 룬 자동화 되어 있음?」: 룬 = 【방호】/자신의 「타입1」과 같은 기술을 무효화 (변화기 포함 · 같은 편 기술 · 특성 무시는 빼고). 만트라(같은 타입 공격 회피)는 아래 mantraH */ if (
+      !NUL &&
+      def !== atk &&
+      abNm(def) === '룬' &&
+      def.hp &&
+      def.hp.cur > 0 &&
+      !sameT(def, atk, b) &&
+      !moldOn(atk, mv, mtys(mv))
+    ) {
+      const t1 = (tysOf(def) || [])[0];
+      if (t1 && t1 !== '-' && (moveTypes || []).includes(t1)) NUL = '룬';
+    }
+    /* 와이드가드(「전체기 방어」): 그 진영이 받는 전체기(대상 2체 이상 · 범위가 전체인 기술)를 막는다 — 같은 편 전체기도 */ const wideBlock =
+      def !== atk &&
+      +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 &&
+      !allyAidMove(mv) &&
+      (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
+    /* 11-22 망령 「특성 엔진 처리」: 너럭바위 = 【방호】/아군이 「타입 : 바위」일 때 아군 전체에 대한 「전체기」를 무효화 (그 편 필드에 너럭바위 + 다른 바위 타입 아군) · 프렌드쉽 = 아군에 대한 「전체기」가 반드시 빗나간다 (같은 편끼리 맞는 전체기) */
+    const SPRD = !allyAidMove(mv) && (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
+    const rockH =
+      def !== atk && SPRD && !moldOn(atk, mv, mtys(mv))
+        ? abOnField(b, '너럭바위', def, true).find(h =>
+            Object.values(b.mons || {}).some(
+              x => x && x.entry && x.hp && x.hp.cur > 0 && x.id !== h.id && sameT(x, h, b) && tysOf(x).includes('Rock')
+            )
+          )
+        : null;
+    const friendH = def !== atk && SPRD && sameT(def, atk, b) ? abOnField(b, '프렌드쉽', def, true)[0] : null;
+    /* 11-23 망령 「「특성 : 만트라」로 기술을 회피했을 때 … 자동화 안 돼 있어?」: 만트라 = 자신과 같은 타입의 공격을 회피 (기술 타입 중 하나라도 자신의 타입이면 · 변화기 · 특성 무시는 빼고). 회피로 처리하고 적용 때 「특성 : 만트라」 발동 계기(trFire)를 남긴다 */
+    /* 11-23 망령 「포켓몬 이름을 직접 지정」(메리 『샴언니의 우애』 「「엘리자 철허스트」에 대한 「지진」이 반드시 빗나간다」): 맞는 쪽 편(자신 포함) 필드 위 포켓몬의 포텐셜 글 */ let nameMissH =
+      null;
+    try {
+      const nq = x => String(x || '').replace(/\s/g, '');
+      for (const x of Object.values(b.mons || {})) {
+        if (!x || !x.entry || !(x.hp && x.hp.cur > 0) || !sameT(x, def, b)) continue;
+        for (const p of potSrc(x)) {
+          const q = String((p && p.eff) || '').match(/「([^」:]+)」에\s*대한\s*「([^」:]+)」(?:이|가)\s*반드시\s*빗나간다/);
+          /* 이름은 낱말마다 앞부분만 맞아도 (「엘리 철허스트」 = 엘리자 철허스트) */ const nmEq = (w, n) => {
+            if (nq(w) === nq(n)) return true;
+            const A = String(w).trim().split(/\s+/),
+              B2 = String(n).trim().split(/\s+/);
+            return A.length === B2.length && A.every((x, i) => x.length >= 2 && B2[i].startsWith(x));
+          };
+          if (q && nmEq(q[1], def.name) && nq(q[2]) === nq(mv.name)) {
+            nameMissH = { name: x.name, pot: p.name };
+            break;
+          }
+        }
+        if (nameMissH) break;
+      }
+    } catch (e) {}
+    const mantraH =
+      def !== atk &&
+      mv.cat !== '변화' &&
+      abNm(def) === '만트라' &&
+      def.hp &&
+      def.hp.cur > 0 &&
+      !moldOn(atk, mv, mtys(mv)) &&
+      (moveTypes || []).some(t => t && t !== '-' && tysOf(def).includes(t));
+    /* 11-24 망령 (묘선공주 『속세를 벗어나다』 「【1/시】【자동】/「특성 : 만트라」가 「따라가때리기」「유턴」 기술에도 발동한다」 · 「효과가 부여된 것도」): 태그 · 효과 글 · 부여(추격 · 다음기술 유턴/추격)로 그런 기술이면 만트라로 회피 — 횟수는 적용 때 깎는다(evPot) */ let mantraX =
+      '';
+    if (!mantraH && def !== atk && mv.cat !== '변화' && abNm(def) === '만트라' && def.hp && def.hp.cur > 0 && !moldOn(atk, mv, mtys(mv))) {
+      try {
+        const pp = potSrc(def).find(
+          p => p && /「\s*특성\s*:\s*만트라\s*」\s*(?:이|가)[^.\n]*(?:따라가때리기|유턴)[^.\n]*기술에도\s*발동/.test(String(p.eff || ''))
+        );
+        if (pp) {
+          const L = limOf(pp, def.potUses || {}, def.potTurn || {});
+          const NXa = (FX() && FX().nextOf ? FX().nextOf(atk, nextQ(mv, [def])) : []) || [];
+          if (!(L.left !== null && L.left <= 0) && (isPursuit(mv, atk) || isUturn(mv, atk) || NXa.some(e => e && (e.uturn || e.pursuit))))
+            mantraX = String(pp.name || '');
+        }
+      } catch (e) {}
+    }
+    /* 11-15 망령 「지원 기술 다 개선」: 트릭가드(「변화기 방어」) = 그 진영이 상대에게서 받는 변화기를 막는다 · 에임가드(「필중기 방어」) = 그 진영이 상대에게서 받는 필중기를 막는다 (둘 다 턴 종료까지) */
+    const objOn = k => +(((f.objects || {})[def.side] || {})[k] || 0) > 0;
+    const craftyBlock = def !== atk && def.side !== atk.side && mv.cat === '변화' && objOn('트릭가드');
+    const aimBlock =
+      def !== atk && def.side !== atk.side && objOn('에임가드') && (/「필중기」/.test(String(mv.eff || '')) || (mv.cat !== '변화' && !+mv.acc));
+    const effPre =
+      mv.cat === '변화'
+        ? null
+        : B().effectiveness(moveTypes, def, {
+            scrappy: scrL(atk, def),
+            multiMode: +g('amulti').value,
+            atkTypes,
+            force: g('aforce').value === '' ? null : +g('aforce').value,
+            ironBall: HAS(def, '검은철구'),
+            ringTarget: HAS(def, '겨냥표적'),
+            vsOver: vsOf(atk, def, mv, moveTypes),
+            floating: (def.states || {}).MagnetRise || (def.states || {}).Telekinesis || (FX() && FX().floating(def)) || HAS(def, '풍선')
+          });
+    /* 11-05 망령: 조건부 회피 강화(약점회피 「회피 ×1.1 굉장」) — 상성을 명중 판정 전에 본다 */ const EVM =
+      FX() && FX().evaMods && def !== atk
+        ? FX().evaMods(
+            roleV(atk),
+            roleV(def),
+            PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
+          )
+        : { v: 1, names: [] };
+    /* 11-08: 때리는 쪽 「명중×N」 줄(기술 · 태그 조건) */ const ACM =
+      FX() && FX().accMods && def !== atk
+        ? FX().accMods(
+            roleV(atk),
+            roleV(def),
+            PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
+          )
+        : { v: 1, names: [] };
+    /* 11-11 망령 「【1/시】【선행】/자신의 「전체기」가 상대의 「방어」 등의 기술을 관통한다 — 관통 · 해제 자동화, 관통(해제) 당하지 않는다도」:
+       공격하는 쪽 지속 줄 「위력 ×1 방어관통|방어해제 [전체기 …] [이번턴]」(FX attackMods pp · pb) + 기술 글(protBypass) · 맞는 쪽 「완화 ×1 관통무시」(np)나 글 「관통(해제) 당하지 않는다」면 둘 다 안 통한다 */
+    const PPM = (() => {
+      try {
+        return FX() && def !== atk
+          ? FX().attackMods(
+              roleV(atk),
+              roleV(def),
+              PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
+            )
+          : {};
+      } catch (e) {
+        return {};
+      }
+    })();
+    /* 11-26 05:51 망령 「방어 관통 — 표기는 되는데 방어가 안 뚫린다」: 관통 판정이 상성을 1(보통) · 자속 없음으로 물어서 「굉장」 · 자속 · 급소 같은 조건이 붙은 관통 줄이 여기선 안 맞고, 대미지 쪽(진짜 상성)에서만 맞아 「관통」 글만 떴다 — 대미지 쪽과 같은 물음으로 */ const NPX =
+      def !== atk && noPierce(def);
+    const BYP = NPX ? '' : PBY === 'clear' || PPM.pb ? 'clear' : PBY || (PPM.pp ? 'pass' : '');
+    /* 11-11 망령 「방어 상태를 해제해도 기술 방어가 여전히 유지」: 「방어」 상태(states.Protect)만 본다 — 기술 방어를 쓰면 상태와 flags.protect 를 같이 걸고, 상태 창에서 풀면 막기도 풀린다 */
+    /* 11-23 망령 「기술의 반사」: 공격 기술을 반사하는 상대 — 이미 반사된 기술 · 「반무적」일 때 받은 기술은 반사하지 않는다. 적용하면 반사한 쪽의 추가 행동(반사 공격)이 다음 칸에 선다 */ const reflH =
+      def !== atk && !RF && mv.cat !== '변화' && !sameT(def, atk, b) && def.hp.cur > 0 && !SM ? bncOf(def, mv, moveTypes) : null;
+    const protBlock = def !== atk && !BYP && !!(def.states || {}).Protect && def.hp.cur > 0 && protStops(def, mv);
+    /* 11-07: 상태 DB 「방어」(Protect)도 같은 막기 */ const accRoll0 = () =>
+      protBlock
+        ? { prot: 1, sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${def.name} 「기술 방어」 — 기술을 막았다` }
+        : reflH
+          ? {
+              sure: false,
+              hit: false,
+              target: 0,
+              roll: 0,
+              acc: 0,
+              eva: 0,
+              refl: String(reflH.name || '반사'),
+              note: `${def.name} 「${String(reflH.name || '반사')}」 — 「${mv.name}」을(를) 반사했다`
+            }
+          : wideBlock && !BYP
+            ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${SIDE_KO[def.side]} 「와이드가드」 — 전체기를 막았다` }
+            : rockH
+              ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${rockH.name} 「너럭바위」 — 전체기를 무효화했다` }
+              : friendH
+                ? {
+                    sure: false,
+                    hit: false,
+                    target: 0,
+                    roll: 0,
+                    acc: 0,
+                    eva: 0,
+                    note: `${friendH.name} 「프렌드쉽」 — 아군에 대한 전체기가 빗나갔다`
+                  }
+                : nameMissH
+                  ? {
+                      sure: false,
+                      hit: false,
+                      target: 0,
+                      roll: 0,
+                      acc: 0,
+                      eva: 0,
+                      note: `${nameMissH.name} 『${nameMissH.pot}』 — ${def.name}에 대한 「${mv.name}」이(가) 빗나갔다`
+                    }
+                  : mantraH
+                    ? {
+                        sure: false,
+                        hit: false,
+                        target: 0,
+                        roll: 0,
+                        acc: 0,
+                        eva: 0,
+                        evTrait: '만트라',
+                        note: `${def.name} 「만트라」 — 자신과 같은 타입의 공격을 회피했다`
+                      }
+                    : mantraX
+                      ? {
+                          sure: false,
+                          hit: false,
+                          target: 0,
+                          roll: 0,
+                          acc: 0,
+                          eva: 0,
+                          evTrait: '만트라',
+                          evPot: mantraX,
+                          note: `${def.name} 『${mantraX.replace(/[『』]/g, '')}』 — 「만트라」가 추격 · 유턴 기술에도 발동해 회피했다`
+                        }
+                      : craftyBlock
+                        ? {
+                            sure: false,
+                            hit: false,
+                            target: 0,
+                            roll: 0,
+                            acc: 0,
+                            eva: 0,
+                            note: `${SIDE_KO[def.side]} 「트릭가드」 — 변화기를 막았다`
+                          }
+                        : aimBlock
+                          ? {
+                              sure: false,
+                              hit: false,
+                              target: 0,
+                              roll: 0,
+                              acc: 0,
+                              eva: 0,
+                              note: `${SIDE_KO[def.side]} 「에임가드」 — 필중기를 막았다`
+                            }
+                          : itImm
+                            ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${def.name}의 「${itImm}」 — 효과가 없다` }
+                            : NUL
+                              ? {
+                                  sure: false,
+                                  hit: false,
+                                  target: 0,
+                                  roll: 0,
+                                  acc: 0,
+                                  eva: 0,
+                                  nul: NUL,
+                                  note: `${def.name}의 「${NUL}」 — 효과가 없다`
+                                }
+                              : psyBlock
+                                ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: '사이코필드 — 땅 위라 선공 기술 무효' }
+                                : semiMiss
+                                  ? {
+                                      sure: false,
+                                      hit: false,
+                                      target: 0,
+                                      roll: 0,
+                                      acc: 0,
+                                      eva: 0,
+                                      note: `${def.name} 「${smKo}」 — 기술을 받지 않는다`
+                                    }
+                                  : autoMiss
+                                    ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: '지령으로 회피/명중 0' }
+                                    : B().accuracy(
+                                        atk,
+                                        def,
+                                        {
+                                          acc:
+                                            (md.dataset.wacc ? +md.dataset.wacc : ACCX(def)) &&
+                                            (md.dataset.wacc ? +md.dataset.wacc : +ACCX(def)) + (MCL ? 20 : 0)
+                                        },
+                                        {
+                                          accMult: n('aacc') * ACM.v * (FCL ? 1.2 : 1),
+                                          sureHit: sure,
+                                          starry: f.weather.type === '별하늘',
+                                          fog: f.weather.type === '짙은안개',
+                                          fogImmune: tysOf(atk).some(
+                                            t => t === 'Poison' || t === 'Fairy'
+                                          ) /* 11-01 망령: 독 · 페어리 「타입」 포켓몬만 면제 (맵툴 캠페인 calculate_attack) */,
+                                          gravity: (f.etc || {})['중력'] > 0,
+                                          wideLens: HAS(atk, '광각렌즈'),
+                                          ignoreAcc: IG.acc,
+                                          ignoreEva: EVA0 ? 7 : IG.eva,
+                                          evaMult: EVA0 ? 1 : EVM.v
+                                        }
+                                      );
+    /* 11-03 「회피 N할」: 맞은 쪽의 회피 효과 — 필중이 아니면 한 번 더 굴린다 */ const accRoll = () => {
+      let r = accRoll0();
+      if (ENDSURE && r && !r.sure && +r.acc > 0 && !r.hit) r = Object.assign({}, r, { hit: true, target: 10000, end100: 1 });
+      else if (ENDSURE && r && !r.sure && +r.acc > 0) r = Object.assign({}, r, { target: 10000, end100: 1 });
+      if (r && r.hit && !r.sure && !ENDSURE && def !== atk && !sameT(def, atk, b)) {
+        const ev = spL(def, 'evade').find(
+          e =>
+            spHit(e, mv, moveTypes) &&
+            (!(e.it && e.it.length) || e.it.some(n => HAS(def, n))) &&
+            (() => {
+              try {
+                return !FX().dynOk || FX().dynOk(e, def, atk, moveQuery(atk, def, mv, moveTypes, 1, !multiTarget));
+              } catch (_) {
+                return true;
+              }
+            })()
+        );
+        /* 11-23 10:32 회피 N할 · 중확률 … 자세:X 상태:Y (조건 낱말) */ /* 11-23 회피 N할 … 소지품:X */ if (ev) {
+          const rl = 1 + Math.floor(Math.random() * 100);
+          const pc = ev.pcl && FX().percentOf ? FX().percentOf(ev.pcl) : +ev.pct;
+          if (rl <= pc)
+            return Object.assign({}, r, {
+              hit: false,
+              evTrait: String(ev.name || '')
+                .replace(/^특성\s*:\s*/, '')
+                .trim(),
+              note: `${def.name} 「${ev.name}」 ${pc}% 회피 (${rl})`
+            });
+        }
+      }
+      return r;
+    };
+    const acc = accRoll();
+    if (txSure && acc) acc.txSure = txSure;
+    /* 효과 엔진: 상성을 먼저 보고 강화·완화·급소 조건을 맞춘다 */
+    let mods = FX()
+      ? FX().attackMods(
+          roleV(atk),
+          roleV(def),
+          PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
+        )
+      : { boost: 1, guard: 1, cg: 0, cr: 0, cx: '', names: [] };
+    const AIG = areaBoostIgn(b, atk, def, mv);
+    if (AIG) mods = boostOff(mods, atk, AIG, def);
+    {
+      const TBI = defBoostIgn(b, atk, def);
+      if (TBI) mods = boostOff(mods, atk, TBI, def);
+    } /* 11-26 타입이 내보낸 기술의 위력 강화 무시 */ /* 11-14 에리어 이동 턴 · 상대 전체기 위력 강화 무시 */
+    {
+      const ig = OI() && OI().defGuard(def, mv.cat);
+      if (ig) {
+        mods.guard = (mods.guard || 1) * ig.v;
+        mods.names = (mods.names || []).concat([{ key: '_i', who: def.id, txt: ig.txt }]);
+      }
+    }
+    /* 11-23 방 시험(219번 2-10): 특성 둘이함께 ③ 「「전체기」로 받을 대미지가 2배」 — 글에 「명중했을 때」가 있어 등장 때 저절로 안 걸리던 것. 전체기(대상 2체 이상 · 범위 전체)면 받는 쪽 ×2 (손으로 이미 걸어 둔 완화 줄이 있으면 겹치지 않는다 · 특성 무시는 빼고) */
+    if (
+      def !== atk &&
+      mv.cat !== '변화' &&
+      abNm(def) === '둘이함께' &&
+      (multiTarget || /전체|자신\s*이외/.test(String(mv.range || ''))) &&
+      !moldOn(atk, mv, mtys(mv)) &&
+      !((def.fx || {}).mods || []).some(e => e && e.kind === 'guard' && +e.v === 2 && /둘이함께/.test(String(e.name || '')))
+    ) {
+      mods.guard = (mods.guard || 1) * 2;
+      mods.names = (mods.names || []).concat([{ key: '_two', who: def.id, txt: `${def.name} 「둘이함께」 전체기로 받는 대미지 ×2` }]);
+    }
+    /* 11-09 감우 54-D: 이 대상에 대한 추가 효과 규칙 (기술 · 상대 상태 · 소지품 · 해석 … 조건) */ try {
+      const SI = secInfo(
+        atk,
+        def,
+        mv,
+        moveTypes,
+        PQ(Object.assign(moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) }))
+      );
+      SECXM[def.id] = SI;
+      if (!SECXM._) SECXM._ = SI;
+      if (SI.nm.length) mods.names = (mods.names || []).concat(SI.nm.map((t, i) => ({ key: '_sx' + i, who: atk.id, txt: `${atk.name} ${t}` })));
+      if (SI.imm) mods.names = (mods.names || []).concat([{ key: '_sxi', who: def.id, txt: `${def.name} 「${SI.imm}」 추가 효과를 받지 않는다` }]);
+    } catch (e) {}
+    if (EVM.names.length && +mv.acc && !sure) mods.names = (mods.names || []).concat(EVM.names);
+    if (ACM.names.length && +mv.acc && !sure) mods.names = (mods.names || []).concat(ACM.names);
+    const iu = (atk.fx || {}).ignoreUp,
+      iuD = (def.fx || {}).ignoreUp;
+    let igDef = +g('aigdef').value,
+      igAtk = +g('aigatk').value;
+    const igW = c =>
+      ({
+        0: '상승·강화',
+        1: '감소·저하',
+        2: '상승(랭크)',
+        3: '강화(배율)',
+        4: '감소(랭크)',
+        5: '저하(배율)',
+        6: '랭크 변화',
+        7: '변화 모두',
+        8: '배율 변화'
+      })[c] || '상승';
+    const IGN = k => (IG.nm && IG.nm[k]) || (k === 'def' || k === 'eva' ? iu && iu.name : iuD && iuD.name) || '';
+    if (IG.def != null && igDef === -1) {
+      igDef = IG.def;
+      mods.names = (mods.names || []).concat([{ key: '_iu', who: atk.id, txt: `${atk.name} 「${IGN('def')}」 상대의 방어 ${igW(IG.def)} 무시` }]);
+    }
+    if (IG.atk != null && igAtk === -1) {
+      igAtk = IG.atk;
+      mods.names = (mods.names || []).concat([{ key: '_iuD', who: def.id, txt: `${def.name} 「${IGN('atk')}」 공격 쪽 ${igW(IG.atk)} 무시` }]);
+    }
+    if (IG.eva != null && +mv.acc)
+      mods.names = (mods.names || []).concat([{ key: '_iuE', who: atk.id, txt: `${atk.name} 「${IGN('eva')}」 상대의 회피 ${igW(IG.eva)} 무시` }]);
+    if (IG.acc != null && +mv.acc)
+      mods.names = (mods.names || []).concat([{ key: '_iuA', who: def.id, txt: `${def.name} 「${IGN('acc')}」 공격 쪽 명중 ${igW(IG.acc)} 무시` }]);
+    /* 기술 글 「대상의 랭크 변화를 무시한다」(성스러운칼 · 야금야금 …): 방어 쪽 랭크를 위아래 모두 무시 */ if (
+      igDef === -1 &&
+      /대상의\s*랭크\s*변화를\s*무시/.test(String(mv.eff || ''))
+    ) {
+      igDef = 6;
+      mods.names = (mods.names || []).concat([{ key: '_mvig', who: atk.id, txt: `「${mv.name}」 대상의 랭크 변화 무시` }]);
+    }
+    const OC = orderCrit(atk, def);
+    if (OC.v) mods.names = (mods.names || []).concat([{ key: '_ord', who: atk.id, txt: OC.txt }]);
+    if (BCN) mods.names = (mods.names || []).concat([{ key: '_bc', who: atk.id, txt: BCN }]);
+    try {
+      if (def !== atk && (def.states || {}).Protect && (PBY || PPM.pp || PPM.pb))
+        mods.names = (mods.names || []).concat([
+          {
+            key: '_pp',
+            who: atk.id,
+            txt: NPX
+              ? `${def.name} — 「방어」 관통(해제)을 받지 않는다`
+              : `「방어」 ${BYP === 'clear' ? '해제' : '관통'}${PPM.pb || PPM.pp ? ' — ' + atk.name + ' 「' + (PPM.pb || PPM.pp) + '」' : ' — 「' + mv.name + '」'}`
+          }
+        ]);
+    } catch (e) {}
+    try {
+      const DT = tysOf(def);
+      const VE = (FX() && FX().effOver ? FX().effOver(roleV(atk), def, moveQuery(atk, def, mv, moveTypes, 1, !multiTarget)) : []).filter(x =>
+        DT.includes(x.ty)
+      );
+      if (VE.length)
+        mods.names = (mods.names || []).concat(
+          VE.map(x => ({
+            key: '_vs' + x.name + x.ty,
+            who: atk.id,
+            txt: `${atk.name} 「${x.name}」 「타입 : ${S().typeKo(x.ty)}」에게 상성 ×${x.v}`
+          }))
+        );
+    } catch (e) {}
+    const MVC = moveCritOf(mv),
+      KNC = keenCritOf(atk);
+    if (MVC) mods.names = (mods.names || []).concat([{ key: '_mvc', who: atk.id, txt: `「${mv.name}」 급소 +${MVC}` }]);
+    if (KNC) mods.names = (mods.names || []).concat([{ key: '_knc', who: atk.id, txt: `${atk.name} 「예리${KNC}」 급소 +${KNC}` }]);
+    {
+      /* 11-11 망령 「거북손데스 C+4 여야 되는데 C+2 — 최종 급소율 확인이 안 된다」: 소지품 · 랭크 몫의 급소도 배율 줄에 (예전엔 계산엔 들어가도 줄에 안 보였다) */ const ICV =
+        itemCrit(atk, def);
+      if (ICV)
+        mods.names = (mods.names || []).concat([
+          { key: '_icr', who: atk.id, txt: `${atk.name} 소지품 「${IT(atk) || '?'}」 급소 ${ICV > 0 ? '+' : ''}${ICV}` }
+        ]);
+      const RCV = +((atk.rank || {}).critical || 0);
+      if (RCV) mods.names = (mods.names || []).concat([{ key: '_rcr', who: atk.id, txt: `${atk.name} 급소 랭크 ${RCV > 0 ? '+' : ''}${RCV}` }]);
+    }
+    {
+      const NT = [];
+      const A1 = t => NT.push({ key: '_51a' + NT.length, who: atk.id, txt: t }),
+        D1 = t => NT.push({ key: '_51d' + NT.length, who: def.id, txt: t });
+      if (LKO) D1(`${def.name} 「${stKoU(DST.LockOn ? 'LockOn' : 'Gaze')}」 — 이 기술은 필중`);
+      if (GRS) D1(`${def.name} 「대검돌격」 — 필중 · 위력 ×2`);
+      if (MINI) D1(`${def.name} 「작아지기」 — 필중 · 위력 ×2`);
+      if (SM && !semiMiss)
+        D1(
+          `${def.name} 「${smKo}」 — ${LKO ? '록온 · 마음의눈으로' : noGuard(atk) || noGuard(def) ? '「노가드」로' : '이 기술은'} 맞는다${SMX ? ' · 위력 ×2' : ''}`
+        );
+      if (MCL) A1(`${atk.name} 「미클열매」 — 명중 +20 (적용하면 다 쓴다)`);
+      if (FCL) A1(`${atk.name} 「포커스렌즈」 — 먼저 행동한 ${def.name}에게 명중 ×1.2`);
+      if (MTR > 1) A1(`${atk.name} 「메트로놈」 — 같은 기술 ${(+atk.metro.n || 0) + 1}번째 · 위력 ×${MTR}`);
+      if (UMB(def) && n('aweather') !== 1 && mv.cat !== '변화') D1(`${def.name} 「만능우산」 — 날씨 배율 없음`);
+      if (UMA && wxNow(b)) A1(`${atk.name} 「만능우산」 — 날씨의 효과를 받지 않는다`);
+      if (HAS(def, '가벼운돌')) D1(`${def.name} 「가벼운돌」 — 기술 효과에 의한 위력 강화를 무시 (손으로)`);
+      if (HAS(atk, '가벼운돌')) A1(`${atk.name} 「가벼운돌」 — 「일렉트릭볼」 등의 효과가 반드시 발동 (손으로)`);
+      if (NT.length) mods.names = (mods.names || []).concat(NT);
+    }
+    if (mods.cx !== 'none' && CRR(def).never) {
+      mods.cx = 'none';
+      mods.names = (mods.names || []).concat([{ key: '_crn', who: def.id, txt: `${def.name} 급소에 맞지 않는다 (급소 규칙)` }]);
+    }
+    /* 특성 · 포텐셜 글 「기술이 자신의 급소에 맞지 않는다」 (조가비갑옷 · 전투무장 · 가시갑옷 …): 구문 없이도 급소 없음 */ if (mods.cx !== 'none') {
+      const nc = [[def.ability, def.abilityEff], ...potSrc(def).map(p => [p.name, p.eff])].find(
+        ([n, e]) => n && /자신의\s*급소에\s*맞지\s*않는다/.test(String(e || ''))
+      );
+      if (nc) {
+        mods.cx = 'none';
+        mods.names = (mods.names || []).concat([{ key: '_nc', who: def.id, txt: `${def.name} 「${nc[0]}」 급소에 맞지 않는다` }]);
+      }
+    }
+    /* 11-07 망령 「예민해지기 확급 자동화가 안 되어 있다」: 공격 쪽이 「예민해지기」(LaserFocus) 상태면 반드시 급소 — 급소에 맞지 않는 쪽(조가비갑옷 · 급소 규칙)이 이긴다 */ if (
+      mods.cx !== 'none' &&
+      (atk.states || {}).LaserFocus
+    ) {
+      mods.cx = 'sure';
+      mods.names = (mods.names || []).concat([{ key: '_lf', who: atk.id, txt: `${atk.name} 「예민해지기」 — 반드시 급소` }]);
+    }
+    /* 연속기 (맵툴 attack_target): 2~5회처럼 횟수가 범위면 첫 명중 뒤로는 확정, 2회·3회처럼 고정이면 매 회 명중 판정 (스킬링크면 첫 명중 뒤 확정) · 빗나가면 거기서 멈춘다 */
+    let hits = [];
+    if (acc.hit) {
+      const sl = ck('askill');
+      const mx = +mv.max || 1,
+        mn = +mv.min || 1;
+      const MH = mx > mn ? minHitOf(atk) : null;
+      if (MH && !n('ahits') && !sl && mods.names)
+        mods.names = (mods.names || []).concat([{ key: '_mh', who: atk.id, txt: `${atk.name} 「${MH.name}」 최소 ${Math.min(MH.n, mx)}회` }]);
+      const cnt = n('ahits') || B().multiHits(mv, { skillLink: sl, min: MH ? MH.n : 0 });
+      const fixedN = mx > 1 && mn === mx && !sl && !acc.sure;
+      const stage = B().critStage(atk, def, {
+        input: n('acrit'),
+        order: n('acritord') + OC.v + MVC + KNC + (mods.cr || 0) - (mods.cg || 0) + itemCrit(atk, def) + crAdj(atk, def)
+      });
+      if (cnt > 1) acc.multi = { cnt, kind: mx > 1 && mn === mx ? 'fixed' : 'range', sl, more: [] };
+      for (let i = 0; i < cnt; i++) {
+        if (i > 0 && fixedN) {
+          const a2 = accRoll();
+          acc.multi.more.push(a2);
+          if (!a2.hit) {
+            acc.multi.stop = i + 1;
+            break;
+          }
+        }
+        const cr =
+          mods.cx === 'none'
+            ? { crit: false, roll: 0, chance: 0 }
+            : B().critical(stage, {
+                type: g('acrittype').value !== '' ? +g('acrittype').value : +CRR(atk).tbl || 0,
+                forced: ck('acritforce') || mods.cx === 'sure' || !!CRR(atk).sure
+              });
+        hits.push({ v: cr.crit ? 2 : 1, cr, stage });
+      }
+    }
+    const objs = (f.objects || {})[side] || {};
+    const wall = {};
+    const WIG = wallIgn(atk, mv, mtys(mv)) && Object.keys(WALLS).some(k => objs[k] > 0);
+    if (!WIG) for (const k in WALLS) if (objs[k] > 0 && !(k === '얼음의장벽' && mtys(mv).includes('Fire'))) wall[WALLS[k]] = 1;
+    if (objs['얼음의장벽'] > 0 && mtys(mv).includes('Fire') && mv.cat !== '변화') {
+      delete objs['얼음의장벽'];
+      A()
+        .set(['battle', 'field', 'objects', side, '얼음의장벽'], null)
+        .then(ok => {
+          if (ok) A().sysLog(`「불꽃」 기술 『${mv.name}』 — ${SIDE_KO[side]} 「얼음의장벽」이 녹아 철거됐다`, 'battle');
+        });
+    } /* 10-25: 대미지 계산 전에 철거 */
+    const spw = SPW && !(ALIVE.APOWM && SPMAP[String(mv.name || '').trim()] !== 'psywave') ? SPW(def) : null;
+    let powT = spw && spw.pow != null ? spw.pow : +g('apow').value;
+    if (mods.pset && mv.cat !== '변화' && !ALIVE.APOWM) powT = +mods.pset;
+    /* 11-09 감우 54-C: 「위력 =N」 (연단염소의 주조 — 방어 +2 이상이면 히트스탬프 위력 100) */ if (SPW && !spw && mods.names)
+      mods.names.push({ key: '_spm', who: atk.id, txt: `변칙 위력 ${mv.name}: 손으로 위력 ${powT}` });
+    if (!spw && powT > 0 && mv.cat !== '변화' && OI() && OI().moveKind && OI().moveKind(mv) === 'knock' && OI().knockable(def)) {
+      powT = Math.floor(powT * 1.5);
+      mods.names = (mods.names || []).concat([{ key: '_ko', who: atk.id, txt: `「${mv.name}」 ${def.name} 소지품 있음 — 위력 ×1.5 (${powT})` }]);
+    } /* 11-06 탁쳐서떨구기: 뺄 수 있는 소지품을 지닌 대상만 (점착이어도) */
+    /* 미스트필드: 땅 위 대상이 받는 드래곤 반감 · 눈(싸라기눈) 얼음 타입 방어 1.5 · 모래바람 바위 타입 특방 1.5 · 원더룸 방어↔특방 실수치 */
+    const dS = g('adef').value || (mv.cat === '특수' ? 'specialdefense' : 'defense');
+    const fieldT = n('afield') * (f.terrain.type === '미스트필드' && moveTypes.includes('Dragon') && grd(def) ? 0.5 : 1);
+    const { v: defMul, wt } = UMB(def) ? { v: 1, wt: '' } : wxDefMul(b, def, dS); /* 51-2 ⑫ 만능우산 */
+    if (defMul !== 1 && mods.names)
+      mods.names.push({ key: '_w', who: def.id, txt: `${def.name} 「${wt}」 ${dS === 'defense' ? '방어' : '특방'} ×${defMul}` });
+    if (fieldT !== n('afield') && mods.names) mods.names.push({ key: '_t', who: def.id, txt: `${def.name} 「미스트필드」 드래곤 ×0.5` });
+    /* 11-18 망령 제보 「급소가 상대 방호를 무시 못 해 — 방호 포텐셜 효과가 급소에 맞았는데도 그대로」(잔다르크 『거짓된 성녀』 공격 쪽 상승·강화 무시): 급소면 받는 쪽 【방호】 포텐셜의 「공격 쪽 상승 · 강화 무시」를 끈다 (완화 배율은 원래 급소면 1 이하를 버림) */
+    let igAtkC;
+    {
+      if (IG.atk != null && +g('aigatk').value === -1) {
+        const nm = String(IGN('atk') || '')
+          .replace(/[『』]/g, '')
+          .trim();
+        const pp =
+          nm &&
+          potSrc(def).find(
+            q =>
+              q &&
+              String(q.name || '')
+                .replace(/[『』]/g, '')
+                .trim() === nm
+          );
+        if (pp && /【\s*방호\s*】/.test(String(pp.eff || ''))) {
+          igAtkC = -1;
+          if (hits.some(h => h.v === 2))
+            mods.names = (mods.names || []).concat([{ key: '_iuC', who: def.id, txt: `급소 — ${def.name} 「${nm}」(【방호】) 무시` }]);
+        }
+      }
+    }
+    let MVP = null,
+      DOPT = null;
+    const dmg =
+      mv.cat === '변화' || !powT || (spw && spw.fixed) || (MAU && MAU.delay)
+        ? null
+        : B().damage(
+            foulAtk(ATKD(def, mv), def, mv),
+            aceDef(atk, def),
+            (MVP = Object.assign(
+              {},
+              mv,
+              { pow: powT },
+              ALIVE.ATY
+                ? { typeEn: ALIVE.ATY, type: S().typeKo(ALIVE.ATY) }
+                : skinOf(atk, mv)
+                  ? { typeEn: skinOf(atk, mv).ty, type: S().typeKo(skinOf(atk, mv).ty) }
+                  : rndOf(mv)
+                    ? { typeEn: rndOf(mv), type: S().typeKo(rndOf(mv)) }
+                    : wxMoveTy(b, mv, atk)
+                      ? { typeEn: wxMoveTy(b, mv, atk), type: S().typeKo(wxMoveTy(b, mv, atk)) }
+                      : {}
+            )),
+            (DOPT = {
+              critMul: +g('acritmul').value || critMulOf(atk),
+              hits: hits.map(h => h.v),
+              powStep: spw ? 0 : powStepOf(mv),
+              free1: n('afree1') * (mods.boost || 1),
+              free2: n('afree2') * XP,
+              item1: AIG ? Math.min(1, n('aitem1')) : n('aitem1'),
+              item2: AIG ? Math.min(1, n('aitem2')) : n('aitem2'),
+              trait: AIG ? Math.min(1, n('atrait')) : n('atrait'),
+              weather: UMB(def) ? 1 : n('aweather'),
+              fieldMul: fieldT,
+              defMul,
+              wonder: RM('원더룸') && !(window.OM_FIELD && window.OM_FIELD.roomImm && window.OM_FIELD.roomImm(def)),
+              helping: ck('ahelp') ? helpMul(atk) : 0,
+              charge: ck('acharge'),
+              lifeOrb: AIG ? false : ck('alife'),
+              multiTarget,
+              wall,
+              wallSize: mode(b) >= 2 ? 2 : 1,
+              atkStat: g('aatk').value || undefined,
+              defStat: g('adef').value || undefined,
+              ignoreAtk: igAtk,
+              ignoreAtkC: igAtkC,
+              ignoreDef: igDef,
+              watersport: (f.etc || {})['물놀이'] > 0,
+              mudsport: (f.etc || {})['흙놀이'] > 0,
+              scarf: HAS(atk, '구애스카프'),
+              choiceDef: false,
+              tailwindDef: ((f.objects || {})[side] || {})['순풍'] > 0,
+              swampDef: ((f.objects || {})[side] || {})['습원'] > 0
+            })
+          );
+    const eff = dmg
+      ? B().effectiveness(moveTypes, def, {
+          scrappy: scrL(atk, def),
+          multiMode: +g('amulti').value,
+          atkTypes,
+          force: g('aforce').value === '' ? null : +g('aforce').value,
+          ironBall: HAS(def, '검은철구'),
+          ringTarget: HAS(def, '겨냥표적'),
+          vsOver: vsOf(atk, def, mv, moveTypes),
+          floating: (def.states || {}).MagnetRise || (def.states || {}).Telekinesis || (FX() && FX().floating(def)) || HAS(def, '풍선')
+        })
+      : null;
+    const stab = eff ? eff.stab : false;
+    if (WIG) {
+      mods.names = mods.names || [];
+      mods.names.push({ key: '_wig', who: atk.id, txt: `${atk.name} 『익스펜션 : 격투』 — 「장벽」 무시` });
+    }
+    if (dmg && dmg.wall < 1) {
+      mods.names = mods.names || [];
+      mods.names.push({
+        key: '_wall',
+        who: def.id,
+        txt: `${def.name} 「${wallNames(objs, catEn(mv.cat), tyOf(mv)).join('·') || '벽'}」 피해 ×${dmg.wall}${mode(b) >= 2 ? ' (더블)' : ''} · 급소면 무시`
+      });
+    }
+    const guard0 = (endHalf(def) ? 0.5 : 1) * (mods.guard || 1),
+      guardC0 = (endHalf(def) ? 0.5 : 1) * Math.max(1, mods.guard || 1);
+    const endure0 = ((!!DF.endure && !DF.endureUsed) || !!mods.endure) && !AF.noEndure;
+    /* 11-17 시노비 「강철의도끼 반동이 보코열매 적용 전 대미지 기준」: 반감열매 칸은 처음부터 켜져 보이는데 첫 계산(이 줄)에는 안 들어가 예상 대미지 · 반동 · 드레인이 열매 전 값이었다 — 처음부터 같이 건다 */ const berry0 =
+      !!(dmg && OI() && OI().resist(def, { mt: moveTypes, cat: mv.cat, eff: eff.value, multi: multiTarget }));
+    const hp = dmg
+      ? B().hpDamageHits(def, perOf(dmg), eff.value, {
+          ...hsOpt(def, mv.cat, mods),
+          stab,
+          adaptability: ck('aadapt'),
+          expertBelt: ck('abelt'),
+          guard: guard0,
+          guardCrit: guardC0,
+          crit: hits.map(h => h.v === 2),
+          berryHalf: berry0,
+          endHalf: endHalf(def),
+          endure: endure0,
+          hpFloor: raidFloor(def)
+        })
+      : null;
+    /* 급소를 뒤집은 대미지 (10-24 망령): HP 창에서 피해 적용 전에 급소 여부를 바꿀 수 있게 — 맞은 타마다 전부 급소 / 전부 급소 아님 */
+    const dmgAlt =
+      dmg && DOPT.hits.some(v => v > 0)
+        ? (() => {
+            const anyC = DOPT.hits.includes(2);
+            try {
+              return B().damage(
+                foulAtk(ATKD(def, mv), def, mv),
+                aceDef(atk, def),
+                MVP,
+                Object.assign({}, DOPT, { hits: DOPT.hits.map(v => (v === 0 ? 0 : anyC ? 1 : 2)) })
+              );
+            } catch (e) {
+              return null;
+            }
+          })()
+        : null;
+    res.push({
+      pclear: BYP === 'clear' && !!(def.states || {}).Protect,
+      pnote:
+        NPX && (PBY || PPM.pp || PPM.pb)
+          ? `${def.name} — 「방어」 관통(해제)을 받지 않는다`
+          : BYP && (def.states || {}).Protect && def !== atk
+            ? `「방어」 ${BYP === 'clear' ? '해제' : '관통'}${PPM.pb || PPM.pp ? ' — 「' + (PPM.pb || PPM.pp) + '」' : ''}`
+            : '',
+      _mv: MVP,
+      _opt: DOPT,
+      slot,
+      def,
+      acc,
+      hits,
+      dmg,
+      dmgAlt,
+      eff,
+      stab,
+      hp,
+      guard: guard0,
+      guardCrit: guardC0,
+      endHalf: endHalf(def),
+      endure: endure0,
+      berryU: berry0,
+      manual: 1,
+      mods,
+      spw,
+      sec: [
+        ...(spw && acc.hit ? [{ ok: true, line: spw.note }] : []),
+        ...(acc.hit && !(mv.cat !== '변화' && eff && +eff.value === 0)
+          ? secGroups(atk, def, MAU ? MAU.groups.filter(g => g.who === 'target') : null, mv)
+          : [])
+      ]
+    });
+
+    return MCLU;
+  }
+  /* 12-14 attackRoll 에서 떼어 냄 — 동작 그대로 */
+  function atkRollLog({ res, c, md, atk, b, mid, mv, ALIVE, RF, rndOf, g, PR, once }) {
+    /* 굴린 시점에 로그로 (자속·보정 같은 공격 쪽 내부 정보는 빼고) */
+    const L = res.map(r => {
+      const hit = r.acc.prot
+        ? '「기술 방어」로 막힘'
+        : r.acc.refl
+          ? `「${r.acc.refl}」로 반사`
+          : r.acc.sure
+            ? '필중'
+            : r.acc.hit
+              ? `명중 ${r.acc.roll}/${r.acc.target}${r.acc.end100 ? ' (『버텨라!』 회피율 0 — 명중률 100)' : ''}`
+              : `빗나감 ${r.acc.roll}/${r.acc.target}${!r.acc.target && r.acc.note ? ` (${r.acc.note})` : ''}`;
+      if (!r.acc.hit) return `→ ${V(c, r.def).name}: ${hit}`;
+      /* 10-27 제보: 급소 아님도 굴림 숫자를 남긴다 (오류 확인용) — 터지면 「급소!」, 아니면 「급소 ✗」. 변화기는 적지 않는다 */ const cr = r.dmg
+        ? r.hits
+            .map((h, k) => {
+              const n = r.hits.length > 1 ? k + 1 + '타 ' : '';
+              const rc = h.cr && h.cr.chance ? `${h.cr.roll}/${h.cr.chance}` : '없음';
+              const cs = h.stage != null ? `C+${Math.max(0, Math.floor(+h.stage || 0))} · ` : '';
+              return h.v === 2 ? `급소!(${n}${cs}${rc})` : `급소 ✗(${n}${cs}${rc})`;
+            })
+            .join(' · ')
+        : '';
+      const am = atkMul(r);
+      const mu = r.acc.multi;
+      const mh = mu
+        ? ` · ${mu.kind === 'fixed' ? mu.cnt + '회 연속기' : '연속기 ' + mu.cnt + '회'}${mu.sl ? '「스킬링크」' : ''}${mu.more.length ? ' (이후 명중 ' + mu.more.map(a => (a.hit ? a.roll + '/' + a.target : '빗나감 ' + a.roll + '/' + a.target)).join(' · ') + ')' : ''} → ${r.hits.length}번 맞았다!${r._opt && r._opt.powStep && r.hits.length > 1 ? ' (위력 ' + r.hits.map((h, k) => +r._mv.pow + r._opt.powStep * k).join('→') + ')' : ''}`
+        : '';
+      return `→ ${V(c, r.def).name}: ${hit}${mh}${cr ? ' · ' + cr : ''}${r.dmg ? ` · 대미지 ${Math.floor(r.dmg.total * am)}${r.hits.length > 1 ? ' (' + r.hits.length + '회)' : ''} · 상성 ×${r.eff.value}` : ' (변화기)'}${
+        r.dmg
+          ? (() => {
+              const P = mulParts(r, md, atk);
+              const all = [...P.pub, ...P.dst.map(t => '받는 쪽 ' + t)];
+              return all.length ? '\n   ✦ 배율  ' + all.join(' · ') : '';
+            })()
+          : ''
+      }${(r.sec || []).map(x => '\n   ' + x.line).join('')}`;
+    });
+    const PO = (b.order || []).find(o => o.mid === mid && o.pursuitHit && String(o.move) === String(mv.name));
+    const PV = PO && b.mons[PO.pursuitHit];
+    if (PV && res.some(r => r.def.id === PV.id))
+      cutFire('m:' + atk.id, atk.image, `${atk.name}의 따라가때리기!`, `『${mv.name}』 → ${PV.name}`, atk.side === 'left' ? '#1f6fd1' : '#e3101f');
+    A().sysLog(
+      `${ALIVE.ACCNOTE ? ALIVE.ACCNOTE + '\n' : ''}【공격】 ${atk.name} 『${mv.name}』${RF ? ' · 반사 공격(「' + String(RF.by || '반사') + '」)' : ''}${PV && res.some(r => r.def.id === PV.id) ? (pursuitX2(mv) ? ' · 따라가때리기 ×2' : ' · 따라가때리기') : ''} ${ALIVE.ATY ? esc(S().typeKo(ALIVE.ATY)) + '(타입 변경)' : skinOf(atk, mv) ? esc(S().typeKo(skinOf(atk, mv).ty)) + '(' + esc(skinOf(atk, mv).name) + ')' : rndOf(mv) ? esc(S().typeKo(rndOf(mv))) + '(무작위)' : esc(mv.type || '')} ${mv.cat || ''}${+g('apow').value ? ' 위력 ' + g('apow').value : ''}
+${(() => {
+  const t = (($('#amef', md) || {}).textContent || '').match(/^(?:【(?:[^【】]|【[^【】]*】)*】\s*)+/);
+  const parts = [
+    ...(t
+      ? t[0]
+          .trim()
+          .replace(/】\s*【/g, ' · ')
+          .replace(/^【|】$/g, '')
+          .split(' · ')
+      : []
+    ).filter(x => !/^(소지품|특성)\s/.test(x))
+  ];
+  return parts.length ? '✦ 기술  ' + [...new Set(parts)].join(' · ') + '\n' : '';
+})()}${PR ? `「기술 방어」 ${PR.ok ? '성공' : '실패'}${PR.k ? ` (연속 ${PR.k + 1}번째 · 성공 확률 ${PR.chance}%)` : ''}\n` : ''}${L.join('\n')}${once.length ? '\n' + once.map(x => '· ' + x.line).join('\n') : ''}`,
+      'battle',
+      { mid: atk.id, img: atk.image || '' }
+    );
+  }
+  /* 11-05 은열쇠 배틀 카드 단추 */
+  /* 12-14 attackRoll 에서 떼어 냄 — 동작 그대로 */
+  function atkRollSilverKeys({ res, b, atk, mv, c, md, ALIVE, ATKD, recompute }) {
+    const LST = [];
+    res.forEach((r, i) => {
+      const def = r.def;
+      const aT = s3tid(b, atk),
+        dT = s3tid(b, def);
+      const foe = def.side !== atk.side;
+      if (!r.acc.hit && !r.acc.prot && !r.acc.note && !r.acc.sure && mv.cat !== '변화') {
+        const x = s3card(c, aT, '명중다시', /아군/);
+        if (x) LST.push({ i, t: aT, x, act: 'acc', lab: `${def.name} — 빗나감 · 명중 다시` });
+      }
+      if (foe && r.acc.hit && !r.acc.sure && mv.cat !== '변화' && (+r.acc.target || 0) > 0 && (+r.acc.target || 0) < 10000) {
+        const x = s3card(c, dT, '명중다시', /상대/);
+        if (x) LST.push({ i, t: dT, x, act: 'acc', lab: `${def.name} 가 맞음 — 명중 다시` });
+      }
+      if (foe && r.acc.hit && r.dmg && r._mv && r.hits.some(h => h.v === 2 && (+h.stage || 0) <= 1)) {
+        const x = s3card(c, dT, '급소무효');
+        if (x) LST.push({ i, t: dT, x, act: 'crit', lab: `${def.name} — 급소(C+1 이하)를 일반 명중으로` });
+      }
+      if (
+        foe &&
+        r.acc.hit &&
+        r.dmg &&
+        r.hp &&
+        r.hp.after <= 0 &&
+        def.hp.cur > 0 &&
+        r.dmg.total > 0 &&
+        Math.floor(r.hp.final * (r.dmg.min / r.dmg.total)) < def.hp.cur
+      ) {
+        const x = s3card(c, dT, '난수다시');
+        if (x) LST.push({ i, t: dT, x, act: 'dmg', lab: `${def.name} — 난수 차이로 쓰러짐 · 난수 다시` });
+      }
+      if (foe && r.acc.hit)
+        (r.sec || []).forEach((y, j) => {
+          if (y && y.ok && y.g && y.g.sec && (+y.g.n || 10) <= 3) {
+            const x = s3card(c, dT, '부가무시');
+            if (x) LST.push({ i, j, t: dT, x, act: 'sec', lab: `${def.name} — ${y.line} 무시` });
+          }
+        });
+    });
+    if (LST.length) {
+      const ar = $('#ares', md);
+      ar.insertAdjacentHTML(
+        'afterbegin',
+        `<div class="card" style="margin:0 0 6px;padding:6px 10px;border-color:#b48cff"><b class="small" style="color:#b48cff">🗝 은열쇠 배틀 카드</b> <span class="small dim">자기 포켓몬에게만 · 쓰면 버림</span><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${LST.map((o, q) => `<button class="btn sm" data-a3="${q}">「${esc(o.x.n)}」 ${esc(o.lab)}</button>`).join('')}</div></div>`
+      );
+      ar.querySelectorAll('[data-a3]').forEach(
+        bt =>
+          (bt.onclick = async () => {
+            const o = LST[+bt.dataset.a3];
+            if (!o) return;
+            ar.querySelectorAll('[data-a3]').forEach(z => (z.disabled = true));
+            const r = res[o.i];
+            const tn = (((A().ST.state.roster || {}).trainers || {})[o.t] || {}).name || '';
+            await s3use(o.t, o.lab);
+            if (o.act === 'acc') {
+              ALIVE.ACCKEEP = {};
+              res.forEach((rr, j) => {
+                if (j !== o.i && rr.slot) ALIVE.ACCKEEP[rr.slot] = rr;
+              });
+              ALIVE.ACCNOTE = `【은열쇠】 ${tn} 『${o.x.n}』 — ${o.lab}`;
+              try {
+                clickIn(md, '#aroll');
+              } finally {
+                ALIVE.ACCKEEP = null;
+                ALIVE.ACCNOTE = '';
+              }
+              return;
+            }
+            if (o.act === 'crit') {
+              r.hits.forEach((h, k) => {
+                if (h.v === 2 && (+h.stage || 0) <= 1) {
+                  const cb = md.querySelector(`[data-crk="${o.i}.${k}"]`);
+                  if (cb) {
+                    cb.checked = false;
+                    cb.dispatchEvent(new Event('change'));
+                  }
+                }
+              });
+              A().sysLog(`【은열쇠】 ${tn} 『${o.x.n}』 — ${V(c, r.def).name} 의 급소를 일반 명중으로`, 'battle');
+              return;
+            }
+            if (o.act === 'dmg') {
+              const was = r.hp.final;
+              try {
+                r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), r.def, r._mv, r._opt);
+              } catch (e) {}
+              const cc = $('#dmgc_' + o.i, md);
+              if (cc) cc.innerHTML = `<b class="mono">${r.dmg.total}</b> <span class="small dim">(${r.dmg.min}~${r.dmg.max}) · 난수 다시</span>`;
+              recompute();
+              A().sysLog(
+                `【은열쇠】 ${tn} 『${o.x.n}』 — ${V(c, r.def).name} 대미지 난수 다시 (${was} → ${r.hp.final}${r.hp.after > 0 ? ' · 버텼다' : ''})`,
+                'battle'
+              );
+              return;
+            }
+            if (o.act === 'sec') {
+              const cb = md.querySelector(`[data-ag="t${o.i}_${o.j}"]`);
+              if (cb) cb.checked = false;
+              A().sysLog(`【은열쇠】 ${tn} 『${o.x.n}』 — ${V(c, r.def).name} : ${(r.sec[o.j] || {}).line || '추가 효과'} 무시`, 'battle');
+              return;
+            }
+          })
+      );
+    }
   }
   /* ── 조각 142_attack_apply.js — 공격 창 「적용」 (openAttack 에서 떼어 냄) ── */
   /* 12-14 망령 「공격창 1~5 해봐」: openAttack 안의 「적용」 처리기를 통째로 옮긴 것 — 동작 그대로. 창이 쥔 값은 AENV(누른 순간의 것) · 도중에 바뀌는 값(RESULT 등)은 ALIVE 로 읽고 쓴다 */
@@ -23592,35 +23658,7 @@ ${(() => {
         );
       }
     }
-    /* 11-08 51-2: 기술을 내보내면 「유리구두」「자세잡기」 · 행동하면 「대검돌격」(창을 열 때 이미 걸려 있던 것) 해제 · 맞은 쪽 「록온」「마음의눈」 해제 · 「미클열매」 소모 */
-    {
-      const a = nb.mons[mid];
-      if (a && a.states && !ALIVE.RESULT.check && !RF) {
-        const off = [];
-        if (a.states.GlaiveRush && (atk.states || {}).GlaiveRush) {
-          delete a.states.GlaiveRush;
-          off.push('대검돌격');
-        }
-        for (const k of ['GlassShoes', 'Positioning'])
-          if (a.states[k]) {
-            delete a.states[k];
-            off.push(stKoU(k));
-          }
-        if (off.length) lines.push(`${a.name} 「${off.join('」「')}」 해제 — 기술을 내보냈다`);
-      }
-      if (!ALIVE.RESULT.check)
-        for (const r of ALIVE.RESULT.targets) {
-          const d = nb.mons[r.def.id];
-          if (!d || d.id === mid || !r.acc || !r.acc.hit || !d.states) continue;
-          const off = ['LockOn', 'Gaze'].filter(k => d.states[k]);
-          for (const k of off) delete d.states[k];
-          if (off.length) lines.push(`${d.name} 「${off.map(stKoU).join('」「')}」 — 기술을 받아 해제`);
-        }
-      if (a && ALIVE.RESULT.micle && !ALIVE.RESULT.check && FX() && FX().useItem) {
-        const t = FX().useItem(a, '미클열매');
-        if (t) lines.push(t);
-      }
-    }
+    atkApplyClearOnUse({ nb, mid, ALIVE, RF, atk, lines });
     /* 11-07: 「예민해지기」로 친 공격 — 이번 턴 종료에 풀리게 (상태 DB: 발생 후 행동했다면 턴 종료 시 해제) */ {
       const a = nb.mons[mid];
       if (a && ALIVE.RESULT.mv && ALIVE.RESULT.mv.cat !== '변화' && +(a.states || {}).LaserFocus > 1) a.states.LaserFocus = 1;
@@ -23745,132 +23783,7 @@ ${(() => {
     let dealtAny = false;
     const sumL =
       []; /* 11-03 감우 (검토 11): 【전달】 카드는 【공격】 카드와 같은 판정을 되풀이하지 않고 「누구 → 누구 ≈ 대미지」 한 줄 요약만 — 나머지 줄(반동 · 드레인 · 상태 · 기능 확장 …)은 새 정보라 남긴다 */
-    for (const r of ALIVE.RESULT.targets) {
-      const def = nb.mons[r.def.id];
-      if (!def) continue;
-      if (!r.acc.hit) {
-        sumL.push(`${def.name} ${r.acc.prot ? '막힘' : r.acc.refl ? '반사' : r.acc.nul ? '무효' : '빗나감'}`);
-        /* 11-18 망령 「맥 콘 글린 『환상을 먹다』 【보급】/「페어리」 공격을 받으면 무효화한다」: 횟수가 있는 무효(완화 ×0 … N회)는 막을 때마다 하나 깎는다 · 【보급】 포텐셜이면 이번 등장에 썼다고 적는다 */
-        if (r.acc.nul) {
-          try {
-            const an = allyNul(nb, def, ALIVE.RESULT.moveTypes, anulKey(atk, ALIVE.RESULT.mv));
-            if (
-              an &&
-              an.name ===
-                String(r.acc.nul)
-                  .replace(/[『』]/g, '')
-                  .trim()
-            ) {
-              const T = +nb.turn || 0;
-              const ow = an.tid ? (nb.trainers || {})[an.tid] : (nb.mons || {})[an.mid];
-              if (ow) {
-                const tk = an.tid ? 'uTurn' : 'potTurn',
-                  uk = an.tid ? 'uUses' : 'potUses';
-                if (an.per) ow[tk] = Object.assign({}, ow[tk] || {}, { [an.raw]: T });
-                if (an.mmax != null) {
-                  const u = (ow[uk] || {})[an.raw];
-                  ow[uk] = Object.assign({}, ow[uk] || {}, { [an.raw]: Math.max(0, (u == null ? an.mmax : +u) - 1) });
-                }
-              }
-              const sk = { 공격: 'attack', 방어: 'defense', 특공: 'specialattack', 특방: 'specialdefense', 스피드: 'speed' }[an.stat];
-              if (sk) {
-                def.rank = def.rank || {};
-                def.rank[sk] = Math.max(-6, Math.min(6, (+def.rank[sk] || 0) + an.n));
-              }
-              lines.push(
-                `【${an.tid ? '고유' : '포텐셜'}】 『${an.name}』 — ${def.name}이(가) 받은 기술을 무효화 · 「${an.stat} : ${an.n > 0 ? '+' : ''}${an.n}」`
-              );
-            }
-          } catch (e) {
-            console.warn('allyNul apply', e);
-          }
-        }
-        if (r.acc.nul && FX()) {
-          const e = ((def.fx || {}).mods || []).find(x => x && x.kind === 'guard' && +x.v === 0 && x.name === r.acc.nul && +x.uses > 0);
-          if (e) FX().consume(nb, [{ who: def.id, key: e.key, kind: 'guard' }]);
-          const pp = potSrc(def).find(q => q && String(q.name || '').replace(/[『』]/g, '') === String(r.acc.nul).replace(/[『』]/g, ''));
-          if (pp && useTag(pp.eff, '보급')) {
-            def.potTurn = def.potTurn || {};
-            def.potTurn._sup = Object.assign({}, def.potTurn._sup || {}, { [pp.name]: 1 });
-          }
-        }
-        continue;
-      }
-      if (!r.dmg) {
-        sumL.push(`${def.name} (변화기)`);
-        continue;
-      }
-      const crit = r.hits.some(h => h.v === 2);
-      dealtAny = true;
-      const am = atkMul(r, md);
-      /* 10-27 제보: HP 창에 감쇄 요소가 다 안 보였다 — 기본 대미지에 이미 들어간 배율을 적어 둔다. pub = 누구나 봐도 되는 것(전체기 · 화상 · 날씨 · 필드 · 벽 · 받는 쪽 완화 …), atk = 공격 쪽 보정(소지품 · 특성 · 자속 …, 공격 쪽을 다룰 수 있는 사람만) */
-      const hfx = mulParts(r, md, atk);
-      if (ALIVE.RESULT.mv.cat !== '변화') def.hitT = +nb.turn || 0; /* 11-09 감우 55: 이번 턴 공격을 받았다 (힘껏펀치류 실패) */
-      {
-        const T0 = +ctx().b.turn || 0;
-        const HB = def.hitBy && +def.hitBy.t === T0 ? (def.hitBy.by || []).slice() : [];
-        if (!HB.includes(atk.id)) HB.push(atk.id);
-        def.hitBy = { t: T0, by: HB };
-      } /* 11-26 이번 턴 누구에게 맞았나 (drainUp 「대상의 공격을 받으면」) */
-      def.lastHit = {
-        hfx,
-        from: atk.name,
-        fromId: atk.id,
-        move: ALIVE.RESULT.mv.name,
-        moveType: (rndOf(ALIVE.RESULT.mv) ? S().typeKo(rndOf(ALIVE.RESULT.mv)) : ALIVE.RESULT.mv.type) || '',
-        eff: r.eff.value,
-        effType: r.eff.type || '',
-        total: Math.floor(r.dmg.total * am),
-        min: Math.floor(r.dmg.min * am),
-        max: Math.floor(r.dmg.max * am),
-        hits: r.hits.length,
-        crit,
-        per: perOf(r.dmg, am),
-        perCrit: r.hits.map(h => h.v === 2),
-        ...(r.dmgAlt
-          ? {
-              alt: {
-                total: Math.floor(r.dmgAlt.total * am),
-                min: Math.floor(r.dmgAlt.min * am),
-                max: Math.floor(r.dmgAlt.max * am),
-                crit: !crit,
-                per: perOf(r.dmgAlt, am)
-              }
-            }
-          : {}),
-        guard: r.guardU ?? r.guard,
-        guardCrit: r.guardCritU ?? r.guardCrit,
-        guardNote: [
-          (r.mods &&
-            r.mods.names
-              .filter(x => x.who === def.id)
-              .map(x => x.txt)
-              .join(' · ')) ||
-            '',
-          r.guardU != null && r.guardU !== r.guard ? '공격 창에서 ×' + r.guardU : ''
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        endure: r.endU ?? r.endure,
-        defer: (r.mods && r.mods.defer) || '',
-        deferAll: r.mods && r.mods.deferAll ? 1 : 0,
-        manual: r.manU || 1,
-        berry: !!r.berryU,
-        expect: r.hp ? r.hp.final : 0,
-        at: Date.now(),
-        turn: +nb.turn || 0,
-        mt: ALIVE.RESULT.moveTypes || [],
-        cat: ALIVE.RESULT.mv.cat || '',
-        ct: !!(A().contactOf && A().contactOf(ALIVE.RESULT.mv) === 'O') && !HAS(atk, '방호패드') && !farOf(atk),
-        ...(HAS(atk, '방호패드') && A().contactOf && A().contactOf(ALIVE.RESULT.mv) === 'O' ? { pad: 1 } : {}),
-        multi: ALIVE.RESULT.targets.length > 1
-      };
-      if (FX() && r.mods) lines.push(...(FX().consume(nb, r.mods.names) || []));
-      if (def.flags && def.flags.endure) def.flags.endureUsed = 1;
-      sumL.push(
-        `${def.name} ≈ ${r.hp ? r.hp.final : 0}${r.eff.value !== 1 ? ' ×' + r.eff.value : ''}${crit ? ' 급소' : ''}${r.acc.multi ? ' ' + r.hits.length + '타' : ''}`
-      );
-    }
+    for (const r of ALIVE.RESULT.targets) dealtAny = atkApplyTarget({ nb, sumL, ALIVE, atk, lines, dealtAny, md, rndOf, r });
     if ($('#alife', md).checked && dealtAny && !RF) {
       const a = nb.mons[mid];
       const rec = Math.max(1, Math.floor(a.hp.max / 10));
@@ -23882,6 +23795,572 @@ ${(() => {
         lines.push(`${a.name}은(는) 쓰러졌다!`);
       }
     }
+    await atkApplyMoveAuto({ ALIVE, RF, nb, mid, md, lines, atk, mtys });
+    atkApplyAnalyze({ ALIVE, nb, mid, lines });
+    if (OI() && !RF) {
+      const a = nb.mons[mid];
+      const tags = String(ALIVE.RESULT.mv.tag || '')
+        .split(/[,/·\s]+/)
+        .filter(Boolean);
+      const dealt = ALIVE.RESULT.targets.filter(r => r.acc.hit && r.dmg).map(r => r.def.id);
+      try {
+        lines.push(
+          ...OI().afterAttack(nb, a, {
+            jewel: md.dataset.jewel && +$('#aitem1', md).value > 1 ? (md.dataset.jewel === '1' ? true : md.dataset.jewel) : false,
+            dealt,
+            missAll: ALIVE.RESULT.targets.length > 0 && !ALIVE.RESULT.targets.some(r => r.acc.hit),
+            tags
+          })
+        );
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    if (isNG(ALIVE.RESULT.mv) && NG) {
+      const am = nb.mons[mid];
+      if (am && am.item === NG.name) {
+        am.itemUsed = { name: am.item, eff: am.itemEff || '', turn: +nb.turn || 0 };
+        if (FX()) FX().removeByName(am, am.item);
+        am.item = '';
+        am.itemEff = '';
+        lines.push(`${am.name}의 「${NG.name}」 — 「${NGN}」로 써서 없어졌다`);
+      }
+    } /* 11-05 자연의은혜: 열매 소비 */
+    /* 11-06 망령 「스케치 — 배틀 중 다른 기술로 바뀌는 것」: 마지막으로 쓴 기술(lastMove)을 남기고, 스케치가 맞으면 그 칸을 대상의 마지막 기술로 (시합 중 유지 · 시트는 그대로) */
+    atkApplySketch({ RF, nb, mid, ALIVE, lines });
+    if (
+      ALIVE.RESULT.targets.some(r => r.acc && r.acc.hit && r.def && r.def.id !== mid) &&
+      HAS(atk, '방호패드') &&
+      A().contactOf &&
+      A().contactOf(ALIVE.RESULT.mv) === 'O'
+    )
+      lines.push(`${atk.name} 「방호패드」 — 대상의 「접촉기」 계기를 무시한다`);
+    await atkApplyItemMove({ ALIVE, nb, mid, lines });
+    /* 11-08 망령 「1~3」: 소지품을 건드리는 특성 — 공격 쪽 매지션 · 파괴의논리, 맞은 쪽 나쁜손버릇 (대미지로 맞은 것만) */
+    if (OI() && OI().traitFx && !RF && nb.mons[mid] && ALIVE.RESULT.mv.cat !== '변화' && !ALIVE.RESULT.check) {
+      const hits = ALIVE.RESULT.targets.map(r => ({
+        id: r.def.id,
+        hit: !!r.acc.hit,
+        dmg: !!(r.acc.hit && r.dmg && !(r.eff && +r.eff.value === 0)),
+        final: r.hp ? r.hp.final : 0
+      }));
+      try {
+        const R3 = OI().traitFx(nb, mid, hits, {
+          name: ALIVE.RESULT.mv.name,
+          mt: ALIVE.RESULT.moveTypes || [],
+          cat: ALIVE.RESULT.mv.cat,
+          eff: Object.fromEntries(ALIVE.RESULT.targets.map(r => [r.def.id, r.eff ? +r.eff.value : 1])),
+          multi: ALIVE.RESULT.targets.length > 1,
+          turn: +nb.turn || 0
+        });
+        lines.push(...R3.lines);
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    atkApplyClearField({ ALIVE, nb, atk, lines });
+    /* 11-04 19:50: 『대타출동』(「HP」를 1/4만큼 소비하여 … 「대역인형」을 소환) — HP 1/4 를 깎고 「대타출동」 상태 · 인형 HP = 최대 HP 1/4 · 「조이기」 해제. HP 가 1/4 이하이거나 이미 인형이 있으면 실패 */
+    {
+      const a = nb.mons[mid];
+      if (a && !ALIVE.RESULT.check && /「대역인형」을\s*소환/.test(String(ALIVE.RESULT.mv.eff || ''))) {
+        const q = Math.max(1, Math.floor(a.hp.max / 4));
+        a.states = a.states || {};
+        if (a.states.Substitute) lines.push(`${a.name} 이미 대역인형이 있다 — 실패`);
+        else if (a.hp.cur <= q) lines.push(`${a.name} 「HP」가 모자라 대역인형을 부르지 못했다 — 실패`);
+        else {
+          a.hp.cur -= q;
+          a.states.Substitute = 1000;
+          a.subHp = q;
+          const bnd = !!a.states.Bind;
+          delete a.states.Bind;
+          lines.push(`${a.name} 「HP」 −${q} (${a.hp.cur}/${a.hp.max}) — 대역인형을 불렀다 (인형 ${q})${bnd ? ' · 「조이기」 해제' : ''}`);
+        }
+      }
+    }
+    /* 11-04: 『도우미』를 이미 「도우미」인 아군에게 또 걸면 helpN +1 (배율 ×1.5 씩 겹친다) · 새로 걸리면 1 */
+    if (!ALIVE.RESULT.check && /「도우미」\s*상태로/.test(String(ALIVE.RESULT.mv.eff || ''))) {
+      for (const r of ALIVE.RESULT.targets || []) {
+        const id = r.def && r.def.id;
+        const t1 = id && nb.mons[id],
+          t0 = id && (nb0.mons || {})[id];
+        if (!t1 || !(t1.states || {}).HelpingHand) continue;
+        const had = !!(t0 && (t0.states || {}).HelpingHand);
+        t1.helpN = had ? Math.max(1, +t0.helpN || 1) + 1 : 1;
+        if (had) lines.push(`${t1.name} 「도우미」 겹침 — ${t1.helpN}번 · 대미지 ×${helpMul(t1)}`);
+      }
+    }
+    atkApplyThrash({ ALIVE, nb, mid, RF, lines });
+    await atkApplyRecharge({ RF, nb, mid, ALIVE, lines, atk });
+    /* 10-26 망령: 「다음 기술」 효과는 기술을 내보내면 (변화기 · 빗나감이어도) 다 쓴다 */
+    if ((ALIVE.RESULT.nextKeys || []).length) {
+      const a = nb.mons[mid];
+      const F = a.fx || {};
+      const nk = ALIVE.RESULT.nextKeys;
+      const had = (F.mods || []).some(e => e.next && nk.includes(e.key));
+      F.mods = (F.mods || []).filter(e => !(e.next && nk.includes(e.key)));
+      F.prio = (F.prio || []).filter(e => !(e.next && nk.includes(e.key)));
+      if (had) lines.push(`${a.name} 「다음 기술」 효과를 ${(ALIVE.RESULT.nextHit || []).length ? '썼다' : '쓰지 못하고 잃었다'}`);
+    } /* 11-22 「추가효과 부여 … 1회」(다음 단일기 1회 — 크로노스 『시간정지』): 맞는 기술을 내보내면 그 부여를 뗀다 */
+    {
+      const a = RF ? null : nb.mons[mid];
+      const F = a && a.fx;
+      if (F && Array.isArray(F.sp) && F.sp.some(e => e && e.sp === 'secx' && e.once)) {
+        const mv = ALIVE.RESULT.mv || {};
+        const mt = ALIVE.RESULT.moveTypes || [];
+        const one = String(mv.range || '') === '1체';
+        const used = F.sp.filter(
+          e => e && e.sp === 'secx' && e.once && spHit(e, mv, mt) && !(e.rng === 'single' && !one) && !(e.rng === 'multi' && one)
+        );
+        if (used.length) {
+          F.sp = F.sp.filter(e => !used.includes(e));
+          lines.push(`${a.name} 「${used.map(e => e.name).join('」「')}」 — 다음 기술 1회 효과를 썼다`);
+        }
+      }
+    }
+    /* 11-23 특성으로 기술을 회피했을 때(만트라 · 회피 구문 특성) → 「특성 : X」 발동 계기 — 「「특성 : X」로 기술을 회피했을 때」 포텐셜이 잇는다 */
+    /* 11-23 글 필중(디케 『아버지의 위광』)을 쓴 공격을 적용하면 그 포텐셜의 【보급】 · 【N/시】 · 【탈진】을 센다 */ try {
+      const used = [...new Set((ALIVE.RESULT.targets || []).map(r => r && r.acc && r.acc.txSure).filter(Boolean))];
+      const am = nb.mons[mid];
+      for (const n of used) {
+        const p = am && potSrc(am, 1).find(q => q && q.name === n);
+        if (!p) continue;
+        const e = String(p.eff || '');
+        am.potTurn = am.potTurn || {};
+        if (useTag(e, '보급')) {
+          am.potTurn._sup = Object.assign({}, am.potTurn._sup || {});
+          am.potTurn._sup[n] = 1;
+        }
+        if (useTag(e, '소진', '탈진')) am.potTurn[n] = +nb.turn || 0;
+        const mx = e.match(/【(\d+)\/시】/);
+        if (mx) {
+          am.potUses = am.potUses || {};
+          const u = am.potUses[n];
+          am.potUses[n] = Math.max(0, (u == null ? +mx[1] : +u) - 1);
+        }
+        lines.push(`${am.name} 『${n}』 — 「${ALIVE.RESULT.mv.name}」 필중`);
+      }
+    } catch (e) {
+      console.warn('글 필중', e);
+    }
+    try {
+      for (const r of ALIVE.RESULT.targets || []) {
+        const ac = r && r.acc;
+        if (!ac || ac.hit || !ac.evTrait || !r.def) continue;
+        const d = nb.mons[r.def.id];
+        if (d && abNm(d) === ac.evTrait) d.trFire = { n: ac.evTrait, k: Date.now(), opp: mid };
+        if (d && ac.evPot) {
+          const pp = potSrc(d).find(p => p && p.name === ac.evPot);
+          const L = pp ? limOf(pp, d.potUses || {}, d.potTurn || {}) : null;
+          if (L && L.mmax != null) {
+            d.potUses = Object.assign({}, d.potUses || {});
+            d.potUses[ac.evPot] = Math.max(0, (d.potUses[ac.evPot] == null ? L.mmax : +d.potUses[ac.evPot]) - 1);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('회피 계기', e);
+    }
+    await atkApplyProtean({ RF, nb, mid, ALIVE, mtys, lines });
+    nb.mons[mid].lastDealt = {
+      total: ALIVE.RESULT.targets.filter(r => r.acc.hit && r.dmg).reduce((a, r) => a + (r.hp ? r.hp.final : 0), 0),
+      targets: ALIVE.RESULT.targets
+        .filter(r => r.acc.hit && r.dmg)
+        .map(r => r.def.name)
+        .join(', '),
+      per: ALIVE.RESULT.targets.filter(r => r.acc.hit && r.dmg).map(r => ({ id: r.def.id, n: r.def.name, v: r.hp ? r.hp.final : 0 })),
+      at: Date.now()
+    }; /* 11-17 시노비: 전체기에서 반동 · 드레인을 한 대상 몫으로 고를 수 있게 대상별 값도 */
+    const AU2 = ALIVE.RESULT.auto;
+    const xck = t => {
+      if (!AU2) return false;
+      const ex = [
+        ...(AU2.recoil ? ['recoil'] : []),
+        ...(AU2.drain ? ['drain'] : []),
+        ...(AU2.selfFaint ? ['faint'] : []),
+        ...(AU2.forceSwitch ? ['fsw'] : []),
+        ...(AU2.selfSwitch ? ['ssw'] : [])
+      ];
+      const el = md.querySelector(`[data-agx="${ex.indexOf(t)}"]`);
+      return !!(el && el.checked);
+    };
+    const HIT2 =
+      ALIVE.RESULT.mv.cat === '변화' ||
+      (ALIVE.RESULT.targets || []).some(
+        r => r && r.acc && r.acc.hit && r.def && r.def.id !== mid
+      ); /* 11-15 감우 (나탈리아 분석 — 「잠수」 명중 후 임의 교대가 「판별」에 막혔는데도 교대): 공격기의 교대 · 날려보내기는 하나라도 맞았을 때만 */
+    const doF = AU2 && AU2.forceSwitch && HIT2 && xck('fsw'),
+      doS = !RF && AU2 && AU2.selfSwitch && HIT2 && xck('ssw');
+    const swS = doS ? AU2.selfSwitch : ALIVE.RESULT.nextU ? 'free' : ''; /* 선행유턴처럼 「다음 기술」에 붙은 유턴도 */
+    {
+      const P2 = plSecond(b, atk, ALIVE.RESULT.mv);
+      if (P2) {
+        const side = P2.who === 'self' ? atk.side : atk.side === 'left' ? 'right' : 'left';
+        nb.field = nb.field || {};
+        nb.field.objects = nb.field.objects || { left: {}, right: {} };
+        const o = (nb.field.objects[side] = nb.field.objects[side] || {});
+        o[P2.o] = 4;
+        lines.push(`합체 「${P2.mv}」+「${plNm(ALIVE.RESULT.mv)}」 — ${side === 'left' ? '좌측' : '우측'}에 「${P2.o}」 4턴`);
+        delete nb.pledgeW;
+      }
+    } /* 11-07 맹세 합체: 장판 */
+    /* 11-23 망령 「기술의 반사」: 반사한 포켓몬마다 행동 순서 바로 다음 칸에 「반사 공격」(추가 행동)을 세운다 — 그 포켓몬의 카드 「공격」을 누르면 같은 기술로, 원래 쓴 포켓몬을 대상으로 열린다. 순서가 없을 때(턴 밖)는 저장 뒤 바로 연다 */
+    const RFQ = [];
+    atkApplyReflectQueue({ RF, ALIVE, nb, mid, lines, RFQ });
+    A().closeModal();
+    if (!(await saveBattle(nb0, nb, undefined, { n: atk.name, s: ALIVE.RESULT.mv.name, img: atk.image || '' }))) return;
+    A().sysLog(
+      `【전달】 ${atk.name} 『${ALIVE.RESULT.mv.name}』${RF ? ' · 반사 공격' : ''} → ${sumL.join(' · ') || '대상 없음'}${dealtAny ? ' — 받는 쪽이 「HP」에서 적용' : ''}${lines.length ? '\n' + lines.join('\n') : ''}`,
+      'battle',
+      { mid: atk.id, img: atk.image || '' }
+    );
+    if (RFQ.length)
+      RFQ.forEach((e, i) =>
+        setTimeout(
+          () => {
+            try {
+              openAttack(e.mid, { mvName: e.move, targets: e.targets, by: e.xact, preT: 1, refl: e.refl, rangeDone: 1 });
+            } catch (x) {
+              console.warn('반사 공격', x);
+            }
+          },
+          600 + i * 300
+        )
+      );
+    await coverFire(mid, ALIVE.RESULT);
+    await shiftUpFire(mid, ALIVE.RESULT);
+    if (!RF) {
+      await chainAfterAct(mid);
+      await mvModAfter(mid, ALIVE.RESULT);
+      await comboXact(mid, ALIVE.RESULT);
+      await sleepTalkAfter(mid, ALIVE.RESULT);
+      await thirdToneAfter(mid, ALIVE.RESULT);
+      await uqAfterBoost(mid, ALIVE.RESULT);
+      await orderUpAfter(mid, ALIVE.RESULT);
+      if (ALIVE.RESULT.auto && ALIVE.RESULT.auto.drainUpPot) await potMark(mid, ALIVE.RESULT.auto.drainUpPot);
+      await extraAtkAfter(mid, ALIVE.RESULT);
+      await multiTaskAfter(mid, ALIVE.RESULT, atk.hp);
+      await swapOutAfter();
+    } /* 11-22 「아군의 「소리」 기술에 뒤이어」 */
+    /* 11-07 망령 「닌자 자동화가 없어요」: 「자신이 행동한 뒤 …」 포텐셜(닌자 ① 회피 ×1.33 턴 종료까지)은 공격을 적용한 뒤 저절로 건다 — 구문이 있고 횟수(【N/시】) 없는 것만 · 한 턴에 한 번 */
+    await fireAfterActPots(RF, mid);
+    /* 11-08 「조건 명중」 자동 (돌던지기 → 물 타입 강제 교대 …) */
+    try {
+      await hitAuto(mid, ALIVE.RESULT);
+    } catch (e) {
+      console.warn('hitAuto', e);
+    }
+    /* 11-26 364 「자신의 공격으로 상대가 「HP : 1」이 되었을 때 상대를 「빈사」 상태로 만든다」(제레 발레리 『생사접의 권능』): 맞은 상대의 HP 가 딱 1 로 남으면 0 으로 */
+    try {
+      if (!ALIVE.RESULT.check)
+        for (const r of ALIVE.RESULT.targets || []) {
+          if (!r || !r.def || r.def.id === mid || !r.acc || !r.acc.hit) continue;
+          await hp1Kill(mid, r.def.id);
+        }
+    } catch (e) {
+      console.warn('hp1', e);
+    }
+    /* 11-26 07:05 망령 「「아군에게 이 기술을 내보냈을 때」 계기도 만들자」(루파 고무 · 수호 · 선봉): 기술이 같은 편 다른 포켓몬에게 들어갔으면 쓴 쪽의 포텐셜 · 고유가 본다 (대상 = 그 아군) */
+    try {
+      if (!ALIVE.RESULT.check)
+        for (const r of ALIVE.RESULT.targets || []) {
+          if (!r || !r.def || r.def.id === mid || (r.acc && r.acc.hit === false)) continue;
+          const B1 = ctx().b;
+          const a1 = B1.mons[mid],
+            d1 = B1.mons[r.def.id];
+          if (!a1 || !d1 || !sameT(a1, d1, B1)) continue;
+          await evReact('used', {
+            mid,
+            tgt: d1.id,
+            mv: ALIVE.RESULT.mv.name,
+            key: 'u' + mid + ':' + d1.id + ':' + ALIVE.RESULT.mv.name + ':' + (+B1.orderIdx || 0)
+          });
+        }
+    } catch (e) {
+      console.warn('evReact used', e);
+    }
+    /* 11-28 망령 「호시미 미야비도 자동화」(『잔설』 「「어스름의자세」가 되었을 때 …」): 「자세」 기술로 자세가 바뀌었으면 그 포켓몬 · 같은 편의 「「X의자세」가 되었을 때」 글이 본다 */
+    try {
+      const sm = ctx().b.mons[mid];
+      if (
+        !ALIVE.RESULT.check &&
+        sm &&
+        ALIVE.RESULT.mv.cat === '변화' &&
+        /(^|[,\s])자세($|[,\s])/.test(String(ALIVE.RESULT.mv.tag || '')) &&
+        sm.stance &&
+        sm.stance === ALIVE.RESULT.mv.name
+      )
+        await evReact('stance', { mid, tgt: mid, name: sm.stance, key: 's' + mid + ':' + sm.stance + ':' + (+ctx().b.orderIdx || 0) });
+    } catch (e) {
+      console.warn('evReact stance', e);
+    }
+    /* 12-07 망령 「감마선 조준」: 이 기술을 적용하는 사이 쓴 포켓몬 자신의 랭크가 오른 능력치가 있으면 「「X」로 「능력치」가 상승했을 때」 계기 (EVM.rankup) */
+    try {
+      const rk0 = ((nb0.mons || {})[mid] || {}).rank || {},
+        rk1 = (ctx().b.mons[mid] || {}).rank || {};
+      const ups = Object.keys(rk1).filter(k => (+rk1[k] || 0) > (+rk0[k] || 0));
+      if (!ALIVE.RESULT.check && ups.length)
+        await evReact('rankup', {
+          mid,
+          tgt: mid,
+          mv: ALIVE.RESULT.mv.name,
+          stats: ups,
+          key: 'ru' + mid + ':' + ALIVE.RESULT.mv.name + ':' + (+ctx().b.orderIdx || 0)
+        });
+    } catch (e) {
+      console.warn('evReact rankup', e);
+    }
+    await atkApplyOnHitPots(ALIVE, mid);
+    /* 11-22 「상대 기술이 명중하지 않았을 때」 계기 (빗나감 — 「기술 방어」로 막힘 · 무효는 빼고) */ try {
+      if (!ALIVE.RESULT.check)
+        for (const r of ALIVE.RESULT.targets || []) {
+          if (!r || !r.acc || r.acc.hit || r.acc.prot || r.acc.nul || r.acc.refl || !r.def || r.def.id === mid) continue;
+          await evReact('miss', { mid, tgt: r.def.id, mv: ALIVE.RESULT.mv.name, key: ALIVE.RESULT.mv.name + '@miss@' + r.def.id + '@' + Date.now() });
+        }
+    } catch (e) {
+      console.warn('evReact miss', e);
+    }
+    await atkApplyOnProtectPots(ALIVE, mid);
+    /* 11-09 감우 54-E: 적용 중 쌓인 계기(드레인 …) · 【함성(기술)】 */ try {
+      await evFlush();
+      if (ALIVE.RESULT && ALIVE.RESULT.mv && !ALIVE.RESULT.check && !RF)
+        await evReact('shout', { mid, mv: ALIVE.RESULT.mv.name, key: ALIVE.RESULT.mv.name + '@' + Date.now() });
+    } catch (e) {
+      console.warn('evReact', e);
+    }
+    try {
+      await deferFire(mid, '자신의 행동이 끝나서', 'act');
+    } catch (e) {
+      console.warn('defer', e);
+    } /* 11-09 미룬 대미지 */
+    /* 11-03 「추가공격」: 포켓몬 하나에게 내보낸 맞는 기술이 명중했으면 1번 더 (위력 · 필중은 구문대로) — 추가 공격 창을 연다 */
+    atkApplyExtraAttack(RF, ALIVE, mid);
+    /* 교대는 저장 뒤에 (퇴장·등장이 각자 저장한다) */
+    if (doF)
+      for (const r of ALIVE.RESULT.targets) {
+        if (!r.acc.hit || r.def.id === mid) continue;
+        const d = ctx().b.mons[r.def.id];
+        if (!d || !d.entry || d.hp.cur <= 0) continue;
+        /* 11-18 망령 제보 「강제교대기를 맞으면 대미지 판정 이전에 강제교대 당한다」: 받는 쪽이 아직 HP 창에서 대미지를 적용하지 않았으면(lastHit) 강제 교대를 거기에 맡긴다 — 적용하고 살아 있으면 그때 교대 */
+        if (d.lastHit && d.lastHit.fromId === mid && d.lastHit.move === ALIVE.RESULT.mv.name && r.dmg) {
+          await A().set(['battle', 'mons', d.id, 'lastHit', 'fsw'], { by: atk.name, move: ALIVE.RESULT.mv.name });
+          A().sysLog(`${d.name} — 「${ALIVE.RESULT.mv.name}」 대미지를 적용한 뒤 강제 교대`, 'battle');
+          continue;
+        }
+        const g = await switchGuard(d);
+        if (g) {
+          A().sysLog(`${d.name} 강제 교대를 받지 않는다 (${g})`, 'battle');
+          continue;
+        }
+        const c2 = ctx();
+        if (canEdit(c2, d) || c2.mgr) await forcedSwitch(d.id, { sys: true });
+        else A().sysLog(`${d.name} 강제 교대 — 상대나 GM 이 「퇴장 → 강제 교대」로 처리`, 'battle');
+      }
+    /* 11-24 망령 「지휘 자동화」: 「지휘」 = 대상이 쓴 기술을 다시 내보내게 한다 — 대상에 instr={t,by,mv} 를 적고 알린다(그 기술은 공격 창에서 한 번 더 굴린다). 【함성 (아군)】/「지휘」로 내보낸 기술일 때 … 가 이 표시를 본다 */ try {
+      if (String(ALIVE.RESULT.mv.name || '').replace(/\s/g, '') === '지휘') {
+        for (const r of ALIVE.RESULT.targets || []) {
+          if (!r || !r.def || r.def.id === mid) continue;
+          const d = ctx().b.mons[r.def.id];
+          if (!d || !d.entry || !(d.hp && d.hp.cur > 0)) continue;
+          const lm = d.lastMove;
+          if (!lm || !lm.name || String(lm.name).replace(/\s/g, '') === '지휘') {
+            A().sysLog(`「지휘」 — ${d.name}이(가) 아직 내보낸 기술이 없어 실패`, 'battle', { mid: d.id });
+            continue;
+          }
+          await A().set(['battle', 'mons', d.id, 'instr'], { t: +ctx().b.turn || 0, by: mid, mv: lm.name });
+          A().sysLog(`「지휘」 — ${d.name}이(가) 「${lm.name}」을(를) 다시 내보낸다 (공격 창에서 그 기술을 한 번 더 굴린다)`, 'battle', {
+            mid: d.id
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('지휘', e);
+    }
+    if (swS && ALIVE.RESULT.targets.some(r => r.acc.hit)) {
+      const a = ctx().b.mons[mid];
+      if (a && a.entry && a.hp.cur > 0) {
+        const bench = Object.values(ctx().b.mons).filter(x => x.tid === a.tid && !x.entry && !x.pend && x.hp.cur > 0 && x.id !== mid);
+        if (!bench.length) A().sysLog(`${a.name} 교대할 포켓몬이 벤치에 없다`, 'battle');
+        else {
+          const pk = await uiCtx(ctx().b, a, ALIVE.RESULT.mv.name).pick(bench, '교대해 들어올 포켓몬');
+          if (pk) {
+            const area = a.entry;
+            EXIT_MV = {
+              mid,
+              mv: ALIVE.RESULT.mv.name,
+              hit: ((ALIVE.RESULT.targets || []).find(r => r && r.acc && r.acc.hit && r.def && r.def.id !== mid) || { def: {} }).def.id || ''
+            };
+            try {
+              await exitMon(mid, { noAsk: true, batton: swS === 'batton', sys: true, how: '임의 교대' });
+            } finally {
+              EXIT_MV = null;
+            }
+            await enterMon(pk.id, area, { sys: true, how: '임의 교대' });
+          }
+        }
+      }
+    }
+  }
+  /* 11-08 51-2: 기술을 내보내면 「유리구두」「자세잡기」 · 행동하면 「대검돌격」(창을 열 때 이미 걸려 있던 것) 해제 · 맞은 쪽 「록온」「마음의눈」 해제 · 「미클열매」 소모 */
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  function atkApplyClearOnUse({ nb, mid, ALIVE, RF, atk, lines }) {
+    const a = nb.mons[mid];
+    if (a && a.states && !ALIVE.RESULT.check && !RF) {
+      const off = [];
+      if (a.states.GlaiveRush && (atk.states || {}).GlaiveRush) {
+        delete a.states.GlaiveRush;
+        off.push('대검돌격');
+      }
+      for (const k of ['GlassShoes', 'Positioning'])
+        if (a.states[k]) {
+          delete a.states[k];
+          off.push(stKoU(k));
+        }
+      if (off.length) lines.push(`${a.name} 「${off.join('」「')}」 해제 — 기술을 내보냈다`);
+    }
+    if (!ALIVE.RESULT.check)
+      for (const r of ALIVE.RESULT.targets) {
+        const d = nb.mons[r.def.id];
+        if (!d || d.id === mid || !r.acc || !r.acc.hit || !d.states) continue;
+        const off = ['LockOn', 'Gaze'].filter(k => d.states[k]);
+        for (const k of off) delete d.states[k];
+        if (off.length) lines.push(`${d.name} 「${off.map(stKoU).join('」「')}」 — 기술을 받아 해제`);
+      }
+    if (a && ALIVE.RESULT.micle && !ALIVE.RESULT.check && FX() && FX().useItem) {
+      const t = FX().useItem(a, '미클열매');
+      if (t) lines.push(t);
+    }
+  }
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  function atkApplyTarget({ nb, sumL, ALIVE, atk, lines, dealtAny, md, rndOf, r }) {
+    const def = nb.mons[r.def.id];
+    if (!def) return dealtAny;
+    if (!r.acc.hit) {
+      sumL.push(`${def.name} ${r.acc.prot ? '막힘' : r.acc.refl ? '반사' : r.acc.nul ? '무효' : '빗나감'}`);
+      /* 11-18 망령 「맥 콘 글린 『환상을 먹다』 【보급】/「페어리」 공격을 받으면 무효화한다」: 횟수가 있는 무효(완화 ×0 … N회)는 막을 때마다 하나 깎는다 · 【보급】 포텐셜이면 이번 등장에 썼다고 적는다 */
+      if (r.acc.nul) {
+        try {
+          const an = allyNul(nb, def, ALIVE.RESULT.moveTypes, anulKey(atk, ALIVE.RESULT.mv));
+          if (
+            an &&
+            an.name ===
+              String(r.acc.nul)
+                .replace(/[『』]/g, '')
+                .trim()
+          ) {
+            const T = +nb.turn || 0;
+            const ow = an.tid ? (nb.trainers || {})[an.tid] : (nb.mons || {})[an.mid];
+            if (ow) {
+              const tk = an.tid ? 'uTurn' : 'potTurn',
+                uk = an.tid ? 'uUses' : 'potUses';
+              if (an.per) ow[tk] = Object.assign({}, ow[tk] || {}, { [an.raw]: T });
+              if (an.mmax != null) {
+                const u = (ow[uk] || {})[an.raw];
+                ow[uk] = Object.assign({}, ow[uk] || {}, { [an.raw]: Math.max(0, (u == null ? an.mmax : +u) - 1) });
+              }
+            }
+            const sk = { 공격: 'attack', 방어: 'defense', 특공: 'specialattack', 특방: 'specialdefense', 스피드: 'speed' }[an.stat];
+            if (sk) {
+              def.rank = def.rank || {};
+              def.rank[sk] = Math.max(-6, Math.min(6, (+def.rank[sk] || 0) + an.n));
+            }
+            lines.push(
+              `【${an.tid ? '고유' : '포텐셜'}】 『${an.name}』 — ${def.name}이(가) 받은 기술을 무효화 · 「${an.stat} : ${an.n > 0 ? '+' : ''}${an.n}」`
+            );
+          }
+        } catch (e) {
+          console.warn('allyNul apply', e);
+        }
+      }
+      if (r.acc.nul && FX()) {
+        const e = ((def.fx || {}).mods || []).find(x => x && x.kind === 'guard' && +x.v === 0 && x.name === r.acc.nul && +x.uses > 0);
+        if (e) FX().consume(nb, [{ who: def.id, key: e.key, kind: 'guard' }]);
+        const pp = potSrc(def).find(q => q && String(q.name || '').replace(/[『』]/g, '') === String(r.acc.nul).replace(/[『』]/g, ''));
+        if (pp && useTag(pp.eff, '보급')) {
+          def.potTurn = def.potTurn || {};
+          def.potTurn._sup = Object.assign({}, def.potTurn._sup || {}, { [pp.name]: 1 });
+        }
+      }
+      return dealtAny;
+    }
+    if (!r.dmg) {
+      sumL.push(`${def.name} (변화기)`);
+      return dealtAny;
+    }
+    const crit = r.hits.some(h => h.v === 2);
+    dealtAny = true;
+    const am = atkMul(r, md);
+    /* 10-27 제보: HP 창에 감쇄 요소가 다 안 보였다 — 기본 대미지에 이미 들어간 배율을 적어 둔다. pub = 누구나 봐도 되는 것(전체기 · 화상 · 날씨 · 필드 · 벽 · 받는 쪽 완화 …), atk = 공격 쪽 보정(소지품 · 특성 · 자속 …, 공격 쪽을 다룰 수 있는 사람만) */
+    const hfx = mulParts(r, md, atk);
+    if (ALIVE.RESULT.mv.cat !== '변화') def.hitT = +nb.turn || 0; /* 11-09 감우 55: 이번 턴 공격을 받았다 (힘껏펀치류 실패) */
+    {
+      const T0 = +ctx().b.turn || 0;
+      const HB = def.hitBy && +def.hitBy.t === T0 ? (def.hitBy.by || []).slice() : [];
+      if (!HB.includes(atk.id)) HB.push(atk.id);
+      def.hitBy = { t: T0, by: HB };
+    } /* 11-26 이번 턴 누구에게 맞았나 (drainUp 「대상의 공격을 받으면」) */
+    def.lastHit = {
+      hfx,
+      from: atk.name,
+      fromId: atk.id,
+      move: ALIVE.RESULT.mv.name,
+      moveType: (rndOf(ALIVE.RESULT.mv) ? S().typeKo(rndOf(ALIVE.RESULT.mv)) : ALIVE.RESULT.mv.type) || '',
+      eff: r.eff.value,
+      effType: r.eff.type || '',
+      total: Math.floor(r.dmg.total * am),
+      min: Math.floor(r.dmg.min * am),
+      max: Math.floor(r.dmg.max * am),
+      hits: r.hits.length,
+      crit,
+      per: perOf(r.dmg, am),
+      perCrit: r.hits.map(h => h.v === 2),
+      ...(r.dmgAlt
+        ? {
+            alt: {
+              total: Math.floor(r.dmgAlt.total * am),
+              min: Math.floor(r.dmgAlt.min * am),
+              max: Math.floor(r.dmgAlt.max * am),
+              crit: !crit,
+              per: perOf(r.dmgAlt, am)
+            }
+          }
+        : {}),
+      guard: r.guardU ?? r.guard,
+      guardCrit: r.guardCritU ?? r.guardCrit,
+      guardNote: [
+        (r.mods &&
+          r.mods.names
+            .filter(x => x.who === def.id)
+            .map(x => x.txt)
+            .join(' · ')) ||
+          '',
+        r.guardU != null && r.guardU !== r.guard ? '공격 창에서 ×' + r.guardU : ''
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      endure: r.endU ?? r.endure,
+      defer: (r.mods && r.mods.defer) || '',
+      deferAll: r.mods && r.mods.deferAll ? 1 : 0,
+      manual: r.manU || 1,
+      berry: !!r.berryU,
+      expect: r.hp ? r.hp.final : 0,
+      at: Date.now(),
+      turn: +nb.turn || 0,
+      mt: ALIVE.RESULT.moveTypes || [],
+      cat: ALIVE.RESULT.mv.cat || '',
+      ct: !!(A().contactOf && A().contactOf(ALIVE.RESULT.mv) === 'O') && !HAS(atk, '방호패드') && !farOf(atk),
+      ...(HAS(atk, '방호패드') && A().contactOf && A().contactOf(ALIVE.RESULT.mv) === 'O' ? { pad: 1 } : {}),
+      multi: ALIVE.RESULT.targets.length > 1
+    };
+    if (FX() && r.mods) lines.push(...(FX().consume(nb, r.mods.names) || []));
+    if (def.flags && def.flags.endure) def.flags.endureUsed = 1;
+    sumL.push(
+      `${def.name} ≈ ${r.hp ? r.hp.final : 0}${r.eff.value !== 1 ? ' ×' + r.eff.value : ''}${crit ? ' 급소' : ''}${r.acc.multi ? ' ' + r.hits.length + '타' : ''}`
+    );
+
+    return dealtAny;
+  }
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  async function atkApplyMoveAuto({ ALIVE, RF, nb, mid, md, lines, atk, mtys }) {
     if (ALIVE.RESULT.auto && FX()) {
       const AU = ALIVE.RESULT.auto,
         a = RF && nb.mons[RF.from] ? nb.mons[RF.from] : nb.mons[mid];
@@ -24133,195 +24612,126 @@ ${(() => {
         }
       }
     }
-    /* 11-21 망령 「기술 해석도 만들자」: 효과 글에 「대상(상대)의 데이터를 해석한다」가 있는 기술(꿰뚫어보기 · 냄새구별 · 미라클아이 · 간파하기 …)이 맞으면, 쓴 포켓몬의 트레이너가 맞은 상대를 데이터 해석 (강제 · 도감 횟수 없음 · 소지품은 안 보임) */
-    {
-      const ex = String(ALIVE.RESULT.mv.eff || '');
-      const am = nb.mons[mid];
-      if (am && window.OM_DEX_UI && /(?:대상|상대)(?:\s*포켓몬)?의\s*데이터를\s*해석/.test(ex)) {
-        const tgs = ALIVE.RESULT.targets
-          .filter(r => r.acc && r.acc.hit && r.def && !sameT(r.def, am, nb))
-          .map(r => r.def.id)
-          .filter(id => nb.mons[id]);
-        if (tgs.length) {
-          lines.push(`「${ALIVE.RESULT.mv.name}」 — ${tgs.map(id => nb.mons[id].name).join(' · ')}의 데이터를 해석한다`);
-          const vw = am.tid,
-            mvN = ALIVE.RESULT.mv.name;
-          /* 11-26 망령 「기술 쪽도 막아」: 기술 해석도 해석 차단에 막힌다 — 기술 글에 「차단을 무시」가 있을 때만 뚫는다 */
-          const dexForce = !!(FX() && FX().dexPierce && FX().dexPierce(ex));
-          setTimeout(
-            () =>
-              tgs.forEach((id, i) =>
-                setTimeout(() => {
-                  Promise.resolve(
-                    window.OM_DEX_UI.analyze(vw, id, { forced: dexForce, free: true, quiet: tgs.length > 1, via: 'move', by: mvN, byMid: mid })
-                  ).catch(e => console.warn('기술 해석', e));
-                }, i * 250)
-              ),
-            900
-          );
-        }
-      }
-    }
-    if (OI() && !RF) {
-      const a = nb.mons[mid];
-      const tags = String(ALIVE.RESULT.mv.tag || '')
-        .split(/[,/·\s]+/)
-        .filter(Boolean);
-      const dealt = ALIVE.RESULT.targets.filter(r => r.acc.hit && r.dmg).map(r => r.def.id);
-      try {
-        lines.push(
-          ...OI().afterAttack(nb, a, {
-            jewel: md.dataset.jewel && +$('#aitem1', md).value > 1 ? (md.dataset.jewel === '1' ? true : md.dataset.jewel) : false,
-            dealt,
-            missAll: ALIVE.RESULT.targets.length > 0 && !ALIVE.RESULT.targets.some(r => r.acc.hit),
-            tags
-          })
+  }
+  /* 11-21 망령 「기술 해석도 만들자」: 효과 글에 「대상(상대)의 데이터를 해석한다」가 있는 기술(꿰뚫어보기 · 냄새구별 · 미라클아이 · 간파하기 …)이 맞으면, 쓴 포켓몬의 트레이너가 맞은 상대를 데이터 해석 (강제 · 도감 횟수 없음 · 소지품은 안 보임) */
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  function atkApplyAnalyze({ ALIVE, nb, mid, lines }) {
+    const ex = String(ALIVE.RESULT.mv.eff || '');
+    const am = nb.mons[mid];
+    if (am && window.OM_DEX_UI && /(?:대상|상대)(?:\s*포켓몬)?의\s*데이터를\s*해석/.test(ex)) {
+      const tgs = ALIVE.RESULT.targets
+        .filter(r => r.acc && r.acc.hit && r.def && !sameT(r.def, am, nb))
+        .map(r => r.def.id)
+        .filter(id => nb.mons[id]);
+      if (tgs.length) {
+        lines.push(`「${ALIVE.RESULT.mv.name}」 — ${tgs.map(id => nb.mons[id].name).join(' · ')}의 데이터를 해석한다`);
+        const vw = am.tid,
+          mvN = ALIVE.RESULT.mv.name;
+        /* 11-26 망령 「기술 쪽도 막아」: 기술 해석도 해석 차단에 막힌다 — 기술 글에 「차단을 무시」가 있을 때만 뚫는다 */
+        const dexForce = !!(FX() && FX().dexPierce && FX().dexPierce(ex));
+        setTimeout(
+          () =>
+            tgs.forEach((id, i) =>
+              setTimeout(() => {
+                Promise.resolve(
+                  window.OM_DEX_UI.analyze(vw, id, { forced: dexForce, free: true, quiet: tgs.length > 1, via: 'move', by: mvN, byMid: mid })
+                ).catch(e => console.warn('기술 해석', e));
+              }, i * 250)
+            ),
+          900
         );
-      } catch (e) {
-        console.warn(e);
       }
     }
-    if (isNG(ALIVE.RESULT.mv) && NG) {
-      const am = nb.mons[mid];
-      if (am && am.item === NG.name) {
-        am.itemUsed = { name: am.item, eff: am.itemEff || '', turn: +nb.turn || 0 };
-        if (FX()) FX().removeByName(am, am.item);
-        am.item = '';
-        am.itemEff = '';
-        lines.push(`${am.name}의 「${NG.name}」 — 「${NGN}」로 써서 없어졌다`);
-      }
-    } /* 11-05 자연의은혜: 열매 소비 */
-    /* 11-06 망령 「스케치 — 배틀 중 다른 기술로 바뀌는 것」: 마지막으로 쓴 기술(lastMove)을 남기고, 스케치가 맞으면 그 칸을 대상의 마지막 기술로 (시합 중 유지 · 시트는 그대로) */
-    {
-      const am = RF ? null : nb.mons[mid];
-      const mvN = String(ALIVE.RESULT.mv.name || '').trim();
-      const NOSK = ['스케치', '발버둥', '잡담', '흉내내기'];
-      if (am && !ALIVE.RESULT.check && /대상이\s*마지막으로\s*사용한\s*기술이\s*된다/.test(String(ALIVE.RESULT.mv.eff || ''))) {
-        const r0 = (ALIVE.RESULT.targets || []).find(r => r.acc && r.acc.hit && r.def && r.def.id !== mid);
-        const d = r0 && nb.mons[r0.def.id];
-        const lm = d && d.lastMove && d.lastMove.name;
-        const k = (am.moves || []).findIndex(x => x && x.name === mvN);
-        const IM = window.OM_IMPORT;
-        const ok = d && lm && !NOSK.includes(lm) && !(am.moves || []).some(x => x && x.name === lm) && k >= 0 && IM && IM.move;
-        if (ok) {
-          const nm = IM.move(lm, false);
-          nm.sketch = mvN;
-          am.moves = am.moves.slice();
-          am.moves[k] = nm;
-          lines.push(`【스케치】 ${am.name} — ${d.name}의 『${lm}』를 베꼈다 (시합 중 유지)`);
-        } else
-          lines.push(
-            `${am.name} 『${mvN}』 — ${!d ? '맞은 대상이 없다' : !lm ? d.name + '이(가) 아직 기술을 쓰지 않았다' : NOSK.includes(lm) ? '「' + lm + '」는 베낄 수 없다' : k < 0 ? '기술 칸을 찾지 못했다' : '이미 「' + lm + '」를 지니고 있다'} — 기술 검색 창에서 고른다`
-          );
-        /* 11-06 망령 「기본은 마지막 기술, 검색해서 다른 걸로도」: 저장 뒤 DB 기술 검색 창 (고른 기술로 그 칸을 다시 바꾼다 · 닫으면 그대로) */
-        if (k >= 0) setTimeout(() => sketchPick(mid, k, ok ? lm : '', mvN), 700);
-      } else if (
-        am &&
-        !ALIVE.RESULT.check &&
-        mvN &&
-        mvN !== '발버둥' &&
-        !ALIVE.RESULT.mv.ext &&
-        ((am.consec = {
-          name: mvN,
-          n:
-            am.lastMove && am.lastMove.name === mvN && +am.lastMove.turn === (+nb.turn || 0) - 1
-              ? (am.consec && am.consec.name === mvN ? +am.consec.n : 1) + 1
-              : 1
-        }),
-        true)
-      )
-        am.lastMove = { name: mvN, turn: +nb.turn || 0, tg: (ALIVE.RESULT.targets || []).map(r => r && r.def && r.def.id).filter(Boolean) };
-      /* 11-09 감우 57: tg = 이 기술의 대상 (「지정기술」 — 나에게 내보냈나) */ if (
-        am &&
-        !ALIVE.RESULT.check &&
-        (am.states || {}).DestinyBond &&
-        String(mvN || '').replace(/\s/g, '') !== '길동무'
-      ) {
-        delete am.states.DestinyBond;
-        lines.push(`${am.name} 「길동무」 해제 (다음 행동)`);
-      }
-      /* 11-09 감우 54: 「자세」 기술(날개의자세 · 불길의자세 …)을 쓰면 지금 자세로 남긴다 — 구문 조건 「자세:날개의자세」 (교대하면 풀린다(11-23) · 다른 자세를 쓰면 바뀐다) */ if (
-        am &&
-        !ALIVE.RESULT.check &&
-        ALIVE.RESULT.mv &&
-        ALIVE.RESULT.mv.cat === '변화' &&
-        /(^|[,\s])자세($|[,\s])/.test(String(ALIVE.RESULT.mv.tag || '')) &&
-        /의자세$/.test(mvN || '')
-      )
-        am.stance = mvN;
-      if (am && !ALIVE.RESULT.check && ALIVE.RESULT.mv) {
-        const au = ALIVE.RESULT.auto || {};
-        if (au.iai) {
-          am.iai = au.iai;
-          lines.push(`${am.name} 다음 「거합」 기술 → 「${S().typeKo(au.iai)}」`);
-        } else if (au.stance || (ALIVE.RESULT.mv.cat === '변화' && /의자세$/.test(mvN || ''))) delete am.iai;
-        else if (am.iai && /(^|[,\s])거합($|[,\s])/.test(String(ALIVE.RESULT.mv.tag || ''))) delete am.iai;
-      }
-      /* 11-08 51-2 ⑬ 메트로놈: 같은 기술을 연속해서 쓴 수 (다른 기술 · 교대면 처음부터) */ if (
-        am &&
-        !ALIVE.RESULT.check &&
-        mvN &&
-        !ALIVE.RESULT.mv.ext
-      )
-        am.metro = { name: mvN, n: am.metro && nmMv(am.metro.name) === mvN ? (+am.metro.n || 0) + 1 : 1 };
-      if (am && !ALIVE.RESULT.check && ALIVE.RESULT.mv && am.mvMod) shootOff(am, lines);
-    }
-    if (
-      ALIVE.RESULT.targets.some(r => r.acc && r.acc.hit && r.def && r.def.id !== mid) &&
-      HAS(atk, '방호패드') &&
-      A().contactOf &&
-      A().contactOf(ALIVE.RESULT.mv) === 'O'
+  }
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  function atkApplySketch({ RF, nb, mid, ALIVE, lines }) {
+    const am = RF ? null : nb.mons[mid];
+    const mvN = String(ALIVE.RESULT.mv.name || '').trim();
+    const NOSK = ['스케치', '발버둥', '잡담', '흉내내기'];
+    if (am && !ALIVE.RESULT.check && /대상이\s*마지막으로\s*사용한\s*기술이\s*된다/.test(String(ALIVE.RESULT.mv.eff || ''))) {
+      const r0 = (ALIVE.RESULT.targets || []).find(r => r.acc && r.acc.hit && r.def && r.def.id !== mid);
+      const d = r0 && nb.mons[r0.def.id];
+      const lm = d && d.lastMove && d.lastMove.name;
+      const k = (am.moves || []).findIndex(x => x && x.name === mvN);
+      const IM = window.OM_IMPORT;
+      const ok = d && lm && !NOSK.includes(lm) && !(am.moves || []).some(x => x && x.name === lm) && k >= 0 && IM && IM.move;
+      if (ok) {
+        const nm = IM.move(lm, false);
+        nm.sketch = mvN;
+        am.moves = am.moves.slice();
+        am.moves[k] = nm;
+        lines.push(`【스케치】 ${am.name} — ${d.name}의 『${lm}』를 베꼈다 (시합 중 유지)`);
+      } else
+        lines.push(
+          `${am.name} 『${mvN}』 — ${!d ? '맞은 대상이 없다' : !lm ? d.name + '이(가) 아직 기술을 쓰지 않았다' : NOSK.includes(lm) ? '「' + lm + '」는 베낄 수 없다' : k < 0 ? '기술 칸을 찾지 못했다' : '이미 「' + lm + '」를 지니고 있다'} — 기술 검색 창에서 고른다`
+        );
+      /* 11-06 망령 「기본은 마지막 기술, 검색해서 다른 걸로도」: 저장 뒤 DB 기술 검색 창 (고른 기술로 그 칸을 다시 바꾼다 · 닫으면 그대로) */
+      if (k >= 0) setTimeout(() => sketchPick(mid, k, ok ? lm : '', mvN), 700);
+    } else if (
+      am &&
+      !ALIVE.RESULT.check &&
+      mvN &&
+      mvN !== '발버둥' &&
+      !ALIVE.RESULT.mv.ext &&
+      ((am.consec = {
+        name: mvN,
+        n:
+          am.lastMove && am.lastMove.name === mvN && +am.lastMove.turn === (+nb.turn || 0) - 1
+            ? (am.consec && am.consec.name === mvN ? +am.consec.n : 1) + 1
+            : 1
+      }),
+      true)
     )
-      lines.push(`${atk.name} 「방호패드」 — 대상의 「접촉기」 계기를 무시한다`);
-    /* 11-06 소지품 기술 (벌레먹기 · 쪼아대기 · 탁쳐서떨구기 · 도둑질 · 탐내기 · 트릭 · 바꿔치기 · 내던지기 — 효과 글로): 맞은 대상마다 소지품을 옮기고 줄을 남긴다. 상태 이상(내던지기 화염구슬 …)은 FX 로 */
-    {
-      const IK = OI() && OI().moveKind ? OI().moveKind(ALIVE.RESULT.mv) : '';
-      if (IK && nb.mons[mid]) {
-        const hits = ALIVE.RESULT.targets.map(r => ({
-          id: r.def.id,
-          hit: !!r.acc.hit,
-          dmg: !!(r.acc.hit && r.dmg && !(r.eff && +r.eff.value === 0)),
-          final: r.hp ? r.hp.final : 0
-        }));
-        let R2 = { lines: [], st: [] };
-        try {
-          R2 = OI().moveFx(nb, mid, IK, hits, {
-            name: ALIVE.RESULT.mv.name,
-            mt: ALIVE.RESULT.moveTypes || [],
-            cat: ALIVE.RESULT.mv.cat,
-            eff: Object.fromEntries(ALIVE.RESULT.targets.map(r => [r.def.id, r.eff ? +r.eff.value : 1])),
-            multi: ALIVE.RESULT.targets.length > 1,
-            turn: +nb.turn || 0
-          });
-        } catch (e) {
-          console.warn(e);
-        }
-        lines.push(...R2.lines);
-        for (const x of R2.st || []) {
-          const d = nb.mons[x.id];
-          if (!d || !FX()) continue;
-          try {
-            const rr = await FX().run(
-              [{ k: 'state', state: x.en, tgt: 'target' }].map(tgtFor(nb.mons[mid], d)),
-              Object.assign({}, uiCtx(nb, nb.mons[mid], ALIVE.RESULT.mv.name), { pick: list => list.find(q => q.id === d.id) || null })
-            );
-            lines.push(...rr.lines.map(t => `「${x.from}」 ${t}`));
-          } catch (e) {
-            console.warn(e);
-          }
-        }
-      }
+      am.lastMove = { name: mvN, turn: +nb.turn || 0, tg: (ALIVE.RESULT.targets || []).map(r => r && r.def && r.def.id).filter(Boolean) };
+    /* 11-09 감우 57: tg = 이 기술의 대상 (「지정기술」 — 나에게 내보냈나) */ if (
+      am &&
+      !ALIVE.RESULT.check &&
+      (am.states || {}).DestinyBond &&
+      String(mvN || '').replace(/\s/g, '') !== '길동무'
+    ) {
+      delete am.states.DestinyBond;
+      lines.push(`${am.name} 「길동무」 해제 (다음 행동)`);
     }
-    /* 11-08 망령 「1~3」: 소지품을 건드리는 특성 — 공격 쪽 매지션 · 파괴의논리, 맞은 쪽 나쁜손버릇 (대미지로 맞은 것만) */
-    if (OI() && OI().traitFx && !RF && nb.mons[mid] && ALIVE.RESULT.mv.cat !== '변화' && !ALIVE.RESULT.check) {
+    /* 11-09 감우 54: 「자세」 기술(날개의자세 · 불길의자세 …)을 쓰면 지금 자세로 남긴다 — 구문 조건 「자세:날개의자세」 (교대하면 풀린다(11-23) · 다른 자세를 쓰면 바뀐다) */ if (
+      am &&
+      !ALIVE.RESULT.check &&
+      ALIVE.RESULT.mv &&
+      ALIVE.RESULT.mv.cat === '변화' &&
+      /(^|[,\s])자세($|[,\s])/.test(String(ALIVE.RESULT.mv.tag || '')) &&
+      /의자세$/.test(mvN || '')
+    )
+      am.stance = mvN;
+    if (am && !ALIVE.RESULT.check && ALIVE.RESULT.mv) {
+      const au = ALIVE.RESULT.auto || {};
+      if (au.iai) {
+        am.iai = au.iai;
+        lines.push(`${am.name} 다음 「거합」 기술 → 「${S().typeKo(au.iai)}」`);
+      } else if (au.stance || (ALIVE.RESULT.mv.cat === '변화' && /의자세$/.test(mvN || ''))) delete am.iai;
+      else if (am.iai && /(^|[,\s])거합($|[,\s])/.test(String(ALIVE.RESULT.mv.tag || ''))) delete am.iai;
+    }
+    /* 11-08 51-2 ⑬ 메트로놈: 같은 기술을 연속해서 쓴 수 (다른 기술 · 교대면 처음부터) */ if (
+      am &&
+      !ALIVE.RESULT.check &&
+      mvN &&
+      !ALIVE.RESULT.mv.ext
+    )
+      am.metro = { name: mvN, n: am.metro && nmMv(am.metro.name) === mvN ? (+am.metro.n || 0) + 1 : 1 };
+    if (am && !ALIVE.RESULT.check && ALIVE.RESULT.mv && am.mvMod) shootOff(am, lines);
+  }
+  /* 11-06 소지품 기술 (벌레먹기 · 쪼아대기 · 탁쳐서떨구기 · 도둑질 · 탐내기 · 트릭 · 바꿔치기 · 내던지기 — 효과 글로): 맞은 대상마다 소지품을 옮기고 줄을 남긴다. 상태 이상(내던지기 화염구슬 …)은 FX 로 */
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  async function atkApplyItemMove({ ALIVE, nb, mid, lines }) {
+    const IK = OI() && OI().moveKind ? OI().moveKind(ALIVE.RESULT.mv) : '';
+    if (IK && nb.mons[mid]) {
       const hits = ALIVE.RESULT.targets.map(r => ({
         id: r.def.id,
         hit: !!r.acc.hit,
         dmg: !!(r.acc.hit && r.dmg && !(r.eff && +r.eff.value === 0)),
         final: r.hp ? r.hp.final : 0
       }));
+      let R2 = { lines: [], st: [] };
       try {
-        const R3 = OI().traitFx(nb, mid, hits, {
+        R2 = OI().moveFx(nb, mid, IK, hits, {
           name: ALIVE.RESULT.mv.name,
           mt: ALIVE.RESULT.moveTypes || [],
           cat: ALIVE.RESULT.mv.cat,
@@ -24329,233 +24739,153 @@ ${(() => {
           multi: ALIVE.RESULT.targets.length > 1,
           turn: +nb.turn || 0
         });
-        lines.push(...R3.lines);
       } catch (e) {
         console.warn(e);
       }
-    }
-    {
-      const e = String(ALIVE.RESULT.mv.eff || '');
-      const hitAny = ALIVE.RESULT.targets.some(r => r.acc.hit);
-      const ok = !/명중(\s*후|했을\s*때)/.test(e) || hitAny;
-      const f2 = (nb.field = nb.field || {});
-      f2.objects = f2.objects || {};
-      const foe = atk.side === 'left' ? 'right' : 'left';
-      const HZ = [...OBJ_CAT[2][4], ...OBJ_CAT[3][4]],
-        WL = ['리플렉터', '빛의장막', '오로라베일'];
-      const strip = (side, list) => {
-        const o = (f2.objects[side] = Object.assign({}, f2.objects[side] || {}));
-        const gone = list.filter(k => +o[k] > 0);
-        gone.forEach(k => delete o[k]);
-        if (gone.length) lines.push(`${SIDE_KO[side]} ${gone.map(k => '「' + k + '」').join('')} 철거 — 『${ALIVE.RESULT.mv.name}』`);
-      };
-      if (ok) {
-        if (/적진의\s*「장벽」「신비의부적」「흰안개」/.test(e)) {
-          strip(foe, [...WL, '신비의부적', '흰안개']);
-          if (/필드 전체의\s*「+설치물」+/.test(e)) {
-            strip('left', HZ);
-            strip('right', HZ);
-          }
-        } else {
-          if (/자진의\s*「설치물」[^.]*철거/.test(e)) strip(atk.side, HZ);
-          if (/자진의\s*「장벽」[^.]*철거/.test(e)) strip(atk.side, WL);
-          else if (/「장벽」[^.]*철거/.test(e)) {
-            const sd = [...new Set(ALIVE.RESULT.targets.filter(r => r.acc.hit && r.def.side !== atk.side).map(r => r.def.side))];
-            (sd.length ? sd : [foe]).forEach(s => strip(s, WL));
-          }
-        }
-        if (/「필드」[^.]*철거/.test(e) && f2.terrain && f2.terrain.type) {
-          lines.push(`「${f2.terrain.type}」 철거 — 『${ALIVE.RESULT.mv.name}』`);
-          f2.terrain = { type: '', count: 0 };
-        }
-        if (/「전체기 방어」\s*상태로/.test(e)) {
-          const o = (f2.objects[atk.side] = Object.assign({}, f2.objects[atk.side] || {}));
-          o['와이드가드'] = 1;
-          lines.push(`${SIDE_KO[atk.side]} 「와이드가드」 — 턴 종료까지 전체기를 막는다 (연속으로 쓰면 실패 판정은 손으로)`);
-        }
-        if (/「변화기 방어」\s*상태로/.test(e)) {
-          const o = (f2.objects[atk.side] = Object.assign({}, f2.objects[atk.side] || {}));
-          o['트릭가드'] = 1;
-          lines.push(`${SIDE_KO[atk.side]} 「트릭가드」 — 턴 종료까지 상대의 변화기를 막는다`);
-        }
-        if (/「필중기 방어」\s*상태로/.test(e)) {
-          const o = (f2.objects[atk.side] = Object.assign({}, f2.objects[atk.side] || {}));
-          o['에임가드'] = 1;
-          lines.push(`${SIDE_KO[atk.side]} 「에임가드」 — 턴 종료까지 상대의 필중기를 막는다`);
-        }
-        if (/서로의 필드의 상태를 뒤바꾼다/.test(e)) {
-          const L0 = f2.objects.left || {},
-            R0 = f2.objects.right || {};
-          f2.objects = { left: R0, right: L0 };
-          lines.push(`좌측 ↔ 우측 설치물을 맞바꿨다 — 『${ALIVE.RESULT.mv.name}』`);
+      lines.push(...R2.lines);
+      for (const x of R2.st || []) {
+        const d = nb.mons[x.id];
+        if (!d || !FX()) continue;
+        try {
+          const rr = await FX().run(
+            [{ k: 'state', state: x.en, tgt: 'target' }].map(tgtFor(nb.mons[mid], d)),
+            Object.assign({}, uiCtx(nb, nb.mons[mid], ALIVE.RESULT.mv.name), { pick: list => list.find(q => q.id === d.id) || null })
+          );
+          lines.push(...rr.lines.map(t => `「${x.from}」 ${t}`));
+        } catch (e) {
+          console.warn(e);
         }
       }
     }
-    /* 11-04 19:50: 『대타출동』(「HP」를 1/4만큼 소비하여 … 「대역인형」을 소환) — HP 1/4 를 깎고 「대타출동」 상태 · 인형 HP = 최대 HP 1/4 · 「조이기」 해제. HP 가 1/4 이하이거나 이미 인형이 있으면 실패 */
-    {
-      const a = nb.mons[mid];
-      if (a && !ALIVE.RESULT.check && /「대역인형」을\s*소환/.test(String(ALIVE.RESULT.mv.eff || ''))) {
-        const q = Math.max(1, Math.floor(a.hp.max / 4));
-        a.states = a.states || {};
-        if (a.states.Substitute) lines.push(`${a.name} 이미 대역인형이 있다 — 실패`);
-        else if (a.hp.cur <= q) lines.push(`${a.name} 「HP」가 모자라 대역인형을 부르지 못했다 — 실패`);
-        else {
-          a.hp.cur -= q;
-          a.states.Substitute = 1000;
-          a.subHp = q;
-          const bnd = !!a.states.Bind;
-          delete a.states.Bind;
-          lines.push(`${a.name} 「HP」 −${q} (${a.hp.cur}/${a.hp.max}) — 대역인형을 불렀다 (인형 ${q})${bnd ? ' · 「조이기」 해제' : ''}`);
+  }
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  function atkApplyClearField({ ALIVE, nb, atk, lines }) {
+    const e = String(ALIVE.RESULT.mv.eff || '');
+    const hitAny = ALIVE.RESULT.targets.some(r => r.acc.hit);
+    const ok = !/명중(\s*후|했을\s*때)/.test(e) || hitAny;
+    const f2 = (nb.field = nb.field || {});
+    f2.objects = f2.objects || {};
+    const foe = atk.side === 'left' ? 'right' : 'left';
+    const HZ = [...OBJ_CAT[2][4], ...OBJ_CAT[3][4]],
+      WL = ['리플렉터', '빛의장막', '오로라베일'];
+    const strip = (side, list) => {
+      const o = (f2.objects[side] = Object.assign({}, f2.objects[side] || {}));
+      const gone = list.filter(k => +o[k] > 0);
+      gone.forEach(k => delete o[k]);
+      if (gone.length) lines.push(`${SIDE_KO[side]} ${gone.map(k => '「' + k + '」').join('')} 철거 — 『${ALIVE.RESULT.mv.name}』`);
+    };
+    if (ok) {
+      if (/적진의\s*「장벽」「신비의부적」「흰안개」/.test(e)) {
+        strip(foe, [...WL, '신비의부적', '흰안개']);
+        if (/필드 전체의\s*「+설치물」+/.test(e)) {
+          strip('left', HZ);
+          strip('right', HZ);
+        }
+      } else {
+        if (/자진의\s*「설치물」[^.]*철거/.test(e)) strip(atk.side, HZ);
+        if (/자진의\s*「장벽」[^.]*철거/.test(e)) strip(atk.side, WL);
+        else if (/「장벽」[^.]*철거/.test(e)) {
+          const sd = [...new Set(ALIVE.RESULT.targets.filter(r => r.acc.hit && r.def.side !== atk.side).map(r => r.def.side))];
+          (sd.length ? sd : [foe]).forEach(s => strip(s, WL));
         }
       }
-    }
-    /* 11-04: 『도우미』를 이미 「도우미」인 아군에게 또 걸면 helpN +1 (배율 ×1.5 씩 겹친다) · 새로 걸리면 1 */
-    if (!ALIVE.RESULT.check && /「도우미」\s*상태로/.test(String(ALIVE.RESULT.mv.eff || ''))) {
-      for (const r of ALIVE.RESULT.targets || []) {
-        const id = r.def && r.def.id;
-        const t1 = id && nb.mons[id],
-          t0 = id && (nb0.mons || {})[id];
-        if (!t1 || !(t1.states || {}).HelpingHand) continue;
-        const had = !!(t0 && (t0.states || {}).HelpingHand);
-        t1.helpN = had ? Math.max(1, +t0.helpN || 1) + 1 : 1;
-        if (had) lines.push(`${t1.name} 「도우미」 겹침 — ${t1.helpN}번 · 대미지 ×${helpMul(t1)}`);
+      if (/「필드」[^.]*철거/.test(e) && f2.terrain && f2.terrain.type) {
+        lines.push(`「${f2.terrain.type}」 철거 — 『${ALIVE.RESULT.mv.name}』`);
+        f2.terrain = { type: '', count: 0 };
+      }
+      if (/「전체기 방어」\s*상태로/.test(e)) {
+        const o = (f2.objects[atk.side] = Object.assign({}, f2.objects[atk.side] || {}));
+        o['와이드가드'] = 1;
+        lines.push(`${SIDE_KO[atk.side]} 「와이드가드」 — 턴 종료까지 전체기를 막는다 (연속으로 쓰면 실패 판정은 손으로)`);
+      }
+      if (/「변화기 방어」\s*상태로/.test(e)) {
+        const o = (f2.objects[atk.side] = Object.assign({}, f2.objects[atk.side] || {}));
+        o['트릭가드'] = 1;
+        lines.push(`${SIDE_KO[atk.side]} 「트릭가드」 — 턴 종료까지 상대의 변화기를 막는다`);
+      }
+      if (/「필중기 방어」\s*상태로/.test(e)) {
+        const o = (f2.objects[atk.side] = Object.assign({}, f2.objects[atk.side] || {}));
+        o['에임가드'] = 1;
+        lines.push(`${SIDE_KO[atk.side]} 「에임가드」 — 턴 종료까지 상대의 필중기를 막는다`);
+      }
+      if (/서로의 필드의 상태를 뒤바꾼다/.test(e)) {
+        const L0 = f2.objects.left || {},
+          R0 = f2.objects.right || {};
+        f2.objects = { left: R0, right: L0 };
+        lines.push(`좌측 ↔ 우측 설치물을 맞바꿨다 — 『${ALIVE.RESULT.mv.name}』`);
       }
     }
-    /* 10-26 망령: 「난동부리기 (혼란) : 2~3회」(역린 · 꽃잎댄스 …) — 처음 쓰면 남은 횟수만큼 「난동부리기」, 끝나면 혼란 */
-    {
-      const tm2 = String(ALIVE.RESULT.mv.eff || '').match(/「난동부리기\s*\(혼란\)\s*:\s*(\d+)~(\d+)회」/);
-      const a = nb.mons[mid];
-      if (tm2 && a && !ALIVE.RESULT.check && !RF) {
-        a.states = a.states || {};
-        if (!a.states.Thrash && !a.thrashOn) {
-          const n = +tm2[1] + Math.floor(Math.random() * (+tm2[2] - +tm2[1] + 1));
-          const thIm = FX() && FX().immuneHit ? FX().immuneHit(a, 'Thrash') : '';
-          /* 11-18 망령 「맥 콘 글린 『난동 달래기』 — 스위트베일이 아군의 「난동부리기」에도」: 면역이면 난동(과 끝난 뒤 혼란) 없음 */ if (
-            thIm &&
-            n > 1
-          )
-            lines.push(`${a.name} 「난동부리기」 면역 (${thIm})`);
-          else if (n > 1) {
-            a.states.Thrash = n - 1;
-            a.thrashOn = 1;
-            if (FX() && FX().stOnMark) FX().stOnMark(a, 'Thrash');
-            lines.push(`${a.name} 「난동부리기」 — 앞으로 ${n - 1}번 더 (끝나면 혼란)`);
-          }
-        } else if (!a.states.Thrash && a.thrashOn) {
-          delete a.thrashOn;
-          const cf = ((DB().states || {}).st || {}).Confusion || {};
-          const lo = +cf.min || 1,
-            hi = +cf.max || lo;
-          a.states.Confusion = lo + Math.floor(Math.random() * (hi - lo + 1));
-          lines.push(`${a.name} 난동이 끝나 「혼란」 상태가 됐다`);
-        }
-      }
-    }
-    /* 10-26 망령 (서서 VS 마리 시험): 「반동 : 행동불능」 기술이 맞으면 다음 턴 움직일 수 없다 · 『버서커』는 공격하면 2턴 「난동부리기」 */
-    {
-      const a = RF && nb.mons[RF.from] ? nb.mons[RF.from] : nb.mons[mid];
-      const e = String(ALIVE.RESULT.mv.eff || '');
-      if (a && !ALIVE.RESULT.check && a.hp.cur > 0) {
-        a.states = a.states || {};
-        if (RCB_RE.test(e) && ALIVE.RESULT.targets.some(r => r.acc.hit) && FX()) {
-          try {
-            const rr = await FX().run(
-              [{ k: 'state', state: 'Burn', tgt: 'self', fireOk: rcbFire(ALIVE.RESULT.mv) ? 1 : 0 }],
-              uiCtx(nb, a, ALIVE.RESULT.mv.name)
-            );
-            lines.push(...(rr.lines || []).map(x => `「반동 : 화상」 ${x}`));
-          } catch (er) {
-            console.warn('반동 화상', er);
-          }
-        }
-        if (/「반동\s*:\s*행동불능」/.test(e) && ALIVE.RESULT.targets.some(r => r.acc.hit)) {
-          a.states.Recharge = 2;
-          lines.push(`${a.name} 「반동 : 행동불능」 — 다음 턴 움직일 수 없다 (무시하는 효과가 있으면 상태에서 지운다)`);
-        }
-        if (
-          !RF &&
-          ALIVE.RESULT.mv.cat !== '변화' &&
-          !(atk.states || {}).Thrash &&
-          !a.states.Thrash &&
-          potSrc(a).some(p => String(p.name || '').trim() === '버서커') &&
-          !(FX() && FX().immuneHit && FX().immuneHit(a, 'Thrash'))
-        ) {
-          a.states.Thrash = 2;
+  }
+  /* 10-26 망령: 「난동부리기 (혼란) : 2~3회」(역린 · 꽃잎댄스 …) — 처음 쓰면 남은 횟수만큼 「난동부리기」, 끝나면 혼란 */
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  function atkApplyThrash({ ALIVE, nb, mid, RF, lines }) {
+    const tm2 = String(ALIVE.RESULT.mv.eff || '').match(/「난동부리기\s*\(혼란\)\s*:\s*(\d+)~(\d+)회」/);
+    const a = nb.mons[mid];
+    if (tm2 && a && !ALIVE.RESULT.check && !RF) {
+      a.states = a.states || {};
+      if (!a.states.Thrash && !a.thrashOn) {
+        const n = +tm2[1] + Math.floor(Math.random() * (+tm2[2] - +tm2[1] + 1));
+        const thIm = FX() && FX().immuneHit ? FX().immuneHit(a, 'Thrash') : '';
+        /* 11-18 망령 「맥 콘 글린 『난동 달래기』 — 스위트베일이 아군의 「난동부리기」에도」: 면역이면 난동(과 끝난 뒤 혼란) 없음 */ if (
+          thIm &&
+          n > 1
+        )
+          lines.push(`${a.name} 「난동부리기」 면역 (${thIm})`);
+        else if (n > 1) {
+          a.states.Thrash = n - 1;
+          a.thrashOn = 1;
           if (FX() && FX().stOnMark) FX().stOnMark(a, 'Thrash');
-          lines.push(`${a.name} 『버서커』 — 2턴 동안 「난동부리기」`);
+          lines.push(`${a.name} 「난동부리기」 — 앞으로 ${n - 1}번 더 (끝나면 혼란)`);
         }
+      } else if (!a.states.Thrash && a.thrashOn) {
+        delete a.thrashOn;
+        const cf = ((DB().states || {}).st || {}).Confusion || {};
+        const lo = +cf.min || 1,
+          hi = +cf.max || lo;
+        a.states.Confusion = lo + Math.floor(Math.random() * (hi - lo + 1));
+        lines.push(`${a.name} 난동이 끝나 「혼란」 상태가 됐다`);
       }
     }
-    /* 10-26 망령: 「다음 기술」 효과는 기술을 내보내면 (변화기 · 빗나감이어도) 다 쓴다 */
-    if ((ALIVE.RESULT.nextKeys || []).length) {
-      const a = nb.mons[mid];
-      const F = a.fx || {};
-      const nk = ALIVE.RESULT.nextKeys;
-      const had = (F.mods || []).some(e => e.next && nk.includes(e.key));
-      F.mods = (F.mods || []).filter(e => !(e.next && nk.includes(e.key)));
-      F.prio = (F.prio || []).filter(e => !(e.next && nk.includes(e.key)));
-      if (had) lines.push(`${a.name} 「다음 기술」 효과를 ${(ALIVE.RESULT.nextHit || []).length ? '썼다' : '쓰지 못하고 잃었다'}`);
-    } /* 11-22 「추가효과 부여 … 1회」(다음 단일기 1회 — 크로노스 『시간정지』): 맞는 기술을 내보내면 그 부여를 뗀다 */
-    {
-      const a = RF ? null : nb.mons[mid];
-      const F = a && a.fx;
-      if (F && Array.isArray(F.sp) && F.sp.some(e => e && e.sp === 'secx' && e.once)) {
-        const mv = ALIVE.RESULT.mv || {};
-        const mt = ALIVE.RESULT.moveTypes || [];
-        const one = String(mv.range || '') === '1체';
-        const used = F.sp.filter(
-          e => e && e.sp === 'secx' && e.once && spHit(e, mv, mt) && !(e.rng === 'single' && !one) && !(e.rng === 'multi' && one)
-        );
-        if (used.length) {
-          F.sp = F.sp.filter(e => !used.includes(e));
-          lines.push(`${a.name} 「${used.map(e => e.name).join('」「')}」 — 다음 기술 1회 효과를 썼다`);
+  }
+  /* 10-26 망령 (서서 VS 마리 시험): 「반동 : 행동불능」 기술이 맞으면 다음 턴 움직일 수 없다 · 『버서커』는 공격하면 2턴 「난동부리기」 */
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  async function atkApplyRecharge({ RF, nb, mid, ALIVE, lines, atk }) {
+    const a = RF && nb.mons[RF.from] ? nb.mons[RF.from] : nb.mons[mid];
+    const e = String(ALIVE.RESULT.mv.eff || '');
+    if (a && !ALIVE.RESULT.check && a.hp.cur > 0) {
+      a.states = a.states || {};
+      if (RCB_RE.test(e) && ALIVE.RESULT.targets.some(r => r.acc.hit) && FX()) {
+        try {
+          const rr = await FX().run(
+            [{ k: 'state', state: 'Burn', tgt: 'self', fireOk: rcbFire(ALIVE.RESULT.mv) ? 1 : 0 }],
+            uiCtx(nb, a, ALIVE.RESULT.mv.name)
+          );
+          lines.push(...(rr.lines || []).map(x => `「반동 : 화상」 ${x}`));
+        } catch (er) {
+          console.warn('반동 화상', er);
         }
       }
-    }
-    /* 11-23 특성으로 기술을 회피했을 때(만트라 · 회피 구문 특성) → 「특성 : X」 발동 계기 — 「「특성 : X」로 기술을 회피했을 때」 포텐셜이 잇는다 */
-    /* 11-23 글 필중(디케 『아버지의 위광』)을 쓴 공격을 적용하면 그 포텐셜의 【보급】 · 【N/시】 · 【탈진】을 센다 */ try {
-      const used = [...new Set((ALIVE.RESULT.targets || []).map(r => r && r.acc && r.acc.txSure).filter(Boolean))];
-      const am = nb.mons[mid];
-      for (const n of used) {
-        const p = am && potSrc(am, 1).find(q => q && q.name === n);
-        if (!p) continue;
-        const e = String(p.eff || '');
-        am.potTurn = am.potTurn || {};
-        if (useTag(e, '보급')) {
-          am.potTurn._sup = Object.assign({}, am.potTurn._sup || {});
-          am.potTurn._sup[n] = 1;
-        }
-        if (useTag(e, '소진', '탈진')) am.potTurn[n] = +nb.turn || 0;
-        const mx = e.match(/【(\d+)\/시】/);
-        if (mx) {
-          am.potUses = am.potUses || {};
-          const u = am.potUses[n];
-          am.potUses[n] = Math.max(0, (u == null ? +mx[1] : +u) - 1);
-        }
-        lines.push(`${am.name} 『${n}』 — 「${ALIVE.RESULT.mv.name}」 필중`);
+      if (/「반동\s*:\s*행동불능」/.test(e) && ALIVE.RESULT.targets.some(r => r.acc.hit)) {
+        a.states.Recharge = 2;
+        lines.push(`${a.name} 「반동 : 행동불능」 — 다음 턴 움직일 수 없다 (무시하는 효과가 있으면 상태에서 지운다)`);
       }
-    } catch (e) {
-      console.warn('글 필중', e);
-    }
-    try {
-      for (const r of ALIVE.RESULT.targets || []) {
-        const ac = r && r.acc;
-        if (!ac || ac.hit || !ac.evTrait || !r.def) continue;
-        const d = nb.mons[r.def.id];
-        if (d && abNm(d) === ac.evTrait) d.trFire = { n: ac.evTrait, k: Date.now(), opp: mid };
-        if (d && ac.evPot) {
-          const pp = potSrc(d).find(p => p && p.name === ac.evPot);
-          const L = pp ? limOf(pp, d.potUses || {}, d.potTurn || {}) : null;
-          if (L && L.mmax != null) {
-            d.potUses = Object.assign({}, d.potUses || {});
-            d.potUses[ac.evPot] = Math.max(0, (d.potUses[ac.evPot] == null ? L.mmax : +d.potUses[ac.evPot]) - 1);
-          }
-        }
+      if (
+        !RF &&
+        ALIVE.RESULT.mv.cat !== '변화' &&
+        !(atk.states || {}).Thrash &&
+        !a.states.Thrash &&
+        potSrc(a).some(p => String(p.name || '').trim() === '버서커') &&
+        !(FX() && FX().immuneHit && FX().immuneHit(a, 'Thrash'))
+      ) {
+        a.states.Thrash = 2;
+        if (FX() && FX().stOnMark) FX().stOnMark(a, 'Thrash');
+        lines.push(`${a.name} 『버서커』 — 2턴 동안 「난동부리기」`);
       }
-    } catch (e) {
-      console.warn('회피 계기', e);
     }
-    /* 11-22 망령 「특성 엔진 처리」: 변환자재 · 리베로 = 내보낸 기술 타입으로 (등장당 1번) · 그로기 ② = 「물리기」가 맞으면 「반동 (공격) : -1」 */
+  }
+  /* 11-22 망령 「특성 엔진 처리」: 변환자재 · 리베로 = 내보낸 기술 타입으로 (등장당 1번) · 그로기 ② = 「물리기」가 맞으면 「반동 (공격) : -1」 */
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  async function atkApplyProtean({ RF, nb, mid, ALIVE, mtys, lines }) {
     try {
       const a = RF ? null : nb.mons[mid];
       const mv = ALIVE.RESULT.mv || {};
@@ -24581,50 +24911,9 @@ ${(() => {
     } catch (e) {
       console.warn('특성 (변환자재 · 그로기)', e);
     }
-    nb.mons[mid].lastDealt = {
-      total: ALIVE.RESULT.targets.filter(r => r.acc.hit && r.dmg).reduce((a, r) => a + (r.hp ? r.hp.final : 0), 0),
-      targets: ALIVE.RESULT.targets
-        .filter(r => r.acc.hit && r.dmg)
-        .map(r => r.def.name)
-        .join(', '),
-      per: ALIVE.RESULT.targets.filter(r => r.acc.hit && r.dmg).map(r => ({ id: r.def.id, n: r.def.name, v: r.hp ? r.hp.final : 0 })),
-      at: Date.now()
-    }; /* 11-17 시노비: 전체기에서 반동 · 드레인을 한 대상 몫으로 고를 수 있게 대상별 값도 */
-    const AU2 = ALIVE.RESULT.auto;
-    const xck = t => {
-      if (!AU2) return false;
-      const ex = [
-        ...(AU2.recoil ? ['recoil'] : []),
-        ...(AU2.drain ? ['drain'] : []),
-        ...(AU2.selfFaint ? ['faint'] : []),
-        ...(AU2.forceSwitch ? ['fsw'] : []),
-        ...(AU2.selfSwitch ? ['ssw'] : [])
-      ];
-      const el = md.querySelector(`[data-agx="${ex.indexOf(t)}"]`);
-      return !!(el && el.checked);
-    };
-    const HIT2 =
-      ALIVE.RESULT.mv.cat === '변화' ||
-      (ALIVE.RESULT.targets || []).some(
-        r => r && r.acc && r.acc.hit && r.def && r.def.id !== mid
-      ); /* 11-15 감우 (나탈리아 분석 — 「잠수」 명중 후 임의 교대가 「판별」에 막혔는데도 교대): 공격기의 교대 · 날려보내기는 하나라도 맞았을 때만 */
-    const doF = AU2 && AU2.forceSwitch && HIT2 && xck('fsw'),
-      doS = !RF && AU2 && AU2.selfSwitch && HIT2 && xck('ssw');
-    const swS = doS ? AU2.selfSwitch : ALIVE.RESULT.nextU ? 'free' : ''; /* 선행유턴처럼 「다음 기술」에 붙은 유턴도 */
-    {
-      const P2 = plSecond(b, atk, ALIVE.RESULT.mv);
-      if (P2) {
-        const side = P2.who === 'self' ? atk.side : atk.side === 'left' ? 'right' : 'left';
-        nb.field = nb.field || {};
-        nb.field.objects = nb.field.objects || { left: {}, right: {} };
-        const o = (nb.field.objects[side] = nb.field.objects[side] || {});
-        o[P2.o] = 4;
-        lines.push(`합체 「${P2.mv}」+「${plNm(ALIVE.RESULT.mv)}」 — ${side === 'left' ? '좌측' : '우측'}에 「${P2.o}」 4턴`);
-        delete nb.pledgeW;
-      }
-    } /* 11-07 맹세 합체: 장판 */
-    /* 11-23 망령 「기술의 반사」: 반사한 포켓몬마다 행동 순서 바로 다음 칸에 「반사 공격」(추가 행동)을 세운다 — 그 포켓몬의 카드 「공격」을 누르면 같은 기술로, 원래 쓴 포켓몬을 대상으로 열린다. 순서가 없을 때(턴 밖)는 저장 뒤 바로 연다 */
-    const RFQ = [];
+  }
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  function atkApplyReflectQueue({ RF, ALIVE, nb, mid, lines, RFQ }) {
     if (!RF && !ALIVE.RESULT.check) {
       const mvC = (() => {
         try {
@@ -24678,110 +24967,11 @@ ${(() => {
         }
       }
     }
-    A().closeModal();
-    if (!(await saveBattle(nb0, nb, undefined, { n: atk.name, s: ALIVE.RESULT.mv.name, img: atk.image || '' }))) return;
-    A().sysLog(
-      `【전달】 ${atk.name} 『${ALIVE.RESULT.mv.name}』${RF ? ' · 반사 공격' : ''} → ${sumL.join(' · ') || '대상 없음'}${dealtAny ? ' — 받는 쪽이 「HP」에서 적용' : ''}${lines.length ? '\n' + lines.join('\n') : ''}`,
-      'battle',
-      { mid: atk.id, img: atk.image || '' }
-    );
-    if (RFQ.length)
-      RFQ.forEach((e, i) =>
-        setTimeout(
-          () => {
-            try {
-              openAttack(e.mid, { mvName: e.move, targets: e.targets, by: e.xact, preT: 1, refl: e.refl, rangeDone: 1 });
-            } catch (x) {
-              console.warn('반사 공격', x);
-            }
-          },
-          600 + i * 300
-        )
-      );
-    await coverFire(mid, ALIVE.RESULT);
-    await shiftUpFire(mid, ALIVE.RESULT);
-    if (!RF) {
-      await chainAfterAct(mid);
-      await mvModAfter(mid, ALIVE.RESULT);
-      await comboXact(mid, ALIVE.RESULT);
-      await sleepTalkAfter(mid, ALIVE.RESULT);
-      await thirdToneAfter(mid, ALIVE.RESULT);
-      await uqAfterBoost(mid, ALIVE.RESULT);
-      await orderUpAfter(mid, ALIVE.RESULT);
-      if (ALIVE.RESULT.auto && ALIVE.RESULT.auto.drainUpPot) await potMark(mid, ALIVE.RESULT.auto.drainUpPot);
-      await extraAtkAfter(mid, ALIVE.RESULT);
-      await multiTaskAfter(mid, ALIVE.RESULT, atk.hp);
-      await swapOutAfter();
-    } /* 11-22 「아군의 「소리」 기술에 뒤이어」 */
-    /* 11-07 망령 「닌자 자동화가 없어요」: 「자신이 행동한 뒤 …」 포텐셜(닌자 ① 회피 ×1.33 턴 종료까지)은 공격을 적용한 뒤 저절로 건다 — 구문이 있고 횟수(【N/시】) 없는 것만 · 한 턴에 한 번 */
-    await fireAfterActPots(RF, mid);
-    /* 11-08 「조건 명중」 자동 (돌던지기 → 물 타입 강제 교대 …) */
+  }
+  /* 11-09 감우 55: 맞은 쪽의 「공격을 받았을 때」 포텐셜 · 고유 */
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  async function atkApplyOnHitPots(ALIVE, mid) {
     try {
-      await hitAuto(mid, ALIVE.RESULT);
-    } catch (e) {
-      console.warn('hitAuto', e);
-    }
-    /* 11-26 364 「자신의 공격으로 상대가 「HP : 1」이 되었을 때 상대를 「빈사」 상태로 만든다」(제레 발레리 『생사접의 권능』): 맞은 상대의 HP 가 딱 1 로 남으면 0 으로 */
-    try {
-      if (!ALIVE.RESULT.check)
-        for (const r of ALIVE.RESULT.targets || []) {
-          if (!r || !r.def || r.def.id === mid || !r.acc || !r.acc.hit) continue;
-          await hp1Kill(mid, r.def.id);
-        }
-    } catch (e) {
-      console.warn('hp1', e);
-    }
-    /* 11-26 07:05 망령 「「아군에게 이 기술을 내보냈을 때」 계기도 만들자」(루파 고무 · 수호 · 선봉): 기술이 같은 편 다른 포켓몬에게 들어갔으면 쓴 쪽의 포텐셜 · 고유가 본다 (대상 = 그 아군) */
-    try {
-      if (!ALIVE.RESULT.check)
-        for (const r of ALIVE.RESULT.targets || []) {
-          if (!r || !r.def || r.def.id === mid || (r.acc && r.acc.hit === false)) continue;
-          const B1 = ctx().b;
-          const a1 = B1.mons[mid],
-            d1 = B1.mons[r.def.id];
-          if (!a1 || !d1 || !sameT(a1, d1, B1)) continue;
-          await evReact('used', {
-            mid,
-            tgt: d1.id,
-            mv: ALIVE.RESULT.mv.name,
-            key: 'u' + mid + ':' + d1.id + ':' + ALIVE.RESULT.mv.name + ':' + (+B1.orderIdx || 0)
-          });
-        }
-    } catch (e) {
-      console.warn('evReact used', e);
-    }
-    /* 11-28 망령 「호시미 미야비도 자동화」(『잔설』 「「어스름의자세」가 되었을 때 …」): 「자세」 기술로 자세가 바뀌었으면 그 포켓몬 · 같은 편의 「「X의자세」가 되었을 때」 글이 본다 */
-    try {
-      const sm = ctx().b.mons[mid];
-      if (
-        !ALIVE.RESULT.check &&
-        sm &&
-        ALIVE.RESULT.mv.cat === '변화' &&
-        /(^|[,\s])자세($|[,\s])/.test(String(ALIVE.RESULT.mv.tag || '')) &&
-        sm.stance &&
-        sm.stance === ALIVE.RESULT.mv.name
-      )
-        await evReact('stance', { mid, tgt: mid, name: sm.stance, key: 's' + mid + ':' + sm.stance + ':' + (+ctx().b.orderIdx || 0) });
-    } catch (e) {
-      console.warn('evReact stance', e);
-    }
-    /* 12-07 망령 「감마선 조준」: 이 기술을 적용하는 사이 쓴 포켓몬 자신의 랭크가 오른 능력치가 있으면 「「X」로 「능력치」가 상승했을 때」 계기 (EVM.rankup) */
-    try {
-      const rk0 = ((nb0.mons || {})[mid] || {}).rank || {},
-        rk1 = (ctx().b.mons[mid] || {}).rank || {};
-      const ups = Object.keys(rk1).filter(k => (+rk1[k] || 0) > (+rk0[k] || 0));
-      if (!ALIVE.RESULT.check && ups.length)
-        await evReact('rankup', {
-          mid,
-          tgt: mid,
-          mv: ALIVE.RESULT.mv.name,
-          stats: ups,
-          key: 'ru' + mid + ':' + ALIVE.RESULT.mv.name + ':' + (+ctx().b.orderIdx || 0)
-        });
-    } catch (e) {
-      console.warn('evReact rankup', e);
-    }
-    /* 11-09 감우 55: 맞은 쪽의 「공격을 받았을 때」 포텐셜 · 고유 */ try {
       if (!ALIVE.RESULT.check)
         for (const r of ALIVE.RESULT.targets || []) {
           if (!r || !r.acc || !r.acc.hit || !r.def || r.def.id === mid) continue;
@@ -24808,16 +24998,11 @@ ${(() => {
     } catch (e) {
       console.warn('evReact hit', e);
     }
-    /* 11-22 「상대 기술이 명중하지 않았을 때」 계기 (빗나감 — 「기술 방어」로 막힘 · 무효는 빼고) */ try {
-      if (!ALIVE.RESULT.check)
-        for (const r of ALIVE.RESULT.targets || []) {
-          if (!r || !r.acc || r.acc.hit || r.acc.prot || r.acc.nul || r.acc.refl || !r.def || r.def.id === mid) continue;
-          await evReact('miss', { mid, tgt: r.def.id, mv: ALIVE.RESULT.mv.name, key: ALIVE.RESULT.mv.name + '@miss@' + r.def.id + '@' + Date.now() });
-        }
-    } catch (e) {
-      console.warn('evReact miss', e);
-    }
-    /* 11-10: 「기술 방어」로 막은 쪽의 「「방어」 상태로 무시했을 때」 */ try {
+  }
+  /* 11-10: 「기술 방어」로 막은 쪽의 「「방어」 상태로 무시했을 때」 */
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  async function atkApplyOnProtectPots(ALIVE, mid) {
+    try {
       if (!ALIVE.RESULT.check)
         for (const r of ALIVE.RESULT.targets || []) {
           if (!r || !r.acc || !r.acc.prot || !r.def || r.def.id === mid) continue;
@@ -24844,139 +25029,60 @@ ${(() => {
     } catch (e) {
       console.warn('evReact guard', e);
     }
-    /* 11-09 감우 54-E: 적용 중 쌓인 계기(드레인 …) · 【함성(기술)】 */ try {
-      await evFlush();
-      if (ALIVE.RESULT && ALIVE.RESULT.mv && !ALIVE.RESULT.check && !RF)
-        await evReact('shout', { mid, mv: ALIVE.RESULT.mv.name, key: ALIVE.RESULT.mv.name + '@' + Date.now() });
-    } catch (e) {
-      console.warn('evReact', e);
-    }
-    try {
-      await deferFire(mid, '자신의 행동이 끝나서', 'act');
-    } catch (e) {
-      console.warn('defer', e);
-    } /* 11-09 미룬 대미지 */
-    /* 11-03 「추가공격」: 포켓몬 하나에게 내보낸 맞는 기술이 명중했으면 1번 더 (위력 · 필중은 구문대로) — 추가 공격 창을 연다 */
-    {
-      const hit1 =
-        !RF && ALIVE.RESULT.targets.length === 1 && ALIVE.RESULT.targets[0].acc.hit && ALIVE.RESULT.mv.cat !== '변화'
-          ? ALIVE.RESULT.targets[0]
+  }
+  /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
+  function atkApplyExtraAttack(RF, ALIVE, mid) {
+    const hit1 =
+      !RF && ALIVE.RESULT.targets.length === 1 && ALIVE.RESULT.targets[0].acc.hit && ALIVE.RESULT.mv.cat !== '변화' ? ALIVE.RESULT.targets[0] : null;
+    const left = ALIVE.opt.extra ? +ALIVE.opt.extra.left || 0 : null;
+    if (hit1 && (left === null || left > 0)) {
+      const a2 = ctx().b.mons[mid];
+      const ex =
+        a2 && a2.entry && a2.hp.cur > 0
+          ? ALIVE.opt.extra
+            ? { pw: ALIVE.opt.extra.pw, sure: ALIVE.opt.extra.sure, n: left, name: ALIVE.opt.extra.name }
+            : spL(a2, 'extra').find(e => spHit(e, ALIVE.RESULT.mv, ALIVE.RESULT.moveTypes)) ||
+              (abNm(a2) === '둘이함께' ? { pw: 0.25, sure: 1, n: 1, name: '둘이함께' } : null)
           : null;
-      const left = ALIVE.opt.extra ? +ALIVE.opt.extra.left || 0 : null;
-      if (hit1 && (left === null || left > 0)) {
-        const a2 = ctx().b.mons[mid];
-        const ex =
-          a2 && a2.entry && a2.hp.cur > 0
-            ? ALIVE.opt.extra
-              ? { pw: ALIVE.opt.extra.pw, sure: ALIVE.opt.extra.sure, n: left, name: ALIVE.opt.extra.name }
-              : spL(a2, 'extra').find(e => spHit(e, ALIVE.RESULT.mv, ALIVE.RESULT.moveTypes)) ||
-                (abNm(a2) === '둘이함께' ? { pw: 0.25, sure: 1, n: 1, name: '둘이함께' } : null)
-            : null;
-        const d2 = ctx().b.mons[hit1.def.id];
-        /* 11-23 망령 「손으로 처리하는 것들도」: 특성 둘이함께 = 포켓몬 하나에게 내보낸 공격이 명중하면 1번 더(같은 대상 · 필중 · 위력 1/4) · 앤 보니&메리 리드 『콤비네이션』 ① 그 추가 공격의 대상을 임의로(대상을 비워 연다) ② 「헤드샷」이면 반드시 반대 에리어의 상대에게 */ let xt =
-            [hit1.slot],
-          free = false;
-        try {
-          if (ex && !ALIVE.opt.extra && abNm(a2) === '둘이함께') {
-            const ct =
-              potSrc(a2)
-                .map(q => String((q && q.eff) || ''))
-                .find(e => /「특성\s*:\s*둘이함께」로\s*내보내는/.test(e)) || '';
-            const hm = ct.match(/둘이함께」로\s*내보내는\s*「([^」]+)」(?:이|가)\s*반드시\s*반대\s*에리어에\s*명중/);
-            if (hm && hm[1].trim() === ALIVE.RESULT.mv.name) {
-              const o = Object.values(ctx().b.mons || {}).find(
-                x => x && x.entry && x.hp && x.hp.cur > 0 && !sameT(x, a2, ctx().b) && d2 && x.entry !== d2.entry
-              );
-              if (o) {
-                xt = [slotOf(o.side, o.entry)];
-                free = true;
-              }
-            } else if (/기술의\s*대상을\s*임의로/.test(ct)) {
-              xt = null;
+      const d2 = ctx().b.mons[hit1.def.id];
+      /* 11-23 망령 「손으로 처리하는 것들도」: 특성 둘이함께 = 포켓몬 하나에게 내보낸 공격이 명중하면 1번 더(같은 대상 · 필중 · 위력 1/4) · 앤 보니&메리 리드 『콤비네이션』 ① 그 추가 공격의 대상을 임의로(대상을 비워 연다) ② 「헤드샷」이면 반드시 반대 에리어의 상대에게 */ let xt =
+          [hit1.slot],
+        free = false;
+      try {
+        if (ex && !ALIVE.opt.extra && abNm(a2) === '둘이함께') {
+          const ct =
+            potSrc(a2)
+              .map(q => String((q && q.eff) || ''))
+              .find(e => /「특성\s*:\s*둘이함께」로\s*내보내는/.test(e)) || '';
+          const hm = ct.match(/둘이함께」로\s*내보내는\s*「([^」]+)」(?:이|가)\s*반드시\s*반대\s*에리어에\s*명중/);
+          if (hm && hm[1].trim() === ALIVE.RESULT.mv.name) {
+            const o = Object.values(ctx().b.mons || {}).find(
+              x => x && x.entry && x.hp && x.hp.cur > 0 && !sameT(x, a2, ctx().b) && d2 && x.entry !== d2.entry
+            );
+            if (o) {
+              xt = [slotOf(o.side, o.entry)];
               free = true;
             }
-          }
-        } catch (e) {
-          console.warn('둘이함께', e);
-        }
-        if (ex && d2 && ((d2.entry && d2.hp.cur > 0) || free)) {
-          const mi = MVS(a2).findIndex(q => q && q.name === ALIVE.RESULT.mv.name);
-          setTimeout(
-            () =>
-              openAttack(mid, {
-                mvIdx: mi >= 0 ? mi : undefined,
-                mvName: mi < 0 ? ALIVE.RESULT.mv.name : undefined,
-                ...(xt ? { targets: xt } : {}),
-                extra: { pw: +ex.pw || 0.25, sure: !!ex.sure, left: (ALIVE.opt.extra ? left : +ex.n || 1) - 1, name: ex.name }
-              }),
-            500
-          );
-        }
-      }
-    }
-    /* 교대는 저장 뒤에 (퇴장·등장이 각자 저장한다) */
-    if (doF)
-      for (const r of ALIVE.RESULT.targets) {
-        if (!r.acc.hit || r.def.id === mid) continue;
-        const d = ctx().b.mons[r.def.id];
-        if (!d || !d.entry || d.hp.cur <= 0) continue;
-        /* 11-18 망령 제보 「강제교대기를 맞으면 대미지 판정 이전에 강제교대 당한다」: 받는 쪽이 아직 HP 창에서 대미지를 적용하지 않았으면(lastHit) 강제 교대를 거기에 맡긴다 — 적용하고 살아 있으면 그때 교대 */
-        if (d.lastHit && d.lastHit.fromId === mid && d.lastHit.move === ALIVE.RESULT.mv.name && r.dmg) {
-          await A().set(['battle', 'mons', d.id, 'lastHit', 'fsw'], { by: atk.name, move: ALIVE.RESULT.mv.name });
-          A().sysLog(`${d.name} — 「${ALIVE.RESULT.mv.name}」 대미지를 적용한 뒤 강제 교대`, 'battle');
-          continue;
-        }
-        const g = await switchGuard(d);
-        if (g) {
-          A().sysLog(`${d.name} 강제 교대를 받지 않는다 (${g})`, 'battle');
-          continue;
-        }
-        const c2 = ctx();
-        if (canEdit(c2, d) || c2.mgr) await forcedSwitch(d.id, { sys: true });
-        else A().sysLog(`${d.name} 강제 교대 — 상대나 GM 이 「퇴장 → 강제 교대」로 처리`, 'battle');
-      }
-    /* 11-24 망령 「지휘 자동화」: 「지휘」 = 대상이 쓴 기술을 다시 내보내게 한다 — 대상에 instr={t,by,mv} 를 적고 알린다(그 기술은 공격 창에서 한 번 더 굴린다). 【함성 (아군)】/「지휘」로 내보낸 기술일 때 … 가 이 표시를 본다 */ try {
-      if (String(ALIVE.RESULT.mv.name || '').replace(/\s/g, '') === '지휘') {
-        for (const r of ALIVE.RESULT.targets || []) {
-          if (!r || !r.def || r.def.id === mid) continue;
-          const d = ctx().b.mons[r.def.id];
-          if (!d || !d.entry || !(d.hp && d.hp.cur > 0)) continue;
-          const lm = d.lastMove;
-          if (!lm || !lm.name || String(lm.name).replace(/\s/g, '') === '지휘') {
-            A().sysLog(`「지휘」 — ${d.name}이(가) 아직 내보낸 기술이 없어 실패`, 'battle', { mid: d.id });
-            continue;
-          }
-          await A().set(['battle', 'mons', d.id, 'instr'], { t: +ctx().b.turn || 0, by: mid, mv: lm.name });
-          A().sysLog(`「지휘」 — ${d.name}이(가) 「${lm.name}」을(를) 다시 내보낸다 (공격 창에서 그 기술을 한 번 더 굴린다)`, 'battle', {
-            mid: d.id
-          });
-        }
-      }
-    } catch (e) {
-      console.warn('지휘', e);
-    }
-    if (swS && ALIVE.RESULT.targets.some(r => r.acc.hit)) {
-      const a = ctx().b.mons[mid];
-      if (a && a.entry && a.hp.cur > 0) {
-        const bench = Object.values(ctx().b.mons).filter(x => x.tid === a.tid && !x.entry && !x.pend && x.hp.cur > 0 && x.id !== mid);
-        if (!bench.length) A().sysLog(`${a.name} 교대할 포켓몬이 벤치에 없다`, 'battle');
-        else {
-          const pk = await uiCtx(ctx().b, a, ALIVE.RESULT.mv.name).pick(bench, '교대해 들어올 포켓몬');
-          if (pk) {
-            const area = a.entry;
-            EXIT_MV = {
-              mid,
-              mv: ALIVE.RESULT.mv.name,
-              hit: ((ALIVE.RESULT.targets || []).find(r => r && r.acc && r.acc.hit && r.def && r.def.id !== mid) || { def: {} }).def.id || ''
-            };
-            try {
-              await exitMon(mid, { noAsk: true, batton: swS === 'batton', sys: true, how: '임의 교대' });
-            } finally {
-              EXIT_MV = null;
-            }
-            await enterMon(pk.id, area, { sys: true, how: '임의 교대' });
+          } else if (/기술의\s*대상을\s*임의로/.test(ct)) {
+            xt = null;
+            free = true;
           }
         }
+      } catch (e) {
+        console.warn('둘이함께', e);
+      }
+      if (ex && d2 && ((d2.entry && d2.hp.cur > 0) || free)) {
+        const mi = MVS(a2).findIndex(q => q && q.name === ALIVE.RESULT.mv.name);
+        setTimeout(
+          () =>
+            openAttack(mid, {
+              mvIdx: mi >= 0 ? mi : undefined,
+              mvName: mi < 0 ? ALIVE.RESULT.mv.name : undefined,
+              ...(xt ? { targets: xt } : {}),
+              extra: { pw: +ex.pw || 0.25, sure: !!ex.sure, left: (ALIVE.opt.extra ? left : +ex.n || 1) - 1, name: ex.name }
+            }),
+          500
+        );
       }
     }
   }

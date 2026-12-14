@@ -74,6 +74,15 @@ window.ATKCHECK = (() => {
       }
     }
   }
+  /* 12-14: 되돌린 뒤 늦게 온 신호가 다시 얹히는 일이 있어, 배틀이 기준과 같아질 때까지 세 번까지 다시 되돌린다 */
+  async function restore(before) {
+    const want = JSON.stringify(steady(before));
+    for (let tries = 0; tries < 3; tries++) {
+      await app().setMany([[['battle'], before]]);
+      await wait(1200);
+      if (JSON.stringify(steady(clone(battle()))) === want) return;
+    }
+  }
   async function oneCase(mid, moveIndex, seed) {
     const before = clone(battle());
     const afterId = lastLogId();
@@ -110,8 +119,7 @@ window.ATKCHECK = (() => {
     } finally {
       Math.random = realRandom;
       if (modal()) app().closeModal();
-      await app().setMany([[['battle'], before]]);
-      await wait(1200);
+      await restore(before);
     }
   }
   /* 등장해 있는 포켓몬마다 기술마다 한 번씩. opt.mids 로 포켓몬을, opt.moves 로 기술 번호를 좁힐 수 있다 */
