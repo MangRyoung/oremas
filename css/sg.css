@@ -505,3 +505,7 @@ button.sgb-tag{background:transparent;font-family:inherit;cursor:pointer}
 /* 12-14 전체 검토: 왼쪽 칸 머리의 이름이 단추 · 수치에 밀려 한 글자만 남던 것 — 이름에 최소 너비를 주고 모자라면 줄을 넘긴다 */
 .sgb-side .sgb-ph,.sgb-acthead{flex-wrap:wrap}
 .sgb-side .sgb-ph>b,.sgb-acthead>b{flex:1 1 4.5em;min-width:4.5em}
+/* 12-14 전체 검토: 좁은 칸(휴대폰 · 왼쪽 칸)에서 특기 이름이 「기… 6」으로 잘려 못 알아봤다 — 자르지 않고 줄을 넘긴다 */
+.sgb-skills button span{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-all;line-height:1.15}
+@media (max-width:760px){.sgb-skills button{font-size:10.5px;padding:2px 2px;gap:1px}.sgb-skills button b{font-size:10px}.sgb-skills{grid-template-columns:3px repeat(6,minmax(0,1fr) 3px)}}
+@media (max-width:760px){.sgb-rollbar{flex-wrap:wrap}.sgb-rollbar>b{flex:1 0 100%;overflow:visible}}
