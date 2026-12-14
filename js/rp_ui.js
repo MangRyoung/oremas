@@ -1,3 +1,5 @@
+/* ⚠ 만들어지는 파일 — js/rp_ui/ 의 조각을 고치고 `node tools/parts.js` 로 다시 만든다. 이 파일을 직접 고치면 다음에 만들 때 사라진다. */
+/* ── 조각 00_head.js — 머리 · 상태 모양 · 작은 도우미 · 브금 목록 ── */
 /* ---------- RP 씬 + GM 콘솔 (맵툴 Lib:GM · Lib:map · 스탠딩을 옮긴 것) ----------
    state.rp = {
      bg:{src,name,at}                                 배경 (data/bg.js 목록 또는 주소·올린 파일)
@@ -334,6 +336,7 @@ window.OM_RP_UI = (() => {
     return p ? (/^https?:/.test(p) ? p : b.base + p) : '';
   }
 
+  /* ── 조각 01_speaker.js — 화자(스탠딩) ── */
   /* ----- 화자(스탠딩) ----- */
   function charOf(key) {
     const ST = A().ST;
@@ -724,6 +727,7 @@ window.OM_RP_UI = (() => {
     old.classList.add('fade');
     old._t = setTimeout(() => old.remove(), 560);
   }
+  /* ── 조각 02_stage.js — 무대 ── */
   /* ----- 무대 ----- */
   function render(el) {
     feedLog(A().ST.log || []);
@@ -1473,6 +1477,7 @@ window.OM_RP_UI = (() => {
       ch.classList.toggle('off', !w.on);
     }
   }
+  /* ── 조각 03_typing.js — 입력 중 표시 ── */
   /* ----- 입력 중 표시: 저장 없이 방송 ----- */
   const TYPING = { last: 0, who: {}, t: null };
   /* 입력 중: 내 것은 바로 화면에(브로드캐스트는 나한테 안 돌아오니까), 남에게는 2.5초에 한 번 보낸다 */
@@ -1926,6 +1931,7 @@ window.OM_RP_UI = (() => {
     }
     setTimeout(() => document.addEventListener('pointerdown', spkPickOut, true), 0);
   }
+  /* ── 조각 04_speakers.js — 화자 목록 ── */
   /* ----- 화자 목록: 토큰이 있는 모든 개체 (GM · NPC(관계도) · PC(로스터) · 포켓몬(로스터)). 정리는 rp.spk = {order:[키|'f:폴더id'], folders:{id:{name,keys:[],hid?}}, hidden:{키:1}} — 폴더 hid:1 이면 폴더째 화자 칸 · 고르기 창에서 숨긴다 (10-28) ----- */
   /* 11-29 망령 「웹툴에 엑스트라 기능 — 맵툴의 엑스트라 토큰처럼 실루엣을 종류별로 두고, 그 자리에서 이름 붙여서 쓸 수 있게」
     실루엣 여섯(맵툴 캠페인의 엑스트라 토큰 그림, img/extra/). 엑스트라 = rp.extras[id] {id, name, type} — 관계도에는 안 들어가고,
@@ -3070,6 +3076,7 @@ window.OM_RP_UI = (() => {
     if (k === 'cluebox') return openClueBox();
     if (k === 'vote') return openVote();
   }
+  /* ── 조각 05_cast.js — 인물 관리 창 ── */
   /* ----- 10-24 망령: 인물 관리 창 — 화자로 쓰는 모든 개체(인물 · PC · 포켓몬)를 카드로 한눈에 보고, 오른쪽에서 고친다 -----
     인물(NPC)은 관계도 노드(graph.nodes)에 산다: 이름 · 초상(img) · 스탠딩(stands) · 메모(note). 화자 칸의 폴더 · 숨김은 rp.spk.
     PC · 포켓몬은 시트가 원본이라 이름은 여기서 안 바꾸고, 표정 · 폴더 · 숨김 · 말하기만 */
@@ -4038,6 +4045,7 @@ window.OM_RP_UI = (() => {
     );
   }
   /* (예전) 인물 빠른 추가 — 이제 「인물 관리」의 새 인물 칸을 쓴다 */
+  /* ── 조각 06_quick_log.js — 빠른 배경 · BGM 고르기 · 대화 기록 · 지도 ── */
   /* ----- 빠른 배경 / BGM 고르기 (무대 위 버튼) ----- */
   const QB = { g: '' };
   /* 배경 창 하나에서 고르기 + (GM) 목록 고치기: 그룹 추가·이름·순서·삭제, 썸네일 위 ✎ ◀ ▶ ×, 끌어 놓은 그림은 지금 그룹에 들어간다 */
@@ -5738,6 +5746,7 @@ window.OM_RP_UI = (() => {
     });
   }
 
+  /* ── 조각 07_console.js — GM 콘솔 ── */
   /* ----- GM 콘솔 (맵툴 Lib:GM 콘솔 = 배경 · 음악 · 공지 · 지도 · 무대 · 연출) -----
     왼쪽 탭 + 위 「지금」 띠(배경 · BGM · 자막 · 중앙 그림 · 파티 위치, 눌러 그 탭으로 · × 로 바로 끄기). 배경 탭은 배경 창(quickBg)을 그대로 안에 띄운다.
     설정 칸은 고치면 바로 저장(저장 버튼 없음). 창을 닫지 않고 계속 쓴다 */
@@ -7577,6 +7586,7 @@ window.OM_RP_UI = (() => {
     S('--bubwt', st.wt || '');
     for (const k of BUB_POS) S('--dlg' + k, st[k] ? String(+st[k]) : '');
   }
+  /* ── 조각 08_bgm.js — BGM 패널 ── */
   /* ----- BGM 패널 (맵툴 Lib:bgm 정리판과 같은 꼴): 홈 = 띠(장면/배틀/분위기)별 그룹 타일 → 그룹 = 곡 줄 · 검색 · ▶ 미리듣기 · 모두에게 재생 · ⟳ 다른 곡 ----- */
   const BG = {
     g: '',
@@ -8205,6 +8215,7 @@ window.OM_RP_UI = (() => {
     if (n.bgm === 'stop') await A().set(['rp', 'bgm'], null);
   }
 
+  /* ── 조각 09_stand_edit.js — 스탠딩(표정) 편집 ── */
   /* ----- 스탠딩(표정) 편집: 트레이너는 로스터에, NPC 는 관계도 노드에 ----- */
   const ST_IMG = /\.(png|jpe?g|webp|gif|avif|bmp)$/i,
     isImg = f => f && (/^image\//.test(f.type || '') || ST_IMG.test(f.name || ''));
@@ -8886,6 +8897,7 @@ window.OM_RP_UI = (() => {
     battleSay({ kind: 'chat', who: '', data: { t: `*${e.ko}*`, k: p.key, em: p.em } });
   }
 
+  /* ── 조각 10_se.js — 효과음 · 배너 · BGM · 상태 변화 ── */
   /* ----- 효과음: rp.se={name,src,at} 가 바뀌면 모두 한 번 울린다. 음량은 각자 (om_vol_se) ----- */
   let volSe = 0.7,
     lastSe = 0;
@@ -9303,6 +9315,7 @@ window.OM_RP_UI = (() => {
       if (!silent) fadeIn(a);
     }
   }
+  /* ── 조각 11_speaker_pick.js — 화자 고르기 창 ── */
   /* ----- 10-25 망령: 화자 고르기 창 — RP 입력줄 · 채팅 입력칸 공용. 긴 select 목록 대신 찾기 · 배틀 중 · 최근 · 폴더별 묶음을 그림과 함께 -----
     고른 화자는 이 브라우저의 최근 목록(om_spk_recent, 8명)에 남는다. 폴더 접힘은 om_spkp_fold */
   const SPKR_LS = 'om_spk_recent';
@@ -9756,6 +9769,7 @@ window.OM_RP_UI = (() => {
         };
     });
   }
+  /* ── 조각 12_battle_stand.js — 배틀 화면 스탠딩 ── */
   /* ----- 10-25 망령: 배틀 화면에서 채팅(세션)을 치면, 말한 사람 진영 쪽에 스탠딩 + 말풍선이 잠깐 뜬다 -----
     진영: 포켓몬은 배틀 칸의 side, 트레이너 · 인물은 배틀 트레이너 이름으로 찾는다. 배틀에 없는 사람 · GM 나레이션은 가운데 위. 화면에만 그리는 연출이라 저장하지 않는다 */
   const BSAY = { el: null, t: {} };
@@ -10137,6 +10151,7 @@ window.OM_RP_UI = (() => {
     syncSe();
     voteNotice();
   }
+  /* ── 조각 13_vote.js — GM 투표 ── */
   /* ----- GM 투표 (10-23 벨벳 참고) -----
     rp.vote = {id,q,opts:[{id,t}],anon,blind,open,at,who?:[좌석],res?:{n:{opt:표},win:[opt],total}}
     표는 각 좌석이 자기 칸 pub/<좌석>/vote = {id,opt,at} 에 넣는다 (좌석이 쓸 수 있는 곳). 같은 단추를 다시 누르면 취소, 다른 단추면 바꾸기.
@@ -10658,6 +10673,7 @@ window.OM_RP_UI = (() => {
       };
     });
   }
+  /* ── 조각 14_dock.js — 아래 띠 · 끝 ── */
   /* ----- 아래 띠: 내 캐릭터 · 굴림(스킬 체크) · 폰 · 대화(장면 등장) · 소지 포켓몬 현황 ----- */
   /* 12-14 망령 「아컴호러는 괜찮은지 살펴봐」: 아컴호러 방의 내 캐릭터 = 조사자(자리 PL 은 내 자리, GM 은 지금 화자가 조사자일 때) — 이름 · 초상 · 체력 · 정신력 · 자원 · 단서(망캄호러 room/web.js meInfo).
      포켓몬 부상 · 지침 · 스킬 체크 · 소지 포켓몬은 안 보인다. 조사자가 아니면 null */

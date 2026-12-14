@@ -11,7 +11,9 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const TARGETS = [
   { out: 'js/battle_ui.js', dir: 'js/battle_ui' },
-  { out: 'js/sg_room.js', dir: 'js/sg_room' }
+  { out: 'js/sg_room.js', dir: 'js/sg_room' },
+  { out: 'js/app.js', dir: 'js/app' },
+  { out: 'js/rp_ui.js', dir: 'js/rp_ui' }
 ];
 const banner = dir => `/* ⚠ 만들어지는 파일 — ${dir}/ 의 조각을 고치고 \`node tools/parts.js\` 로 다시 만든다. 이 파일을 직접 고치면 다음에 만들 때 사라진다. */\n`;
 const check = process.argv.includes('--check');
