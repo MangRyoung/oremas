@@ -246,6 +246,24 @@
   }
 
   /* 배틀 중 포켓몬 바꾸기: 타입 · 종족치 · 특성 · 소지품. 타입·특성은 효과(fx)의 「변경」과 같은 꼴(typesOrig · abilityOrig)로 남겨 효과 칸에서 원래대로 돌릴 수 있다 */
+  /* 종족치를 바꾼 뒤 랭크 · 능력치 · HP 를 다시 맞춘다(능력치 복사 · 가감은 그대로 얹고, HP 는 가득이었으면 가득 · 아니면 늘어난 만큼) — 상세 고치기와 「종족치 변경」이 같이 쓴다(12-14 겹친 것 모음) */
+  function applyBase(x, nb) {
+    const full = x.hp.cur >= x.hp.max,
+      oldMax = x.hp.max;
+    x.base = nb;
+    x.ranks = nb.map(S().gradeOf);
+    x.stats = S().statsOf(nb, x.iv, x.ev, x.lv);
+    const raw = x.stats.slice();
+    (x.statCp || []).forEach((j, i) => {
+      if (j != null && j !== '' && i > 0) x.stats[i] = raw[+j];
+    });
+    (x.statAdd || []).forEach((v, i) => {
+      if (+v) x.stats[i] = Math.max(1, x.stats[i] + +v);
+    });
+    delete x.statsOrig;
+    x.hp.max = x.stats[0];
+    x.hp.cur = x.hp.cur <= 0 ? 0 : full ? x.hp.max : Math.max(1, Math.min(x.hp.max, x.hp.cur + x.hp.max - oldMax));
+  }
   function openMonEdit(mid, focus) {
     const m = (B().mons || {})[mid];
     if (!m) return;
@@ -378,23 +396,7 @@
         }
         const nb = [...md.querySelectorAll('[data-eb]')].map(e => Math.max(1, +e.value || 0));
         if (nb.join() !== x.base.join()) {
-          const full = x.hp.cur >= x.hp.max,
-            oldMax = x.hp.max;
-          x.base = nb;
-          x.ranks = nb.map(S().gradeOf);
-          x.stats = S().statsOf(nb, x.iv, x.ev, x.lv);
-          {
-            const raw = x.stats.slice();
-            (x.statCp || []).forEach((j, i) => {
-              if (j != null && j !== '' && i > 0) x.stats[i] = raw[+j];
-            });
-            (x.statAdd || []).forEach((v, i) => {
-              if (+v) x.stats[i] = Math.max(1, x.stats[i] + +v);
-            });
-          }
-          delete x.statsOrig;
-          x.hp.max = x.stats[0];
-          x.hp.cur = x.hp.cur <= 0 ? 0 : full ? x.hp.max : Math.max(1, Math.min(x.hp.max, x.hp.cur + x.hp.max - oldMax));
+          applyBase(x, nb);
           L.push('종족치 → ' + nb.join('/'));
         }
         const na = ab.value.trim();
@@ -575,25 +577,9 @@
           nb =>
             save(x => {
               if (nb.join() === x.base.join()) return [];
-              const full = x.hp.cur >= x.hp.max,
-                oldMax = x.hp.max;
               if (!x.baseOrig) x.baseOrig = x.base.slice();
-              x.base = nb;
+              applyBase(x, nb);
               if (x.baseOrig.join() === nb.join()) delete x.baseOrig;
-              x.ranks = nb.map(S().gradeOf);
-              x.stats = S().statsOf(nb, x.iv, x.ev, x.lv);
-              {
-                const raw = x.stats.slice();
-                (x.statCp || []).forEach((j, i) => {
-                  if (j != null && j !== '' && i > 0) x.stats[i] = raw[+j];
-                });
-                (x.statAdd || []).forEach((v, i) => {
-                  if (+v) x.stats[i] = Math.max(1, x.stats[i] + +v);
-                });
-              }
-              delete x.statsOrig;
-              x.hp.max = x.stats[0];
-              x.hp.cur = x.hp.cur <= 0 ? 0 : full ? x.hp.max : Math.max(1, Math.min(x.hp.max, x.hp.cur + x.hp.max - oldMax));
               return ['종족치 → ' + nb.join('/')];
             })
         );
