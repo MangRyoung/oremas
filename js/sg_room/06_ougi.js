@@ -9,9 +9,18 @@
       then: r => r.ok && brokeOugi(id, now)
     });
   }
+  /* 12-14 전체 검토: 파훼를 기다리는 오의(ougiNow)가 있을 때 다른 오의를 쓰면 앞의 것이 덮여 효과가 사라졌다(되받는 절대방어 등) —
+     뒤에 쓴 것은 ougiWait 줄에 세우고, 앞의 것이 끝나면(효과 적용 · 파훼) 차례로 ougiNow 가 된다 */
+  function ougiNextOps() {
+    const wait = meta().ougiWait || [];
+    return [
+      [['battle', 'sg', 'ougiNow'], wait[0] || null],
+      [['battle', 'sg', 'ougiWait'], wait.slice(1)]
+    ];
+  }
   async function brokeOugi(id, now) {
     A().sysLog(`【오의 파훼】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
-    await A().set(['battle', 'sg', 'ougiNow'], null);
+    await A().setMany(ougiNextOps());
   }
   /* 12-01 망령 「오의에 간파 판정 필요한 케이스도 있으니 체크 나름으론 본다고 바로 습득할 순 없게」
      오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 파훼 단추는 아는 닌자에게만 뜬다.
@@ -199,6 +208,7 @@
     plan.breakMod += formSum(c, 'evade');
     const now = Object.assign({ id, from: c.name, n: o.n, skill: o.skill, targets: targets || [] }, plan);
     const canBreak = known && X() && X().POS[o.skill];
+    const waiting = meta().ougiNow;
     const byRoll = !!o.insight;
     const mods = modsOf(o);
     A().closeModal();
@@ -212,8 +222,9 @@
         : others.map(t => [['battle', 'sg', 'know', key, t.id], true])),
       [['battle', 'sg', 'used', key], uses],
       [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '', line: o.desc || '', deco: ougiDeco(o) }],
-      [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
+      ...(canBreak ? [waiting ? [['battle', 'sg', 'ougiWait'], (meta().ougiWait || []).concat(now)] : [['battle', 'sg', 'ougiNow'], now]] : [])
     ]);
+    if (canBreak && waiting) A().sysLog(`『${o.n}』 — 앞의 오의 『${waiting.n}』 처리가 끝나면 차례가 와요`, 'battle');
     if (!canBreak) await ougiEffect(now);
     if (now.targets.length) await setActed(id, true);
   }

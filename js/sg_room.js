@@ -320,7 +320,7 @@ window.OM_SG_UI = (() => {
         [path(c.id, 'acted'), null]
       )
     );
-    ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'peek'], null]);
+    ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'ougiWait'], null], [['battle', 'sg', 'peek'], null]);
     if (!end) roundEndRolls();
     else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     /* 12-14 전체 검토: 쓰는 순간 방 상태가 바로 바뀌므로 다음 라운드 수는 쓰기 전에 잡는다(알림이 한 라운드 앞서 나갔다) */
@@ -740,7 +740,7 @@ window.OM_SG_UI = (() => {
   ];
   /* 19:20 방 시험: 굴린 닌자 자신의 탈락 · 사망 · 최후의 일격 표시는 되돌리지 않는다 — 최후의 일격으로 쓴 공격을 다시 굴려도 죽은 채로 남게 */
   const REDO_OWN = ['out', 'dead', 'lastStrike'];
-  const REDO_ROOM = ['held', 'know', 'peek', 'ougiNow', 'used'];
+  const REDO_ROOM = ['held', 'know', 'peek', 'ougiNow', 'ougiWait', 'used'];
   const REDO_ITEMS = ['신통환', '둔갑부'];
   const REDO_LIMIT = 180000;
   const REDO_ANSWER = 4000;
@@ -1595,9 +1595,18 @@ window.OM_SG_UI = (() => {
       then: r => r.ok && brokeOugi(id, now)
     });
   }
+  /* 12-14 전체 검토: 파훼를 기다리는 오의(ougiNow)가 있을 때 다른 오의를 쓰면 앞의 것이 덮여 효과가 사라졌다(되받는 절대방어 등) —
+     뒤에 쓴 것은 ougiWait 줄에 세우고, 앞의 것이 끝나면(효과 적용 · 파훼) 차례로 ougiNow 가 된다 */
+  function ougiNextOps() {
+    const wait = meta().ougiWait || [];
+    return [
+      [['battle', 'sg', 'ougiNow'], wait[0] || null],
+      [['battle', 'sg', 'ougiWait'], wait.slice(1)]
+    ];
+  }
   async function brokeOugi(id, now) {
     A().sysLog(`【오의 파훼】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
-    await A().set(['battle', 'sg', 'ougiNow'], null);
+    await A().setMany(ougiNextOps());
   }
   /* 12-01 망령 「오의에 간파 판정 필요한 케이스도 있으니 체크 나름으론 본다고 바로 습득할 순 없게」
      오의 정보는 닌자마다 따로 가진다: battle.sg.know[닌자|오의][아는 닌자] = true. 오의 파훼 단추는 아는 닌자에게만 뜬다.
@@ -1785,6 +1794,7 @@ window.OM_SG_UI = (() => {
     plan.breakMod += formSum(c, 'evade');
     const now = Object.assign({ id, from: c.name, n: o.n, skill: o.skill, targets: targets || [] }, plan);
     const canBreak = known && X() && X().POS[o.skill];
+    const waiting = meta().ougiNow;
     const byRoll = !!o.insight;
     const mods = modsOf(o);
     A().closeModal();
@@ -1798,8 +1808,9 @@ window.OM_SG_UI = (() => {
         : others.map(t => [['battle', 'sg', 'know', key, t.id], true])),
       [['battle', 'sg', 'used', key], uses],
       [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '', line: o.desc || '', deco: ougiDeco(o) }],
-      [['battle', 'sg', 'ougiNow'], canBreak ? now : null]
+      ...(canBreak ? [waiting ? [['battle', 'sg', 'ougiWait'], (meta().ougiWait || []).concat(now)] : [['battle', 'sg', 'ougiNow'], now]] : [])
     ]);
+    if (canBreak && waiting) A().sysLog(`『${o.n}』 — 앞의 오의 『${waiting.n}』 처리가 끝나면 차례가 와요`, 'battle');
     if (!canBreak) await ougiEffect(now);
     if (now.targets.length) await setActed(id, true);
   }
@@ -3957,7 +3968,7 @@ window.OM_SG_UI = (() => {
     if (D.ougigo != null) {
       const now = meta().ougiNow;
       return A()
-        .set(['battle', 'sg', 'ougiNow'], null)
+        .setMany(ougiNextOps())
         .then(() => ougiEffect(now));
     }
     if (D.end != null)

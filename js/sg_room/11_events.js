@@ -100,7 +100,7 @@
     if (D.ougigo != null) {
       const now = meta().ougiNow;
       return A()
-        .set(['battle', 'sg', 'ougiNow'], null)
+        .setMany(ougiNextOps())
         .then(() => ougiEffect(now));
     }
     if (D.end != null)

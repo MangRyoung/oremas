@@ -109,7 +109,7 @@
   ];
   /* 19:20 방 시험: 굴린 닌자 자신의 탈락 · 사망 · 최후의 일격 표시는 되돌리지 않는다 — 최후의 일격으로 쓴 공격을 다시 굴려도 죽은 채로 남게 */
   const REDO_OWN = ['out', 'dead', 'lastStrike'];
-  const REDO_ROOM = ['held', 'know', 'peek', 'ougiNow', 'used'];
+  const REDO_ROOM = ['held', 'know', 'peek', 'ougiNow', 'ougiWait', 'used'];
   const REDO_ITEMS = ['신통환', '둔갑부'];
   const REDO_LIMIT = 180000;
   const REDO_ANSWER = 4000;
