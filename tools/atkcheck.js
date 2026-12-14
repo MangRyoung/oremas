@@ -46,14 +46,18 @@ window.ATKCHECK = (() => {
   /* 적용 뒤 이어 뜨는 창들을 정리한다: 확인 창은 「예」, 그 밖의 창은 제목만 적고 닫는다 */
   async function settle(notes) {
     let quiet = 0;
-    for (let tick = 0; tick < 60 && quiet < 5; tick++) {
+    let seenLog = lastLogId();
+    for (let tick = 0; tick < 80 && quiet < 8; tick++) {
       await wait(300);
       const el = modal();
-      if (!el) {
+      const nowLog = lastLogId();
+      if (!el && nowLog === seenLog) {
         quiet++;
         continue;
       }
+      seenLog = nowLog;
       quiet = 0;
+      if (!el) continue;
       const yes = el.querySelector('[data-ay="1"]');
       const title = ((el.querySelector('h2') || {}).textContent || '').trim();
       if (yes) {
