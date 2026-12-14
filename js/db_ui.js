@@ -1075,7 +1075,12 @@ window.OM_DB_UI = (() => {
       PCP = false;
     }
   }
+  /* 12-14 망령 「supa 사용량도 체크나 개선하고」: 시노비가미 · 아컴호러 방(rp.sys)은 포켓몬 DB · 상태이상 기준을 쓰지 않는다 — 제작기에서 받아 오지 않는다(2분마다 · 창을 볼 때마다 두 번씩 읽던 것). */
+  function pokemonRoom() {
+    return !((A().ST.state || {}).rp || {}).sys;
+  }
   async function pullMaker() {
+    if (!pokemonRoom()) return;
     pullCond();
     if (PULL || A().ST.role !== 'gm' || !A().ST.room || !window.OM_STORE || !window.OM_STORE.makerDocsSince) return;
     if (document.visibilityState === 'hidden') return;
