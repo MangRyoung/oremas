@@ -1283,10 +1283,12 @@ window.OM_SG_UI = (() => {
       tag: n.type || '',
       line: n.memo || ''
     });
-    if (!X() || !X().POS[n.skill]) return true;
+    if (!X()) return true;
+    const skill = X().POS[n.skill] ? n.skill : n.type === '공격' && targets.length ? await askSkill(id, n.n) : '';
+    if (!skill) return true;
     const auto = X().ninpoAuto(n);
     const pend = {
-      skill: n.skill,
+      skill,
       from: c.name,
       by: id,
       n: n.n,
@@ -1295,7 +1297,7 @@ window.OM_SG_UI = (() => {
       mod: (+mods.evade || 0) + formSum(c, 'evade')
     };
     const hit = n.type === '공격' && targets.length > 0;
-    await judge(id, n.skill, {
+    await judge(id, skill, {
       kind: n.type === '공격' ? 'hit' : 'etc',
       mod: mods.hit,
       special: mods.special,
@@ -1303,6 +1305,28 @@ window.OM_SG_UI = (() => {
       then: r => (r.ok && hit ? A().setMany(targets.map(t => [path(t.id, 'pend'), pend])) : null)
     });
     return true;
+  }
+  /* 12-14 전체 검토: 지정특기가 빈 공격 인법(《자유》인 【접근전 공격】 등을 시트에서 안 고른 것)은 명중 판정 없이 글만 나가고 끝났다 —
+     특기표를 띄워 이번에 쓸 특기를 고르게 한다(닫으면 판정 없이 끝). 시트에서 지정특기를 골라 두면 안 묻는다 */
+  function askSkill(id, ninpoName) {
+    return new Promise(resolve => {
+      const modal = A().openModal(
+        `<div class="mhead"><h2>「${esc(ninpoName)}」 — 지정특기 고르기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">이 인법은 지정특기가 비어 있어요(《자유》). 이번 명중 판정에 쓸 특기를 표에서 눌러 주세요 — 세션 노트 닌자 시트에서 골라 두면 다음부터 안 물어요.</div>${skillTableHtml(id, '')}`
+      );
+      let done = false;
+      const finish = value => {
+        if (done) return;
+        done = true;
+        resolve(value);
+      };
+      modal.addEventListener('click', e => {
+        if (e.target.closest('[data-x]')) return finish('');
+        const b = e.target.closest('[data-skill]');
+        if (!b) return;
+        A().closeModal();
+        finish(b.dataset.skill);
+      });
+    });
   }
   /* 공격 인법을 실제로 썼으면 그 닌자의 이번 라운드 행동은 끝 */
   async function useNinpoAct(id, index, targetIds, mods) {
@@ -3848,3 +3872,5 @@ window.OM_SG_UI = (() => {
 
   return { render, rpBar, logCard, seatNinjas, ninjaEntry, pullStands, syncStands, watchAsks, rpAct, renderSheets, renderHall, renderCycles };
 })();
+/* 12-14 전체 검토: 채팅 창이 이 모듈보다 먼저 그려지면(새로고침 직후) 판정 줄이 카드가 아니라 글로만 나왔다 — 모듈이 오면 한 번 다시 그린다 */
+if (window.OM_APP && window.OM_APP.relog && window.OM_APP.ST.room) window.OM_APP.relog();
