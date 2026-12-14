@@ -3,6 +3,7 @@
    쓰는 법: ① 감우 것 시험 방에서 양쪽 진영에 포켓몬을 한 체씩 등장시킨다(망령 님 방에서 하지 않는다)
            ② 콘솔에 이 파일을 붙여 넣고  await ATKCHECK.run({ seed: 7 })  → 결과(JSON 글)를 적어 둔다
            ③ 고친 판을 띄워 같은 방 · 같은 씨앗으로 다시 돌려 글이 같은지 본다 — ATKCHECK.same(앞, 뒤)
+   경우 넓히기(12-14): ATKCHECK.variant(기준 배틀, 'double' | 'protect' | 'paralysis') 로 만든 판을 방에 넣고 돌리거나, run({ tweak: { check: ['#acritforce', '#asure'] } }) 로 급소 강제 · 필중.
    하는 일: 등장한 포켓몬마다 기술마다 — 씨앗 고정 → 공격 창 → 굴리기 → 적용 → (확인 창은 「예」, 이어 뜨는 창은 닫음) → 새 로그 줄 · 배틀 상태의 바뀐 칸을 적고 → 배틀을 원래대로 되돌린다.
    시각 · 무작위 id 처럼 돌릴 때마다 달라지는 값은 지우고 견준다. 로그 줄은 방에 남는다(시험 방에서만). */
 window.ATKCHECK = (() => {
@@ -83,7 +84,44 @@ window.ATKCHECK = (() => {
       if (JSON.stringify(steady(clone(battle()))) === want) return;
     }
   }
-  async function oneCase(mid, moveIndex, seed) {
+  /* 12-14 망령 「대조 경우 넓히기 — 더블 · 보호 · 급소 강제」: 굴리기 전에 공격 창 칸을 바꾼다. tweak = { check: ['#acritforce'], set: { '#ahits': '3' } } */
+  function applyTweak(el, tweak) {
+    if (!tweak) return;
+    for (const selector of tweak.check || []) {
+      const box = el.querySelector(selector);
+      if (!box || box.checked) continue;
+      box.checked = true;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    for (const [selector, value] of Object.entries(tweak.set || {})) {
+      const field = el.querySelector(selector);
+      if (!field) continue;
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  /* 기준 배틀에서 한 가지를 바꾼 판을 만든다(방에 쓰지는 않는다 — 부르는 쪽이 setMany 로 넣고 run 을 돌린다).
+     protect: 등장한 포켓몬 전부 「방어」 상태 · double: 더블로 바꾸고 진영마다 볼 안의 한 체를 B 에 등장 · paralysis: 전부 「마비」 */
+  function variant(base, name) {
+    const next = clone(base);
+    const fielded = Object.values(next.mons || {}).filter(mon => mon && mon.entry);
+    if (name === 'protect' || name === 'paralysis') {
+      const key = name === 'protect' ? 'Protect' : 'Paralysis';
+      for (const mon of fielded) mon.states = Object.assign({}, mon.states || {}, { [key]: 3 });
+    }
+    if (name === 'double') {
+      next.mode = 2;
+      for (const side of ['left', 'right']) {
+        const used = fielded.filter(mon => mon.side === side).map(mon => mon.entry);
+        const bench = Object.values(next.mons || {}).find(mon => mon && mon.side === side && !mon.entry && mon.hp && mon.hp.cur > 0);
+        const area = ['a', 'b'].find(letter => !used.includes(letter));
+        if (bench && area) bench.entry = area;
+      }
+    }
+    return next;
+  }
+  async function oneCase(mid, moveIndex, seed, tweak) {
     const before = clone(battle());
     const afterId = lastLogId();
     const notes = [];
@@ -106,6 +144,8 @@ window.ATKCHECK = (() => {
       select.dispatchEvent(new Event('change', { bubbles: true }));
       await wait(500);
       const move = select.options[moveIndex].textContent.trim();
+      applyTweak(el, tweak);
+      if (tweak) await wait(300);
       el.querySelector('#aroll').click();
       await wait(900);
       rolled = ((modal() || {}).innerText || '').replace(/\s+/g, ' ');
@@ -131,7 +171,7 @@ window.ATKCHECK = (() => {
     for (const mid of [...new Set(mids)]) {
       for (let moveIndex = 0; moveIndex < 12; moveIndex++) {
         if (opt.moves && !opt.moves.includes(moveIndex)) continue;
-        const result = await oneCase(mid, moveIndex, seed + moveIndex);
+        const result = await oneCase(mid, moveIndex, seed + moveIndex, opt.tweak);
         if (!result) break;
         cases.push(result);
       }
@@ -148,5 +188,5 @@ window.ATKCHECK = (() => {
     }
     return differ;
   }
-  return { run, same, oneCase };
+  return { run, same, oneCase, variant };
 })();
