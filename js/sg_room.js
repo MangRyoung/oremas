@@ -1810,7 +1810,8 @@ window.OM_SG_UI = (() => {
       [['battle', 'sg', 'fx'], { t: Date.now(), kind: 'ougi', id, to: now.targets, n: o.n, tag: o.fx || '', line: o.desc || '', deco: ougiDeco(o) }],
       ...(canBreak ? [waiting ? [['battle', 'sg', 'ougiWait'], (meta().ougiWait || []).concat(now)] : [['battle', 'sg', 'ougiNow'], now]] : [])
     ]);
-    if (canBreak && waiting) A().sysLog(`『${o.n}』 — 앞의 오의 『${waiting.n}』 처리가 끝나면 차례가 와요`, 'battle');
+    if (canBreak && waiting)
+      A().sysLog(`『${o.n || '이름 없는 오의'}』 — 앞의 오의 『${waiting.n || '이름 없는 오의'}』 처리가 끝나면 차례가 와요`, 'battle');
     if (!canBreak) await ougiEffect(now);
     if (now.targets.length) await setActed(id, true);
   }
