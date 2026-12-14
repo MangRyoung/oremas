@@ -159,7 +159,7 @@ function load(opts) {
     [path.join(MK, 'js/fx/readymade.js'), 'abs'],
     ['js/engine/stats.js'],
     ['js/engine/orders.js'],
-    ['js/engine/itemrule.js'],
+    [path.join(MK, 'js/fx/itemrule.js'), 'abs'],
     ['js/engine/items.js'],
     ['js/engine/field.js'],
     [path.join(MK, 'js/fx/fx.js'), 'abs'],

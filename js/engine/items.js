@@ -31,7 +31,7 @@ window.OM_ITEMS = (() => {
     return m ? Math.max(1, Math.floor((max * +m[1]) / +m[2])) : Math.max(1, +f || 0);
   };
 
-  /* ----- 규칙: 소지품 DB 의 「구문」(auto)이 있으면 구문, 없으면 효과 글을 읽는다 (js/engine/itemrule.js, 10-24 망령: 제작기 소지품 DB 에 구문을 넣는 방식) ----- */
+  /* ----- 규칙: 소지품 DB 의 「구문」(auto)이 있으면 구문, 없으면 효과 글을 읽는다 (제작기 js/fx/itemrule.js, 10-24 망령: 제작기 소지품 DB 에 구문을 넣는 방식) ----- */
   const CACHE = {};
   function rule(name) {
     name = nm(name);

@@ -24,7 +24,7 @@
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>/* 11-03 첫 로딩 줄이기: 창을 열 때만 쓰는 모듈은 app.js 의 ensure(이름) 이 그때 불러온다 (버전은 여기서 올린다). 튜토리얼 · 관계도 · 던전(GM · 탐색 중) · 전당 · 휴대폰 · 게시판 · 둘러보기 · 그림 줄이기 */
-window.OM_LAZY={guide:"js/guide_ui.js?v=202612132100np",graph:"js/graph_ui.js?v=202612101345pv",dungeon:"js/dungeon_ui.js?v=202612050530mp",hall:"js/hall_ui.js?v=202612012300hl",bbs:"js/bbs_ui.js?v=202611261230c4",phone:"js/phone_ui.js?v=202612140415mw",slim:"js/slim_ui.js?v=202611261230c4",tour:"js/tour.js?v=202612141520sg",bbs_css:"css/bbs.css?v=11",sg:"js/sg_room.js?v=202612141705sg",sg_css:"css/sg.css?v=202612141445sg",sgdb:"/mangketmon-notes/js/sg_db.js?v=22",mkh:"js/mkh_link.js?v=202612140415mw"};</script>
+window.OM_LAZY={guide:"js/guide_ui.js?v=202612141730cl",graph:"js/graph_ui.js?v=202612141730cl",dungeon:"js/dungeon_ui.js?v=202612141730cl",hall:"js/hall_ui.js?v=202612012300hl",bbs:"js/bbs_ui.js?v=202611261230c4",phone:"js/phone_ui.js?v=202612140415mw",slim:"js/slim_ui.js?v=202611261230c4",tour:"js/tour.js?v=202612141520sg",bbs_css:"css/bbs.css?v=11",sg:"js/sg_room.js?v=202612141705sg",sg_css:"css/sg.css?v=202612141445sg",sgdb:"/mangketmon-notes/js/sg_db.js?v=22",mkh:"js/mkh_link.js?v=202612140415mw"};</script>
 <script src="js/config.js?v=202612060100nl"></script>
 <script src="js/store.js?v=202612141420sb"></script>
 <script src="js/report_ui.js?v=202611261230c4"></script><!-- 건의 · 제보 탭 — 오류를 일찍부터 모으려고 앞쪽에 둔다 -->
@@ -45,45 +45,45 @@ window.OM_LAZY={guide:"js/guide_ui.js?v=202612132100np",graph:"js/graph_ui.js?v=
 <script src="img/manifest.js?v=202612011900hv"></script>
 <script src="js/engine/stats.js?v=202611261715iv"></script>
 <script src="js/engine/orders.js?v=202611261230c4"></script>
-<script src="js/engine/itemrule.js?v=202611261230c4"></script><!-- 소지품 구문: 효과 글 ↔ 구문 ↔ 규칙 -->
-<script src="js/engine/items.js?v=202612011950hf"></script><!-- 소지품 자동화: 소지품 DB 구문(없으면 효과 글) → 규칙 -->
+<script src="https://mangryoung.github.io/mangketmon-maker/js/fx/itemrule.js?v=202612141730cl"></script><!-- 소지품 구문: 효과 글 ↔ 구문 ↔ 규칙 -->
+<script src="js/engine/items.js?v=202612141730cl"></script><!-- 소지품 자동화: 소지품 DB 구문(없으면 효과 글) → 규칙 -->
 <script src="js/engine/field.js?v=202612061810fe"></script>
-<script src="https://mangryoung.github.io/mangketmon-maker/js/fx/fx.js?v=202612112230cv"></script><!-- fx 원본은 제작기 저장소 js/fx/ 하나뿐 (예전 사본 js/engine/fx.js 는 안 쓴다) -->
+<script src="https://mangryoung.github.io/mangketmon-maker/js/fx/fx.js?v=202612141730cl"></script><!-- fx 원본은 제작기 저장소 js/fx/ 하나뿐 (예전 사본 js/engine/fx.js 는 안 쓴다) -->
 <script src="https://mangryoung.github.io/mangketmon-maker/js/fx/moveauto.js?v=202611261230c4"></script><!-- 기술 자동화: 기술 DB 효과 글 → 굴림·적용 -->
 <script src="js/engine/import.js?v=202612132130np"></script>
 <script src="js/engine/battle.js?v=202612032240sm"></script>
 <script src="js/ppool.js?v=202612021545ic"></script><!-- 파티 현황: 4식 · 6령 합친 목록 + 포켓몬 (휴대폰 방 코드) -->
 <script src="https://mangryoung.github.io/mangketmon-maker/js/itemicon.js?v=202612021600ic"></script><!-- 12-02 소지품 아이콘 (제작기와 같은 파일) -->
 <script>window.MK_ITEMICON = window.MK_ITEMICON || { html: () => '', url: () => '' }; /* 제작기 사이트를 못 불러와도 그림만 빠지고 화면은 그대로 */</script>
-<script src="https://mangryoung.github.io/mangketmon-maker/js/potlint.js?v=202612101300cv"></script><!-- 11-14 구문 추천기: 『지령』 효과 변경의 【…】 글을 구문으로 푼다 -->
-<script src="js/battle_ui.js?v=202612132000tn"></script>
+<script src="https://mangryoung.github.io/mangketmon-maker/js/potlint.js?v=202612141730cl"></script><!-- 11-14 구문 추천기: 『지령』 효과 변경의 【…】 글을 구문으로 푼다 -->
+<script src="js/battle_ui.js?v=202612141730cl"></script>
 <script src="js/stage_ui.js?v=202612062110sg"></script>
 <script src="js/sp_ui.js?v=202612132015sx"></script><!-- SP (서포터) 효과 -->
 <script src="js/pick_ui.js?v=202611261230c4"></script><!-- 바꾸기 창: 18 타입 · 종족치 ▲▼ · 폼 편집 (배틀 상세 · 시트) -->
-<script src="js/sheet_ui.js?v=202612132130np"></script>
+<script src="js/sheet_ui.js?v=202612141730cl"></script>
 <script src="js/roster_rest.js?v=202612052130sp"></script>
 <script src="js/lp_ui.js?v=202611282130gm"></script>
 <script src="js/status_ui.js?v=202612021610ic2"></script><!-- 요약 창: 포켓몬 · 소지품 착용 · 소켓 (10-27) -->
 <script src="js/board.js?v=202611261230c4"></script>
 <script src="js/ai_ui.js?v=202611261230c4"></script><!-- 10-31 🤖 AI 에게 맡기기 (배틀 조작판 단추 · 지침 ai/ · 복사) -->
-<script src="js/notes_link.js?v=202612141345sg"></script>
+<script src="js/notes_link.js?v=202612141730cl"></script>
 <script src="js/calendar_ui.js?v=202611261230c4"></script>
-<script src="js/skill_ui.js?v=202612122300kb"></script>
+<script src="js/skill_ui.js?v=202612141730cl"></script>
 <script src="js/prefs_ui.js?v=202611261230c4"></script>
 <script src="js/emote.js?v=202611261230c4"></script><!-- 스탠딩 감정 연출 (!놀람 · 😮 버튼) -->
 <script src="js/rpmon.js?v=202612021545ic"></script><!-- RP 포켓몬 상세 (무대 바) -->
-<script src="js/dbxhelp.js?v=202611281130dx"></script><script src="js/inbox.js?v=202611281300ib"></script><script src="js/cutter.js?v=202611281200cs"></script><script src="js/rp_ui.js?v=202612141410sb"></script><script src="js/ctimer_ui.js?v=202612131310ct"></script><!-- 11-11 커뮤 장면 타이머 (체스 시계) -->
+<script src="js/dbxhelp.js?v=202611281130dx"></script><script src="js/inbox.js?v=202611281300ib"></script><script src="js/cutter.js?v=202611281200cs"></script><script src="js/rp_ui.js?v=202612141730cl"></script><script src="js/ctimer_ui.js?v=202612141730cl"></script><!-- 11-11 커뮤 장면 타이머 (체스 시계) -->
 <script src="js/mecard.js?v=202611261230c4"></script><!-- 내 트레이너 미니 카드 (RP · 시트 밖의 탭) -->
 <script src="js/sheet_hist.js?v=202611261230c4"></script><!-- 시트 되돌리기 ↶↷ · 수정 기록 (sheet_ui 를 밖에서 감싼다) -->
 <script src="js/mobstage.js?v=202611261230c4"></script>
-<script src="js/cutin.js?v=202612132100np"></script>
-<script src="js/skcard.js?v=202611261230c4"></script><!-- 11-02 은열쇠 카드 한 장 그리기 (제작기와 같은 모양) -->
-<script src="js/deck_ui.js?v=202612122300kb"></script>
-<script src="js/dg_gim.js?v=202611261230c4"></script>
+<script src="js/cutin.js?v=202612141730cl"></script>
+<script src="https://mangryoung.github.io/mangketmon-maker/js/skcard.js?v=202611261230c4"></script><!-- 11-02 은열쇠 카드 한 장 그리기 (제작기와 같은 모양) -->
+<script src="js/deck_ui.js?v=202612141730cl"></script>
+<script src="js/dg_gim.js?v=202612141730cl"></script>
 <script src="js/sk3_ui.js?v=202611261230c4"></script><script src="js/sk3_run.js?v=202611261230c4"></script><script src="js/sk3_fx.js?v=202611261230c4"></script><!-- 11-04 은열쇠 네 칸 · 카드 보관소 · GM 카드 건네주기 --><!-- 11-04 던전 기믹 · 미궁 포텐셜 (편집 창 · 되돌리기) -->
-<script src="js/db_ui.js?v=202612141410sb"></script>
+<script src="js/db_ui.js?v=202612141730cl"></script>
 <script src="https://mangryoung.github.io/mangketmon-maker/js/fx/fx_ui.js?v=202612062110sg"></script><!-- fx 원본은 제작기 저장소 js/fx/ 하나뿐 (예전 사본 js/fx_ui.js 는 안 쓴다) -->
 <script src="js/dex_ui.js?v=202612050500rv"></script>
-<script src="js/app.js?v=202612141420sg"></script>
+<script src="js/app.js?v=202612141730cl"></script>
 </body>
 </html>
