@@ -267,7 +267,7 @@
       const range = rangeOf(n);
       return others.filter(t => c.pos == null || t.pos == null || canReach(c, t, range));
     };
-    const ninpo = (sheet.ninpo || []).map((n, i) => ninpoCardHtml(c, n, i, foes(n), curse.includes(n.n))).join('');
+    const ninpo = (sheet.ninpo || []).map((n, i) => ninpoCardHtml(c, n, i, foes(n), curse.includes(n.n))).join('') + ritesHtml(c, sheet);
     const ougi = (sheet.ougi || []).map((o, i) => ougiCardHtml(c, o, i, others)).join('');
     const panes = {
       judge: judgePaneHtml(c, others),
@@ -387,6 +387,10 @@
       if (D.acttab) return showActTab(root, D.acttab);
       if (D.f === 'give') {
         giveInfo(id, field('info').value, field('giveto').value);
+        return done();
+      }
+      if (D.ritestep) {
+        riteStep(id, D.ritestep);
         return done();
       }
       if (D.ninpo != null) return clickNinpo(root, id, b);
