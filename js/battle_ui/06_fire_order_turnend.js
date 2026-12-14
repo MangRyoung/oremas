@@ -321,7 +321,6 @@
     UIC.fire = UIC.fire || {};
     if (!mons.find(m => m.id === UIC.fire[tid])) UIC.fire[tid] = mons[0].id;
     const m = mons.find(x => x.id === UIC.fire[tid]);
-    const cnt = t.orderCount || {};
     const fired = (((b.cmds || {})[tid] || {}).fired || {})[m.id] || {};
     const ph = +b.phase || 0;
     const md = A()

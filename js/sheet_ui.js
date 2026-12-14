@@ -1837,7 +1837,7 @@ window.OM_SHEET_UI = (() => {
           pending.g[mid] = JSON.parse(JSON.stringify(src));
         }
         const nm = pending.g[mid];
-        const [k, i] = inp.dataset.mg.split('_');
+        const [k] = inp.dataset.mg.split('_');
         if (k === 'dist') nm.dist = +inp.value || 0;
         recalc(nm, t);
         queue();
@@ -3332,7 +3332,6 @@ window.OM_SHEET_UI = (() => {
     const R = A().ST.state.roster || {};
     const T = R.trainers || {},
       M = R.mons || {};
-    const I = window.OM_IMPORT;
     let n = 0;
     const sOf = d =>
       (Array.isArray(d && d.stands) ? d.stands : [])

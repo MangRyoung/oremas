@@ -761,7 +761,6 @@ window.OM_GRAPH_UI = (() => {
     if ((await applyPos(pos)) === false) return;
     UNDO = before;
     V.k = 1;
-    const s = $('#gsvg', el) || svg;
     render(el);
     const s2 = $('#gsvg', el);
     if (s2) {

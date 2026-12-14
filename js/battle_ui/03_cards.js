@@ -1441,18 +1441,6 @@
         ? `<button type="button" class="potsum" data-act="pots" data-mid="${m.id}" title="포텐셜 ${nP} · 전용 ${SPs.length}${hasI ? ' · 소지품 ' + esc(m.item) : ''} — 눌러서 출력 · 발동 · 사용"><span class="psl">포텐 <b>${tot}</b></span>${pp ? `<span class="psp">${pp}</span>` : ''}${nA ? `<span class="psf" title="발동할 수 있는 것 ${nA}">⚡${nA}</span>` : ''}</button>`
         : '';
     }
-    const spHtml = sp.length
-      ? `<div class="pots sppots">${sp
-          .map(
-            s =>
-              `<span class="pot sp ${s.kind === '고유' ? 'uq' : 'ex'}" title="${esc(
-                String(s.p.eff || '')
-                  .replace(/<br\s*\/?>/g, ' ')
-                  .slice(0, 300)
-              )}"><em>${s.kind}</em><span class="potn">${esc(s.p.name)}</span>${s.max != null ? pipsL(s) : ''}${preWrap(c, m, s.p.name, spBtn(m, s))}</span>`
-          )
-          .join('')}</div>`
-      : '';
     /* 자동화가 없는 소지품도 「📢 발동」으로 로그에 표시 */
     const itemAnn =
       full && m.item && m.item !== '-' && !extra.some(([k]) => k === 'item')

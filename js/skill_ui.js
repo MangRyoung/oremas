@@ -1220,7 +1220,6 @@ window.OM_SKILL_UI = (() => {
     }
     /* 10-28: ord_po · ord_pc = 파티 전체에서 4식 · 6령을 n 개 회복 (배틀 중이면 배틀 쪽, 아니면 시트 쪽). 제작한 값(가득)까지만 */
     if (+R.ord_po > 0 || +R.ord_pc > 0) {
-      const OO = window.OM_ORDERS;
       const B = A().ST.state.battle || {};
       const LP = [];
       const groups = new Map();
@@ -1862,7 +1861,6 @@ ${penFields('fail', X)}</div></div>
            const k = tsk(t.id);
            const mm = myosuMax(t),
              sm = supMax(t);
-           const comp = k.comp.map(id => (mons()[id] || {}).name).filter(Boolean);
            return `<div class="skrow wrap ${k.hide ? 'skhid' : ''}">${av(t.image, t.name, 'big')}<div class="skwho"><b>${esc(t.name)}</b>${k.hide ? ' <span class="tag">체크 목록에서 숨김</span>' : ''}<small>${SK.map(s => s + ' ' + esc(rankOf(t, s) || '-')).join(' · ')}</small></div>
        <span class="skstat"><small>상태</small>${seg(
          'inj_' + t.id,
@@ -2658,7 +2656,6 @@ ${penFields('fail', X)}</div></div>
     const own = Object.values(mons()).filter(m => m.tid === tid && alive(m) && twoOk(tid, m.id));
     const mm = myosuMax(t),
       sm = supMax(t);
-    const isMe = gm() || tid === me();
     const compCard =
       scene === 'solo'
         ? `<div class="skcard"><div class="sec">트레이너만 <span class="note">이 체크는 포켓몬 없이 굴린다 — 2d6 + 자질 (종족값 · 포켓몬 적합 · 커버 없음)</span></div></div>`

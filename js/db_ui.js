@@ -48,7 +48,6 @@ window.OM_DB_UI = (() => {
   /* 종류별 레코드 → {name, summary(목록용 한 줄), tags, html(상세), search(검색 대상 문자열)} */
   function rows(kind) {
     const d = DB();
-    const S = window.OM_STATS;
     if (kind === 'trait')
       return Object.entries(d.traits || {}).map(([n, v]) => ({
         name: n,

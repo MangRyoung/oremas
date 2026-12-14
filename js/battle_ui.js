@@ -997,7 +997,6 @@ window.OM_BATTLE_UI = (() => {
       ...ROOMS.filter(r => (f.rooms || {})[r] > 0).map(r => `${r} ${f.rooms[r]}T`),
       ...ETC.filter(r => (f.etc || {})[r] > 0).map(r => `${r} ${f.etc[r]}T`)
     ].filter(Boolean);
-    const mySide = c.mgr ? 'left' : ((b.trainers || {})[myTrainers(c)[0]] || {}).side || 'left';
     /* 11-03 감우: #scene 을 통째로 다시 그리면 치고 있던 입력칸(지시 상세 · 우선도 · 제한 시간)의 포커스가 빠졌다 — rp_ui 처럼 어느 칸이었는지(id 또는 data 열쇠) 와 커서를 기억했다가 그린 뒤 되찾는다.
      지시 입력 영역(#cmdForm)은 HTML 이 지난번과 같으면 옛 요소를 그대로 다시 붙인다 (접힌 칸 · 스크롤 유지) */
     const FK = x =>
@@ -2277,10 +2276,6 @@ window.OM_BATTLE_UI = (() => {
     const ids = ((b.sides || {})[side] || {}).trainers || [];
     const trs = b.trainers || {};
     const seats = c.ST.state.seats || {};
-    const feB =
-      window.OM_STAGE_UI && (c.mgr ? ids.length : ids.some(t => ownT(c, t)))
-        ? `<button class="btn xs" data-act="stagemgr" data-side="${side}" title="${c.mgr ? '트레이너 · 포켓몬이 각자 가진' : '내 트레이너 · 포켓몬의'} 필드 · 스타디움 · 이계를 펼친다">필드 전개</button>`
-        : '';
     /* 10-25 망령: 한 진영에 트레이너가 둘 이상이면(개인전 · 따로 세우기) 함께 지시 · 필드 전개 · 동시 내밀기를 머리 줄에 이름 붙여 늘어놓지 않고, 각 트레이너 칸 안에 따로 단다 */
     const multi = ids.length > 1;
     const perT = tid => {
@@ -2288,17 +2283,9 @@ window.OM_BATTLE_UI = (() => {
       const t = trs[tid];
       if (!t) return '';
       const own = c.gm || ownT(c, tid);
-      const fe =
-        window.OM_STAGE_UI && (c.mgr || ownT(c, tid))
-          ? `<button class="btn xs" data-act="stagemgr" data-side="${side}" data-tid="${tid}" title="${esc(t.name || '')}의 트레이너 · 포켓몬이 가진 필드 · 스타디움 · 이계를 펼친다">필드 전개</button>`
-          : '';
       const sm = own
         ? `<label class="btn xs ${simOn(b, tid) ? 'pri' : 'ghost'} simtg" title="켜면 ${esc(t.name || '')}은(는) 「등장」 대신 「내밀기 예약」 — 「시합 개시」·「내밀기 실행」 때 예약한 포켓몬이 양쪽 동시에 나온다"><input type="checkbox" data-act="simul" data-tid="${tid}" ${simOn(b, tid) ? 'checked' : ''}> 동시 내밀기</label>`
         : '';
-      const spb =
-        window.OM_SP_UI && window.OM_SP_UI.canOpen('', tid)
-          ? `<button class="btn xs spbtn" data-act="spmgr" data-side="${side}" data-tid="${tid}" title="SP (서포터) — 밖에서 돕는 조력자의 한 수">SP</button>`
-          : '';
       const sb =
         stxOk(c, tid) && window.OM_STATUS_UI
           ? `<button class="btn xs ghost" data-act="stx" data-tid="${tid}" title="PT 요약 — 포켓몬 · 소지품 착용 · 소지품 소켓">요약</button>`
@@ -2391,18 +2378,11 @@ window.OM_BATTLE_UI = (() => {
           : '';
     })()}${canLoad(c) && !simSide(b, side) ? (c.gm ? `<button class="btn xs" data-act="addpick" data-side="${side}" title="이 진영에 파티를 불러오거나, 지원 폴더에서 포켓몬만 부른다">+ 추가 ▾</button>` : `<button class="btn xs" data-act="load" data-side="${side}" title="${c.mgr ? '이 진영에 파티를 불러온다' : '내 자리로 파티를 불러온다 (불러온 사람이 지시)'}">+ 파티</button>`) : ''}</div>${(() => {
       /* 10-21 망령: 좌측 벤치 아래 줄 — 왼쪽 필드 전개, 오른쪽(+ 파티 밑) 동시 내밀기 · 내밀기 실행 */
-      const fe =
-        window.OM_STAGE_UI && (c.mgr ? ids.length : ids.some(t => ownT(c, t)))
-          ? `<button class="btn xs" data-act="stagemgr" data-side="${side}" title="${c.mgr ? '트레이너 · 포켓몬이 각자 가진' : '내 트레이너 · 포켓몬의'} 필드 · 스타디움 · 이계를 펼친다">필드 전개</button>`
-          : '';
       /* 함께 지시는 머리 줄 「+ 파티」 왼쪽으로 옮겼다 (10-25) */ /* 10-24 망령: 함께 지시 · 필드 전개도 이 줄 왼쪽으로 (벤치 맨 아래에 있으면 밀려 안 보였다) */
       const sm =
         simTg; /* 10-25 망령: 동시 내밀기는 제목줄 대신 이 줄 오른쪽(+ 파티 밑 빈 곳) — 제목줄에 두면 「+ 파티」가 밀려 칸이 하나 더 생겼다 */
       if (multi) return ''; /* 여럿이면 각 트레이너 칸에 (perT) */
-      const spb =
-        window.OM_SP_UI && window.OM_SP_UI.canOpen(side, '')
-          ? `<button class="btn xs spbtn" data-act="spmgr" data-side="${side}" title="SP (서포터) — 밖에서 돕는 조력자의 한 수">SP</button>`
-          : ''; /* 10-25 망령: SP(서포터) — 필드 전개 옆 */
+      /* 10-25 망령: SP(서포터) — 필드 전개 옆 */
       const cb = ids.length === 1 ? cardBtn(c, ids[0]) : '';
       const sb =
         ids.length === 1 && stxOk(c, ids[0]) && window.OM_STATUS_UI
@@ -2429,7 +2409,6 @@ window.OM_BATTLE_UI = (() => {
     const own = c.gm || tid === c.seat || ownT(c, tid);
     if (!own) return '';
     const n = D.handCount(tid);
-    const t = (c.b.trainers || {})[tid] || {};
     return `<button class="btn xs ghost cardtg ${n ? '' : 'empty'}" data-act="cards" data-tid="${tid}" title="손패에서 카드를 쓴다 · 무덤(버린 카드)에서 되돌리기도 여기서">🃏 카드 <b>${n}</b></button>`;
   }
   function sidePanel(c, side, ready) {
@@ -2438,7 +2417,6 @@ window.OM_BATTLE_UI = (() => {
     const ids = (((b.sides || {})[side] || {}).trainers || []).filter(t => trs[t]);
     if (!ids.length) return '';
     const mine = myTrainers(c);
-    const ph = +b.phase || 0;
     const blocks = ids
       .map(tid => {
         const t = trs[tid];
@@ -4009,18 +3987,6 @@ window.OM_BATTLE_UI = (() => {
         ? `<button type="button" class="potsum" data-act="pots" data-mid="${m.id}" title="포텐셜 ${nP} · 전용 ${SPs.length}${hasI ? ' · 소지품 ' + esc(m.item) : ''} — 눌러서 출력 · 발동 · 사용"><span class="psl">포텐 <b>${tot}</b></span>${pp ? `<span class="psp">${pp}</span>` : ''}${nA ? `<span class="psf" title="발동할 수 있는 것 ${nA}">⚡${nA}</span>` : ''}</button>`
         : '';
     }
-    const spHtml = sp.length
-      ? `<div class="pots sppots">${sp
-          .map(
-            s =>
-              `<span class="pot sp ${s.kind === '고유' ? 'uq' : 'ex'}" title="${esc(
-                String(s.p.eff || '')
-                  .replace(/<br\s*\/?>/g, ' ')
-                  .slice(0, 300)
-              )}"><em>${s.kind}</em><span class="potn">${esc(s.p.name)}</span>${s.max != null ? pipsL(s) : ''}${preWrap(c, m, s.p.name, spBtn(m, s))}</span>`
-          )
-          .join('')}</div>`
-      : '';
     /* 자동화가 없는 소지품도 「📢 발동」으로 로그에 표시 */
     const itemAnn =
       full && m.item && m.item !== '-' && !extra.some(([k]) => k === 'item')
@@ -7972,9 +7938,7 @@ window.OM_BATTLE_UI = (() => {
     const m = b.mons[mid];
     const L = [];
     if (!m) return L;
-    const t = (b.trainers || {})[m.tid];
     const MT = DB().ment || {};
-    const la = leadAcc(m);
     /* 10-24 망령: 「통솔」 명중 강화 문구는 로그에 쓰지 않는다 (공격 창 명중 배율 칸에 자동) */
     const tm = (MT.trait || {})[mentKey(m.ability)];
     if (m.ability && tm) L.push(mentText(tm, m.name, m.ability));
@@ -9309,7 +9273,6 @@ window.OM_BATTLE_UI = (() => {
   /* 턴 개시: 선행 입력한 지령·명령의 횟수를 미리 깎는다 (맵툴 set_turn_start). 주인의 호령(tc 7)은 능력·회복이 횟수를 같이 쓴다 */
   function chargeOne(t, data, b, used, T, bor, tid) {
     t.orderCount = t.orderCount || {};
-    const tc = OO().styles(t).tc;
     t.pcList =
       {}; /* 11-03 20:47 (이토리 시온 「지령 선행 입력이 턴 개시에 자동 발동됐는데 횟수가 안 빠졌다」): 이번 턴에 무엇을 깎았는지 남긴다 — 깎은 뒤에 넣거나 바꾼 지령은 발동 때 깎는다 */
     for (const mid in data.mons || {}) {
@@ -9830,7 +9793,6 @@ window.OM_BATTLE_UI = (() => {
     UIC.fire = UIC.fire || {};
     if (!mons.find(m => m.id === UIC.fire[tid])) UIC.fire[tid] = mons[0].id;
     const m = mons.find(x => x.id === UIC.fire[tid]);
-    const cnt = t.orderCount || {};
     const fired = (((b.cmds || {})[tid] || {}).fired || {})[m.id] || {};
     const ph = +b.phase || 0;
     const md = A()
@@ -12804,7 +12766,6 @@ window.OM_BATTLE_UI = (() => {
   }
   function enemyTids(c, tid) {
     const b = c.b;
-    const t = (b.trainers || {})[tid] || {};
     return Object.keys(b.trainers || {}).filter(k => k !== tid && (b.trainers[k] || {}).side && !sameT(k, tid, b));
   }
   function timeBlocked(c, tid) {
@@ -13498,7 +13459,6 @@ window.OM_BATTLE_UI = (() => {
   function hfxHtml(c, lh) {
     if (!lh) return '';
     const F = lh.hfx || { pub: [], atk: [] };
-    const am = (c.b.mons || {})[lh.fromId];
     const seeAtk = true;
     /* 10-28 망령: 공격 쪽 보정(소지품 ×1.2 · 타입 강화 …)도 받는 쪽에 그대로 보인다 — 때리는 쪽 · 받는 쪽 · 판정 로그 표기를 맞춘다 */ const chip =
       t => `<span class="chip" style="cursor:default">${esc(t)}</span>`;
@@ -23718,7 +23678,6 @@ window.OM_BATTLE_UI = (() => {
         $('#amhd', md).innerHTML =
           `<span class="amty" style="background:${col.bg};color:${col.fg}">${esc(S().typeKo(tyOf(mv)) || mv.type || '')}</span><b>${esc(mv.name || '')}</b><span class="dim">${esc(mv.cat || '')} · 위력 ${mv.pow || '-'} · 명중 ${mv.acc || '필중'}${mv.prio ? ' · 우선 ' + mv.prio : ''} · ${esc(mv.range || '')}${mv.tag && mv.tag !== '-' ? ' · ' + esc(mv.tag) : ''}</span>`;
       }
-      const T0 = tyOf(mv);
       const wm = WEATHER_MUL[UMA ? '' : wxNow(b)] || {};
       /* 11-07 망령 「복합기 날씨는 둘 다 곱하기」: 기술의 모든 타입(같은 타입은 한 번)마다 날씨 배율을 곱한다 — 쾌청 불꽃(물) ×1.5 × ×0.5 = ×0.75 */ {
         const TW = [...new Set(mtys(mv))];
@@ -25190,8 +25149,7 @@ window.OM_BATTLE_UI = (() => {
           mods.names = (mods.names || []).concat([{ key: '_ko', who: atk.id, txt: `「${mv.name}」 ${def.name} 소지품 있음 — 위력 ×1.5 (${powT})` }]);
         } /* 11-06 탁쳐서떨구기: 뺄 수 있는 소지품을 지닌 대상만 (점착이어도) */
         /* 미스트필드: 땅 위 대상이 받는 드래곤 반감 · 눈(싸라기눈) 얼음 타입 방어 1.5 · 모래바람 바위 타입 특방 1.5 · 원더룸 방어↔특방 실수치 */
-        const dTy = tysOf(def),
-          dS = g('adef').value || (mv.cat === '특수' ? 'specialdefense' : 'defense');
+        const dS = g('adef').value || (mv.cat === '특수' ? 'specialdefense' : 'defense');
         const fieldT = n('afield') * (f.terrain.type === '미스트필드' && moveTypes.includes('Dragon') && grd(def) ? 0.5 : 1);
         const { v: defMul, wt } = UMB(def) ? { v: 1, wt: '' } : wxDefMul(b, def, dS); /* 51-2 ⑫ 만능우산 */
         if (defMul !== 1 && mods.names)
@@ -25443,9 +25401,6 @@ window.OM_BATTLE_UI = (() => {
           `${ACCNOTE ? ACCNOTE + '\n' : ''}【공격】 ${atk.name} 『${mv.name}』${RF ? ' · 반사 공격(「' + String(RF.by || '반사') + '」)' : ''}${PV && res.some(r => r.def.id === PV.id) ? (pursuitX2(mv) ? ' · 따라가때리기 ×2' : ' · 따라가때리기') : ''} ${ATY ? esc(S().typeKo(ATY)) + '(타입 변경)' : skinOf(atk, mv) ? esc(S().typeKo(skinOf(atk, mv).ty)) + '(' + esc(skinOf(atk, mv).name) + ')' : rndOf(mv) ? esc(S().typeKo(rndOf(mv))) + '(무작위)' : esc(mv.type || '')} ${mv.cat || ''}${+g('apow').value ? ' 위력 ' + g('apow').value : ''}
 ${(() => {
   const t = (($('#amef', md) || {}).textContent || '').match(/^(?:【(?:[^【】]|【[^【】]*】)*】\s*)+/);
-  const ch = chgList()
-    .filter(x => x.g !== 'mul' && !['ahelp', 'acharge', 'alife', 'aadapt', 'abelt'].includes(x.id))
-    .map(x => x.t);
   const parts = [
     ...(t
       ? t[0]

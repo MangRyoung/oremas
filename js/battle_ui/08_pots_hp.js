@@ -329,7 +329,6 @@
   function hfxHtml(c, lh) {
     if (!lh) return '';
     const F = lh.hfx || { pub: [], atk: [] };
-    const am = (c.b.mons || {})[lh.fromId];
     const seeAtk = true;
     /* 10-28 망령: 공격 쪽 보정(소지품 ×1.2 · 타입 강화 …)도 받는 쪽에 그대로 보인다 — 때리는 쪽 · 받는 쪽 · 판정 로그 표기를 맞춘다 */ const chip =
       t => `<span class="chip" style="cursor:default">${esc(t)}</span>`;

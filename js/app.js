@@ -1795,7 +1795,6 @@
     try {
       const ws = await DBS().whispers(ST.room, ST.secret, ST.lastWhisper);
       if (!ws || !ws.length) return;
-      const me = ST.role === 'gm' ? 'gm' : ST.seat;
       ws.forEach(w => {
         ST.lastWhisper = Math.max(ST.lastWhisper, w.id);
         if (!wVis(w.data, 1)) return;
@@ -5430,7 +5429,6 @@
       return `<div class="mvc" style="--tc:${tcol(mv.typeEn)}"><div class="mvh">${typeChip(mv.typeEn)}<b class="mvn">${esc(mv.name)}</b>${mv.half ? '<span class="small muted">½</span>' : ''}${mv.missing ? '<span class="small" style="color:var(--red)">DB 없음</span>' : ''}${mv.adj ? '<span class="mvadj" title="이 포켓몬만 조정한 기술">조정됨</span>' : ''}<span class="sp"></span><span class="mvcat c-${{ 물리: 'p', 특수: 's', 변화: 'x' }[mv.cat] || 'x'}">${esc(mv.cat || '-')}</span>${ctSpan(mv)}</div><div class="mvs"><span><small>위력</small><b>${mv.pow || '-'}</b></span><span><small>명중</small><b>${mv.acc || '필중'}</b></span><span><small>범위</small><b>${esc(mv.range || '-')}</b></span><span class="${pr ? 'hot' : ''}"><small>우선</small><b>${pr > 0 ? '+' + pr : pr}</b></span></div>${mv.eff ? `<div class="mve">${pf(mv.eff)}</div>` : ''}</div>`;
     };
     const pots = (m.pots || []).filter(p => p && p.name);
-    const uniq = (tr.unique || []).filter(u => u && u.name);
     const md =
       openModal(`<div class="mhead"><h2>${esc(m.name)} <span class="small muted">상세</span></h2><span class="sp"></span>${window.OM_SHEET_UI && window.OM_SHEET_UI.openCard ? '<button class="btn sm" id="dxCard" title="이 포켓몬을 한 장으로 요약해서 본다 · PNG 저장">한 장 요약</button>' : ''}<button class="btn ghost" data-x>닫기</button></div>
   <div class="dxhead"><div class="dxpic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
@@ -5916,7 +5914,7 @@
         return save(x => {
           if (x.abilityOrig == null) return [];
           const o = x.abilityOrig;
-          const L = setAb(x, o);
+          setAb(x, o);
           delete x.abilityOrig;
           delete x.abilityBy;
           return [`특성 원래대로 「${o || '없음'}」`];
@@ -6288,7 +6286,6 @@
     /* 다른 도구(맵툴 로그 정리기)가 그대로 읽을 수 있게 원본 줄 · 초상 · 트레이너 이름을 JSON 으로 함께 넣는다 */
     const por = {};
     for (const r of rows) {
-      const d = r.data || {};
       const nm = String(chatName(r)).trim();
       if (nm && por[nm] === undefined) {
         const u = avatarOf(r);

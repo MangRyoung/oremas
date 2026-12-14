@@ -2051,11 +2051,10 @@ window.OM_DECK_UI = (() => {
       const row = d.row || [];
       if (row[1]) byName[row[1]] = row;
     }
-    let mk = null;
     const ts = Object.values(R).filter(t => t && Array.isArray(t.deck) && t.deck.length);
     if (!ts.length) {
       try {
-        mk = (await A().loadMaker) && A().loadMaker(true);
+        if (await A().loadMaker) A().loadMaker(true);
       } catch (e) {}
     }
     const list = ts.length ? ts : [];

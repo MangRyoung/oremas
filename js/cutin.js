@@ -18,14 +18,6 @@ window.OM_CUTIN = (() => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   const cfg = () => Object.assign({ sc: 70, pos: 'mid', dim: 1, dur: 0, on: 1 }, (((A() && A().ST.state) || {}).rp || {}).cutin || {});
-  let unlocked = false;
-  document.addEventListener(
-    'pointerdown',
-    () => {
-      unlocked = true;
-    },
-    { once: true }
-  );
   function se(name) {
     try {
       if (window.OM_RP_UI) window.OM_RP_UI.playSe(name, true);

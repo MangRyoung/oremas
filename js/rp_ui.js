@@ -1493,7 +1493,6 @@ window.OM_RP_UI = (() => {
     DBS().broadcast({ t: 'typing', who, from: me, at: now, ooc });
   }
   function typingStop() {
-    const me = A().ST.role === 'gm' ? 'gm' : A().ST.seat;
     for (const k in TYPING.who) if (TYPING.who[k].me) delete TYPING.who[k];
     TYPING.last = 0;
     drawTyping();
@@ -3894,7 +3893,6 @@ window.OM_RP_UI = (() => {
         async fs => {
           if (!x.node) return;
           const cur = (x.node.stands || []).slice();
-          let add = 0;
           for (const f of fs) {
             const u = await upImg(f, 'st_npc');
             const label = stLabel(f.name && f.name !== 'image.png' ? f.name : '표정' + (cur.length + 1));
@@ -3902,7 +3900,6 @@ window.OM_RP_UI = (() => {
             if (j >= 0) cur[j] = Object.assign({}, cur[j], { src: u });
             else {
               cur.push({ label, src: u, point: 0 });
-              add++;
             }
           }
           await A().set(['graph', 'nodes', x.node.id, 'stands'], cur);
@@ -4521,7 +4518,6 @@ window.OM_RP_UI = (() => {
     };
     box.addEventListener('scroll', () => {
       if (box.scrollTop < 40 && !LG.busy && !LG.done && !LG.q.trim()) {
-        const h0 = box.scrollHeight;
         lgMore(false).then(() => {
           draw('keep');
         });
@@ -5380,7 +5376,6 @@ window.OM_RP_UI = (() => {
     <div class="row"><select id="mm_nploc">${M.locs.map(l => `<option value="${l.n}">${l.n}. ${esc(l.name)}${M.vis[l.n] == 1 ? ' (가림)' : ''}</option>`).join('')}</select><select id="mm_npsz"><option value="s">작게</option><option value="m">보통</option><option value="l">크게</option></select><label class="small"><input type="checkbox" id="mm_npvis" checked> 바로 공개</label><span class="sp"></span><button class="btn sm pri" data-mm="nadd">지도에 배치</button></div>
     <div class="sec" style="margin-top:10px">배치된 인물 <span class="dim small">${M.npcs.length}명</span><span class="sp"></span>${M.npcs.length ? '<button class="btn xs ghost danger" data-mm="nclr">모두 빼기</button>' : ''}</div>
     ${M.npcs.length ? M.npcs.map((n, i) => `<div class="mml ${n.vis ? '' : 'hid'}"><i class="tpic sm" style="${n.img ? `background-image:url('${cssu(n.img)}')` : ''}"></i><span class="nm">${esc(n.name)}<small class="dim"> ${n.vis ? '공개' : '숨김'}</small></span><select data-mm="nmove" data-i="${i}">${M.locs.map(l => `<option value="${l.n}" ${l.n === n.n ? 'selected' : ''}>${l.n}. ${esc(l.name)}</option>`).join('')}</select><button class="btn xs ${n.vis ? '' : 'pri'}" data-mm="nvis" data-i="${i}">${n.vis ? '숨기기' : '공개'}</button><button class="btn xs ghost danger" data-mm="ndel" data-i="${i}">빼기</button></div>`).join('') : '<div class="empty small">배치된 인물이 없다</div>'}</div></div>`;
-    const mi = (R().map || {}).img;
     const isMujin = mapIsMujin();
     const hist = (R().mapHist || []).filter(h => h && h.src && !(M.img && M.img.src === h.src));
     const imgTab = `<div class="mmcols mmimg"><div><div class="sec">지금 지도 <span class="dim small">${M.img ? `${isMujin ? '무진 기본 지도' : '올린 지도'} · ${M.img.w}×${M.img.h} · 장소 ${M.locs.length}곳` : ''}</span></div>
@@ -9609,7 +9604,6 @@ window.OM_RP_UI = (() => {
     const ST = A().ST;
     const all = allSpeakers();
     const have = new Set(all.map(x => x.key));
-    const C = spkConf();
     const bs = battleSpkKeys(have);
     const pins = bspkPins().filter(k => have.has(k) && !bs.keys.includes(k)); /* 배틀에 나온 사람은 앞 칸에 이미 있다 */
     const cur = ST.chatAs || 'gm';
@@ -10210,7 +10204,6 @@ window.OM_RP_UI = (() => {
     const mine = ST.role === 'seat' ? ((ST.state.pub || {})[ST.seat] || {}).vote || {} : {};
     const myOpt = mine.id === v.id && canVote(v) ? mine.opt : '';
     const hide = v.open && v.blind && !g;
-    const max = Math.max(1, ...Object.values(t.n || {}));
     const seats = voteSeats(v);
     const mayVote = v.open && canVote(v);
     const win = v.res ? v.res.win || [] : [];

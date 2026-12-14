@@ -2679,9 +2679,7 @@
     const m = b.mons[mid];
     const L = [];
     if (!m) return L;
-    const t = (b.trainers || {})[m.tid];
     const MT = DB().ment || {};
-    const la = leadAcc(m);
     /* 10-24 망령: 「통솔」 명중 강화 문구는 로그에 쓰지 않는다 (공격 창 명중 배율 칸에 자동) */
     const tm = (MT.trait || {})[mentKey(m.ability)];
     if (m.ability && tm) L.push(mentText(tm, m.name, m.ability));
@@ -4016,7 +4014,6 @@
   /* 턴 개시: 선행 입력한 지령·명령의 횟수를 미리 깎는다 (맵툴 set_turn_start). 주인의 호령(tc 7)은 능력·회복이 횟수를 같이 쓴다 */
   function chargeOne(t, data, b, used, T, bor, tid) {
     t.orderCount = t.orderCount || {};
-    const tc = OO().styles(t).tc;
     t.pcList =
       {}; /* 11-03 20:47 (이토리 시온 「지령 선행 입력이 턴 개시에 자동 발동됐는데 횟수가 안 빠졌다」): 이번 턴에 무엇을 깎았는지 남긴다 — 깎은 뒤에 넣거나 바꾼 지령은 발동 때 깎는다 */
     for (const mid in data.mons || {}) {

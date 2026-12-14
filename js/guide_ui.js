@@ -1707,7 +1707,6 @@ window.OM_GUIDE_UI = (() => {
       pg = c.pages[G.p];
     G.seen[c.id + '.' + G.p] = 1;
     keep();
-    const q = G.q.trim().toLowerCase();
     const done = c2 => c2.pages.every((_, i) => G.seen[c2.id + '.' + i]);
     const no = i => String(i + 1).padStart(2, '0');
     const gd = guide();

@@ -283,10 +283,8 @@ window.OM_CTIMER = (() => {
       A().toast(op === 'open' ? `씬 오픈 — ${n}` : '씬을 닫았다');
     } finally {
       PLBUSY = 0;
-      LASTPL = '';
     }
   }
-  let LASTPL = '';
   function plFreeHtml() {
     const cur = curScene();
     return `<div class="ctr1"><span class="ctl">${cur ? '▶ ' + esc(cur.n || '씬') : '씬 없음'}</span></div><div class="ctr2"><button class="ctb" data-ct="psopen" title="씬을 연다 — [씬 오픈] 공지 · 로그 구역 (GM 이 없어도 된다)">▶ 씬 오픈</button>${cur ? `<button class="ctb endb" data-ct="psend" title="지금 씬을 닫는다 — [씬 종료] 공지 · 로그 구역 끝">■ 씬 종료</button>` : ''}</div>`;
@@ -456,8 +454,7 @@ window.OM_CTIMER = (() => {
     }
     return '';
   }
-  let LAST = '',
-    WARN = {},
+  let WARN = {},
     OPENING = 0;
   function beep(f) {
     try {

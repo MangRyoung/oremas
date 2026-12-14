@@ -145,7 +145,6 @@
   }
   function enemyTids(c, tid) {
     const b = c.b;
-    const t = (b.trainers || {})[tid] || {};
     return Object.keys(b.trainers || {}).filter(k => k !== tid && (b.trainers[k] || {}).side && !sameT(k, tid, b));
   }
   function timeBlocked(c, tid) {

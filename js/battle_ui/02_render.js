@@ -39,7 +39,6 @@
       ...ROOMS.filter(r => (f.rooms || {})[r] > 0).map(r => `${r} ${f.rooms[r]}T`),
       ...ETC.filter(r => (f.etc || {})[r] > 0).map(r => `${r} ${f.etc[r]}T`)
     ].filter(Boolean);
-    const mySide = c.mgr ? 'left' : ((b.trainers || {})[myTrainers(c)[0]] || {}).side || 'left';
     /* 11-03 감우: #scene 을 통째로 다시 그리면 치고 있던 입력칸(지시 상세 · 우선도 · 제한 시간)의 포커스가 빠졌다 — rp_ui 처럼 어느 칸이었는지(id 또는 data 열쇠) 와 커서를 기억했다가 그린 뒤 되찾는다.
      지시 입력 영역(#cmdForm)은 HTML 이 지난번과 같으면 옛 요소를 그대로 다시 붙인다 (접힌 칸 · 스크롤 유지) */
     const FK = x =>
@@ -1319,10 +1318,6 @@
     const ids = ((b.sides || {})[side] || {}).trainers || [];
     const trs = b.trainers || {};
     const seats = c.ST.state.seats || {};
-    const feB =
-      window.OM_STAGE_UI && (c.mgr ? ids.length : ids.some(t => ownT(c, t)))
-        ? `<button class="btn xs" data-act="stagemgr" data-side="${side}" title="${c.mgr ? '트레이너 · 포켓몬이 각자 가진' : '내 트레이너 · 포켓몬의'} 필드 · 스타디움 · 이계를 펼친다">필드 전개</button>`
-        : '';
     /* 10-25 망령: 한 진영에 트레이너가 둘 이상이면(개인전 · 따로 세우기) 함께 지시 · 필드 전개 · 동시 내밀기를 머리 줄에 이름 붙여 늘어놓지 않고, 각 트레이너 칸 안에 따로 단다 */
     const multi = ids.length > 1;
     const perT = tid => {
@@ -1330,17 +1325,9 @@
       const t = trs[tid];
       if (!t) return '';
       const own = c.gm || ownT(c, tid);
-      const fe =
-        window.OM_STAGE_UI && (c.mgr || ownT(c, tid))
-          ? `<button class="btn xs" data-act="stagemgr" data-side="${side}" data-tid="${tid}" title="${esc(t.name || '')}의 트레이너 · 포켓몬이 가진 필드 · 스타디움 · 이계를 펼친다">필드 전개</button>`
-          : '';
       const sm = own
         ? `<label class="btn xs ${simOn(b, tid) ? 'pri' : 'ghost'} simtg" title="켜면 ${esc(t.name || '')}은(는) 「등장」 대신 「내밀기 예약」 — 「시합 개시」·「내밀기 실행」 때 예약한 포켓몬이 양쪽 동시에 나온다"><input type="checkbox" data-act="simul" data-tid="${tid}" ${simOn(b, tid) ? 'checked' : ''}> 동시 내밀기</label>`
         : '';
-      const spb =
-        window.OM_SP_UI && window.OM_SP_UI.canOpen('', tid)
-          ? `<button class="btn xs spbtn" data-act="spmgr" data-side="${side}" data-tid="${tid}" title="SP (서포터) — 밖에서 돕는 조력자의 한 수">SP</button>`
-          : '';
       const sb =
         stxOk(c, tid) && window.OM_STATUS_UI
           ? `<button class="btn xs ghost" data-act="stx" data-tid="${tid}" title="PT 요약 — 포켓몬 · 소지품 착용 · 소지품 소켓">요약</button>`
@@ -1433,18 +1420,11 @@
           : '';
     })()}${canLoad(c) && !simSide(b, side) ? (c.gm ? `<button class="btn xs" data-act="addpick" data-side="${side}" title="이 진영에 파티를 불러오거나, 지원 폴더에서 포켓몬만 부른다">+ 추가 ▾</button>` : `<button class="btn xs" data-act="load" data-side="${side}" title="${c.mgr ? '이 진영에 파티를 불러온다' : '내 자리로 파티를 불러온다 (불러온 사람이 지시)'}">+ 파티</button>`) : ''}</div>${(() => {
       /* 10-21 망령: 좌측 벤치 아래 줄 — 왼쪽 필드 전개, 오른쪽(+ 파티 밑) 동시 내밀기 · 내밀기 실행 */
-      const fe =
-        window.OM_STAGE_UI && (c.mgr ? ids.length : ids.some(t => ownT(c, t)))
-          ? `<button class="btn xs" data-act="stagemgr" data-side="${side}" title="${c.mgr ? '트레이너 · 포켓몬이 각자 가진' : '내 트레이너 · 포켓몬의'} 필드 · 스타디움 · 이계를 펼친다">필드 전개</button>`
-          : '';
       /* 함께 지시는 머리 줄 「+ 파티」 왼쪽으로 옮겼다 (10-25) */ /* 10-24 망령: 함께 지시 · 필드 전개도 이 줄 왼쪽으로 (벤치 맨 아래에 있으면 밀려 안 보였다) */
       const sm =
         simTg; /* 10-25 망령: 동시 내밀기는 제목줄 대신 이 줄 오른쪽(+ 파티 밑 빈 곳) — 제목줄에 두면 「+ 파티」가 밀려 칸이 하나 더 생겼다 */
       if (multi) return ''; /* 여럿이면 각 트레이너 칸에 (perT) */
-      const spb =
-        window.OM_SP_UI && window.OM_SP_UI.canOpen(side, '')
-          ? `<button class="btn xs spbtn" data-act="spmgr" data-side="${side}" title="SP (서포터) — 밖에서 돕는 조력자의 한 수">SP</button>`
-          : ''; /* 10-25 망령: SP(서포터) — 필드 전개 옆 */
+      /* 10-25 망령: SP(서포터) — 필드 전개 옆 */
       const cb = ids.length === 1 ? cardBtn(c, ids[0]) : '';
       const sb =
         ids.length === 1 && stxOk(c, ids[0]) && window.OM_STATUS_UI
@@ -1471,7 +1451,6 @@
     const own = c.gm || tid === c.seat || ownT(c, tid);
     if (!own) return '';
     const n = D.handCount(tid);
-    const t = (c.b.trainers || {})[tid] || {};
     return `<button class="btn xs ghost cardtg ${n ? '' : 'empty'}" data-act="cards" data-tid="${tid}" title="손패에서 카드를 쓴다 · 무덤(버린 카드)에서 되돌리기도 여기서">🃏 카드 <b>${n}</b></button>`;
   }
   function sidePanel(c, side, ready) {
@@ -1480,7 +1459,6 @@
     const ids = (((b.sides || {})[side] || {}).trainers || []).filter(t => trs[t]);
     if (!ids.length) return '';
     const mine = myTrainers(c);
-    const ph = +b.phase || 0;
     const blocks = ids
       .map(tid => {
         const t = trs[tid];

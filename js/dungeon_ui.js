@@ -798,8 +798,6 @@ window.OM_DG_UI = (() => {
       );
     }
     const evH = ev.length ? `<div class="dgrp-ev">${ev.join('')}</div>` : '';
-    const pt = ptHTML(d);
-    const mn = ptMin();
     return hudHTML(d, false) + enc + evH;
   }
   /* 10-26 망령: PT 칸이 왼쪽 위에서 왼쪽 스탠딩 · 대사창과 겹쳤다 — 오른쪽 지도 아래로 옮긴다 (지도를 접으면 위로 올라간다) */
@@ -3225,8 +3223,7 @@ window.OM_DG_UI = (() => {
           }
         }
       }
-      let alTxt = '';
-      if (al && ak !== 'n' && an) alTxt = await alAdd(an, ak === 'w' ? '배틀 승리' : '배틀 패배');
+      if (al && ak !== 'n' && an) await alAdd(an, ak === 'w' ? '배틀 승리' : '배틀 패배');
       if (ak === 'w' || ak === 'l')
         try {
           await gimEvent(ak === 'w' ? 'win' : 'lose', {});

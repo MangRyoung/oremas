@@ -906,7 +906,6 @@ window.OM_DG_GIM = (() => {
                 name: p.name,
                 text: p.eff || '',
                 save: async auto => {
-                  const d = dOf();
                   Object.assign(E, { gim: snapE.gim, mq: snapE.mq, tab: 'mq', dirty: true });
                   if (auto) E.mq[i].auto = auto;
                   else delete E.mq[i].auto;

@@ -257,7 +257,6 @@ window.OM_NOTES = (() => {
       return;
     }
     const R = (A().ST.state.roster || {}).trainers || {};
-    const fresh = ids.filter(id => !Object.values(R).some(t => t.id === id || t.mkId === id));
     const SU = window.OM_SHEET_UI;
     if (!SU || !SU.importTrainer) return A().toast('시트 화면이 아직 준비되지 않았다 — 새로 고친 뒤 다시');
     let n = 0;
@@ -1767,7 +1766,7 @@ window.OM_NOTES = (() => {
   }
   /* 방 → 노트 */
   async function livePush(s, secret) {
-    const { docs, md, sp, sid } = await liveDocs(s, secret);
+    const { docs, md, sid } = await liveDocs(s, secret);
     const cur = curMapS();
     const W = +md.data.w || (cur.img && cur.img.w) || 1000,
       H = +md.data.h || (cur.img && cur.img.h) || 700;

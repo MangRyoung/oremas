@@ -1682,7 +1682,6 @@
         $('#amhd', md).innerHTML =
           `<span class="amty" style="background:${col.bg};color:${col.fg}">${esc(S().typeKo(tyOf(mv)) || mv.type || '')}</span><b>${esc(mv.name || '')}</b><span class="dim">${esc(mv.cat || '')} · 위력 ${mv.pow || '-'} · 명중 ${mv.acc || '필중'}${mv.prio ? ' · 우선 ' + mv.prio : ''} · ${esc(mv.range || '')}${mv.tag && mv.tag !== '-' ? ' · ' + esc(mv.tag) : ''}</span>`;
       }
-      const T0 = tyOf(mv);
       const wm = WEATHER_MUL[UMA ? '' : wxNow(b)] || {};
       /* 11-07 망령 「복합기 날씨는 둘 다 곱하기」: 기술의 모든 타입(같은 타입은 한 번)마다 날씨 배율을 곱한다 — 쾌청 불꽃(물) ×1.5 × ×0.5 = ×0.75 */ {
         const TW = [...new Set(mtys(mv))];
@@ -3154,8 +3153,7 @@
           mods.names = (mods.names || []).concat([{ key: '_ko', who: atk.id, txt: `「${mv.name}」 ${def.name} 소지품 있음 — 위력 ×1.5 (${powT})` }]);
         } /* 11-06 탁쳐서떨구기: 뺄 수 있는 소지품을 지닌 대상만 (점착이어도) */
         /* 미스트필드: 땅 위 대상이 받는 드래곤 반감 · 눈(싸라기눈) 얼음 타입 방어 1.5 · 모래바람 바위 타입 특방 1.5 · 원더룸 방어↔특방 실수치 */
-        const dTy = tysOf(def),
-          dS = g('adef').value || (mv.cat === '특수' ? 'specialdefense' : 'defense');
+        const dS = g('adef').value || (mv.cat === '특수' ? 'specialdefense' : 'defense');
         const fieldT = n('afield') * (f.terrain.type === '미스트필드' && moveTypes.includes('Dragon') && grd(def) ? 0.5 : 1);
         const { v: defMul, wt } = UMB(def) ? { v: 1, wt: '' } : wxDefMul(b, def, dS); /* 51-2 ⑫ 만능우산 */
         if (defMul !== 1 && mods.names)
@@ -3407,9 +3405,6 @@
           `${ACCNOTE ? ACCNOTE + '\n' : ''}【공격】 ${atk.name} 『${mv.name}』${RF ? ' · 반사 공격(「' + String(RF.by || '반사') + '」)' : ''}${PV && res.some(r => r.def.id === PV.id) ? (pursuitX2(mv) ? ' · 따라가때리기 ×2' : ' · 따라가때리기') : ''} ${ATY ? esc(S().typeKo(ATY)) + '(타입 변경)' : skinOf(atk, mv) ? esc(S().typeKo(skinOf(atk, mv).ty)) + '(' + esc(skinOf(atk, mv).name) + ')' : rndOf(mv) ? esc(S().typeKo(rndOf(mv))) + '(무작위)' : esc(mv.type || '')} ${mv.cat || ''}${+g('apow').value ? ' 위력 ' + g('apow').value : ''}
 ${(() => {
   const t = (($('#amef', md) || {}).textContent || '').match(/^(?:【(?:[^【】]|【[^【】]*】)*】\s*)+/);
-  const ch = chgList()
-    .filter(x => x.g !== 'mul' && !['ahelp', 'acharge', 'alife', 'aadapt', 'abelt'].includes(x.id))
-    .map(x => x.t);
   const parts = [
     ...(t
       ? t[0]
