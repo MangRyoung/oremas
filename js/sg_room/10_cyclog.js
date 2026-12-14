@@ -57,7 +57,9 @@
     const list = rows.length
       ? `<ul class="sgb-cycrows">${rows.map(cycRowHtml).join('')}</ul>`
       : '<div class="small muted">아직 판정 · 결과가 없어요</div>';
-    const kind = cell.kind ? `<span class="sgb-meta">${esc(cell.kind)}</span>` : '';
+    const kind =
+      (cell.kind ? `<span class="sgb-meta">${esc(cell.kind)}</span>` : '') +
+      (cell.place ? `<span class="sgb-meta">📍 ${esc(cell.place)}</span>` : '');
     return `<div class="sgb-cycscene ${now ? 'now' : ''}"><div class="row sgb-hallhead">${face}<b>${esc(cell.n || '장면 밖')}</b>${kind}${now ? '<span class="sgb-meta">지금 장면</span>' : ''}<span class="sgb-sp"></span>${del}</div>${decl}${list}</div>`;
   }
   /* 페이즈 칸 — 메인 사이클 1 ~ 모두, 그리고 클라이맥스. 기록에만 있는 사이클(모두를 줄인 경우)도 보인다 */

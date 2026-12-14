@@ -174,12 +174,16 @@
   }
   async function applySceneRow(table, row, roll) {
     const ops = [[['battle', 'sg', 'scene', 'place'], row.n || '']];
+    const sceneKey = (meta().scene || {}).key;
+    if (sceneKey && row.n && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'place'], row.n]);
     if (row.bg) ops.push([['rp', 'bg'], { src: row.bg, name: row.n || table.name, at: Date.now() }]);
     if (row.bgm) ops.push([['rp', 'bgm'], { src: row.bgm, title: row.bgmTitle || row.n || '', group: '', at: Date.now() }]);
     await A().setMany(ops);
     const head = roll ? `🎲 ${table.name} 2D6 = ${roll}` : table.name;
     A().sysLog(`【장면표】 ${head} → ${row.n || '(이름 없는 장면)'}${row.msg ? '\n' + row.msg : ''}`, 'battle');
   }
+  /* 12-14 전체 검토: 새 장면표는 2~12 빈 줄 11개로 시작해서, 고르기 창에 「(이름 없음) · 배경 없음」 카드만 가득했다 — 아무것도 안 적은 줄은 카드로 안 띄우고 굴림에도 안 걸린다 */
+  const sceneRowBlank = row => !row || !(row.n || row.bg || row.bgm || row.msg);
   /* 고른 값: 「표|@」 = 2D6 으로 굴리기 · 「표|줄 번호」 = 그 줄 */
   function pickSceneRow(value) {
     const [tableId, which] = value.split('|');
@@ -187,9 +191,9 @@
     if (!table) return;
     if (which !== '@') return applySceneRow(table, table.rows[+which], 0);
     const roll = d6() + d6();
-    const row = table.rows.find(r => +r.no === roll);
+    const row = table.rows.find(r => +r.no === roll && !sceneRowBlank(r));
     if (row) return applySceneRow(table, row, roll);
-    A().sysLog(`【장면표】 🎲 ${table.name} 2D6 = ${roll} → 그 눈의 줄이 표에 없어요`, 'battle');
+    A().sysLog(`【장면표】 🎲 ${table.name} 2D6 = ${roll} → 그 눈의 장면이 표에 비어 있어요`, 'battle');
   }
   /* 12-01 망령 「장소는 효과도 안보여주고 저렇게 투박하게 리스트업 해가지고 되겠어?」: 장면표 · 전장을 고르는 목록(select)을 그림 · 효과가 보이는 카드 창으로.
      장면표 카드 = 배경 그림 · 2D6 눈 · 장면 이름 · BGM · 전환 메시지 / 전장 카드 = 그림 글자 · 이름 · 자동으로 드는 효과 */
@@ -203,7 +207,7 @@
     const body = tables
       .map(
         t =>
-          `<div class="sgb-cardhead"><b>${esc(t.name)}</b><button type="button" class="btn sm pri" data-scenerow="${esc(t.id)}|@">🎲 2D6 으로 굴리기</button></div><div class="sgb-cards">${t.rows.map((row, i) => sceneCardHtml(t, row, i)).join('')}</div>`
+          `<div class="sgb-cardhead"><b>${esc(t.name)}</b><button type="button" class="btn sm pri" data-scenerow="${esc(t.id)}|@">🎲 2D6 으로 굴리기</button></div><div class="sgb-cards">${t.rows.map((row, i) => (sceneRowBlank(row) ? '' : sceneCardHtml(t, row, i))).join('') || '<div class="sgb-note">아직 적어 둔 장면이 없어요 — 세션 노트 「장면표」에서 채워요.</div>'}</div>`
       )
       .join('');
     const empty = '<div class="sgb-note">이어 둔 세션 노트 캠페인에 장면표가 없어요 — 세션 노트 시트 탭 「장면표」에서 만들어요.</div>';

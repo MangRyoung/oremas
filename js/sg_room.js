@@ -1411,10 +1411,12 @@ window.OM_SG_UI = (() => {
   const shotKind = c => (c.shot && c.shot.label) || (c.shot && c.shot.melee ? '접근전' : '사격전');
   /* 고를 분야가 생기면 고르는 사람 화면에 창이 바로 뜬다(같은 건은 한 번만 — 닫았으면 내 칸의 단추로 다시 연다) */
   /* 생명력이 다 떨어졌고(걸린 대미지 · 고르기가 없고) 아직 탈락 처리를 안 한 닌자 — 08_fall 의 창을 띄울 때 */
-  const fallen = c => !c.out && !c.lastStrike && !+c.hurt && !c.shot && lifeLeft(c) === 0;
+  /* 12-14 전체 검토: 「전투 끝」이 탈락 표시를 풀면 생명력 0 인 닌자에게 같은 창이 다시 떴다 — 행동불능을 고른 닌자는 fell 을 적어 두고 다시 묻지 않는다(생명력이 돌아오면 fell 은 잊는다) */
+  const fallen = c => !c.out && !c.fell && !c.lastStrike && !+c.hurt && !c.shot && lifeLeft(c) === 0;
   const SHOT_ASKED = new Set();
   function askShots(list) {
     const myTurn = id => mine(id) || (isGm() && !seated(id));
+    list.filter(c => c.fell && lifeLeft(c) > 0 && myTurn(c.id)).forEach(c => A().set(path(c.id, 'fell'), null));
     const asks = list
       .filter(c => !c.out)
       .flatMap(c => [
@@ -2189,7 +2191,7 @@ window.OM_SG_UI = (() => {
       A().closeModal();
       if (b.dataset.fallpick === 'will') return openWill(id);
       if (b.dataset.fallpick === 'strike') return startLastStrike(id);
-      A().setMany([[path(id, 'out'), true], ...followerOutOps(id)]);
+      A().setMany([[path(id, 'out'), true], [path(id, 'fell'), true], ...followerOutOps(id)]);
       A().sysLog(`${c.name} — 생명력 0: 행동불능(전투 탈락)`, 'battle');
     });
   }
@@ -2745,7 +2747,9 @@ window.OM_SG_UI = (() => {
     const list = rows.length
       ? `<ul class="sgb-cycrows">${rows.map(cycRowHtml).join('')}</ul>`
       : '<div class="small muted">아직 판정 · 결과가 없어요</div>';
-    const kind = cell.kind ? `<span class="sgb-meta">${esc(cell.kind)}</span>` : '';
+    const kind =
+      (cell.kind ? `<span class="sgb-meta">${esc(cell.kind)}</span>` : '') +
+      (cell.place ? `<span class="sgb-meta">📍 ${esc(cell.place)}</span>` : '');
     return `<div class="sgb-cycscene ${now ? 'now' : ''}"><div class="row sgb-hallhead">${face}<b>${esc(cell.n || '장면 밖')}</b>${kind}${now ? '<span class="sgb-meta">지금 장면</span>' : ''}<span class="sgb-sp"></span>${del}</div>${decl}${list}</div>`;
   }
   /* 페이즈 칸 — 메인 사이클 1 ~ 모두, 그리고 클라이맥스. 기록에만 있는 사이클(모두를 줄인 경우)도 보인다 */
@@ -3082,12 +3086,16 @@ window.OM_SG_UI = (() => {
   }
   async function applySceneRow(table, row, roll) {
     const ops = [[['battle', 'sg', 'scene', 'place'], row.n || '']];
+    const sceneKey = (meta().scene || {}).key;
+    if (sceneKey && row.n && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'place'], row.n]);
     if (row.bg) ops.push([['rp', 'bg'], { src: row.bg, name: row.n || table.name, at: Date.now() }]);
     if (row.bgm) ops.push([['rp', 'bgm'], { src: row.bgm, title: row.bgmTitle || row.n || '', group: '', at: Date.now() }]);
     await A().setMany(ops);
     const head = roll ? `🎲 ${table.name} 2D6 = ${roll}` : table.name;
     A().sysLog(`【장면표】 ${head} → ${row.n || '(이름 없는 장면)'}${row.msg ? '\n' + row.msg : ''}`, 'battle');
   }
+  /* 12-14 전체 검토: 새 장면표는 2~12 빈 줄 11개로 시작해서, 고르기 창에 「(이름 없음) · 배경 없음」 카드만 가득했다 — 아무것도 안 적은 줄은 카드로 안 띄우고 굴림에도 안 걸린다 */
+  const sceneRowBlank = row => !row || !(row.n || row.bg || row.bgm || row.msg);
   /* 고른 값: 「표|@」 = 2D6 으로 굴리기 · 「표|줄 번호」 = 그 줄 */
   function pickSceneRow(value) {
     const [tableId, which] = value.split('|');
@@ -3095,9 +3103,9 @@ window.OM_SG_UI = (() => {
     if (!table) return;
     if (which !== '@') return applySceneRow(table, table.rows[+which], 0);
     const roll = d6() + d6();
-    const row = table.rows.find(r => +r.no === roll);
+    const row = table.rows.find(r => +r.no === roll && !sceneRowBlank(r));
     if (row) return applySceneRow(table, row, roll);
-    A().sysLog(`【장면표】 🎲 ${table.name} 2D6 = ${roll} → 그 눈의 줄이 표에 없어요`, 'battle');
+    A().sysLog(`【장면표】 🎲 ${table.name} 2D6 = ${roll} → 그 눈의 장면이 표에 비어 있어요`, 'battle');
   }
   /* 12-01 망령 「장소는 효과도 안보여주고 저렇게 투박하게 리스트업 해가지고 되겠어?」: 장면표 · 전장을 고르는 목록(select)을 그림 · 효과가 보이는 카드 창으로.
      장면표 카드 = 배경 그림 · 2D6 눈 · 장면 이름 · BGM · 전환 메시지 / 전장 카드 = 그림 글자 · 이름 · 자동으로 드는 효과 */
@@ -3111,7 +3119,7 @@ window.OM_SG_UI = (() => {
     const body = tables
       .map(
         t =>
-          `<div class="sgb-cardhead"><b>${esc(t.name)}</b><button type="button" class="btn sm pri" data-scenerow="${esc(t.id)}|@">🎲 2D6 으로 굴리기</button></div><div class="sgb-cards">${t.rows.map((row, i) => sceneCardHtml(t, row, i)).join('')}</div>`
+          `<div class="sgb-cardhead"><b>${esc(t.name)}</b><button type="button" class="btn sm pri" data-scenerow="${esc(t.id)}|@">🎲 2D6 으로 굴리기</button></div><div class="sgb-cards">${t.rows.map((row, i) => (sceneRowBlank(row) ? '' : sceneCardHtml(t, row, i))).join('') || '<div class="sgb-note">아직 적어 둔 장면이 없어요 — 세션 노트 「장면표」에서 채워요.</div>'}</div>`
       )
       .join('');
     const empty = '<div class="sgb-note">이어 둔 세션 노트 캠페인에 장면표가 없어요 — 세션 노트 시트 탭 「장면표」에서 만들어요.</div>';

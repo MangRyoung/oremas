@@ -27,7 +27,7 @@
       A().closeModal();
       if (b.dataset.fallpick === 'will') return openWill(id);
       if (b.dataset.fallpick === 'strike') return startLastStrike(id);
-      A().setMany([[path(id, 'out'), true], ...followerOutOps(id)]);
+      A().setMany([[path(id, 'out'), true], [path(id, 'fell'), true], ...followerOutOps(id)]);
       A().sysLog(`${c.name} — 생명력 0: 행동불능(전투 탈락)`, 'battle');
     });
   }
