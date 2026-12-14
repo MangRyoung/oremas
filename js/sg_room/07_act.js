@@ -221,9 +221,14 @@
     if (stop) return `<small class="muted">${esc(stop)}</small>`;
     if (!base.target) return `<span class="sgb-sp"></span><button type="button" class="btn sm pri" data-ougi="${index}|">오의 쓰기</button>`;
     if (!foes.length) return '<small class="muted">사거리 안에 고를 수 있는 상대가 없어요</small>';
-    const input = base.many ? `type="checkbox" data-ougipick="${index}" checked` : `type="radio" name="sgbOugi${index}" data-ougipick="${index}"`;
+    /* 12-14 전체 검토: 범위공격은 사거리 안 모두가 처음부터 골라져 있어 내 종자(와 내 주인)까지 맞았다 — 그 둘은 꺼 둔 채로 시작한다(눌러서 넣을 수는 있다) */
+    const mineSide = t => t.master === c.name || (c.master && c.master === t.name);
+    const input = t =>
+      base.many
+        ? `type="checkbox" data-ougipick="${index}" ${mineSide(t) ? '' : 'checked'}`
+        : `type="radio" name="sgbOugi${index}" data-ougipick="${index}"`;
     const limit = base.many ? (cap ? MOD_AUTO[cap].maxTargets : 99) : 1;
-    return `${foes.map(t => targetChipHtml(t, input)).join('')}<span class="sgb-sp"></span><button type="button" class="btn sm pri" data-ougimany="${index}|${limit}">오의 쓰기${base.many && cap ? ` (${limit}명까지)` : ''}</button>`;
+    return `${foes.map(t => targetChipHtml(t, input(t))).join('')}<span class="sgb-sp"></span><button type="button" class="btn sm pri" data-ougimany="${index}|${limit}">오의 쓰기${base.many && cap ? ` (${limit}명까지)` : ''}</button>`;
   }
   function ougiCardHtml(c, o, index, others) {
     const key = c.id + '|' + o.n;

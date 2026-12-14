@@ -202,6 +202,12 @@
   }
   /* 12-01 망령 「응」(다시 굴림 묻기): 판정이 실패했고 본인에게 신통환이 있으면 쓸지 묻고(04_reroll askReroll), 답할 때까지 결과(펌블 대미지 · 돌려주는 값)를 미룬다.
      그 밖에는 예전처럼 카드 한 장에 결과 줄까지 적는다 */
+  /* 완전성공(오의)을 써 둔 닌자의 판정: 굴리지 않고 성공으로 적는다(스페셜 · 펌블 아님) */
+  async function sureWin(id, tag) {
+    await A().set(path(id, 'sure'), null);
+    A().sysLog(`【판정】 ${tag} — 완전성공: 굴리지 않고 성공(달성치 10)`, 'battle');
+    return { ok: true, fumble: false, special: false };
+  }
   async function judge(id, skill, opt) {
     const c = charOf(id);
     const auto = targetOf(id, skill);
@@ -225,6 +231,11 @@
     if (waved) {
       if (opt.then) await opt.then(waved);
       return waved;
+    }
+    if (c.sure) {
+      const won = await sureWin(id, tag);
+      if (opt.then) await opt.then(won);
+      return won;
     }
     const base = label.replace(REROLL_MARK, '');
     const judgeId = await noteJudge(id, tag, (why, dice) =>

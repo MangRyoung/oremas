@@ -48,7 +48,7 @@
       .filter(plotter)
       .map(
         nid =>
-          `<div class="sgb-askrow"><b>${esc(charOf(nid).name)}</b><button type="button" class="btn pri" data-rruse="${esc(nid)}">${esc(ask.who[nid])} 쓰기</button><button type="button" class="btn ghost" data-rrpass="${esc(nid)}">넘기기</button></div>`
+          `<div class="sgb-askrow"><b>${esc(charOf(nid).name)}</b><button type="button" class="btn pri" data-rruse="${esc(nid)}">${esc(ask.who[nid])} 쓰기</button><button type="button" class="btn ghost" data-rrpass="${esc(nid)}">안 쓰기</button></div>`
       )
       .join('');
     const others = waiting.filter(nid => !plotter(nid)).map(nid => charOf(nid).name);

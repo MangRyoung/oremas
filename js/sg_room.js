@@ -539,6 +539,12 @@ window.OM_SG_UI = (() => {
   }
   /* 12-01 망령 「응」(다시 굴림 묻기): 판정이 실패했고 본인에게 신통환이 있으면 쓸지 묻고(04_reroll askReroll), 답할 때까지 결과(펌블 대미지 · 돌려주는 값)를 미룬다.
      그 밖에는 예전처럼 카드 한 장에 결과 줄까지 적는다 */
+  /* 완전성공(오의)을 써 둔 닌자의 판정: 굴리지 않고 성공으로 적는다(스페셜 · 펌블 아님) */
+  async function sureWin(id, tag) {
+    await A().set(path(id, 'sure'), null);
+    A().sysLog(`【판정】 ${tag} — 완전성공: 굴리지 않고 성공(달성치 10)`, 'battle');
+    return { ok: true, fumble: false, special: false };
+  }
   async function judge(id, skill, opt) {
     const c = charOf(id);
     const auto = targetOf(id, skill);
@@ -562,6 +568,11 @@ window.OM_SG_UI = (() => {
     if (waved) {
       if (opt.then) await opt.then(waved);
       return waved;
+    }
+    if (c.sure) {
+      const won = await sureWin(id, tag);
+      if (opt.then) await opt.then(won);
+      return won;
     }
     const base = label.replace(REROLL_MARK, '');
     const judgeId = await noteJudge(id, tag, (why, dice) =>
@@ -668,7 +679,7 @@ window.OM_SG_UI = (() => {
       .filter(plotter)
       .map(
         nid =>
-          `<div class="sgb-askrow"><b>${esc(charOf(nid).name)}</b><button type="button" class="btn pri" data-rruse="${esc(nid)}">${esc(ask.who[nid])} 쓰기</button><button type="button" class="btn ghost" data-rrpass="${esc(nid)}">넘기기</button></div>`
+          `<div class="sgb-askrow"><b>${esc(charOf(nid).name)}</b><button type="button" class="btn pri" data-rruse="${esc(nid)}">${esc(ask.who[nid])} 쓰기</button><button type="button" class="btn ghost" data-rrpass="${esc(nid)}">안 쓰기</button></div>`
       )
       .join('');
     const others = waiting.filter(nid => !plotter(nid)).map(nid => charOf(nid).name);
@@ -909,7 +920,7 @@ window.OM_SG_UI = (() => {
   const RECALL_MOD = 3;
   /* 12-01 21:40 머리 줄이 길어져 이름이 밀리던 것: 회상 단추와 꼬리표(파랑 · 종자 · 예측 · 요마화)는 패널의 상태이상 줄에 둔다 */
   const recallHtml = c =>
-    isGm() && !c.recalled
+    canEdit(c.id) && !c.recalled
       ? `<button type="button" class="sgb-tag" data-recall="${esc(c.id)}" title="회상 장면 — 클라이맥스에 한 번, 【비밀】을 공개하고 다음 판정 +3 또는 대미지 +1">회상</button>`
       : '';
   function openRecall(id) {
@@ -935,6 +946,9 @@ window.OM_SG_UI = (() => {
       `【회상 장면】 ${c.name} — 【비밀】을 공개하고 ${targetId ? `${charOf(targetId).name}에게 접근전 대미지 +1` : `다음 판정에 +${RECALL_MOD}`}`,
       'battle'
     );
+    /* 12-14 전체 검토: 「비밀을 공개하고」라고만 적고 비밀 글은 안 나갔다 — 시트를 읽을 수 있는 화면(본인 · GM)이면 비밀 글도 함께 공개한다 */
+    const secret = secretOf(sheetOf(id));
+    if (secret) A().sysLog(`【${c.name}의 비밀】\n${secret}`, 'battle');
     if (targetId) await meleeDamage(targetId, 1);
   }
   /* ── 조각 04_yoma.js — 종자 · 일반인 · 요마화 ── */
@@ -1569,7 +1583,7 @@ window.OM_SG_UI = (() => {
     범위공격: { target: true, many: true, range: 3, dmg: { kind: '사격전', n: 2 } },
     불사신: { heal: true },
     절대방어: { guard: 4 },
-    완전성공: { note: '완전성공 — 이 판정은 굴리지 않고 성공(달성치 10)이에요' },
+    완전성공: { sure: true, note: '완전성공 — 이 닌자의 다음 판정은 굴리지 않고 성공(달성치 10)이에요' },
     판정방해: { note: '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요' },
     추가인법: { note: '추가인법 — 정해 둔 인법을 써요' }
   };
@@ -1648,14 +1662,17 @@ window.OM_SG_UI = (() => {
       const roll = d6();
       const amount = Math.max(0, (fixed ? MOD_AUTO[fixed].healFrom : roll) - uses - modSum(o, 'healLess'));
       plan.lines.push(
-        `불사신 — ${fixed ? `【${fixed}】 ${MOD_AUTO[fixed].healFrom}` : `1D6(${roll})`} − 쓴 횟수 ${uses}${modSum(o, 'healLess') ? ` − ${modSum(o, 'healLess')}` : ''} = 생명력 ${amount}점 회복 (칸을 눌러 주세요)`
+        `불사신 — ${fixed ? `【${fixed}】 ${MOD_AUTO[fixed].healFrom}` : `1D6(${roll})`} − 쓴 횟수 ${uses}${modSum(o, 'healLess') ? ` − ${modSum(o, 'healLess')}` : ''} = 생명력 ${amount}점 회복`
       );
+      plan.heal = amount;
+      plan.healLabel = `불사신 『${o.n || '이름 없는 오의'}』`;
     }
     if (base.guard) {
       plan.guard = base.guard + modSum(o, 'guard');
       plan.lines.push(`절대방어 — 생명력 감소를 ${plan.guard}점까지 줄여요`);
     }
     if (base.note) plan.lines.push(base.note);
+    if (base.sure) plan.sure = true;
     if (modHas(o, 'payLife')) plan.lines.push(`【생명소비】 — 생명력 ${uses}점을 내야 해요 (칸을 눌러 주세요)`);
     for (const m of modsOf(o)) {
       if (MOD_AUTO[m]) continue;
@@ -1700,6 +1717,9 @@ window.OM_SG_UI = (() => {
   async function ougiEffect(now) {
     if ((now.lines || []).length) await A().sysLog(now.lines.join('\n'), 'battle');
     if (now.guard) await applyGuard(now.id, now.guard);
+    if (now.heal) await openHealMany(now.id, now.healLabel, now.heal);
+    /* 12-14 전체 검토: 완전성공도 글만 떴다 — 쓴 닌자에 sure 를 적어 두면 그 닌자의 다음 판정(judge)이 굴리지 않고 성공한다 */
+    if (now.sure) await A().set(path(now.id, 'sure'), true);
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
   }
   async function ougiHit(now, target) {
@@ -1964,9 +1984,14 @@ window.OM_SG_UI = (() => {
     if (stop) return `<small class="muted">${esc(stop)}</small>`;
     if (!base.target) return `<span class="sgb-sp"></span><button type="button" class="btn sm pri" data-ougi="${index}|">오의 쓰기</button>`;
     if (!foes.length) return '<small class="muted">사거리 안에 고를 수 있는 상대가 없어요</small>';
-    const input = base.many ? `type="checkbox" data-ougipick="${index}" checked` : `type="radio" name="sgbOugi${index}" data-ougipick="${index}"`;
+    /* 12-14 전체 검토: 범위공격은 사거리 안 모두가 처음부터 골라져 있어 내 종자(와 내 주인)까지 맞았다 — 그 둘은 꺼 둔 채로 시작한다(눌러서 넣을 수는 있다) */
+    const mineSide = t => t.master === c.name || (c.master && c.master === t.name);
+    const input = t =>
+      base.many
+        ? `type="checkbox" data-ougipick="${index}" ${mineSide(t) ? '' : 'checked'}`
+        : `type="radio" name="sgbOugi${index}" data-ougipick="${index}"`;
     const limit = base.many ? (cap ? MOD_AUTO[cap].maxTargets : 99) : 1;
-    return `${foes.map(t => targetChipHtml(t, input)).join('')}<span class="sgb-sp"></span><button type="button" class="btn sm pri" data-ougimany="${index}|${limit}">오의 쓰기${base.many && cap ? ` (${limit}명까지)` : ''}</button>`;
+    return `${foes.map(t => targetChipHtml(t, input(t))).join('')}<span class="sgb-sp"></span><button type="button" class="btn sm pri" data-ougimany="${index}|${limit}">오의 쓰기${base.many && cap ? ` (${limit}명까지)` : ''}</button>`;
   }
   function ougiCardHtml(c, o, index, others) {
     const key = c.id + '|' + o.n;
@@ -2392,6 +2417,42 @@ window.OM_SG_UI = (() => {
       A().sysLog(`${c.name} — 병량환: 상태이상 ${(c.hencho || [])[+b.dataset.healhen]} 풀림`, 'battle');
       removeHencho(id, +b.dataset.healhen);
     });
+  }
+  /* 12-14 전체 검토: 불사신은 「칸을 눌러 주세요」 글만 띄웠다 — 회복 점수만큼 잃은 분야 · 상태이상을 되돌린다.
+     되돌릴 것이 점수 이하면 묻지 않고 모두, 더 많으면 고르는 창(점수만큼까지). 요마화의 부정 칸은 못 되돌린다 */
+  async function healPicks(id, label, fields, henNames) {
+    const c = charOf(id);
+    /* 같은 상태이상이 겹쳐 걸려 있으면 이름마다 하나씩만 푼다(걸어 둔 잠금 locks 도 하나) */
+    const dropOne = (list, same) => henNames.reduce((left, name) => left.filter((x, k) => k !== left.findIndex(y => same(y) === name)), list || []);
+    const ops = fields.map(f => [path(id, 'life', f), null]);
+    if (henNames.length) ops.push([path(id, 'hencho'), dropOne(c.hencho, h => h)], [path(id, 'locks'), dropOne(c.locks, l => l.h)]);
+    if (ops.length) await A().setMany(ops);
+    const parts = [fields.length ? `${fields.join(' · ')} 생명력 회복` : '', henNames.length ? `상태이상 ${henNames.join(' · ')} 풀림` : ''].filter(
+      Boolean
+    );
+    A().sysLog(`${c.name} — ${label}: ${parts.join(' · ') || '회복할 것이 없어요'}`, 'battle');
+  }
+  function openHealMany(id, label, points) {
+    const c = charOf(id);
+    const lost = FIELDS.filter(f => (c.life || {})[f] === false && !(c.taint || []).includes(f));
+    const hens = [...new Set(c.hencho || [])];
+    if (points <= 0) return null;
+    if (lost.length + hens.length <= points) return healPicks(id, label, lost, hens);
+    const boxes = lost
+      .map(f => `<label class="sgb-many"><input type="checkbox" data-healf="${f}"> ${f}</label>`)
+      .concat(hens.map(h => `<label class="sgb-many"><input type="checkbox" data-healh="${esc(h)}"> ${henOf(h).icon || ''} ${esc(h)} 풀기</label>`));
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — ${esc(label)}</h2><span class="sp"></span><button class="btn ghost" data-x>나중에</button></div><div class="sgb-note">회복 ${points}점 — 되돌릴 생명력 분야나 풀 상태이상을 ${points}개까지 골라요.</div><div class="sgb-actline">${boxes.join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-healgo>회복하기</button></div>`
+    );
+    modal.addEventListener('click', e => {
+      if (!e.target.closest('[data-healgo]')) return;
+      const fields = [...modal.querySelectorAll('[data-healf]:checked')].map(x => x.dataset.healf);
+      const names = [...modal.querySelectorAll('[data-healh]:checked')].map(x => x.dataset.healh);
+      if (fields.length + names.length > points) return A().toast(`${points}개까지 골라 주세요 (지금 ${fields.length + names.length}개)`);
+      A().closeModal();
+      healPicks(id, label, fields, names);
+    });
+    return null;
   }
   const ITEM_AUTO = { 병량환: openHealPick, 신통환: id => redoJudge(id, '신통환'), 둔갑부: id => redoJudge(id, `${charOf(id).name}의 둔갑부`) };
   async function spendItem(id, index) {

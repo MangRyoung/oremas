@@ -39,7 +39,7 @@
     범위공격: { target: true, many: true, range: 3, dmg: { kind: '사격전', n: 2 } },
     불사신: { heal: true },
     절대방어: { guard: 4 },
-    완전성공: { note: '완전성공 — 이 판정은 굴리지 않고 성공(달성치 10)이에요' },
+    완전성공: { sure: true, note: '완전성공 — 이 닌자의 다음 판정은 굴리지 않고 성공(달성치 10)이에요' },
     판정방해: { note: '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요' },
     추가인법: { note: '추가인법 — 정해 둔 인법을 써요' }
   };
@@ -118,14 +118,17 @@
       const roll = d6();
       const amount = Math.max(0, (fixed ? MOD_AUTO[fixed].healFrom : roll) - uses - modSum(o, 'healLess'));
       plan.lines.push(
-        `불사신 — ${fixed ? `【${fixed}】 ${MOD_AUTO[fixed].healFrom}` : `1D6(${roll})`} − 쓴 횟수 ${uses}${modSum(o, 'healLess') ? ` − ${modSum(o, 'healLess')}` : ''} = 생명력 ${amount}점 회복 (칸을 눌러 주세요)`
+        `불사신 — ${fixed ? `【${fixed}】 ${MOD_AUTO[fixed].healFrom}` : `1D6(${roll})`} − 쓴 횟수 ${uses}${modSum(o, 'healLess') ? ` − ${modSum(o, 'healLess')}` : ''} = 생명력 ${amount}점 회복`
       );
+      plan.heal = amount;
+      plan.healLabel = `불사신 『${o.n || '이름 없는 오의'}』`;
     }
     if (base.guard) {
       plan.guard = base.guard + modSum(o, 'guard');
       plan.lines.push(`절대방어 — 생명력 감소를 ${plan.guard}점까지 줄여요`);
     }
     if (base.note) plan.lines.push(base.note);
+    if (base.sure) plan.sure = true;
     if (modHas(o, 'payLife')) plan.lines.push(`【생명소비】 — 생명력 ${uses}점을 내야 해요 (칸을 눌러 주세요)`);
     for (const m of modsOf(o)) {
       if (MOD_AUTO[m]) continue;
@@ -170,6 +173,9 @@
   async function ougiEffect(now) {
     if ((now.lines || []).length) await A().sysLog(now.lines.join('\n'), 'battle');
     if (now.guard) await applyGuard(now.id, now.guard);
+    if (now.heal) await openHealMany(now.id, now.healLabel, now.heal);
+    /* 12-14 전체 검토: 완전성공도 글만 떴다 — 쓴 닌자에 sure 를 적어 두면 그 닌자의 다음 판정(judge)이 굴리지 않고 성공한다 */
+    if (now.sure) await A().set(path(now.id, 'sure'), true);
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
   }
   async function ougiHit(now, target) {

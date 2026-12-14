@@ -131,6 +131,42 @@
       removeHencho(id, +b.dataset.healhen);
     });
   }
+  /* 12-14 전체 검토: 불사신은 「칸을 눌러 주세요」 글만 띄웠다 — 회복 점수만큼 잃은 분야 · 상태이상을 되돌린다.
+     되돌릴 것이 점수 이하면 묻지 않고 모두, 더 많으면 고르는 창(점수만큼까지). 요마화의 부정 칸은 못 되돌린다 */
+  async function healPicks(id, label, fields, henNames) {
+    const c = charOf(id);
+    /* 같은 상태이상이 겹쳐 걸려 있으면 이름마다 하나씩만 푼다(걸어 둔 잠금 locks 도 하나) */
+    const dropOne = (list, same) => henNames.reduce((left, name) => left.filter((x, k) => k !== left.findIndex(y => same(y) === name)), list || []);
+    const ops = fields.map(f => [path(id, 'life', f), null]);
+    if (henNames.length) ops.push([path(id, 'hencho'), dropOne(c.hencho, h => h)], [path(id, 'locks'), dropOne(c.locks, l => l.h)]);
+    if (ops.length) await A().setMany(ops);
+    const parts = [fields.length ? `${fields.join(' · ')} 생명력 회복` : '', henNames.length ? `상태이상 ${henNames.join(' · ')} 풀림` : ''].filter(
+      Boolean
+    );
+    A().sysLog(`${c.name} — ${label}: ${parts.join(' · ') || '회복할 것이 없어요'}`, 'battle');
+  }
+  function openHealMany(id, label, points) {
+    const c = charOf(id);
+    const lost = FIELDS.filter(f => (c.life || {})[f] === false && !(c.taint || []).includes(f));
+    const hens = [...new Set(c.hencho || [])];
+    if (points <= 0) return null;
+    if (lost.length + hens.length <= points) return healPicks(id, label, lost, hens);
+    const boxes = lost
+      .map(f => `<label class="sgb-many"><input type="checkbox" data-healf="${f}"> ${f}</label>`)
+      .concat(hens.map(h => `<label class="sgb-many"><input type="checkbox" data-healh="${esc(h)}"> ${henOf(h).icon || ''} ${esc(h)} 풀기</label>`));
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — ${esc(label)}</h2><span class="sp"></span><button class="btn ghost" data-x>나중에</button></div><div class="sgb-note">회복 ${points}점 — 되돌릴 생명력 분야나 풀 상태이상을 ${points}개까지 골라요.</div><div class="sgb-actline">${boxes.join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-healgo>회복하기</button></div>`
+    );
+    modal.addEventListener('click', e => {
+      if (!e.target.closest('[data-healgo]')) return;
+      const fields = [...modal.querySelectorAll('[data-healf]:checked')].map(x => x.dataset.healf);
+      const names = [...modal.querySelectorAll('[data-healh]:checked')].map(x => x.dataset.healh);
+      if (fields.length + names.length > points) return A().toast(`${points}개까지 골라 주세요 (지금 ${fields.length + names.length}개)`);
+      A().closeModal();
+      healPicks(id, label, fields, names);
+    });
+    return null;
+  }
   const ITEM_AUTO = { 병량환: openHealPick, 신통환: id => redoJudge(id, '신통환'), 둔갑부: id => redoJudge(id, `${charOf(id).name}의 둔갑부`) };
   async function spendItem(id, index) {
     const c = charOf(id);

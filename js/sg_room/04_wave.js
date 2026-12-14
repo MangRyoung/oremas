@@ -92,7 +92,7 @@
   const RECALL_MOD = 3;
   /* 12-01 21:40 머리 줄이 길어져 이름이 밀리던 것: 회상 단추와 꼬리표(파랑 · 종자 · 예측 · 요마화)는 패널의 상태이상 줄에 둔다 */
   const recallHtml = c =>
-    isGm() && !c.recalled
+    canEdit(c.id) && !c.recalled
       ? `<button type="button" class="sgb-tag" data-recall="${esc(c.id)}" title="회상 장면 — 클라이맥스에 한 번, 【비밀】을 공개하고 다음 판정 +3 또는 대미지 +1">회상</button>`
       : '';
   function openRecall(id) {
@@ -118,5 +118,8 @@
       `【회상 장면】 ${c.name} — 【비밀】을 공개하고 ${targetId ? `${charOf(targetId).name}에게 접근전 대미지 +1` : `다음 판정에 +${RECALL_MOD}`}`,
       'battle'
     );
+    /* 12-14 전체 검토: 「비밀을 공개하고」라고만 적고 비밀 글은 안 나갔다 — 시트를 읽을 수 있는 화면(본인 · GM)이면 비밀 글도 함께 공개한다 */
+    const secret = secretOf(sheetOf(id));
+    if (secret) A().sysLog(`【${c.name}의 비밀】\n${secret}`, 'battle');
     if (targetId) await meleeDamage(targetId, 1);
   }

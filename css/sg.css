@@ -509,3 +509,6 @@ button.sgb-tag{background:transparent;font-family:inherit;cursor:pointer}
 .sgb-skills button span{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-all;line-height:1.15}
 @media (max-width:760px){.sgb-skills button{font-size:10.5px;padding:2px 2px;gap:1px}.sgb-skills button b{font-size:10px}.sgb-skills{grid-template-columns:3px repeat(6,minmax(0,1fr) 3px)}}
 @media (max-width:760px){.sgb-rollbar{flex-wrap:wrap}.sgb-rollbar>b{flex:1 0 100%;overflow:visible}}
+/* 12-14 전체 검토(PL 자리): 다시 굴림 카드가 채팅 입력줄 · 휴대폰 아래 띠를 덮었다 — 그 위로 올린다 */
+.sgb-ask{bottom:76px}
+@media (max-width:640px){.sgb-ask{bottom:72px}}

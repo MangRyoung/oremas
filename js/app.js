@@ -6802,7 +6802,7 @@
     const seats = ST.state.seats || {};
     const ids = [...new Set(Object.keys(trs).concat(Object.keys(seats)))];
     const m =
-      openModal(`<div class="mhead"><h2>PL 로 보기 — 누구 자리?</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small muted">권한만 PL 로 바뀐다. 그 트레이너의 PL 이 보는 화면 그대로 보고, 그 자리로 말하고 지시할 수 있다. 「GM 으로」를 누르면 바로 돌아온다.</p>
+      openModal(`<div class="mhead"><h2>PL 로 보기 — 누구 자리?</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small muted">권한만 PL 로 바뀐다. 그 ${sysBattle() ? '자리' : '트레이너'}의 PL 이 보는 화면 그대로 보고, 그 자리로 말하고 지시할 수 있다. 「GM 으로」를 누르면 바로 돌아온다.</p>
   <ul class="pick">${ids
     .map(id => {
       const t = trs[id] || {};
