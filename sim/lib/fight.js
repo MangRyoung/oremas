@@ -31,7 +31,6 @@ async function attack(H, W, mid, idx, targets, o) {
     MA = W.OM_MOVEAUTO,
     S = W.OM_STATS,
     DB = W.OM_DB || {};
-  const R = Math.random.bind(W.Math);
   const rnd = () => W.Math.random();
   const c = FN.ctx();
   const b = c.b;

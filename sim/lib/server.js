@@ -1032,7 +1032,6 @@ function start(opt) {
         }
         const pl = Object.keys(built);
         if (pl.length < 3) throw new Error('검증용 시험 일행이 스냅샷에 없어요');
-        const AGg = AG.generate;
         dg = await C.verified(W, built, P.wildFrom(W, snap()), o.tier, {
           seed: o.seed,
           theme: o.theme,

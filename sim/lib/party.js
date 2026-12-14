@@ -236,7 +236,6 @@ function prepExtPick(win, t, mons) {
 function orders(win, t, opt) {
   prepExtPick(win, t, (opt || {}).mons);
   opt = opt || {};
-  const OD = win.OM_ORDERS;
   if (t.two) return prepSwap(win, ordersTwo(win, t, opt), opt.mons);
   return prepSwap(win, orders6(win, t, opt), opt.mons);
 }

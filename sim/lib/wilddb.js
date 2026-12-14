@@ -364,7 +364,6 @@ function buildV2(o) {
     }
     module.exports.clearCache();
   }
-  const n = entries.length;
   const cnt = {};
   for (const e of entries) cnt[e.origin + ' ' + e.pride] = (cnt[e.origin + ' ' + e.pride] || 0) + 1;
   return {

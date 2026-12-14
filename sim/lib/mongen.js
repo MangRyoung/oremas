@@ -595,7 +595,6 @@ function batch(rng, plan, used, opts) {
   let hi = 0;
   const tcount = Object.fromEntries(TYPES.map(t => [t, 0]));
   const TG = typeTargets(opts);
-  const N = Object.values(plan).reduce((a, b) => a + b, 0);
   let done = 0;
   for (const step of ['C', 'C+', 'B', 'B+', 'A'])
     for (let i = 0; i < (plan[step] || 0); i++) {

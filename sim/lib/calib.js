@@ -44,8 +44,7 @@ async function evalCfg(W, built, wf, tier, knobs, o) {
     bossWin = 0,
     bossTurns = 0,
     phases = 0,
-    endHp = 0,
-    preHp = 0;
+    endHp = 0;
   for (let s = 1; s <= g; s++) {
     /* 10-28: 지금 던전 생성기(autogen — 공통 Lv +5 · 체크 3~5 · 야생 DB · 휴식 · 경계도 규칙)로 만든다. 옛 gen.js 그대로 재려면 --raw 1 */ const dg =
       o.raw ? G.make(tier, knobs, (o.seed0 || 100) + s) : require('./autogen.js').generate({ tier, seed: (o.seed0 || 100) + s, knobs });

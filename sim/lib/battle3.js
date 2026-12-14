@@ -40,10 +40,7 @@ async function runBattle(W, opt) {
   const H = WT.load(W);
   const FN = H.fn,
     B = W.OM_BATTLE,
-    FX = W.OM_FX,
-    MA = W.OM_MOVEAUTO,
-    OO = W.OM_ORDERS,
-    OI = W.OM_ITEMS;
+    FX = W.OM_FX;
   const rng = opt.rng || mkRng(opt.seed || 1);
   H.setRng(rng);
   H.logOn = !!opt.log;
@@ -538,7 +535,6 @@ async function runBattle(W, opt) {
       return !(st.Thrash || st.Encore) && !(m.charge && +m.charge.turn < (+C().turn || 0));
     });
     const fs = foes(sd).filter(f => {
-      const st = f.states || {};
       return !(f.charge && +f.charge.turn < (+C().turn || 0));
     });
     if (me.length !== 2 || !fs.length)

@@ -38,7 +38,6 @@ function pickAll(entries, W, rng, o) {
     .sort((a, b) => ((DG[b.id] || []).length ? 1 : 0) - ((DG[a.id] || []).length ? 1 : 0) || 'ABC'.indexOf(a.grade) - 'ABC'.indexOf(b.grade));
   for (const e of ord) {
     const to = String(e.abilityTo);
-    const re = (M.KIND_RE || {})[e.kind];
     const myDg = DG[e.id] || [];
     let sc = [];
     for (const [cap, needRead, allowDup] of [

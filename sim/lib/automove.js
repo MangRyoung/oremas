@@ -147,7 +147,7 @@ const SROLE = { phys: ['pb', 'stat', 'deb', 'field'], spec: ['sb', 'stat', 'deb'
 const WEATHER = { '비': ['물'], '맑음': ['불꽃', '풀'], '모래바람': ['바위', '땅', '강철'], '눈': ['얼음'] };
 function ctxWeight(x, d, ctx) {
   let v = 0;
-  const { own, cat, role, spe, atk, spa } = ctx;
+  const { own, cat, role, spe } = ctx;
   /* 스피드 강화는 이미 빠르거나 중간 속도일 때. 느린 탱커(60 미만)엔 −2. 트릭룸은 반대 */
   if (/「스피드 : \+/.test(d)) {
     if (spe >= 90) v += 1;

@@ -628,7 +628,6 @@ async function run(W, dg, parties, opt) {
     if (!P.cd || P.gone) return;
     for (const k of P.cd.hand.slice()) {
       if (!CARD[k].pen) continue;
-      const i = P.cd.hand.indexOf(k);
       let ok = false;
       if (k === 'scar') {
         if (P.cd.cost >= 3) {

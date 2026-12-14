@@ -74,7 +74,6 @@ function runBattle(W, opt) {
   const B = W.OM_BATTLE,
     F = W.OM_FIELD,
     MA = W.OM_MOVEAUTO,
-    S = W.OM_STATS,
     DB = W.OM_DB;
   const rng = opt.rng || mkRng(opt.seed || 1);
   const o = { rng };
