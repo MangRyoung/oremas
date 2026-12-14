@@ -121,6 +121,15 @@ window.ATKCHECK = (() => {
     }
     return next;
   }
+  /* 12-14: 되돌린 직후에는 무대를 다시 그리는 중이라 단추가 잠깐 없다(가려 둔 창은 더 느리다) — 나올 때까지 6초까지 기다린다 */
+  async function waitFor(find) {
+    for (let tries = 0; tries < 20; tries++) {
+      const el = find();
+      if (el) return el;
+      await wait(300);
+    }
+    return null;
+  }
   async function oneCase(mid, moveIndex, seed, tweak) {
     const before = clone(battle());
     const afterId = lastLogId();
@@ -129,7 +138,7 @@ window.ATKCHECK = (() => {
     Math.random = seeded(seed);
     let rolled = '';
     try {
-      const button = document.querySelector(`#scene [data-act="attack"][data-mid="${mid}"]`);
+      const button = await waitFor(() => document.querySelector(`#scene [data-act="attack"][data-mid="${mid}"]`));
       if (!button) return { mid, moveIndex, error: '공격 단추 없음' };
       button.click();
       await wait(900);
