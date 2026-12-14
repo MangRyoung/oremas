@@ -6,7 +6,7 @@
       kind: 'etc',
       mod: now.breakMod,
       label: `오의 파훼 (${now.from} 『${now.n}』)`,
-      then: r => r.ok && brokeOugi(id, now)
+      then: r => (r.ok ? brokeOugi(id, now) : breakFailed(id, now))
     });
   }
   /* 12-14 전체 검토: 파훼를 기다리는 오의(ougiNow)가 있을 때 다른 오의를 쓰면 앞의 것이 덮여 효과가 사라졌다(되받는 절대방어 등) —
@@ -17,6 +17,11 @@
       [['battle', 'sg', 'ougiNow'], wait[0] || null],
       [['battle', 'sg', 'ougiWait'], wait.slice(1)]
     ];
+  }
+  /* 12-14 전체 검토: 오의 파훼는 오의 하나에 닌자마다 한 번 — 실패한 닌자는 ougiNow.tried 에 적어 단추를 거둔다(같은 오의가 아직 기다리는 중일 때만) */
+  function breakFailed(id, now) {
+    const still = meta().ougiNow;
+    return still && still.id === now.id && still.n === now.n ? A().set(['battle', 'sg', 'ougiNow', 'tried', id], true) : null;
   }
   async function brokeOugi(id, now) {
     A().sysLog(`【오의 파훼】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
@@ -49,7 +54,7 @@
     불사신: { heal: true },
     절대방어: { guard: 4 },
     완전성공: { sure: true, note: '완전성공 — 이 닌자의 다음 판정은 굴리지 않고 성공(달성치 10)이에요' },
-    판정방해: { note: '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요' },
+    판정방해: { note: '판정방해 — 상대가 굴린 주사위 하나를 1로 바꿔요 (방금 굴린 판정 카드의 주사위를 눌러 1 을 골라요)' },
     추가인법: { note: '추가인법 — 정해 둔 인법을 써요' }
   };
   /* 12-01 20:40 망령 「새 시트로 통째로 교체」: 개조 이름을 개정판 번역(시노비 DB 의 오의 개조 목록)대로 — 운명 → 고정하기, 사거리저하 → 사정거리 저하, 나머지는 띄어쓰기 */

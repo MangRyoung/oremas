@@ -145,6 +145,7 @@
     );
     A().sysLog(`${c.name} — ${label}: ${parts.join(' · ') || '회복할 것이 없어요'}`, 'battle');
   }
+  const canHeal = c => FIELDS.some(f => (c.life || {})[f] === false && !(c.taint || []).includes(f)) || (c.hencho || []).length > 0;
   function openHealMany(id, label, points) {
     const c = charOf(id);
     const lost = FIELDS.filter(f => (c.life || {})[f] === false && !(c.taint || []).includes(f));

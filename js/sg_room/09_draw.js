@@ -92,7 +92,7 @@
         : '';
     const now = meta().ougiNow;
     const breaker =
-      now && now.id !== c.id && E && !c.out && knows(now.id + '|' + now.n, c.id)
+      now && now.id !== c.id && E && !c.out && knows(now.id + '|' + now.n, c.id) && !(now.tried || {})[c.id]
         ? `<button type="button" class="btn xs sgb-evade" data-break="${esc(c.id)}">오의 파훼 《${esc(now.skill)}》</button>`
         : '';
     const peek = meta().peek;

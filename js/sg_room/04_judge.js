@@ -266,6 +266,8 @@
     const selfDamage = roll.wound + roll.fire + roll.fallDmg;
     if (selfDamage) await meleeDamage(id, selfDamage);
     if (roll.fumble) await afterFumble(id, opt.calm);
+    /* 12-14 전체 검토: 스페셜의 「생명력 1점 또는 상태이상 하나 회복」도 글만 떴다 — 되돌릴 것이 있으면 바로(둘 이상이면 고르는 창) */
+    if (roll.special && canHeal(charOf(id))) await openHealMany(id, '스페셜', 1);
     await noteJudgeRow(c, skill, label, roll, opt);
     const result = { ok: roll.ok, fumble: roll.fumble, special: roll.special };
     if (opt.then) await opt.then(result);
