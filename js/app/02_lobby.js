@@ -232,6 +232,7 @@
       }
     }
     if (ST.role === 'gm') await applyNewRoomSystem(id);
+    logOlderReset();
     ST.log = logEditsIn(await DBS().getLogTail(id, 200));
     ST.lastLogId = ST.log.length ? ST.log[ST.log.length - 1].id : 0;
     /* 새로고침해도 「PL 로 보기」 유지 (이 탭에서만) */

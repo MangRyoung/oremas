@@ -1261,6 +1261,7 @@
       }
     }
     if (ST.role === 'gm') await applyNewRoomSystem(id);
+    logOlderReset();
     ST.log = logEditsIn(await DBS().getLogTail(id, 200));
     ST.lastLogId = ST.log.length ? ST.log[ST.log.length - 1].id : 0;
     /* 새로고침해도 「PL 로 보기」 유지 (이 탭에서만) */
@@ -3595,6 +3596,50 @@
     LOGV++;
     renderLog();
   }
+  /* 12-14 망령 「로그는 지금처럼 접어서 안 보이되, 그 위를 더 보려면 펴서 볼 수 있게」: 로그 맨 위의 단추 —
+     누르면 이 화면에서만 접힌 선(rp.logClearAt) 위를 펴고, 누를 때마다 더 옛 줄을 한 쪽(LOG_OLDER_PAGE)씩 읽어 온다. 읽는 것은 누른 사람뿐 · 「다시 접기」로 되돌린다.
+     GM 이 숨긴 구간(logHide)은 펴도 안 보인다 */
+  const LOG_OLDER_PAGE = 200;
+  const logOlder = { open: false, extra: 0, done: false, busy: false };
+  function logOlderReset() {
+    Object.assign(logOlder, { open: false, extra: 0, done: false, busy: false });
+  }
+  function logOlderBar(folded) {
+    if (!folded && logOlder.done && !logOlder.open) return '';
+    const more = logOlder.done
+      ? ''
+      : `<button type="button" data-logolder="more">${logOlder.busy ? '읽는 중…' : folded && !logOlder.open ? '▲ 접힌 위쪽 로그 펴 보기' : '▲ 위 로그 더 보기'}</button>`;
+    const fold = logOlder.open ? '<button type="button" data-logolder="fold">▼ 다시 접기</button>' : '';
+    return more || fold ? `<div class="logolder">${more}${fold}</div>` : '';
+  }
+  async function logOlderGo(kind) {
+    const el = $('#log');
+    if (!el || logOlder.busy) return;
+    const fromBottom = el.scrollHeight - el.scrollTop;
+    if (kind === 'fold') logOlderReset();
+    else {
+      logOlder.open = true;
+      logOlder.busy = true;
+      try {
+        const oldest = ST.log.reduce((min, r) => (r.kind !== 'self' && +r.id > 0 && +r.id < min ? +r.id : min), Infinity);
+        const rows = isFinite(oldest) ? await DBS().getLogBefore(ST.room, oldest, LOG_OLDER_PAGE) : [];
+        const have = new Set(ST.log.map(r => r.id));
+        const fresh = logEditsIn(
+          rows.filter(r => !have.has(r.id)),
+          ST.log
+        );
+        ST.log = fresh.concat(ST.log);
+        logOlder.extra += fresh.length;
+        if (rows.length < LOG_OLDER_PAGE) logOlder.done = true;
+      } catch (e) {
+        toast('위 로그를 읽지 못했다: ' + e.message);
+      }
+      logOlder.busy = false;
+    }
+    LOGV++;
+    renderLog(false);
+    el.scrollTop = kind === 'fold' ? el.scrollHeight : Math.max(0, el.scrollHeight - fromBottom);
+  }
   function renderLog(scroll) {
     const el = $('#log');
     if (!el) return;
@@ -3615,6 +3660,8 @@
         { passive: true }
       );
       el.addEventListener('click', e => {
+        const older = e.target.closest('[data-logolder]');
+        if (older) return logOlderGo(older.dataset.logolder);
         if (e.target.closest('.lognew')) {
           LOGNEW = false;
           e.target.closest('.lognew').remove();
@@ -3622,7 +3669,9 @@
         }
       });
     }
-    const cut = +(ST.state.rp || {}).logClearAt || 0;
+    const foldAt = +(ST.state.rp || {}).logClearAt || 0;
+    const cut = logOlder.open ? 0 : foldAt;
+    const logMax = LOGMAX + logOlder.extra;
     /* 10-28 망령: 로그를 완전히 지우면(서버가 남기는 「GM 이 로그를 지웠다.」 줄) 이 브라우저에만 있던 「나만 보임」 줄도 그 앞의 것은 버린다 */
     const wipe = ST.log.reduce((a, r) => (r.kind === 'sys' && r.data && r.data.t === 'GM 이 로그를 지웠다.' && r.id > a ? r.id : a), 0);
     if (wipe) {
@@ -3664,7 +3713,7 @@
       LIST[0] &&
       LIST[0].id === LM.first &&
       el.querySelector('.msg');
-    const rows = app ? LIST.slice(LM.n) : LIST.slice(-LOGMAX);
+    const rows = app ? LIST.slice(LM.n) : LIST.slice(-logMax);
     el._lm = { key: KEY, n: LIST.length, last: LIST.length ? LIST[LIST.length - 1].id : null, first: LIST.length ? LIST[0].id : null };
     const SO = new Map(),
       SC = new Map();
@@ -3735,7 +3784,7 @@
         const nb = el.querySelector('.lognew');
         if (nb) nb.remove();
         el.insertAdjacentHTML('beforeend', HTML);
-        let k = el.querySelectorAll(':scope>.msg').length - LOGMAX;
+        let k = el.querySelectorAll(':scope>.msg').length - logMax;
         while (k-- > 0) {
           const f = el.querySelector(':scope>.msg');
           if (!f) break;
@@ -3748,7 +3797,7 @@
           f.remove();
         }
       }
-    } else el.innerHTML = HTML;
+    } else el.innerHTML = logOlderBar(foldAt > 0) + HTML;
     el.querySelectorAll('[data-ledit]').forEach(bt => (bt.onclick = () => openLogEdit(bt.dataset.ledit)));
     el.querySelectorAll('[data-grpub]').forEach(
       bt =>
