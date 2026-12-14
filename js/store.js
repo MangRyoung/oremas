@@ -487,16 +487,29 @@ window.OM_STORE = (() => {
   }
   /* 10-29 망령 「변동 사항만 주고받게」: 세션 노트 문서를 이 브라우저에 사본으로 두고(캠페인 · GM/공개 따로) 다음에는 그 뒤에 바뀐 것만 받는다.
     지워진 것 · 안 보이게 바뀐 것은 id 목록(nt_ids · 내용 없음)으로 걸러 낸다. 7일 지나면 한 번 전부 새로 받는다 */
-  const NTSYNC = { last: null };
-  async function ntSync(camp, secret) {
+  /* 12-14 망령 「supa 사용량도 체크나 개선하고」: 방을 열 때 화면 셋이 같은 캠페인을 잇달아 받아 nt_ids · nt_all 이 세 번씩 나갔다 —
+    받는 중인 것은 같이 기다리고(NTSYNC.run), id 목록(지워진 것 찾기)은 10분에 한 번만(세션 노트 12-02 와 같은 간격 · 새로 고치면 바로). */
+  const NTSYNC = { last: null, run: {}, idsAt: {} };
+  const NT_IDS_GAP_MS = 600000;
+  function ntSync(camp, secret) {
     const key = 'om_ntc_' + camp + (secret ? '_g' : '_p');
+    if (!NTSYNC.run[key]) {
+      NTSYNC.run[key] = ntSyncOnce(camp, secret, key).finally(() => {
+        delete NTSYNC.run[key];
+      });
+    }
+    return NTSYNC.run[key];
+  }
+  async function ntSyncOnce(camp, secret, key) {
     let c = null;
     try {
       c = JSON.parse(localStorage.getItem(key) || 'null');
     } catch (e) {}
     if (!c || c.v !== 1 || Date.now() - c.t > 7 * 864e5) c = { v: 1, t: Date.now(), since: null, docs: {} };
     const had = Object.keys(c.docs).length && c.since;
-    const ids = had ? await rpc('nt_ids', { p_camp: camp, p_secret: secret || '' }) : null;
+    const idsDue = had && Date.now() - (NTSYNC.idsAt[key] || 0) > NT_IDS_GAP_MS;
+    const ids = idsDue ? await rpc('nt_ids', { p_camp: camp, p_secret: secret || '' }) : null;
+    if (idsDue) NTSYNC.idsAt[key] = Date.now();
     let rows;
     if (secret) rows = (await rpc('nt_all', { p_camp: camp, p_secret: secret, p_since: had ? c.since : null })) || [];
     else {
@@ -544,10 +557,15 @@ window.OM_STORE = (() => {
     rpc('nt_put', { p_camp: camp, p_secret: secret, p_kind: kind, p_id: id, p_data: data, p_vis: vis || null });
   const ntPutMany = (camp, secret, rows) => rpc('nt_put_many', { p_camp: camp, p_secret: secret, p_rows: rows });
   /* 10-30 망령 「노트 지도 ↔ 웹툴 지도 연동」: 노트 문서 지우기 · 노트 캠페인 실시간 신호(노트와 같은 채널 nt:<캠페인> — postgres_changes + 노트의 ping) */
-  const ntDel = (camp, secret, kind, id) => rpc('nt_del', { p_camp: camp, p_secret: secret, p_kind: kind, p_id: id });
+  /* 여기서 지웠으면 다음 받기 때 id 목록을 바로 다시 확인한다(NT_IDS_GAP_MS 를 기다리지 않게). */
+  function ntDel(camp, secret, kind, id) {
+    NTSYNC.idsAt = {};
+    return rpc('nt_del', { p_camp: camp, p_secret: secret, p_kind: kind, p_id: id });
+  }
   function ntWatch(camp, cb) {
     const ch = sb().channel('nt:' + camp, { config: { broadcast: { self: false } } });
     ch.on('postgres_changes', { event: '*', schema: 'public', table: 'nt_docs', filter: 'camp=eq.' + camp }, p => {
+      if (p.eventType === 'DELETE') NTSYNC.idsAt = {};
       try {
         cb(p);
       } catch (e) {}
