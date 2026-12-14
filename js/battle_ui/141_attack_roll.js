@@ -333,37 +333,37 @@
       }
     }
     let MCLU = false;
+    /* 12-14 망령 「인자 28개 — 마저 하고」: 대상을 하나씩 굴리는 동안 바뀌지 않는 값은 rollCtx 한 묶음으로 건넨다(대상 자리 · 깃발만 따로) */
+    const rollCtx = {
+      ALIVE,
+      res,
+      b,
+      atk,
+      mv,
+      g,
+      abSure,
+      ck,
+      md,
+      RF,
+      moveTypes,
+      multiTarget,
+      n,
+      f,
+      atkTypes,
+      mtys,
+      PBY,
+      ACCX,
+      BCN,
+      UMA,
+      SPW,
+      MAU,
+      ATKD,
+      rndOf,
+      RM,
+      tyOf
+    };
     for (const slot of targets)
-      MCLU = atkRollTarget({
-        ALIVE,
-        res,
-        b,
-        atk,
-        mv,
-        g,
-        MCLU,
-        abSure,
-        ck,
-        md,
-        RF,
-        moveTypes,
-        multiTarget,
-        n,
-        f,
-        atkTypes,
-        mtys,
-        PBY,
-        ACCX,
-        BCN,
-        UMA,
-        SPW,
-        MAU,
-        ATKD,
-        rndOf,
-        RM,
-        tyOf,
-        slot
-      }); /* 11-04 망령 (관사): 상성 ×0 으로 안 맞은 대상(비행에게 땅고르기)에게는 부가효과도 없다 */
+      MCLU = atkRollTarget(rollCtx, slot, MCLU); /* 11-04 망령 (관사): 상성 ×0 으로 안 맞은 대상(비행에게 땅고르기)에게는 부가효과도 없다 */
     const anyHit = res.some(r => r.acc.hit);
     const once = MAU ? MAU.groups.filter(g => g.who !== 'target' && (anyHit || g.when === 'use')).map(g => rollGroup(atk, null, g)) : [];
     /* 10-22 망령: 행동 판정을 통과했으면(혼란 · 마비 …) 그 결과(남은 턴)를 「적용」 때까지 들고 간다 — 예전엔 여기서 덮어써서 혼란 턴이 안 줄었다 */
@@ -544,36 +544,35 @@
     aScroll(md);
   }
   /* 12-14 attackRoll 에서 떼어 냄 — 동작 그대로 */
-  function atkRollTarget({
-    ALIVE,
-    res,
-    b,
-    atk,
-    mv,
-    g,
-    MCLU,
-    abSure,
-    ck,
-    md,
-    RF,
-    moveTypes,
-    multiTarget,
-    n,
-    f,
-    atkTypes,
-    mtys,
-    PBY,
-    ACCX,
-    BCN,
-    UMA,
-    SPW,
-    MAU,
-    ATKD,
-    rndOf,
-    RM,
-    tyOf,
-    slot
-  }) {
+  function atkRollTarget(rollCtx, slot, MCLU) {
+    const {
+      ALIVE,
+      res,
+      b,
+      atk,
+      mv,
+      g,
+      abSure,
+      ck,
+      md,
+      RF,
+      moveTypes,
+      multiTarget,
+      n,
+      f,
+      atkTypes,
+      mtys,
+      PBY,
+      ACCX,
+      BCN,
+      UMA,
+      SPW,
+      MAU,
+      ATKD,
+      rndOf,
+      RM,
+      tyOf
+    } = rollCtx;
     if (ALIVE.ACCKEEP && ALIVE.ACCKEEP[slot]) {
       res.push(ALIVE.ACCKEEP[slot]);
       return MCLU;
