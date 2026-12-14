@@ -1064,6 +1064,181 @@
     const [sd, ar] = String(k || '').split('_');
     return (entered(b, sd) || {})[ar] || null;
   }
+  /* 12-14 공격 창(openAttack)에서 떼어 낸 한 단계 — 소지품 기술(효과 글로 고른 것): 무엇을 하는지 미리 적고, 내던지기는 지닌 소지품으로 위력을 넣는다 */
+  function noteItemMove(mv, atk, md) {
+    const IK = OI() && OI().moveKind ? OI().moveKind(mv) : '';
+    if (IK) {
+      const FI = IK === 'fling' ? OI().flingInfo(atk) : null;
+      if (FI)
+        $('#apow', md).value = FI.ok
+          ? FI.pow
+          : 0; /* 11-06 망령 「소지품 기술 전부」: 효과 글로 고른 소지품 기술 — 무엇을 하는지 미리 적고, 내던지기는 지닌 소지품으로 위력 */
+      const tip =
+        IK === 'fling'
+          ? FI.ok
+            ? `내던지기 — 「${FI.name}」 위력 ${FI.pow} · 적용하면 소지품을 쓴다`
+            : `내던지기 — ${FI.why} 실패한다`
+          : {
+              eat: '맞은 대상의 나무열매를 먹는다 — 효과는 이쪽에 (적용 때 자동)',
+              knock: '소지품을 지닌 대상은 위력 ×1.5 (대상마다 자동) · 적용하면 소지품을 떨어뜨린다',
+              steal: '1번 칸이 비어 있으면 맞은 대상의 소지품을 빼앗는다 (적용 때 자동)',
+              swap: '1번 칸 소지품을 서로 맞바꾼다 (적용 때 자동)',
+              burn: '맞은 대상의 소지품 한 칸을 파괴한다 — 배틀 한정 (적용 때 자동)',
+              burnall: '맞은 대상의 소지품을 모두 파괴한다 — 배틀 한정 (적용 때 자동)',
+              give: '자신의 1번 칸 소지품을 빈손인 대상에게 건네준다 (적용 때 자동)'
+            }[IK];
+      setTimeout(() => {
+        const e2 = $('#amef', md);
+        if (e2) e2.textContent = '【' + tip + '】 ' + e2.textContent;
+      }, 0);
+    }
+  }
+  /* 12-14 공격 창(openAttack)에서 떼어 낸 한 단계 — 날씨에 따라 달라지는 기술(차지 생략 · 위력 · 명중 등)을 공격 창 칸에 맞춘다 */
+  function syncWeatherCharge(mv, UMA, f, md, b, atk) {
+    const e = String(mv.eff || ''),
+      W = UMA ? '' : String(f.weather.type || '');
+    const wl = re => {
+      const r = e.match(re);
+      return r ? r[1].split(/[,，]\s*/).map(x => x.trim()) : null;
+    };
+    const skip = wl(/「날씨\s*:\s*([^」]+)」일 때 「차지」를 생략/),
+      half = wl(/「날씨\s*:\s*([^」]+)」일 때 위력을 반감/);
+    const nt = [];
+    /* 11-01 망령 「날씨 부가 효과」: 「날씨 : X」일 때 「필중기」 · 「명중 : N」도 창이 맞춘다 (번개 · 폭풍 · 눈보라 · 코멧펀치 …) */ const wsure =
+        wl(/「날씨\s*:\s*([^」]+)」일 때 「필중기」/),
+      wacm = e.match(/「날씨\s*:\s*([^」]+)」일 때 「명중\s*:\s*(\d+)」/);
+    md.dataset.wsure = wsure && W && wsure.some(x => wxSame(x, W)) ? '1' : '';
+    md.dataset.wacc = wacm && W && wacm[1].split(/[,，]\s*/).some(x => wxSame(x.trim(), W)) ? wacm[2] : '';
+    if (md.dataset.wsure) nt.push('「' + W + '」 — 필중');
+    if (md.dataset.wacc) nt.push('「' + W + '」 — 명중 ' + md.dataset.wacc);
+    {
+      const NC = /「차지」/.test(e) ? ncSkip(b, atk, mv) : '';
+      if (NC) nt.push('『' + String(NC).replace(/[『』]/g, '') + '』 — 차지 없이 바로');
+      else if (skip && W && skip.includes(W)) nt.push('「' + W + '」 — 차지 없이 바로');
+      else if (/「차지」/.test(e)) nt.push('「차지」 기술 — 첫 턴은 모으기');
+    }
+    if (half && W && half.includes(W)) {
+      $('#apow', md).value = Math.floor((+mv.pow || 0) / 2);
+      nt.push('「' + W + '」 — 위력 반감');
+    }
+    {
+      const q = wxTerrPow(b, atk, mv);
+      if (q.mul !== 1) $('#apow', md).value = Math.floor((+$('#apow', md).value || 0) * q.mul);
+      nt.push(...q.why);
+    } /* 11-04: 날씨 · 필드 위력 · 타입 · 범위 (wxTerrPow) */
+    if (nt.length)
+      setTimeout(() => {
+        const e2 = $('#amef', md);
+        if (e2) e2.textContent = '【' + nt.join(' · ') + '】 ' + e2.textContent;
+      }, 0);
+  }
+  /* 12-14 공격 창(openAttack)에서 떼어 낸 한 단계 — 날씨 강화율이 달라지는 기술을 공격 창 칸에 맞춘다 */
+  function syncWeatherBoost(mv, UMA, b, md, wm) {
+    const e = String(mv.eff || ''),
+      W = UMA ? '' : wxNow(b);
+    const hit = x =>
+      !!W &&
+      String(x || '')
+        .split(/[,，]\s*/)
+        .some(q => {
+          q = q.trim();
+          return wxSame(q, W) || (q.length >= 1 && W.endsWith(q));
+        });
+    const say = t =>
+      setTimeout(() => {
+        const e2 = $('#amef', md);
+        if (e2) e2.textContent = '【' + t + '】 ' + e2.textContent;
+      }, 0);
+    const r = e.match(/「날씨\s*:\s*([^」]+)」에 의한 대미지 강화율이\s*강화\(\s*[\d.]+\s*배?\s*→\s*([\d.]+)\s*배\)/);
+    if (r && hit(r[1]) && +$('#aweather', md).value > 1) {
+      $('#aweather', md).value = +r[2];
+      say(`「${W}」 강화 ×${r[2]}`);
+    }
+    const r2 = e.match(/「(?:날씨\s*:\s*)?([^」]+)」의 위력 보정을 받는다/);
+    if (r2 && hit(r2[1])) {
+      const mx = Math.max(1, ...Object.values(wm).map(Number));
+      if (mx > 1 && +$('#aweather', md).value < mx) {
+        $('#aweather', md).value = mx;
+        say(`「${W}」 위력 보정 ×${mx}`);
+      }
+    }
+  }
+  /* 12-14 공격 창(openAttack)에서 떼어 낸 한 단계 — 선공을 준 소지품의 소모 */
+  function spendPrioItems(RF, nb, mid, lines) {
+    const am = RF ? null : nb.mons[mid];
+    if (am && am.fx && (am.fx.prio || []).length) {
+      const IT = DB().items || {};
+      const nI = v =>
+        String(v || '')
+          .replace(/[『』]/g, '')
+          .trim();
+      const tn = +nb.turn || 0;
+      const slots = [[0, am], ...(am.items2 || []).map((x, i) => [i + 1, x])];
+      for (const [k, sl] of slots) {
+        const n = sl && nI(sl.item);
+        if (!n) continue;
+        const row = IT[n] || {};
+        if (!/기술을\s*내보낼\s*때/.test(String(row.note || '')) || !/소모/.test(String(row.eff || sl.itemEff || ''))) continue;
+        if (!(am.fx.prio || []).some(e => nI(e.name) === n && (e.turn < 0 || e.turn >= tn))) continue;
+        am.itemUsed = Object.assign({ name: sl.item, eff: sl.itemEff || '', turn: tn }, k ? { k } : {});
+        if (FX()) FX().removeByName(am, sl.item);
+        sl.item = '';
+        sl.itemEff = '';
+        if (k) delete sl.itemOwn;
+        lines.push(`${am.name}의 「${n}」 — 기술을 내보내서 다 썼다`);
+      }
+    }
+  }
+  /* 12-14 공격 창(openAttack)에서 떼어 낸 한 단계 — 「자신이 행동한 뒤 …」 포텐셜을 공격 적용 뒤 저절로 건다 */
+  async function fireAfterActPots(RF, mid) {
+    const a2 = RF ? null : ctx().b.mons[mid];
+    const T = +ctx().b.turn || 0;
+    if (a2 && a2.entry && a2.hp.cur > 0 && FX())
+      for (const p of potSrc(a2)) {
+        if (!p || !p.name || (p.ph && !p.apt) || !/자신이\s*행동한\s*(?:뒤|후)/.test(String(p.eff || ''))) continue;
+        const k = mid + '|' + p.name;
+        if (ACTFX[k] === T) continue;
+        const au = FX().autoOf(a2, 'pot', p.name);
+        if (!au || !au.ops || !au.ops.length || au.manual || limManual(a2, 'pot', p.name, p.eff)) continue;
+        ACTFX[k] = T;
+        const okN = await fireAuto(mid, 'pot', p.name, {
+          quiet: true,
+          noRoll: true,
+          head: `【포텐셜】 ${a2.name} 『${p.name}』 — 행동한 뒤 자동`
+        });
+        /* 11-15 「『닌자』가 발동했을 때 「자세」 기술에 의한 추가 행동」(울트라드래곤 『궁극의 사두룡』 【보급】) — 행동 순서 바로 다음 칸에 추가 행동 */ if (
+          okN
+        ) {
+          const X = await stanceXact(mid, p.name);
+          if (X) {
+            const b2 = ctx().b;
+            const ord = (b2.order || []).slice();
+            const idx = +b2.orderIdx || 0;
+            ord.splice(idx + 1, 0, {
+              slot: slotOf(a2.side, a2.entry),
+              mid,
+              name: a2.name,
+              side: a2.side,
+              change: false,
+              started: false,
+              order: -1000,
+              prio: 0,
+              speed: 0,
+              dice: 0,
+              move: X.mv.name,
+              targets: [],
+              pursuit: false,
+              xact: X.p
+            });
+            await A().set(['battle', 'order'], ord);
+            A().sysLog(`【포텐셜】 ${a2.name} 『${X.p}』 — 『${p.name}』 발동 · 「${X.mv.name}」로 추가 행동 (다음 차례)`, 'battle', {
+              mid,
+              img: a2.image || ''
+            });
+          }
+        }
+      }
+  }
   function openAttack(mid, opt) {
     opt = opt || {};
     const c = ctx();
@@ -1561,34 +1736,7 @@
                 : '【자연의은혜 — 지닌 나무열매가 없거나 표에 없는 열매라 실패한다】 ') + e2.textContent;
         }, 0);
       }
-      {
-        const IK = OI() && OI().moveKind ? OI().moveKind(mv) : '';
-        if (IK) {
-          const FI = IK === 'fling' ? OI().flingInfo(atk) : null;
-          if (FI)
-            $('#apow', md).value = FI.ok
-              ? FI.pow
-              : 0; /* 11-06 망령 「소지품 기술 전부」: 효과 글로 고른 소지품 기술 — 무엇을 하는지 미리 적고, 내던지기는 지닌 소지품으로 위력 */
-          const tip =
-            IK === 'fling'
-              ? FI.ok
-                ? `내던지기 — 「${FI.name}」 위력 ${FI.pow} · 적용하면 소지품을 쓴다`
-                : `내던지기 — ${FI.why} 실패한다`
-              : {
-                  eat: '맞은 대상의 나무열매를 먹는다 — 효과는 이쪽에 (적용 때 자동)',
-                  knock: '소지품을 지닌 대상은 위력 ×1.5 (대상마다 자동) · 적용하면 소지품을 떨어뜨린다',
-                  steal: '1번 칸이 비어 있으면 맞은 대상의 소지품을 빼앗는다 (적용 때 자동)',
-                  swap: '1번 칸 소지품을 서로 맞바꾼다 (적용 때 자동)',
-                  burn: '맞은 대상의 소지품 한 칸을 파괴한다 — 배틀 한정 (적용 때 자동)',
-                  burnall: '맞은 대상의 소지품을 모두 파괴한다 — 배틀 한정 (적용 때 자동)',
-                  give: '자신의 1번 칸 소지품을 빈손인 대상에게 건네준다 (적용 때 자동)'
-                }[IK];
-          setTimeout(() => {
-            const e2 = $('#amef', md);
-            if (e2) e2.textContent = '【' + tip + '】 ' + e2.textContent;
-          }, 0);
-        }
-      }
+      noteItemMove(mv, atk, md);
       {
         const OVK = {
           type: '타입',
@@ -1637,44 +1785,7 @@
         const a = moveAuto(mv);
         $('#acritforce', md).checked = !!(a && a.critSure);
       }
-      {
-        const e = String(mv.eff || ''),
-          W = UMA ? '' : String(f.weather.type || '');
-        const wl = re => {
-          const r = e.match(re);
-          return r ? r[1].split(/[,，]\s*/).map(x => x.trim()) : null;
-        };
-        const skip = wl(/「날씨\s*:\s*([^」]+)」일 때 「차지」를 생략/),
-          half = wl(/「날씨\s*:\s*([^」]+)」일 때 위력을 반감/);
-        const nt = [];
-        /* 11-01 망령 「날씨 부가 효과」: 「날씨 : X」일 때 「필중기」 · 「명중 : N」도 창이 맞춘다 (번개 · 폭풍 · 눈보라 · 코멧펀치 …) */ const wsure =
-            wl(/「날씨\s*:\s*([^」]+)」일 때 「필중기」/),
-          wacm = e.match(/「날씨\s*:\s*([^」]+)」일 때 「명중\s*:\s*(\d+)」/);
-        md.dataset.wsure = wsure && W && wsure.some(x => wxSame(x, W)) ? '1' : '';
-        md.dataset.wacc = wacm && W && wacm[1].split(/[,，]\s*/).some(x => wxSame(x.trim(), W)) ? wacm[2] : '';
-        if (md.dataset.wsure) nt.push('「' + W + '」 — 필중');
-        if (md.dataset.wacc) nt.push('「' + W + '」 — 명중 ' + md.dataset.wacc);
-        {
-          const NC = /「차지」/.test(e) ? ncSkip(b, atk, mv) : '';
-          if (NC) nt.push('『' + String(NC).replace(/[『』]/g, '') + '』 — 차지 없이 바로');
-          else if (skip && W && skip.includes(W)) nt.push('「' + W + '」 — 차지 없이 바로');
-          else if (/「차지」/.test(e)) nt.push('「차지」 기술 — 첫 턴은 모으기');
-        }
-        if (half && W && half.includes(W)) {
-          $('#apow', md).value = Math.floor((+mv.pow || 0) / 2);
-          nt.push('「' + W + '」 — 위력 반감');
-        }
-        {
-          const q = wxTerrPow(b, atk, mv);
-          if (q.mul !== 1) $('#apow', md).value = Math.floor((+$('#apow', md).value || 0) * q.mul);
-          nt.push(...q.why);
-        } /* 11-04: 날씨 · 필드 위력 · 타입 · 범위 (wxTerrPow) */
-        if (nt.length)
-          setTimeout(() => {
-            const e2 = $('#amef', md);
-            if (e2) e2.textContent = '【' + nt.join(' · ') + '】 ' + e2.textContent;
-          }, 0);
-      }
+      syncWeatherCharge(mv, UMA, f, md, b, atk);
       if (FOUL_RE.test(String(mv.eff || '')))
         setTimeout(() => {
           const e2 = $('#amef', md);
@@ -1702,36 +1813,7 @@
         ).value = Math.round(wv * 10000) / 10000;
       }
       /* 11-04 19:44 망령 「밤바람 스피드스타 같은 것도」: 「날씨 : X」에 의한 대미지 강화율이 강화(1.33배→1.5배) · 「날씨 : X」의 위력 보정을 받는다(빛의칼 — 그 날씨의 강화 배율) */
-      {
-        const e = String(mv.eff || ''),
-          W = UMA ? '' : wxNow(b);
-        const hit = x =>
-          !!W &&
-          String(x || '')
-            .split(/[,，]\s*/)
-            .some(q => {
-              q = q.trim();
-              return wxSame(q, W) || (q.length >= 1 && W.endsWith(q));
-            });
-        const say = t =>
-          setTimeout(() => {
-            const e2 = $('#amef', md);
-            if (e2) e2.textContent = '【' + t + '】 ' + e2.textContent;
-          }, 0);
-        const r = e.match(/「날씨\s*:\s*([^」]+)」에 의한 대미지 강화율이\s*강화\(\s*[\d.]+\s*배?\s*→\s*([\d.]+)\s*배\)/);
-        if (r && hit(r[1]) && +$('#aweather', md).value > 1) {
-          $('#aweather', md).value = +r[2];
-          say(`「${W}」 강화 ×${r[2]}`);
-        }
-        const r2 = e.match(/「(?:날씨\s*:\s*)?([^」]+)」의 위력 보정을 받는다/);
-        if (r2 && hit(r2[1])) {
-          const mx = Math.max(1, ...Object.values(wm).map(Number));
-          if (mx > 1 && +$('#aweather', md).value < mx) {
-            $('#aweather', md).value = mx;
-            say(`「${W}」 위력 보정 ×${mx}`);
-          }
-        }
-      }
+      syncWeatherBoost(mv, UMA, b, md, wm);
       {
         const rt = rndOf(mv);
         if (rt && tyOf(mv) === rt)
@@ -3810,31 +3892,7 @@ ${(() => {
         }
       }
       /* 11-07 망령 「애슈열매는 발동하고 나서 안 사라진다」: 턴 개시 자동 발동(autoTurnStart → fireAuto quiet)은 소모를 묻지 않았다. 비고가 「소모하는 것은 기술을 내보낼 때」인 소모품은 그 이름으로 건 이번 턴 우선도가 걸린 채 기술을 내보내면(이 적용) 그때 소모 */
-      {
-        const am = RF ? null : nb.mons[mid];
-        if (am && am.fx && (am.fx.prio || []).length) {
-          const IT = DB().items || {};
-          const nI = v =>
-            String(v || '')
-              .replace(/[『』]/g, '')
-              .trim();
-          const tn = +nb.turn || 0;
-          const slots = [[0, am], ...(am.items2 || []).map((x, i) => [i + 1, x])];
-          for (const [k, sl] of slots) {
-            const n = sl && nI(sl.item);
-            if (!n) continue;
-            const row = IT[n] || {};
-            if (!/기술을\s*내보낼\s*때/.test(String(row.note || '')) || !/소모/.test(String(row.eff || sl.itemEff || ''))) continue;
-            if (!(am.fx.prio || []).some(e => nI(e.name) === n && (e.turn < 0 || e.turn >= tn))) continue;
-            am.itemUsed = Object.assign({ name: sl.item, eff: sl.itemEff || '', turn: tn }, k ? { k } : {});
-            if (FX()) FX().removeByName(am, sl.item);
-            sl.item = '';
-            sl.itemEff = '';
-            if (k) delete sl.itemOwn;
-            lines.push(`${am.name}의 「${n}」 — 기술을 내보내서 다 썼다`);
-          }
-        }
-      }
+      spendPrioItems(RF, nb, mid, lines);
       {
         const X = (RESULT.mv || {}).ext;
         const tt = X && (nb.trainers || {})[X.tid];
@@ -4876,55 +4934,7 @@ ${(() => {
         await swapOutAfter();
       } /* 11-22 「아군의 「소리」 기술에 뒤이어」 */
       /* 11-07 망령 「닌자 자동화가 없어요」: 「자신이 행동한 뒤 …」 포텐셜(닌자 ① 회피 ×1.33 턴 종료까지)은 공격을 적용한 뒤 저절로 건다 — 구문이 있고 횟수(【N/시】) 없는 것만 · 한 턴에 한 번 */
-      {
-        const a2 = RF ? null : ctx().b.mons[mid];
-        const T = +ctx().b.turn || 0;
-        if (a2 && a2.entry && a2.hp.cur > 0 && FX())
-          for (const p of potSrc(a2)) {
-            if (!p || !p.name || (p.ph && !p.apt) || !/자신이\s*행동한\s*(?:뒤|후)/.test(String(p.eff || ''))) continue;
-            const k = mid + '|' + p.name;
-            if (ACTFX[k] === T) continue;
-            const au = FX().autoOf(a2, 'pot', p.name);
-            if (!au || !au.ops || !au.ops.length || au.manual || limManual(a2, 'pot', p.name, p.eff)) continue;
-            ACTFX[k] = T;
-            const okN = await fireAuto(mid, 'pot', p.name, {
-              quiet: true,
-              noRoll: true,
-              head: `【포텐셜】 ${a2.name} 『${p.name}』 — 행동한 뒤 자동`
-            });
-            /* 11-15 「『닌자』가 발동했을 때 「자세」 기술에 의한 추가 행동」(울트라드래곤 『궁극의 사두룡』 【보급】) — 행동 순서 바로 다음 칸에 추가 행동 */ if (
-              okN
-            ) {
-              const X = await stanceXact(mid, p.name);
-              if (X) {
-                const b2 = ctx().b;
-                const ord = (b2.order || []).slice();
-                const idx = +b2.orderIdx || 0;
-                ord.splice(idx + 1, 0, {
-                  slot: slotOf(a2.side, a2.entry),
-                  mid,
-                  name: a2.name,
-                  side: a2.side,
-                  change: false,
-                  started: false,
-                  order: -1000,
-                  prio: 0,
-                  speed: 0,
-                  dice: 0,
-                  move: X.mv.name,
-                  targets: [],
-                  pursuit: false,
-                  xact: X.p
-                });
-                await A().set(['battle', 'order'], ord);
-                A().sysLog(`【포텐셜】 ${a2.name} 『${X.p}』 — 『${p.name}』 발동 · 「${X.mv.name}」로 추가 행동 (다음 차례)`, 'battle', {
-                  mid,
-                  img: a2.image || ''
-                });
-              }
-            }
-          }
-      }
+      await fireAfterActPots(RF, mid);
       /* 11-08 「조건 명중」 자동 (돌던지기 → 물 타입 강제 교대 …) */
       try {
         await hitAuto(mid, RESULT);

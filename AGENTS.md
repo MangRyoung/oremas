@@ -38,6 +38,7 @@
   - `sim/lib/webtool.js` `PATCH`: `battle_ui.js` 에 끼워 넣는 자리 넷(`function askYes(q, yes, no) {` · `function uiCtx(b, self, name, area) {` · `function openAttack(mid, opt) {` · 끝의 `return { illuMask, concealLog,`). 못 찾으면 시뮬이 오류로 멈춘다.
   - `sim/lib/webtool.js` `NAMES`: 시뮬이 이름으로 꺼내 쓰는 battle_ui 안쪽 함수 · 상수. **이름을 바꾸거나 지우기 전에 여기서 검색.** (eslint 가 「안 쓴다」고 해도 여기 있으면 쓰는 것 — 예: `semiOf`)
   - `sim/lib/fight.js` 는 웹툴 공격 창 `openAttack` · HP 창 `openHp` 의 「굴리기 → 적용」을 **옮겨 쓴 것**이라 저절로 안 따라간다. `14_attack.js` · `08_pots_hp.js` 의 판정 · 적용을 고치거나 적용 뒤 부르는 계기 함수를 새로 만들면 `fight.js`(적용 뒤 계기는 `afterActHooks`)와 `NAMES` 도 같이 고친다(12-07 — 12-01 ~ 12-07 것이 통째로 빠져 있었다).
+  - **공격 창을 정리(동작 그대로)할 때의 대조**: 시뮬은 `openAttack` 을 돌리지 않으므로 `tools/atkcheck.js`(브라우저 콘솔 — 감우 것 시험 방에서 같은 씨앗으로 굴리기 · 적용을 돌려 굴림 글 · 로그 · 바뀐 칸을 적는다)로 본다. 고친 판은 먼저 `js/battle_ui.next.js` 로만 올려 시험 탭에서 바꿔 끼워 돌리고, 같으면 조각에 옮긴다(12-14 — 다섯 단계를 이렇게 떼어 냈다).
   - `sim/lib/env.js` `SRC_PATCH`: 제작기 `fx.js` 의 `function rmAll()` 과 `const r = rm(key) || …` 줄. **못 찾아도 조용히 넘어가므로** 그 두 줄을 고치면 정규식이 아직 맞는지 꼭 확인.
   - `sim/lib/fetch.js` 는 `js/config.js` 를 글자로 읽는다 → `config.js` 는 정렬하지 않는다(`.prettierignore`).
 - **아컴호러 방**(방 설정 `rp.sys = 'mkh'`): 이 저장소에는 연결 줄 `js/mkh_link.js`(`OM_LAZY.mkh`)와 `app.js` 의 룰 시스템 표 `SYS_BATTLE` 뿐이다. 탁자의 화면 · 규칙은 망캄호러 저장소(MangRyoung/mangkham-horror)의 `room/` 에 있고 그쪽 `version.json` 판 번호를 따라간다 — 탁자를 고칠 때는 그 저장소를 고친다. 탁자는 방 상태의 `battle.mkh`(자리에 앉은 PL 도 쓰는 자리), 조사자는 이어 둔 세션 노트의 조사자 시트.
