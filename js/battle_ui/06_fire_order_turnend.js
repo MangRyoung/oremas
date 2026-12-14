@@ -5,13 +5,25 @@
   /* 12-01 망령 「개선할거 개선」(풍요의 약사 전용 『중생풍요 일법계』 「필드에 있을 때 『주인의 호령 : 회복』을 아군 전체를 대상으로 만든다」): 그 글을 가진 아군이 필드에 있으면 회복 지령이 아군 전체에게 */
   const HORYEONG_ALL_RE = /『주인의\s*호령\s*[:：]\s*회복』을\s*아군\s*전체를\s*대상/;
   /* 「주인의 호령 : 회복」 한 명 몫: HP 1/3 회복(반전 · 회복 막힘 · 회복봉인 반영) + 상태 이상 치유 */
+  /* 12-14 망령 「맥 콘 글린의 환상이 아군만 막고 상대는 못 막는다」: 『회복지령』 · 『치유의 법계』가 회복 막기(noHeal) · 「회복봉인」 · 「회복반전」을 안 보고 HP 를 올렸다
+     (안달루시아 『회복지령』 +70). 지령 · 법계 · 호령의 회복은 모두 이 한 곳에서 잰다 — 돌려줌: 실제로 바뀌는 HP(반전이면 음수) */
+  function orderHealAmount(tgt, want, out) {
+    const inverted = HEALINV(tgt);
+    const blocked = inverted ? '' : NOHEAL(tgt, 'heal');
+    if (inverted) out.push(`${tgt.name} ${inverted} — 회복이 대미지로 반전`);
+    if (blocked) out.push(`${tgt.name} ${blocked} — 회복이 발동하지 않는다`);
+    if (inverted) return -Math.min(want, tgt.hp.cur);
+    if (blocked || (tgt.states || {}).HealBlock) return 0;
+    return Math.min(want, tgt.hp.max - tgt.hp.cur);
+  }
+  function orderFaint(tgt, out) {
+    if (tgt.hp.cur > 0) return;
+    tgt.entry = '';
+    out.push(`${tgt.name}은(는) 쓰러졌다!`);
+  }
   function horyeongHeal(tgt, out) {
     const v = Math.max(1, Math.floor(tgt.hp.max / 3));
-    const inv0 = HEALINV(tgt);
-    const nh0 = inv0 ? '' : NOHEAL(tgt, 'heal');
-    const h = inv0 ? -Math.min(v, tgt.hp.cur) : nh0 || (tgt.states || {}).HealBlock ? 0 : Math.min(v, tgt.hp.max - tgt.hp.cur);
-    if (inv0) out.push(`${tgt.name} ${inv0} — 회복이 대미지로 반전`);
-    if (nh0) out.push(`${tgt.name} ${nh0} — 회복이 발동하지 않는다`);
+    const h = orderHealAmount(tgt, v, out);
     tgt.hp.cur += h;
     const cured = [];
     for (const k of ['Poison', 'Toxic', 'Burn', 'Paralysis', 'Freeze', 'Sleep'])
@@ -20,10 +32,7 @@
         cured.push(k);
       }
     out.push(`${tgt.name} HP ${h < 0 ? '−' + -h : '+' + h} (1/3)${cured.length ? ` · 상태 이상 ${cured.length}개 치유` : ''}`);
-    if (tgt.hp.cur <= 0) {
-      tgt.entry = '';
-      out.push(`${tgt.name}은(는) 쓰러졌다!`);
-    }
+    orderFaint(tgt, out);
   }
   const SYNC_RE = /【동조(?:\s*\(상대\))?】/;
   function syncP(b, m) {
@@ -1435,8 +1444,10 @@
         }
         if (tgt) {
           const [v, hx] = HEALCUT(tgt, Math.max(1, Math.floor(tgt.hp.max / 4)));
-          tgt.hp.cur = Math.min(tgt.hp.max, tgt.hp.cur + v);
-          out.push(`${tgt.name} HP +${v}${hx}`);
+          const h = orderHealAmount(tgt, v, out);
+          tgt.hp.cur += h;
+          out.push(`${tgt.name} HP ${h < 0 ? '−' + -h : '+' + h}${hx}`);
+          orderFaint(tgt, out);
         }
         return out;
       }
@@ -1485,7 +1496,8 @@
     if (n === '치유의 법계') {
       for (const a of allies) {
         const v = HEALCUT(a, Math.max(1, Math.floor(a.hp.max / 4)))[0];
-        a.hp.cur = Math.min(a.hp.max, a.hp.cur + v);
+        a.hp.cur += orderHealAmount(a, v, out);
+        orderFaint(a, out);
       }
       out.push('아군 전체 HP 1/4 회복');
       return out;
