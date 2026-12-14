@@ -76,6 +76,16 @@
     };
     draw();
   }
+  /* 12-14 망령 「시험: 방 다섯개는 시험방 탭을 따로 만들어서 숨겨둬」: 이름이 「시험:」으로 시작하는 방은 로비 「내 방」에서 빼고 「시험방」 탭에만 보인다 (이름만 본다 — 저장하는 것 없음) */
+  const TEST_ROOM_RE = /^\s*시험\s*[:：]/;
+  const isTestRoom = r => TEST_ROOM_RE.test(String((r && r.name) || ''));
+  let lobbyTab = 'main';
+  function lobbyTabsHtml(nMain, nTest) {
+    if (!nTest) return `<h2>내 방 <small>${nMain}</small></h2>`;
+    const one = (k, label, n) =>
+      `<button type="button" class="lbtab${lobbyTab === k ? ' on' : ''}" data-lbtab="${k}" aria-pressed="${lobbyTab === k}">${label} <small>${n}</small></button>`;
+    return `<div class="lbtabs">${one('main', '내 방', nMain)}${one('test', '시험방', nTest)}</div>`;
+  }
   async function renderHome() {
     const app = $('#app');
     app.innerHTML = '<div class="lobby muted">내 계정을 불러오는 중…</div>';
@@ -105,7 +115,10 @@
       (await DBS().roomsPeek(rooms.map(r => r.id))).forEach(x => (peek[x.room] = x));
     } catch (e) {}
     const upd = r => String((peek[r.id] || {}).updated_at || '');
-    const sorted = rooms.slice().sort((a, b) => upd(b).localeCompare(upd(a)));
+    const nTest = rooms.filter(isTestRoom).length;
+    if (!nTest) lobbyTab = 'main';
+    const shown = rooms.filter(r => isTestRoom(r) === (lobbyTab === 'test'));
+    const sorted = shown.slice().sort((a, b) => upd(b).localeCompare(upd(a)));
     const folded = FOLD.list(me.uid);
     const open = sorted.filter(r => !folded.includes(r.id)),
       kept = sorted.filter(r => folded.includes(r.id));
@@ -124,8 +137,8 @@
    <div class="lbme"><span class="lbav">${esc([...(me.name || me.uid || '?')][0] || '?')}</span><div class="lbmei"><b>${esc(me.name)}</b><small><span class="mono">@${esc(me.uid)}</span>${me.admin ? ' · <span class="lbadm">관리자</span>' : ''}</small></div></div>
    <div class="lbacts">${me.admin ? '<button class="btn sm pri" id="hmAdmin" title="계정 · 권한 · 방 · 방 기본값">⚙ 관리자 패널</button>' : ''}<button class="btn sm" id="hmMe">내 계정</button><button class="btn sm ghost" id="hmOut">로그아웃</button></div></header>
   <div class="lbgrid">
-   <section class="lbmain"><div class="lbh"><h2>내 방 <small>${rooms.length}</small></h2><span class="sp"></span>${rooms.length > 4 ? '<input type="search" id="rmQ" placeholder="방 찾기" autocomplete="off">' : ''}</div>
-    ${rooms.length ? `<div class="rmgrid">${open.map(tile).join('')}</div>${kept.length ? `<details class="rmfold"><summary>접어 둔 방 <small>${kept.length}</small></summary><div class="rmgrid">${kept.map(tile).join('')}</div></details>` : ''}` : '<div class="empty lbempty">아직 권한이 있는 방이 없다. 오른쪽에서 방을 만들거나, 방 링크로 들어가 자리에 앉으면 여기 생긴다.</div>'}</section>
+   <section class="lbmain"><div class="lbh">${lobbyTabsHtml(rooms.length - nTest, nTest)}<span class="sp"></span>${shown.length > 4 ? '<input type="search" id="rmQ" placeholder="방 찾기" autocomplete="off">' : ''}</div>
+    ${shown.length ? `<div class="rmgrid">${open.map(tile).join('')}</div>${kept.length ? `<details class="rmfold"><summary>접어 둔 방 <small>${kept.length}</small></summary><div class="rmgrid">${kept.map(tile).join('')}</div></details>` : ''}` : '<div class="empty lbempty">아직 권한이 있는 방이 없다. 오른쪽에서 방을 만들거나, 방 링크로 들어가 자리에 앉으면 여기 생긴다.</div>'}</section>
    <aside class="lbside">
     ${
       me.admin
@@ -185,6 +198,13 @@
             'om_rooms',
             LS.get('om_rooms', []).filter(r => r.id !== id)
           );
+          renderHome();
+        })
+    );
+    app.querySelectorAll('[data-lbtab]').forEach(
+      b =>
+        (b.onclick = () => {
+          lobbyTab = b.dataset.lbtab;
           renderHome();
         })
     );
