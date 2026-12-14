@@ -342,8 +342,7 @@ window.OM_BBS_UI = (() => {
         const b = await API().boards(room(), sec());
         S.boards = b || [];
       }
-      /* 게시판이 하나도 없는 방은 새 줄도 없다 — 목록만 확인한다(닫혀 있을 때) */
-      const L = S.boards.length || S.open ? await API().feed(room(), sec(), full ? 0 : S.ver) : [];
+      const L = await API().feed(room(), sec(), full ? 0 : S.ver);
       if (full) S.rows.clear();
       for (const r of L || []) {
         S.rows.set(String(r.id), r);
@@ -1328,7 +1327,7 @@ window.OM_BBS_UI = (() => {
     }, 0);
   });
   return {
-    V: 13,
+    V: 14,
     dcMount,
     openBoard,
     mount,
