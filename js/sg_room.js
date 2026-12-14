@@ -1289,7 +1289,7 @@ window.OM_SG_UI = (() => {
     if (ONCE_TYPES.includes(n.type) && limit != null && !usedThisRound(c, n)) ops.push([path(id, 'usedNin'), (c.usedNin || []).concat(n.n)]);
     if (ops.length) await A().setMany(ops);
     A().sysLog(
-      `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'}${less ? ` − ${less}` : ''})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
+      `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'}${less ? ` − ${less}` : ''}${+mods.dmg ? ` · 대미지 ${mods.dmg > 0 ? '+' : ''}${+mods.dmg}` : ''})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
       'battle'
     );
     await A().set(['battle', 'sg', 'fx'], {
@@ -1310,7 +1310,7 @@ window.OM_SG_UI = (() => {
       from: c.name,
       by: id,
       n: n.n,
-      dmg: yomaDmg(c, n, auto.dmg),
+      dmg: plusDamage(yomaDmg(c, n, auto.dmg), +mods.dmg || 0),
       hencho: auto.hencho,
       mod: (+mods.evade || 0) + formSum(c, 'evade')
     };
@@ -1345,6 +1345,12 @@ window.OM_SG_UI = (() => {
         finish(b.dataset.skill);
       });
     });
+  }
+  /* 보정의 「대미지 +」: 읽은 대미지의 첫 줄에 더한다(읽은 대미지가 없으면 접근전으로). 0 이하가 되면 그 줄은 뺀다 */
+  function plusDamage(list, add) {
+    if (!add) return list;
+    const base = (list || []).length ? list : [{ kind: '접근전', n: 0 }];
+    return base.map((d, i) => (i ? d : Object.assign({}, d, { n: d.n + add }))).filter(d => d.n > 0);
   }
   /* 공격 인법을 실제로 썼으면 그 닌자의 이번 라운드 행동은 끝 */
   async function useNinpoAct(id, index, targetIds, mods) {
@@ -1932,8 +1938,12 @@ window.OM_SG_UI = (() => {
       ? `${modBox('hit', attack ? '명중' : '판정', auto.hitMod)}${attack ? modBox('evade', '회피', auto.evadeMod) : ''}${modBox('special', '스페셜치', ninpoSpecial(c, auto))}`
       : '';
     const costMod = costOf(n) ? modBox('cost', '코스트 감소', 0) : '';
+    /* 12-14 망령 「추가 대미지 자체는 붙일 수 있는거지?」: 【위광】의 계급 차 +1 처럼 조건이 붙은 추가 대미지는 사람이 판단한다 — 쓰기 전에 보정의 「대미지 +」에 적으면 회피 실패 때 함께 들어간다 */
+    const dmgMod = attack ? modBox('dmg', '대미지 +', 0) : '';
     const modRow =
-      rollMods || costMod ? `<details class="sgb-mods" ${preset ? 'open' : ''}><summary>보정</summary>${rollMods}${costMod}</details>` : '';
+      rollMods || costMod || dmgMod
+        ? `<details class="sgb-mods" ${preset ? 'open' : ''}><summary>보정</summary>${rollMods}${dmgMod}${costMod}</details>`
+        : '';
     const label = !attack ? '쓰기' : cap > 1 && cap < 99 ? `쓰기 (${cap}명까지)` : '쓰기';
     return `${picks}<span class="sgb-sp"></span>${modRow}<button type="button" class="btn sm pri" data-ninpo="${index}|${cap}" ${locked ? 'disabled' : ''}>${label}</button>`;
   }
@@ -2129,9 +2139,13 @@ window.OM_SG_UI = (() => {
     const modOf = key => +(root.querySelector(`[data-ninmod="${index}|${key}"]`) || {}).value || 0;
     /* 12-01 17:19 망령 「최후의 일격은 서포트+공격 인법 조합 가능해」: 서포트 인법은 써도 이어지고, 공격 인법을 쓰면 그 뒤 사망 */
     const last = !!charOf(id).lastStrike && ((sheetOf(id) || {}).ninpo || [])[+index].type === '공격';
-    useNinpoAct(id, +index, picked, { hit: modOf('hit'), evade: modOf('evade'), special: modOf('special') || null, cost: modOf('cost') }).then(
-      used => used && last && die(id, '최후의 일격을 날렸어요')
-    );
+    useNinpoAct(id, +index, picked, {
+      hit: modOf('hit'),
+      evade: modOf('evade'),
+      special: modOf('special') || null,
+      cost: modOf('cost'),
+      dmg: modOf('dmg')
+    }).then(used => used && last && die(id, '최후의 일격을 날렸어요'));
   }
   function clickOugi(root, id, button) {
     if (button.dataset.ougi != null) return useOugi(id, +button.dataset.ougi.split('|')[0], []);

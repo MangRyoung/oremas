@@ -47,7 +47,7 @@
     if (ONCE_TYPES.includes(n.type) && limit != null && !usedThisRound(c, n)) ops.push([path(id, 'usedNin'), (c.usedNin || []).concat(n.n)]);
     if (ops.length) await A().setMany(ops);
     A().sysLog(
-      `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'}${less ? ` − ${less}` : ''})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
+      `【인법】 ${c.name}${targets.length ? ' → ' + targets.map(t => t.name).join(' · ') : ''} 「${n.n}」 (${n.type} · 간격 ${n.range || '없음'} · 코스트 ${n.cost || '없음'}${less ? ` − ${less}` : ''}${+mods.dmg ? ` · 대미지 ${mods.dmg > 0 ? '+' : ''}${+mods.dmg}` : ''})\n${n.fx || ''}${n.memo ? '\n「' + n.memo + '」' : ''}`,
       'battle'
     );
     await A().set(['battle', 'sg', 'fx'], {
@@ -68,7 +68,7 @@
       from: c.name,
       by: id,
       n: n.n,
-      dmg: yomaDmg(c, n, auto.dmg),
+      dmg: plusDamage(yomaDmg(c, n, auto.dmg), +mods.dmg || 0),
       hencho: auto.hencho,
       mod: (+mods.evade || 0) + formSum(c, 'evade')
     };
@@ -103,6 +103,12 @@
         finish(b.dataset.skill);
       });
     });
+  }
+  /* 보정의 「대미지 +」: 읽은 대미지의 첫 줄에 더한다(읽은 대미지가 없으면 접근전으로). 0 이하가 되면 그 줄은 뺀다 */
+  function plusDamage(list, add) {
+    if (!add) return list;
+    const base = (list || []).length ? list : [{ kind: '접근전', n: 0 }];
+    return base.map((d, i) => (i ? d : Object.assign({}, d, { n: d.n + add }))).filter(d => d.n > 0);
   }
   /* 공격 인법을 실제로 썼으면 그 닌자의 이번 라운드 행동은 끝 */
   async function useNinpoAct(id, index, targetIds, mods) {
