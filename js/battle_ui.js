@@ -3176,6 +3176,19 @@ window.OM_BATTLE_UI = (() => {
       console.warn('priGrant', e);
     }
   }
+  /* 12-14 망령 「디스럽터 발동 표시할 때 배율도 자동으로 켜지는 게 귀찮다 → 선택할 수 있게」: 자동화가 있는 포텐셜의 「발동」 옆 「📢 표시만」 —
+     발동 표시(【소진】 · 【보급】 · 【공유】 장부 · 컷인 · 로그 카드)만 하고 자동화 효과(구문)는 걸지 않는다 */
+  async function markPotOnly(c, b, d) {
+    const m = b.mons[d.mid];
+    if (!m || !canEdit(c, m)) return;
+    if (!(await preGuard(c, m, d.pot))) return;
+    const rest = potRest(m, d.pot);
+    if (rest) return A().toast(rest.title);
+    await potMark(d.mid, d.pot);
+    if (wantCut(m, d.pot)) cutFire('m:' + m.id, m.image, m.name, `『${d.pot}』`, m.side === 'left' ? '#1f6fd1' : '#e3101f');
+    return action({ act: 'announce', mid: d.mid, kind: 'pot', pot: d.pot });
+  }
+  const MARK_ONLY_TITLE = '발동했다고 표시만 한다 — 자동화 효과(배율 등)는 걸지 않는다';
   async function potMark(mid, name) {
     const m = (ctx().b.mons || {})[mid];
     if (!m) return;
@@ -3198,7 +3211,7 @@ window.OM_BATTLE_UI = (() => {
     if (s.auto && syncLock(ctx().b, m, s.p.eff))
       return `<button class="btn xs pri" disabled title="【동조】 — 필드에 같은 『역할』 대치가 없다">발동</button>`;
     if (s.auto)
-      return `<button class="btn xs pri" data-act="fireauto" data-card="1" data-mid="${m.id}" data-kind="pot" data-pot="${n}" title="자동화 효과를 건다${s.max != null ? ' (횟수 1 사용)' : ''}">발동</button>`;
+      return `<button class="btn xs pri" data-act="fireauto" data-card="1" data-mid="${m.id}" data-kind="pot" data-pot="${n}" title="자동화 효과를 건다${s.max != null ? ' (횟수 1 사용)' : ''}">발동</button><button class="btn xs" data-act="markpot" data-mid="${m.id}" data-pot="${n}" title="${MARK_ONLY_TITLE}">📢 표시만</button>`;
     if (s.max != null)
       return `<button class="btn xs pri" data-act="usepot" data-card="1" data-mid="${m.id}" data-pot="${n}" title="횟수 1을 쓰고 로그에 출력">사용</button>`;
     return `<button class="btn xs" data-act="announce" data-card="1" data-mid="${m.id}" data-kind="pot" data-pot="${n}" title="효과를 로그에 출력">📢 발동</button>`;
@@ -6834,6 +6847,8 @@ window.OM_BATTLE_UI = (() => {
         } else A().sysLog(`${m.name} 『${p.name}』 횟수 +1 (남은 ${u[p.name]}/${p.max})`, 'battle');
         return;
       }
+      case 'markpot':
+        return markPotOnly(c, b, d);
       case 'fireauto': {
         const m = b.mons[d.mid];
         if (!m || !canEdit(c, m)) return;
@@ -8038,6 +8053,35 @@ window.OM_BATTLE_UI = (() => {
       }
     }
   }
+  /* 12-14 망령 「던전 밖 배틀을 차릴 때 명단 횟수를 가득 채울까요 → 응」: 배소림 「검의 영창」 · 안달루시아 「공격지령」이 명단에 0 으로 남아 배틀마다 0 에서 시작하던 것.
+     던전 배틀(b.dg · 일행 공용 몫 b.ordPool)은 던전 단위로 아끼는 것이라 건드리지 않는다. 가득 값은 PPOOL.maxOf(각성체 대가 · 2체 기준 고른 것 · 함께 지시 몫을 안다) */
+  async function fillOrdersAtStart(b) {
+    const pool = window.OM_PPOOL;
+    if (b.dg || b.ordPool || !pool || !pool.maxOf) return;
+    const rosterTrainers = (A().ST.state.roster || {}).trainers || {};
+    const ops = [];
+    const names = [];
+    for (const [tid, t] of Object.entries(b.trainers || {})) {
+      if (!t || !t.orderCount) continue;
+      const rid = rosterTrainers[tid] ? tid : t.srcTid && rosterTrainers[t.srcTid] ? t.srcTid : '';
+      const full = pool.maxOf(rid || tid, t);
+      const next = Object.assign({}, t.orderCount);
+      let changed = false;
+      for (const k of Object.keys(full)) {
+        if ((+next[k] || 0) >= (+full[k] || 0)) continue;
+        next[k] = +full[k] || 0;
+        changed = true;
+      }
+      if (!changed) continue;
+      ops.push([['battle', 'trainers', tid, 'orderCount'], next]);
+      if (rid && !(t.mates || []).length)
+        ops.push([['roster', 'trainers', rid, 'orderCount'], Object.assign({}, rosterTrainers[rid].orderCount || {}, next)]);
+      names.push(t.name || tid);
+    }
+    if (!ops.length) return;
+    await A().setMany(ops);
+    A().sysLog(`『4식』 · 『지령』 횟수를 가득 채웠다 — ${names.join(' · ')}`, 'battle');
+  }
   async function startBattle() {
     const c = ctx();
     if (!c.mgr) return;
@@ -8053,6 +8097,7 @@ window.OM_BATTLE_UI = (() => {
     for (const tid of Object.keys(b.trainers || {})) if ((b.trainers[tid] || {}).time) await A().set(['battle', 'trainers', tid, 'time'], null);
     for (const x of Object.values(b.mons || {})) if (x && x.tstop) await A().set(['battle', 'mons', x.id, 'tstop'], null);
     await A().set(['battle', 'exitPend'], null); /* 11-09 감우 56: 지난 배틀의 미뤄 둔 퇴장 줄 */
+    await fillOrdersAtStart(b);
     await A().set(['battle', 'started'], true);
     if (b.done) await A().set(['battle', 'done'], null); /* 10-31: 던전으로 돌아온(done) 배틀을 다시 열면 살아 있는 배틀 */
     if (!(+b.turn || 0)) await A().set(['battle', 'turn'], 1);
@@ -13336,7 +13381,7 @@ window.OM_BATTLE_UI = (() => {
       const hue = k === 'trait' ? '#5fd38d' : k === 'item' ? '#ff9a3c' : kind === '전용' ? '#ffd84a' : HUE[kk.lab] || '#3fc7c0';
       return `<div class="potc bpc${kind === '전용' ? ' ex' : ''}${cnt && left <= 0 ? ' spent' : ''}" style="--ph:${hue}"><div class="poth"><span class="potk">${kk.no ? `<em>${esc(kk.no)}</em>` : ''}${kk.lab ? `<span>${esc(kk.lab)}</span>` : ''}</span><b class="potn">${esc(n)}</b>${cnt ? `<span class="bpcn">${pips(left, cnt.max)}</span>` : ''}${auto ? `<span class="bpau">자동${tm.entry ? ' · 등장' : tm.passive ? ' · 상시' : ''}</span>` : ''}</div>
     ${String(eff || '').trim() ? `<div class="pote">${pf(String(eff).replace(/<br\s*\/?>/gi, '\n'))}</div>` : ''}
-    ${full ? `<div class="bpct"><button class="btn xs" data-pa="announce" data-kind="${k}" data-pot="${esc(n)}" title="효과 글을 채팅에 띄운다">📢 출력</button>${k === 'pot' && preCardOK(ctx(), m) && potIsPre(m, n) ? prePotBtn(ctx(), m, n).replace('data-act="pretoggle"', 'data-pa="pre"') : k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : `${auto ? (syncLock(ctx().b, m, eff) ? `<button class="btn xs pri" disabled title="【동조】 — 필드에 같은 『역할』 대치가 없다">발동</button>` : `<button class="btn xs pri" data-pa="fire" data-kind="${k}" data-pot="${esc(n)}">발동</button>`) : ''}${cnt ? `<button class="btn xs" data-pa="use" data-pot="${esc(n)}" ${left > 0 ? '' : 'disabled'}>사용 −1</button>` : ''}`}${cnt ? `<button class="btn xs ghost" data-pa="restore" data-pot="${esc(n)}" ${left < cnt.max ? '' : 'disabled'}>+1</button>` : ''}${k === 'item' ? `<button class="btn xs" data-pa="consume" title="다 쓴 소지품을 칸에서 뺀다 (결과 정리 때 시트에도)">소모</button>` : ''}<span class="sp"></span>${window.OM_FX_UI ? `<button class="btn xs ghost" data-pa="edit" data-kind="${k}" data-pot="${esc(n)}" data-text="${esc(eff)}">구문</button>` : ''}</div>` : ''}</div>`;
+    ${full ? `<div class="bpct"><button class="btn xs" data-pa="announce" data-kind="${k}" data-pot="${esc(n)}" title="효과 글을 채팅에 띄운다">📢 출력</button>${k === 'pot' && preCardOK(ctx(), m) && potIsPre(m, n) ? prePotBtn(ctx(), m, n).replace('data-act="pretoggle"', 'data-pa="pre"') : k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : `${auto ? (syncLock(ctx().b, m, eff) ? `<button class="btn xs pri" disabled title="【동조】 — 필드에 같은 『역할』 대치가 없다">발동</button>` : `<button class="btn xs pri" data-pa="fire" data-kind="${k}" data-pot="${esc(n)}">발동</button>${k === 'pot' ? `<button class="btn xs" data-pa="mark" data-pot="${esc(n)}" title="${MARK_ONLY_TITLE}">📢 표시만</button>` : ''}`) : ''}${cnt ? `<button class="btn xs" data-pa="use" data-pot="${esc(n)}" ${left > 0 ? '' : 'disabled'}>사용 −1</button>` : ''}`}${cnt ? `<button class="btn xs ghost" data-pa="restore" data-pot="${esc(n)}" ${left < cnt.max ? '' : 'disabled'}>+1</button>` : ''}${k === 'item' ? `<button class="btn xs" data-pa="consume" title="다 쓴 소지품을 칸에서 뺀다 (결과 정리 때 시트에도)">소모</button>` : ''}<span class="sp"></span>${window.OM_FX_UI ? `<button class="btn xs ghost" data-pa="edit" data-kind="${k}" data-pot="${esc(n)}" data-text="${esc(eff)}">구문</button>` : ''}</div>` : ''}</div>`;
     };
     const usedRow =
       (full || seeAll || ON.has((m.itemUsed || {}).name)) && !m.item && m.itemUsed && m.itemUsed.name
@@ -13359,6 +13404,10 @@ window.OM_BATTLE_UI = (() => {
           if (k === 'announce') {
             A().closeModal();
             return action(Object.assign(d, { act: 'announce', card: '1' }));
+          }
+          if (k === 'mark') {
+            A().closeModal();
+            return action({ act: 'markpot', mid, pot: d.pot });
           }
           if (k === 'fire') {
             if (syncLock(ctx().b, m, slotEff(m, d.kind, d.pot))) return A().toast('【동조】 — 필드에 같은 『역할』 대치가 없다');

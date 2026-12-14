@@ -206,7 +206,7 @@
       const hue = k === 'trait' ? '#5fd38d' : k === 'item' ? '#ff9a3c' : kind === '전용' ? '#ffd84a' : HUE[kk.lab] || '#3fc7c0';
       return `<div class="potc bpc${kind === '전용' ? ' ex' : ''}${cnt && left <= 0 ? ' spent' : ''}" style="--ph:${hue}"><div class="poth"><span class="potk">${kk.no ? `<em>${esc(kk.no)}</em>` : ''}${kk.lab ? `<span>${esc(kk.lab)}</span>` : ''}</span><b class="potn">${esc(n)}</b>${cnt ? `<span class="bpcn">${pips(left, cnt.max)}</span>` : ''}${auto ? `<span class="bpau">자동${tm.entry ? ' · 등장' : tm.passive ? ' · 상시' : ''}</span>` : ''}</div>
     ${String(eff || '').trim() ? `<div class="pote">${pf(String(eff).replace(/<br\s*\/?>/gi, '\n'))}</div>` : ''}
-    ${full ? `<div class="bpct"><button class="btn xs" data-pa="announce" data-kind="${k}" data-pot="${esc(n)}" title="효과 글을 채팅에 띄운다">📢 출력</button>${k === 'pot' && preCardOK(ctx(), m) && potIsPre(m, n) ? prePotBtn(ctx(), m, n).replace('data-act="pretoggle"', 'data-pa="pre"') : k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : `${auto ? (syncLock(ctx().b, m, eff) ? `<button class="btn xs pri" disabled title="【동조】 — 필드에 같은 『역할』 대치가 없다">발동</button>` : `<button class="btn xs pri" data-pa="fire" data-kind="${k}" data-pot="${esc(n)}">발동</button>`) : ''}${cnt ? `<button class="btn xs" data-pa="use" data-pot="${esc(n)}" ${left > 0 ? '' : 'disabled'}>사용 −1</button>` : ''}`}${cnt ? `<button class="btn xs ghost" data-pa="restore" data-pot="${esc(n)}" ${left < cnt.max ? '' : 'disabled'}>+1</button>` : ''}${k === 'item' ? `<button class="btn xs" data-pa="consume" title="다 쓴 소지품을 칸에서 뺀다 (결과 정리 때 시트에도)">소모</button>` : ''}<span class="sp"></span>${window.OM_FX_UI ? `<button class="btn xs ghost" data-pa="edit" data-kind="${k}" data-pot="${esc(n)}" data-text="${esc(eff)}">구문</button>` : ''}</div>` : ''}</div>`;
+    ${full ? `<div class="bpct"><button class="btn xs" data-pa="announce" data-kind="${k}" data-pot="${esc(n)}" title="효과 글을 채팅에 띄운다">📢 출력</button>${k === 'pot' && preCardOK(ctx(), m) && potIsPre(m, n) ? prePotBtn(ctx(), m, n).replace('data-act="pretoggle"', 'data-pa="pre"') : k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : `${auto ? (syncLock(ctx().b, m, eff) ? `<button class="btn xs pri" disabled title="【동조】 — 필드에 같은 『역할』 대치가 없다">발동</button>` : `<button class="btn xs pri" data-pa="fire" data-kind="${k}" data-pot="${esc(n)}">발동</button>${k === 'pot' ? `<button class="btn xs" data-pa="mark" data-pot="${esc(n)}" title="${MARK_ONLY_TITLE}">📢 표시만</button>` : ''}`) : ''}${cnt ? `<button class="btn xs" data-pa="use" data-pot="${esc(n)}" ${left > 0 ? '' : 'disabled'}>사용 −1</button>` : ''}`}${cnt ? `<button class="btn xs ghost" data-pa="restore" data-pot="${esc(n)}" ${left < cnt.max ? '' : 'disabled'}>+1</button>` : ''}${k === 'item' ? `<button class="btn xs" data-pa="consume" title="다 쓴 소지품을 칸에서 뺀다 (결과 정리 때 시트에도)">소모</button>` : ''}<span class="sp"></span>${window.OM_FX_UI ? `<button class="btn xs ghost" data-pa="edit" data-kind="${k}" data-pot="${esc(n)}" data-text="${esc(eff)}">구문</button>` : ''}</div>` : ''}</div>`;
     };
     const usedRow =
       (full || seeAll || ON.has((m.itemUsed || {}).name)) && !m.item && m.itemUsed && m.itemUsed.name
@@ -229,6 +229,10 @@
           if (k === 'announce') {
             A().closeModal();
             return action(Object.assign(d, { act: 'announce', card: '1' }));
+          }
+          if (k === 'mark') {
+            A().closeModal();
+            return action({ act: 'markpot', mid, pot: d.pot });
           }
           if (k === 'fire') {
             if (syncLock(ctx().b, m, slotEff(m, d.kind, d.pot))) return A().toast('【동조】 — 필드에 같은 『역할』 대치가 없다');

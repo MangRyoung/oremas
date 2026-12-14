@@ -630,6 +630,19 @@
       console.warn('priGrant', e);
     }
   }
+  /* 12-14 망령 「디스럽터 발동 표시할 때 배율도 자동으로 켜지는 게 귀찮다 → 선택할 수 있게」: 자동화가 있는 포텐셜의 「발동」 옆 「📢 표시만」 —
+     발동 표시(【소진】 · 【보급】 · 【공유】 장부 · 컷인 · 로그 카드)만 하고 자동화 효과(구문)는 걸지 않는다 */
+  async function markPotOnly(c, b, d) {
+    const m = b.mons[d.mid];
+    if (!m || !canEdit(c, m)) return;
+    if (!(await preGuard(c, m, d.pot))) return;
+    const rest = potRest(m, d.pot);
+    if (rest) return A().toast(rest.title);
+    await potMark(d.mid, d.pot);
+    if (wantCut(m, d.pot)) cutFire('m:' + m.id, m.image, m.name, `『${d.pot}』`, m.side === 'left' ? '#1f6fd1' : '#e3101f');
+    return action({ act: 'announce', mid: d.mid, kind: 'pot', pot: d.pot });
+  }
+  const MARK_ONLY_TITLE = '발동했다고 표시만 한다 — 자동화 효과(배율 등)는 걸지 않는다';
   async function potMark(mid, name) {
     const m = (ctx().b.mons || {})[mid];
     if (!m) return;
@@ -652,7 +665,7 @@
     if (s.auto && syncLock(ctx().b, m, s.p.eff))
       return `<button class="btn xs pri" disabled title="【동조】 — 필드에 같은 『역할』 대치가 없다">발동</button>`;
     if (s.auto)
-      return `<button class="btn xs pri" data-act="fireauto" data-card="1" data-mid="${m.id}" data-kind="pot" data-pot="${n}" title="자동화 효과를 건다${s.max != null ? ' (횟수 1 사용)' : ''}">발동</button>`;
+      return `<button class="btn xs pri" data-act="fireauto" data-card="1" data-mid="${m.id}" data-kind="pot" data-pot="${n}" title="자동화 효과를 건다${s.max != null ? ' (횟수 1 사용)' : ''}">발동</button><button class="btn xs" data-act="markpot" data-mid="${m.id}" data-pot="${n}" title="${MARK_ONLY_TITLE}">📢 표시만</button>`;
     if (s.max != null)
       return `<button class="btn xs pri" data-act="usepot" data-card="1" data-mid="${m.id}" data-pot="${n}" title="횟수 1을 쓰고 로그에 출력">사용</button>`;
     return `<button class="btn xs" data-act="announce" data-card="1" data-mid="${m.id}" data-kind="pot" data-pot="${n}" title="효과를 로그에 출력">📢 발동</button>`;
