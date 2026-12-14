@@ -1199,11 +1199,13 @@
     }
     if (ST.role === 'seat' && (!Array.isArray(p.to) || p.to.includes(ST.seat))) clueFetch();
   }
+  /* 12-14 망령 「supa 사용량도 체크나 개선하고」: 단서는 신호가 오면 바로 읽는다 — 주기 읽기는 신호를 놓쳤을 때의 안전망이라 30초 → 2분(귓속말 12-02 와 같은 길). */
+  const CLUE_POLL_MS = 120000;
   setInterval(() => {
     try {
       if (document.visibilityState === 'visible' && A() && A().ST.role === 'seat') clueFetch();
     } catch (e) {}
-  }, 30000);
+  }, CLUE_POLL_MS);
   const CLUE = { hide: 0, sig: '' };
   function clueCur() {
     const c = R().clue;
