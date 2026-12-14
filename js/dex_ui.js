@@ -223,7 +223,8 @@ window.OM_DEX_UI = (() => {
       return a ? String(a.multi || a.single || '').replace(/<br\s*\/?>/gi, '\n') : m.abilityEff || '';
     })(); /* 바뀐 특성은 DB 글 (예전에 바뀐 채 글이 남은 배틀도) */
     const trait = () => (has('trait') ? `<b>${esc(N(m.ability || '-'))}</b> <span class="small dim">${esc(N(abE))}</span>` : PHs);
-    const own = G || m.tid === viewer; /* 전용 포텐셜은 주인과 GM 만 — 해석해도 안 보인다 */
+    /* 전용 포텐셜은 주인과 GM 만 — 해석해도 안 보인다. 12-14 망령 「PVP 에선 도감에 전용도 나오게」: PVP 모드(battle.pvp)면 모두에게 */
+    const own = G || m.tid === viewer || pvp(m.id);
     const pots = () => {
       if (!full) return PH;
       const L = [
