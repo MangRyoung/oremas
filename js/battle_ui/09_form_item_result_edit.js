@@ -177,11 +177,12 @@
     if (((m.potTurn || {})._sup || {})['특성 : ' + n]) return '';
     return n;
   }
-  function proteanTys(m, mv) {
+  /* 12-14 고침: 공격 창 안의 mtys 를 창 밖인 여기서 불러 늘 오류로 빠졌다(변환자재가 자속에 안 붙음) → 기술 타입 tys 를 받는다(안 주면 mvTys) */
+  function proteanTys(m, mv, tys) {
     try {
       const n = proteanOk(m);
       if (!n || !mv) return null;
-      const t = (mtys(mv) || []).filter(x => x && x !== '-')[0];
+      const t = (tys || mvTys(mv)).filter(x => x && x !== '-')[0];
       if (!t) return null;
       const cur = (m.types || []).filter(x => x && x !== '-');
       if (cur.length === 1 && cur[0] === t) return null;
@@ -191,10 +192,11 @@
     }
   }
   /* 필드 위에 살아 있는 포켓몬 중 그 특성 (team: 같은 편 기준 포켓몬 · same true = 같은 편 / false = 상대 편) */
-  const moldOn = (atk, mv) => {
+  /* 12-14 고침: 위와 같은 까닭으로 늘 false 였다(틀깨기 · 구문 「특성무시」가 안 먹음) → 기술 타입 tys 를 받는다(안 주면 mvTys) */
+  const moldOn = (atk, mv, tys) => {
     try {
       return (
-        (FX() && FX().moldQ ? FX().moldQ(atk, { types: mtys(mv), move: (mv || {}).name || '' }) : spL(atk, 'mold').length > 0) ||
+        (FX() && FX().moldQ ? FX().moldQ(atk, { types: tys || mvTys(mv), move: (mv || {}).name || '' }) : spL(atk, 'mold').length > 0) ||
         !!(moveAuto(mv) || {}).mold
       );
     } catch (e) {

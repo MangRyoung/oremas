@@ -228,7 +228,16 @@ async function attack(H, W, mid, idx, targets, o) {
         )
       : [];
   const moveTypes = mtys(mv);
-  const atkTypes = atk.teraActive && atk.teraEn !== '-' ? [...atk.types, atk.teraEn] : atk.types;
+  /* 12-14 웹툴과 같게: 변환자재 · 리베로는 내보낸 기술 타입으로 자속을 본다(웹툴 proteanTys) */
+  const proteanT = (() => {
+    try {
+      const f0 = H.get('proteanTys');
+      return f0 ? f0(atk, mv, moveTypes) : null;
+    } catch (e) {
+      return null;
+    }
+  })();
+  const atkTypes = proteanT || (atk.teraActive && atk.teraEn !== '-' ? [...atk.types, atk.teraEn] : atk.types);
   /* 창 칸 기본값 */
   const T0 = tyOf(mv);
   const wm = FN.WEATHER_MUL[f.weather.type] || {};
@@ -325,7 +334,7 @@ async function attack(H, W, mid, idx, targets, o) {
     const moldA = (() => {
       try {
         const f0 = H.get('moldOn');
-        return !!(f0 && f0(atk, mv));
+        return !!(f0 && f0(atk, mv, mtys(mv)));
       } catch (e) {
         return false;
       }

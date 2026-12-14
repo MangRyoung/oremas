@@ -14261,11 +14261,12 @@ window.OM_BATTLE_UI = (() => {
     if (((m.potTurn || {})._sup || {})['특성 : ' + n]) return '';
     return n;
   }
-  function proteanTys(m, mv) {
+  /* 12-14 고침: 공격 창 안의 mtys 를 창 밖인 여기서 불러 늘 오류로 빠졌다(변환자재가 자속에 안 붙음) → 기술 타입 tys 를 받는다(안 주면 mvTys) */
+  function proteanTys(m, mv, tys) {
     try {
       const n = proteanOk(m);
       if (!n || !mv) return null;
-      const t = (mtys(mv) || []).filter(x => x && x !== '-')[0];
+      const t = (tys || mvTys(mv)).filter(x => x && x !== '-')[0];
       if (!t) return null;
       const cur = (m.types || []).filter(x => x && x !== '-');
       if (cur.length === 1 && cur[0] === t) return null;
@@ -14275,10 +14276,11 @@ window.OM_BATTLE_UI = (() => {
     }
   }
   /* 필드 위에 살아 있는 포켓몬 중 그 특성 (team: 같은 편 기준 포켓몬 · same true = 같은 편 / false = 상대 편) */
-  const moldOn = (atk, mv) => {
+  /* 12-14 고침: 위와 같은 까닭으로 늘 false 였다(틀깨기 · 구문 「특성무시」가 안 먹음) → 기술 타입 tys 를 받는다(안 주면 mvTys) */
+  const moldOn = (atk, mv, tys) => {
     try {
       return (
-        (FX() && FX().moldQ ? FX().moldQ(atk, { types: mtys(mv), move: (mv || {}).name || '' }) : spL(atk, 'mold').length > 0) ||
+        (FX() && FX().moldQ ? FX().moldQ(atk, { types: tys || mvTys(mv), move: (mv || {}).name || '' }) : spL(atk, 'mold').length > 0) ||
         !!(moveAuto(mv) || {}).mold
       );
     } catch (e) {
@@ -22546,6 +22548,15 @@ window.OM_BATTLE_UI = (() => {
       console.warn('selfAuraSync', e);
     }
   }
+  /* 12-14 고침: 은열쇠 「행동 판정 다시」 · 「명중 다시」가 없는 함수 click 을 불러 다시 굴리지 못했다 → 창 안의 단추를 누르는 도우미(단축키와 한 벌) */
+  function clickIn(md, sel) {
+    const e = md && md.querySelector(sel);
+    if (e && !e.disabled) {
+      e.click();
+      return true;
+    }
+    return false;
+  }
   async function openAttackPre(mid) {
     await selfAuraSync(mid);
     const c = ctx();
@@ -23302,7 +23313,7 @@ window.OM_BATTLE_UI = (() => {
     /* 11-22 망령 「특성 엔진 처리」 — 동생뻘: 공격을 받을 때 3할로 기술의 대상을 「특성 : 여장부기질」(같은 편 필드 위)로 바꾼다. 굴림은 이 턴 · 이 공격자 · 이 기술마다 한 번 (창을 다시 열어도 같다) */
     {
       const mv0 = MVS(atk)[defMoveIdx];
-      if (mv0 && mv0.cat !== '변화' && !moldOn(atk, mv0)) {
+      if (mv0 && mv0.cat !== '변화' && !moldOn(atk, mv0, mtys(mv0))) {
         const nT = T0.slice();
         for (let i = 0; i < nT.length; i++) {
           const z = slots.find(q => q.slot === nT[i]);
@@ -23966,7 +23977,7 @@ window.OM_BATTLE_UI = (() => {
       const mvO = mv;
       try {
         const moveTypes = mtys(mv);
-        const atkTypes = proteanTys(atk, mv) || (atk.teraActive && atk.teraEn !== '-' ? [...atk.types, atk.teraEn] : atk.types);
+        const atkTypes = proteanTys(atk, mv, mtys(mv)) || (atk.teraActive && atk.teraEn !== '-' ? [...atk.types, atk.teraEn] : atk.types);
         for (const slot of tg) {
           const [side, area] = slot.split('_');
           const def = V(c, entered(b, side)[area]);
@@ -24302,7 +24313,7 @@ window.OM_BATTLE_UI = (() => {
                   `【은열쇠】 ${(((A().ST.state.roster || {}).trainers || {})[rT] || {}).name || ''} 『${rc.n}』 — ${atk.name} 행동 판정 다시`,
                   'battle'
                 );
-                click('#aroll');
+                clickIn(md, '#aroll');
               };
           }
           aSum(md, `<em>행동 실패</em> ${esc(String(r.lines[0] || '').slice(0, 40))}`);
@@ -24404,7 +24415,7 @@ window.OM_BATTLE_UI = (() => {
         .filter(e => spHit(e, mv, moveTypes) && !e.mode && !(FX() && FX().hasCond && FX().hasCond(Object.assign({}, e, { types: [], tg: [] }))))
         .reduce((a, e) => a * (+e.v || 1), 1);
       SECXM = {};
-      const atkTypes = proteanTys(atk, mv) || (atk.teraActive && atk.teraEn !== '-' ? [...atk.types, atk.teraEn] : atk.types);
+      const atkTypes = proteanTys(atk, mv, mtys(mv)) || (atk.teraActive && atk.teraEn !== '-' ? [...atk.types, atk.teraEn] : atk.types);
       const res = [];
       const multiTarget = targets.length > 1;
       const SPW = specialPowFor(mv.name, atk);
@@ -24630,7 +24641,7 @@ window.OM_BATTLE_UI = (() => {
           def.hp &&
           def.hp.cur > 0 &&
           !sameT(def, atk, b) &&
-          !moldOn(atk, mv)
+          !moldOn(atk, mv, mtys(mv))
         ) {
           const t1 = (tysOf(def) || [])[0];
           if (t1 && t1 !== '-' && (moveTypes || []).includes(t1)) NUL = '룬';
@@ -24643,7 +24654,7 @@ window.OM_BATTLE_UI = (() => {
         /* 11-22 망령 「특성 엔진 처리」: 너럭바위 = 【방호】/아군이 「타입 : 바위」일 때 아군 전체에 대한 「전체기」를 무효화 (그 편 필드에 너럭바위 + 다른 바위 타입 아군) · 프렌드쉽 = 아군에 대한 「전체기」가 반드시 빗나간다 (같은 편끼리 맞는 전체기) */
         const SPRD = !allyAidMove(mv) && (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
         const rockH =
-          def !== atk && SPRD && !moldOn(atk, mv)
+          def !== atk && SPRD && !moldOn(atk, mv, mtys(mv))
             ? abOnField(b, '너럭바위', def, true).find(h =>
                 Object.values(b.mons || {}).some(
                   x => x && x.entry && x.hp && x.hp.cur > 0 && x.id !== h.id && sameT(x, h, b) && tysOf(x).includes('Rock')
@@ -24680,11 +24691,11 @@ window.OM_BATTLE_UI = (() => {
           abNm(def) === '만트라' &&
           def.hp &&
           def.hp.cur > 0 &&
-          !moldOn(atk, mv) &&
+          !moldOn(atk, mv, mtys(mv)) &&
           (moveTypes || []).some(t => t && t !== '-' && tysOf(def).includes(t));
         /* 11-24 망령 (묘선공주 『속세를 벗어나다』 「【1/시】【자동】/「특성 : 만트라」가 「따라가때리기」「유턴」 기술에도 발동한다」 · 「효과가 부여된 것도」): 태그 · 효과 글 · 부여(추격 · 다음기술 유턴/추격)로 그런 기술이면 만트라로 회피 — 횟수는 적용 때 깎는다(evPot) */ let mantraX =
           '';
-        if (!mantraH && def !== atk && mv.cat !== '변화' && abNm(def) === '만트라' && def.hp && def.hp.cur > 0 && !moldOn(atk, mv)) {
+        if (!mantraH && def !== atk && mv.cat !== '변화' && abNm(def) === '만트라' && def.hp && def.hp.cur > 0 && !moldOn(atk, mv, mtys(mv))) {
           try {
             const pp = potSrc(def).find(
               p => p && /「\s*특성\s*:\s*만트라\s*」\s*(?:이|가)[^.\n]*(?:따라가때리기|유턴)[^.\n]*기술에도\s*발동/.test(String(p.eff || ''))
@@ -24945,7 +24956,7 @@ window.OM_BATTLE_UI = (() => {
           mv.cat !== '변화' &&
           abNm(def) === '둘이함께' &&
           (multiTarget || /전체|자신\s*이외/.test(String(mv.range || ''))) &&
-          !moldOn(atk, mv) &&
+          !moldOn(atk, mv, mtys(mv)) &&
           !((def.fx || {}).mods || []).some(e => e && e.kind === 'guard' && +e.v === 2 && /둘이함께/.test(String(e.name || '')))
         ) {
           mods.guard = (mods.guard || 1) * 2;
@@ -25623,7 +25634,7 @@ ${(() => {
                   });
                   ACCNOTE = `【은열쇠】 ${tn} 『${o.x.n}』 — ${o.lab}`;
                   try {
-                    click('#aroll');
+                    clickIn(md, '#aroll');
                   } finally {
                     ACCKEEP = null;
                     ACCNOTE = '';
@@ -27192,14 +27203,7 @@ ${(() => {
     const c = ctx();
     const b = c.b;
     const md = document.querySelector('.modalbg');
-    const click = sel => {
-      const e = md && md.querySelector(sel);
-      if (e && !e.disabled) {
-        e.click();
-        return true;
-      }
-      return false;
-    };
+    const click = sel => clickIn(md, sel);
     if (act === 'mRoll') return click('#aroll');
     if (act === 'mApply') return click('#aapply') || click('#esave');
     if (!b.trainers || !Object.keys(b.trainers).length) {

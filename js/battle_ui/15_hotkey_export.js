@@ -14,14 +14,7 @@
     const c = ctx();
     const b = c.b;
     const md = document.querySelector('.modalbg');
-    const click = sel => {
-      const e = md && md.querySelector(sel);
-      if (e && !e.disabled) {
-        e.click();
-        return true;
-      }
-      return false;
-    };
+    const click = sel => clickIn(md, sel);
     if (act === 'mRoll') return click('#aroll');
     if (act === 'mApply') return click('#aapply') || click('#esave');
     if (!b.trainers || !Object.keys(b.trainers).length) {
