@@ -766,6 +766,32 @@
         .slice(0, 400)
     });
   }
+  /* 12-14 망령 「결계는 【유일 (…)】로 둬서 서로간에 중복 못하도록 — 막자 · 『특수결계』랑 『물리결계』 끼리를 지정하는 워딩으로」:
+     효과 글의 【유일 (『A』 · 『B』)】 = 적힌 것끼리는 한 진영에 하나만. 그중 다른 하나가 전개되어 있는 동안은 쓸 수 없다(「강제」는 통과).
+     「전개되어 있다」 = 그 결계가 깐 설치물이 남아 있는 동안(field.uniqOn[진영][이름] = { o 설치물, t 깐 턴, n 턴 수 }) — 기술로 깐 리플렉터와는 따로 센다 */
+  const UNIQ_GROUP_RE = /【\s*유일\s*\(((?:[^【】()]|『[^』]*』)+)\)\s*】/;
+  const uniqKey = name => String(name || '').replace(/[『』\s]/g, '');
+  function uniqGroupOf(name) {
+    const row = potRowOf(name) || potRowOf(name + '!');
+    const found = String((row && row[2]) || rmText(name) || '').match(UNIQ_GROUP_RE);
+    return found ? [...found[1].matchAll(/『([^』]+)』/g)].map(x => uniqKey(x[1])) : [];
+  }
+  function uniqMark(f, side, name, object, turns) {
+    f.uniqOn = f.uniqOn || {};
+    f.uniqOn[side] = Object.assign({}, f.uniqOn[side] || {}, { [uniqKey(name)]: { o: object, t: +(ctx().b || {}).turn || 0, n: turns } });
+  }
+  /* 같은 묶음의 다른 것이 전개되어 있으면 그 이름, 아니면 '' */
+  function uniqGroupBlock(b, side, name) {
+    const me = uniqKey(name);
+    const group = uniqGroupOf(name);
+    if (!group.includes(me)) return '';
+    const f = b.field || {};
+    const on = (f.uniqOn || {})[side] || {};
+    const turn = +b.turn || 0;
+    return (
+      group.find(other => other !== me && on[other] && +((f.objects || {})[side] || {})[on[other].o] > 0 && turn < on[other].t + on[other].n) || ''
+    );
+  }
   async function fireOrder(tid, mid, kind, key, how) {
     const c = ctx();
     const b0 = snap(c.b),
@@ -800,6 +826,10 @@
             `⚠ ${m.name} — 교대하는 포켓몬이라 ${KN}을 선행 발동할 수 없다 (숙달 지령 ② 의 【임의】는 그때 필드의 포켓몬에게 · 꼭 써야 하면 「강제」로)`
           );
       } /* 11-15 14:16 망령 */ /* 10-26 망령: 행동불능(반동) · 난동 · 반무적 · 올드 타입은 발동 때도 막는다 (지시 창 경고만으로는 선행 발동이 그대로 나갔다) */
+      {
+        const dup = how === 'force' ? '' : uniqGroupBlock(b, t.side, name);
+        if (dup) return A().toast(`⚠ 『${name}』 — 【유일】: 『${dup}』이(가) 전개되어 있는 동안은 쓸 수 없다 (꼭 써야 하면 「강제」로)`);
+      }
       if (used && how !== 'force' && !RW) {
         const um = b.mons[used[0]];
         return A().toast(
@@ -1490,6 +1520,7 @@
     if (n === '물리결계' || n === '특수결계') {
       f.objects[t.side] = f.objects[t.side] || {};
       f.objects[t.side][n === '물리결계' ? '리플렉터' : '빛의장막'] = 3;
+      uniqMark(f, t.side, n, n === '물리결계' ? '리플렉터' : '빛의장막', 3);
       out.push(`${SIDE_KO[t.side]} ${n === '물리결계' ? '리플렉터' : '빛의장막'} 3T`);
       return out;
     }
