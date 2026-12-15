@@ -956,6 +956,7 @@
       toast('닌자를 불러오지 못했다: ' + e.message + ' — GM 에게 「닌자 불러오기」를 부탁하자');
     }
   }
+  /* 12-15 망령 「웹툴에서도 전체적으로 ui 개선」: 자리 고르기 창 — 긴 안내는 「앉는 법」 접기(아직 자리가 없는 PL 은 펼쳐서), 자리는 넓은 칸에 초상 크게(css .seatbd) */
   function openSeatPicker() {
     const b = B();
     const ro = (ST.state.roster || {}).trainers || {};
@@ -1061,7 +1062,7 @@
     };
     const m =
       openModal(`<div class="mhead"><h2>${isPl ? '자리 옮기기' : '자리 고르기'}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-  <p class="small muted">${seatHow()} 한 번 앉은 자리는 로그인했으면 계정에(어느 기기에서든 같은 자리), 아니면 이 브라우저에 기억되고, 남이 앉을 수 없다 (${canMove ? '로그인한 계정은 아래 「여기로 옮기기」로 스스로 옮긴다' : '로그인한 계정은 스스로 옮길 수 있고, 아니면 GM 이 비워 준다'}).</p>
+  <details class="seathelp"${ST.seat || ST.role === 'gm' ? '' : ' open'}><summary>앉는 법 · 자리 기억</summary><p class="small muted">${seatHow()} 한 번 앉은 자리는 로그인했으면 계정에(어느 기기에서든 같은 자리), 아니면 이 브라우저에 기억되고, 남이 앉을 수 없다 (${canMove ? '로그인한 계정은 아래 「여기로 옮기기」로 스스로 옮긴다' : '로그인한 계정은 스스로 옮길 수 있고, 아니면 GM 이 비워 준다'}).</p></details>
   ${multi ? `<p class="small"><b>한 사람이 여러 자리에 앉을 수 있다</b> — 빈 자리의 「＋ 앉기」로 앉아 있던 자리는 그대로 두고 더 앉는다. 말하기 · 지시는 지금 쓰는 자리(「나」)로 하고, 내 다른 자리는 「이 자리로」로 바꾼다.${own.size > 1 ? ` 지금 내 자리 ${own.size}개.` : ''}</p>` : ''}
   ${isPl && !canMove ? '<p class="small" style="color:var(--red2)">이 자리는 로그인 없이(링크 비밀값으로) 앉은 자리라 스스로 옮기지 못한다 — 로그인하고 다시 앉거나 GM 에게 비워 달라고 하자.</p>' : ''}
   <div class="row" style="margin-bottom:8px"><label>내 이름</label><input type="text" id="seatName" value="${esc(ST.name && ST.name !== 'GM' ? ST.name : '')}" placeholder="플레이어 이름" style="flex:1">${ST.role === 'seat' ? (canMove ? '<button class="btn" data-move="new" title="지금 자리를 비우고 파티 없는 새 자리에 앉는다">새 자리로 옮기기</button>' + (multi ? '<button class="btn" data-more="new" title="지금 자리는 그대로 두고 파티 없는 새 자리에도 앉는다">＋ 새 자리 더 앉기</button>' : '') : '') : '<button class="btn pri" data-seat="new">새 자리에 앉기</button>'}</div>
