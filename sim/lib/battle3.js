@@ -132,6 +132,29 @@ async function runBattle(W, opt) {
     const v = opt.ai && opt.ai[sd];
     return v ? v === 'new' : !process.env.OLDAI;
   };
+  /* 12-15 망령 「학생들끼리도 대전을 붙여서 배틀 알고리즘 학습/강화」: 두 마리 함께 고르기(chooseJoint2)가 한 턴을 저울질할 때 쓰는 값들을 손잡이로 모았다.
+     opt.knobs = { left: {이름: 값}, right: {…} } 로 한쪽만 바꿔 학생 대전으로 견준다(tools/tune.js). 옛 환경 값(PROTB · SWSAFE · SWLT)은 양쪽에 그대로 먹는다.
+     taken 받은 피해 · koGain 쓰러뜨린 덤 · koLoss 쓰러진 손해 · threatBase / threatCap 상대의 위협 무게 · protBlock 방어로 막은 덤 · shoutHeal 쓰러뜨려 회복 · friendlyFire 아군을 맞히는 손해 ·
+     switchSafe 교대해 들어올 아이가 맞아도 되는 몫 · switchGain 맞대결이 나아지는 덤 */
+  const KNOBS = {
+    taken: 0.8,
+    koGain: 0.6,
+    koLoss: 0.5,
+    threatBase: 0.6,
+    threatCap: 1.6,
+    protBlock: 0.25,
+    shoutHeal: 0.8,
+    friendlyFire: 1.2,
+    switchSafe: 0.7,
+    switchGain: 0.4
+  };
+  const KNOB_ENV = { protBlock: 'PROTB', switchSafe: 'SWSAFE', switchGain: 'SWLT' };
+  const knob = (sd, name) => {
+    const mine = opt.knobs && opt.knobs[sd];
+    if (mine && mine[name] != null) return +mine[name];
+    const env = KNOB_ENV[name] && process.env[KNOB_ENV[name]];
+    return env ? +env : KNOBS[name];
+  };
   /* 11-14 밤 망령 「지침도 바꿔」: 새 로직이 기본 — 옛 로직은 ai 'old' 또는 OLDAI=1 */ const sideOfTid = tid =>
     (C().trainers[tid] || {}).side || 'left';
   /* 새 로직 ①: 「기능 확장」 기술도 공격 후보 (행동으로 쓰는 것만 · 횟수 남은 것). 트레이너 기능 확장은 웹툴 extUse, 포텐셜 쪽은 그 포텐셜의 【N/시】 · 【탈진】 · 【소진】을 시뮬이 센다 */
@@ -607,8 +630,8 @@ async function runBattle(W, opt) {
               const t = threatVs(P0, f, m);
               return acc + (t.mv ? ex(f, t.mv, o.x, false) : 0);
             }, 0);
-            if (o.s > m0 && worst < o.x.hp.cur * (+process.env.SWSAFE || 0.7))
-              L2.push({ sw: o.x, tg: m, d: {}, pen: 0, lt: (+process.env.SWLT || 0.4) * (o.s - m0) + 0.15 * a1Score(o.x, mates, null) });
+            if (o.s > m0 && worst < o.x.hp.cur * knob(sd, 'switchSafe'))
+              L2.push({ sw: o.x, tg: m, d: {}, pen: 0, lt: knob(sd, 'switchGain') * (o.s - m0) + 0.15 * a1Score(o.x, mates, null) });
           });
       }
       return L2;
@@ -621,7 +644,7 @@ async function runBattle(W, opt) {
           const th = threatVs(P0, f, m);
           w = Math.max(w, th.v / Math.max(1, m.hp.cur));
         }
-        t[f.id] = 0.6 + Math.min(1.6, w);
+        t[f.id] = knob(sd, 'threatBase') + Math.min(knob(sd, 'threatCap'), w);
       }
       return t;
     };
@@ -630,7 +653,7 @@ async function runBattle(W, opt) {
       const twF = +(((F0.objects || {})[fs[0].side] || {})['순풍'] || 0);
       const trR = +((F0.rooms || {})['트릭룸'] || 0);
       const avg = L => L.reduce((a, x) => a + (+x.stats[5] || 0), 0) / Math.max(1, L.length);
-      return +(process.env.PROTB || 0.25) + (twF > 0 || (trR > 0 && avg(fs) < avg(me)) ? 0.3 : 0);
+      return knob(sd, 'protBlock') + (twF > 0 || (trR > 0 && avg(fs) < avg(me)) ? 0.3 : 0);
     })();
     /* 한 턴 돌리기 — A 쪽에서 본 값 (pa · pb = 포켓몬 id → 후보) */
     /* 11-15 망령 「아니스는 킬링 에이스로 쓰러뜨려서 회복하거나 살아나가는 움직임」: 【함성】 회복 포텐셜이 있는 아이가 쓰러뜨리면 그만큼 덤 (『폭식의 대죄』 1/4 → 1/2) */
@@ -707,24 +730,24 @@ async function runBattle(W, opt) {
               if (h) {
                 const gain = Math.min(h * x.hp.max, x.hp.max - hp[x.id]);
                 hp[x.id] += gain;
-                v += (0.8 * gain) / Math.max(1, x.hp.max);
+                v += (knob(sd, 'shoutHeal') * gain) / Math.max(1, x.hp.max);
               }
             }
-          } else v -= 0.8 * fr;
+          } else v -= knob(sd, 'taken') * fr;
         }
       }
       for (const f of B) {
         const y = pb[f.id] && pb[f.id].sw;
         const R = y || f;
-        if (hp[R.id] <= 0) v += 0.6 * (twB[f.id] || 1);
+        if (hp[R.id] <= 0) v += knob(sd, 'koGain') * (twB[f.id] || 1);
       }
       for (const m of A) {
         const p = pa[m.id];
         if (p && p.sw) {
-          if (hp[p.sw.id] <= 0) v -= 0.5;
+          if (hp[p.sw.id] <= 0) v -= knob(sd, 'koLoss');
           v += p.lt || 0;
-        } else if (hp[m.id] <= 0) v -= 0.5;
-        if (p) v -= 1.2 * (p.pen || 0);
+        } else if (hp[m.id] <= 0) v -= knob(sd, 'koLoss');
+        if (p) v -= knob(sd, 'friendlyFire') * (p.pen || 0);
       }
       return v;
     };
@@ -907,14 +930,14 @@ async function runBattle(W, opt) {
                   const t = threatVs(P9, f, m);
                   return acc + (t.mv ? expect(f, t.mv, o.x) : 0);
                 }, 0);
-                if (o.s > ms && worst < o.x.hp.cur * (+process.env.SWSAFE || 0.7))
+                if (o.s > ms && worst < o.x.hp.cur * knob(sd, 'switchSafe'))
                   L2.push({
                     sw: o.x,
                     tg: m,
                     d: {},
                     pen: 0,
                     lt:
-                      (+process.env.SWLT || 0.4) * (o.s - ms) +
+                      knob(sd, 'switchGain') * (o.s - ms) +
                       0.15 *
                         a1Score(
                           o.x,
@@ -956,7 +979,7 @@ async function runBattle(W, opt) {
     const trR = +((F0.rooms || {})['트릭룸'] || 0);
     const avg = L => L.reduce((a, x) => a + (+x.stats[5] || 0), 0) / Math.max(1, L.length);
     const trF = trR > 0 && avg(fs) < avg(me);
-    const PB = +(process.env.PROTB || 0.25) + (twF > 0 || trF ? 0.3 : 0);
+    const PB = knob(sd, 'protBlock') + (twF > 0 || trF ? 0.3 : 0);
     /* 수읽기(B 이상): 우리가 쓰러뜨릴 수 있는 상대는 방어로 막을 수 있다 — 그 확률만큼 우리 공격 · 그 상대의 공격을 깎아 본다 */ const pP = {};
     if (['B', 'A', 'AA'].includes(P0) && !ENVS('NOREAD', sd)) {
       const T1 = +C().turn || 0;
