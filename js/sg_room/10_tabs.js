@@ -22,15 +22,16 @@
   function sheetCardHtml(c) {
     const sheet = sheetOf(c.id) || {};
     const metas = [sheet.school, sheet.rank].filter(Boolean).map(metaHtml).join('');
-    const face = `<span class="sgb-shface" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span>`;
-    const state = c.dead ? '사망' : c.out ? '탈락' : `생명력 ${lifeLeft(c)}`;
+    const fallen = c.dead || c.out;
+    const state = sgStateHtml({ dead: c.dead, out: c.out, left: lifeLeft(c) });
     const href = noteHref(c);
     const sum = canEdit(c.id) ? `<button type="button" class="btn xs" data-tsum="${esc(c.id)}">한 장 요약</button>` : '';
     const stands = canEdit(c.id)
       ? `<button type="button" class="btn xs" data-tstand="${esc(c.id)}">표정 · 스탠딩 ${(((battle().trainers || {})[c.id] || {}).stands || []).length}</button>`
       : '';
     const note = href ? `<a class="btn xs ghost" href="${esc(href)}" target="_blank" rel="noopener">세션 노트</a>` : '';
-    return `<div class="sgb-shcard ${c.dead || c.out ? 'off' : ''}">${face}<div class="sgb-shinfo"><b>${esc(c.name)}</b><div class="sgb-ninhead">${metas}</div><small class="muted">${c.side === 'right' ? 'NPC · ' : ''}${state}</small></div><div class="sgb-shbtns">${sum}${stands}${note}</div></div>`;
+    const npc = c.side === 'right' ? '<small class="sgb-npctag">NPC</small>' : '';
+    return `<div class="sgb-shcard ${fallen ? 'off' : ''} ${c.side === 'right' ? 'npc' : ''}">${sgFace(c, 'lg')}<div class="sgb-shinfo"><b>${esc(c.name)}${npc}</b><div class="sgb-ninhead">${metas}</div>${state}</div><div class="sgb-shbtns">${sum}${stands}${note}</div></div>`;
   }
   function renderSheets(el) {
     const before = SHEETS.key;
@@ -49,7 +50,13 @@
       : '';
     const load = db + (isGm() ? '<button type="button" class="btn sm" data-tload>닌자 불러오기</button>' : '');
     const empty = `<div class="empty">${isGm() ? '아직 방에 닌자가 없어요 — 「닌자 불러오기」로 세션 노트의 닌자 시트를 받아요.' : '아직 방에 닌자가 없어요 — GM 이 닌자를 불러오면 여기에 나와요.'}</div>`;
-    el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>닌자 시트</h2><span class="sgb-sp"></span>${load}</div><p class="small muted">시트 고치기 · 공개 설정은 세션 노트에서 해요. 다른 닌자는 공개로 둔 것만 보여요.</p>${L.length ? `<div class="sgb-shgrid">${L.map(sheetCardHtml).join('')}</div>` : empty}</div>`;
+    const head = sgTabHeadHtml(
+      'shuriken',
+      '닌자 시트',
+      '시트 고치기 · 공개 설정은 세션 노트에서 해요. 다른 닌자는 공개로 둔 것만 보여요.',
+      `<span class="sgb-tabbtns">${load}</span>`
+    );
+    el.innerHTML = `<div class="sgb-tab sgb-scroll">${head}${L.length ? `<div class="sgb-shgrid">${L.map(sheetCardHtml).join('')}</div>` : empty}</div>`;
     el.onclick = e => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -84,25 +91,30 @@
     await A().set(['battle', 'sg', 'hall'], (meta().hall || []).concat(hallEntry()).slice(-HALL_MAX));
     const fallen = chars().filter(c => c.dead || c.out);
     await noteCycle({
+      kind: 'end',
       text: `전투 끝 — ${fallen.length ? fallen.map(c => c.name + (c.dead ? ' 사망' : ' 탈락')).join(' · ') : '탈락 없음'} (전투 기록 탭)`
     });
     for (const row of battleTallyRows()) await noteCycle(row);
     await A().set(['battle', 'sg', 'btally'], null);
   }
+  /* 12-15 망령 「이미지도 좀 넣고 아이콘도 넣고 … 닌자 테마로」: 전투 기록 카드 — 전장 그림 띠 · 닌자 얼굴 카드(생명력 점 · 탈락 · 사망 낙관) */
   function hallNinjaHtml(n) {
-    const face = `<span class="sgb-shface sm" style="${n.image ? `background-image:url('${cssu(n.image)}')` : ''}">${n.image ? '' : esc((n.name || '').slice(0, 1))}</span>`;
-    const state = n.dead ? '<b class="bad">사망</b>' : n.out ? '<b class="bad">탈락</b>' : `생명력 ${n.left}`;
-    return `<span class="sgb-hallnin ${n.dead || n.out ? 'off' : ''}">${face}<span>${esc(n.name)}${n.npc ? ' <small class="muted">NPC</small>' : ''}<small>${state}</small></span></span>`;
+    const off = n.dead || n.out;
+    return `<span class="sgb-hallnin ${off ? 'off' : ''} ${n.npc ? 'npc' : ''}">${sgFace(n, 'sm')}<span><b>${esc(n.name)}</b>${n.npc ? '<small>NPC</small>' : ''}${sgStateHtml(n)}</span></span>`;
   }
   function hallCardHtml(h, index) {
     const when = new Date(h.t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const memo = isGm()
       ? `<textarea rows="2" data-hmemo="${index}" placeholder="메모 — 승패 · 무엇을 걸고 싸웠는지">${esc(h.memo || '')}</textarea>`
       : h.memo
-        ? `<div class="small pre">${esc(h.memo)}</div>`
+        ? `<div class="small pre sgb-hallmemo">${esc(h.memo)}</div>`
         : '';
     const del = isGm() ? `<button type="button" class="btn xs ghost danger" data-hdelrow="${index}" aria-label="이 기록 지우기">×</button>` : '';
-    return `<div class="sgb-hallcard"><div class="row sgb-hallhead"><b>사이클 ${h.cycle} · ${h.round}라운드</b><span class="sgb-meta">${esc(h.field)}</span><span class="sgb-sp"></span><small class="muted">${esc(when)}</small>${del}</div><div class="sgb-hallnins">${(h.ninjas || []).map(hallNinjaHtml).join('')}</div>${memo}</div>`;
+    const fx = FIELD_FX[h.field] || {};
+    const art = fx.bg ? ` style="--cycbg:url('${cssu(fx.bg)}')"` : '';
+    const field = `<span class="sgb-cyckind">${sgIcon('pin')}${esc(h.field)}</span>`;
+    const head = `<div class="sgb-cycbanner ${fx.bg ? 'art' : ''}"${art}><span class="sgb-ava gm">${sgIcon('swords')}</span><div class="sgb-cyctitle"><b>사이클 ${h.cycle} · ${h.round}라운드</b><span class="row">${field}<span class="sgb-cyckind">${esc(when)}</span></span></div>${del}</div>`;
+    return `<div class="sgb-hallcard">${head}<div class="sgb-hallnins">${(h.ninjas || []).map(hallNinjaHtml).join('')}</div>${memo}</div>`;
   }
   function setHallMemo(index, memo) {
     return A().set(
@@ -120,8 +132,9 @@
           .reverse()
           .map(([h, i]) => hallCardHtml(h, i))
           .join('')
-      : '<div class="empty">아직 남은 전투가 없어요 — 플롯 화면에서 「전투 끝」을 누르면 여기에 남아요.</div>';
-    el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>전투 기록</h2><span class="sgb-sp"></span><small class="muted">최근 ${HALL_MAX}번까지</small></div>${body}</div>`;
+      : `<div class="sgb-cycempty big">${sgIcon('swords')}아직 남은 전투가 없어요 — 플롯 화면에서 「전투 끝」을 누르면 여기에 남아요.</div>`;
+    const head = sgTabHeadHtml('swords', '전투 기록', `「전투 끝」마다 한 장 — 남은 생명력 · 탈락 · 사망 (최근 ${HALL_MAX}번까지)`);
+    el.innerHTML = `<div class="sgb-tab sgb-scroll">${head}${body}</div>`;
     el.onclick = e => {
       const b = e.target.closest('[data-hdelrow]');
       if (!b) return;

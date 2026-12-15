@@ -35,7 +35,7 @@
   /* 판정 한 번을 적는다 — 전투 밖 판정은 한 줄씩, 전투 중 판정은 닌자마다 셈만 해 두고 「전투 끝」에 요약 한 줄(battleTallyRows) */
   function noteJudgeRow(c, skill, label, roll, opt) {
     if (!opt.calm) return tallyJudge(c, label, roll);
-    return noteCycle({ who: c.name, text: `《${skill}》${label ? ' ' + label : ''}`, verdict: roll.verdict });
+    return noteCycle({ kind: 'judge', id: c.id, who: c.name, text: `《${skill}》${label ? ' ' + label : ''}`, verdict: roll.verdict });
   }
   /* 12-15 망령 「해봐」(전투 중 판정이 사이클 기록에 「전투 끝」 한 줄만 남던 것): 판정 이름표로 종류를 가른다 — 표에 없는 것은 「그 밖」 */
   const TALLY_KIND = [
@@ -62,43 +62,95 @@
         const mine = tally[c.id] || {};
         const counts = TALLY_KIND.filter(([kind]) => mine[kind]).map(([kind, name]) => `${name} ${mine[kind][0]}/${mine[kind][1]}`);
         const state = c.dead ? '사망' : c.out ? '탈락' : `생명력 ${lifeLeft(c)}`;
-        return { who: c.name, text: counts.concat(state).join(' · ') };
+        return { kind: 'tally', id: c.id, who: c.name, text: counts.concat(state).join(' · '), tally: mine, state };
       });
   }
-  const CYC_VERDICT = { 성공: 'ok', 스페셜: 'ok', 실패: 'bad', 펌블: 'bad' };
+  /* 12-15 망령 「이런건 이미지도 좀 넣고 아이콘도 넣고 ui 보강 좀 해」: 사이클 기록을 두루마리 꼴로 — 장면 칸은 배경 그림 띠 · 주인 얼굴 · 종류 표,
+     줄마다 종류 아이콘(판정 · 정보 · 감정 · 전투) · 누구 얼굴 · 결과 낙관, 전투 요약은 닌자마다 명중 · 회피 칸. 옛 줄(kind 없음)은 글에서 종류를 읽는다 */
+  const CYC_VERDICT = { 성공: 'ok', 스페셜: 'special', 실패: 'fail', 펌블: 'fumble' };
+  const CYC_KIND = {
+    judge: { icon: 'dice', name: '판정' },
+    info: { icon: 'eye', name: '정보' },
+    emo: { icon: 'heart', name: '감정' },
+    end: { icon: 'swords', name: '전투 끝' },
+    tally: { icon: 'shuriken', name: '전투 요약' },
+    note: { icon: 'brush', name: '기록' }
+  };
+  const CYC_GUESS = [
+    ['judge', r => !!r.verdict],
+    ['end', r => /^전투 끝/.test(r.text || '')],
+    ['emo', r => /감정 「/.test(r.text || '')],
+    ['info', r => /얻었어요$/.test(r.text || '')]
+  ];
+  const cycKindOf = r => (CYC_KIND[r.kind] ? r.kind : (CYC_GUESS.find(([, test]) => test(r)) || ['note'])[0]);
+  const SCENE_KIND_ICON = { 드라마: 'mask', 전투: 'swords', 마스터: 'scroll' };
+  const rowWho = r => (r.id && charOf(r.id)) || (r.who && charByName(r.who)) || (r.who ? { name: r.who } : null);
+  /* 전투 요약 한 칸 — 「명중 2/3」 을 성공 · 실패 점으로 */
+  function tallyPipsHtml(name, pair) {
+    const [ok, all] = pair;
+    const pips = Array.from({ length: Math.min(all, 8) }, (unused, i) => `<i class="${i < ok ? 'on' : ''}"></i>`).join('');
+    return `<span class="sgb-tally"><small>${esc(name)}</small><span class="sgb-tallypips">${pips}</span><b>${ok}/${all}</b></span>`;
+  }
+  function tallyRowBody(r) {
+    const chips = TALLY_KIND.filter(([kind]) => (r.tally || {})[kind])
+      .map(([kind, name]) => tallyPipsHtml(name, r.tally[kind]))
+      .join('');
+    const bad = /사망|탈락/.test(r.state || '');
+    return `<span class="sgb-tallyrow">${chips}<span class="sgb-tallystate ${bad ? 'bad' : ''}">${esc(r.state || '')}</span></span>`;
+  }
   function cycRowHtml(r) {
-    const verdict = r.verdict ? `<b class="sgb-cycv ${CYC_VERDICT[r.verdict] || ''}">${esc(r.verdict)}</b>` : '';
-    return `<li>${r.who ? `<b>${esc(r.who)}</b> ` : ''}${esc(r.text || '')} ${verdict}</li>`;
+    const kind = cycKindOf(r);
+    const who = rowWho(r);
+    const face = who ? sgFace(who, 'xs') : '';
+    const name = who ? `<b>${esc(who.name)}</b>` : '';
+    const body = kind === 'tally' && r.tally ? tallyRowBody(r) : `<span class="sgb-cyctext">${esc(r.text || '')}</span>`;
+    const seal = r.verdict ? `<b class="sgb-cycseal ${CYC_VERDICT[r.verdict] || ''}">${esc(r.verdict)}</b>` : '';
+    return `<li class="sgb-cycrow k-${kind}"><span class="sgb-cycico" title="${esc(CYC_KIND[kind].name)}">${sgIcon(CYC_KIND[kind].icon)}</span>${face}<span class="sgb-cycline">${name}${body}</span>${seal}</li>`;
+  }
+  function cycDeclHtml(key, cell) {
+    if (!cell.id) return '';
+    const canDecl = isGm() || (cell.id !== 'gm' && canEdit(cell.id));
+    const label = `<span class="sgb-cycdecllabel">${sgIcon('brush')}선언</span>`;
+    if (canDecl)
+      return `<label class="sgb-cycdecl">${label}<input type="text" data-cdecl="${esc(key)}" value="${esc(cell.decl || '')}" placeholder="이 장면에서 하려는 것 (예: ○○의 비밀을 노린 정보 판정)"></label>`;
+    return cell.decl ? `<div class="sgb-cycdecl">${label}<span>${esc(cell.decl)}</span></div>` : '';
+  }
+  function cycBannerHtml(key, cell) {
+    const now = (meta().scene || {}).key === key;
+    const owner = cell.id && cell.id !== 'gm' ? charOf(cell.id) : null;
+    const face = owner ? sgFace(owner, 'lg') : `<span class="sgb-ava lg gm">${sgIcon(cell.id === 'gm' ? 'scroll' : 'brush')}</span>`;
+    const kind = cell.kind ? `<span class="sgb-cyckind">${sgIcon(SCENE_KIND_ICON[cell.kind] || 'mask')}${esc(cell.kind)} 장면</span>` : '';
+    const place = cell.place ? `<span class="sgb-cyckind">${sgIcon('pin')}${esc(cell.place)}</span>` : '';
+    const nowSeal = now ? '<b class="sgb-cycnow">지금</b>' : '';
+    const del = isGm() ? `<button type="button" class="btn xs ghost danger" data-cdel="${esc(key)}" aria-label="이 장면 기록 지우기">×</button>` : '';
+    const art = cell.bg ? ` style="--cycbg:url('${cssu(cell.bg)}')"` : '';
+    return `<div class="sgb-cycbanner ${cell.bg ? 'art' : ''}"${art}>${face}<div class="sgb-cyctitle"><b>${esc(cell.n || '장면 밖')}</b><span class="row">${kind}${place}</span></div>${nowSeal}${del}</div>`;
   }
   function cycSceneHtml(key, cell) {
     const now = (meta().scene || {}).key === key;
     const rows = Object.values(cell.rows || {}).sort((a, b) => a.t - b.t || (a.n || 0) - (b.n || 0));
-    const owner = cell.id && cell.id !== 'gm' ? charOf(cell.id) : null;
-    const face = owner && owner.image ? `<span class="sgb-shface sm" style="background-image:url('${cssu(owner.image)}')"></span>` : '';
-    const canDecl = isGm() || (cell.id && cell.id !== 'gm' && canEdit(cell.id));
-    const decl = canDecl
-      ? `<input type="text" data-cdecl="${esc(key)}" value="${esc(cell.decl || '')}" placeholder="선언 — 이 장면에서 하려는 것 (예: ○○의 비밀을 노린 정보 판정)">`
-      : cell.decl
-        ? `<div class="sgb-cycdecl">선언 · ${esc(cell.decl)}</div>`
-        : '';
-    const del = isGm() ? `<button type="button" class="btn xs ghost danger" data-cdel="${esc(key)}" aria-label="이 장면 기록 지우기">×</button>` : '';
     const list = rows.length
       ? `<ul class="sgb-cycrows">${rows.map(cycRowHtml).join('')}</ul>`
-      : '<div class="small muted">아직 판정 · 결과가 없어요</div>';
-    const kind =
-      (cell.kind ? `<span class="sgb-meta">${esc(cell.kind)}</span>` : '') +
-      (cell.place ? `<span class="sgb-meta">📍 ${esc(cell.place)}</span>` : '');
-    return `<div class="sgb-cycscene ${now ? 'now' : ''}"><div class="row sgb-hallhead">${face}<b>${esc(cell.n || '장면 밖')}</b>${kind}${now ? '<span class="sgb-meta">지금 장면</span>' : ''}<span class="sgb-sp"></span>${del}</div>${decl}${list}</div>`;
+      : '<div class="sgb-cycempty">아직 판정 · 결과가 없어요</div>';
+    return `<div class="sgb-cycscene ${now ? 'now' : ''}">${cycBannerHtml(key, cell)}${cycDeclHtml(key, cell)}${list}</div>`;
+  }
+  /* 머리의 셈 — 장면 · 판정 · 정보 · 감정 수 */
+  function cycCountsHtml(cells) {
+    const rows = cells.flatMap(([, c]) => Object.values(c.rows || {}));
+    const count = kind => rows.filter(r => cycKindOf(r) === kind).length;
+    const chip = (icon, name, n) => `<span class="sgb-cyccount">${sgIcon(icon)}${name} <b>${n}</b></span>`;
+    return `<div class="sgb-cyccounts">${chip('mask', '장면', cells.filter(([, c]) => c.id).length)}${chip('dice', '판정', count('judge'))}${chip('eye', '정보', count('info'))}${chip('heart', '감정', count('emo'))}${chip('swords', '전투', count('end'))}</div>`;
   }
   /* 페이즈 칸 — 메인 사이클 1 ~ 모두, 그리고 클라이맥스. 기록에만 있는 사이클(모두를 줄인 경우)도 보인다 */
   function cycPhases(cells) {
     const most = Math.max(cycleMax(), ...cells.filter(([, c]) => !c.climax).map(([, c]) => +c.cycle || 1));
     const phases = Array.from({ length: most }, (unused, i) => ({
+      icon: 'moon',
       name: `메인 · 사이클 ${i + 1}`,
       test: c => !c.climax && (+c.cycle || 1) === i + 1,
       cur: !meta().climax && cycleNow() === i + 1
     }));
-    return phases.concat({ name: '클라이맥스', test: c => !!c.climax, cur: !!meta().climax });
+    return phases.concat({ icon: 'flame', name: '클라이맥스', test: c => !!c.climax, cur: !!meta().climax && !meta().epilogue });
   }
   function renderCycles(el) {
     const typing = document.activeElement;
@@ -107,11 +159,16 @@
     const body = cycPhases(cells)
       .map(p => {
         const mine = cells.filter(([, c]) => p.test(c));
-        const inner = mine.length ? mine.map(([k, c]) => cycSceneHtml(k, c)).join('') : '<div class="small muted">아직 장면이 없어요</div>';
-        return `<section class="sgb-cycphase ${p.cur ? 'cur' : ''}"><h3>${esc(p.name)}${p.cur ? ' <small>· 지금</small>' : ''}</h3>${inner}</section>`;
+        const inner = mine.length ? mine.map(([k, c]) => cycSceneHtml(k, c)).join('') : '<div class="sgb-cycempty">아직 장면이 없어요</div>';
+        return `<section class="sgb-cycphase ${p.cur ? 'cur' : ''} ${mine.length ? '' : 'blank'}"><h3><span class="sgb-cycnode">${sgIcon(p.icon)}</span>${esc(p.name)}${p.cur ? '<b class="sgb-cycnow">지금</b>' : ''}</h3>${inner}</section>`;
       })
       .join('');
-    el.innerHTML = `<div class="sgb-tab"><div class="row sgb-tabhead"><h2>사이클 기록</h2><span class="sgb-sp"></span></div><p class="small muted">장면을 시작하면 칸이 생겨요. 선언은 장면 주인과 GM 이 적고, 전투 밖 판정 · 얻은 정보 · 맺은 감정 · 전투 끝은 저절로 붙어요.</p>${body}</div>`;
+    const head = sgTabHeadHtml(
+      'moon',
+      '사이클 기록',
+      '장면을 시작하면 칸이 생겨요. 선언은 장면 주인과 GM 이 적고, 전투 밖 판정 · 얻은 정보 · 맺은 감정 · 전투 끝은 저절로 붙어요.'
+    );
+    el.innerHTML = `<div class="sgb-tab sgb-scroll">${head}${cycCountsHtml(cells)}<div class="sgb-cyctrack">${body}</div></div>`;
     el.onclick = e => {
       const b = e.target.closest('[data-cdel]');
       if (b)

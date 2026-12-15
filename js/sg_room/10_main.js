@@ -66,7 +66,7 @@
       [path(id, 'emoPick'), null]
     ]);
     A().sysLog(`${c.name} → ${other ? other.name : '?'} : 감정 「${name}」`, 'battle');
-    noteCycle({ who: c.name, text: `→ ${other ? other.name : '?'} 감정 「${name}」` });
+    noteCycle({ kind: 'emo', id: c.id, who: c.name, text: `→ ${other ? other.name : '?'} 감정 「${name}」` });
     if (other) noteFeel(id, other.name, name);
   }
   /* 12-01 15:25 망령 「맺은 감정은 시트 인물란에도 자동으로」(「응 그게 좋을 듯」) → 18:11 「개선할거 다 시작」: 감정을 맺거나 바꾸면 그 닌자의 세션 노트 시트 인물란에 적는다.
@@ -103,7 +103,7 @@
     const truth = what === '비밀' ? mundaneTruth(t) : null;
     if (truth) return truthOut(c, t, truth);
     await A().set(path(c.id, 'info', t.id, what), true);
-    noteCycle({ who: c.name, text: `${t.name}의 ${what}을(를) 얻었어요` });
+    noteCycle({ kind: 'info', id: c.id, who: c.name, text: `${t.name}의 ${what}을(를) 얻었어요` });
     notePerson(c.id, t.name, { [INFO_FIELD[what]]: true });
     const secret = what === '비밀' ? secretOf(sheetOf(t.id)) : '';
     if (secret) await S().addLog(A().ST.room, A().ST.secret, 'whisper', t.name, { t: `【${t.name}의 비밀】\n${secret}`, to: c.id, toName: c.name });
@@ -176,6 +176,7 @@
     const ops = [[['battle', 'sg', 'scene', 'place'], row.n || '']];
     const sceneKey = (meta().scene || {}).key;
     if (sceneKey && row.n && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'place'], row.n]);
+    if (sceneKey && row.bg && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'bg'], row.bg]);
     if (row.bg) ops.push([['rp', 'bg'], { src: row.bg, name: row.n || table.name, at: Date.now() }]);
     if (row.bgm) ops.push([['rp', 'bgm'], { src: row.bgm, title: row.bgmTitle || row.n || '', group: '', at: Date.now() }]);
     await A().setMany(ops);

@@ -28,16 +28,16 @@
   }
   function epiStateHtml(c) {
     const sheet = sheetOf(c.id) || {};
-    const mission = sheet.mission ? `<div class="small"><b>사명</b> ${esc(sheet.mission)}</div>` : '';
+    const mission = sheet.mission ? `<div class="sgb-epimission">${sgIcon('scroll')}<b>사명</b><span>${esc(sheet.mission)}</span></div>` : '';
     const hens = (c.hencho || []).length
-      ? `<div class="sgb-epiline"><b class="small">남은 상태이상</b>${(c.hencho || []).map(henChipHtml).join('')}</div>`
+      ? `<div class="sgb-epiline">${sgIcon('flame')}<b class="small">남은 상태이상</b>${(c.hencho || []).map(henChipHtml).join('')}</div>`
       : '';
     const forms = (c.forms || []).length;
     const yoma =
       c.yoma || forms
-        ? `<div class="sgb-epiline"><b class="small">요마화</b><span class="small">이형 ${forms}개</span><button type="button" class="btn xs" data-control="${esc(c.id)}">제어 판정</button></div>`
+        ? `<div class="sgb-epiline">${sgIcon('mask')}<b class="small">요마화</b><span class="small">이형 ${forms}개</span><button type="button" class="btn xs" data-control="${esc(c.id)}">제어 판정</button></div>`
         : '';
-    const state = c.dead ? '<b class="bad">사망</b>' : c.out ? '<b class="bad">탈락</b>' : `<span class="small muted">생명력 ${lifeLeft(c)}</span>`;
+    const state = sgStateHtml({ dead: c.dead, out: c.out, left: lifeLeft(c) });
     return { mission, hens, yoma, state };
   }
   function epiNinjaHtml(c) {
@@ -54,8 +54,7 @@
     const foot = added
       ? `<span class="small">시트에 더함 · ${added.pt > 0 ? '+' : ''}${added.pt}점</span>`
       : `<b>합 ${epiSum(c.id)}점</b><button type="button" class="btn xs pri" data-epiadd="${esc(c.id)}">시트에 더하기</button>`;
-    const face = `<span class="sgb-shface sm" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span>`;
-    return `<div class="sgb-epinin"><div class="row sgb-hallhead">${face}<b>${esc(c.name)}</b>${state}</div>${mission}${hens}${yoma}<div class="sgb-epichecks">${checks}${extra}</div><div class="row sgb-epifoot">${foot}</div></div>`;
+    return `<div class="sgb-epinin ${added ? 'done' : ''}"><div class="row sgb-epiwho">${sgFace(c, 'lg')}<div class="sgb-cyctitle"><b>${esc(c.name)}</b>${state}</div>${added ? `<b class="sgb-cycseal ok">${sgIcon('seal')}결산</b>` : ''}</div>${mission}${hens}${yoma}<div class="sgb-epichecks">${checks}${extra}</div><div class="row sgb-epifoot">${foot}</div></div>`;
   }
   function epiBodyHtml() {
     const ninjas = pcNinjas();
@@ -104,7 +103,7 @@
     if (!isGm()) return;
     loadSheets();
     const modal = A().openModal(
-      `<div class="mhead"><h2>에필로그 · 세션 결산</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-epi"></div>`
+      `<div class="mhead sgb-epimhead"><span class="sgb-tabmark">${sgIcon('sunrise')}</span><h2>에필로그 · 세션 결산</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-epi"></div>`
     );
     const body = modal.querySelector('.sgb-epi');
     const draw = () => {
