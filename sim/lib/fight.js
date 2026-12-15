@@ -90,8 +90,10 @@ function cardsOnRoll(H, W, md, live, atk) {
       !st.Flinch &&
       (cardTake(H, 'actReroll', T, atk.tid) || (['Paralysis', 'Confusion'].some(k => st[k]) && cardTake(H, 'actReroll2', T, atk.tid)));
     if (again) md.querySelector('#aroll').onclick();
-    if (live.RESULT.check) return;
+    if (!live.RESULT || live.RESULT.check) return;
   }
+  /* 다시 굴린 판이 대상까지 못 가고 끝났으면(행동 판정만 통과) 카드로 할 것이 없다 */
+  if (!live.RESULT || !live.RESULT.targets) return;
   const mv = live.RESULT.mv;
   for (let at = 0; at < live.RESULT.targets.length; at++) {
     const cur = () => live.RESULT.targets[at];

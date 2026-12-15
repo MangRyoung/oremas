@@ -239,7 +239,10 @@ function load(W) {
       at = where === 'before' ? m.index : m.index + m[0].length;
     src = src.slice(0, at) + add + src.slice(at);
   }
-  vm.runInContext(src, W, { filename: file });
+  /* 12-15 망령 「학생들끼리도 대전을 붙여서」: 웹툴 배틀 코드는 배틀마다 새로 돌린다(H.reset → bootUi). 그 코드가 맨 위 층에 쥔 기억(「이 턴에 이미 했다」 장부 —
+     ACTFX · EV_DONE · XATK_DONE · FAINT_SEEN · SIS_ROLL … 포켓몬 id | 턴으로 적는다)이 한 번만 올린 채로는 다음 배틀까지 남아, 같은 학생이 다시 나오는 판에서
+     계기가 빠지거나 같은 씨앗 두 판이 달라졌다(같은 값끼리 붙여 반반이 안 나와서 알았다). 글은 한 번만 읽어 엮어 두고(script) 실행만 다시 한다 */
+  const script = new vm.Script(src, { filename: file });
   H.get = n => W.__BUI_GET(n);
   const NAMES = [
     'nextQ',
@@ -410,13 +413,17 @@ function load(W) {
     'multiTaskAfter',
     'keepSt'
   ];
-  for (const n of NAMES) {
-    const v = H.get(n);
-    if (v !== undefined) H.fn[n] = v;
-  }
+  const bootUi = () => {
+    script.runInContext(W);
+    for (const n of NAMES) {
+      const v = H.get(n);
+      if (v !== undefined) H.fn[n] = v;
+    }
+    hideBanned();
+  };
   /* 11-15: 지금 낼 수 없는 기술(사슬묶기 · 앙코르 · 트집 · 도발 … 웹툴 mvBan)은 시뮬 후보에서 뺀다.
      12-15: 「봉인」된 기술(sealed) · 「도발」 중 변화기(taunted)도 — 공격 창은 GM 이면 「판정은 한다」며 굴려 주므로 고르는 쪽에서 걸러야 한다 */
-  {
+  function hideBanned() {
     const M0 = H.fn.MVS,
       BAN = H.fn.mvBan,
       sealed = H.get('sealed'),
@@ -431,6 +438,7 @@ function load(W) {
         }
       };
   }
+  bootUi();
   H.missing = NAMES.filter(n => H.fn[n] === undefined);
   /* 12-15: 웹툴 창(공격 창 openAttack · HP 창 openHp)을 진짜로 연다 — 공격 창 가로채기(__SIM.openAttack)를 잠깐 걷고, 창은 formdom 으로 받는다. 못 열었으면(기술 없음 · 권한) null */
   H.openReal = (name, ...args) => {
@@ -450,6 +458,7 @@ function load(W) {
   };
   /* 배틀 상태를 통째로 바꾼다 */
   H.reset = b => {
+    bootUi();
     ST.state.battle = b;
     H.logs.length = 0;
     H.useQ.length = 0;
