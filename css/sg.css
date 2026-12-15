@@ -8,15 +8,19 @@
 .sgb-tag.out{border-color:var(--red,#e4002b);color:var(--red2,#ff2d55)}
 .sgb-main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:8px;flex:1;min-height:320px}
 .sgb-side{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0}
-.sgb-panel{border:1px solid var(--line,#333);background:var(--panel,#1a1a1a);padding:6px 8px}
+/* 12-15 망령 「시노비 웹툴 ui」: 닌자 패널 — 둥근 칸 · 옅은 먹빛 · 머리 밑 붓줄 · 얼굴 크게(그림 없으면 머리글자) · 생명력 칸에 마름모 · 소지품 칸 구분 */
+.sgb-panel{border:1px solid var(--line,#333);border-radius:10px;background:linear-gradient(160deg,var(--panel2,#222),var(--panel,#1a1a1a) 55%);padding:7px 9px}
 .sgb-panel.mine{border-color:var(--yel,#ffd12e)}
 .sgb-panel.npc{border-left:3px solid var(--red,#e4002b)}
 .sgb-panel.out{opacity:.5}
-.sgb-ph{display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap}
-.sgb-face{width:28px;height:28px;border-radius:50%;flex:none;background:#000 center/cover no-repeat;border:1px solid var(--line2,#555);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;line-height:1}
+.sgb-ph{display:flex;align-items:center;gap:6px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--line,#333);flex-wrap:wrap}
+.sgb-ph>b{font-family:var(--head,inherit);font-size:15px;letter-spacing:.04em}
+.sgb-face{width:28px;height:28px;border-radius:50%;flex:none;background:#000 center top/cover no-repeat;border:1.5px solid var(--line2,#555);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;line-height:1}
 .sgb-spd{font-family:var(--mono,monospace);font-size:12px;color:var(--yel,#ffd12e)}
 .sgb-lifes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
-.sgb-life{padding:3px 0;font-size:12px;background:#06250f;border:1px solid var(--ok,#3ddc84);color:var(--ok,#3ddc84);cursor:pointer}
+.sgb-life{padding:4px 0;font-size:12px;border-radius:4px;font-family:var(--head,inherit);letter-spacing:.06em;background:#06250f;border:1px solid var(--ok,#3ddc84);color:var(--ok,#3ddc84);cursor:pointer}
+.sgb-life::before{content:'◆';font-size:8px;margin-right:3px;vertical-align:1px}
+.sgb-life.off::before{content:'◇'}
 .sgb-life.ex{background:#101826;border-color:var(--blue,#4aa3ff);color:var(--blue,#4aa3ff)}
 .sgb-life.off{background:#2a060b;border-color:var(--red,#e4002b);color:var(--red2,#ff2d55);text-decoration:line-through}
 .sgb-life:disabled{cursor:default}
@@ -24,8 +28,8 @@
 .sgb-hens select{font-size:12px;padding:1px 4px}
 .sgb-hen{display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:0 6px;background:#2a1d00;border:1px solid var(--yel,#ffd12e);color:var(--yel,#ffd12e)}
 .sgb-hen button{background:none;border:0;color:inherit;cursor:pointer;padding:0 2px;font:inherit}
-.sgb-items{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
-.sgb-item{display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:0 6px;border:1px solid var(--line2,#555);color:var(--fg2,#ccc);background:none}
+.sgb-items{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px dotted var(--line2,#555)}
+.sgb-item{display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:0 6px;border:1px solid var(--line2,#555);border-radius:999px;color:var(--fg2,#ccc);background:none}
 .sgb-item button{background:none;border:0;color:inherit;cursor:pointer;padding:0 3px}
 .sgb-item.add{cursor:pointer;color:var(--mute,#8a8a8a)}
 .sgb-area{position:relative;border:1px solid var(--line2,#555);background:var(--bg2,#141414);overflow:hidden;min-height:320px}
@@ -34,7 +38,8 @@
 .sgb-col b{font-size:20px}
 .sgb-col.sgc0{background:rgba(228,0,43,.12)}
 .sgb-col.sgc7{border-right:0;background:rgba(74,163,255,.12)}
-.sgb-wait{position:absolute;left:0;right:0;bottom:0;height:70px;border-top:1px solid var(--line2,#555);background:var(--panel,#1a1a1a);font-size:11px;color:var(--mute,#8a8a8a);padding:3px 8px}
+/* 대기선 — 옅은 빗금 띠 · 붉은 윗줄 */
+.sgb-wait{position:absolute;left:0;right:0;bottom:0;height:70px;border-top:2px solid var(--red,#e4002b);background:repeating-linear-gradient(135deg,var(--panel,#1a1a1a) 0 10px,var(--panel2,#222) 10px 12px);font-size:11px;font-family:var(--head,inherit);letter-spacing:.1em;color:var(--mute,#8a8a8a);padding:3px 8px}
 .sgb-tk{position:absolute;width:72px;height:72px;margin-left:-36px;font-size:22px;border-radius:50%;border:2px solid #fff;background:#333 center/cover no-repeat;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;transition:left .8s ease,top .8s ease;}
 .sgb-tk.npc{border-color:var(--red,#e4002b)}
 .sgb-tk.mine{border-color:var(--yel,#ffd12e)}
@@ -403,6 +408,7 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 /* 12-01 17:19 망령 「이름 길이에 따라 칸 밀림 현상」: 내 칸 머리는 한 줄 — 이름이 길면 말줄임, 단추는 줄지 않는다 */
 .sgb-side .sgb-ph{flex-wrap:nowrap;gap:4px}
 .sgb-side .sgb-ph>b{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgb-side .sgb-ph>.sgb-face{width:36px;height:36px;font-size:15px}
 .sgb-side .sgb-ph>.sgb-sp{display:none}
 .sgb-side .sgb-ph>:is(button,select,.sgb-tag,.sgb-face){flex:none}
 .sgb-side .sgb-ph>.btn.xs{padding-left:6px;padding-right:6px}
