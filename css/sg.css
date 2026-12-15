@@ -598,3 +598,5 @@ button.sgb-tag{background:transparent;font-family:inherit;cursor:pointer}
 .sgb-epichecks input[type=checkbox]:checked{background:var(--red,#e4002b);border-color:var(--red,#e4002b)}
 .sgb-epichecks input[type=checkbox]:checked::after{content:'';width:8px;height:4px;border:2px solid var(--panel,#fff);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .sgb-epichecks input[type=checkbox]:disabled{opacity:.5;cursor:default}
+/* 12-15 망령 「시노비 웹툴 ui」: 배경을 아직 안 깐 RP 무대 — 흰 빈칸 대신 붉은 해 · 먹 산 두 겹(밝기 뒤집기 data-lt 를 거쳐 양피지 위 그림이 되도록 어두운 쪽으로 적었다) */
+html[data-vt="sg"] .rpstage:not(.hasbg){background:radial-gradient(circle at 78% 28%,#d8606c 0 9%,transparent 9.4%),radial-gradient(ellipse 58% 34% at 22% 104%,#8d877e 0 99%,transparent 100%),radial-gradient(ellipse 52% 26% at 74% 104%,#6f6a62 0 99%,transparent 100%),radial-gradient(ellipse 80% 40% at 50% 110%,#a29c92 0 99%,transparent 100%),linear-gradient(#17130c,#231d13)}
