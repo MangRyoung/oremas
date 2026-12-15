@@ -192,7 +192,24 @@ async function runBattle(W, opt) {
     );
   };
   const charged = (m, mv) => !!(m.charge && m.charge.mv === mv.name && +m.charge.turn < (+C().turn || 0));
+  /* 12-15 모의전에서 배운 것: 「이번 턴 공격을 받으면 실패」(힘껏펀치 꼴 — 기술 자동화 failHit)를 값 그대로 쳐서 탈로스가 16번 헛쳤다.
+     자기보다 먼저 움직일 상대마다 「우리 편 필드 수 가운데 나를 고를」 만큼 깎는다(상대가 하나도 안 빠르면 그대로 · 바닥 0.15) */
+  const hitFailOdds = (atk, mv) => {
+    const au = (FN.moveAuto && FN.moveAuto(mv)) || {};
+    if (!au.failHit) return 1;
+    const faster = foes(atk.side).filter(f => spd(f) > spd(atk)).length;
+    const mates = Math.max(1, active(atk.side).length);
+    return Math.max(0.15, Math.pow(1 - 1 / mates, faster));
+  };
+  /* 12-15 모의전에서 배운 것: 지시 때 이미 반무적(하늘 위 · 어둠 안 …)인 대상은 기술을 내며 나온 뒤에만 맞는다 — 내가 그보다 먼저 움직이면(우선도 · 스피드, 트릭룸이면 거꾸로) 헛친다 */
+  const actsBefore = (atk, mv, def) => {
+    const prio = FX && FX.prioOf ? +FX.prioOf(atk, mv) || 0 : +(mv.prio || 0);
+    if (prio !== 0) return prio > 0;
+    const trick = +((FN.fieldOf(C()).rooms || {})['트릭룸'] || 0) > 0;
+    return trick ? spd(atk) < spd(def) : spd(atk) > spd(def);
+  };
   const expect = (atk, mv, def, multi) => {
+    if (FG.semiBlocked(H, atk, def, mv) && actsBefore(atk, mv, def)) return 0;
     let v = 0;
     try {
       v = FG.estimate(H, W, atk, def, mv, { multi });
@@ -209,7 +226,7 @@ async function runBattle(W, opt) {
       }
     }
     if (CHG_RE.test(String(mv.eff || '')) && !charged(atk, mv) && !chargeSkip(atk, mv)) v *= 0.5;
-    return v;
+    return v * hitFailOdds(atk, mv);
   };
   const reach = (atk, mv, def) => {
     const fx = fixTg(atk, mv, [def]);

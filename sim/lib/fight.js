@@ -191,9 +191,13 @@ async function attackRun(H, W, mid, idx, targets, o) {
     return out;
   }
   await tick(2);
-  /* 창이 대상을 못 정했으면(범위 1체 · 지시 없음) 시뮬이 고른 대상으로 */
-  if (!md.querySelectorAll('[data-t]:checked').length)
-    for (const box of md.querySelectorAll('[data-t]')) box.checked = (targets || []).includes(box.dataset.t);
+  /* 창이 대상을 못 정했으면(지시한 대상이 쓰러짐 · 대상 없이 고른 변화기): 시뮬이 고른 대상 → 공격기는 가장 크게 들어갈 상대 → 웹툴 기본 대상(사이드체인지 같은 1체 변화기) */
+  if (!md.querySelectorAll('[data-t]:checked').length) {
+    const at = md.querySelector('#amove').value;
+    const best = useTargets(H, W, atk, H.get('MVS')(atk)[+at], targets);
+    const want = best.length ? best : FN.defaultTargets(FN.ctx().b, mid, String(at));
+    for (const box of md.querySelectorAll('[data-t]')) box.checked = want.includes(box.dataset.t);
+  }
   /* 아군 무효를 묻는 창(anulAsk)은 답한 뒤 다시 눌러야 굴린다 — 한 번 더 */
   const live = pressRoll(W, md) || (!md.closed && !H.lastToast ? pressRoll(W, md) : null);
   if (!live) {
@@ -302,6 +306,22 @@ async function useQDrain(H, W, o) {
   }
 }
 /* ===== 지시용 기대 대미지 (굴리지 않고 공격 창과 같은 보정으로, 주사위 중간값 · 급소 없음 · 명중 확률 곱) ===== */
+/* 반무적(하늘 위 · 구멍 안 · 어둠 안 …)인 대상은 못 맞힌다 — 록온 · 마음의눈 · 노가드 · 그 반무적을 맞히는 기술은 예외 (웹툴 semiMiss).
+   지시 때 쓴다(battle3 expect): 숨은 대상은 기술을 내며 나온 뒤에만 맞으므로, 그보다 먼저 움직이는 공격은 값이 없다 */
+function semiBlocked(H, atk, def, mv) {
+  const FN = H.fn;
+  const semi = def !== atk && FN.semiOf ? FN.semiOf(def) : '';
+  if (!semi) return false;
+  const st = def.states || {};
+  const ko = FN.stKoU ? FN.stKoU(semi) : '';
+  const noGuard = H.get('noGuard'),
+    semiPass = H.get('semiPass');
+  if ((st.LockOn || st.Gaze) && (!def.lockFrom || def.lockFrom === atk.id)) return false;
+  if (noGuard && (noGuard(atk) || noGuard(def))) return false;
+  if (ko && String(mv.eff || '').includes(ko)) return false;
+  if (semi === 'Fly' && /하늘에\s*(?:떠\s*)?있는\s*대상/.test(String(mv.eff || ''))) return false;
+  return !(semiPass && semiPass(atk, mv, ko));
+}
 function estimate(H, W, atk, def, mv, o) {
   o = o || {};
   const FN = H.fn,
@@ -333,6 +353,15 @@ function estimate(H, W, atk, def, mv, o) {
   const floating = (def.states || {}).MagnetRise || (def.states || {}).Telekinesis || (FX && FX.floating(def)) || FN.IT(def) === '풍선';
   const eff = B.effectiveness(moveTypes, def, { multiMode: 0, atkTypes, floating });
   if (!eff.value) return 0;
+  /* 「완화 ×0」(방탄 · 방진 · 조건부 무효 포텐셜): 공격 창 미리보기에 「효과가 없다」로 보이는 것 (웹툴 nullOf) */
+  if (FX && FX.nullOf && def !== atk) {
+    const query = Object.assign(FN.moveQuery(atk, def, mv, moveTypes, eff.value, !o.multi), { stab: !!eff.stab });
+    try {
+      if (FX.nullOf(atk, def, query)) return 0;
+    } catch (e) {
+      /* 구문을 못 읽은 무효는 굴림에서 드러난다 */
+    }
+  }
   const mods = FX
     ? FX.attackMods(atk, def, Object.assign(FN.moveQuery(atk, def, mv, moveTypes, eff.value, !o.multi), { stab: !!eff.stab }))
     : { boost: 1, guard: 1 };
@@ -828,4 +857,4 @@ function statusPick(H, W, c) {
   out.sort((a, x) => x.score - a.score);
   return out[0];
 }
-module.exports = { attack, estimate, statusPick, cardTake };
+module.exports = { attack, estimate, semiBlocked, statusPick, cardTake };

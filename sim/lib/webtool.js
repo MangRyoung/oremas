@@ -216,7 +216,16 @@ function load(W) {
   H.setRng = r => {
     M.random = r;
   };
-  W.confirm = () => true;
+  /* 확인 창 기본 = 예. 12-15: 공격 창의 「실패한다 — 확인: 그래도 굴린다 (GM 판정)」만은 아니오(실패 조건에 걸린 기술은 실패로 끝낸다) */
+  W.confirm = q => !/확인:\s*그래도 굴린다/.test(String(q || ''));
+  /* 12-15: 공격 창 · HP 창을 그대로 돌리면서 필요해진 바깥 이름 — 웹툴에서는 다른 파일(store.js cssu · 제작기 MK_ITEMICON)이나 브라우저가 준다. 창 글을 만드는 데만 쓰인다 */
+  if (!W.cssu) W.cssu = s => String(s ?? '').replace(/[\s"'()\\<>]/g, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase());
+  if (!W.MK_ITEMICON) W.MK_ITEMICON = { html: () => '' };
+  if (!W.URL) W.URL = URL;
+  W.prompt = () => null;
+  W.IntersectionObserver = function () {
+    return D;
+  };
   W.alert = () => {};
   /* battle_ui.js 원문 + 바꿔 끼우기 */
   const file = path.join(ROOT, 'js', 'battle_ui.js');
@@ -405,15 +414,18 @@ function load(W) {
     const v = H.get(n);
     if (v !== undefined) H.fn[n] = v;
   }
-  /* 11-15: 지금 낼 수 없는 기술(사슬묶기 · 앙코르 · 트집 · 도발 … 웹툴 mvBan)은 시뮬 후보에서 뺀다 */
+  /* 11-15: 지금 낼 수 없는 기술(사슬묶기 · 앙코르 · 트집 · 도발 … 웹툴 mvBan)은 시뮬 후보에서 뺀다.
+     12-15: 「봉인」된 기술(sealed) · 「도발」 중 변화기(taunted)도 — 공격 창은 GM 이면 「판정은 한다」며 굴려 주므로 고르는 쪽에서 걸러야 한다 */
   {
     const M0 = H.fn.MVS,
-      BAN = H.fn.mvBan;
+      BAN = H.fn.mvBan,
+      sealed = H.get('sealed'),
+      taunted = H.get('taunted');
     if (M0 && BAN)
       H.fn.MVS = m => {
         const L = M0(m);
         try {
-          return L.filter(mv => !BAN(m, mv));
+          return L.filter(mv => !BAN(m, mv) && !(sealed && sealed(m, mv)) && !(taunted && taunted(m, mv)));
         } catch (e) {
           return L;
         }
