@@ -387,7 +387,9 @@ function load(W) {
     'orderUpAfter',
     'extraAtkAfter',
     'multiTaskAfter',
-    'keepSt'
+    'keepSt',
+    'wxSame',
+    'useTag'
   ];
   for (const n of NAMES) {
     const v = H.get(n);

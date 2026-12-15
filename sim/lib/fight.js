@@ -226,6 +226,8 @@ async function attack(H, W, mid, idx, targets, o) {
           )
         )
       : [];
+  /* 12-15 웹툴 12-10 「기술을 내보내면 거르개에 안 맞은 「다음 기술」도 뗀다」(nextAll) — 굴릴 때 지닌 것만 · 반사 공격은 맞은 것만 */
+  const nextSpent = !RF && FX && FX.nextAll ? FX.nextAll(atk) : NX;
   const moveTypes = mtys(mv);
   /* 12-14 웹툴과 같게: 변환자재 · 리베로는 내보낸 기술 타입으로 자속을 본다(웹툴 proteanTys) */
   const proteanT = (() => {
@@ -279,7 +281,9 @@ async function attack(H, W, mid, idx, targets, o) {
   const belt = FN.IT(atk) === '달인의띠',
     skill = String(atk.ability || '').replace(/^특성\s*:\s*/, '') === '스킬링크';
   const accMul = FN.leadAcc(atk);
-  const sure0 = false;
+  const WXA = weatherAccOf(FN, mv, f.weather.type);
+  const sure0 = WXA.sure || abilitySureRoll(FN, atk, mv, rnd);
+  const textSures = new Set();
   const res = [];
   const multiTarget = targets.length > 1;
   const SPW = FN.specialPowFor(mv.name, atk);
@@ -293,8 +297,15 @@ async function attack(H, W, mid, idx, targets, o) {
       DF = def.flags || {};
     const phys = mv.cat === '물리',
       spec = mv.cat === '특수';
+    const txSure = textSureOf(FN, FX, atk, def, mv);
+    if (txSure) textSures.add(txSure);
+    const SM = def !== atk && FN.semiOf ? FN.semiOf(def) : '';
+    const smKo = SM && FN.stKoU ? FN.stKoU(SM) : '';
+    const TSH = targetStateHit(FN, S, atk, def, mv, smKo);
     const sure =
       sure0 ||
+      !!txSure ||
+      TSH.sure ||
       (!RF &&
         (AF.surehit || (phys && AF.hitPhys) || (spec && AF.hitSpec) || !!(FX && FX.nextOf && FX.nextOf(atk, FN.nextQ(mv, [def])).some(e => e.sure))));
     const IG = FX ? FN.iuIgnore(atk, def) : {};
@@ -315,8 +326,6 @@ async function attack(H, W, mid, idx, targets, o) {
     const aimBlock =
       def !== atk && def.side !== atk.side && objOn('에임가드') && (/「필중기」/.test(String(mv.eff || '')) || (mv.cat !== '변화' && !+mv.acc));
     /* 11-14 반무적(하늘 위 · 구멍 안 …) = 자동 빗나감 — 웹툴 openAttack semiMiss 와 같다 (록온 · 마음의눈 · 노가드 · 그 반무적을 맞히는 기술은 예외) */
-    const SM = def !== atk && FN.semiOf ? FN.semiOf(def) : '';
-    const smKo = SM && FN.stKoU ? FN.stKoU(SM) : '';
     const DST = def.states || {};
     const ngd = x => /노가드/.test(String((x && x.ability) || ''));
     const semiMiss =
@@ -389,7 +398,7 @@ async function attack(H, W, mid, idx, targets, o) {
                             : B.accuracy(
                                 atk,
                                 def,
-                                { acc: mv.acc },
+                                { acc: WXA.acc || mv.acc },
                                 {
                                   accMult: accMul,
                                   sureHit: sure,
@@ -557,7 +566,7 @@ async function attack(H, W, mid, idx, targets, o) {
               hits: hits.map(h => h.v),
               powStep: spw ? 0 : FN.powStepOf(mv),
               free1: 1 * (mods.boost || 1),
-              free2: 1,
+              free2: TSH.pow,
               item1,
               item2: 1,
               trait: traitMul,
@@ -878,13 +887,17 @@ async function attack(H, W, mid, idx, targets, o) {
   {
     const tm2 = String(mv.eff || '').match(/「난동부리기\s*\(혼란\)\s*:\s*(\d+)~(\d+)회」/);
     const a = nb.mons[mid];
-    if (tm2 && a) {
+    /* 12-15 웹툴과 같게: 반사 공격은 난동을 걸지 않는다 · 「난동부리기」 면역(11-18 『난동 달래기』)이면 없음 · 걸린 턴 기록(12-10 stOnMark) */
+    if (tm2 && a && !RF) {
       a.states = a.states || {};
       if (!a.states.Thrash && !a.thrashOn) {
         const n = +tm2[1] + Math.floor(rnd() * (+tm2[2] - +tm2[1] + 1));
-        if (n > 1) {
+        const immune = FX && FX.immuneHit ? FX.immuneHit(a, 'Thrash') : '';
+        if (immune && n > 1) lines.push(`${a.name} 「난동부리기」 면역 (${immune})`);
+        else if (n > 1) {
           a.states.Thrash = n - 1;
           a.thrashOn = 1;
+          if (FX && FX.stOnMark) FX.stOnMark(a, 'Thrash');
         }
       } else if (!a.states.Thrash && a.thrashOn) {
         delete a.thrashOn;
@@ -906,18 +919,22 @@ async function attack(H, W, mid, idx, targets, o) {
         mv.cat !== '변화' &&
         !(atk.states || {}).Thrash &&
         !a.states.Thrash &&
-        FN.potSrc(a).some(p => String(p.name || '').trim() === '버서커')
-      )
+        FN.potSrc(a).some(p => String(p.name || '').trim() === '버서커') &&
+        !(FX && FX.immuneHit && FX.immuneHit(a, 'Thrash'))
+      ) {
         a.states.Thrash = 2;
+        if (FX && FX.stOnMark) FX.stOnMark(a, 'Thrash');
+      }
     }
   }
-  if (NX.length) {
+  if (nextSpent.length) {
     const a = nb.mons[mid];
     const Fx = a.fx || {};
-    const nk = NX.map(e => e.key);
+    const nk = nextSpent.map(e => e.key);
     Fx.mods = (Fx.mods || []).filter(e => !(e.next && nk.includes(e.key)));
     Fx.prio = (Fx.prio || []).filter(e => !(e.next && nk.includes(e.key)));
   }
+  textSureSpend(FN, nb.mons[mid], textSures, +nb.turn || 0);
   extItemSpend(FN, FX, nb, mid, mv, lines);
   await FN.saveBattle(nb0, nb);
   /* 11-15 방어 기술 덤 (웹툴 protRiderFire 그대로) */ if (FN.protRiderFire)
@@ -1082,6 +1099,79 @@ async function attack(H, W, mid, idx, targets, o) {
    기술은 그 포켓몬의 기술 목록(기능 확장 포함)에서 이름으로, 없으면 기술 DB 의 기술을 빌려 낸다. 대상이 안 정해졌으면 공격기는 가장 크게 들어갈 상대, 변화기는 기본 대상.
    이어 낸 기술이 또 「기술사용」을 부르면 세 겹까지만 */
 const USE_DEPTH = 3;
+/* 12-15 망령 「시뮬레이터도 검토」: 웹툴 공격 창의 필중 조건 가운데 시뮬에 없던 것 (웹툴 atkRollTarget 의 sure 차례 그대로) —
+   「N할로 자신의 기술이 필중」 특성 · 포텐셜(11-04 · 공격 한 번에 한 번 굴림) */
+function abilitySureRoll(FN, atk, mv, rnd) {
+  if (mv.cat === '변화') return false;
+  const sources = [[atk.ability, FN.abTxt(atk)], ...(atk.pots || []).map(p => [p && p.name, p && p.eff])];
+  for (const [, text] of sources) {
+    const hit = String(text || '').match(/(\d+)할(?:의 확률)?로\s*자신의\s*기술이\s*필중/);
+    if (!hit) continue;
+    return 1 + Math.floor(rnd() * 10) <= +hit[1];
+  }
+  return false;
+}
+/* 「날씨 : X」일 때 「필중기」 · 「명중 : N」 (11-01 번개 · 폭풍 · 눈보라 …) — { sure, acc } (acc '' = 그대로) */
+function weatherAccOf(FN, mv, weather) {
+  const eff = String(mv.eff || '');
+  const names = r => (r ? r[1].split(/[,，]\s*/).map(x => x.trim()) : null);
+  const sureIn = names(eff.match(/「날씨\s*:\s*([^」]+)」일 때 「필중기」/));
+  const accIn = eff.match(/「날씨\s*:\s*([^」]+)」일 때 「명중\s*:\s*(\d+)」/);
+  return {
+    sure: !!(weather && sureIn && sureIn.some(x => FN.wxSame(x, weather))),
+    acc: weather && accIn && names(accIn).some(x => FN.wxSame(x, weather)) ? accIn[2] : ''
+  };
+}
+/* 글 「(「X」 상태인 상대에게 내보내는) 「기술」이 【필중】 한다」(11-23 디케 『아버지의 위광』) — 건 포텐셜 이름, 없으면 ''.
+   「다음 내보내는 「X」가 필중한다」(12-10 애니 오클리)는 계기로 거는 「다음 기술」이라 여기서는 안 센다 */
+const TEXT_SURE_RE = /(?:「([^」]+)」\s*상태인\s*상대에게\s*(?:내보내는\s*)?)?「([^」:]+)」(?:이|가)\s*(?:【\s*필중\s*】|필중)\s*(?:한다|된다)/g;
+function textSureOf(FN, FX, atk, def, mv) {
+  const bare = x => String(x || '').replace(/\s/g, '');
+  for (const p of FN.potSrc(atk)) {
+    const left = FN.limOf(p, atk.potUses || {}, atk.potTurn || {});
+    if (left.left !== null && left.left <= 0) continue;
+    const eff = String((p && p.eff) || '');
+    for (const q of eff.matchAll(TEXT_SURE_RE)) {
+      if (bare(q[2]) !== bare(mv.name)) continue;
+      if (/다음\s*내보내는\s*$/.test(eff.slice(Math.max(0, q.index - 12), q.index))) continue;
+      if (q[1]) {
+        const key = FX && FX.stEn(q[1]);
+        if (!key || !(def.states || {})[key]) continue;
+      }
+      return p.name;
+    }
+  }
+  return '';
+}
+/* 받는 쪽 상태로 필중 · 위력 2배: 록온 · 마음의눈(건 포켓몬의 기술만) = 필중, 대검돌격 = 필중 · 2배, 작아지기 + 「다이브」 기술 = 필중 · 2배,
+   반무적을 맞히는 기술의 「「X」 … 2배의 위력」 = 2배(그 글이 없는 기술은 반무적 자동 빗나감이라 배수가 쓰이지 않는다), 「타입 : X」가 내보내면 「필중기」(맹독) — 11-05 · 11-08 51-2 */
+function targetStateHit(FN, S, atk, def, mv, semiKo) {
+  const st = def.states || {};
+  const other = def !== atk;
+  const lockOn = other && !!(st.LockOn || st.Gaze) && (!def.lockFrom || def.lockFrom === atk.id);
+  const glaive = other && !!st.GlaiveRush;
+  const mini = other && !!st.Minimize && (/다이브/.test(String(mv.tag || '')) || /「작아지기」/.test(String(mv.eff || '')));
+  const semiX2 = !!semiKo && new RegExp('「' + semiKo + '」[^.]{0,24}2배의 위력').test(String(mv.eff || ''));
+  const byType = String(mv.eff || '').match(/「타입\s*:\s*([^」]+)」(?:이|가)\s*(?:내보내면|사용하면)[^.]*「필중기」/);
+  const typeSure = !!byType && FN.tysOf(atk).includes(S.typeEn(byType[1].trim()));
+  return { sure: lockOn || glaive || mini || typeSure, pow: (glaive ? 2 : 1) * (mini ? 2 : 1) * (semiX2 ? 2 : 1) };
+}
+/* 글 필중을 쓴 공격을 적용하면 그 포텐셜의 【보급】 · 【N/시】 · 【탈진】을 센다 (웹툴 attackApply 11-23) */
+function textSureSpend(FN, am, names, turn) {
+  for (const n of names) {
+    const p = am && FN.potSrc(am, 1).find(q => q && q.name === n);
+    if (!p) continue;
+    const eff = String(p.eff || '');
+    am.potTurn = am.potTurn || {};
+    if (FN.useTag(eff, '보급')) am.potTurn._sup = Object.assign({}, am.potTurn._sup || {}, { [n]: 1 });
+    if (FN.useTag(eff, '소진', '탈진')) am.potTurn[n] = turn;
+    const max = eff.match(/【(\d+)\/시】/);
+    if (!max) continue;
+    am.potUses = am.potUses || {};
+    const used = am.potUses[n];
+    am.potUses[n] = Math.max(0, (used == null ? +max[1] : +used) - 1);
+  }
+}
 function useMoveOf(H, W, m, name) {
   const FN = H.fn;
   const eq = (a, b) => (FN.mvNameEq ? FN.mvNameEq(a, b) : a === b);
