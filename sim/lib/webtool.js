@@ -9,6 +9,7 @@
 const fs = require('fs'),
   path = require('path'),
   vm = require('vm');
+const { formDom } = require('./formdom');
 const { ROOT } = require('./env.js');
 
 /* 무엇이든 받아 주는 가짜 DOM 요소: 속성은 다시 가짜, 호출해도 가짜, 값으로 쓰면 빈 글자 */
@@ -55,7 +56,9 @@ const PATCH = [
   /* 효과 엔진 문맥: 대상 고르기 · 조건 확인 · 선택지 — 시뮬이 답한다 */
   [/function uiCtx\(b,\s*self,\s*name,\s*area\)\s*\{/, 'if(window.__SIM&&window.__SIM.uiCtx)return window.__SIM.uiCtx(b,self,name,area);', 'after'],
   /* 12-07 공격 창 열기(잠꼬대 등 웹툴 함수가 「이 기술로 공격 창을 연다」): 시뮬은 H.useQ 에 적어 두고 fight.js useQDrain 이 낸다 */
-  [/function openAttack\(mid,\s*opt\)\s*\{/, 'if(window.__SIM&&window.__SIM.openAttack)return window.__SIM.openAttack(mid,opt);', 'after']
+  [/function openAttack\(mid,\s*opt\)\s*\{/, 'if(window.__SIM&&window.__SIM.openAttack)return window.__SIM.openAttack(mid,opt);', 'after'],
+  /* 12-15 공격 창을 그대로 돌린다(fight.js): 굴리기가 받은 묶음(AENV — 창이 쥔 RESULT · ACCKEEP 가 ALIVE 에)을 시뮬이 읽게 건넨다 */
+  [/function attackRoll\(AENV\)\s*\{/, 'if(window.__SIM)window.__SIM.aenv=AENV;', 'after']
 ];
 
 /* 바뀐 칸 찾기 (웹툴 app.js diffOps 와 같은 뜻) — JSON 글자 비교 대신 빠른 깊은 비교 */
@@ -143,9 +146,14 @@ function load(W) {
       if (H.logOn) H.logs.push(String(t));
     },
     selfLog: () => {},
-    toast: () => {},
-    openModal: () => D,
-    closeModal: () => {},
+    toast: t => {
+      H.lastToast = String(t || '');
+    },
+    /* 12-15: 시뮬이 공격 창을 직접 열 때(H.formOn)만 칸 값을 들고 있는 가짜 창(formdom.js), 그 밖의 창은 예전처럼 아무것도 안 하는 것 */
+    openModal: html => (H.formOn ? (H.md = formDom(html)) : D),
+    closeModal: () => {
+      if (H.md) H.md.closed = true;
+    },
     renderScene: () => {},
     presList: () => [],
     online: () => false,
@@ -196,6 +204,10 @@ function load(W) {
     if (h) clearImmediate(h);
   };
   W.setInterval = () => 0;
+  /* 12-15: 웹툴이 칸을 바꾼 뒤 알리는 new Event('change') — 가짜 창(formdom)은 type 만 본다 */
+  W.Event = function (type) {
+    this.type = type;
+  };
   W.clearInterval = () => {};
   W.requestAnimationFrame = f => W.setTimeout(f);
   const M = Object.create(Math);
@@ -387,9 +399,7 @@ function load(W) {
     'orderUpAfter',
     'extraAtkAfter',
     'multiTaskAfter',
-    'keepSt',
-    'wxSame',
-    'useTag'
+    'keepSt'
   ];
   for (const n of NAMES) {
     const v = H.get(n);
@@ -410,6 +420,22 @@ function load(W) {
       };
   }
   H.missing = NAMES.filter(n => H.fn[n] === undefined);
+  /* 12-15: 웹툴 창(공격 창 openAttack · HP 창 openHp)을 진짜로 연다 — 공격 창 가로채기(__SIM.openAttack)를 잠깐 걷고, 창은 formdom 으로 받는다. 못 열었으면(기술 없음 · 권한) null */
+  H.openReal = (name, ...args) => {
+    const hook = W.__SIM.openAttack;
+    W.__SIM.openAttack = null;
+    W.__SIM.aenv = null;
+    H.formOn = true;
+    H.md = null;
+    H.lastToast = '';
+    try {
+      H.get(name)(...args);
+    } finally {
+      W.__SIM.openAttack = hook;
+      H.formOn = false;
+    }
+    return H.md;
+  };
   /* 배틀 상태를 통째로 바꾼다 */
   H.reset = b => {
     ST.state.battle = b;
@@ -505,6 +531,11 @@ function load(W) {
         const h = list.find(x => x && x.id === H.pickHint);
         if (h) return h;
       }
+      /* 12-15 「교대해 들어올 포켓몬」(공격 창 적용의 자기 교대): 배틀 진행(battle3 H.switchPick)이 고른다 */
+      if (H.switchPick && self && /교대해\s*들어올/.test(String(label || ''))) {
+        const h = H.switchPick(list, self);
+        if (h) return h;
+      }
       /* 11-15: 지시 로직이 정해 둔 대상 (찰나의 모작) */ const foe = self && list.every(x => x.side !== self.side);
       if (foe) return list.slice().sort((a, c) => Math.max(c.stats[1], c.stats[3]) - Math.max(a.stats[1], a.stats[3]))[0];
       return list.slice().sort((a, c) => a.hp.cur / a.hp.max - c.hp.cur / c.hp.max)[0];
@@ -514,7 +545,7 @@ function load(W) {
     ask: (q, y, n) => H.answer.ask(q, y, n),
     openAttack: (mid, opt) => {
       const o = opt || {};
-      if (o.mvName) H.useQ.push({ mid, mv: String(o.mvName), by: String(o.by || ''), targets: o.targets || [], skipSt: o.skipSt || '' });
+      if (o.mvName) H.useQ.push({ mid, mv: String(o.mvName), by: String(o.by || ''), targets: o.targets || [], opt: o });
     },
     uiCtx: (b, self, name, area) => ({
       b,
@@ -562,7 +593,13 @@ function load(W) {
       /* 12-07 망령 「시뮬레이터 업데이트」: 구문 「기술사용」(추가 공격 · 멀티태스킹 · 『암부닌의 지원』 …) — 웹툴은 공격 창을 그 기술로 연다(useMove).
          시뮬은 H.useQ 에 적어 두고, 지금 공격이 끝나면 fight.js useQDrain 이 바로 이어서 낸다 */
       useMove: (m, mv, nm, o) => {
-        H.useQ.push({ mid: m.id, mv: String(mv || ''), by: String(nm || ''), top: (o || {}).top || [], targets: (o || {}).targets || [] });
+        const tg = (o || {}).targets || [];
+        /* 웹툴 useMove 가 공격 창에 넘기는 인자 그대로 */
+        const opt = Object.assign(
+          { mvName: String(mv || ''), by: String(nm || ''), baseTop: (o || {}).top || [] },
+          tg.length ? { targets: tg, preT: 1 } : {}
+        );
+        H.useQ.push({ mid: m.id, mv: opt.mvName, by: opt.by, targets: tg, opt });
       },
       pick: (list, label) => Promise.resolve(H.answer.pick(list, label, self, b)),
       confirm: q => Promise.resolve(!!H.answer.confirm(q, self, b)),

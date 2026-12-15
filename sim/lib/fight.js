@@ -1,9 +1,7 @@
-/* 공격 한 번 — 웹툴 공격 창(battle_ui.js openAttack)의 「굴리기 → 적용」과 받는 쪽 「HP」 창(openHp)의 「적용」을 버튼 없이 한다 (10-27 밤).
-   계산 순서 · 쓰는 함수는 웹툴과 같다(웹툴 함수는 lib/webtool.js 가 꺼내 둔 H.fn). 창의 칸 기본값 = 사람이 손대지 않았을 때 값:
-     명중 배율 = 「통솔」 명중(leadAcc) · 아이템1 = OM_ITEMS.atkMul · 특성 = 스킨 특성 · 날씨 = WEATHER_MUL · 필드 = 땅 위 공격자의 필드 강화 · 자유1 = 효과 엔진 강화(boost) · 급소 확정 = 기술 자동화(critSure)
-     HP 창: 반감열매 · 버티기(버텨라 · 기합의띠 확정) · 멀티스케일류 · 탈 · 피격 특성 반응 = 켜짐(창의 기본 체크와 같다)
-   사람이 켜던 칸(GM 판단): 달인의띠 = 소지품이 달인의띠면 켠다 · 스킬링크 = 특성이 스킬링크면 켠다 · 적응력 · 생명의구슬 · 도우미는 끈다(적응력은 효과 엔진이 이미 ×1.33, 생명의구슬은 밴).
-   웹툴과 다른 점: 「행동 판정」(혼란 · 마비 …)을 늘 켠다 · 창을 다시 여는 일 · 손으로 바꾸는 칸 · 「손으로」 문장(notes)은 없다. */
+/* 공격 한 번 — 웹툴 공격 창(openAttack)과 받는 쪽 HP 창(openHp)을 화면 없이 그대로 돌린다 (12-15 — 그전엔 「굴리기 → 적용」을 손으로 옮겨 적었다).
+   창은 lib/formdom.js 의 가짜 창(칸 값만 든다)으로 받고, 시뮬은 단추(굴리기 · 적용)만 누른다. 창의 칸은 웹툴이 채운 기본값 그대로 — 사람이 손으로 바꾸던 칸은 건드리지 않는다.
+   시뮬이 하는 것: 대상 고르기(창이 못 정했을 때) · 은열쇠 카드(H.cards) · 웹툴이 뒤로 미뤄 연 공격 창 이어 내기(useQDrain).
+   지시가 보는 기대 대미지(estimate) · 변화기 고르기(statusPick)는 굴리지 않는 어림이라 아직 손으로 옮긴 것이다. */
 'use strict';
 /* 11-01 은열쇠(시뮬): 보험형 배틀 카드 — H.cards = {list:[{tid,eff:'reroll'|'noCrit',used}], turn:{tid:턴}} · 트레이너마다 한 턴 1장 */
 /* 11-04 망령 「아군에겐 못써야 의미있지」: 세 칸 방식(H.cards.own)이면 그 포켓몬의 트레이너 카드만 (ownTid) */
@@ -19,1176 +17,241 @@ function cardTake(H, eff, turn, ownTid) {
   C.turn[c.tid] = turn;
   return c;
 }
-async function attack(H, W, mid, idx, targets, o) {
-  o = o || {};
-  /* 11-23 「기술의 반사」(웹툴 openAttack RF 와 같다): o.refl={from,by} = 반사 공격 — 대미지는 반사한 쪽(mid) 능력치, 반동 · 추가 효과는 원래 쓴 포켓몬(from), 드레인은 반사한 쪽 */ const RF =
-    o.refl || null;
-  const FN = H.fn,
-    B = W.OM_BATTLE,
-    FX = W.OM_FX,
-    OI = W.OM_ITEMS,
-    F = W.OM_FIELD,
-    MA = W.OM_MOVEAUTO,
-    S = W.OM_STATS,
-    DB = W.OM_DB || {};
-  const rnd = () => W.Math.random();
-  const c = FN.ctx();
-  const b = c.b;
-  const atk0 = b.mons[mid];
-  if (!atk0 || !atk0.entry || atk0.hp.cur <= 0) return { skip: '없음' };
-  const f = FN.fieldOf(b);
-  const RM = k => +((f.rooms || {})[k] || 0) > 0;
-  const TYS0 = [
-    ['Electrify', 'Electric'],
-    ['Flooding', 'Water'],
-    ['Knave', 'Dark']
-  ].filter(([k]) => +((atk0.states || {})[k] || 0) > 0);
-  const ATY = TYS0.length ? TYS0[TYS0.length - 1][1] : '';
-  /* 11-04 망령: 「무작위」 타입 기술 — 공격마다 18 타입 중 하나 (웹툴 battle_ui isRndMove · rndType 그대로, 씨앗 난수) */
-  const isRnd = H.get('isRndMove'),
-    rndT = H.get('rndType');
-  const RNDT = {};
-  const rndOf = mv => (isRnd && isRnd(mv) ? RNDT[mv.name] || (RNDT[mv.name] = rndT()) : '');
-  const IAI = mv => (atk0.iai && mv && /(^|[,\s])거합($|[,\s])/.test(String(mv.tag || '')) ? atk0.iai : '');
-  /* 11-15 자세 → 다음 거합 타입 (웹툴 IAI) */ const tyOf = mv =>
-    ATY || IAI(mv) || (RM('블랙룸') && mv.cat !== '변화' ? 'Ghost' : (FN.skinOf(atk0, mv) || {}).ty || rndOf(mv) || mv.typeEn);
-  const mtys = mv =>
-    ATY
-      ? [ATY]
-      : RM('블랙룸') && mv.cat !== '변화'
-        ? ['Ghost']
-        : FN.skinOf(atk0, mv)
-          ? [FN.skinOf(atk0, mv).ty]
-          : rndOf(mv)
-            ? [rndOf(mv)]
-            : String(mv.type || '')
-                .split(/[()/,]/)
-                .map(t => t.trim())
-                .filter(Boolean)
-                .map(S.typeEn);
-  const mv = o.mvObj || FN.MVS(atk0)[idx];
-  if (!mv) return { skip: '기술 없음' }; /* 11-15 o.mvObj: 추가 행동처럼 기술 목록에 없는 기술 */
-  /* 11-15 「연속 제한」(방어 기술 말고) — 웹툴 consecFail 과 같음 */ if (!RF) {
-    const cm = String(mv.eff || '').match(/「연속\s*제한\s*:\s*(실패\s*확률\s*증가|확정\s*실패)」/);
-    const T1 = +b.turn || 0;
-    if (cm && !FN.protMove(mv) && atk0.lastMove === mv.name && +atk0.lastMoveT === T1 - 1) {
-      const k = Math.max(1, +(atk0.consec && atk0.consec.name === mv.name ? atk0.consec.n : 1));
-      const ok = !/확정/.test(cm[1]) && rnd() < Math.pow(1 / 3, k);
-      if (!ok) {
-        const why = `${atk0.name} 「${mv.name}」 — 연속으로 내보내 실패`;
-        if (H.logOn) W.OM_APP.sysLog(`【공격】 ${why}`, 'battle');
-        return { mv: mv.name, lines: [why], hits: [], fail: why };
-      }
+/* 창 안의 타이머(효과 글 덧붙이기)와 웹툴이 뒤로 미뤄 부른 것(다음 공격 창 · 폼체인지)이 돌게 한다 */
+const tick = async n => {
+  for (let i = 0; i < (n || 3); i++) await new Promise(r => setImmediate(r));
+};
+/* 웹툴 공격 창(openAttack)에 넘길 인자.
+   o.open = 웹툴이 스스로 열려던 창(기술사용 · 반사 · 추가 공격 · 행동 순서의 추가 행동)의 인자 그대로 · o.mvObj = 기술 목록에 없는 기술(이름으로 — 창이 기술 DB 에서 붙인다) ·
+   그 밖 = 지시로 고른 기술(시뮬 목록의 idx → 웹툴 목록의 번호 — 시뮬 목록은 못 내는 기술을 걸러 번호가 다를 수 있다) */
+function openArgs(H, atk, idx, targets, o) {
+  const tg = (targets || []).slice();
+  const withTargets = opt => (tg.length ? Object.assign({}, opt, { targets: tg, preT: 1 }) : opt);
+  if (o.open) return o.open.targets && o.open.targets.length ? o.open : withTargets(o.open);
+  if (o.mvObj) return withTargets({ mvName: o.mvObj.name, by: o.by || '추가 행동', rangeDone: 1, skipSt: o.skipSt || '' });
+  const mv = H.fn.MVS(atk)[idx];
+  if (!mv) return null;
+  const at = H.get('MVS')(atk).findIndex(q => q && q.name === mv.name);
+  if (at < 0) return null;
+  return withTargets({ mvIdx: at, skipSt: o.skipSt || '' });
+}
+/* 「굴리기」를 누른다 — 창이 쥔 값 묶음(RESULT · ACCKEEP)을 돌려준다. 굴리지 못했으면(실패 조건 · 못 내는 기술) null */
+function pressRoll(W, md) {
+  W.__SIM.aenv = null;
+  md.querySelector('#aroll').onclick();
+  const env = W.__SIM.aenv;
+  return env && env.ALIVE && env.ALIVE.RESULT ? env.ALIVE : null;
+}
+/* 은열쇠 「명중 다시」: 웹툴 단추와 같은 길 — 다른 대상의 결과는 그대로 두고(ACCKEEP) 다시 굴린다 */
+function rerollTarget(W, md, live, at) {
+  const keep = {};
+  live.RESULT.targets.forEach((r, j) => {
+    if (j !== at && r.slot) keep[r.slot] = r;
+  });
+  live.ACCKEEP = keep;
+  try {
+    md.querySelector('#aroll').onclick();
+  } finally {
+    live.ACCKEEP = null;
+  }
+}
+/* 굴림 결과의 칸(급소 · 부가효과)을 끈다 — 웹툴이 칸에 걸어 둔 다시 계산이 돈다 */
+function uncheck(W, md, sel) {
+  const box = md.querySelector(sel);
+  if (!box || !box.checked) return;
+  box.checked = false;
+  box.dispatchEvent(new W.Event('change'));
+}
+/* 은열쇠 「난수 다시」(dmgReroll): 난수 차이로 쓰러질 때만 대미지를 다시 굴린다 — 웹툴 단추와 같은 조건 · 같은 계산, 버텨라/수동 칸에 걸린 다시 계산으로 예상 HP 를 맞춘다 */
+function rerollDamage(H, W, md, live, at, atk) {
+  const FN = H.fn;
+  const r = live.RESULT.targets[at];
+  const def = r.def;
+  if (!(atk.side !== 'left' && def.side === 'left' && r.acc.hit && r.dmg && r._mv && r.hp && r.hp.after <= 0 && def.hp.cur > 0 && r.dmg.total > 0))
+    return;
+  if (Math.floor(r.hp.final * (r.dmg.min / r.dmg.total)) >= def.hp.cur) return;
+  if (!cardTake(H, 'dmgReroll', +FN.ctx().b.turn || 0, def.tid)) return;
+  const env = W.__SIM.aenv;
+  r.dmg = W.OM_BATTLE.damage(FN.foulAtk(env.ATKD(def, r._mv), def, r._mv), def, r._mv, r._opt);
+  const guard = md.querySelector(`[data-guard="${at}"]`);
+  if (guard) guard.dispatchEvent(new W.Event('input'));
+}
+/* 11-01 ~ 11-05 시뮬 은열쇠(H.cards — 좌측 = 일행만): 행동 판정 다시 · 명중 다시(실타래 되감기 · 빗나가라! · 요정의 장난) · 급소 막기(안개의 환영 · 급소 털어내기) · 부가효과 무시(약간 은밀한 망토).
+   웹툴 은열쇠 단추가 하는 일을 같은 길(다시 굴리기 · 칸 끄기)로 한다 */
+function cardsOnRoll(H, W, md, live, atk) {
+  const B = W.OM_BATTLE,
+    FN = H.fn;
+  const T = +FN.ctx().b.turn || 0;
+  const st = atk.states || {};
+  if (live.RESULT.check) {
+    const again =
+      atk.side === 'left' &&
+      ['Paralysis', 'Freeze', 'Confusion'].some(k => st[k]) &&
+      !st.Flinch &&
+      (cardTake(H, 'actReroll', T, atk.tid) || (['Paralysis', 'Confusion'].some(k => st[k]) && cardTake(H, 'actReroll2', T, atk.tid)));
+    if (again) md.querySelector('#aroll').onclick();
+    if (live.RESULT.check) return;
+  }
+  const mv = live.RESULT.mv;
+  for (let at = 0; at < live.RESULT.targets.length; at++) {
+    const cur = () => live.RESULT.targets[at];
+    const def = cur().def;
+    const foeHit = atk.side !== 'left' && def.side === 'left';
+    if (!cur().acc.hit && !cur().acc.prot && !cur().acc.note && mv.cat !== '변화' && atk.side === 'left' && cardTake(H, 'reroll', T, atk.tid))
+      rerollTarget(W, md, live, at);
+    if (cur().acc.hit && !cur().acc.sure && mv.cat !== '변화' && foeHit) {
+      if ((+mv.acc || 100) < 100 && cardTake(H, 'dodgeReroll', T, def.tid)) rerollTarget(W, md, live, at);
+      else if ((+cur().acc.target || 0) < 10000 && cardTake(H, 'fairyReroll', T, def.tid)) rerollTarget(W, md, live, at);
     }
-  }
-  /* 11-15 망령 「진서현 분석」: 기술 효과 글의 실패 조건이 시뮬 공격 길에 없었다 — 웹툴 openAttack(감우 55)과 같게: 나온 뒤 첫 기술 · 이번 턴 맞음 · 대상이 공격 안 함(기습) · 대상보다 늦음 · 「타입 : X」 이외(파동공진파) */
-  if (!RF) {
-    const au = (FN.moveAuto && FN.moveAuto(mv)) || {};
-    const T1 = +b.turn || 0;
-    const d0 = (() => {
-      const [sd, ar] = String((targets || [])[0] || '').split('_');
-      return (FN.entered(b, sd) || {})[ar] || null;
-    })();
-    let why = '';
-    /* 11-28 망령: 구문 「실패무시 기술:X」는 「나온 뒤 첫 기술」 실패도 넘긴다 (웹툴 nofailOk 와 같은 판정) */
-    const noFail = FN.nofailOk ? FN.nofailOk(atk0, mv, d0) : false;
-    if (au.firstOnly && atk0.lastMove && !noFail) why = '필드에 나와 처음 내보낸 기술이 아니라';
-    else if (au.failHit && (+atk0.hitT === T1 || (atk0.lastTaken && atk0.lastTaken.hit && +atk0.lastTaken.turn === T1))) why = '이번 턴 공격을 받아';
-    else if (au.failNoAtk && d0 && d0 !== atk0 && FN.ordAtk && !FN.ordAtk(b, d0)) why = `${d0.name}이(가) 공격하지 않아`;
-    else if (au.failLate && d0 && d0 !== atk0 && FN.actedB4 && FN.actedB4(b, d0)) why = `${d0.name}이(가) 먼저 행동해서`;
-    else if (
-      (au.failNoBerry || au.failNoSt) &&
-      (() => {
-        if (noFail) return false;
-        if (au.failNoBerry && !(atk0.ateBerry || (atk0.itemUsed && /열매$/.test(String(atk0.itemUsed.name || '').trim())))) {
-          why = '「나무열매」를 소모한 상태가 아니라';
-          return true;
-        }
-        if (au.failNoSt && d0 && d0 !== atk0 && !(d0.states || {})[au.failNoSt]) {
-          why = `${d0.name}이(가) 「${au.failNoStKo || au.failNoSt}」 상태가 아니라`;
-          return true;
-        }
-        return false;
-      })()
-    ) {
-    } /* 11-23 트림 · 추월 — 웹툴과 같다 */
-    else if (au.onlyVs && d0 && !(au.onlyVsL || [au.onlyVs]).some(t => (FN.tysOf(d0) || []).includes(t)))
-      why = `${d0.name}이(가) 「${(au.onlyVsL || [au.onlyVs]).map(t => S.typeKo(t)).join(' · ')}」 타입이 아니라`;
-    if (why) {
-      const w = `${atk0.name} 「${mv.name}」 — ${why} 실패`;
-      if (H.logOn) W.OM_APP.sysLog(`【공격】 ${w}`, 'battle');
-      return { mv: mv.name, lines: [w], hits: [], fail: w };
+    const r = cur();
+    const crits = (r.hits || []).map((h, k) => (h.v === 2 ? k : -1)).filter(k => k >= 0);
+    if (foeHit && r.acc.hit && r.dmg && crits.length) {
+      const off = ks => ks.forEach(k => uncheck(W, md, `[data-crk="${at}.${k}"]`));
+      const low = crits.filter(k => (+r.hits[k].stage || 0) <= 1);
+      if (H.cards && H.cards.shield && H.cards.shield[def.id] === T) off(crits);
+      else if (cardTake(H, 'noCrit', T, def.tid)) {
+        off(crits);
+        H.cards.shield = H.cards.shield || {};
+        H.cards.shield[def.id] = T;
+      } else if (low.length && cardTake(H, 'noCritC1', T, def.tid)) off(low);
+      else if (cardTake(H, 'critReroll', T, def.tid))
+        off(crits.filter(k => !B.critical(+r.hits[k].stage || 0, { type: +FN.CRR(atk).tbl || 0, rng: () => W.Math.random() }).crit));
     }
+    rerollDamage(H, W, md, live, at, atk);
+    if (foeHit && r.acc.hit)
+      (r.sec || []).forEach((y, j) => {
+        if (y && y.ok && y.g && y.g.sec && (+y.g.n || 10) <= 3 && cardTake(H, 'secIgnore', T, def.tid)) uncheck(W, md, `[data-ag="t${at}_${j}"]`);
+      });
   }
-  /* 11-15 날따름 · 끌어오기는 행동할 때 다시 본다 (웹툴 openAttack 3414 와 같음 — 지시 때 고른 대상보다 먼저) */ if (
-    FN.redirectOf &&
-    targets &&
-    targets.length <= 1
-  ) {
-    try {
-      const rd = FN.redirectOf(b, atk0, mv);
-      if (rd && rd.slot && targets[0] !== rd.slot) {
-        targets = [rd.slot];
-        if (H.logOn)
-          W.OM_APP.sysLog(`${atk0.name}의 「${mv.name}」 대상이 ${rd.mon.name}(으)로 바뀌었다 — ${(rd.e && rd.e.name) || '끌어오기'}`, 'battle');
-      }
-    } catch (e) {}
-  }
-  const out = { mv: mv.name, lines: [], hits: [], fail: '' };
-  /* 행동 판정 (창의 「행동 판정」 칸 — 시뮬은 늘 켠다) */
-  let chk = null;
-  /* 12-07 웹툴 공격 창 행동 판정과 같은 옵션: skip = o.skipSt(잠꼬대로 고른 기술은 잠든 채로) · keep = 상태를 지키는 포텐셜(keepSt) · sleepOk = 「「잠듦」 상태일 때」로 시작하는 기술(잠꼬대 · 코골기) */
-  const SKIP = o.skipSt || '';
-  const actCheck = am =>
-    F.actionCheck(am, {
-      skip: SKIP ? [SKIP] : [],
-      keep: FN.keepSt ? FN.keepSt(atk0) : [],
-      sleepOk: /^\s*「\s*잠듦\s*」\s*상태일\s*때/.test(String((mv && mv.eff) || ''))
-    });
-  if (F && ['Flinch', 'Sleep', 'Paralysis', 'Freeze', 'Attract', 'Confusion'].some(k => k !== SKIP && (atk0.states || {})[k])) {
-    let am = JSON.parse(JSON.stringify(atk0));
-    let r = actCheck(am);
-    if (
-      !r.ok &&
-      atk0.side === 'left' &&
-      ['Paralysis', 'Freeze', 'Confusion'].some(k => (atk0.states || {})[k]) &&
-      !(atk0.states || {}).Flinch &&
-      (cardTake(H, 'actReroll', +b.turn || 0, atk0.tid) ||
-        (['Paralysis', 'Confusion'].some(k => (atk0.states || {})[k]) && cardTake(H, 'actReroll2', +b.turn || 0, atk0.tid)))
-    ) {
-      am = JSON.parse(JSON.stringify(atk0));
-      r = actCheck(am);
-    } /* 11-02 「다시 일어서」: 마비 · 혼란 · 얼음 행동 판정 한 번 다시 */
-    if (!r.ok) {
-      let self = 0;
-      if (r.selfHit) {
-        self = F.confusionHit(am);
-        am.hp.cur = Math.max(0, am.hp.cur - self);
-        r.lines.push(`${am.name} 자작 대미지 −${self}`);
-      }
-      const nb0 = FN.snap(),
-        nb = FN.snap(nb0);
-      const x = nb.mons[mid];
-      x.states = am.states;
-      if (am.wakeT != null) x.wakeT = am.wakeT;
-      else delete x.wakeT;
-      if (self) {
-        x.hp.latest = x.hp.cur;
-        x.hp.cur = Math.max(0, x.hp.cur - self);
-      }
-      if (x.hp.cur <= 0) x.entry = '';
-      await FN.saveBattle(nb0, nb);
-      out.fail = r.lines.join(' / ');
-      out.lines.push(...r.lines);
-      if (H.logOn) W.OM_APP.sysLog(`【행동 실패】 ${atk0.name} — ${out.fail}`, 'battle');
-      return out;
-    }
-    chk = { am, lines: r.lines };
-  }
-  /* 「반동 : 행동불능」 쉬는 턴 */
-  if (!RF && +((atk0.states || {}).Recharge || 0) === 1) {
-    out.fail = '반동 : 행동불능';
-    return out;
-  }
-  const atk = atk0;
-  const HP0 = Object.assign({}, atk0.hp),
-    RK0 = Object.assign({}, atk0.rank || {}); /* 12-07 내기 전 HP(멀티태스킹 「HP : 가득」) · 랭크(랭크 상승 계기) */
-  /* 대상 */
-  const slots = FN.allEntered(b);
-  targets = (targets || []).filter(s => slots.some(z => z.slot === s));
-  if (!targets.length && mv.cat !== '변화') {
-    const foes = slots.filter(z => !FN.sameT(z.mon, atk, b));
-    if (foes.length) targets = [foes[0].slot];
-  }
-  if (!targets.length) targets = FN.defaultTargets ? FN.defaultTargets(b, mid, String(idx)) : [];
-  if (!targets.length) {
-    out.fail = '대상 없음';
-    return out;
-  }
-  /* 기술 방어 */
-  const PROT = FN.protMove(mv);
-  let PR = null;
-  if (PROT) {
-    const t0 = +b.turn || 0;
-    const k = atk.protectLast === t0 - 1 ? +atk.protectN || 0 : 0;
-    const ch = Math.pow(1 / 3, k);
-    const rl = rnd();
-    PR = { ok: rl < ch, chance: Math.round(ch * 1000) / 10, k, atkOnly: !!(FN.protAtkOnly && FN.protAtkOnly(mv)) };
-  }
-  const PBY = FN.protBypass(mv);
-  const NX =
-    FX && FX.nextOf
-      ? FX.nextOf(
-          atk,
-          FN.nextQ(
-            mv,
-            targets.map(k => FN.tgtMon(b, k))
-          )
-        )
-      : [];
-  /* 12-15 웹툴 12-10 「기술을 내보내면 거르개에 안 맞은 「다음 기술」도 뗀다」(nextAll) — 굴릴 때 지닌 것만 · 반사 공격은 맞은 것만 */
-  const nextSpent = !RF && FX && FX.nextAll ? FX.nextAll(atk) : NX;
-  const moveTypes = mtys(mv);
-  /* 12-14 웹툴과 같게: 변환자재 · 리베로는 내보낸 기술 타입으로 자속을 본다(웹툴 proteanTys) */
-  const proteanT = (() => {
-    try {
-      const f0 = H.get('proteanTys');
-      return f0 ? f0(atk, mv, moveTypes) : null;
-    } catch (e) {
-      return null;
-    }
-  })();
-  const atkTypes = proteanT || (atk.teraActive && atk.teraEn !== '-' ? [...atk.types, atk.teraEn] : atk.types);
-  /* 창 칸 기본값 */
-  const T0 = tyOf(mv);
-  const wm = FN.WEATHER_MUL[f.weather.type] || {};
-  const wMul = wm[T0] != null ? wm[T0] : 1;
-  const sk = !ATY && FN.skinOf(atk, mv);
-  const traitMul = sk ? sk.mul : 1;
-  let fm = 1;
-  const ft = f.terrain.type;
-  if (FN.grd(atk)) {
-    if (ft === '그래스필드' && T0 === 'Grass') fm = 1.3;
-    if (ft === '일렉트릭필드' && T0 === 'Electric') fm = 1.3;
-    if (ft === '사이코필드' && T0 === 'Psychic') fm = 1.3;
-  }
-  const im = OI ? OI.atkMul(atk, { types: mtys(mv), cat: mv.cat, single: String(mv.range || '') === '1체' }) : null;
-  const item1 = im ? im.v : 1;
-  let pow = +mv.pow || FN.powStepOf(mv) || 0;
-  {
-    const oe = (b.order || []).find(z => z.mid === mid && z.pursuitHit);
-    const pv = oe && b.mons[oe.pursuitHit];
-    if (oe && pv && pv.entry && String(mv.name) === String(oe.move) && FN.pursuitX2 && FN.pursuitX2(mv)) pow = (+mv.pow || 0) * 2;
-  }
-  {
-    const e = String(mv.eff || ''),
-      Wt = String(f.weather.type || '');
-    const half = e.match(/「날씨\s*:\s*([^」]+)」일 때 위력을 반감/);
-    if (
-      half &&
-      Wt &&
-      half[1]
-        .split(/[,，]\s*/)
-        .map(x => x.trim())
-        .includes(Wt)
-    )
-      pow = Math.floor((+mv.pow || 0) / 2);
-  }
-  const MAU0 = FN.moveAuto(mv),
-    MAU = MA && MA.auto(MAU0) ? MAU0 : null;
-  const critForce = !!(MAU0 && MAU0.critSure);
-  const charge = mv.cat !== '변화' && Object.keys(FN.CHARGE_ST).some(k => (atk.states || {})[k] && tyOf(mv) === FN.CHARGE_ST[k]);
-  const belt = FN.IT(atk) === '달인의띠',
-    skill = String(atk.ability || '').replace(/^특성\s*:\s*/, '') === '스킬링크';
-  const accMul = FN.leadAcc(atk);
-  const WXA = weatherAccOf(FN, mv, f.weather.type);
-  const sure0 = WXA.sure || abilitySureRoll(FN, atk, mv, rnd);
-  const textSures = new Set();
-  const res = [];
-  const multiTarget = targets.length > 1;
-  const SPW = FN.specialPowFor(mv.name, atk);
-  /* 부가효과 확률 보정은 효과 엔진(chance) 기본값 — 창 칸 asecadd/asecsure */
-  const SECADJ = { add: FN.secAdd0 ? FN.secAdd0(atk) : 0, sure: FN.secSure0 ? FN.secSure0(atk) : false };
-  for (const slot of targets) {
-    const [side, area] = slot.split('_');
-    const def = FN.entered(b, side)[area];
-    if (!def) continue;
-    const AF = atk.flags || {},
-      DF = def.flags || {};
-    const phys = mv.cat === '물리',
-      spec = mv.cat === '특수';
-    const txSure = textSureOf(FN, FX, atk, def, mv);
-    if (txSure) textSures.add(txSure);
-    const SM = def !== atk && FN.semiOf ? FN.semiOf(def) : '';
-    const smKo = SM && FN.stKoU ? FN.stKoU(SM) : '';
-    const TSH = targetStateHit(FN, S, atk, def, mv, smKo);
-    const sure =
-      sure0 ||
-      !!txSure ||
-      TSH.sure ||
-      (!RF &&
-        (AF.surehit || (phys && AF.hitPhys) || (spec && AF.hitSpec) || !!(FX && FX.nextOf && FX.nextOf(atk, FN.nextQ(mv, [def])).some(e => e.sure))));
-    const IG = FX ? FN.iuIgnore(atk, def) : {};
-    const sureMv = sure || !+mv.acc;
-    const autoMiss = (!RF && ((phys && DF.dodgePhys) || (spec && DF.dodgeSpec)) && !sureMv) || AF.acc0;
-    const psyBlock = f.terrain.type === '사이코필드' && !FN.sameT(def, atk) && FN.grd(def) && (FX ? FX.prioOf(atk, mv) : +mv.prio || 0) > 0;
-    const itImm = OI && mv.cat !== '변화' ? OI.immune(def, moveTypes) : '';
-    const wideBlock =
-      def !== atk &&
-      +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 &&
-      !(FN.allyAidMove && FN.allyAidMove(mv)) &&
-      (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
-    /* 12-07 웹툴 12-01 「방어 기술 두 갈래」: 「공격 방어」로 건 방어는 변화기를 막지 않는다 (protStops) */
-    const protBlock =
-      def !== atk && !PBY && (def.flags || {}).protect === (+b.turn || 0) && def.hp.cur > 0 && (!FN.protStops || FN.protStops(def, mv));
-    /* 11-15 트릭가드 · 에임가드 (웹툴 craftyBlock · aimBlock) */ const objOn = k => +(((f.objects || {})[def.side] || {})[k] || 0) > 0;
-    const craftyBlock = def !== atk && def.side !== atk.side && mv.cat === '변화' && objOn('트릭가드');
-    const aimBlock =
-      def !== atk && def.side !== atk.side && objOn('에임가드') && (/「필중기」/.test(String(mv.eff || '')) || (mv.cat !== '변화' && !+mv.acc));
-    /* 11-14 반무적(하늘 위 · 구멍 안 …) = 자동 빗나감 — 웹툴 openAttack semiMiss 와 같다 (록온 · 마음의눈 · 노가드 · 그 반무적을 맞히는 기술은 예외) */
-    const DST = def.states || {};
-    const ngd = x => /노가드/.test(String((x && x.ability) || ''));
-    const semiMiss =
-      !!SM &&
-      !((DST.LockOn || DST.Gaze) && (!def.lockFrom || def.lockFrom === atk.id)) &&
-      !ngd(atk) &&
-      !ngd(def) &&
-      !(smKo && String(mv.eff || '').includes(smKo)) &&
-      !(SM === 'Fly' && /하늘에\s*(?:떠\s*)?있는\s*대상/.test(String(mv.eff || '')));
-    /* 11-23 웹툴과 같게: 특성 룬(타입1과 같은 기술 무효) · 만트라(같은 타입 공격 회피) · 공격 기술의 반사(bncOf — 이미 반사된 기술 · 반무적은 반사하지 않는다) */
-    const abD = String((def && def.ability) || '')
-      .replace(/^특성\s*:\s*/, '')
-      .trim();
-    const moldA = (() => {
-      try {
-        const f0 = H.get('moldOn');
-        return !!(f0 && f0(atk, mv, mtys(mv)));
-      } catch (e) {
-        return false;
-      }
-    })();
-    const runeH =
-      def !== atk &&
-      abD === '룬' &&
-      def.hp.cur > 0 &&
-      !FN.sameT(def, atk) &&
-      !moldA &&
-      (() => {
-        const t1 = (FN.tysOf(def) || [])[0];
-        return !!t1 && t1 !== '-' && (moveTypes || []).includes(t1);
-      })();
-    const mantraH =
-      def !== atk &&
-      mv.cat !== '변화' &&
-      abD === '만트라' &&
-      def.hp.cur > 0 &&
-      !moldA &&
-      (moveTypes || []).some(t => t && t !== '-' && FN.tysOf(def).includes(t));
-    const reflH = (() => {
-      try {
-        const f0 = H.get('bncOf');
-        return def !== atk && !RF && mv.cat !== '변화' && !FN.sameT(def, atk) && def.hp.cur > 0 && !SM && f0 ? f0(def, mv, moveTypes) : null;
-      } catch (e) {
-        return null;
-      }
-    })();
-    const accRoll = () =>
-      protBlock
-        ? { prot: 1, sure: false, hit: false }
-        : reflH
-          ? { sure: false, hit: false, refl: String(reflH.name || '반사'), note: '반사 (' + String(reflH.name || '') + ')' }
-          : runeH
-            ? { sure: false, hit: false, note: '룬' }
-            : mantraH
-              ? { sure: false, hit: false, note: '만트라' }
-              : semiMiss
-                ? { sure: false, hit: false, note: smKo || '반무적' }
-                : wideBlock
-                  ? { sure: false, hit: false, note: '와이드가드' }
-                  : craftyBlock
-                    ? { sure: false, hit: false, note: '트릭가드' }
-                    : aimBlock
-                      ? { sure: false, hit: false, note: '에임가드' }
-                      : itImm
-                        ? { sure: false, hit: false, note: itImm }
-                        : psyBlock
-                          ? { sure: false, hit: false, note: '사이코필드' }
-                          : autoMiss
-                            ? { sure: false, hit: false, note: '회피' }
-                            : B.accuracy(
-                                atk,
-                                def,
-                                { acc: WXA.acc || mv.acc },
-                                {
-                                  accMult: accMul,
-                                  sureHit: sure,
-                                  starry: f.weather.type === '별하늘',
-                                  fog: f.weather.type === '짙은안개',
-                                  fogImmune: FN.tysOf(atk).some(t => t === 'Poison' || t === 'Fairy'),
-                                  gravity: (f.etc || {})['중력'] > 0,
-                                  wideLens: FN.IT(atk) === '광각렌즈',
-                                  ignoreAcc: IG.acc,
-                                  ignoreEva: IG.eva,
-                                  rng: rnd
-                                }
-                              );
-    let acc = accRoll();
-    if (!acc.hit && !acc.prot && !acc.note && mv.cat !== '변화' && atk.side === 'left' && cardTake(H, 'reroll', +b.turn || 0, atk.tid))
-      acc = accRoll(); /* 「실타래 되감기」 */
-    /* 11-04 「빗나가라!」(세 칸 배틀 · c073): 상대 기술(명중 100 미만 · 필중 아님)이 아군에 맞으면 명중 다시 */ if (
-      acc.hit &&
-      !acc.sure &&
-      !sure &&
-      mv.cat !== '변화' &&
-      atk.side !== 'left' &&
-      def.side === 'left' &&
-      (+mv.acc || 100) < 100 &&
-      cardTake(H, 'dodgeReroll', +b.turn || 0, def.tid)
-    )
-      acc = accRoll();
-    /* 11-05 「요정의 장난」(시작 24장): 상대 기술이 아군에 명중하면 명중 다시 — 맞을 확률이 100% 미만일 때만 쓴다 */ else if (
-      acc.hit &&
-      !acc.sure &&
-      !sure &&
-      mv.cat !== '변화' &&
-      atk.side !== 'left' &&
-      def.side === 'left' &&
-      (+acc.target || 0) < 10000 &&
-      cardTake(H, 'fairyReroll', +b.turn || 0, def.tid)
-    )
-      acc = accRoll();
-    const floating = (def.states || {}).MagnetRise || (def.states || {}).Telekinesis || (FX && FX.floating(def)) || FN.IT(def) === '풍선';
-    const effPre = mv.cat === '변화' ? null : B.effectiveness(moveTypes, def, { multiMode: 0, atkTypes, force: null, floating });
-    const mods = FX
-      ? FX.attackMods(
-          atk,
-          def,
-          Object.assign(FN.moveQuery(atk, def, mv, moveTypes, effPre ? effPre.value : 1, !multiTarget), { stab: !!(effPre && effPre.stab) })
-        )
-      : { boost: 1, guard: 1, cg: 0, cr: 0, cx: '', names: [] };
-    {
-      const ig = OI && OI.defGuard(def, mv.cat);
-      if (ig) {
-        mods.guard = (mods.guard || 1) * ig.v;
-        mods.names = (mods.names || []).concat([{ key: '_i', who: def.id, txt: ig.txt }]);
-      }
-    }
-    /* 11-23 웹툴과 같게: 특성 둘이함께 ③ 「전체기」로 받을 대미지 2배 (특성 무시 · 손으로 건 완화 줄이 있으면 겹치지 않는다) */
-    if (
-      def !== atk &&
-      mv.cat !== '변화' &&
-      abD === '둘이함께' &&
-      (multiTarget || /전체|자신\s*이외/.test(String(mv.range || ''))) &&
-      !moldA &&
-      !((def.fx || {}).mods || []).some(e => e && e.kind === 'guard' && +e.v === 2 && /둘이함께/.test(String(e.name || '')))
-    ) {
-      mods.guard = (mods.guard || 1) * 2;
-      mods.names = (mods.names || []).concat([{ key: '_two', who: def.id, txt: `${def.name} 「둘이함께」 전체기 ×2` }]);
-    }
-    if (H.logOn)
-      for (const n of mods.names || [])
-        if (String(n.key || '').startsWith('_hoi')) W.OM_APP.sysLog('  ' + n.txt, 'battle'); /* 11-15 【방호】 무시를 로그에 */
-    let igDef = -1,
-      igAtk = -1;
-    if (IG.def != null) igDef = IG.def;
-    if (IG.atk != null) igAtk = IG.atk;
-    if (igDef === -1 && /대상의\s*랭크\s*변화를\s*무시/.test(String(mv.eff || ''))) igDef = 6;
-    const OC = FN.orderCrit(atk, def);
-    if (mods.cx !== 'none' && FN.CRR(def).never) mods.cx = 'none';
-    if (mods.cx !== 'none') {
-      const nc = [[def.ability, def.abilityEff], ...FN.potSrc(def).map(p => [p.name, p.eff])].find(
-        ([n, e]) => n && /자신의\s*급소에\s*맞지\s*않는다/.test(String(e || ''))
-      );
-      if (nc) mods.cx = 'none';
-    }
-    let hits = [];
-    if (acc.hit) {
-      const mx = +mv.max || 1,
-        mn = +mv.min || 1;
-      const cnt = B.multiHits(mv, { skillLink: skill, rng: rnd });
-      const fixedN = mx > 1 && mn === mx && !skill && !acc.sure;
-      const stage = B.critStage(atk, def, { input: 0, order: OC.v + (mods.cr || 0) - (mods.cg || 0) + FN.itemCrit(atk, def) + FN.crAdj(atk, def) });
-      for (let i = 0; i < cnt; i++) {
-        if (i > 0 && fixedN) {
-          const a2 = accRoll();
-          if (!a2.hit) break;
-        }
-        let cr =
-          mods.cx === 'none'
-            ? { crit: false }
-            : B.critical(stage, { type: +FN.CRR(atk).tbl || 0, forced: critForce || mods.cx === 'sure' || !!FN.CRR(atk).sure, rng: rnd });
-        if (cr.crit && def.side === 'left' && atk.side !== 'left' && H.cards && H.cards.shield && H.cards.shield[def.id] === (+b.turn || 0))
-          cr = { crit: false };
-        else if (cr.crit && def.side === 'left' && atk.side !== 'left' && cardTake(H, 'noCrit', +b.turn || 0, def.tid)) {
-          cr = { crit: false };
-          H.cards.shield = H.cards.shield || {};
-          H.cards.shield[def.id] = +b.turn || 0;
-        } /* 「안개의 환영」 11-02: 이번 턴 그 아군이 받는 급소를 모두 막는다 */ else if (
-          cr.crit &&
-          def.side === 'left' &&
-          atk.side !== 'left' &&
-          stage <= 1 &&
-          cardTake(H, 'noCritC1', +b.turn || 0, def.tid)
-        )
-          cr = { crit: false }; /* 11-05 「안개의 환영」 시작 24장 글: 「C+1」 이하 기술의 급소를 일반 명중으로 */
-        else if (cr.crit && def.side === 'left' && atk.side !== 'left' && cardTake(H, 'critReroll', +b.turn || 0, def.tid))
-          cr = B.critical(stage, { type: +FN.CRR(atk).tbl || 0, forced: critForce || mods.cx === 'sure' || !!FN.CRR(atk).sure, rng: rnd });
-        /* 11-02 「급소 털어내기」: 한 번 다시 굴림 */ hits.push({ v: cr.crit ? 2 : 1, cr });
-      }
-    }
-    const objs = (f.objects || {})[side] || {};
-    const wall = {};
-    for (const k in FN.WALLS) if (objs[k] > 0 && !(k === '얼음의장벽' && tyOf(mv) === 'Fire')) wall[FN.WALLS[k]] = 1;
-    if (objs['얼음의장벽'] > 0 && tyOf(mv) === 'Fire' && mv.cat !== '변화') {
-      const nb0 = FN.snap(),
-        nb = FN.snap(nb0);
-      const fo = FN.fieldOf(nb);
-      delete fo.objects[side]['얼음의장벽'];
-      nb.field = fo;
-      await FN.saveBattle(nb0, nb);
-    }
-    const spw = SPW ? SPW(def) : null;
-    const powT = spw && spw.pow != null ? spw.pow : pow;
-    const dTy = FN.tysOf(def),
-      dS = mv.cat === '특수' ? 'specialdefense' : 'defense';
-    const fieldT = fm * (f.terrain.type === '미스트필드' && moveTypes.includes('Dragon') && FN.grd(def) ? 0.5 : 1);
-    const wt = f.weather.type;
-    const defMul =
-      wt === '극한' && dTy.includes('Ice') && dS === 'defense'
-        ? 2
-        : ['눈', '싸라기눈'].includes(wt) && dTy.includes('Ice') && dS === 'defense'
-          ? 1.5
-          : wt === '모래바람' && dTy.includes('Rock') && dS === 'specialdefense'
-            ? 1.5
-            : 1;
-    let MVP = null,
-      DOPT = null;
-    const dmg =
-      mv.cat === '변화' || !powT || (spw && spw.fixed) || (MAU && MAU.delay) || !hits.length
-        ? null
-        : B.damage(
-            FN.foulAtk(atk, def, mv),
-            FN.aceDef && !process.env.NOACE ? FN.aceDef(atk, def) : def,
-            (MVP = Object.assign(
-              {},
-              mv,
-              { pow: powT },
-              ATY
-                ? { typeEn: ATY, type: S.typeKo(ATY) }
-                : sk
-                  ? { typeEn: sk.ty, type: S.typeKo(sk.ty) }
-                  : rndOf(mv)
-                    ? { typeEn: rndOf(mv), type: S.typeKo(rndOf(mv)) }
-                    : {}
-            )),
-            (DOPT = {
-              critMul: FN.critMulOf(atk),
-              hits: hits.map(h => h.v),
-              powStep: spw ? 0 : FN.powStepOf(mv),
-              free1: 1 * (mods.boost || 1),
-              free2: TSH.pow,
-              item1,
-              item2: 1,
-              trait: traitMul,
-              weather: wMul,
-              fieldMul: fieldT,
-              defMul,
-              wonder: RM('원더룸'),
-              helping: (atk.states || {}).HelpingHand ? Math.round(Math.pow(1.5, Math.max(1, +atk.helpN || 1)) * 10000) / 10000 : 0,
-              charge,
-              lifeOrb: false,
-              multiTarget,
-              wall,
-              wallSize: FN.mode(b) >= 2 ? 2 : 1,
-              ignoreAtk: igAtk,
-              ignoreDef: igDef,
-              watersport: (f.etc || {})['물놀이'] > 0,
-              mudsport: (f.etc || {})['흙놀이'] > 0,
-              scarf: FN.IT(atk) === '구애스카프',
-              choiceDef: false,
-              tailwindDef: ((f.objects || {})[side] || {})['순풍'] > 0,
-              swampDef: ((f.objects || {})[side] || {})['습원'] > 0,
-              rng: rnd
-            })
-          );
-    /* 고정 · 변칙 피해(spw.fixed): 웹툴은 HP 창에서 손으로 — 시뮬은 spw.dmg 가 있으면 그 값 */
-    const eff = dmg ? B.effectiveness(moveTypes, def, { multiMode: 0, atkTypes, force: null, floating }) : effPre || null;
-    const stab = eff ? eff.stab : false;
-    const DFl = def.flags || {};
-    const guard0 = (DFl.endure && !DFl.endureUsed ? 0.5 : 1) * (mods.guard || 1); /* 11-27 버텨라! 반감은 다음 공격 1회 (웹툴 endHalf) */
-    const endure0 = ((!!DFl.endure && !DFl.endureUsed) || !!mods.endure) && !AF.noEndure;
-    res.push({
-      slot,
-      def,
-      acc,
-      hits,
-      dmg,
-      eff,
-      stab,
-      guard: guard0,
-      endure: endure0,
-      mods,
-      spw,
-      sec: [
-        ...(acc.hit
-          ? MAU
-            ? MAU.groups
-                .filter(g => g.who === 'target')
-                .map(g => {
-                  const x = rollG(FN, atk, def, g, SECADJ, rnd);
-                  if (
-                    x.ok &&
-                    g.sec &&
-                    (+g.n || 10) <= 3 &&
-                    def.side === 'left' &&
-                    atk.side !== 'left' &&
-                    cardTake(H, 'secIgnore', +b.turn || 0, def.tid)
-                  )
-                    return { g, ok: false };
-                  return x;
-                })
-            : []
-          : [])
-      ]
-    });
-  } /* 11-05 「약간 은밀한 망토」 */
-  const anyHit = res.some(r => r.acc.hit);
-  const once = MAU ? MAU.groups.filter(g => g.who !== 'target' && (anyHit || g.when === 'use')).map(g => rollG(FN, atk, null, g, SECADJ, rnd)) : [];
-  /* ===== 적용 (공격 창 「적용」) ===== */
-  const nb0 = FN.snap(),
-    nb = FN.snap(nb0);
-  const lines = out.lines;
-  if (chk) {
-    nb.mons[mid].states = chk.am.states;
-    lines.push(...chk.lines);
-  }
-  {
-    const a = nb.mons[mid];
-    const ty = tyOf(mv);
-    if (a && a.states && res.some(r => r.acc.hit && r.dmg))
-      for (const k in FN.CHARGE_ST) if (a.states[k] && FN.CHARGE_ST[k] === ty) delete a.states[k];
-  }
-  {
-    const a = nb.mons[mid];
-    const sdb = (DB.states || {}).st || {};
-    const st = (a && a.states) || {};
-    for (const k of Object.keys(st)) {
-      const d = sdb[k] || {};
-      const v = +st[k];
-      if (!FN.movesDown(k, d) || !(v > 0 && v < 1000)) continue;
-      if (chk && (k === 'Sleep' || k === 'Confusion' || k === 'Freeze')) continue;
-      if (v <= 1) delete st[k];
-      else st[k] = v - 1;
-    }
-  }
-  if (PR) {
-    const a = nb.mons[mid];
-    const t0 = +nb.turn || 0;
-    if (PR.ok) {
-      if (FN.protMark) FN.protMark(a, t0, PR.atkOnly);
-      else a.flags = Object.assign({}, a.flags || {}, { protect: t0 });
-      a.protectLast = t0;
-      a.protectN = PR.k + 1;
-      lines.push(PR.atkOnly ? `${a.name} 「공격 방어」 (변화기는 통과)` : `${a.name} 「기술 방어」`);
-    } else {
-      if (a.flags) delete a.flags.protect;
-      a.protectLast = null;
-      a.protectN = 0;
-      lines.push(`${a.name} 「기술 방어」 실패`);
-    }
-  }
-  /* 12-07 마룻바닥세워막기 「아군 전체를 「공격 방어」 상태로」 (웹툴 protTeamApply) */
-  if (FN.protTeamApply) FN.protTeamApply(nb, nb.mons[mid], mv, lines);
-  /* 11-15 대타출동 (웹툴 3733 그대로): HP 1/4 → 대역인형 · 이미 있거나 HP 모자라면 실패 */ {
-    const a = nb.mons[mid];
-    if (a && /「대역인형」을\s*소환/.test(String(mv.eff || ''))) {
-      const q = Math.max(1, Math.floor(a.hp.max / 4));
-      a.states = a.states || {};
-      if (a.states.Substitute) lines.push(`${a.name} 이미 대역인형이 있다 — 실패`);
-      else if (a.hp.cur <= q) lines.push(`${a.name} HP 가 모자라 대역인형 실패`);
-      else {
-        a.hp.cur -= q;
-        a.states.Substitute = 1000;
-        a.subHp = q;
-        delete a.states.Bind;
-        lines.push(`${a.name} 「HP」 −${q} — 대역인형 (인형 ${q})`);
-      }
-    }
-  }
-  /* 11-15 자세 → 다음 거합 타입 (웹툴 그대로) */ {
-    const a = nb.mons[mid];
-    if (a) {
-      const au = MAU0 || {};
-      if (au.iai) {
-        a.iai = au.iai;
-        lines.push(`${a.name} 다음 「거합」 기술 → ${au.iai}`);
-      } else if (au.stance || (mv.cat === '변화' && /의자세$/.test(mv.name || ''))) delete a.iai;
-      else if (a.iai && /(^|[,\s])거합($|[,\s])/.test(String(mv.tag || ''))) delete a.iai;
-      if (mv.cat === '변화' && /의자세$/.test(mv.name || '')) a.stanceT = +nb.turn || 0;
-    }
-  }
-  if (PBY === 'clear')
-    for (const r of res) {
-      const d = nb.mons[r.def.id];
-      if (r.acc.hit && d && d.flags && d.flags.protect != null) {
-        delete d.flags.protect;
-        delete d.flags.protectAtk;
-        if (d.states) delete d.states.Protect;
-      }
-    }
-  const am = r => (r.stab ? 1.5 : 1) * (belt && r.eff && r.eff.value > 1 ? 1.2 : 1); /* 창의 atkMul: 자속 × 달인의띠 (적응력은 효과 엔진) */
+}
+/* 받는 쪽 「HP」 창을 그대로 열어 「적용」을 누른다 — { final 받은 대미지, ko 쓰러졌나 }.
+   반감열매 · 버티기 · 기합의띠 · 피격 반응 · 미뤄 둔 강제 교대(lastHit.fsw)는 창이 한다 */
+async function takeHit(H, defId) {
+  const FN = H.fn;
+  const before = FN.ctx().b.mons[defId];
+  if (!before || !before.lastHit) return null;
+  const hp0 = before.hp.cur;
+  const md = H.openReal('openHp', defId, 'dmg');
+  const press = md && md.querySelector('[data-hp="apply"]');
+  if (!press) return null;
+  await press.onclick();
+  await tick(1);
+  const after = FN.ctx().b.mons[defId];
+  const hp1 = after ? after.hp.cur : 0;
+  return { final: Math.max(0, hp0 - hp1), ko: hp1 <= 0 };
+}
+/* 받는 쪽 HP 적용(대상마다) */
+async function takeHits(H, mid, res, out) {
+  const FN = H.fn;
+  let dealt = 0;
   for (const r of res) {
-    const def = nb.mons[r.def.id];
-    if (!def) continue;
     if (!r.acc.hit) {
-      out.hits.push({ to: def.name, miss: true, note: r.acc.prot ? '기술 방어' : r.acc.note || '빗나감' });
+      out.hits.push({
+        to: r.def.name,
+        miss: true,
+        note: r.acc.prot ? '기술 방어' : r.acc.refl ? '반사' : r.acc.nul ? '무효' : r.acc.note || '빗나감'
+      });
       continue;
     }
     if (!r.dmg) {
-      out.hits.push({ to: def.name, status: true });
+      out.hits.push({ to: r.def.name, status: true });
       continue;
     }
-    const crit = r.hits.some(h => h.v === 2);
-    const A1 = am(r);
-    def.lastHit = {
-      from: atk.name,
-      fromId: atk.id,
-      move: mv.name,
-      moveType: (rndOf(mv) ? S.typeKo(rndOf(mv)) : mv.type) || '',
-      eff: r.eff.value,
-      total: Math.floor(r.dmg.total * A1),
-      hits: r.hits.length,
-      crit,
-      per: FN.perOf(r.dmg, A1),
-      guard: r.guard,
-      guardNote: ((r.mods && r.mods.names) || [])
-        .filter(x => x.who === def.id)
-        .map(x => x.txt)
-        .join(' · '),
-      endure: r.endure,
-      turn: +nb.turn || 0,
-      mt: moveTypes,
-      cat: mv.cat || '',
-      ct: W.OM_APP.contactOf(mv) === 'O',
-      multi: res.length > 1
-    };
-    if (FX && r.mods) lines.push(...(FX.consume(nb, r.mods.names) || []));
-    if (def.flags && def.flags.endure) def.flags.endureUsed = 1;
+    const hv = await takeHit(H, r.def.id);
+    if (!hv) continue;
+    out.hits.push({ to: r.def.name, dmg: hv.final, eff: r.eff.value, crit: r.hits.some(h => h.v === 2), ko: hv.ko, n: r.hits.length });
+    dealt += hv.final;
   }
-  if (MAU && FX) {
-    const a = RF && nb.mons[RF.from] ? nb.mons[RF.from] : nb.mons[mid];
-    const cx0 = W.__SIM.uiCtx(nb, a, mv.name);
-    const runOps = async (ops, def) => {
-      if (RF) {
-        const r = await FX.run(
-          ops.map(q => (q && (q.tgt == null || ['target', 'enemy', 'enemy1', 'self'].includes(q.tgt)) ? Object.assign({}, q, { tgt: 'self' }) : q)),
-          cx0
-        );
-        lines.push(...r.lines);
-        return;
-      }
-      const map = def ? FN.tgtFor(atk, def) : q => q;
-      const cx = Object.assign({}, cx0, def ? { pick: list => Promise.resolve(list.find(x => x.id === def.id) || null) } : {});
-      const r = await FX.run(ops.map(map), cx);
-      lines.push(...r.lines);
-    };
-    for (const x of once)
-      if (x.ok && x.ops) {
-        let ops1 = x.ops;
-        try {
-          const U = nb.mons[mid];
-          const fu = FX.fracUp ? FX.fracUp([{ name: '특성 : ' + (U.ability || ''), eff: U.abilityEff }, ...FN.potSrc(U)], mv.name, [], ops1) : null;
-          if (fu && !fu.types) {
-            ops1 = fu.ops;
-            lines.push(`${U.name} 「${fu.name}」 — 「${mv.name}」 강화 (${fu.from} → ${fu.to})`);
-          }
-        } catch (e) {}
-        await runOps(ops1, null);
-      }
-    for (const r of res)
-      for (const x of r.sec || [])
-        if (x.g && x.ok && x.ops) {
-          const d = nb.mons[r.def.id];
-          if (d && statusBounce(H, nb, mid, d, mv, moveTypes, RF, lines)) {
-            await runOps(x.ops, nb.mons[mid]);
-            continue;
-          }
-          if (d) {
-            /* 11-23 위력이 강화(1/3→1/2) — 웹툴과 같다 */ let ops1 = x.ops;
-            try {
-              const U = nb.mons[mid];
-              const fu = FX.fracUp
-                ? FX.fracUp([{ name: '특성 : ' + (U.ability || ''), eff: U.abilityEff }, ...FN.potSrc(U)], mv.name, FN.tysOf(d), ops1)
-                : null;
-              if (fu) {
-                ops1 = fu.ops;
-                lines.push(`${U.name} 「${fu.name}」 — 「${mv.name}」의 위력 강화 (${fu.from} → ${fu.to})`);
-              }
-            } catch (e) {}
-            await runOps(ops1, d);
-          }
-        }
-    /* 드레인 · 반동은 예상 대미지(받는 쪽 HP 창 계산 전 값) 기준 — 웹툴과 같다 */
-    const est = r => {
-      if (!r.dmg) return 0;
-      const d = nb.mons[r.def.id];
-      const hp = B.hpDamageHits(
-        d || r.def,
-        FN.perOf(r.dmg, am(r)),
-        r.eff.value,
-        Object.assign({}, FN.hsOpt(d || r.def, mv.cat, r.mods), { stab: false, guard: r.guard, endure: r.endure, hpFloor: FN.raidFloor(d || r.def) })
-      );
-      return hp.final;
-    };
-    const dealt = res.filter(r => r.acc.hit && r.dmg).reduce((s2, r) => s2 + est(r), 0);
-    if (MAU.recoil && a.hp.cur > 0) {
-      const R2 = MAU.recoil;
-      const base = R2.basis === 'max' ? a.hp.max : dealt;
-      const ok = R2.when === 'miss' ? !anyHit && !res.some(r => r.acc && r.acc.refl) : anyHit && (R2.basis === 'max' || dealt > 0);
-      if (ok && !(!R2.hard && (FX.noind(a, 'recoil') || FX.noind(a, '')))) {
-        const [p, q] = R2.frac.split('/').map(Number);
-        const v = Math.max(1, Math.floor((base * p) / q));
-        a.hp.cur = Math.max(0, a.hp.cur - v);
-        lines.push(`${a.name} 반동 −${v}`);
-      }
-    }
-    {
-      const dA = RF ? nb.mons[mid] : a;
-      /* 반사 공격의 드레인은 반사한 쪽 (망령 11-23) */ if (MAU.drain && dealt > 0 && dA && dA.hp.cur > 0 && !(dA.states || {}).HealBlock) {
-        const [p, q] = MAU.drain.split('/').map(Number);
-        let v = Math.max(1, Math.floor((dealt * p) / q));
-        if (FN.IT(dA) === '큰뿌리') v = Math.floor(v * 1.3);
-        /* 12-01 「회복반전」: 드레인도 같은 양의 대미지 */
-        const h = (dA.states || {}).HealInv ? -Math.min(v, dA.hp.cur) : Math.min(v, dA.hp.max - dA.hp.cur);
-        dA.hp.cur += h;
-        lines.push(`${dA.name} 드레인 ${h < 0 ? '반전 −' + -h : '+' + h}`);
-      }
-    }
-    if (MAU.selfFaint && a.hp.cur > 0) {
-      a.hp.cur = 0;
-      lines.push(`${a.name} 사용 후 빈사`);
-    }
-    for (const id in nb.mons) {
-      const x = nb.mons[id];
-      if (x.entry && x.hp.cur <= 0) {
-        x.entry = '';
-        lines.push(`${x.name}은(는) 쓰러졌다!`);
-      }
-    }
+  const a = FN.ctx().b.mons[mid];
+  if (a) a.lastDealt = { total: dealt };
+  return dealt;
+}
+const hitText = h =>
+  '→ ' +
+  h.to +
+  ' ' +
+  (h.miss
+    ? '✗ ' + h.note
+    : h.status
+      ? '(변화)'
+      : '−' + h.dmg + (h.eff !== 1 ? ' ×' + h.eff : '') + (h.crit ? ' 급소' : '') + (h.n > 1 ? ' ' + h.n + '타' : '') + (h.ko ? ' 쓰러짐' : ''));
+/* 12-15 망령 「(웹툴과 시뮬을) 다 맞춰서」: 공격 한 번 = 웹툴 공격 창을 그대로 연다 → 「굴리기」 → 「적용」 → 받는 쪽 HP 적용.
+   전에는 굴리기 · 적용을 손으로 옮겨 적어 웹툴이 바뀔 때마다 뒤처졌다(필중 조건 · 무효 · 급소 보정 · 부가효과 규칙 …). 이제 창의 칸 기본값 · 판정 · 적용 뒤 계기는
+   웹툴 코드가 하고, 시뮬은 대상과 은열쇠 카드만 고른다. 사람이 손으로 바꾸던 칸은 창이 채운 기본값 그대로 */
+async function attackRun(H, W, mid, idx, targets, o) {
+  const FN = H.fn;
+  const atk = FN.ctx().b.mons[mid];
+  if (!atk || !atk.entry || atk.hp.cur <= 0) return { skip: '없음' };
+  const opt = openArgs(H, atk, idx, targets, o);
+  if (!opt) return { skip: '기술 없음' };
+  const out = { mv: '', lines: [], hits: [], fail: '' };
+  const md = H.openReal('openAttack', mid, opt);
+  if (!md) {
+    out.fail = H.lastToast || '공격 창이 열리지 않았다';
+    return out;
   }
-  if (OI && !RF) {
-    const a = nb.mons[mid];
-    const tags = String(mv.tag || '')
-      .split(/[,/·\s]+/)
-      .filter(Boolean);
-    const dealtIds = res.filter(r => r.acc.hit && r.dmg).map(r => r.def.id);
-    try {
-      lines.push(...OI.afterAttack(nb, a, { jewel: !!(im && im.jewel && item1 > 1), dealt: dealtIds, missAll: res.length > 0 && !anyHit, tags }));
-    } catch (e) {}
+  await tick(2);
+  /* 창이 대상을 못 정했으면(범위 1체 · 지시 없음) 시뮬이 고른 대상으로 */
+  if (!md.querySelectorAll('[data-t]:checked').length)
+    for (const box of md.querySelectorAll('[data-t]')) box.checked = (targets || []).includes(box.dataset.t);
+  /* 아군 무효를 묻는 창(anulAsk)은 답한 뒤 다시 눌러야 굴린다 — 한 번 더 */
+  const live = pressRoll(W, md) || (!md.closed && !H.lastToast ? pressRoll(W, md) : null);
+  if (!live) {
+    out.fail = H.lastToast || '굴리지 못했다';
+    return out;
   }
-  fieldStrip(FN, nb, atk, mv, res, lines);
-  /* 11-15 소지품 기술 (트릭 · 바꿔치기 · 탁쳐서떨구기 … — 웹툴 OI().moveFx 그대로) */ {
-    const IK = OI && OI.moveKind ? OI.moveKind(mv) : '';
-    if (IK && nb.mons[mid]) {
-      const hits = res.map(r => ({ id: r.def.id, hit: !!r.acc.hit, dmg: !!(r.acc.hit && r.dmg && !(r.eff && +r.eff.value === 0)), final: 0 }));
-      try {
-        const R2 = OI.moveFx(nb, mid, IK, hits, {
-          name: mv.name,
-          mt: [tyOf(mv)],
-          cat: mv.cat,
-          eff: Object.fromEntries(res.map(r => [r.def.id, r.eff ? +r.eff.value : 1])),
-          multi: res.length > 1,
-          turn: +nb.turn || 0
-        });
-        lines.push(...(R2.lines || []));
-      } catch (e) {}
-    }
+  cardsOnRoll(H, W, md, live, atk);
+  const R = live.RESULT;
+  out.mv = R.mv.name;
+  const apply = md.querySelector('#aapply');
+  await apply.onclick();
+  await tick(2);
+  if (R.check) {
+    out.fail = (R.lines || []).join(' / ') || '행동 실패';
+    out.lines.push(...(R.lines || []));
+    await useQDrain(H, W, o);
+    return out;
   }
-  {
-    const tm2 = String(mv.eff || '').match(/「난동부리기\s*\(혼란\)\s*:\s*(\d+)~(\d+)회」/);
-    const a = nb.mons[mid];
-    /* 12-15 웹툴과 같게: 반사 공격은 난동을 걸지 않는다 · 「난동부리기」 면역(11-18 『난동 달래기』)이면 없음 · 걸린 턴 기록(12-10 stOnMark) */
-    if (tm2 && a && !RF) {
-      a.states = a.states || {};
-      if (!a.states.Thrash && !a.thrashOn) {
-        const n = +tm2[1] + Math.floor(rnd() * (+tm2[2] - +tm2[1] + 1));
-        const immune = FX && FX.immuneHit ? FX.immuneHit(a, 'Thrash') : '';
-        if (immune && n > 1) lines.push(`${a.name} 「난동부리기」 면역 (${immune})`);
-        else if (n > 1) {
-          a.states.Thrash = n - 1;
-          a.thrashOn = 1;
-          if (FX && FX.stOnMark) FX.stOnMark(a, 'Thrash');
-        }
-      } else if (!a.states.Thrash && a.thrashOn) {
-        delete a.thrashOn;
-        const cf = ((DB.states || {}).st || {}).Confusion || {};
-        const lo = +cf.min || 1,
-          hi = +cf.max || lo;
-        a.states.Confusion = lo + Math.floor(rnd() * (hi - lo + 1));
-      }
-    }
-  }
-  {
-    const a = RF && nb.mons[RF.from] ? nb.mons[RF.from] : nb.mons[mid];
-    const e = String(mv.eff || '');
-    if (a && a.hp.cur > 0) {
-      a.states = a.states || {};
-      if (/「반동\s*:\s*행동불능」/.test(e) && anyHit) a.states.Recharge = 2;
-      if (
-        !RF &&
-        mv.cat !== '변화' &&
-        !(atk.states || {}).Thrash &&
-        !a.states.Thrash &&
-        FN.potSrc(a).some(p => String(p.name || '').trim() === '버서커') &&
-        !(FX && FX.immuneHit && FX.immuneHit(a, 'Thrash'))
-      ) {
-        a.states.Thrash = 2;
-        if (FX && FX.stOnMark) FX.stOnMark(a, 'Thrash');
-      }
-    }
-  }
-  if (nextSpent.length) {
-    const a = nb.mons[mid];
-    const Fx = a.fx || {};
-    const nk = nextSpent.map(e => e.key);
-    Fx.mods = (Fx.mods || []).filter(e => !(e.next && nk.includes(e.key)));
-    Fx.prio = (Fx.prio || []).filter(e => !(e.next && nk.includes(e.key)));
-  }
-  textSureSpend(FN, nb.mons[mid], textSures, +nb.turn || 0);
-  extItemSpend(FN, FX, nb, mid, mv, lines);
-  await FN.saveBattle(nb0, nb);
-  /* 11-15 방어 기술 덤 (웹툴 protRiderFire 그대로) */ if (FN.protRiderFire)
-    for (const r of res) {
-      if (r.acc && r.acc.prot && r.def && r.def.id !== mid)
-        try {
-          await FN.protRiderFire(mid, r.def.id, String(mv.contact || '') === 'O', mv.name);
-        } catch (e) {}
-    }
-  /* ===== 받는 쪽 「HP」 창 「적용」 (대상마다) ===== */
-  let dealtAll = 0;
-  for (const r of res) {
-    if (!r.acc.hit || !r.dmg) continue;
-    const hv = await applyHit(H, W, r.def.id, rnd);
-    if (hv) {
-      out.hits.push({ to: r.def.name, dmg: hv.final, eff: r.eff.value, crit: r.hits.some(h => h.v === 2), ko: hv.ko, n: r.hits.length });
-      dealtAll += hv.final;
-    }
-  }
-  {
-    const b2 = FN.ctx().b;
-    const a = b2.mons[mid];
-    if (a) a.lastDealt = { total: dealtAll };
-  }
-  /* 11-15 05시 망령 「시뮬에서 구현 안 되는 게 있으면 만들면서」: 웹툴 공격 창 「적용」 뒤 계기를 그대로 — ① 「자신이 행동한 뒤」 포텐셜(닌자 …) ② 조건 명중(hitAuto) ③ 맞은 쪽 「공격을 받았을 때」 ④ 「방어」로 막았을 때 ⑤ 쌓인 계기 · 함성 ⑥ 미룬 대미지 */
-  {
-    const RS = { mv, targets: res, moveTypes };
-    const ctOf = () => !!(W.OM_APP.contactOf && W.OM_APP.contactOf(mv) === 'O');
-    try {
-      const a2 = RF ? null : FN.ctx().b.mons[mid];
-      const T = +FN.ctx().b.turn || 0;
-      if (a2 && a2.entry && a2.hp.cur > 0 && FX && FN.ACTFX)
-        for (const p of FN.potSrc(a2)) {
-          if (!p || !p.name || (p.ph && !p.apt) || !/자신이\s*행동한\s*(?:뒤|후)/.test(String(p.eff || ''))) continue;
-          const k = mid + '|' + p.name;
-          if (FN.ACTFX[k] === T) continue;
-          const au = FX.autoOf(a2, 'pot', p.name);
-          if (!au || !au.ops || !au.ops.length || au.manual || FN.limManual(a2, 'pot', p.name, p.eff)) continue;
-          FN.ACTFX[k] = T;
-          const okN = await FN.fireAuto(mid, 'pot', p.name, {
-            quiet: true,
-            noRoll: true,
-            head: `【포텐셜】 ${a2.name} 『${p.name}』 — 행동한 뒤 자동`
-          });
-          /* 11-15 「『닌자』가 발동했을 때 「자세」 기술에 의한 추가 행동」(궁극의 사두룡) — 웹툴은 행동 순서 다음 칸, 시뮬은 바로 */ if (
-            okN &&
-            FN.stanceXact
-          ) {
-            const X = await FN.stanceXact(mid, p.name);
-            if (X) {
-              if (H.logOn) W.OM_APP.sysLog(`【추가 행동】 ${a2.name} 『${X.mv.name}』 — ${X.p}`, 'battle');
-              try {
-                await attack(H, W, mid, X.i, [], {});
-              } catch (e) {}
-            }
-          }
-        }
-    } catch (e) {}
-    try {
-      if (FN.coverFire) await FN.coverFire(mid, RS);
-    } catch (e) {}
-    try {
-      if (!RF && FN.chainAfterAct) await FN.chainAfterAct(mid);
-    } catch (e) {}
-    try {
-      if (!RF && FN.mvModAfter) await FN.mvModAfter(mid, RS);
-    } catch (e) {}
-    await afterActHooks(FN, mid, RS, RF, HP0);
-    await rankupReact(FN, mid, mv, RK0);
-    try {
-      if (FN.hitAuto) await FN.hitAuto(mid, RS);
-    } catch (e) {}
-    try {
-      if (FN.evReact)
-        for (const r of res) {
-          if (!r || !r.acc || !r.acc.hit || !r.def || r.def.id === mid) continue;
-          const lh = (FN.ctx().b.mons[r.def.id] || {}).lastHit;
-          await FN.evReact('hit', {
-            mid,
-            tgt: r.def.id,
-            dmg: lh && lh.fromId === mid ? +lh.total || 0 : 0,
-            mv: mv.name,
-            mt: moveTypes || [],
-            cat: mv.cat || '',
-            ct: ctOf(),
-            eff: r.eff ? +r.eff.value : 1,
-            crit: !!(r.hits || []).some(h => h && h.v === 2),
-            key: mv.name + '@' + r.def.id + '@' + (+FN.ctx().b.turn || 0) + '@' + rnd()
-          });
-        }
-    } catch (e) {}
-    try {
-      if (FN.evReact)
-        for (const r of res) {
-          if (!r || !r.acc || !r.acc.prot || !r.def || r.def.id === mid) continue;
-          await FN.evReact('guard', {
-            mid,
-            tgt: r.def.id,
-            mv: mv.name,
-            mt: moveTypes || [],
-            cat: mv.cat || '',
-            ct: ctOf(),
-            key: mv.name + '@g' + r.def.id + '@' + rnd()
-          });
-        }
-    } catch (e) {}
-    try {
-      if (FN.evFlush) await FN.evFlush();
-      if (FN.evReact && !RF) await FN.evReact('shout', { mid, mv: mv.name, key: mv.name + '@' + rnd() });
-    } catch (e) {}
-    try {
-      if (FN.deferFire) await FN.deferFire(mid, '자신의 행동이 끝나서', 'act');
-    } catch (e) {}
-  }
-  /* 강제 교대 · 자기 교대 (적용 뒤) */
-  {
-    const HIT2 = mv.cat === '변화' || res.some(r => r && r.acc && r.acc.hit && r.def && r.def.id !== mid);
-    /* 11-15: 공격기의 교대 · 날려보내기는 맞았을 때만 (웹툴 HIT2) */ out.forceSwitch = HIT2 && !!(MAU && MAU.forceSwitch);
-    out.selfSwitch = !HIT2 || RF ? '' : MAU && MAU.selfSwitch ? MAU.selfSwitch : NX.some(e => e.uturn) ? 'free' : '';
-  }
-  if (out.forceSwitch)
-    for (const r of res) {
-      if (!r.acc.hit || r.def.id === mid) continue;
-      const d = FN.ctx().b.mons[r.def.id];
-      if (!d || !d.entry || d.hp.cur <= 0) continue;
-      const g = await FN.switchGuard(d);
-      if (g) continue;
-      await FN.forcedSwitch(d.id, { sys: true });
-    }
-  out.anyHit = anyHit;
-  out.dealt = dealtAll;
-  if (RF) out.refl = RF;
+  const res = R.targets || [];
+  out.dealt = await takeHits(H, mid, res, out);
+  out.anyHit = res.some(r => r.acc.hit);
+  if (opt.refl) out.refl = opt.refl;
   if (H.logOn)
     W.OM_APP.sysLog(
-      `【공격】 ${atk.name} 『${mv.name}』${PR ? (PR.ok ? ' (기술 방어 성공)' : ' (기술 방어 실패)') : ''} ${out.hits.map(h => '→ ' + h.to + ' ' + (h.miss ? '✗ ' + h.note : h.status ? '(변화)' : '−' + h.dmg + (h.eff !== 1 ? ' ×' + h.eff : '') + (h.crit ? ' 급소' : '') + (h.n > 1 ? ' ' + h.n + '타' : '') + (h.ko ? ' 쓰러짐' : ''))).join(' ')}${lines.length ? '\n  ' + lines.join('\n  ') : ''}`,
+      `【공격】 ${atk.name} 『${R.mv.name}』${R.protect ? (R.protect.ok ? ' (기술 방어 성공)' : ' (기술 방어 실패)') : ''} ${out.hits.map(hitText).join(' ')}`,
       'battle'
     );
-  /* 11-23 반사한 포켓몬마다 바로 「반사 공격」 — 웹툴은 행동 순서 다음 칸, 시뮬은 바로 잇는다 */
-  if (!RF)
-    for (const r of res) {
-      if (!r || !r.acc || !r.acc.refl || !r.def) continue;
-      const b2 = FN.ctx().b;
-      const d = b2.mons[r.def.id],
-        a2 = b2.mons[mid];
-      if (!d || !d.entry || d.hp.cur <= 0 || !a2 || !a2.entry || a2.hp.cur <= 0) continue;
-      if (H.logOn) W.OM_APP.sysLog(`【반사】 ${d.name} 「${r.acc.refl}」 — 「${mv.name}」을(를) ${a2.name}에게 되돌린다`, 'battle');
-      try {
-        const rr = await attack(H, W, d.id, -1, [a2.side + '_' + a2.entry], {
-          mvObj: Object.assign({}, mv, { virt: 1 }),
-          refl: { from: mid, by: r.acc.refl }
-        });
-        (out.reflected = out.reflected || []).push(rr);
-      } catch (e) {
-        if (H.logOn) W.OM_APP.sysLog('반사 공격 오류: ' + (e && e.message), 'battle');
-      }
-    }
   await useQDrain(H, W, o);
   return out;
 }
+/* 웹툴 코드가 던진 오류 · 가짜 창이 모르는 찾기는 한 번씩만 알린다(수천 판을 돌리는 중에도 보이게) — 그 공격은 실패로 치고 배틀은 이어 간다 */
+const warned = new Set();
+function warnOnce(text) {
+  if (warned.has(text)) return;
+  warned.add(text);
+  console.warn('[시뮬 공격 창] ' + text);
+}
+async function attack(H, W, mid, idx, targets, o) {
+  try {
+    const out = await attackRun(H, W, mid, idx, targets, o || {});
+    for (const sel of (H.md && H.md.miss) || []) warnOnce('가짜 창이 모르는 찾기: ' + sel);
+    return out;
+  } catch (e) {
+    warnOnce('오류: ' + ((e && e.stack) || e));
+    if (H.logOn) W.OM_APP.sysLog('공격 오류: ' + (e && e.message), 'battle');
+    return { mv: '', lines: [], hits: [], fail: '오류: ' + (e && e.message) };
+  }
+}
 
-/* 12-07 망령 「시뮬레이터 업데이트」: 「기술사용」으로 적힌 기술(H.useQ)을 바로 이어서 낸다 — 웹툴은 공격 창을 그 기술로 연다(useMove).
-   기술은 그 포켓몬의 기술 목록(기능 확장 포함)에서 이름으로, 없으면 기술 DB 의 기술을 빌려 낸다. 대상이 안 정해졌으면 공격기는 가장 크게 들어갈 상대, 변화기는 기본 대상.
-   이어 낸 기술이 또 「기술사용」을 부르면 세 겹까지만 */
+/* 12-07 망령 「시뮬레이터 업데이트」: 웹툴이 「이 기술로 공격 창을 연다」고 한 것(H.useQ — 기술사용 · 잠꼬대 · 추가 공격 · 순서 밖 반사 공격)을 지금 공격이 끝난 뒤 바로 낸다.
+   12-15: 웹툴이 넘긴 인자(u.opt) 그대로 공격 창을 연다. 대상이 안 정해졌으면 공격기는 가장 크게 들어갈 상대. 이어 낸 기술이 또 부르면 세 겹까지 */
 const USE_DEPTH = 3;
-/* 12-15 망령 「시뮬레이터도 검토」: 웹툴 공격 창의 필중 조건 가운데 시뮬에 없던 것 (웹툴 atkRollTarget 의 sure 차례 그대로) —
-   「N할로 자신의 기술이 필중」 특성 · 포텐셜(11-04 · 공격 한 번에 한 번 굴림) */
-function abilitySureRoll(FN, atk, mv, rnd) {
-  if (mv.cat === '변화') return false;
-  const sources = [[atk.ability, FN.abTxt(atk)], ...(atk.pots || []).map(p => [p && p.name, p && p.eff])];
-  for (const [, text] of sources) {
-    const hit = String(text || '').match(/(\d+)할(?:의 확률)?로\s*자신의\s*기술이\s*필중/);
-    if (!hit) continue;
-    return 1 + Math.floor(rnd() * 10) <= +hit[1];
-  }
-  return false;
-}
-/* 「날씨 : X」일 때 「필중기」 · 「명중 : N」 (11-01 번개 · 폭풍 · 눈보라 …) — { sure, acc } (acc '' = 그대로) */
-function weatherAccOf(FN, mv, weather) {
-  const eff = String(mv.eff || '');
-  const names = r => (r ? r[1].split(/[,，]\s*/).map(x => x.trim()) : null);
-  const sureIn = names(eff.match(/「날씨\s*:\s*([^」]+)」일 때 「필중기」/));
-  const accIn = eff.match(/「날씨\s*:\s*([^」]+)」일 때 「명중\s*:\s*(\d+)」/);
-  return {
-    sure: !!(weather && sureIn && sureIn.some(x => FN.wxSame(x, weather))),
-    acc: weather && accIn && names(accIn).some(x => FN.wxSame(x, weather)) ? accIn[2] : ''
-  };
-}
-/* 글 「(「X」 상태인 상대에게 내보내는) 「기술」이 【필중】 한다」(11-23 디케 『아버지의 위광』) — 건 포텐셜 이름, 없으면 ''.
-   「다음 내보내는 「X」가 필중한다」(12-10 애니 오클리)는 계기로 거는 「다음 기술」이라 여기서는 안 센다 */
-const TEXT_SURE_RE = /(?:「([^」]+)」\s*상태인\s*상대에게\s*(?:내보내는\s*)?)?「([^」:]+)」(?:이|가)\s*(?:【\s*필중\s*】|필중)\s*(?:한다|된다)/g;
-function textSureOf(FN, FX, atk, def, mv) {
-  const bare = x => String(x || '').replace(/\s/g, '');
-  for (const p of FN.potSrc(atk)) {
-    const left = FN.limOf(p, atk.potUses || {}, atk.potTurn || {});
-    if (left.left !== null && left.left <= 0) continue;
-    const eff = String((p && p.eff) || '');
-    for (const q of eff.matchAll(TEXT_SURE_RE)) {
-      if (bare(q[2]) !== bare(mv.name)) continue;
-      if (/다음\s*내보내는\s*$/.test(eff.slice(Math.max(0, q.index - 12), q.index))) continue;
-      if (q[1]) {
-        const key = FX && FX.stEn(q[1]);
-        if (!key || !(def.states || {})[key]) continue;
-      }
-      return p.name;
-    }
-  }
-  return '';
-}
-/* 받는 쪽 상태로 필중 · 위력 2배: 록온 · 마음의눈(건 포켓몬의 기술만) = 필중, 대검돌격 = 필중 · 2배, 작아지기 + 「다이브」 기술 = 필중 · 2배,
-   반무적을 맞히는 기술의 「「X」 … 2배의 위력」 = 2배(그 글이 없는 기술은 반무적 자동 빗나감이라 배수가 쓰이지 않는다), 「타입 : X」가 내보내면 「필중기」(맹독) — 11-05 · 11-08 51-2 */
-function targetStateHit(FN, S, atk, def, mv, semiKo) {
-  const st = def.states || {};
-  const other = def !== atk;
-  const lockOn = other && !!(st.LockOn || st.Gaze) && (!def.lockFrom || def.lockFrom === atk.id);
-  const glaive = other && !!st.GlaiveRush;
-  const mini = other && !!st.Minimize && (/다이브/.test(String(mv.tag || '')) || /「작아지기」/.test(String(mv.eff || '')));
-  const semiX2 = !!semiKo && new RegExp('「' + semiKo + '」[^.]{0,24}2배의 위력').test(String(mv.eff || ''));
-  const byType = String(mv.eff || '').match(/「타입\s*:\s*([^」]+)」(?:이|가)\s*(?:내보내면|사용하면)[^.]*「필중기」/);
-  const typeSure = !!byType && FN.tysOf(atk).includes(S.typeEn(byType[1].trim()));
-  return { sure: lockOn || glaive || mini || typeSure, pow: (glaive ? 2 : 1) * (mini ? 2 : 1) * (semiX2 ? 2 : 1) };
-}
-/* 글 필중을 쓴 공격을 적용하면 그 포텐셜의 【보급】 · 【N/시】 · 【탈진】을 센다 (웹툴 attackApply 11-23) */
-function textSureSpend(FN, am, names, turn) {
-  for (const n of names) {
-    const p = am && FN.potSrc(am, 1).find(q => q && q.name === n);
-    if (!p) continue;
-    const eff = String(p.eff || '');
-    am.potTurn = am.potTurn || {};
-    if (FN.useTag(eff, '보급')) am.potTurn._sup = Object.assign({}, am.potTurn._sup || {}, { [n]: 1 });
-    if (FN.useTag(eff, '소진', '탈진')) am.potTurn[n] = turn;
-    const max = eff.match(/【(\d+)\/시】/);
-    if (!max) continue;
-    am.potUses = am.potUses || {};
-    const used = am.potUses[n];
-    am.potUses[n] = Math.max(0, (used == null ? +max[1] : +used) - 1);
-  }
-}
-function useMoveOf(H, W, m, name) {
-  const FN = H.fn;
-  const eq = (a, b) => (FN.mvNameEq ? FN.mvNameEq(a, b) : a === b);
-  const L = FN.MVS(m);
-  const i = L.findIndex(x => x && eq(x.name, name));
-  if (i >= 0) return { i, mv: L[i], o: {} };
-  const mvO = W.OM_IMPORT && W.OM_IMPORT.move ? W.OM_IMPORT.move(name, false) : null;
-  if (!mvO || !mvO.cat) return null;
-  const virt = Object.assign({}, mvO, { virt: 1 });
-  return { i: -1, mv: virt, o: { mvObj: virt } };
-}
 function useTargets(H, W, m, mv, given) {
   const FN = H.fn,
     b = FN.ctx().b;
   const slots = FN.allEntered(b);
   const ok = (given || []).filter(s => slots.some(z => z.slot === s));
-  if (ok.length || mv.cat === '변화') return ok;
+  if (ok.length || !mv || mv.cat === '변화') return ok;
   const foes = slots.filter(z => z.mon && z.mon.hp.cur > 0 && !FN.sameT(z.mon, m, b));
   let best = null,
     bv = -1;
@@ -1201,10 +264,19 @@ function useTargets(H, W, m, mv, given) {
   }
   return best ? [best.slot] : [];
 }
+/* 이름으로 기술 찾기: 그 포켓몬의 기술 목록 → 없으면 기술 DB (대상 고르기에 쓸 기술 글) */
+function moveByName(H, W, m, name) {
+  const FN = H.fn;
+  const eq = (a, b) => (FN.mvNameEq ? FN.mvNameEq(a, b) : a === b);
+  const own = H.get('MVS')(m).find(x => x && eq(x.name, name));
+  if (own) return own;
+  const mv = W.OM_IMPORT && W.OM_IMPORT.move ? W.OM_IMPORT.move(name, false) : null;
+  return mv && mv.cat ? mv : null;
+}
 async function useQDrain(H, W, o) {
   const Q = H.useQ;
   if (!Q) return;
-  for (let i = 0; i < 3; i++) await new Promise(r => setImmediate(r)); /* 웹툴이 setTimeout 으로 미뤄 연 공격 창(잠꼬대)이 먼저 쌓이게 */
+  await tick(3); /* 웹툴이 setTimeout 으로 미뤄 연 공격 창(잠꼬대 · 반사)이 먼저 쌓이게 */
   if (!Q.length) return;
   const depth = ((o && o.useDepth) || 0) + 1;
   if (depth > USE_DEPTH) {
@@ -1216,291 +288,19 @@ async function useQDrain(H, W, o) {
     const u = Q.shift();
     const m = FN.ctx().b.mons[u.mid];
     if (!m || !m.entry || m.hp.cur <= 0) continue;
-    const pick = useMoveOf(H, W, m, u.mv);
-    if (!pick) {
+    const mv = moveByName(H, W, m, u.mv);
+    if (!mv) {
       if (H.logOn) W.OM_APP.sysLog(`【추가 공격】 ${m.name} 「${u.mv}」 — 기술을 찾지 못했다`, 'battle');
       continue;
     }
-    const tg = useTargets(H, W, m, pick.mv, u.targets);
-    if (H.logOn) W.OM_APP.sysLog(`【추가 공격】 ${m.name} 『${pick.mv.name}』${u.by ? ' — ' + u.by : ''}`, 'battle');
+    if (H.logOn) W.OM_APP.sysLog(`【추가 공격】 ${m.name} 『${mv.name}』${u.by ? ' — ' + u.by : ''}`, 'battle');
     try {
-      await attack(H, W, m.id, pick.i, tg, Object.assign({}, pick.o, { useDepth: depth, skipSt: u.skipSt || '' }));
-    } catch (e) {}
-  }
-}
-/* 12-07 망령 「시뮬레이터 업데이트」: 「기능 확장」으로 쓴 1회용 소지품(기술머신 …)은 쓰면 칸에서 빠진다 — 웹툴 공격 창 적용과 같다. 전엔 시뮬이 빼지 않아 몇 번이고 다시 썼다.
-   필드 위 같은 편에 「아군 전체의 「소지품 : X」가 소모되지 않는다」(히에다노 아큐 전용 ①)가 있으면 안 빠진다 (웹툴 itemKeepBy) */
-function extItemSpend(FN, FX, nb, mid, mv, lines) {
-  const X = (mv || {}).ext;
-  const am = nb.mons[mid];
-  if (!X || !X.item || !X.once || !am) return;
-  const sl = X.k ? (am.items2 || [])[X.k - 1] : am;
-  const nI = v =>
-    String(v || '')
-      .replace(/[『』]/g, '')
-      .trim();
-  if (!sl || nI(sl.item) !== X.item) return;
-  const keep = FN.itemKeepBy ? FN.itemKeepBy(nb, am, X.item) : null;
-  if (keep) {
-    lines.push(`【기능 확장】 ${am.name} 「${X.item}」 → 「${mv.name}」 — ${keep.who} 『${keep.name}』: 소지품이 소모되지 않는다`);
-    return;
-  }
-  am.itemUsed = Object.assign({ name: sl.item, eff: sl.itemEff || '', turn: +nb.turn || 0 }, X.k ? { k: X.k } : {});
-  if (FX && FX.removeByName) FX.removeByName(am, sl.item);
-  sl.item = '';
-  sl.itemEff = '';
-  if (X.k) delete sl.itemOwn;
-  lines.push(`【기능 확장】 ${am.name} 「${X.item}」 → 「${mv.name}」 — 소지품을 다 썼다`);
-}
-/* 12-07 웹툴 공격 창 「적용」 끝의 계기 가운데 12-01 ~ 12-07 에 생긴 것 · 시뮬에 없던 것 — 웹툴과 같은 차례로 부른다.
-   쉬프트업(맞은 아군 이번 턴 스피드) 다음, 반사 공격이 아니면 뒤이어 내기(무희 · 콤보) · 잠꼬대 · 셋째 음 · 고유 ①→② · 싸리용 호령 · 공격한 직후 추가 공격 · 멀티태스킹 */
-async function afterActHooks(FN, mid, RS, RF, hp0) {
-  const call = async (name, ...args) => {
-    try {
-      if (FN[name]) await FN[name](mid, ...args);
-    } catch (e) {}
-  };
-  await call('shiftUpFire', RS);
-  if (RF) return;
-  await call('comboXact', RS);
-  await call('sleepTalkAfter', RS);
-  await call('thirdToneAfter', RS);
-  await call('uqAfterBoost', RS);
-  await call('orderUpAfter', RS);
-  await call('extraAtkAfter', RS);
-  await call('multiTaskAfter', RS, hp0);
-}
-/* 12-07 웹툴 12-07 「「X」로 「능력치」가 상승했을 때」 계기(감마선 조준): 이 기술을 적용하는 사이 쓴 포켓몬 자신의 랭크가 오른 능력치 */
-async function rankupReact(FN, mid, mv, rk0) {
-  try {
-    if (!FN.evReact) return;
-    const b = FN.ctx().b;
-    const rk1 = (b.mons[mid] || {}).rank || {};
-    const ups = Object.keys(rk1).filter(k => (+rk1[k] || 0) > (+(rk0 || {})[k] || 0));
-    if (ups.length) await FN.evReact('rankup', { mid, tgt: mid, mv: mv.name, stats: ups, key: 'ru' + mid + ':' + mv.name + ':' + (+b.turn || 0) });
-  } catch (e) {}
-}
-/* 12-07 「시뮬레이터 업데이트」: 상대의 변화기를 되받아치는 반사(매직미러 · 매직코트 …) — 웹툴 공격 창 적용과 같다 (11-03 「반사」 · 12-06 「반무적」일 때 받은 변화기는 반사하지 않는다).
-   반사하면 그 효과는 쓴 쪽에 — 반사 특성이면 「특성이 발동했을 때」 계기(trFire). 되받아쳤으면 true */
-function statusBounce(H, nb, mid, d, mv, moveTypes, RF, lines) {
-  const FN = H.fn;
-  const a = nb.mons[mid];
-  if (mv.cat !== '변화' || RF || !a || d.id === mid || FN.sameT(d, a, nb) || (FN.semiOf && FN.semiOf(d))) return false;
-  const f0 = H.get('bncOf');
-  const bo = f0 ? f0(d, mv, moveTypes) : null;
-  if (!bo) return false;
-  lines.push(`${d.name} 「${bo.name}」 — 「${mv.name}」를 되받아쳤다`);
-  const bn = String(bo.name || '')
-    .replace(/^특성\s*:\s*/, '')
-    .trim();
-  const abN = FN.abNm ? FN.abNm(d) : '';
-  if (bn && bn === abN) d.trFire = { n: bn, k: Date.now(), opp: mid };
-  return true;
-}
-/* 부가효과 굴림 = 웹툴 rollGroup (확률 보정 SECADJ 는 창 칸 기본값) */
-function rollG(FN, atk, def, g, SA, rnd) {
-  let n = g.n;
-  if (g.sec && atk.ability === '하늘의은총') n = Math.min(10, n * 2);
-  if (g.sec && def && def.id !== atk.id && FN.IT(def) === '은밀망토') return { g, ok: false };
-  const pick = g.oneOf ? g.oneOf[Math.floor(rnd() * g.oneOf.length)] : null;
-  if (SA.sure) return { g, ok: true, ops: pick || g.ops };
-  if (!SA.add || n >= 10) {
-    if (n >= 10) return { g, ok: true, ops: pick || g.ops };
-    const r = 1 + Math.floor(rnd() * 10);
-    return { g, ok: r <= n, ops: pick || g.ops };
-  }
-  const p = Math.max(0, Math.min(100, n * 10 + (+SA.add || 0)));
-  if (p >= 100) return { g, ok: true, ops: pick || g.ops };
-  const r = 1 + Math.floor(rnd() * 100);
-  return { g, ok: r <= p, ops: pick || g.ops };
-}
-
-/* 장벽 · 설치물 · 필드 철거, 와이드가드, 설치물 맞바꾸기 — 공격 창 적용과 같은 글 읽기 */
-function fieldStrip(FN, nb, atk, mv, res, lines) {
-  const e = String(mv.eff || '');
-  const hitAny = res.some(r => r.acc.hit);
-  const ok = !/명중(\s*후|했을\s*때)/.test(e) || hitAny;
-  const f2 = (nb.field = FN.fieldOf(nb));
-  f2.objects = f2.objects || {};
-  const foe = atk.side === 'left' ? 'right' : 'left';
-  const HZ = [...FN.OBJ_CAT[2][4], ...FN.OBJ_CAT[3][4]],
-    WL = ['리플렉터', '빛의장막', '오로라베일'];
-  const strip = (side, list) => {
-    const o = (f2.objects[side] = Object.assign({}, f2.objects[side] || {}));
-    list.filter(k => +o[k] > 0).forEach(k => delete o[k]);
-  };
-  if (!ok) return;
-  if (/적진의\s*「장벽」「신비의부적」「흰안개」/.test(e)) {
-    strip(foe, [...WL, '신비의부적', '흰안개']);
-    if (/필드 전체의\s*「+설치물」+/.test(e)) {
-      strip('left', HZ);
-      strip('right', HZ);
-    }
-  } else {
-    if (/자진의\s*「설치물」[^.]*철거/.test(e)) strip(atk.side, HZ);
-    if (/자진의\s*「장벽」[^.]*철거/.test(e)) strip(atk.side, WL);
-    else if (/「장벽」[^.]*철거/.test(e)) {
-      const sd = [...new Set(res.filter(r => r.acc.hit && r.def.side !== atk.side).map(r => r.def.side))];
-      (sd.length ? sd : [foe]).forEach(s => strip(s, WL));
+      await attack(H, W, m.id, -1, useTargets(H, W, m, mv, u.targets), { open: u.opt, useDepth: depth });
+    } catch (e) {
+      if (H.logOn) W.OM_APP.sysLog('추가 공격 오류: ' + (e && e.message), 'battle');
     }
   }
-  if (/「필드」[^.]*철거/.test(e) && f2.terrain && f2.terrain.type) f2.terrain = { type: '', count: 0 };
-  if (/「전체기 방어」\s*상태로/.test(e)) {
-    const o = (f2.objects[atk.side] = Object.assign({}, f2.objects[atk.side] || {}));
-    o['와이드가드'] = 1;
-  }
-  for (const [re, k] of [
-    [/「변화기 방어」\s*상태로/, '트릭가드'],
-    [/「필중기 방어」\s*상태로/, '에임가드']
-  ])
-    if (re.test(e)) {
-      const o = (f2.objects[atk.side] = Object.assign({}, f2.objects[atk.side] || {}));
-      o[k] = 1;
-    }
-  if (/서로의 필드의 상태를 뒤바꾼다/.test(e)) {
-    const L0 = f2.objects.left || {},
-      R0 = f2.objects.right || {};
-    f2.objects = { left: R0, right: L0 };
-  }
 }
-
-/* 받는 쪽 「HP」 창 「적용」: 창 기본 체크(반감열매 · 버티기 · 멀티스케일류 · 탈 · 피격 특성 자동) 그대로 */
-async function applyHit(H, W, mid, rnd) {
-  const FN = H.fn,
-    B = W.OM_BATTLE,
-    OI = W.OM_ITEMS;
-  const b = FN.ctx().b;
-  const m = b.mons[mid];
-  if (!m || !m.lastHit) return null;
-  const lh = m.lastHit;
-  const fl = FN.raidFloor(m);
-  const berryN = OI ? OI.resist(m, lh) : '';
-  let sashX = OI ? OI.sash(m) : null;
-  if (lh.cat !== '변화' && !(sashX && (sashX.sure || sashX.pct)) && FN.bondBand) {
-    const bb = FN.bondBand(m);
-    if (bb) sashX = bb;
-  }
-  /* 11-15 05시: 『사랑의 유대』 · 『영혼의 유대』 (웹툴 2112 그대로) */ const SH = FN.hitShield(m, lh);
-  const RX = lh.cat !== '변화' ? FN.hitRules(m) : [];
-  const per = lh.per && lh.per.length > 1 ? lh.per : [lh.total];
-  const en = !!(lh.endure || (sashX && sashX.sure)),
-    sashOnly = en && !lh.endure && !!(sashX && sashX.sure);
-  const fgOn = !!SH.fullGuard,
-    dgOn = !!SH.disguise;
-  const g0 = (lh.guard || 1) / (fgOn && String(lh.guardNote || '').includes(SH.fullGuard.name) ? SH.fullGuard.v : 1);
-  const calc = roll =>
-    B.hpDamageHits(m, per, +lh.eff, {
-      fullGuard: fgOn ? SH.fullGuard.v : 0,
-      disguise: dgOn ? SH.disguise.cost : 0,
-      stab: false,
-      guard: g0,
-      manual: 1,
-      berryHalf: !!berryN,
-      endure: en && !sashOnly,
-      endureFull: sashOnly,
-      hpFloor: fl,
-      band: roll && sashX && sashX.pct && !en ? { pct: sashX.pct, roll: () => 1 + Math.floor(rnd() * 100) } : null
-    });
-  let r = calc(false);
-  let saved = false;
-  if (en) {
-    const r0 = B.hpDamageHits(m, per, +lh.eff, {
-      fullGuard: fgOn ? SH.fullGuard.v : 0,
-      disguise: dgOn ? SH.disguise.cost : 0,
-      stab: false,
-      guard: g0,
-      manual: 1,
-      berryHalf: !!berryN,
-      endure: false,
-      hpFloor: fl
-    });
-    saved = !!(r0 && r0.after <= 0 && r.after > 0);
-  }
-  if (sashX && sashX.pct && !en && r.after <= 0 && m.hp.cur > 1) {
-    r = calc(true);
-    if (sashX.pot && (r.per || []).some(q => q.band && q.band.ok)) {
-      try {
-        await FN.potMark(mid, sashX.name);
-      } catch (e) {}
-      if (FN.ctx().b.pvp) await W.OM_APP.set(['battle', 'mons', mid, 'bondUsed'], 1);
-      if (H.logOn) W.OM_APP.sysLog(`【포텐셜】 ${m.name} 『${sashX.name}』 — 쓰러질 대미지를 버텼다`, 'battle');
-    }
-  }
-  /* 11-05 「위기일발!」(시작 24장): 난수 차이로 쓰러졌을 때(가장 낮은 난수 85% 였다면 버텼을 때) 난수를 다시 — 남은 대미지는 지금 값을 평균 난수로 보고 85~100% 로 다시 */
-  if (r.after <= 0 && m.hp.cur > 0 && m.side === 'left' && H.cards) {
-    const reC = f =>
-      B.hpDamageHits(
-        m,
-        per.map(v => Math.max(1, Math.floor(v * f))),
-        +lh.eff,
-        {
-          fullGuard: fgOn ? SH.fullGuard.v : 0,
-          disguise: dgOn ? SH.disguise.cost : 0,
-          stab: false,
-          guard: g0,
-          manual: 1,
-          berryHalf: !!berryN,
-          endure: en && !sashOnly,
-          endureFull: sashOnly,
-          hpFloor: fl
-        }
-      );
-    const lo = reC(0.85 / 0.925);
-    if (lo && lo.after > 0 && cardTake(H, 'dmgReroll', +b.turn || 0, m.tid)) r = reC((0.85 + rnd() * 0.15) / 0.925);
-  }
-  const berryUse = !!berryN && /열매/.test(FN.IT(m));
-  const sashUse = saved && sashX && sashX.sure && sashX.once && m.hp.cur > 1;
-  /* 11-15 대타출동: 대역인형이 대신 맞는다 — 인형이 부서져도 넘친 피해는 본체에 안 간다 (웹툴 h_sub) */
-  if ((m.states || {}).Substitute && r.final > 0 && lh.fromId !== mid) {
-    const m0 = FN.snap(b.mons[mid]),
-      x = FN.snap(m0);
-    const sub0 = +x.subHp || Math.max(1, Math.floor(x.hp.max / 4));
-    const left = sub0 - r.final;
-    delete x.lastHit;
-    x.states = Object.assign({}, x.states);
-    if (left > 0) x.subHp = left;
-    else {
-      delete x.states.Substitute;
-      delete x.subHp;
-    }
-    await W.OM_APP.setDiff(['battle', 'mons', mid], m0, x, 1);
-    if (H.logOn)
-      W.OM_APP.sysLog(
-        `【대타출동】 ${m.name}의 대역인형이 −${Math.min(sub0, r.final)} 을 대신 맞았다${left > 0 ? ` (인형 ${left})` : ' — 인형이 부서졌다'}`,
-        'battle'
-      );
-    return { final: 0, ko: false, sub: 1 };
-  }
-  /* apply(-r.final) */
-  const m0 = FN.snap(b.mons[mid]),
-    x = FN.snap(m0);
-  let v = r.final;
-  if (fl && x.hp.cur - v < fl) v = Math.max(0, x.hp.cur - fl);
-  x.hp.latest = x.hp.cur;
-  x.hp.cur = Math.max(0, x.hp.cur - v);
-  delete x.lastHit;
-  if ((r.per || []).some(q => q.held === 'disguise')) x.dsgUsed = 1;
-  if (v > 0 && x.disg) {
-    delete x.disg;
-    x.seen = true;
-    if (H.logOn) W.OM_APP.sysLog(`【일루젼】 ${x.name} — 기술의 대미지를 받아 원래 모습으로`, 'battle');
-  } /* 11-15 웹툴 openHp 와 같게: 일루젼은 기술의 대미지를 받으면 풀린다 (거짓된 성녀 ②③ 이 그동안만) */
-  if (v > 0) x.lastTaken = { v, turn: +b.turn || 0, hit: { lh } };
-  /* 11-15: 웹툴 LHX — 쓰러뜨린 쪽 · 기술 (【함성】 · 쓰러뜨렸을 때) */ if (x.hp.cur <= 0) x.entry = '';
-  if (x.raid && x.raid.segments > 0 && fl && x.hp.cur <= fl && v > 0 && x.hp.cur > 0) {
-    x.raid.broken = (x.raid.broken || 0) + 1;
-    x.raid.brk = 1;
-  }
-  await W.OM_APP.setDiff(['battle', 'mons', mid], m0, x, 1);
-  if (x.hp.cur <= 0 && m0.hp.cur > 0) await FN.faintOff(mid);
-  if (berryUse || sashUse) await FN.itemConsume(mid);
-  const nHit = r.per && r.per.length ? r.landed : 1;
-  if (OI && r.final > 0) await FN.itemHitReact(mid, lh, r.final, nHit);
-  if (RX.length && r.final > 0) await FN.abilityHitReact(mid, lh, r);
-  const after = FN.ctx().b.mons[mid];
-  return { final: v, ko: !!after && after.hp.cur <= 0 };
-}
-
 /* ===== 지시용 기대 대미지 (굴리지 않고 공격 창과 같은 보정으로, 주사위 중간값 · 급소 없음 · 명중 확률 곱) ===== */
 function estimate(H, W, atk, def, mv, o) {
   o = o || {};
@@ -2028,4 +828,4 @@ function statusPick(H, W, c) {
   out.sort((a, x) => x.score - a.score);
   return out[0];
 }
-module.exports = { attack, applyHit, estimate, statusPick, cardTake };
+module.exports = { attack, estimate, statusPick, cardTake };

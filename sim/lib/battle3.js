@@ -160,13 +160,7 @@ async function runBattle(W, opt) {
   const extUsed = async (m, mv) => {
     const X = mv && mv.ext;
     if (!X) return;
-    if (X.tid != null && X.i != null) {
-      const t = C().trainers[X.tid];
-      const U = Object.assign({}, (t && t.extUse) || {});
-      U[X.i] = (+U[X.i] || 0) + 1;
-      await W.OM_APP.set(['battle', 'trainers', X.tid, 'extUse'], U);
-      return;
-    }
+    if (X.tid != null && X.i != null) return; /* 12-15 트레이너의 기능 확장 횟수(extUse)는 웹툴 공격 창 「적용」이 센다 */
     const k = m.tid + '|' + (X.src || X.pot);
     const u = PX[k] || { n: 0, t: -9 };
     PX[k] = { n: u.n + 1, t: +C().turn || 0 };
@@ -209,7 +203,7 @@ async function runBattle(W, opt) {
       /* 11-15 연속 제한 — 바로 전 턴에 같은 기술이면 성공 확률만큼 */ const cm = String(mv.eff || '').match(
         /「연속\s*제한\s*:\s*(실패\s*확률\s*증가|확정\s*실패)」/
       );
-      if (cm && atk.lastMove === mv.name && +atk.lastMoveT === (+C().turn || 0) - 1) {
+      if (cm && atk.lastMove && atk.lastMove.name === mv.name && +atk.lastMove.turn === (+C().turn || 0) - 1) {
         const k = Math.max(1, +(atk.consec && atk.consec.name === mv.name ? atk.consec.n : 1));
         v *= /확정/.test(cm[1]) ? 0 : Math.pow(1 / 3, k);
       }
@@ -413,6 +407,11 @@ async function runBattle(W, opt) {
     }
     return out;
   };
+  /* 12-15 자기 교대(유턴 · 배턴터치 …)로 들어올 포켓몬: 웹툴 공격 창 「적용」이 묻는 것에 지시 로직(pickIn)이 답한다 — 같은 트레이너 것부터 */
+  H.switchPick = (list, self) => {
+    const own = pickIn(self.side, 1, self.tid).filter(x => x.tid === self.tid)[0] || pickIn(self.side, 1)[0];
+    return (own && list.find(x => x.id === own.id)) || null;
+  };
   /* ---- 행동 고르기 (2-9 · 2-11) ---- */
   const statusPlan = (sd, m, pol, fs, best, J) =>
     FG.statusPick(H, W, {
@@ -458,7 +457,7 @@ async function runBattle(W, opt) {
     }
     /* 앙코르 · 난동: 그 기술만 */
     if (st.Thrash || st.Encore) {
-      const last = m.lastMove != null ? allMoves(m).find(x => x.name === m.lastMove) : null;
+      const last = m.lastMove ? allMoves(m).find(x => x.name === m.lastMove.name) : null;
       if (last) return { mv: last, tg: fs[Math.floor(rng() * fs.length)], v: 0 };
     }
     const taunt = !!st.Taunt;
@@ -1449,7 +1448,7 @@ async function runBattle(W, opt) {
           );
           if (i < 0) continue;
           const sc = L[i];
-          if (m.lastMove === sc.name && +m.lastMoveT === T0 - 1) continue;
+          if (m.lastMove && m.lastMove.name === sc.name && +m.lastMove.turn === T0 - 1) continue;
           const own = a.mv.cat === '변화' ? 0 : Math.max(0, ...foes(sd).map(f => vfr(expect(m, a.mv, f) / Math.max(1, f.hp.cur))));
           if (own >= G) continue;
           const mv = Object.assign({}, sc, { _i: i });
@@ -2019,7 +2018,10 @@ async function runBattle(W, opt) {
           }
         }
         W.OM_APP.sysLog(`【추가 행동】 ${m.name} 『${mv.name}』 — ${o.xact}`, 'battle');
-        await FG.attack(H, W, m.id, i, tg, i < 0 ? { mvObj: Object.assign({}, mv, { virt: 1 }) } : {});
+        /* 12-15: 웹툴이 행동 순서에 끼운 추가 행동(반사 공격 refl · 잠든 채 skipSt)의 인자 그대로 공격 창을 연다 */
+        await FG.attack(H, W, m.id, -1, tg, {
+          open: Object.assign({ mvName: mv.name, by: o.xact, rangeDone: 1, skipSt: o.skipSt || '' }, o.refl ? { refl: o.refl } : {})
+        });
         await flush();
         await gmChores();
         markSeen(m, mv.name);
@@ -2111,45 +2113,13 @@ async function runBattle(W, opt) {
         }
       }
       const before = hpMap();
-      const r = await FG.attack(H, W, m.id, a.mv._i, targets, {});
-      /* 모은 기술을 냈으면 차지 · 반무적을 푼다 */ {
-        const mm = C().mons[m.id];
-        if (mm && mm.charge && mm.charge.mv === a.mv.name) {
-          const x = clone(mm);
-          const vk = FN.chargeVanish ? FN.chargeVanish(a.mv) : '';
-          if (vk && x.states) delete x.states[vk];
-          delete x.charge;
-          await W.OM_APP.setDiff(['battle', 'mons', mm.id], mm, x, 1);
-        }
-      }
+      /* 12-15: 모은 기술의 차지 해제 · 마지막 기술(lastMove · consec) · 자기 교대(유턴)는 웹툴 공격 창 「적용」이 한다 — 교대해 들어올 포켓몬은 H.switchPick 이 고른다 */
+      await FG.attack(H, W, m.id, a.mv._i, targets, {});
       await flush();
       await gmChores();
       markSeen(m, a.mv.name);
-      {
-        const x = C().mons[m.id];
-        const T1 = +C().turn || 0;
-        if (x && !(r && r.fail)) {
-          x.consec = {
-            name: a.mv.name,
-            n: x.lastMove === a.mv.name && +x.lastMoveT === T1 - 1 ? (x.consec && x.consec.name === a.mv.name ? +x.consec.n : 1) + 1 : 1
-          };
-          x.lastMove = a.mv.name;
-          x.lastMoveT = T1;
-        }
-      }
       if (a.mv.ext) await extUsed(m, a.mv);
       for (const id in before) if (before[id] > 0 && C().mons[id] && !alive(C().mons[id])) C().mons[id]._by = m.name;
-      /* 자기 교대(유턴 등) — 벤치에서 고른다 */
-      const me = C().mons[m.id];
-      if (r && r.selfSwitch && me && me.entry && alive(me)) {
-        const nx = pickIn(m.side, 1, m.tid).filter(x => x.tid === m.tid)[0] || pickIn(m.side, 1)[0];
-        if (nx) {
-          const area = me.entry;
-          await FN.exitMon(me.id, { sys: true, noAsk: true });
-          await FN.enterMon(nx.id, area, { sys: true, how: '임의 교대' });
-          await flush();
-        }
-      }
       if (!active('left').length || !active('right').length) break;
     }
     C().phase = PH0;
