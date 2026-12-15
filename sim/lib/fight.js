@@ -40,7 +40,9 @@ function pressRoll(W, md) {
   W.__SIM.aenv = null;
   md.querySelector('#aroll').onclick();
   const env = W.__SIM.aenv;
-  return env && env.ALIVE && env.ALIVE.RESULT ? env.ALIVE : null;
+  /* 행동 판정은 통과했지만 그 뒤에 멈췄으면(대상 없음 · 실패 조건) RESULT 는 판정 줄만 든다(mv 없음) — 굴리지 못한 것으로 */
+  const R = env && env.ALIVE && env.ALIVE.RESULT;
+  return R && (R.mv || R.check) ? env.ALIVE : null;
 }
 /* 은열쇠 「명중 다시」: 웹툴 단추와 같은 길 — 다른 대상의 결과는 그대로 두고(ACCKEEP) 다시 굴린다 */
 function rerollTarget(W, md, live, at) {
