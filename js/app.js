@@ -3738,6 +3738,11 @@
         );
       })
       .join('');
+    /* 12-16 망령 「채팅창에도 보이게」: rp_ui bgmLogLine 이 남긴 「♪ 곡」 줄 — 그룹은 흐리게 */
+    function bgmRowHTML(b) {
+      const g = String(b.group || '').trim();
+      return `<div class="msg sys bgmln"><div class="bub">♪ <b>${esc(b.title || 'BGM')}</b>${g ? ` <small>${esc(g)}</small>` : ''}</div></div>`;
+    }
     function logRowHTML(r) {
       const d = r.data || {};
       const k = r.kind === 'chat' && d.bat ? d.bat : r.kind;
@@ -3754,6 +3759,7 @@
         const done = gmPubDone(r.id);
         return `<div class="msg battle card gmpriv">${card}<div class="gmpbar"><span class="selftag">${d.to === me ? (ST.role === 'gm' && otherGm(d) ? '불러온 GM 만 보임 (다른 GM)' : '나만 보임') : esc(d.toName || d.to) + '만 보임'}</span>${d.conceal ? '<span class="selftag" title="【은폐】 — 「출력」 하기 전에는 다른 사람에게 보이지 않는다">【은폐】</span>' : ''}${done ? '<span class="selftag">출력함</span>' : `<button type="button" class="btn xs" data-gmpub="${r.id}" title="같은 내용을 모두에게 배틀 로그로">출력</button>`}</div><span class="time">${t}</span></div>`;
       }
+      if (k === 'sys' && d.bgm && d.bgm.src) return bgmRowHTML(d.bgm);
       if (k === 'sys') return `<div class="msg sys"><div class="bub">${esc(d.t)}</div></div>`;
       if (k === 'chat' && d.clear) return `<div class="msg sys"><div class="bub">무대를 비웠다</div></div>`;
       if (k === 'chat' && d.sms) return '';
@@ -6177,6 +6183,7 @@
       size: 15,
       narr: 1,
       fx: 1,
+      bgm: 1,
       pav: 36,
       pshape: 'round',
       pside: 'left',
@@ -6287,7 +6294,7 @@
  .bub img{display:block;max-width:360px;max-height:360px;border-radius:8px;margin:4px 0}
  .narr .bub{font-style:italic;color:${C.mute};background:transparent;border-style:dashed}
  .narr .nq{font-style:normal;font-weight:700;color:${C.fg}}
- .sys{justify-content:center}.sys .bub{font-size:12px;color:${C.mute};background:${C.sys};border-radius:999px;padding:3px 12px}
+ .sys{justify-content:center}.sys .bub{font-size:12px;color:${C.mute};background:${C.sys};border-radius:999px;padding:3px 12px}.bgm .bub a{color:#4aa3ff;font-weight:600;text-decoration:none}
  .fx{display:block;width:fit-content;font-size:11px;color:${C.mute};border:1px solid ${C.line};border-radius:999px;padding:0 8px;margin:0 0 4px}
  .fxo{margin:2px 0}.fxo .bub{background:transparent;border:0;padding:0 4px;font-size:12px;color:${C.mute};max-width:none}.fxo .who{display:inline;color:${C.mute};margin-right:6px}
  .ooc .bub{opacity:.75;border-style:dashed}.ooc .who::after{content:" · 잡담";font-weight:400;color:${C.mute}}.dice .bub{border-left:4px solid #3b8bd6}.whisper .bub{border-left:4px solid #9b6bd6;opacity:.9}.sms .bub{border-left:4px solid #2f8f5b}.sms .who::before{content:"📱 "}
@@ -6304,6 +6311,10 @@
       if (o.days && dayKey && dayKey !== lastDay) {
         lastDay = dayKey;
         out.push(`<div class="day"><span>${dayKey}</span></div>`);
+      }
+      if (isBgmRow(r)) {
+        out.push(bgmLogHtml(d.bgm, esc2));
+        continue;
       }
       if (k === 'sys' || (k === 'chat' && d.clear)) {
         out.push(`<div class="m sys"><div class="bub">${esc2(d.clear ? '무대를 비웠다' : d.t)}</div></div>`);
@@ -6436,11 +6447,24 @@
       return !!k && k >= f && k <= t;
     });
   }
+  /* 12-16 망령 「로그에 bgm 첨부」: rp_ui bgmLogLine 이 남긴 「♪ 곡」 줄 — 「넣을 것」의 BGM 칸을 따르고, HTML 은 곡 링크 · TXT 는 주소를 붙인다 */
+  function isBgmRow(r) {
+    const d = r.data || {};
+    return logKind(r) === 'sys' && !!(d.bgm && d.bgm.src);
+  }
+  /* 로그 HTML 의 「♪ 곡」 줄 — data-src · data-title 과 곡 링크(정리기가 BGM 줄로 읽는다). 주소는 http(s) 만 */
+  function bgmLogHtml(b, esc2) {
+    const src = /^https?:\/\//i.test(String(b.src || '')) ? b.src : '';
+    const title = b.title || 'BGM';
+    const link = src ? `<a href="${esc2(src)}" target="_blank" rel="noopener">${esc2(title)}</a>` : esc2(title);
+    return `<div class="m sys bgm" data-src="${esc2(src)}" data-title="${esc2(title)}"><div class="bub">♪ ${link}</div></div>`;
+  }
   function keepLog(rows, c) {
     return inLogRange(rows, c).filter(r => {
       const k = logKind(r);
       if (c.oocm === 'only') return isOoc(r);
       if (isOoc(r)) return c.oocm === 'with';
+      if (isBgmRow(r)) return c.bgm;
       if (k === 'chat') return c.chat;
       if (k === 'dice') return c.dice;
       if (k === 'sms') return c.sms;
@@ -6476,7 +6500,7 @@
    <div id="lg_sw" style="display:none"><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn xs ghost" data-lsq="scene">씬만</button><button class="btn xs ghost" data-lsq="battle">배틀만</button><button class="btn xs ghost" data-lsq="all">모두</button><button class="btn xs ghost" data-lsq="none">비우기</button><button class="btn xs ghost" data-lsq="last">마지막 하나</button></div><div class="lgsecs" id="lg_secs"><span class="small dim">구역을 읽는 중…</span></div>
     <p class="small muted" style="margin:4px 0 0">씬 오픈 ~ 씬 종료(플레이어 씬 · 장면 타이머 시작 ~ 종료 포함) · 배틀 시작 ~ 끝. 「씬마다 따로」를 누르면 고른 구역을 하나씩 파일로 받는다.</p></div>
    <p class="small lgcnt" id="lg_cnt">로그를 세는 중…</p></section>
-  <section class="lgc"><h4>🗂 넣을 것</h4><div class="ckr">${ck('chat', '대화', o.chat)}${ck('dice', '주사위', o.dice)}${ck('battle', '배틀 · 시스템', o.battle)}${ck('sms', '문자', o.sms)}${ck('whisper', '귓속말 (내 것만)', o.whisper)}${ck('fx', '표정 · 감정 연출', o.fx)}</div></section>
+  <section class="lgc"><h4>🗂 넣을 것</h4><div class="ckr">${ck('chat', '대화', o.chat)}${ck('dice', '주사위', o.dice)}${ck('battle', '배틀 · 시스템', o.battle)}${ck('sms', '문자', o.sms)}${ck('whisper', '귓속말 (내 것만)', o.whisper)}${ck('fx', '표정 · 감정 연출', o.fx)}${ck('bgm', 'BGM (곡 링크)', o.bgm)}</div></section>
   <section class="lgc"><h4>💬 잡담 탭</h4><div class="ckr">${[
     ['off', '넣지 않기 (세션만)'],
     ['with', '함께 넣기'],
@@ -6696,7 +6720,7 @@
             const fxw = c.fx && k === 'chat' ? FX(r) : [];
             const fxt = fxw.length ? `(${fxw.join(' · ')}) ` : '';
             if (d.mk) return fxt ? `[${tm(r)}] ${who ? who + ': ' : ''}${fxt.trim()}` : '';
-            const t = d.clear ? '무대를 비웠다' : String(d.t || '') + (d.img ? ' [그림] ' + d.img : '');
+            const t = d.clear ? '무대를 비웠다' : String(d.t || '') + (d.img ? ' [그림] ' + d.img : '') + (isBgmRow(r) ? ' ' + d.bgm.src : '');
             if (!t.trim()) return '';
             return `[${tm(r)}] ${isOoc(r) && c.oocm !== 'only' ? '[잡담] ' : ''}${k === 'sms' ? '[문자] ' : k === 'whisper' ? '[귓속말] ' : ''}${who ? who + ': ' : ''}${fxt}${t}`;
           })

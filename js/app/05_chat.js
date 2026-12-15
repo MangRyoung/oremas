@@ -802,6 +802,11 @@
         );
       })
       .join('');
+    /* 12-16 망령 「채팅창에도 보이게」: rp_ui bgmLogLine 이 남긴 「♪ 곡」 줄 — 그룹은 흐리게 */
+    function bgmRowHTML(b) {
+      const g = String(b.group || '').trim();
+      return `<div class="msg sys bgmln"><div class="bub">♪ <b>${esc(b.title || 'BGM')}</b>${g ? ` <small>${esc(g)}</small>` : ''}</div></div>`;
+    }
     function logRowHTML(r) {
       const d = r.data || {};
       const k = r.kind === 'chat' && d.bat ? d.bat : r.kind;
@@ -818,6 +823,7 @@
         const done = gmPubDone(r.id);
         return `<div class="msg battle card gmpriv">${card}<div class="gmpbar"><span class="selftag">${d.to === me ? (ST.role === 'gm' && otherGm(d) ? '불러온 GM 만 보임 (다른 GM)' : '나만 보임') : esc(d.toName || d.to) + '만 보임'}</span>${d.conceal ? '<span class="selftag" title="【은폐】 — 「출력」 하기 전에는 다른 사람에게 보이지 않는다">【은폐】</span>' : ''}${done ? '<span class="selftag">출력함</span>' : `<button type="button" class="btn xs" data-gmpub="${r.id}" title="같은 내용을 모두에게 배틀 로그로">출력</button>`}</div><span class="time">${t}</span></div>`;
       }
+      if (k === 'sys' && d.bgm && d.bgm.src) return bgmRowHTML(d.bgm);
       if (k === 'sys') return `<div class="msg sys"><div class="bub">${esc(d.t)}</div></div>`;
       if (k === 'chat' && d.clear) return `<div class="msg sys"><div class="bub">무대를 비웠다</div></div>`;
       if (k === 'chat' && d.sms) return '';

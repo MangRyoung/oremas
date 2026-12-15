@@ -6735,12 +6735,14 @@ window.OM_RP_UI = (() => {
       [['rp', 'caption'], sc.cap && sc.cap.text ? { name: sc.cap.name || '', text: sc.cap.text, at: Date.now(), fixed: true } : null]
     ];
     const cur = R().bgm || {};
+    let newBgm = null;
     if (sc.bgm && sc.bgm.src) {
       if (cur.src !== sc.bgm.src) {
         const v = { src: sc.bgm.src, title: sc.bgm.title || '', group: sc.bgm.group || '', at: Date.now() };
         const qm = bgmMode();
         if (qm) v.q = qm;
         ops.push([['rp', 'bgm'], v]);
+        newBgm = v;
         unlocked = true;
       }
     } else if (cur.src) ops.push([['rp', 'bgm'], null]);
@@ -6765,6 +6767,7 @@ window.OM_RP_UI = (() => {
         sc.wx || sc.ph ? [sc.wx, sc.ph].filter(Boolean).join(' · ') : ''
       ].filter(Boolean);
       await A().sysLog(`🎬 씬 — ${sc.name}${bits.length ? ' (' + bits.join(' · ') + ')' : ''}`);
+      await bgmLogLine(newBgm);
       A().toast(`「${sc.name}」 적용`);
     }
     return ok;
@@ -8187,6 +8190,16 @@ window.OM_RP_UI = (() => {
     const m = R().bgmMode;
     return m === 'seq' || m === 'shuf' ? m : '';
   }
+  /* 12-16 망령 「로그에 bgm 첨부는 어디갔어?」 → 「넣어. 채팅창에도 보이게」: 모두에게 곡을 걸 때마다 로그에 「♪ 곡」 줄(data.bgm)을 남긴다.
+    채팅창 · 로그 저장(곡 링크) · 로그 정리기(BGM 줄)가 이 줄을 읽는다 */
+  async function bgmLogLine(v) {
+    if (!v || !v.src) return;
+    try {
+      await A().sysLog('♪ ' + (v.title || 'BGM'), 'sys', { bgm: { src: v.src, title: v.title || '', group: v.group || '' } });
+    } catch (e) {
+      console.warn('BGM 로그 줄', e);
+    }
+  }
   async function playAll(g, s, re, q) {
     const u = bgmUrl(g, s);
     if (!u) return A().toast('주소가 없다');
@@ -8195,6 +8208,7 @@ window.OM_RP_UI = (() => {
     const qm = q === undefined ? bgmMode() : q;
     if (qm) v.q = qm;
     await A().set(['rp', 'bgm'], v);
+    await bgmLogLine(v);
     const rec = [{ g, s }, ...(R().recentBgm || []).filter(x => !(x.g === g && x.s === s))].slice(0, 10);
     await A().set(['rp', 'recentBgm'], rec);
     syncBgm(true);

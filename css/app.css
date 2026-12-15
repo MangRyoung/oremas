@@ -320,6 +320,8 @@ html,body{font-size:15px;line-height:1.55}
 .msg.me .bub .who{color:#ffd3da}
 .msg .time{float:none;font-size:10px;color:#777;margin:0 2px 2px}
 .msg.sys{justify-content:center}.msg.sys .bub{background:transparent;color:#9a9a94;box-shadow:none;font-size:12px;max-width:100%;text-align:center;padding:2px 6px}
+/* 12-16 망령: 채팅창의 「♪ 곡」 줄 (rp_ui bgmLogLine) */
+.msg.sys.bgmln .bub{color:var(--blue)}.msg.sys.bgmln .bub b{font-weight:600}.msg.sys.bgmln .bub small{color:var(--mute);margin-left:4px}
 .msg.battle .bub{background:#1a1a1f;color:#f3dada;border:1px solid #3a2a2e;box-shadow:none;max-width:92%;font-size:12.5px}
 .msg.dice .bub{background:#2a2410;color:#f0d58a;box-shadow:2px 2px 0 #000}
 .msg.whisper .bub{background:#2a1a3a;color:#e9d3ff;box-shadow:2px 2px 0 #000}

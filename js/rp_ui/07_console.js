@@ -987,12 +987,14 @@
       [['rp', 'caption'], sc.cap && sc.cap.text ? { name: sc.cap.name || '', text: sc.cap.text, at: Date.now(), fixed: true } : null]
     ];
     const cur = R().bgm || {};
+    let newBgm = null;
     if (sc.bgm && sc.bgm.src) {
       if (cur.src !== sc.bgm.src) {
         const v = { src: sc.bgm.src, title: sc.bgm.title || '', group: sc.bgm.group || '', at: Date.now() };
         const qm = bgmMode();
         if (qm) v.q = qm;
         ops.push([['rp', 'bgm'], v]);
+        newBgm = v;
         unlocked = true;
       }
     } else if (cur.src) ops.push([['rp', 'bgm'], null]);
@@ -1017,6 +1019,7 @@
         sc.wx || sc.ph ? [sc.wx, sc.ph].filter(Boolean).join(' · ') : ''
       ].filter(Boolean);
       await A().sysLog(`🎬 씬 — ${sc.name}${bits.length ? ' (' + bits.join(' · ') + ')' : ''}`);
+      await bgmLogLine(newBgm);
       A().toast(`「${sc.name}」 적용`);
     }
     return ok;
