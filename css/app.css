@@ -2927,7 +2927,8 @@ span.iedit{display:inline-block;min-width:3em}
 .lbempty{padding:50px 20px}
 .lbkeep{margin-top:12px}
 @media (max-width:900px){.lbgrid{grid-template-columns:minmax(0,1fr)}.lobby.lb2{margin-top:16px}}
-@media (max-width:560px){.lbtop .brand{font-size:34px}.lbtop .brand small{display:block;margin:6px 0 0}.lbtop>.sp{display:none}.lbme{flex:1}.rmgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rmt{height:104px}.rmt-in{padding:7px 8px 7px 12px}.rmt-nm{font-size:18px}.rmt-meta{font-size:10.5px}.rmt .rmb{padding:1px 5px;font-size:11px}.rmt-go{display:none}.rmt-seat{display:none}.lbh input{width:130px}}
+/* 12-15 망령 「전체적으로 ui 개선」: 휴대폰 방 카드 — 「접기」가 두 줄로 꺾이고 ⧉ 가 카드 밖으로 잘리던 것 → 단추를 한 줄 · 좁은 간격으로 */
+@media (max-width:560px){.lbtop .brand{font-size:34px}.lbtop .brand small{display:block;margin:6px 0 0}.lbtop>.sp{display:none}.lbme{flex:1}.rmgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rmt{height:104px}.rmt-in{padding:7px 8px 7px 12px}.rmt-nm{font-size:18px}.rmt-meta{font-size:10.5px}.rmt-top{gap:3px}.rmt-top>.badge{padding:0 5px;font-size:10px}.rmt .rmb{padding:1px 4px;font-size:11px;white-space:nowrap;flex:none;line-height:1.4}.rmt .rmb+.rmb{margin-left:0}.rmt-go{display:none}.rmt-seat{display:none}.lbh input{width:130px}}
 /* 관리자 패널 · 방 기본값 */
 .setmodal.dfmodal{width:min(1100px,96vw)}
 .dfwrap .pf{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
