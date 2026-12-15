@@ -2868,10 +2868,38 @@ window.OM_SG_UI = (() => {
     ops.push([['battle', 'sg', 'cyclog', key, 'rows', `r${t}_${cycSeq}`], Object.assign({ t, n: cycSeq }, row)]);
     await A().setMany(ops);
   }
-  /* 판정 한 번을 적는다 — 전투 밖 판정만(전투 중 명중 · 회피는 전투 기록 쪽) */
+  /* 판정 한 번을 적는다 — 전투 밖 판정은 한 줄씩, 전투 중 판정은 닌자마다 셈만 해 두고 「전투 끝」에 요약 한 줄(battleTallyRows) */
   function noteJudgeRow(c, skill, label, roll, opt) {
-    if (!opt.calm) return null;
+    if (!opt.calm) return tallyJudge(c, label, roll);
     return noteCycle({ who: c.name, text: `《${skill}》${label ? ' ' + label : ''}`, verdict: roll.verdict });
+  }
+  /* 12-15 망령 「해봐」(전투 중 판정이 사이클 기록에 「전투 끝」 한 줄만 남던 것): 판정 이름표로 종류를 가른다 — 표에 없는 것은 「그 밖」 */
+  const TALLY_KIND = [
+    ['hit', '명중', /^명중/],
+    ['evade', '회피', /^회피/],
+    ['break', '오의 파훼', /^오의 파훼/],
+    ['etc', '그 밖', /./]
+  ];
+  const tallyKindOf = label => TALLY_KIND.find(([, , re]) => re.test(String(label || '').replace(REROLL_MARK, '') || '그 밖'))[0];
+  const tallyOf = () => meta().btally || {};
+  /* 다시 굴린 판정(이름표에 「다시 굴림」 · 「주사위 바꿈」)은 앞의 실패를 바꾸는 것이라 횟수는 그대로, 성공만 더한다 */
+  function tallyJudge(c, label, roll) {
+    const kind = tallyKindOf(label);
+    const again = REROLL_MARK.test(String(label || ''));
+    const [ok, all] = (tallyOf()[c.id] || {})[kind] || [0, 0];
+    return A().set(['battle', 'sg', 'btally', c.id, kind], [ok + (roll.ok ? 1 : 0), all + (again ? 0 : 1)]);
+  }
+  /* 「전투 끝」에 붙는 닌자별 요약 — 「명중 2/3 · 회피 1/2 · 생명력 4」 */
+  function battleTallyRows() {
+    const tally = tallyOf();
+    return chars()
+      .filter(c => tally[c.id] || c.dead || c.out)
+      .map(c => {
+        const mine = tally[c.id] || {};
+        const counts = TALLY_KIND.filter(([kind]) => mine[kind]).map(([kind, name]) => `${name} ${mine[kind][0]}/${mine[kind][1]}`);
+        const state = c.dead ? '사망' : c.out ? '탈락' : `생명력 ${lifeLeft(c)}`;
+        return { who: c.name, text: counts.concat(state).join(' · ') };
+      });
   }
   const CYC_VERDICT = { 성공: 'ok', 스페셜: 'ok', 실패: 'bad', 펌블: 'bad' };
   function cycRowHtml(r) {
@@ -2931,6 +2959,148 @@ window.OM_SG_UI = (() => {
       const t = e.target;
       if (t.dataset.cdecl != null) A().set(['battle', 'sg', 'cyclog', t.dataset.cdecl, 'decl'], t.value.trim());
     };
+  }
+  /* ── 조각 10_epilogue.js — 에필로그 · 세션 결산 ── */
+  /* 12-15 망령 「해봐 룰북 올린거 참고해」(세션 끝 정리가 「에필로그」 이름뿐이던 것): GM 이 클라이맥스 뒤에 여는 결산 창.
+     PC 닌자마다 사명 · 남은 상태이상 · 요마화(제어 판정 단추)를 보고, 공적점 항목에 체크해 합을 닌자 시트 「획득 공적점」(meritGain)에 더한다.
+     공적점 항목과 점수는 방에 둔다(battle.sg.meritRules = [{n, pt}]) — 룰북 자료를 이 작업에서 읽지 못해 점수를 미리 넣지 않았다(GM 이 한 번 적어 두면 다음 세션도 그대로).
+     더한 것은 battle.sg.meritAdded[id] = {pt, t} 에 남겨 두 번 더하지 않는다 */
+  const meritRules = () => (meta().meritRules || []).filter(r => r && r.n);
+  const meritAdded = () => meta().meritAdded || {};
+  const pcNinjas = () => chars().filter(c => c.side !== 'right');
+  /* 창 안에서만 쓰는 체크 상태 — {닌자 id: {항목 번호: true, extra: n}} */
+  const EPI = { picks: {} };
+  function epiPick(id) {
+    return EPI.picks[id] || (EPI.picks[id] = {});
+  }
+  function epiSum(id) {
+    const pick = epiPick(id);
+    const fromRules = meritRules().reduce((sum, rule, i) => sum + (pick[i] ? +rule.pt || 0 : 0), 0);
+    return fromRules + (+pick.extra || 0);
+  }
+  function epiRulesHtml() {
+    const rows = meritRules()
+      .map(
+        (rule, i) =>
+          `<div class="sgb-epirule"><input type="text" data-epirn="${i}" value="${esc(rule.n)}" placeholder="항목 (예: 사명 달성)"><input type="number" data-epirp="${i}" value="${+rule.pt || 0}" aria-label="점수"><button type="button" class="btn xs ghost danger" data-epirdel="${i}" aria-label="이 항목 지우기">×</button></div>`
+      )
+      .join('');
+    const open = meritRules().length ? '' : 'open';
+    return `<details class="sgb-epirules" ${open}><summary>공적점 항목 ${meritRules().length}개 <small class="muted">— 팀 룰북 기준으로 적어 두면 이 방에 남아요</small></summary>${rows || '<div class="small muted">아직 항목이 없어요. 「＋ 항목」으로 룰북의 공적점 항목과 점수를 적어 주세요.</div>'}<button type="button" class="btn xs" data-epiradd>＋ 항목</button></details>`;
+  }
+  function epiStateHtml(c) {
+    const sheet = sheetOf(c.id) || {};
+    const mission = sheet.mission ? `<div class="small"><b>사명</b> ${esc(sheet.mission)}</div>` : '';
+    const hens = (c.hencho || []).length
+      ? `<div class="sgb-epiline"><b class="small">남은 상태이상</b>${(c.hencho || []).map(henChipHtml).join('')}</div>`
+      : '';
+    const forms = (c.forms || []).length;
+    const yoma =
+      c.yoma || forms
+        ? `<div class="sgb-epiline"><b class="small">요마화</b><span class="small">이형 ${forms}개</span><button type="button" class="btn xs" data-control="${esc(c.id)}">제어 판정</button></div>`
+        : '';
+    const state = c.dead ? '<b class="bad">사망</b>' : c.out ? '<b class="bad">탈락</b>' : `<span class="small muted">생명력 ${lifeLeft(c)}</span>`;
+    return { mission, hens, yoma, state };
+  }
+  function epiNinjaHtml(c) {
+    const pick = epiPick(c.id);
+    const added = meritAdded()[c.id];
+    const { mission, hens, yoma, state } = epiStateHtml(c);
+    const checks = meritRules()
+      .map(
+        (rule, i) =>
+          `<label class="chk small"><input type="checkbox" data-epick="${esc(c.id)}|${i}" ${pick[i] ? 'checked' : ''} ${added ? 'disabled' : ''}> ${esc(rule.n)} <b>${+rule.pt > 0 ? '+' : ''}${+rule.pt || 0}</b></label>`
+      )
+      .join('');
+    const extra = `<label class="small">더하거나 빼기 <input type="number" data-epextra="${esc(c.id)}" value="${+pick.extra || 0}" ${added ? 'disabled' : ''}></label>`;
+    const foot = added
+      ? `<span class="small">시트에 더함 · ${added.pt > 0 ? '+' : ''}${added.pt}점</span>`
+      : `<b>합 ${epiSum(c.id)}점</b><button type="button" class="btn xs pri" data-epiadd="${esc(c.id)}">시트에 더하기</button>`;
+    const face = `<span class="sgb-shface sm" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span>`;
+    return `<div class="sgb-epinin"><div class="row sgb-hallhead">${face}<b>${esc(c.name)}</b>${state}</div>${mission}${hens}${yoma}<div class="sgb-epichecks">${checks}${extra}</div><div class="row sgb-epifoot">${foot}</div></div>`;
+  }
+  function epiBodyHtml() {
+    const ninjas = pcNinjas();
+    const list = ninjas.length ? ninjas.map(epiNinjaHtml).join('') : '<div class="small muted">이 방에 PC 닌자가 없어요</div>';
+    const phaseBtn = meta().epilogue
+      ? '<span class="sgb-meta">에필로그 중</span>'
+      : '<button type="button" class="btn xs" data-epiphase>에필로그로 넘어가기</button>';
+    return `${epiRulesHtml()}<div class="row sgb-epihead"><span class="small muted">체크한 항목과 「더하거나 빼기」의 합을 그 닌자 시트의 「획득 공적점」에 더해요.</span><span class="sgb-sp"></span>${phaseBtn}</div>${list}`;
+  }
+  async function addMerit(id) {
+    const c = charOf(id);
+    const pt = epiSum(id);
+    if (!c || meritAdded()[id]) return;
+    if (!(await A().askOk(`${c.name}의 시트 「획득 공적점」에 ${pt > 0 ? '+' : ''}${pt}점을 더할까요?`, '더하기', '그만'))) return;
+    try {
+      const camp = await window.OM_NOTES.linked();
+      const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['pcp']);
+      const doc = docs.find(d => d.kind === 'pcp' && d.id === id && d.data && d.data.sg);
+      if (!doc) return A().toast('이 닌자의 세션 노트 시트를 못 찾았어요');
+      const sg = Object.assign({}, doc.data.sg, { meritGain: (+doc.data.sg.meritGain || 0) + pt });
+      await S().ntPut(camp.id, noteSecret(camp.id), 'pcp', id, Object.assign({}, doc.data, { sg }), 'pl:' + id);
+    } catch (e) {
+      return A().toast('시트에 쓰지 못했어요 — ' + e.message);
+    }
+    const names = meritRules()
+      .filter((rule, i) => epiPick(id)[i])
+      .map(rule => rule.n);
+    const extra = +epiPick(id).extra || 0;
+    if (extra) names.push(`더하거나 빼기 ${extra > 0 ? '+' : ''}${extra}`);
+    await A().set(['battle', 'sg', 'meritAdded', id], { pt, t: Date.now() });
+    A().sysLog(`【공적점】 ${c.name} ${pt > 0 ? '+' : ''}${pt}점${names.length ? ' — ' + names.join(' · ') : ''}`, 'battle');
+  }
+  function setMeritRule(i, key, value) {
+    const list = (meta().meritRules || []).slice();
+    list[i] = Object.assign({}, list[i], { [key]: value });
+    return A().set(['battle', 'sg', 'meritRules'], list);
+  }
+  async function startEpilogue() {
+    await A().setMany([
+      [['battle', 'sg', 'epilogue'], true],
+      [['battle', 'sg', 'scene'], null]
+    ]);
+    A().sysLog('【에필로그】 세션을 마무리해요', 'battle');
+  }
+  function openEpilogue() {
+    if (!isGm()) return;
+    loadSheets();
+    const modal = A().openModal(
+      `<div class="mhead"><h2>에필로그 · 세션 결산</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-epi"></div>`
+    );
+    const body = modal.querySelector('.sgb-epi');
+    const draw = () => {
+      if (body.contains(document.activeElement) && document.activeElement.type === 'text') return;
+      body.innerHTML = epiBodyHtml();
+    };
+    draw();
+    modal.addEventListener('change', e => {
+      const D = e.target.dataset;
+      if (D.epick) {
+        const [id, i] = D.epick.split('|');
+        epiPick(id)[i] = e.target.checked;
+      } else if (D.epextra) epiPick(D.epextra).extra = +e.target.value || 0;
+      else if (D.epirn != null) return setMeritRule(+D.epirn, 'n', e.target.value.trim()).then(draw);
+      else if (D.epirp != null) return setMeritRule(+D.epirp, 'pt', +e.target.value || 0).then(draw);
+      else return;
+      draw();
+    });
+    modal.addEventListener('click', async e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.x != null) return;
+      const D = b.dataset;
+      if (D.epiradd != null) await A().set(['battle', 'sg', 'meritRules'], (meta().meritRules || []).concat({ n: '새 항목', pt: 1 }));
+      else if (D.epirdel != null)
+        await A().set(
+          ['battle', 'sg', 'meritRules'],
+          (meta().meritRules || []).filter((rule, i) => i !== +D.epirdel)
+        );
+      else if (D.epiadd) await addMerit(D.epiadd);
+      else if (D.epiphase != null) await startEpilogue();
+      else if (D.control) return openControl(D.control);
+      else return;
+      if (modal.isConnected) draw();
+    });
   }
   /* ── 조각 10_fx.js — 연출: 수리검 · 인법 줄 · 오의 컷인 · 상태 보고 울리기 ── */
   /* 12-01 망령 「이펙트나 효과음은?」: 상태가 바뀐 것을 보고 이 화면에서 울린다 — 플롯 공개(번쩍 + 쾅) · 생명력을 잃음(패널 흔들림 + 타격음) */
@@ -3369,10 +3539,13 @@ window.OM_SG_UI = (() => {
   /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」 → 15:13 (고르기 목록 그림) 「이것도 개선 좀」:
      위 띠에는 사이클 칩 · 장면 칩만 두고, 누르면 창에서 고른다 — 사이클 창(지금 몇 번째 · 모두 몇 사이클 · 사이클 끝) / 장면 창(주인 카드마다 드라마 · 전투, 장면 끝).
      사이클을 손으로 맞출 때는 상태이상 회복 판정을 하지 않는다(판정은 「사이클 끝」만) */
+  /* 12-15 에필로그 뒤에 사이클을 다시 맞추면 새 세션으로 보고 결산 기록(meritAdded)을 비운다 */
   async function setCycle(next) {
     await A().setMany([
       [['battle', 'sg', 'cycle'], next],
-      [['battle', 'sg', 'climax'], null]
+      [['battle', 'sg', 'climax'], null],
+      [['battle', 'sg', 'epilogue'], null],
+      [['battle', 'sg', 'meritAdded'], meta().epilogue ? null : meta().meritAdded || null]
     ]);
     A().sysLog(`【사이클】 ${next} / ${cycleMax()} (으)로 맞췄어요`, 'battle');
   }
@@ -3427,15 +3600,20 @@ window.OM_SG_UI = (() => {
   }
   function mainBarHtml() {
     const scene = meta().scene;
-    const cycleText = meta().climax ? '클라이맥스' : `사이클 ${cycleNow()} / ${cycleMax()}`;
+    const cycleText = meta().epilogue ? '에필로그' : meta().climax ? '클라이맥스' : `사이클 ${cycleNow()} / ${cycleMax()}`;
     const sceneText = scene ? `${esc(scene.n)}의 ${esc(scene.kind)} 장면` : '장면 사이';
     const place = scene && scene.place ? `<small>📍 ${esc(scene.place)}</small>` : '';
     if (!isGm())
       return `<span class="sgb-chip still">🌙 ${cycleText}</span><span class="sgb-chip still ${scene ? 'live' : ''}">🎭 ${sceneText}${place}</span>`;
+    /* 12-15 클라이맥스 · 에필로그에서는 결산 창(10_epilogue openEpilogue)을 여는 칩 */
+    const epi =
+      meta().climax || meta().epilogue
+        ? '<button type="button" class="sgb-chip" data-epilogue title="에필로그 · 세션 결산 — 공적점 · 제어 판정 · 남은 상태이상">🌅 결산</button>'
+        : '';
     const tools = scene
       ? '<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button><button class="btn sm pri" data-sceneend>장면 끝</button>'
       : '';
-    return `<button type="button" class="sgb-chip" data-planopen title="세션 노트의 시노비 도안 — 핸드아웃 귓속말 · 페이즈 이벤트 · 프라이즈 · 에니그마 (GM 만)">📜 도안</button><button type="button" class="sgb-chip" data-cyclepick title="사이클 맞추기 · 사이클 끝">🌙 ${cycleText}</button><button type="button" class="sgb-chip ${scene ? 'live' : ''}" data-sceneowner title="${scene ? '장면 주인 · 종류 바꾸기' : '장면 시작'}">🎭 ${scene ? sceneText : '＋ 장면 시작'}${place}</button>${tools}`;
+    return `<button type="button" class="sgb-chip" data-planopen title="세션 노트의 시노비 도안 — 핸드아웃 귓속말 · 페이즈 이벤트 · 프라이즈 · 에니그마 (GM 만)">📜 도안</button><button type="button" class="sgb-chip" data-cyclepick title="사이클 맞추기 · 사이클 끝">🌙 ${cycleText}</button><button type="button" class="sgb-chip ${scene ? 'live' : ''}" data-sceneowner title="${scene ? '장면 주인 · 종류 바꾸기' : '장면 시작'}">🎭 ${scene ? sceneText : '＋ 장면 시작'}${place}</button>${epi}${tools}`;
   }
   /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장.
      12-01 망령 「RP 씬에서 감정맺기 기능도 제대로 지원하고 있는거 맞아?」「감정 맺은거 기록해둔 다음 자기가 보기도 편해야 … 아래 띠지도 포켓몬과는 달리 시노비 전용이 필요」:
@@ -3836,6 +4014,8 @@ window.OM_SG_UI = (() => {
     await noteCycle({
       text: `전투 끝 — ${fallen.length ? fallen.map(c => c.name + (c.dead ? ' 사망' : ' 탈락')).join(' · ') : '탈락 없음'} (전투 기록 탭)`
     });
+    for (const row of battleTallyRows()) await noteCycle(row);
+    await A().set(['battle', 'sg', 'btally'], null);
   }
   function hallNinjaHtml(n) {
     const face = `<span class="sgb-shface sm" style="${n.image ? `background-image:url('${cssu(n.image)}')` : ''}">${n.image ? '' : esc((n.name || '').slice(0, 1))}</span>`;
@@ -3951,6 +4131,7 @@ window.OM_SG_UI = (() => {
     if (D.heldgo != null) return releaseHeld();
     if (D.acted) return setActed(D.acted, !charOf(D.acted).acted);
     if (D.planopen != null) return openPlan();
+    if (D.epilogue != null) return openEpilogue();
     if (D.cyclepick != null) return openCycle();
     if (D.sceneowner != null) return openSceneOwner();
     if (D.sceneend != null) return endScene();

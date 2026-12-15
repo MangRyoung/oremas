@@ -60,6 +60,7 @@
     if (D.heldgo != null) return releaseHeld();
     if (D.acted) return setActed(D.acted, !charOf(D.acted).acted);
     if (D.planopen != null) return openPlan();
+    if (D.epilogue != null) return openEpilogue();
     if (D.cyclepick != null) return openCycle();
     if (D.sceneowner != null) return openSceneOwner();
     if (D.sceneend != null) return endScene();

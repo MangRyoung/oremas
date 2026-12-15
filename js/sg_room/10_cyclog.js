@@ -32,10 +32,38 @@
     ops.push([['battle', 'sg', 'cyclog', key, 'rows', `r${t}_${cycSeq}`], Object.assign({ t, n: cycSeq }, row)]);
     await A().setMany(ops);
   }
-  /* 판정 한 번을 적는다 — 전투 밖 판정만(전투 중 명중 · 회피는 전투 기록 쪽) */
+  /* 판정 한 번을 적는다 — 전투 밖 판정은 한 줄씩, 전투 중 판정은 닌자마다 셈만 해 두고 「전투 끝」에 요약 한 줄(battleTallyRows) */
   function noteJudgeRow(c, skill, label, roll, opt) {
-    if (!opt.calm) return null;
+    if (!opt.calm) return tallyJudge(c, label, roll);
     return noteCycle({ who: c.name, text: `《${skill}》${label ? ' ' + label : ''}`, verdict: roll.verdict });
+  }
+  /* 12-15 망령 「해봐」(전투 중 판정이 사이클 기록에 「전투 끝」 한 줄만 남던 것): 판정 이름표로 종류를 가른다 — 표에 없는 것은 「그 밖」 */
+  const TALLY_KIND = [
+    ['hit', '명중', /^명중/],
+    ['evade', '회피', /^회피/],
+    ['break', '오의 파훼', /^오의 파훼/],
+    ['etc', '그 밖', /./]
+  ];
+  const tallyKindOf = label => TALLY_KIND.find(([, , re]) => re.test(String(label || '').replace(REROLL_MARK, '') || '그 밖'))[0];
+  const tallyOf = () => meta().btally || {};
+  /* 다시 굴린 판정(이름표에 「다시 굴림」 · 「주사위 바꿈」)은 앞의 실패를 바꾸는 것이라 횟수는 그대로, 성공만 더한다 */
+  function tallyJudge(c, label, roll) {
+    const kind = tallyKindOf(label);
+    const again = REROLL_MARK.test(String(label || ''));
+    const [ok, all] = (tallyOf()[c.id] || {})[kind] || [0, 0];
+    return A().set(['battle', 'sg', 'btally', c.id, kind], [ok + (roll.ok ? 1 : 0), all + (again ? 0 : 1)]);
+  }
+  /* 「전투 끝」에 붙는 닌자별 요약 — 「명중 2/3 · 회피 1/2 · 생명력 4」 */
+  function battleTallyRows() {
+    const tally = tallyOf();
+    return chars()
+      .filter(c => tally[c.id] || c.dead || c.out)
+      .map(c => {
+        const mine = tally[c.id] || {};
+        const counts = TALLY_KIND.filter(([kind]) => mine[kind]).map(([kind, name]) => `${name} ${mine[kind][0]}/${mine[kind][1]}`);
+        const state = c.dead ? '사망' : c.out ? '탈락' : `생명력 ${lifeLeft(c)}`;
+        return { who: c.name, text: counts.concat(state).join(' · ') };
+      });
   }
   const CYC_VERDICT = { 성공: 'ok', 스페셜: 'ok', 실패: 'bad', 펌블: 'bad' };
   function cycRowHtml(r) {

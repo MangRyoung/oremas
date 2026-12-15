@@ -86,6 +86,8 @@
     await noteCycle({
       text: `전투 끝 — ${fallen.length ? fallen.map(c => c.name + (c.dead ? ' 사망' : ' 탈락')).join(' · ') : '탈락 없음'} (전투 기록 탭)`
     });
+    for (const row of battleTallyRows()) await noteCycle(row);
+    await A().set(['battle', 'sg', 'btally'], null);
   }
   function hallNinjaHtml(n) {
     const face = `<span class="sgb-shface sm" style="${n.image ? `background-image:url('${cssu(n.image)}')` : ''}">${n.image ? '' : esc((n.name || '').slice(0, 1))}</span>`;
