@@ -151,12 +151,23 @@ window.OM_CTIMER = (() => {
   /* ---------- 좌석: 내 씬 종료 요청 ---------- */
   /* 11-13 21:39 망령 「씬 오픈 · 씬 종료는 PL 도」: 좌석은 rp 를 못 쓰니 pub.<좌석>.ctOpen 에 적고 GM 화면이 대신 연다 — 공지 [씬 오픈] + 자기 시계. 끝낼 때도 공지 [씬 종료] */
   const plOk = T => !!(T && T.on && T.pl !== false);
+  /* 12-16 미사그 캠퍼스 제보 「개인플 버튼을 눌러도 여는 중으로 바뀌기만 할 뿐」: 좌석의 씬 오픈 요청은 GM 화면이 처리하는데, GM 이 없었다.
+    접속 중인 GM 창(나 말고)이 있는지 — 없으면 개인플은 GM 없이 열고(시간을 안 쓰니 시계가 필요 없다), 시간이 흐르는 씬 오픈은 안내만 */
+  const gmOnline = () => {
+    const app = A();
+    if (!app.presList) return true;
+    return app.presList().some(p => p.role === 'gm' && !p.me);
+  };
   async function plOpen(free) {
     const ST = A().ST,
       T = T0();
     if (ST.role !== 'seat' || !plOk(T)) return;
     if (T.run && T.run !== ST.seat) return A().toast(`지금은 ${nameOf(T.run)} 씬 — 끝난 뒤에 열 수 있다`);
     if (T.run === ST.seat) return;
+    if (!gmOnline()) {
+      if (free) return plScene('open', { free: true });
+      return A().toast('GM 화면이 없어 시간이 흐르는 씬은 열 수 없다 — 「∞ 개인플」로 열거나 GM 이 들어온 뒤에 눌러 줘');
+    }
     const req = free ? { at: Date.now(), free: 1 } : { at: Date.now() };
     if (await A().set(['pub', ST.seat, 'ctOpen'], req))
       A().toast(free ? '개인플 씬 오픈을 알렸다 — 시간은 안 쓴다' : '씬 오픈을 알렸다 — GM 화면에서 열린다');
@@ -240,15 +251,18 @@ window.OM_CTIMER = (() => {
     return t;
   }; /* 기기마다 시계가 어긋나도 차례가 맞게 */
   let PLBUSY = 0;
-  async function plScene(op) {
+  /* 12-16: 장면 타이머가 켜져 있어도 GM 이 없을 때의 개인플(o.free)과 그 씬 닫기는 이 길(GM 없이)로 — 타이머 씬이 흐르는 중이면 안 된다 */
+  const plSceneOk = o => plFree() || (o && o.free && A().ST.role === 'seat' && plOk(T0()) && !T0().run);
+  async function plScene(op, o) {
     const ST = A().ST;
-    if (!plFree() || PLBUSY) return;
+    if (!plSceneOk(o) || PLBUSY) return;
     let n = '';
     if (op === 'open') {
       const cur = curScene();
       const v = prompt(cur ? `지금 「${cur.n || '씬'}」이 열려 있다 — 닫고 새 씬을 연다.\n씬 이름 (비우면 내 이름)` : '씬 이름 (비우면 내 이름)', '');
       if (v === null) return;
       n = v.trim().replace(/\s+/g, ' ').slice(0, 40) || nameOf(ST.seat);
+      if (o && o.free) n += ' (개인플)';
     } else {
       const cur = curScene();
       if (!cur) return A().toast('열린 씬이 없다');
@@ -423,6 +437,13 @@ window.OM_CTIMER = (() => {
     return `<span class="ctl">⏱</span>${L.map(s => chip(T, s, now, G)).join('')}`;
   }
   /* ② 내 줄: GM = 지금 씬 주인 + 조작 / PL = 내 시간 (+ 내 씬이면 종료) */
+  /* 장면 타이머가 켜진 방에서 GM 없이 연 개인플 씬(로그 구역만 있고 T.run 은 없음)을 닫는 단추 */
+  function freeSceneEndBtn(T) {
+    const cur = !T.run && curScene();
+    return cur
+      ? `<button class="ctb endb" data-ct="psendfree" title="「${esc(cur.n || '씬')}」을 닫는다 — [씬 종료] 공지 · 로그 구역 끝">■ 씬 종료</button>`
+      : '';
+  }
   function barHtml(T, now) {
     const ST = A().ST;
     const G = gm();
@@ -439,7 +460,8 @@ window.OM_CTIMER = (() => {
         `<button class="ctb endb" data-ct="end" title="이 씬 종료 — 남은 시간이 멈춘다">■</button><button class="ctb" data-ct="open" title="장면 타이머 설정">⚙</button></div>`
       );
     }
-    if (ST.role === 'seat' && ST.seat && seats().includes(ST.seat)) {
+    /* 12-16 제보 「씬 오픈이 여기서는 안 뜨는 듯」: 스킬 체크에서 숨긴 자리(GM 목록용)라도 그 PL 자신의 줄은 보인다 */
+    if (ST.role === 'seat' && ST.seat && seatsAll().includes(ST.seat)) {
       const mine = T.run === ST.seat;
       const pend = ((ST.state.pub || {})[ST.seat] || {}).ctOpen;
       const waiting = !T.run && pend && +pend.at > +(T.runAt || 0) && Date.now() - pend.at < 60000;
@@ -448,7 +470,7 @@ window.OM_CTIMER = (() => {
         : plOk(T) && !T.run
           ? waiting
             ? `<button class="ctb" disabled>… 여는 중</button>`
-            : `<button class="ctb" data-ct="plopen" title="내 씬을 연다 — [씬 오픈] 공지 + 내 시계가 흐른다 (GM 화면이 처리)">▶ 씬 오픈</button><button class="ctb" data-ct="plopenfree" title="개인플 — 씬은 열지만 내 시간은 안 쓴다">∞ 개인플</button>`
+            : `${freeSceneEndBtn(T)}<button class="ctb" data-ct="plopen" title="내 씬을 연다 — [씬 오픈] 공지 + 내 시계가 흐른다 (GM 화면이 처리)">▶ 씬 오픈</button><button class="ctb" data-ct="plopenfree" title="개인플 — 씬은 열지만 내 시간은 안 쓴다">∞ 개인플</button>`
           : '';
       return `<div class="ctr1">${chip(T, ST.seat, now, false)}</div>${bt ? `<div class="ctr2">${bt}</div>` : ''}`;
     }
@@ -456,6 +478,8 @@ window.OM_CTIMER = (() => {
   }
   let WARN = {},
     OPENING = 0;
+  /* 12-16: 좌석의 씬 오픈 요청은 2분 안에만 — GM 이 나중에 들어와 옛 요청(아무도 없을 때 누른 것)으로 씬을 갑자기 열지 않게 */
+  const OPEN_TTL_MS = 120000;
   function beep(f) {
     try {
       const C = window.AudioContext || window.webkitAudioContext;
@@ -497,9 +521,10 @@ window.OM_CTIMER = (() => {
         /* 11-13: 좌석의 「씬 오픈」 요청 — 아무 씬도 안 흐를 때만, 요청마다 한 번 */
         if (gmAuto() && plOk(T) && !T.run && !OPENING) {
           const P = app.ST.state.pub || {};
-          for (const s of seats()) {
+          for (const s of seatsAll()) {
             const q = (P[s] || {}).ctOpen;
             if (!q || !q.at || +q.at <= +(T.runAt || 0) || +q.at <= +(T.at || 0) - 1000 || WARN['o' + q.at]) continue;
+            if (Date.now() - +q.at > OPEN_TTL_MS) continue;
             WARN['o' + q.at] = 1;
             OPENING = 1;
             (async () => {
@@ -620,6 +645,7 @@ window.OM_CTIMER = (() => {
     if (k === 'plopenfree') return plOpen(true);
     if (k === 'psopen') return plScene('open');
     if (k === 'psend') return plScene('close');
+    if (k === 'psendfree') return plScene('close', { free: true });
     if (!gm()) return;
     if (k === 'start') {
       const T = T0() || {};
