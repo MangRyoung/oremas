@@ -437,12 +437,12 @@ window.OM_CTIMER = (() => {
     return `<span class="ctl">⏱</span>${L.map(s => chip(T, s, now, G)).join('')}`;
   }
   /* ② 내 줄: GM = 지금 씬 주인 + 조작 / PL = 내 시간 (+ 내 씬이면 종료) */
-  /* 장면 타이머가 켜진 방에서 GM 없이 연 개인플 씬(로그 구역만 있고 T.run 은 없음)을 닫는 단추 */
+  /* 장면 타이머가 켜진 방에서 GM 없이 연 개인플 씬(로그 구역만 있고 T.run 은 없음 · 이름 끝 「(개인플)」)을 닫는 단추 — 열려 있는 동안은 이것만 */
+  const FREE_SCENE_RE = /\(개인플\)$/;
   function freeSceneEndBtn(T) {
     const cur = !T.run && curScene();
-    return cur
-      ? `<button class="ctb endb" data-ct="psendfree" title="「${esc(cur.n || '씬')}」을 닫는다 — [씬 종료] 공지 · 로그 구역 끝">■ 씬 종료</button>`
-      : '';
+    if (!cur || !FREE_SCENE_RE.test(cur.n || '')) return '';
+    return `<button class="ctb endb" data-ct="psendfree" title="「${esc(cur.n || '씬')}」을 닫는다 — [씬 종료] 공지 · 로그 구역 끝">■ 씬 종료</button>`;
   }
   function barHtml(T, now) {
     const ST = A().ST;
@@ -470,7 +470,8 @@ window.OM_CTIMER = (() => {
         : plOk(T) && !T.run
           ? waiting
             ? `<button class="ctb" disabled>… 여는 중</button>`
-            : `${freeSceneEndBtn(T)}<button class="ctb" data-ct="plopen" title="내 씬을 연다 — [씬 오픈] 공지 + 내 시계가 흐른다 (GM 화면이 처리)">▶ 씬 오픈</button><button class="ctb" data-ct="plopenfree" title="개인플 — 씬은 열지만 내 시간은 안 쓴다">∞ 개인플</button>`
+            : freeSceneEndBtn(T) ||
+              `<button class="ctb" data-ct="plopen" title="내 씬을 연다 — [씬 오픈] 공지 + 내 시계가 흐른다 (GM 화면이 처리)">▶ 씬 오픈</button><button class="ctb" data-ct="plopenfree" title="개인플 — 씬은 열지만 내 시간은 안 쓴다">∞ 개인플</button>`
           : '';
       return `<div class="ctr1">${chip(T, ST.seat, now, false)}</div>${bt ? `<div class="ctr2">${bt}</div>` : ''}`;
     }
