@@ -414,7 +414,7 @@ function estimate(H, W, atk, def, mv, o) {
   try {
     d = B.damage(
       FN.foulAtk(atk, def, mv),
-      FN.aceDef && !process.env.NOACE ? FN.aceDef(atk, def) : def,
+      FN.calcDef && !process.env.NOACE ? FN.calcDef(atk, def, mv) : def,
       Object.assign({}, mv, { pow }, sk ? { typeEn: sk.ty } : {}),
       {
         critMul: FN.critMulOf(atk),

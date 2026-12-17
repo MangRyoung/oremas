@@ -22600,11 +22600,11 @@ window.OM_BATTLE_UI = (() => {
         r.hits[k].hand = 1;
         const hv = r.hits.map(h => h.v);
         try {
-          r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), r.def, r._mv, Object.assign({}, r._opt, { hits: hv }));
+          r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), calcDef(atk, r.def, r._mv), r._mv, Object.assign({}, r._opt, { hits: hv }));
           const anyC = hv.includes(2);
           r.dmgAlt = B().damage(
             foulAtk(ATKD(r.def, r._mv), r.def, r._mv),
-            r.def,
+            calcDef(atk, r.def, r._mv),
             r._mv,
             Object.assign({}, r._opt, { hits: hv.map(v => (v === 0 ? 0 : anyC ? 1 : 2)) })
           );
@@ -23384,7 +23384,7 @@ window.OM_BATTLE_UI = (() => {
         ? null
         : B().damage(
             foulAtk(ATKD(def, mv), def, mv),
-            aceDef(atk, def),
+            calcDef(atk, def, mv),
             (MVP = Object.assign(
               {},
               mv,
@@ -23484,7 +23484,7 @@ window.OM_BATTLE_UI = (() => {
             try {
               return B().damage(
                 foulAtk(ATKD(def, mv), def, mv),
-                aceDef(atk, def),
+                calcDef(atk, def, mv),
                 MVP,
                 Object.assign({}, DOPT, { hits: DOPT.hits.map(v => (v === 0 ? 0 : anyC ? 1 : 2)) })
               );
@@ -23680,7 +23680,7 @@ ${(() => {
             if (o.act === 'dmg') {
               const was = r.hp.final;
               try {
-                r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), r.def, r._mv, r._opt);
+                r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), calcDef(atk, r.def, r._mv), r._mv, r._opt);
               } catch (e) {}
               const cc = $('#dmgc_' + o.i, md);
               if (cc) cc.innerHTML = `<b class="mono">${r.dmg.total}</b> <span class="small dim">(${r.dmg.min}~${r.dmg.max}) · 난수 다시</span>`;
@@ -25365,22 +25365,34 @@ ${(() => {
       return def;
     }
   }
+  /* 「계산:능력치」 · 「상대계산:능력치」가 바꿔 넣는 자리 — to 자리에 from 의 실수치 · 랭크 · 배율 */
+  const CALC_STAT_IX = { attack: 1, defense: 2, specialattack: 3, specialdefense: 4, speed: 5 };
+  function calcStatSwap(m, to, from) {
+    if (!from || !CALC_STAT_IX[from] || to === from) return m;
+    const x = Object.assign({}, m);
+    x.stats = (m.stats || []).slice();
+    x.stats[CALC_STAT_IX[to]] = (m.stats || [])[CALC_STAT_IX[from]] || x.stats[CALC_STAT_IX[to]];
+    x.rank = Object.assign({}, m.rank || {}, { [to]: +((m.rank || {})[from] || 0) });
+    x.mod = Object.assign({}, m.mod || {}, { [to]: +((m.mod || {})[from] || 1) });
+    return x;
+  }
+  /* 12-17 망령 (에에카틀 『풍신뱀의 질주』 「서로의 「스피드」로 대미지 계산」): 구문 상대계산:스피드 — 받는 쪽 방어(특수기는 특방) 자리에 그 능력치 · 랭크 · 배율. 에이스 방호 무시(aceDef)도 여기서 */
+  function calcDef(atk, def, mv) {
+    const d = aceDef(atk, def);
+    try {
+      if (!mv || mv.cat === '변화' || !FX() || !FX().dasOf) return d;
+      const dk = FX().dasOf(atk, def, moveQuery(atk, def, mv, [mv.typeEn].filter(Boolean), 1, true));
+      return calcStatSwap(d, mv.cat === '특수' ? 'specialdefense' : 'defense', dk);
+    } catch (e) {
+      console.warn('상대계산:능력치', e);
+      return d;
+    }
+  }
   function foulAtk(atk, def, mv) {
     try {
       if (mv && mv.cat !== '변화' && FX() && FX().asOf) {
         const ak = FX().asOf(atk, def, moveQuery(atk, def, mv, [mv.typeEn].filter(Boolean), 1, true));
-        const SI2 = { attack: 1, defense: 2, specialattack: 3, specialdefense: 4, speed: 5 };
-        if (ak && SI2[ak]) {
-          const to = mv.cat === '특수' ? 'specialattack' : 'attack';
-          if (to !== ak) {
-            const x = Object.assign({}, atk);
-            x.stats = (atk.stats || []).slice();
-            x.stats[SI2[to]] = (atk.stats || [])[SI2[ak]] || x.stats[SI2[to]];
-            x.rank = Object.assign({}, atk.rank || {}, { [to]: +((atk.rank || {})[ak] || 0) });
-            x.mod = Object.assign({}, atk.mod || {}, { [to]: +((atk.mod || {})[ak] || 1) });
-            atk = x;
-          }
-        }
+        atk = calcStatSwap(atk, mv.cat === '특수' ? 'specialattack' : 'attack', ak);
       }
     } catch (e) {
       console.warn('계산:능력치', e);
@@ -27320,7 +27332,7 @@ ${(() => {
             OI() && OI().moveKind && OI().moveKind(mv) === 'knock' && dexSees(c, def, 'item') && OI().knockable(def)
               ? Math.floor(pw0 * 1.5)
               : pw0; /* 11-06 탁쳐서떨구기 미리보기: 소지품을 볼 수 있는 대상만 ×1.5 (굴리면 대상마다 자동) */
-          const d = B().damage(foulAtk(ATKD(def, mv), def, mv), aceDef(atk, def), Object.assign({}, mv, { pow: koP || +g('apow').value }), {
+          const d = B().damage(foulAtk(ATKD(def, mv), def, mv), calcDef(atk, def, mv), Object.assign({}, mv, { pow: koP || +g('apow').value }), {
             critMul: +g('acritmul').value || critMulOf(atk),
             hits: [1],
             free1: n('afree1') * (mods.boost || 1),

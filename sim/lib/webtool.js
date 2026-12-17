@@ -383,7 +383,7 @@ function load(W) {
     'formsOf',
     'areaSwap',
     'areaMovedAuto',
-    'aceDef',
+    'calcDef',
     'stanceXact',
     'syncLock',
     'ordAtk',

@@ -510,11 +510,11 @@
         r.hits[k].hand = 1;
         const hv = r.hits.map(h => h.v);
         try {
-          r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), r.def, r._mv, Object.assign({}, r._opt, { hits: hv }));
+          r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), calcDef(atk, r.def, r._mv), r._mv, Object.assign({}, r._opt, { hits: hv }));
           const anyC = hv.includes(2);
           r.dmgAlt = B().damage(
             foulAtk(ATKD(r.def, r._mv), r.def, r._mv),
-            r.def,
+            calcDef(atk, r.def, r._mv),
             r._mv,
             Object.assign({}, r._opt, { hits: hv.map(v => (v === 0 ? 0 : anyC ? 1 : 2)) })
           );
@@ -1294,7 +1294,7 @@
         ? null
         : B().damage(
             foulAtk(ATKD(def, mv), def, mv),
-            aceDef(atk, def),
+            calcDef(atk, def, mv),
             (MVP = Object.assign(
               {},
               mv,
@@ -1394,7 +1394,7 @@
             try {
               return B().damage(
                 foulAtk(ATKD(def, mv), def, mv),
-                aceDef(atk, def),
+                calcDef(atk, def, mv),
                 MVP,
                 Object.assign({}, DOPT, { hits: DOPT.hits.map(v => (v === 0 ? 0 : anyC ? 1 : 2)) })
               );
@@ -1590,7 +1590,7 @@ ${(() => {
             if (o.act === 'dmg') {
               const was = r.hp.final;
               try {
-                r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), r.def, r._mv, r._opt);
+                r.dmg = B().damage(foulAtk(ATKD(r.def, r._mv), r.def, r._mv), calcDef(atk, r.def, r._mv), r._mv, r._opt);
               } catch (e) {}
               const cc = $('#dmgc_' + o.i, md);
               if (cc) cc.innerHTML = `<b class="mono">${r.dmg.total}</b> <span class="small dim">(${r.dmg.min}~${r.dmg.max}) · 난수 다시</span>`;
