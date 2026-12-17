@@ -378,7 +378,7 @@
       ); /* 11-15 감우 (나탈리아 분석 — 「잠수」 명중 후 임의 교대가 「판별」에 막혔는데도 교대): 공격기의 교대 · 날려보내기는 하나라도 맞았을 때만 */
     const doF = AU2 && AU2.forceSwitch && HIT2 && xck('fsw'),
       doS = !RF && AU2 && AU2.selfSwitch && HIT2 && xck('ssw');
-    const swS = doS ? AU2.selfSwitch : ALIVE.RESULT.nextU ? 'free' : ''; /* 선행유턴처럼 「다음 기술」에 붙은 유턴도 */
+    const swS = atkUturnBlock(nb, mid, doS ? AU2.selfSwitch : ALIVE.RESULT.nextU ? 'free' : '', lines); /* 선행유턴처럼 「다음 기술」에 붙은 유턴도 */
     {
       const P2 = plSecond(b, atk, ALIVE.RESULT.mv);
       if (P2) {
@@ -587,6 +587,15 @@
         }
       }
     }
+  }
+  /* 12-17 망령 (포로쿠루루 『헌팅 마크』 「「회피 : -1」 이하인 상대가 내보내는 기술의 「유턴」 효과를 무효화한다」): 다른 편 필드 위에 구문 「유턴무효」가 걸린 포켓몬이 있고
+    조건(상대랭크 …)이 쓴 쪽에 맞으면 유턴 교대를 하지 않는다 — 배턴터치는 「유턴」 효과가 아니라 그대로 */
+  function atkUturnBlock(nb, mid, sw, lines) {
+    if (!sw || sw === 'batton' || !FX() || !FX().noUturnBy) return sw;
+    const hit = FX().noUturnBy(nb, nb.mons[mid]);
+    if (!hit) return sw;
+    lines.push(`${hit.m.name} 「${hit.e.name}」 — ${nb.mons[mid].name}의 「유턴」 효과를 무효화했다 (교대하지 않는다)`);
+    return '';
   }
   /* 11-08 51-2: 기술을 내보내면 「유리구두」「자세잡기」 · 행동하면 「대검돌격」(창을 열 때 이미 걸려 있던 것) 해제 · 맞은 쪽 「록온」「마음의눈」 해제 · 「미클열매」 소모 */
   /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
