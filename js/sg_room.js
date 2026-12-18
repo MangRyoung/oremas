@@ -3883,13 +3883,24 @@ window.OM_SG_UI = (() => {
   /* 12-01 17:33 망령 「PC 별로 핸드아웃/비밀 설정해서 배부하기 쉽게. 페이즈 별로 일어날 이벤트 설정. 프라이즈. 혹은 에니그마.」 → 17:35 배부 = 시트에 넣기 + 귓속말 「둘 다」:
      이어 둔 세션 노트의 시노비 도안(kind sgplan · GM 만 읽는 문서 · 노트 js/sg_plan.js)을 GM 화면에서만 읽어 연다.
      핸드아웃은 그 닌자 자리에게만 가는 귓속말(S().addLog 'whisper' — 정보 넘기기와 같은 길)로 보낸다. 도안 글은 방 상태에 넣지 않는다(비밀이 새지 않게) */
-  async function loadPlan() {
+  /* 12-18 망령 「도안에 시나리오 한개밖에 … +로 웹툴 쪽에서 도안 교체 기능도」: 노트 도안은 시나리오마다 문서 하나(id 'main' · 'p…').
+     이 방에서 쓸 도안은 방 상태 battle.sg.plan(문서 id 만 — 글은 넣지 않는다). 없거나 지워졌으면 노트와 같은 차례의 첫 번째 */
+  const planOrder = (a, b) => (a.id === 'main' ? -1 : b.id === 'main' ? 1 : (a.data.made || 0) - (b.data.made || 0));
+  async function loadPlans() {
     const camp = await window.OM_NOTES.linked();
     if (!camp) throw new Error('이어 둔 세션 노트 캠페인이 없어요');
     const docs = await S().ntDocs(camp.id, noteSecret(camp.id), ['sgplan']);
-    const doc = docs.find(d => d.kind === 'sgplan' && d.data);
-    if (!doc) throw new Error('세션 노트의 「시나리오 → 도안」을 먼저 저장해 주세요');
-    return doc.data;
+    const all = docs.filter(d => d.kind === 'sgplan' && d.data).sort(planOrder);
+    if (!all.length) throw new Error('세션 노트의 「시나리오 → 도안」을 먼저 저장해 주세요');
+    return all;
+  }
+  const pickedPlan = all => all.find(d => d.id === meta().plan) || all[0];
+  function planPickHtml(all, cur) {
+    if (all.length < 2) return '';
+    const options = all
+      .map((d, i) => `<option value="${esc(d.id)}" ${d.id === cur.id ? 'selected' : ''}>${esc(d.data.title || `제목 없는 시나리오 ${i + 1}`)}</option>`)
+      .join('');
+    return `<div class="sgb-actline"><span class="small">이 방에서 쓸 도안</span><select data-planpick title="세션 노트에 저장한 시나리오 중에서 골라요">${options}</select></div>`;
   }
   const planPhases = plan => [
     ['intro', '도입'],
@@ -3930,13 +3941,13 @@ window.OM_SG_UI = (() => {
       .join('');
     return `<select data-planholder="${listKey}|${i}" title="지금 가진 사람">${options}</select>`;
   }
-  async function setHolder(plan, listKey, index, name) {
+  async function setHolder(planId, plan, listKey, index, name) {
     const row = plan[listKey][index];
     const before = chars().find(c => c.name === row.holder);
     const after = chars().find(c => c.name === name);
     row.holder = name;
     const camp = await window.OM_NOTES.linked();
-    await S().ntPut(camp.id, noteSecret(camp.id), 'sgplan', 'main', plan, 'gm');
+    await S().ntPut(camp.id, noteSecret(camp.id), 'sgplan', planId, plan, 'gm');
     if (listKey === 'prizes' && row.n) {
       const ops = [];
       if (before) ops.push([path(before.id, 'items'), withBasics(before.items).filter(it => it.n !== row.n)]);
@@ -3970,12 +3981,14 @@ window.OM_SG_UI = (() => {
   }
   async function openPlan() {
     if (!isGm()) return;
-    let plan;
+    let all;
     try {
-      plan = await loadPlan();
+      all = await loadPlans();
     } catch (e) {
       return A().toast(e.message);
     }
+    const cur = pickedPlan(all);
+    const plan = cur.data;
     const boxes = planBoxHtml(plan, 'prizes', '프라이즈') + planBoxHtml(plan, 'enigmas', '에니그마');
     /* 17:52 점검: 도안의 사이클 수와 방의 사이클 수가 다르면 맞추는 단추 */
     const cycleFix =
@@ -3983,12 +3996,17 @@ window.OM_SG_UI = (() => {
         ? `<div class="sgb-actline"><span class="small">도안은 ${+plan.cycles || 3}사이클, 이 방은 ${cycleMax()}사이클이에요.</span><button type="button" class="btn xs pri" data-plancycle="${+plan.cycles || 3}">방을 ${+plan.cycles || 3}사이클로 맞추기</button></div>`
         : '';
     const modal = A().openModal(
-      `<div class="mhead"><h2>도안${plan.title ? ' — ' + esc(plan.title) : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">GM 만 보는 창이에요. 고치기는 세션 노트의 「시나리오 → 도안」에서.</div>${cycleFix}${sumBlock('핸드아웃', planHandHtml(plan))}${sumBlock('페이즈 이벤트', planEventsHtml(plan))}${sumBlock('프라이즈 · 에니그마', boxes)}`
+      `<div class="mhead"><h2>도안${plan.title ? ' — ' + esc(plan.title) : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">GM 만 보는 창이에요. 고치기는 세션 노트의 「시나리오 → 도안」에서.</div>${planPickHtml(all, cur)}${cycleFix}${sumBlock('핸드아웃', planHandHtml(plan))}${sumBlock('페이즈 이벤트', planEventsHtml(plan))}${sumBlock('프라이즈 · 에니그마', boxes)}`
     );
-    modal.addEventListener('change', e => {
+    modal.addEventListener('change', async e => {
+      if (e.target.dataset.planpick != null) {
+        A().closeModal();
+        await A().set(['battle', 'sg', 'plan'], e.target.value);
+        return openPlan();
+      }
       if (!e.target.dataset.planholder) return;
       const [listKey, i] = e.target.dataset.planholder.split('|');
-      setHolder(plan, listKey, +i, e.target.value);
+      setHolder(cur.id, plan, listKey, +i, e.target.value);
     });
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
