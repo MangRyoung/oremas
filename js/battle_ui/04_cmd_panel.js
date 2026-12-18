@@ -726,6 +726,12 @@
   const allyAllNoSelf = mv => ALLY_ALL_NO_SELF.includes(String(mv.name || '').trim()) || /자신을\s*제외/.test(String(mv.eff || ''));
   /* 12-01 망령 「코칭이 아군에게 빗나감 0/0」: 자기 편에 거는 변화기(범위 아군 전체 · 자진 · 아군)는 「전체기」 막기(와이드가드 · 너럭바위 · 프렌드쉽)의 대상이 아니다 */
   const allyAidMove = mv => mv.cat === '변화' && /^(아군 전체|자진|아군)$/.test(String(mv.range || '').trim());
+  /* 12-18 망령 「범위 적진과 범위 상대 전체의 구분이 필요할 듯」 · 「끈적끈적네트 같은 설치기가 와이드가드에 막히는 문제」:
+    범위 「적진」 · 「필드 전체」는 포켓몬이 아니라 그 편 · 필드에 거는 기술(설치기 · 날씨 …)이라 「전체기」가 아니다 — 상대 전체(포켓몬마다 맞히는 기술)와 나눈다 */
+  const FIELD_RANGE = ['적진', '필드 전체'];
+  const fieldMove = mv => FIELD_RANGE.includes(String(mv.range || '').trim());
+  /* 「전체기」(와이드가드 · 너럭바위 · 프렌드쉽 · 둘이함께 · 전체기 위력 강화가 보는 것): 대상 2체 이상이거나 범위가 전체 · 자신 이외 — 자기 편 변화기 · 필드에 거는 기술은 빼고 */
+  const spreadMove = (mv, multi) => !allyAidMove(mv) && !fieldMove(mv) && (!!multi || /전체|자신\s*이외/.test(String(mv.range || '')));
   function defaultTargets(b, mid, moveIdx) {
     const m = b.mons[mid];
     if (!m || moveIdx === '' || moveIdx === 'switch') return [];

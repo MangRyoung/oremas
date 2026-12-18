@@ -1052,7 +1052,20 @@
     for (const e of SI.add) out.push(rollGroup(atk, def, mk(e)));
     return out;
   }
+  /* 12-18 망령 「섬뜩한주문의 사슬묶기가 행동한 적 없는 대상에게도 걸리네요」: 대상이 필드에 나온 뒤 기술을 내보낸 적이 있어야 걸리는 상태 —
+    상태 키 → 대상이 받을 수 있는지(lastMove 는 등장할 때 비운다). 새 경우는 이 표에 줄을 더한다 */
+  const ST_NEED = {
+    Disable: d => !!(d.lastMove && d.lastMove.name)
+  };
+  const ST_NEED_WHY = { Disable: '아직 내보낸 기술이 없어 실패' };
+  function stNeedFail(atk, def, g) {
+    if (!def || def.id === atk.id) return '';
+    const op = (g.ops || []).find(o => o && o.k === 'state' && ST_NEED[o.state] && (o.tgt == null || o.tgt === 'target'));
+    return op && !ST_NEED[op.state](def) ? ST_NEED_WHY[op.state] : '';
+  }
   function rollGroup(atk, def, g) {
+    const need = stNeedFail(atk, def, g);
+    if (need) return { g, ok: false, line: `${g.label} — ${def.name} ${need}` };
     let n = g.n;
     const SI = g.sec ? (def && SECXM[def.id]) || SECXM._ || null : null;
     if (SI && SI.imm && def && def.id !== atk.id) return { g, ok: false, line: `${g.label} — ${def.name} 「${SI.imm}」로 받지 않음` };

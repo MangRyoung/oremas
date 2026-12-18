@@ -2010,7 +2010,20 @@ window.OM_BATTLE_UI = (() => {
     for (const e of SI.add) out.push(rollGroup(atk, def, mk(e)));
     return out;
   }
+  /* 12-18 망령 「섬뜩한주문의 사슬묶기가 행동한 적 없는 대상에게도 걸리네요」: 대상이 필드에 나온 뒤 기술을 내보낸 적이 있어야 걸리는 상태 —
+    상태 키 → 대상이 받을 수 있는지(lastMove 는 등장할 때 비운다). 새 경우는 이 표에 줄을 더한다 */
+  const ST_NEED = {
+    Disable: d => !!(d.lastMove && d.lastMove.name)
+  };
+  const ST_NEED_WHY = { Disable: '아직 내보낸 기술이 없어 실패' };
+  function stNeedFail(atk, def, g) {
+    if (!def || def.id === atk.id) return '';
+    const op = (g.ops || []).find(o => o && o.k === 'state' && ST_NEED[o.state] && (o.tgt == null || o.tgt === 'target'));
+    return op && !ST_NEED[op.state](def) ? ST_NEED_WHY[op.state] : '';
+  }
   function rollGroup(atk, def, g) {
+    const need = stNeedFail(atk, def, g);
+    if (need) return { g, ok: false, line: `${g.label} — ${def.name} ${need}` };
     let n = g.n;
     const SI = g.sec ? (def && SECXM[def.id]) || SECXM._ || null : null;
     if (SI && SI.imm && def && def.id !== atk.id) return { g, ok: false, line: `${g.label} — ${def.name} 「${SI.imm}」로 받지 않음` };
@@ -4929,6 +4942,12 @@ window.OM_BATTLE_UI = (() => {
   const allyAllNoSelf = mv => ALLY_ALL_NO_SELF.includes(String(mv.name || '').trim()) || /자신을\s*제외/.test(String(mv.eff || ''));
   /* 12-01 망령 「코칭이 아군에게 빗나감 0/0」: 자기 편에 거는 변화기(범위 아군 전체 · 자진 · 아군)는 「전체기」 막기(와이드가드 · 너럭바위 · 프렌드쉽)의 대상이 아니다 */
   const allyAidMove = mv => mv.cat === '변화' && /^(아군 전체|자진|아군)$/.test(String(mv.range || '').trim());
+  /* 12-18 망령 「범위 적진과 범위 상대 전체의 구분이 필요할 듯」 · 「끈적끈적네트 같은 설치기가 와이드가드에 막히는 문제」:
+    범위 「적진」 · 「필드 전체」는 포켓몬이 아니라 그 편 · 필드에 거는 기술(설치기 · 날씨 …)이라 「전체기」가 아니다 — 상대 전체(포켓몬마다 맞히는 기술)와 나눈다 */
+  const FIELD_RANGE = ['적진', '필드 전체'];
+  const fieldMove = mv => FIELD_RANGE.includes(String(mv.range || '').trim());
+  /* 「전체기」(와이드가드 · 너럭바위 · 프렌드쉽 · 둘이함께 · 전체기 위력 강화가 보는 것): 대상 2체 이상이거나 범위가 전체 · 자신 이외 — 자기 편 변화기 · 필드에 거는 기술은 빼고 */
+  const spreadMove = (mv, multi) => !allyAidMove(mv) && !fieldMove(mv) && (!!multi || /전체|자신\s*이외/.test(String(mv.range || '')));
   function defaultTargets(b, mid, moveIdx) {
     const m = b.mons[mid];
     if (!m || moveIdx === '' || moveIdx === 'switch') return [];
@@ -7386,7 +7405,7 @@ window.OM_BATTLE_UI = (() => {
     return !!(b && b.started && m && m.areaT != null && +m.areaT === (+b.turn || 0));
   }
   function isSpreadMv(mv) {
-    return !!mv && /전체|자신\s*이외/.test(String(mv.range || '')) && mv.cat !== '변화';
+    return !!mv && mv.cat !== '변화' && spreadMove(mv, false);
   }
   function areaBoostIgn(b, atk, def, mv) {
     if (!b || !atk || !def || atk.side === def.side || !isSpreadMv(mv) || !movedNow(b, def)) return null;
@@ -22844,10 +22863,9 @@ window.OM_BATTLE_UI = (() => {
     /* 와이드가드(「전체기 방어」): 그 진영이 받는 전체기(대상 2체 이상 · 범위가 전체인 기술)를 막는다 — 같은 편 전체기도 */ const wideBlock =
       def !== atk &&
       +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 &&
-      !allyAidMove(mv) &&
-      (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
+      spreadMove(mv, multiTarget);
     /* 11-22 망령 「특성 엔진 처리」: 너럭바위 = 【방호】/아군이 「타입 : 바위」일 때 아군 전체에 대한 「전체기」를 무효화 (그 편 필드에 너럭바위 + 다른 바위 타입 아군) · 프렌드쉽 = 아군에 대한 「전체기」가 반드시 빗나간다 (같은 편끼리 맞는 전체기) */
-    const SPRD = !allyAidMove(mv) && (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
+    const SPRD = spreadMove(mv, multiTarget);
     const rockH =
       def !== atk && SPRD && !moldOn(atk, mv, mtys(mv))
         ? abOnField(b, '너럭바위', def, true).find(h =>
@@ -23150,7 +23168,7 @@ window.OM_BATTLE_UI = (() => {
       def !== atk &&
       mv.cat !== '변화' &&
       abNm(def) === '둘이함께' &&
-      (multiTarget || /전체|자신\s*이외/.test(String(mv.range || ''))) &&
+      spreadMove(mv, multiTarget) &&
       !moldOn(atk, mv, mtys(mv)) &&
       !((def.fx || {}).mods || []).some(e => e && e.kind === 'guard' && +e.v === 2 && /둘이함께/.test(String(e.name || '')))
     ) {

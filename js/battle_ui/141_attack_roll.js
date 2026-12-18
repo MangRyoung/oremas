@@ -754,10 +754,9 @@
     /* 와이드가드(「전체기 방어」): 그 진영이 받는 전체기(대상 2체 이상 · 범위가 전체인 기술)를 막는다 — 같은 편 전체기도 */ const wideBlock =
       def !== atk &&
       +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 &&
-      !allyAidMove(mv) &&
-      (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
+      spreadMove(mv, multiTarget);
     /* 11-22 망령 「특성 엔진 처리」: 너럭바위 = 【방호】/아군이 「타입 : 바위」일 때 아군 전체에 대한 「전체기」를 무효화 (그 편 필드에 너럭바위 + 다른 바위 타입 아군) · 프렌드쉽 = 아군에 대한 「전체기」가 반드시 빗나간다 (같은 편끼리 맞는 전체기) */
-    const SPRD = !allyAidMove(mv) && (multiTarget || /전체|자신\s*이외/.test(String(mv.range || '')));
+    const SPRD = spreadMove(mv, multiTarget);
     const rockH =
       def !== atk && SPRD && !moldOn(atk, mv, mtys(mv))
         ? abOnField(b, '너럭바위', def, true).find(h =>
@@ -1060,7 +1059,7 @@
       def !== atk &&
       mv.cat !== '변화' &&
       abNm(def) === '둘이함께' &&
-      (multiTarget || /전체|자신\s*이외/.test(String(mv.range || ''))) &&
+      spreadMove(mv, multiTarget) &&
       !moldOn(atk, mv, mtys(mv)) &&
       !((def.fx || {}).mods || []).some(e => e && e.kind === 'guard' && +e.v === 2 && /둘이함께/.test(String(e.name || '')))
     ) {

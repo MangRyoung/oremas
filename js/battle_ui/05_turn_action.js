@@ -2114,7 +2114,7 @@
     return !!(b && b.started && m && m.areaT != null && +m.areaT === (+b.turn || 0));
   }
   function isSpreadMv(mv) {
-    return !!mv && /전체|자신\s*이외/.test(String(mv.range || '')) && mv.cat !== '변화';
+    return !!mv && mv.cat !== '변화' && spreadMove(mv, false);
   }
   function areaBoostIgn(b, atk, def, mv) {
     if (!b || !atk || !def || atk.side === def.side || !isSpreadMv(mv) || !movedNow(b, def)) return null;
