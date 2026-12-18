@@ -34,10 +34,12 @@ window.OM_SG_UI = (() => {
   const round = () => +meta().round || 1;
   const phase = () => meta().phase || 'plot';
   const isGm = () => A().ST.role === 'gm';
+  /* 12-18 망령 「PL에게 숨기기 버튼이 안보여요」: 편(side)은 닌자 칸 맨 위(battle.trainers[id].side)에 있고 sg 안에는 없어서, c.side 를 보는 곳
+     (시트 탭 NPC 표시 · 숨기기 단추 · 세션 노트 링크 · 에필로그 PC 목록 · 전투 기록 NPC 표시)이 모두 NPC 를 못 알아봤다 — 여기서 같이 꺼내 준다 */
   const chars = () =>
     Object.entries(battle().trainers || {})
       .filter(([, t]) => t && t.sg)
-      .map(([id, t]) => Object.assign({ id, name: t.name || id, image: t.image || '' }, t.sg));
+      .map(([id, t]) => Object.assign({ id, name: t.name || id, image: t.image || '', side: t.side || '' }, t.sg));
   /* 12-14 전체 검토: 그림 없는 닌자의 머리글자 — 방에 같은 첫 글자가 또 있으면(「시험 갑」 · 「시험 을」) 마지막 글자로 갈라 보인다 */
   function initialOf(c) {
     const name = String((c && c.name) || '').replace(/\s/g, '');
