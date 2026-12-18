@@ -68,8 +68,7 @@
   const waveHtml = c =>
     (c.wave
       ? `<button type="button" class="sgb-tag out" data-waveoff="${esc(c.id)}" title="파랑 — 이 라운드의 남은 행동 판정은 자동 실패. 새 라운드에 풀려요 (눌러서 풀기)">🌊 파랑</button>`
-      : '') +
-    (slumpMod(c) ? `<span class="sgb-tag out" title="펌블 표 1 — 이 사이클 동안 모든 행동 판정에 ${SLUMP_MOD}">사이클 ${SLUMP_MOD}</span>` : '');
+      : '');
   async function afterFumble(id, calm) {
     const c = charOf(id);
     if (!waveRoll(c, calm)) return rollFumbleTable(id);

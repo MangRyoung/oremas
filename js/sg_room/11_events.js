@@ -78,6 +78,9 @@
     if (D.control) return openControl(D.control);
     if (D.boss) return nextBoss(D.boss);
     if (D.waveoff) return clearWave(D.waveoff);
+    if (D.modpick) return openModPicker(D.modpick);
+    if (D.moddel) return clearJudgeMod(...D.moddel.split('|'));
+    if (D.infodel) return dropInfo(...D.infodel.split('|'));
     if (D.recall) return openRecall(D.recall);
     if (D.emopick) {
       const [id, name] = D.emopick.split('|');

@@ -957,8 +957,7 @@ window.OM_SG_UI = (() => {
   const waveHtml = c =>
     (c.wave
       ? `<button type="button" class="sgb-tag out" data-waveoff="${esc(c.id)}" title="파랑 — 이 라운드의 남은 행동 판정은 자동 실패. 새 라운드에 풀려요 (눌러서 풀기)">🌊 파랑</button>`
-      : '') +
-    (slumpMod(c) ? `<span class="sgb-tag out" title="펌블 표 1 — 이 사이클 동안 모든 행동 판정에 ${SLUMP_MOD}">사이클 ${SLUMP_MOD}</span>` : '');
+      : '');
   async function afterFumble(id, calm) {
     const c = charOf(id);
     if (!waveRoll(c, calm)) return rollFumbleTable(id);
@@ -2644,6 +2643,81 @@ window.OM_SG_UI = (() => {
       changeItem(id, b.dataset.itemgain, 1);
     });
   }
+  /* ── 조각 08_mods.js — 판정 보정 걸기 · 풀기 (펌블 표 · 감정 · 연출 · 회상) ── */
+  /* 12-18 망령 「펌블로 얻는 -1 보정이라던가 감정 -1 보정이라던가 이런 건 상태이상/상태변화처럼 따로 걸고 해제할 수도 있게」:
+     판정에 얹히는 보정은 이 표 한 벌로 칩을 그리고(× 로 풀기) 「＋ 보정」 창으로 건다. 값 자체는 원래 자리(slump · emoMod · stageMod · recallMod)에 그대로 두어
+     판정(judge)이 읽는 법은 바뀌지 않는다. now = 지금 판정에 얹히는 값, text = 칩 글 */
+  const JUDGE_MODS = [
+    { key: 'slump', name: '펌블 표', now: c => slumpMod(c), text: v => `이 사이클 ${v}` },
+    { key: 'emoMod', name: '감정 수정', now: c => +c.emoMod || 0, text: v => `다음 판정 ${signed(v)}` },
+    { key: 'stageMod', name: '연출 수정', now: c => +c.stageMod || 0, text: v => `다음 판정 ${signed(v)}` },
+    { key: 'recallMod', name: '회상 장면', now: c => +c.recallMod || 0, text: v => `다음 판정 ${signed(v)}` }
+  ];
+  const signed = v => (v > 0 ? '+' + v : String(v).replace('-', '−'));
+  const judgeModOf = key => JUDGE_MODS.find(m => m.key === key);
+  /* 걸려 있는 보정 칩 — 고칠 수 있는 사람(본인 · GM)에게는 × (풀기) */
+  function modTagsHtml(c) {
+    const E = canEdit(c.id);
+    return JUDGE_MODS.filter(m => m.now(c))
+      .map(
+        m =>
+          `<span class="sgb-emo" title="${esc(m.name)} — 판정에 얹혀요${E ? ' (× 로 풀기)' : ''}">${esc(m.name)} · ${m.text(m.now(c))}${E ? `<button type="button" data-moddel="${esc(c.id)}|${m.key}" aria-label="${esc(m.name)} 풀기">×</button>` : ''}</span>`
+      )
+      .join('');
+  }
+  async function clearJudgeMod(id, key) {
+    const c = charOf(id);
+    const m = judgeModOf(key);
+    if (!canEdit(id) || !m) return;
+    await A().set(path(id, key), null);
+    A().sysLog(`${c.name} — ${m.name} 보정을 풀었어요`, 'battle');
+  }
+  /* 「＋ 보정」 창: [값, 글, GM 만] — slump 는 이 사이클 −1 을 건다(이미 걸려 있으면 못 누름), 나머지는 다음 판정에 ±1 을 쌓는다 */
+  const MOD_PICKS = [
+    ['slump', `펌블 표 — 이 사이클 판정 ${SLUMP_MOD}`, false],
+    ['emoMod|1', '감정 수정 ＋1', false],
+    ['emoMod|-1', '감정 수정 −1', false],
+    ['stageMod|1', '연출 수정 ＋1', true],
+    ['stageMod|-1', '연출 수정 −1', true]
+  ];
+  function openModPicker(id) {
+    const c = charOf(id);
+    const buttons = MOD_PICKS.filter(([, , gmOnly]) => !gmOnly || isGm())
+      .map(
+        ([value, label]) =>
+          `<button type="button" class="btn sm" data-modadd="${value}" ${value === 'slump' && slumpMod(c) ? 'disabled' : ''}>${esc(label)}</button>`
+      )
+      .join('');
+    const modal = A().openModal(
+      `<div class="mhead"><h2>${esc(c.name)} — 판정 보정 걸기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">펌블 표는 이 사이클이 끝나면 저절로 풀려요. 감정 · 연출 수정은 다음 판정 한 번에 얹히고 지워져요. 걸린 보정은 패널의 칩 × 로 풀어요.</div><div class="sgb-actline">${buttons}</div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('[data-modadd]');
+      if (!b) return;
+      A().closeModal();
+      addJudgeMod(id, b.dataset.modadd);
+    });
+  }
+  async function addJudgeMod(id, value) {
+    const c = charOf(id);
+    const [key, step] = value.split('|');
+    if (key === 'slump') {
+      await A().set(path(id, 'slump'), cycleNow());
+      return A().sysLog(`${c.name} — 펌블 표: 이 사이클 동안 모든 행동 판정에 ${SLUMP_MOD} (손으로 걸었어요)`, 'battle');
+    }
+    const next = (+c[key] || 0) + +step;
+    await A().set(path(id, key), next || null);
+    A().sysLog(`${c.name} — ${judgeModOf(key).name}: 다음 판정에 ${signed(next)}`, 'battle');
+  }
+  /* 얻은 정보(거처 · 비밀) 칩의 × — 웹툴 표시를 지우고 이어 둔 세션 노트의 인물 칸 표시도 함께 끈다 */
+  async function dropInfo(id, otherId, what) {
+    const c = charOf(id);
+    const t = charOf(otherId);
+    if (!canEdit(id) || !t || !INFO_FIELD[what]) return;
+    await A().set(path(id, 'info', otherId, what), null);
+    notePerson(id, t.name, { [INFO_FIELD[what]]: false });
+    A().sysLog(`${c.name} — ${t.name}의 ${what} 표시를 지웠어요`, 'battle');
+  }
   /* ── 조각 09_draw.js — 그리기: 패널 · 플롯 띠 · 토큰 ── */
   /* ----- 그리기 ----- */
   /* 12-01 망령 「변조도 단순 리스트업 해두니까 효과도 잘 모르겠고」: 걸린 상태이상마다 효과 글 · 회복 특기를 패널에 한 줄씩 */
@@ -2696,6 +2770,9 @@ window.OM_SG_UI = (() => {
       .join('');
     const henAdd = E
       ? `<button type="button" class="sgb-item add" data-henpick="${esc(c.id)}" title="상태이상 걸기 — 효과를 보고 골라요">＋ 상태이상</button>`
+      : '';
+    const modAdd = E
+      ? `<button type="button" class="sgb-item add" data-modpick="${esc(c.id)}" title="판정 보정 걸기 — 펌블 표 사이클 −1 · 감정 · 연출 수정">＋ 보정</button>`
       : '';
     const speed =
       isGm() && phase() === 'open'
@@ -2750,7 +2827,7 @@ window.OM_SG_UI = (() => {
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(자기 닌자 · GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
@@ -3549,10 +3626,14 @@ window.OM_SG_UI = (() => {
     A().sysLog(`연출 수정 — ${c.name}의 다음 판정에 ${next > 0 ? '+' : ''}${next}`, 'battle');
   }
   function infoHtml(c) {
+    const E = canEdit(c.id);
     const chips = Object.entries(c.info || {})
       .filter(([otherId]) => charOf(otherId))
       .flatMap(([otherId, got]) =>
-        INFO_KINDS.filter(what => got[what]).map(what => `<span class="sgb-emo">${esc(charOf(otherId).name)}의 ${what}</span>`)
+        INFO_KINDS.filter(what => got[what]).map(
+          what =>
+            `<span class="sgb-emo">${esc(charOf(otherId).name)}의 ${what}${E ? `<button type="button" data-infodel="${esc(c.id)}|${esc(otherId)}|${what}" aria-label="표시 지우기" title="이 표시 지우기">×</button>` : ''}</span>`
+        )
       )
       .join('');
     return chips ? `<div class="sgb-emos">${chips}</div>` : '';
@@ -3567,11 +3648,7 @@ window.OM_SG_UI = (() => {
       )
       .join('');
     const pick = c.emoPick && E && charOf(c.emoPick.with) ? EMOTIONS[c.emoPick.roll - 1] : null;
-    const bonus = (+c.emoMod || 0) + (+c.stageMod || 0);
-    const waiting =
-      +c.emoMod || +c.stageMod
-        ? `<span class="sgb-tag ok" title="감정 수정 ${+c.emoMod || 0} · 연출 수정 ${+c.stageMod || 0}">다음 판정 ${bonus > 0 ? '+' : ''}${bonus}</span>`
-        : '';
+    const waiting = modTagsHtml(c);
     const picker = pick
       ? `<span class="sgb-emopick">${esc(charOf(c.emoPick.with).name)}에게 ${pick.map(name => `<button type="button" class="btn xs sgb-evade" data-emopick="${esc(c.id)}|${name}">${name}</button>`).join('')}</span>`
       : '';
@@ -4387,6 +4464,9 @@ window.OM_SG_UI = (() => {
     if (D.control) return openControl(D.control);
     if (D.boss) return nextBoss(D.boss);
     if (D.waveoff) return clearWave(D.waveoff);
+    if (D.modpick) return openModPicker(D.modpick);
+    if (D.moddel) return clearJudgeMod(...D.moddel.split('|'));
+    if (D.infodel) return dropInfo(...D.infodel.split('|'));
     if (D.recall) return openRecall(D.recall);
     if (D.emopick) {
       const [id, name] = D.emopick.split('|');

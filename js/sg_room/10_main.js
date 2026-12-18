@@ -126,10 +126,14 @@
     A().sysLog(`연출 수정 — ${c.name}의 다음 판정에 ${next > 0 ? '+' : ''}${next}`, 'battle');
   }
   function infoHtml(c) {
+    const E = canEdit(c.id);
     const chips = Object.entries(c.info || {})
       .filter(([otherId]) => charOf(otherId))
       .flatMap(([otherId, got]) =>
-        INFO_KINDS.filter(what => got[what]).map(what => `<span class="sgb-emo">${esc(charOf(otherId).name)}의 ${what}</span>`)
+        INFO_KINDS.filter(what => got[what]).map(
+          what =>
+            `<span class="sgb-emo">${esc(charOf(otherId).name)}의 ${what}${E ? `<button type="button" data-infodel="${esc(c.id)}|${esc(otherId)}|${what}" aria-label="표시 지우기" title="이 표시 지우기">×</button>` : ''}</span>`
+        )
       )
       .join('');
     return chips ? `<div class="sgb-emos">${chips}</div>` : '';
@@ -144,11 +148,7 @@
       )
       .join('');
     const pick = c.emoPick && E && charOf(c.emoPick.with) ? EMOTIONS[c.emoPick.roll - 1] : null;
-    const bonus = (+c.emoMod || 0) + (+c.stageMod || 0);
-    const waiting =
-      +c.emoMod || +c.stageMod
-        ? `<span class="sgb-tag ok" title="감정 수정 ${+c.emoMod || 0} · 연출 수정 ${+c.stageMod || 0}">다음 판정 ${bonus > 0 ? '+' : ''}${bonus}</span>`
-        : '';
+    const waiting = modTagsHtml(c);
     const picker = pick
       ? `<span class="sgb-emopick">${esc(charOf(c.emoPick.with).name)}에게 ${pick.map(name => `<button type="button" class="btn xs sgb-evade" data-emopick="${esc(c.id)}|${name}">${name}</button>`).join('')}</span>`
       : '';
