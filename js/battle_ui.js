@@ -22923,7 +22923,8 @@ window.OM_BATTLE_UI = (() => {
     }
     /* 11-15 망령 「지원 기술 다 개선」: 트릭가드(「변화기 방어」) = 그 진영이 상대에게서 받는 변화기를 막는다 · 에임가드(「필중기 방어」) = 그 진영이 상대에게서 받는 필중기를 막는다 (둘 다 턴 종료까지) */
     const objOn = k => +(((f.objects || {})[def.side] || {})[k] || 0) > 0;
-    const craftyBlock = def !== atk && def.side !== atk.side && mv.cat === '변화' && objOn('트릭가드');
+    /* 12-18 망령 (결정 카드 「적진 · 필드 전체 기술이 방어 · 트릭가드도 뚫게」): 범위 적진 · 필드 전체(fieldMove)는 그 편 · 필드에 거는 기술이라 트릭가드 · 「방어」에 막히지 않는다 */
+    const craftyBlock = def !== atk && def.side !== atk.side && mv.cat === '변화' && !fieldMove(mv) && objOn('트릭가드');
     const aimBlock =
       def !== atk && def.side !== atk.side && objOn('에임가드') && (/「필중기」/.test(String(mv.eff || '')) || (mv.cat !== '변화' && !+mv.acc));
     const effPre =
@@ -22976,7 +22977,7 @@ window.OM_BATTLE_UI = (() => {
     /* 11-11 망령 「방어 상태를 해제해도 기술 방어가 여전히 유지」: 「방어」 상태(states.Protect)만 본다 — 기술 방어를 쓰면 상태와 flags.protect 를 같이 걸고, 상태 창에서 풀면 막기도 풀린다 */
     /* 11-23 망령 「기술의 반사」: 공격 기술을 반사하는 상대 — 이미 반사된 기술 · 「반무적」일 때 받은 기술은 반사하지 않는다. 적용하면 반사한 쪽의 추가 행동(반사 공격)이 다음 칸에 선다 */ const reflH =
       def !== atk && !RF && mv.cat !== '변화' && !sameT(def, atk, b) && def.hp.cur > 0 && !SM ? bncOf(def, mv, moveTypes) : null;
-    const protBlock = def !== atk && !BYP && !!(def.states || {}).Protect && def.hp.cur > 0 && protStops(def, mv);
+    const protBlock = def !== atk && !BYP && !fieldMove(mv) && !!(def.states || {}).Protect && def.hp.cur > 0 && protStops(def, mv);
     /* 11-07: 상태 DB 「방어」(Protect)도 같은 막기 */ const accRoll0 = () =>
       protBlock
         ? { prot: 1, sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: `${def.name} 「기술 방어」 — 기술을 막았다` }
