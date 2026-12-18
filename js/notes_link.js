@@ -2038,10 +2038,25 @@ window.OM_NOTES = (() => {
   /* 10-30 망령 「웹툴에도 인물 추가 기능」: 지도 「👤 인물 놓기」 목록 — 이 방 지도가 온 캠페인(없으면 이어진 캠페인)의 인물 (ents 인물 · pc · npc) */
   /* 11-21 망령 「세션 노트에 트레이너가 아니더라도 NPC 를 만들어서 웹툴 인물 정리 쪽에 올릴 수 있게」: 인물 관리 「📓 노트에서」 목록 — 이 방과 이어진 캠페인의 PC · NPC 시트 · 인물 항목(GM 전용 포함, 비밀구가 있을 때).
     stands = 노트 시트 자기 칸(노트 전용 시트) — 없으면 고를 때 같은 id 의 제작기 트레이너 stands(mkStands) */
+  /* 12-18 망령 「시트에 PC들에게 안 보이게 설정해놓은 NPC RP쪽에 GM 한테만 가져오는 기능 … 포켓몬에도 있는 기능인데 시노비엔 대체 왜」:
+     시노비 NPC 시트는 온 시트(sgn · GM 만)와 공개 사본(sgnp · 시트에서 공개로 둔 것만)으로 따로 있다. 온 시트를 NPC 시트처럼 목록에 넣고,
+     공개 사본이 없으면 GM 전용(vis 'gm')으로 친다 — 포켓몬 NPC 시트의 🔒 GM 전용과 같은 길(n.sec = 1)로 들어간다 */
+  function sgNpcDocs(docs) {
+    const open = new Set(docs.filter(x => x.kind === 'sgnp').map(x => x.id));
+    return docs
+      .filter(x => x.kind === 'sgn' && x.data)
+      .map(x => ({
+        kind: 'sgn',
+        id: x.id,
+        vis: open.has(x.id) ? 'pub' : 'gm',
+        data: Object.assign({ cls: 'npc', image: x.data.img || '' }, x.data)
+      }));
+  }
   async function peopleFull() {
     const L = await linked();
     if (!L) return null;
-    const docs = await S().ntDocs(L.id, secOf(L.id), ['ents', 'pc', 'npc']);
+    const raw = await S().ntDocs(L.id, secOf(L.id), ['ents', 'pc', 'npc', 'sgn', 'sgnp']);
+    const docs = raw.filter(x => x.kind !== 'sgn' && x.kind !== 'sgnp').concat(sgNpcDocs(raw));
     const okSt = a => (Array.isArray(a) ? a : []).filter(x => x && /^https?:\/\//.test(String(x.src || '')));
     const L2 = docs
       .filter(x => isPerson(x.kind, x.data) && (x.data.title || x.data.name))

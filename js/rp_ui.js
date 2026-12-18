@@ -3302,8 +3302,8 @@ window.OM_RP_UI = (() => {
     if (!R0) return A().toast('이 방이 세션 노트와 이어져 있지 않다 — 위 「📓 노트」에서 먼저 이어 줘');
     const ST = A().ST;
     const trN = new Set(Object.values((ST.state.roster || {}).trainers || {}).map(t => t.name));
-    const KN = { npc: 'NPC 시트', pc: 'PC 시트', ents: '인물 항목' };
-    const ord = { npc: 0, ents: 1, pc: 2 };
+    const KN = { npc: 'NPC 시트', sgn: '닌자 NPC 시트', pc: 'PC 시트', ents: '인물 항목' };
+    const ord = { npc: 0, sgn: 0, ents: 1, pc: 2 };
     const seen = new Set();
     const L = R0.list
       .filter(x => x.name && !trN.has(x.name))
