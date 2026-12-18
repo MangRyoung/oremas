@@ -201,9 +201,9 @@ window.OM_SG_UI = (() => {
       fx: h.fx || ''
     }));
   }
-  /* 시트 하나 → 방의 닌자 칸 (있던 칸의 다른 값은 그대로 두고 시트 값으로 덮는다) */
-  function ninjaOf(x) {
-    const old = (battle().trainers || {})[x.id] || {};
+  /* 시트 하나 → 방의 닌자 칸 (있던 칸의 다른 값은 그대로 두고 시트 값으로 덮는다). prev = 숨긴 칸(10_hide)에 있던 닌자 칸 */
+  function ninjaOf(x, prev) {
+    const old = prev || (battle().trainers || {})[x.id] || {};
     return Object.assign({}, old, {
       name: x.name,
       image: x.image,
@@ -256,15 +256,28 @@ window.OM_SG_UI = (() => {
       return A().toast(e.message);
     }
     if (!list.length) return A().toast('세션 노트에 닌자 시트가 없어요');
-    const have = new Set(chars().map(c => c.id));
+    const hid = await hiddenNinjas().catch(() => ({}));
+    const have = new Set(
+      chars()
+        .map(c => c.id)
+        .concat(Object.keys(hid))
+    );
+    const haveTag = id => (hid[id] ? ' · 숨겨 둠' : have.has(id) ? ' · 이미 있음' : '');
     const m = A().openModal(
-      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 상태이상을 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 상태이상이 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수 제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${have.has(x.id) ? ' · 이미 있음' : ''}</small></label>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
+      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 상태이상을 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 상태이상이 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수 제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${haveTag(x.id)}</small></label>`).join('')}</div><label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="sgbLoadHide" checked> 방에 없는 NPC 는 PL 에게 숨긴 채로 불러오기</label><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
     );
     m.querySelector('[data-x]').onclick = () => A().closeModal();
     m.querySelector('#sgbLoadGo').onclick = async () => {
-      const ids = [...m.querySelectorAll('input:checked')].map(i => i.value);
+      const ids = [...m.querySelectorAll('.sgb-load input:checked')].map(i => i.value);
+      const picked = list.filter(y => ids.includes(y.id));
+      let hidden;
+      try {
+        hidden = await loadHidden(picked, m.querySelector('#sgbLoadHide').checked);
+      } catch (e) {
+        return A().toast('숨긴 칸에 쓰지 못해서 불러오기를 멈췄어요: ' + e.message);
+      }
       const ops = [];
-      for (const x of list.filter(y => ids.includes(y.id))) ops.push([['battle', 'trainers', x.id], ninjaOf(x)]);
+      for (const x of picked.filter(y => !hidden.has(y.id))) ops.push([['battle', 'trainers', x.id], ninjaOf(x)]);
       /* 12-01 20:51 용어를 새 번역으로 바꾸며: 방에 남은 옛 표(표 이름 「변조표」)가 굴림과 안 맞게 되므로, 불러올 때마다 DB 의 상태이상 표를 다시 받는다 */
       try {
         const docs = await S().makerDocs('sgdb');
@@ -274,7 +287,7 @@ window.OM_SG_UI = (() => {
       if (!meta().round) ops.push([['battle', 'sg', 'round'], 1], [['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'field'], '평지']);
       await A().setMany(ops);
       A().closeModal();
-      A().toast(`닌자 ${ids.length}명을 불러왔어요`);
+      A().toast(`닌자 ${ids.length}명을 불러왔어요${hidden.size ? ` (그중 ${hidden.size}명은 PL 에게 숨겨 둠)` : ''}`);
       leadWarning();
       A().renderScene();
     };
@@ -3326,6 +3339,86 @@ window.OM_SG_UI = (() => {
       SEEN.life[c.id] = now;
     }
   }
+  /* ── 조각 10_hide.js — PL 에게 숨긴 NPC 닌자 (GM 만 읽는 비밀 칸) ── */
+  /* 12-18 망령 「닌자 시트 쪽에 불러온 NPC 닌자들을 PC 측에 안 보이게 숨기거나 삭제할 수가 없는데」 → 「방 데이터 자체도 감춰야」:
+     방 상태(om_state)는 방의 누구나 읽으므로, 숨긴 NPC 는 battle.trainers 에서 빼서 GM 만 읽는 비밀 칸(om_secret kind 'sghide' · id 'gm')에 닌자 칸을 통째로 둔다.
+     「등장」하면 그대로 battle.trainers 로 돌려놓는다. 옮길 때는 받는 쪽에 먼저 쓰고 나서 보내는 쪽을 지운다(도중에 끊겨도 닌자가 사라지지 않게).
+     PC 닌자는 자리에 앉은 PL 이 있으므로 숨기지 않는다 */
+  const HIDE_KIND = 'sghide';
+  const HIDE = { room: '', list: {}, loading: null };
+  const hiddenNow = () => (isGm() && HIDE.room === A().ST.room ? HIDE.list : {});
+  function hiddenNinjas() {
+    if (!isGm()) return Promise.resolve({});
+    if (HIDE.loading) return HIDE.loading;
+    const room = A().ST.room;
+    HIDE.loading = S()
+      .secretGet(room, A().ST.secret, HIDE_KIND)
+      .then(rows => {
+        const row = (rows || []).find(r => r.id === 'gm');
+        HIDE.room = room;
+        HIDE.list = (row && row.data && row.data.ninjas) || {};
+        return HIDE.list;
+      })
+      .finally(() => (HIDE.loading = null));
+    return HIDE.loading;
+  }
+  async function saveHidden(list) {
+    await S().secretPut(A().ST.room, A().ST.secret, HIDE_KIND, 'gm', { ninjas: list });
+    HIDE.room = A().ST.room;
+    HIDE.list = list;
+  }
+  async function hideNinja(id) {
+    const t = (battle().trainers || {})[id];
+    if (!t || t.side !== 'right') return;
+    try {
+      const list = await hiddenNinjas();
+      await saveHidden(Object.assign({}, list, { [id]: t }));
+    } catch (e) {
+      return A().toast('숨기지 못했어요: ' + e.message);
+    }
+    await A().setNow(['battle', 'trainers', id], null);
+    A().toast(`${t.name || id} — PL 에게서 숨겼어요`);
+    A().renderScene();
+  }
+  async function showNinja(id) {
+    let list;
+    try {
+      list = await hiddenNinjas();
+    } catch (e) {
+      return A().toast('숨긴 닌자를 읽지 못했어요: ' + e.message);
+    }
+    const t = list[id];
+    if (!t) return;
+    if ((battle().trainers || {})[id]) return A().toast('같은 닌자가 이미 방에 있어요 — 방의 것을 먼저 빼 주세요');
+    if (!(await A().setNow(['battle', 'trainers', id], t))) return;
+    const rest = Object.assign({}, list);
+    delete rest[id];
+    try {
+      await saveHidden(rest);
+    } catch (e) {
+      A().toast('방에는 나왔지만 숨긴 칸에서 지우지 못했어요: ' + e.message);
+    }
+    A().toast(`${t.name || id} — 등장했어요`);
+    A().renderScene();
+  }
+  /* 「닌자 불러오기」: 방에 없는 NPC 는 「숨긴 채로」면 비밀 칸에 넣는다(이미 숨긴 것은 그 칸을 시트 값으로 다시 받는다). 이미 방에 나와 있는 닌자는 방에서 다시 받는다 */
+  async function loadHidden(picked, hideNew) {
+    const list = Object.assign({}, await hiddenNinjas());
+    const inRoom = battle().trainers || {};
+    const hidden = picked.filter(x => x.npc && !inRoom[x.id] && (hideNew || list[x.id]));
+    hidden.forEach(x => (list[x.id] = ninjaOf(x, list[x.id])));
+    if (hidden.length) await saveHidden(list);
+    return new Set(hidden.map(x => x.id));
+  }
+  function hiddenCardHtml([id, t]) {
+    const c = Object.assign({ id, name: t.name || id, image: t.image || '' }, t.sg);
+    return `<div class="sgb-shcard npc off">${sgFace(c, 'lg')}<div class="sgb-shinfo"><b>${esc(c.name)}<small class="sgb-npctag">NPC</small></b><div class="small muted">PL 에게 안 보여요</div></div><div class="sgb-shbtns"><button type="button" class="btn xs" data-tshow="${esc(id)}">등장</button></div></div>`;
+  }
+  function hiddenSectionHtml() {
+    const rows = Object.entries(hiddenNow());
+    if (!rows.length) return '';
+    return `<div class="sgb-note" style="margin-top:14px">PL 에게 숨긴 NPC ${rows.length} — 방 상태에 없어서 PL 화면에는 아예 오지 않아요. 「등장」하면 숨길 때 모습 그대로 나와요.</div><div class="sgb-shgrid">${rows.map(hiddenCardHtml).join('')}</div>`;
+  }
   /* ── 조각 10_main.js — 메인 페이즈: 사이클 · 장면 · 감정 ── */
   /* 12-01 망령 「계속 해」(468 남은 것 · 메인 페이즈): 사이클과 장면을 위 띠에서 굴린다.
      battle.sg.cycle = 몇 번째 사이클 · cycleMax = 모두 몇 사이클(기본 3) · scene = {id, n, kind} 지금 장면 · sceneDone = {닌자: 장면을 가진 사이클}
@@ -4060,7 +4153,11 @@ window.OM_SG_UI = (() => {
       : '';
     const note = href ? `<a class="btn xs ghost" href="${esc(href)}" target="_blank" rel="noopener">세션 노트</a>` : '';
     const npc = c.side === 'right' ? '<small class="sgb-npctag">NPC</small>' : '';
-    return `<div class="sgb-shcard ${fallen ? 'off' : ''} ${c.side === 'right' ? 'npc' : ''}">${sgFace(c, 'lg')}<div class="sgb-shinfo"><b>${esc(c.name)}${npc}</b><div class="sgb-ninhead">${metas}</div>${state}</div><div class="sgb-shbtns">${sum}${stands}${note}</div></div>`;
+    const hide =
+      isGm() && c.side === 'right'
+        ? `<button type="button" class="btn xs ghost" data-thide="${esc(c.id)}" title="방 상태에서 빼서 GM 만 읽는 곳에 둬요 — 「등장」하면 지금 모습 그대로 돌아와요">PL 에게 숨기기</button>`
+        : '';
+    return `<div class="sgb-shcard ${fallen ? 'off' : ''} ${c.side === 'right' ? 'npc' : ''}">${sgFace(c, 'lg')}<div class="sgb-shinfo"><b>${esc(c.name)}${npc}</b><div class="sgb-ninhead">${metas}</div>${state}</div><div class="sgb-shbtns">${sum}${stands}${note}${hide}</div></div>`;
   }
   function renderSheets(el) {
     const before = SHEETS.key;
@@ -4073,6 +4170,11 @@ window.OM_SG_UI = (() => {
       );
     }
     noteCamp(() => el.isConnected && renderSheets(el));
+    if (isGm() && HIDE.room !== A().ST.room && !HIDE.loading)
+      hiddenNinjas().then(
+        () => el.isConnected && renderSheets(el),
+        () => {}
+      );
     const L = chars();
     const db = TABS.camp
       ? `<a class="btn sm ghost" href="${esc(`${window.OM_NOTES.NOTES_URL}#c=${encodeURIComponent(TABS.camp)}&v=sgdb`)}" target="_blank" rel="noopener">시노비 DB</a>`
@@ -4085,13 +4187,15 @@ window.OM_SG_UI = (() => {
       '시트 고치기 · 공개 설정은 세션 노트에서 해요. 다른 닌자는 공개로 둔 것만 보여요.',
       `<span class="sgb-tabbtns">${load}</span>`
     );
-    el.innerHTML = `<div class="sgb-tab sgb-scroll">${head}${L.length ? `<div class="sgb-shgrid">${L.map(sheetCardHtml).join('')}</div>` : empty}</div>`;
+    el.innerHTML = `<div class="sgb-tab sgb-scroll">${head}${L.length ? `<div class="sgb-shgrid">${L.map(sheetCardHtml).join('')}</div>` : empty}${hiddenSectionHtml()}</div>`;
     el.onclick = e => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.tsum) openSummary(b.dataset.tsum);
       if (b.dataset.tstand) window.OM_RP_UI.openStands(b.dataset.tstand);
       if (b.dataset.tload != null) openLoad();
+      if (b.dataset.thide) hideNinja(b.dataset.thide);
+      if (b.dataset.tshow) showNinja(b.dataset.tshow);
     };
   }
   /* 12-13 (웹툴 피드백) 「전당 … 시노비가미에서는 삭제해도 될 듯 · 혹은 전투 결과 정리용으로 바꾸는 것도」 → 망령 「전투 결과 정리용으로 바꾸기」:

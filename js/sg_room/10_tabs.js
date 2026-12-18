@@ -31,7 +31,11 @@
       : '';
     const note = href ? `<a class="btn xs ghost" href="${esc(href)}" target="_blank" rel="noopener">세션 노트</a>` : '';
     const npc = c.side === 'right' ? '<small class="sgb-npctag">NPC</small>' : '';
-    return `<div class="sgb-shcard ${fallen ? 'off' : ''} ${c.side === 'right' ? 'npc' : ''}">${sgFace(c, 'lg')}<div class="sgb-shinfo"><b>${esc(c.name)}${npc}</b><div class="sgb-ninhead">${metas}</div>${state}</div><div class="sgb-shbtns">${sum}${stands}${note}</div></div>`;
+    const hide =
+      isGm() && c.side === 'right'
+        ? `<button type="button" class="btn xs ghost" data-thide="${esc(c.id)}" title="방 상태에서 빼서 GM 만 읽는 곳에 둬요 — 「등장」하면 지금 모습 그대로 돌아와요">PL 에게 숨기기</button>`
+        : '';
+    return `<div class="sgb-shcard ${fallen ? 'off' : ''} ${c.side === 'right' ? 'npc' : ''}">${sgFace(c, 'lg')}<div class="sgb-shinfo"><b>${esc(c.name)}${npc}</b><div class="sgb-ninhead">${metas}</div>${state}</div><div class="sgb-shbtns">${sum}${stands}${note}${hide}</div></div>`;
   }
   function renderSheets(el) {
     const before = SHEETS.key;
@@ -44,6 +48,11 @@
       );
     }
     noteCamp(() => el.isConnected && renderSheets(el));
+    if (isGm() && HIDE.room !== A().ST.room && !HIDE.loading)
+      hiddenNinjas().then(
+        () => el.isConnected && renderSheets(el),
+        () => {}
+      );
     const L = chars();
     const db = TABS.camp
       ? `<a class="btn sm ghost" href="${esc(`${window.OM_NOTES.NOTES_URL}#c=${encodeURIComponent(TABS.camp)}&v=sgdb`)}" target="_blank" rel="noopener">시노비 DB</a>`
@@ -56,13 +65,15 @@
       '시트 고치기 · 공개 설정은 세션 노트에서 해요. 다른 닌자는 공개로 둔 것만 보여요.',
       `<span class="sgb-tabbtns">${load}</span>`
     );
-    el.innerHTML = `<div class="sgb-tab sgb-scroll">${head}${L.length ? `<div class="sgb-shgrid">${L.map(sheetCardHtml).join('')}</div>` : empty}</div>`;
+    el.innerHTML = `<div class="sgb-tab sgb-scroll">${head}${L.length ? `<div class="sgb-shgrid">${L.map(sheetCardHtml).join('')}</div>` : empty}${hiddenSectionHtml()}</div>`;
     el.onclick = e => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.tsum) openSummary(b.dataset.tsum);
       if (b.dataset.tstand) window.OM_RP_UI.openStands(b.dataset.tstand);
       if (b.dataset.tload != null) openLoad();
+      if (b.dataset.thide) hideNinja(b.dataset.thide);
+      if (b.dataset.tshow) showNinja(b.dataset.tshow);
     };
   }
   /* 12-13 (웹툴 피드백) 「전당 … 시노비가미에서는 삭제해도 될 듯 · 혹은 전투 결과 정리용으로 바꾸는 것도」 → 망령 「전투 결과 정리용으로 바꾸기」:

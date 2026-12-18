@@ -88,9 +88,9 @@
       fx: h.fx || ''
     }));
   }
-  /* 시트 하나 → 방의 닌자 칸 (있던 칸의 다른 값은 그대로 두고 시트 값으로 덮는다) */
-  function ninjaOf(x) {
-    const old = (battle().trainers || {})[x.id] || {};
+  /* 시트 하나 → 방의 닌자 칸 (있던 칸의 다른 값은 그대로 두고 시트 값으로 덮는다). prev = 숨긴 칸(10_hide)에 있던 닌자 칸 */
+  function ninjaOf(x, prev) {
+    const old = prev || (battle().trainers || {})[x.id] || {};
     return Object.assign({}, old, {
       name: x.name,
       image: x.image,
@@ -143,15 +143,28 @@
       return A().toast(e.message);
     }
     if (!list.length) return A().toast('세션 노트에 닌자 시트가 없어요');
-    const have = new Set(chars().map(c => c.id));
+    const hid = await hiddenNinjas().catch(() => ({}));
+    const have = new Set(
+      chars()
+        .map(c => c.id)
+        .concat(Object.keys(hid))
+    );
+    const haveTag = id => (hid[id] ? ' · 숨겨 둠' : have.has(id) ? ' · 이미 있음' : '');
     const m = A().openModal(
-      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 상태이상을 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 상태이상이 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수 제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${have.has(x.id) ? ' · 이미 있음' : ''}</small></label>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
+      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 상태이상을 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 상태이상이 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수 제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${haveTag(x.id)}</small></label>`).join('')}</div><label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="sgbLoadHide" checked> 방에 없는 NPC 는 PL 에게 숨긴 채로 불러오기</label><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
     );
     m.querySelector('[data-x]').onclick = () => A().closeModal();
     m.querySelector('#sgbLoadGo').onclick = async () => {
-      const ids = [...m.querySelectorAll('input:checked')].map(i => i.value);
+      const ids = [...m.querySelectorAll('.sgb-load input:checked')].map(i => i.value);
+      const picked = list.filter(y => ids.includes(y.id));
+      let hidden;
+      try {
+        hidden = await loadHidden(picked, m.querySelector('#sgbLoadHide').checked);
+      } catch (e) {
+        return A().toast('숨긴 칸에 쓰지 못해서 불러오기를 멈췄어요: ' + e.message);
+      }
       const ops = [];
-      for (const x of list.filter(y => ids.includes(y.id))) ops.push([['battle', 'trainers', x.id], ninjaOf(x)]);
+      for (const x of picked.filter(y => !hidden.has(y.id))) ops.push([['battle', 'trainers', x.id], ninjaOf(x)]);
       /* 12-01 20:51 용어를 새 번역으로 바꾸며: 방에 남은 옛 표(표 이름 「변조표」)가 굴림과 안 맞게 되므로, 불러올 때마다 DB 의 상태이상 표를 다시 받는다 */
       try {
         const docs = await S().makerDocs('sgdb');
@@ -161,7 +174,7 @@
       if (!meta().round) ops.push([['battle', 'sg', 'round'], 1], [['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'field'], '평지']);
       await A().setMany(ops);
       A().closeModal();
-      A().toast(`닌자 ${ids.length}명을 불러왔어요`);
+      A().toast(`닌자 ${ids.length}명을 불러왔어요${hidden.size ? ` (그중 ${hidden.size}명은 PL 에게 숨겨 둠)` : ''}`);
       leadWarning();
       A().renderScene();
     };
