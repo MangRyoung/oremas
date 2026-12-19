@@ -1185,6 +1185,11 @@
       mods.cx = 'none';
       mods.names = (mods.names || []).concat([{ key: '_crn', who: def.id, txt: `${def.name} 급소에 맞지 않는다 (급소 규칙)` }]);
     }
+    /* 12-19 망령 「주술이 자동화가 안 되어 있다」: 「주술」(자진 설치물 · 5턴)이 깔린 진영의 포켓몬은 급소에 맞지 않는다 — 예민해지기보다 먼저 */
+    if (mods.cx !== 'none' && objOn('주술')) {
+      mods.cx = 'none';
+      mods.names = (mods.names || []).concat([{ key: '_lc', who: def.id, txt: `${def.name} 「주술」 — 급소에 맞지 않는다` }]);
+    }
     /* 특성 · 포텐셜 글 「기술이 자신의 급소에 맞지 않는다」 (조가비갑옷 · 전투무장 · 가시갑옷 …): 구문 없이도 급소 없음 */ if (mods.cx !== 'none') {
       const nc = [[def.ability, def.abilityEff], ...potSrc(def).map(p => [p.name, p.eff])].find(
         ([n, e]) => n && /자신의\s*급소에\s*맞지\s*않는다/.test(String(e || ''))
