@@ -3522,7 +3522,7 @@ window.OM_SG_UI = (() => {
     const owner = id === 'gm' ? { name: '마스터' } : charOf(id);
     const scene = { id, n: owner.name, kind, key: 's' + Date.now() };
     await A().setMany([[['battle', 'sg', 'scene'], scene], sceneLogOp(scene)]);
-    A().sysLog(`【장면】 사이클 ${cycleNow()} — ${owner.name}의 ${kind} 장면`, 'battle');
+    A().sysLog(`【장면】 ${meta().climax ? '클라이맥스' : `사이클 ${cycleNow()}`} — ${owner.name}의 ${kind} 장면`, 'battle');
   }
   async function endScene() {
     const scene = meta().scene;
@@ -3546,6 +3546,36 @@ window.OM_SG_UI = (() => {
       [['battle', 'sg', 'climax'], last ? true : null]
     ]);
     A().sysLog(last ? `【사이클 ${was} 끝】 메인 페이즈가 끝났어요 — 클라이맥스 페이즈` : `【사이클 ${was + 1}】 장면을 시작해 주세요`, 'battle');
+    if (last) await enterClimax();
+  }
+  /* 12-19 망령 「클라이맥스 돌입시 장면 전환이 불가능 … 클라이맥스 씬 장면 사전 지정이 가능하거나 GM은 장면변환이 가능하도록」:
+     클라이맥스에 들어서면 마스터의 클라이맥스 장면을 열고, 도안(sgplan)에 미리 고른 장면(climaxScene = {table, row} · 노트 sg_plan.js)이 있으면 그 줄을 낸다.
+     장면표 단추는 GM 에게 늘 보인다(mainBarHtml) — 미리 안 골랐으면 그 자리에서 고른다 */
+  async function enterClimax() {
+    await startScene('gm|클라이맥스');
+    const preset = await climaxPreset();
+    if (!preset) return;
+    await loadSceneTables(false);
+    const table = sceneTables().find(t => t.id === preset.table);
+    const row = table && table.rows[+preset.row];
+    if (row && !sceneRowBlank(row)) await applySceneRow(table, row, 0);
+  }
+  async function climaxPreset() {
+    try {
+      return pickedPlan(await loadPlans()).data.climaxScene || null;
+    } catch (e) {
+      return null;
+    }
+  }
+  /* 사이클 창의 「클라이맥스」: 사이클 끝 판정 없이 바로 클라이맥스 페이즈로 */
+  async function jumpClimax() {
+    if (meta().scene) await endScene();
+    await A().setMany([
+      [['battle', 'sg', 'climax'], true],
+      [['battle', 'sg', 'epilogue'], null]
+    ]);
+    A().sysLog('【클라이맥스】 클라이맥스 페이즈로 넘어갔어요', 'battle');
+    await enterClimax();
   }
   /* 감정 판정: 성공하면 감정표 1D6 을 굴려 두 사람에게 emoPick 을 적는다 — 각자(와 GM) 패널에서 플러스 · 마이너스 가운데 하나를 고른다 */
   async function emoJudge(id, targetId, skill, mod) {
@@ -3691,8 +3721,9 @@ window.OM_SG_UI = (() => {
      PL 자리가 rp.bg · bgm 을 쓰는 것은 서버가 시노비 방에서만 받는다(supabase/patch_2026-12-19_시노비_PL배경BGM.sql) */
   const myScene = () => !isGm() && !!meta().scene && mine(meta().scene.id);
   const canRollScene = () => myScene() && sceneTables().length > 0;
+  /* 12-19 장면 사이에도 GM 이 장면표를 쓸 수 있게 — 장면이 없으면 장소(scene.place)는 적지 않는다(빈 장면이 생기지 않게) */
   async function applySceneRow(table, row, roll) {
-    const ops = [[['battle', 'sg', 'scene', 'place'], row.n || '']];
+    const ops = meta().scene ? [[['battle', 'sg', 'scene', 'place'], row.n || '']] : [];
     const sceneKey = (meta().scene || {}).key;
     if (sceneKey && row.n && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'place'], row.n]);
     if (sceneKey && row.bg && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'bg'], row.bg]);
@@ -3851,7 +3882,7 @@ window.OM_SG_UI = (() => {
       list.map(n => `<button type="button" class="sgb-num ${n === now ? 'on' : ''}" data-${key}="${n}">${n}</button>`).join('');
     const current = Array.from({ length: cycleMax() }, (unused, i) => i + 1);
     const modal = A().openModal(
-      `<div class="mhead"><h2>사이클</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-actline"><b class="small">지금</b>${numbers(current, meta().climax ? 0 : cycleNow(), 'cycleset')}<span class="sgb-sp"></span><b class="small">모두</b>${numbers([1, 2, 3, 4, 5, 6], cycleMax(), 'cyclemax')}</div><div class="sgb-note">숫자를 눌러 맞추면 판정 없이 그 사이클로 가요.</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-cycleend title="상태이상마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 상태이상 회복 판정</button></div>`
+      `<div class="mhead"><h2>사이클</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-actline"><b class="small">지금</b>${numbers(current, meta().climax ? 0 : cycleNow(), 'cycleset')}<span class="sgb-sp"></span><b class="small">모두</b>${numbers([1, 2, 3, 4, 5, 6], cycleMax(), 'cyclemax')}</div><div class="sgb-note">숫자를 눌러 맞추면 판정 없이 그 사이클로 가요.</div><div class="row" style="justify-content:flex-end;margin-top:10px;gap:6px"><button type="button" class="btn ${meta().climax ? 'pri' : ''}" data-climax title="판정 없이 클라이맥스 페이즈로 — 도안에 정해 둔 클라이맥스 장면이 있으면 그 배경 · BGM 이 나가요">클라이맥스</button><button type="button" class="btn pri" data-cycleend title="상태이상마다 회복 특기로 판정한 뒤 다음 사이클로 넘어가요">사이클 끝 · 상태이상 회복 판정</button></div>`
     );
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -3860,6 +3891,7 @@ window.OM_SG_UI = (() => {
       if (b.dataset.cycleset) return setCycle(+b.dataset.cycleset);
       if (b.dataset.cyclemax) return A().set(['battle', 'sg', 'cycleMax'], +b.dataset.cyclemax);
       if (b.dataset.cycleend != null) return nextCycle();
+      if (b.dataset.climax != null) return jumpClimax();
     });
   }
   async function setScene(id, kind) {
@@ -3871,9 +3903,11 @@ window.OM_SG_UI = (() => {
     await A().setMany(ops);
     A().sysLog(`【장면】 ${owner.name}의 ${kind} 장면으로 바꿨어요`, 'battle');
   }
+  /* 클라이맥스 페이즈에는 마스터 카드에 「클라이맥스」 장면을 더한다 */
+  const kindsOf = owner => (meta().climax && owner.id === 'gm' ? SCENE_KINDS.concat('클라이맥스') : SCENE_KINDS);
   function sceneOwnerCardHtml(owner) {
     const scene = meta().scene || {};
-    const kinds = SCENE_KINDS.map(
+    const kinds = kindsOf(owner).map(
       kind =>
         `<button type="button" class="btn sm ${scene.id === owner.id && scene.kind === kind ? 'pri' : ''}" data-sceneset="${esc(owner.id)}|${kind}">${kind}</button>`
     ).join('');
@@ -3909,9 +3943,8 @@ window.OM_SG_UI = (() => {
       meta().climax || meta().epilogue
         ? '<button type="button" class="sgb-chip" data-epilogue title="에필로그 · 세션 결산 — 공적점 · 제어 판정 · 남은 상태이상">🌅 결산</button>'
         : '';
-    const tools = scene
-      ? '<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button><button class="btn sm pri" data-sceneend>장면 끝</button>'
-      : '';
+    const pick = '<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button>';
+    const tools = pick + (scene ? '<button class="btn sm pri" data-sceneend>장면 끝</button>' : '');
     return `<button type="button" class="sgb-chip" data-planopen title="세션 노트의 시노비 도안 — 핸드아웃 귓속말 · 페이즈 이벤트 · 프라이즈 · 에니그마 (GM 만)">📜 도안</button><button type="button" class="sgb-chip" data-cyclepick title="사이클 맞추기 · 사이클 끝">🌙 ${cycleText}</button><button type="button" class="sgb-chip ${scene ? 'live' : ''}" data-sceneowner title="${scene ? '장면 주인 · 종류 바꾸기' : '장면 시작'}">🎭 ${scene ? sceneText : '＋ 장면 시작'}${place}</button>${epi}${tools}`;
   }
   /* RP 화면 맨 위 장면 띠(app.js 가 시노비가미 방의 RP 탭을 그린 뒤 부른다) — 배틀 탭 위 띠의 사이클 · 장면 줄과 같은 것 + 전장.
