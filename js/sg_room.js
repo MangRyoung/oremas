@@ -2828,7 +2828,7 @@ window.OM_SG_UI = (() => {
         : '';
     const applyNow = now && now.id === c.id && E ? `<button type="button" class="btn xs pri" data-ougigo>오의 효과 적용</button>` : '';
     const gmBtn = isGm()
-      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(자기 닌자 · GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
+      ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(PC 는 모두 · NPC 는 GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
     return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
@@ -2955,6 +2955,7 @@ window.OM_SG_UI = (() => {
   function watchAsks() {
     drawReroll();
     watchRedo();
+    watchSceneLook();
   }
   function draw() {
     drawRpBar();
@@ -3676,27 +3677,53 @@ window.OM_SG_UI = (() => {
         .filter(d => d.kind === 'sgscene' && d.data)
         .map(d => ({ id: d.id, name: d.data.name || '장면표', rows: d.data.rows || [] }));
     } catch (e) {}
+    await shareSceneTables();
     draw();
   }
+  /* 12-19 시노비 피드백 「장면표를 PL이 굴릴 수 있도록」: 장면표 문서(sgscene)는 GM 만 읽으므로, GM 화면이 읽은 표를 방(battle.sg.sceneTables)에 올려 둔다 — 빈 줄은 뺀다.
+     PL 은 자기 장면에서 그 표를 굴리기만 한다(줄을 고르거나 표를 펼쳐 보지는 않는다 — openScenePicker) */
+  async function shareSceneTables() {
+    const shared = (SCENES.tables || []).map(t => ({ id: t.id, name: t.name, rows: t.rows.filter(row => !sceneRowBlank(row)) }));
+    if (JSON.stringify(shared) === JSON.stringify(meta().sceneTables || [])) return;
+    await A().set(['battle', 'sg', 'sceneTables'], shared);
+  }
+  const sceneTables = () => (isGm() ? SCENES.tables : meta().sceneTables) || [];
+  /* PL 이 굴릴 수 있는 때: 지금 장면이 내 닌자의 장면이고 GM 이 표를 올려 두었을 때 */
+  const canRollScene = () => !isGm() && !!meta().scene && mine(meta().scene.id) && sceneTables().length > 0;
   async function applySceneRow(table, row, roll) {
     const ops = [[['battle', 'sg', 'scene', 'place'], row.n || '']];
     const sceneKey = (meta().scene || {}).key;
     if (sceneKey && row.n && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'place'], row.n]);
     if (sceneKey && row.bg && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'bg'], row.bg]);
-    if (row.bg) ops.push([['rp', 'bg'], { src: row.bg, name: row.n || table.name, at: Date.now() }]);
-    if (row.bgm) ops.push([['rp', 'bgm'], { src: row.bgm, title: row.bgmTitle || row.n || '', group: '', at: Date.now() }]);
+    ops.push(...sceneLookOps(table, row));
     await A().setMany(ops);
     const head = roll ? `🎲 ${table.name} 2D6 = ${roll}` : table.name;
     A().sysLog(`【장면표】 ${head} → ${row.n || '(이름 없는 장면)'}${row.msg ? '\n' + row.msg : ''}`, 'battle');
+  }
+  /* 배경 · BGM 은 방의 rp 칸이라 PL 자리는 못 쓴다 — PL 이 굴리면 battle.sg.sceneLook 에 맡겨 두고 GM 화면이 옮긴다(watchSceneLook) */
+  function sceneLookOps(table, row) {
+    const at = Date.now();
+    const look = [];
+    if (row.bg) look.push([['rp', 'bg'], { src: row.bg, name: row.n || table.name, at }]);
+    if (row.bgm) look.push([['rp', 'bgm'], { src: row.bgm, title: row.bgmTitle || row.n || '', group: '', at }]);
+    if (isGm() || !look.length) return look;
+    return [[['battle', 'sg', 'sceneLook'], { at, ops: look }]];
+  }
+  let sceneLookBusy = 0;
+  async function watchSceneLook() {
+    const look = meta().sceneLook;
+    if (!isGm() || !look || sceneLookBusy === look.at) return;
+    sceneLookBusy = look.at;
+    await A().setMany(look.ops.concat([[['battle', 'sg', 'sceneLook'], null]]));
   }
   /* 12-14 전체 검토: 새 장면표는 2~12 빈 줄 11개로 시작해서, 고르기 창에 「(이름 없음) · 배경 없음」 카드만 가득했다 — 아무것도 안 적은 줄은 카드로 안 띄우고 굴림에도 안 걸린다 */
   const sceneRowBlank = row => !row || !(row.n || row.bg || row.bgm || row.msg);
   /* 고른 값: 「표|@」 = 2D6 으로 굴리기 · 「표|줄 번호」 = 그 줄 */
   function pickSceneRow(value) {
     const [tableId, which] = value.split('|');
-    const table = (SCENES.tables || []).find(t => t.id === tableId);
+    const table = sceneTables().find(t => t.id === tableId);
     if (!table) return;
-    if (which !== '@') return applySceneRow(table, table.rows[+which], 0);
+    if (which !== '@' && isGm()) return applySceneRow(table, table.rows[+which], 0);
     const roll = d6() + d6();
     const row = table.rows.find(r => +r.no === roll && !sceneRowBlank(r));
     if (row) return applySceneRow(table, row, roll);
@@ -3709,17 +3736,22 @@ window.OM_SG_UI = (() => {
     const bgm = row.bgm ? `<small>♪ ${esc(row.bgmTitle || 'BGM')}</small>` : '';
     return `<button type="button" class="sgb-card" data-scenerow="${esc(table.id)}|${index}">${art}<b>${row.no ? `<em>${esc(row.no)}</em>` : ''}${esc(row.n || '(이름 없음)')}</b>${bgm}${row.msg ? `<span>${esc(row.msg)}</span>` : ''}</button>`;
   }
+  const sceneRowsHtml = t =>
+    t.rows.map((row, i) => (sceneRowBlank(row) ? '' : sceneCardHtml(t, row, i))).join('') ||
+    '<div class="sgb-note">아직 적어 둔 장면이 없어요 — 세션 노트 「장면표」에서 채워요.</div>';
   function openScenePicker() {
-    const tables = SCENES.tables || [];
-    const body = tables
+    const gm = isGm();
+    const body = sceneTables()
       .map(
         t =>
-          `<div class="sgb-cardhead"><b>${esc(t.name)}</b><button type="button" class="btn sm pri" data-scenerow="${esc(t.id)}|@">🎲 2D6 으로 굴리기</button></div><div class="sgb-cards">${t.rows.map((row, i) => (sceneRowBlank(row) ? '' : sceneCardHtml(t, row, i))).join('') || '<div class="sgb-note">아직 적어 둔 장면이 없어요 — 세션 노트 「장면표」에서 채워요.</div>'}</div>`
+          `<div class="sgb-cardhead"><b>${esc(t.name)}</b><button type="button" class="btn sm pri" data-scenerow="${esc(t.id)}|@">🎲 2D6 으로 굴리기</button></div>${gm ? `<div class="sgb-cards">${sceneRowsHtml(t)}</div>` : ''}`
       )
       .join('');
     const empty = '<div class="sgb-note">이어 둔 세션 노트 캠페인에 장면표가 없어요 — 세션 노트 시트 탭 「장면표」에서 만들어요.</div>';
+    const note = gm ? '' : '<div class="sgb-note">내 장면이에요 — 표를 골라 2D6 으로 굴려요.</div>';
+    const reload = gm ? '<button class="btn sm ghost" data-scenereload>↻ 다시 읽기</button>' : '';
     const modal = A().openModal(
-      `<div class="mhead"><h2>장면표</h2><span class="sp"></span><button class="btn sm ghost" data-scenereload>↻ 다시 읽기</button><button class="btn ghost" data-x>닫기</button></div>${body || empty}`
+      `<div class="mhead"><h2>장면표</h2><span class="sp"></span>${reload}<button class="btn ghost" data-x>닫기</button></div>${note}${body || empty}`
     );
     modal.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -3882,8 +3914,10 @@ window.OM_SG_UI = (() => {
     const cycleText = meta().epilogue ? '에필로그' : meta().climax ? '클라이맥스' : `사이클 ${cycleNow()} / ${cycleMax()}`;
     const sceneText = scene ? `${esc(scene.n)}의 ${esc(scene.kind)} 장면` : '장면 사이';
     const place = scene && scene.place ? `<small>📍 ${esc(scene.place)}</small>` : '';
-    if (!isGm())
-      return `<span class="sgb-chip still">🌙 ${cycleText}</span><span class="sgb-chip still ${scene ? 'live' : ''}">🎭 ${sceneText}${place}</span>`;
+    if (!isGm()) {
+      const roll = canRollScene() ? '<button class="btn sm" data-scenepick title="내 장면 — 장면표를 2D6 으로 굴려요">🎴 장면표</button>' : '';
+      return `<span class="sgb-chip still">🌙 ${cycleText}</span><span class="sgb-chip still ${scene ? 'live' : ''}">🎭 ${sceneText}${place}</span>${roll}`;
+    }
     /* 12-15 클라이맥스 · 에필로그에서는 결산 창(10_epilogue openEpilogue)을 여는 칩 */
     const epi =
       meta().climax || meta().epilogue
@@ -3914,8 +3948,11 @@ window.OM_SG_UI = (() => {
      없음 = 기본(자기 닌자 + GM 에게) · all = 모두에게(남의 것은 보기만) · gm = GM 에게만 · none = 아무에게도. GM 이 플롯 화면 닌자 칸의 「카드」 단추로 돌려 가며 정한다 */
   const CARD_ORDER = ['', 'all', 'gm', 'none'];
   const CARD_LABEL = { '': '카드: 기본', all: '카드: 모두', gm: '카드: GM만', none: '카드: 숨김' };
-  const CARD_SHOWN = { '': c => canEdit(c.id), all: () => true, gm: () => isGm(), none: () => false };
+  /* 12-19 시노비 피드백 「PC 끼리 서로 안보이나봐」: 기본에 PL 이 앉은 닌자(PC)를 더한다 — 남의 PC 카드는 모두에게 보기만. NPC 는 전처럼 GM 에게만 */
+  const CARD_SHOWN = { '': c => canEdit(c.id) || seated(c.id), all: () => true, gm: () => isGm(), none: () => false };
   const cardShown = c => (CARD_SHOWN[c.card || ''] || CARD_SHOWN[''])(c);
+  /* 내 닌자 카드가 맨 앞 */
+  const cardOrder = list => list.filter(c => mine(c.id)).concat(list.filter(c => !mine(c.id)));
   function ninjaCardHtml(c) {
     const own = canEdit(c.id);
     const sum = own ? `data-sum="${esc(c.id)}" title="한 장 요약"` : 'disabled';
@@ -3934,7 +3971,7 @@ window.OM_SG_UI = (() => {
     watchFx();
     watchHenTip();
     if (RP_BAR && RP_BAR.isConnected) RP_BAR.innerHTML = `${mainBarHtml()}<span class="sgb-sp"></span>${fieldChipHtml()}`;
-    if (RP_CARDS && RP_CARDS.isConnected) RP_CARDS.innerHTML = chars().filter(cardShown).map(ninjaCardHtml).join('');
+    if (RP_CARDS && RP_CARDS.isConnected) RP_CARDS.innerHTML = cardOrder(chars().filter(cardShown)).map(ninjaCardHtml).join('');
   }
   /* 띠 · 카드 줄 자리 만들기: 이미 있으면 그대로 쓰고, 없으면 만들어 누르기를 단다 */
   function rpSlot(parent, className, place) {
