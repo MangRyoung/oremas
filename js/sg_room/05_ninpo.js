@@ -221,10 +221,18 @@
   /* 생명력이 다 떨어졌고(걸린 대미지 · 고르기가 없고) 아직 탈락 처리를 안 한 닌자 — 08_fall 의 창을 띄울 때 */
   /* 12-14 전체 검토: 「전투 끝」이 탈락 표시를 풀면 생명력 0 인 닌자에게 같은 창이 다시 떴다 — 행동불능을 고른 닌자는 fell 을 적어 두고 다시 묻지 않는다(생명력이 돌아오면 fell 은 잊는다) */
   const fallen = c => !c.out && !c.fell && !c.lastStrike && !+c.hurt && !c.shot && lifeLeft(c) === 0;
+  /* 12-19 시노비 피드백 「클막에서 체력 0이 되면 탈락하는데 체력 회복되도 탈락 상태가 회복되지 않네요 — 불사신은 체력 0에서 쓸 수 있으니」:
+     생명력 0 으로 행동불능(fell)을 고른 닌자는 생명력이 돌아오면 탈락도 풀고 다시 전투에 든다(사망 · 스스로 탈락은 그대로) */
+  function standUp(c) {
+    const ops = [[path(c.id, 'fell'), null]];
+    if (c.out && !c.dead) ops.push([path(c.id, 'out'), false]);
+    A().setMany(ops);
+    if (c.out && !c.dead) A().sysLog(`${c.name} — 생명력이 돌아와 다시 전투에 들어와요`, 'battle');
+  }
   const SHOT_ASKED = new Set();
   function askShots(list) {
     const myTurn = id => mine(id) || (isGm() && !seated(id));
-    list.filter(c => c.fell && lifeLeft(c) > 0 && myTurn(c.id)).forEach(c => A().set(path(c.id, 'fell'), null));
+    list.filter(c => c.fell && lifeLeft(c) > 0 && myTurn(c.id)).forEach(standUp);
     const asks = list
       .filter(c => !c.out)
       .flatMap(c => [
@@ -284,7 +292,7 @@
      GM 이 위 띠의 「동시 행동 끝」을 누르면(또는 다음 라운드로 넘어갈 때) 한꺼번에 들어간다. 집단전 대미지(상태이상 표 굴림)도 같이 미뤄진다. 오의에 딸린 상태이상 · 인법의 다른 효과는 미루지 않는다 */
   /* 12-01 18:11 망령 「개선할거 다 시작」(514 개선점 5): 닌자마다 이번 라운드 「행동 끝」(sg.acted) — 공격 인법 · 오의를 쓰면 저절로 켜지고 내 칸 머리의 단추로도 켜고 끈다.
      같은 속도의 닌자가 모두 행동을 끝내면 모아 둔 대미지가 저절로 들어가고, 그 뒤에 생기는 대미지(늦은 회피 실패)는 바로 든다 */
-  const speedGroup = pos => chars().filter(t => !t.out && t.pos === pos);
+  const speedGroup = pos => chars().filter(t => fighting(t) && t.pos === pos);
   const groupDone = pos => speedGroup(pos).every(t => t.acted);
   const actsTogether = byId => {
     const by = charOf(byId);

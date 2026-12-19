@@ -39,6 +39,9 @@ window.OM_SG_UI = (() => {
     Object.entries(battle().trainers || {})
       .filter(([, t]) => t && t.sg)
       .map(([id, t]) => Object.assign({ id, name: t.name || id, image: t.image || '', side: t.side || '' }, t.sg));
+  /* 12-19 시노비 피드백 「캐릭터 꺼내기만 해도 전투에 참가 … 전투 참가/전투참가제외는 따로」: bench = 방에는 있지만 전투 밖(탈락과 다름).
+     플롯 · 공개 · 속도 칸 토큰 · 인법/오의 상대 · 라운드 끝 처리는 전투에 든 닌자(fighting)만 센다. 드라마 판정 · 감정 · RP 카드는 그대로 */
+  const fighting = c => !c.out && !c.bench;
   /* 12-14 전체 검토: 그림 없는 닌자의 머리글자 — 방에 같은 첫 글자가 또 있으면(「시험 갑」 · 「시험 을」) 마지막 글자로 갈라 보인다 */
   function initialOf(c) {
     const name = String((c && c.name) || '').replace(/\s/g, '');

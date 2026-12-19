@@ -38,7 +38,7 @@
       PLOT_SEEN.ids = null;
       return;
     }
-    const live = chars().filter(c => !c.out);
+    const live = chars().filter(fighting);
     const done = live.filter(c => ready(c.id));
     const before = PLOT_SEEN.round === round() ? PLOT_SEEN.ids : null;
     PLOT_SEEN.round = round();
@@ -53,7 +53,7 @@
   }
   /* GM: 낸 플롯을 모아 한꺼번에 공개 — 토큰이 그 칸으로 간다 */
   async function reveal() {
-    const live = chars().filter(c => !c.out);
+    const live = chars().filter(fighting);
     const plots = {};
     try {
       const mineRow = ((await S().secretGet(A().ST.room, A().ST.secret, 'sgplot')) || []).find(r => r.id === 'gm');
@@ -87,6 +87,14 @@
     try {
       window.OM_CUTIN.phase('플롯 공개', `라운드 ${round()}`, true);
     } catch (e) {}
+  }
+  async function toggleBench(id) {
+    const c = charOf(id);
+    if (!isGm() || !c) return;
+    const ops = [[path(id, 'bench'), c.bench ? null : true]];
+    if (!c.bench) ops.push([path(id, 'pos'), null], [path(id, 'pend'), null]);
+    await A().setMany(ops);
+    A().sysLog(`${c.name} — ${c.bench ? '전투에 참가해요' : '전투에서 빠져요(방에는 남아요)'}`, 'battle');
   }
   /* 12-19 시노비 피드백 「턴 시작 후 플롯 이동도 가능해야」: 공개 뒤 속도 칸 옮기기는 GM 과 그 닌자를 다루는 사람 — 옮긴 것은 배틀 로그에 남긴다 */
   async function movePlot(id, pos) {

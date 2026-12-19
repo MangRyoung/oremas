@@ -30,7 +30,7 @@
   function roundEndRolls() {
     const lines = [];
     const ops = [];
-    for (const c of chars().filter(x => !x.out)) {
+    for (const c of chars().filter(fighting)) {
       const hits = [];
       for (const [auto, odd, label] of [
         ['round_odd', 1, '☠ 맹독'],
@@ -63,7 +63,7 @@
   const atRoundEnd = text => ROUND_END_WORDS.some(re => re.test(text || ''));
   function roundEndNotes() {
     const lines = [];
-    for (const c of chars().filter(x => !x.out)) {
+    for (const c of chars().filter(fighting)) {
       ((sheetOf(c.id) || {}).ninpo || []).filter(n => atRoundEnd(n.fx)).forEach(n => lines.push(`${c.name} 「${n.n}」 — ${n.fx}`));
       [...new Set(c.hencho || [])]
         .map(henOf)
@@ -163,23 +163,31 @@
     A().sysLog(`${c.name} — ${label}: ${parts.join(' · ') || '회복할 것이 없어요'}`, 'battle');
   }
   const canHeal = c => FIELDS.some(f => (c.life || {})[f] === false && !(c.taint || []).includes(f)) || (c.hencho || []).length > 0;
-  function openHealMany(id, label, points) {
+  /* 12-19 시노비 피드백 「불사신으로 회복하는 분량 선택창에서 변조는 제한 없이 선택이 가능해야 … 변조 회복 선택 시 체력 회복이 줄어드는」:
+     henFree 면 상태이상은 회복 점수를 쓰지 않는다(불사신) — 점수는 생명력 분야에만 센다. 스페셜(생명력 1 또는 상태이상 하나)은 전처럼 함께 센다 */
+  function openHealMany(id, label, points, henFree) {
     const c = charOf(id);
     const lost = FIELDS.filter(f => (c.life || {})[f] === false && !(c.taint || []).includes(f));
     const hens = [...new Set(c.hencho || [])];
     if (points <= 0) return null;
-    if (lost.length + hens.length <= points) return healPicks(id, label, lost, hens);
+    const counted = names => (henFree ? 0 : names.length);
+    if (lost.length + counted(hens) <= points && !(henFree && hens.length)) return healPicks(id, label, lost, hens);
+    const checkAll = henFree && lost.length <= points ? 'checked' : '';
     const boxes = lost
-      .map(f => `<label class="sgb-many"><input type="checkbox" data-healf="${f}"> ${f}</label>`)
+      .map(f => `<label class="sgb-many"><input type="checkbox" data-healf="${f}" ${checkAll}> ${f}</label>`)
       .concat(hens.map(h => `<label class="sgb-many"><input type="checkbox" data-healh="${esc(h)}"> ${henOf(h).icon || ''} ${esc(h)} 풀기</label>`));
+    const note = henFree
+      ? `생명력 ${points}점 — 되돌릴 생명력 분야를 ${points}개까지 골라요. 상태이상은 개수와 상관없이 풀 것을 골라요.`
+      : `회복 ${points}점 — 되돌릴 생명력 분야나 풀 상태이상을 ${points}개까지 골라요.`;
     const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — ${esc(label)}</h2><span class="sp"></span><button class="btn ghost" data-x>나중에</button></div><div class="sgb-note">회복 ${points}점 — 되돌릴 생명력 분야나 풀 상태이상을 ${points}개까지 골라요.</div><div class="sgb-actline">${boxes.join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-healgo>회복하기</button></div>`
+      `<div class="mhead"><h2>${esc(c.name)} — ${esc(label)}</h2><span class="sp"></span><button class="btn ghost" data-x>나중에</button></div><div class="sgb-note">${note}</div><div class="sgb-actline">${boxes.join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-healgo>회복하기</button></div>`
     );
     modal.addEventListener('click', e => {
       if (!e.target.closest('[data-healgo]')) return;
       const fields = [...modal.querySelectorAll('[data-healf]:checked')].map(x => x.dataset.healf);
       const names = [...modal.querySelectorAll('[data-healh]:checked')].map(x => x.dataset.healh);
-      if (fields.length + names.length > points) return A().toast(`${points}개까지 골라 주세요 (지금 ${fields.length + names.length}개)`);
+      const used = fields.length + counted(names);
+      if (used > points) return A().toast(`${points}개까지 골라 주세요 (지금 ${used}개)`);
       A().closeModal();
       healPicks(id, label, fields, names);
     });

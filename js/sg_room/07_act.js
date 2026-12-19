@@ -268,9 +268,10 @@
     const sheet = sheetOf(id) || {};
     const curse = lockedOf(c, 'ninpo_lock');
     const others = chars().filter(t => t.id !== id && !t.out);
+    const foesIn = others.filter(fighting);
     const foes = n => {
       const range = rangeOf(n, c);
-      return others.filter(t => c.pos == null || t.pos == null || canReach(c, t, range));
+      return foesIn.filter(t => c.pos == null || t.pos == null || canReach(c, t, range));
     };
     const ninpo = (sheet.ninpo || []).map((n, i) => ninpoCardHtml(c, n, i, foes(n), curse.includes(n.n))).join('') + ritesHtml(c, sheet);
     const ougi = (sheet.ougi || []).map((o, i) => ougiCardHtml(c, o, i, others)).join('');

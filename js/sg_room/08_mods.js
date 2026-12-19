@@ -27,9 +27,11 @@
     await A().set(path(id, key), null);
     A().sysLog(`${c.name} — ${m.name} 보정을 풀었어요`, 'battle');
   }
+  /* 12-19 시노비 피드백 「파랑을 임의로 거는 건 어디서」: 「＋ 보정」 창에 파랑(효과로 거는 것 — 새 라운드에 풀린다)도 둔다 */
   /* 「＋ 보정」 창: [값, 글, GM 만] — slump 는 이 사이클 −1 을 건다(이미 걸려 있으면 못 누름), 나머지는 다음 판정에 ±1 을 쌓는다 */
   const MOD_PICKS = [
     ['slump', `펌블 표 — 이 사이클 판정 ${SLUMP_MOD}`, false],
+    ['wave', '🌊 파랑 — 이 라운드 남은 행동 판정 자동 실패', false],
     ['emoMod|1', '감정 수정 ＋1', false],
     ['emoMod|-1', '감정 수정 −1', false],
     ['stageMod|1', '연출 수정 ＋1', true],
@@ -40,7 +42,7 @@
     const buttons = MOD_PICKS.filter(([, , gmOnly]) => !gmOnly || isGm())
       .map(
         ([value, label]) =>
-          `<button type="button" class="btn sm" data-modadd="${value}" ${value === 'slump' && slumpMod(c) ? 'disabled' : ''}>${esc(label)}</button>`
+          `<button type="button" class="btn sm" data-modadd="${value}" ${(value === 'slump' && slumpMod(c)) || (value === 'wave' && c.wave) ? 'disabled' : ''}>${esc(label)}</button>`
       )
       .join('');
     const modal = A().openModal(
@@ -56,6 +58,10 @@
   async function addJudgeMod(id, value) {
     const c = charOf(id);
     const [key, step] = value.split('|');
+    if (key === 'wave') {
+      await A().set(path(id, 'wave'), true);
+      return A().sysLog(`🌊 ${c.name} — 파랑(손으로 걸었어요): 이 라운드의 남은 행동 판정은 자동 실패`, 'battle');
+    }
     if (key === 'slump') {
       await A().set(path(id, 'slump'), cycleNow());
       return A().sysLog(`${c.name} — 펌블 표: 이 사이클 동안 모든 행동 판정에 ${SLUMP_MOD} (손으로 걸었어요)`, 'battle');

@@ -23,6 +23,14 @@
     const still = meta().ougiNow;
     return still && still.id === now.id && still.n === now.n ? A().set(['battle', 'sg', 'ougiNow', 'tried', id], true) : null;
   }
+  /* 12-19 「파훼 판정 기다리기로 막힌 상태」: GM 이 효과 없이 파훼 대기만 지운다(뒤에 줄 선 오의가 있으면 그것이 차례) */
+  async function dropOugiWait() {
+    const now = meta().ougiNow;
+    if (!isGm() || !now) return;
+    if (!(await A().askOk(`${now.from} 『${now.n || '오의'}』 — 효과 없이 파훼 대기를 지울까요?`, '지우기', '그만'))) return;
+    await A().setMany(ougiNextOps());
+    A().sysLog(`↩ ${now.from} 『${now.n || '오의'}』 — 파훼 대기를 지웠어요(효과 없음)`, 'battle');
+  }
   async function brokeOugi(id, now) {
     A().sysLog(`【오의 파훼】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
     await A().setMany(ougiNextOps());
@@ -187,7 +195,7 @@
   async function ougiEffect(now) {
     if ((now.lines || []).length) await A().sysLog(now.lines.join('\n'), 'battle');
     if (now.guard) await applyGuard(now.id, now.guard);
-    if (now.heal) await openHealMany(now.id, now.healLabel, now.heal);
+    if (now.heal) await openHealMany(now.id, now.healLabel, now.heal, true);
     /* 12-14 전체 검토: 완전성공도 글만 떴다 — 쓴 닌자에 sure 를 적어 두면 그 닌자의 다음 판정(judge)이 굴리지 않고 성공한다 */
     if (now.sure) await A().set(path(now.id, 'sure'), true);
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
@@ -206,7 +214,7 @@
     const stop = ougiBlock(c, o, key);
     if (stop) return A().toast(stop);
     await loadMods();
-    const others = chars().filter(t => t.id !== id && !t.out);
+    const others = chars().filter(t => t.id !== id && fighting(t));
     const known = others.some(t => knows(key, t.id));
     const uses = usesOf(key) + 1;
     const plan = ougiPlan(o, uses);

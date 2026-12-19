@@ -112,6 +112,7 @@
         .setMany(ougiNextOps())
         .then(() => ougiEffect(now));
     }
+    if (D.ougidrop != null) return dropOugiWait();
     if (D.end != null)
       return A()
         .askOk('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.', '전투 끝', '그만')
@@ -157,6 +158,7 @@
       const c = chars().find(x => x.id === D.size);
       return A().set(path(D.size, 'size'), SIZE_ORDER[(SIZE_ORDER.indexOf(c.size || '') + 1) % SIZE_ORDER.length] || null);
     }
+    if (D.bench) return toggleBench(D.bench);
     if (D.out) {
       const c = chars().find(x => x.id === D.out);
       A().setMany([
