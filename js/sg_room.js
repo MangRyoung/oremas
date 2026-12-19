@@ -3553,13 +3553,16 @@ window.OM_SG_UI = (() => {
     const t = charOf(targetId);
     await judge(id, skill, { kind: 'emo', mod, calm: true, label: `감정 (${t.name})`, then: r => r.ok && emoRoll(c, t) });
   }
+  /* 12-19 시노비 피드백 「1d6 한번만 굴려서 … 양쪽 다 적용 — 각자 굴러가도록」: 감정표는 두 사람이 따로 1D6 을 굴린다 */
   async function emoRoll(c, t) {
-    const roll = d6();
+    const ownRoll = d6();
+    const otherRoll = d6();
     await A().setMany([
-      [path(c.id, 'emoPick'), { with: t.id, roll }],
-      [path(t.id, 'emoPick'), { with: c.id, roll }]
+      [path(c.id, 'emoPick'), { with: t.id, roll: ownRoll }],
+      [path(t.id, 'emoPick'), { with: c.id, roll: otherRoll }]
     ]);
-    A().sysLog(`🎲 감정표 1D6 = ${roll} → ${EMOTIONS[roll - 1].join(' / ')} — ${c.name} · ${t.name} 각자 하나를 골라 주세요`, 'battle');
+    const line = (who, roll) => `${who.name} 1D6 = ${roll} → ${EMOTIONS[roll - 1].join(' / ')}`;
+    A().sysLog(`🎲 감정표 — ${line(c, ownRoll)} · ${line(t, otherRoll)} — 각자 하나를 골라 주세요`, 'battle');
   }
   async function pickEmotion(id, name) {
     const c = charOf(id);
