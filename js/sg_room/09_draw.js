@@ -232,7 +232,6 @@
   function watchAsks() {
     drawReroll();
     watchRedo();
-    watchSceneLook();
   }
   function draw() {
     drawRpBar();

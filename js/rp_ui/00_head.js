@@ -290,8 +290,10 @@ window.OM_RP_UI = (() => {
       return false;
     }
   };
+  /* 12-19 망령 「PL도 바꿀 수 있게 해 배경/BGM」: 시노비 방은 지금 장면의 주인 PL 에게도(sg_room myScene) — 쓰기는 가로채지 않고 바로 rp 에 */
+  const sgSceneOwn = () => (A().ST.state.rp || {}).sys === 'sg' && !!window.OM_SG_UI && !!window.OM_SG_UI.myScene && window.OM_SG_UI.myScene();
   const ownBtns = sm =>
-    !gm() && sceneOwn()
+    !gm() && (sceneOwn() || sgSceneOwn())
       ? `<button class="btn ${sm ? 'sm rpt' : 'xs ghost plog'}" data-rp="qbg" title="내 씬 — 배경 바꾸기">🖼${sm ? ' 배경' : '<span class="prl"> 배경</span>'}</button><button class="btn ${sm ? 'sm rpt' : 'xs ghost plog'}" data-rp="qbgm" title="내 씬 — BGM">♪${sm ? ' BGM' : '<span class="prl"> BGM</span>'}</button>`
       : '';
   function notices() {

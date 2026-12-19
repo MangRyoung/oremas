@@ -2955,7 +2955,6 @@ window.OM_SG_UI = (() => {
   function watchAsks() {
     drawReroll();
     watchRedo();
-    watchSceneLook();
   }
   function draw() {
     drawRpBar();
@@ -3688,33 +3687,20 @@ window.OM_SG_UI = (() => {
     await A().set(['battle', 'sg', 'sceneTables'], shared);
   }
   const sceneTables = () => (isGm() ? SCENES.tables : meta().sceneTables) || [];
-  /* PL 이 굴릴 수 있는 때: 지금 장면이 내 닌자의 장면이고 GM 이 표를 올려 두었을 때 */
-  const canRollScene = () => !isGm() && !!meta().scene && mine(meta().scene.id) && sceneTables().length > 0;
+  /* 12-19 망령 「PL도 바꿀 수 있게 해 배경/BGM」: 지금 장면이 내 닌자의 장면인 PL — 장면표 굴리기 · RP 의 배경 · BGM 단추(rp_ui ownBtns).
+     PL 자리가 rp.bg · bgm 을 쓰는 것은 서버가 시노비 방에서만 받는다(supabase/patch_2026-12-19_시노비_PL배경BGM.sql) */
+  const myScene = () => !isGm() && !!meta().scene && mine(meta().scene.id);
+  const canRollScene = () => myScene() && sceneTables().length > 0;
   async function applySceneRow(table, row, roll) {
     const ops = [[['battle', 'sg', 'scene', 'place'], row.n || '']];
     const sceneKey = (meta().scene || {}).key;
     if (sceneKey && row.n && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'place'], row.n]);
     if (sceneKey && row.bg && cyclog()[sceneKey]) ops.push([['battle', 'sg', 'cyclog', sceneKey, 'bg'], row.bg]);
-    ops.push(...sceneLookOps(table, row));
+    if (row.bg) ops.push([['rp', 'bg'], { src: row.bg, name: row.n || table.name, at: Date.now() }]);
+    if (row.bgm) ops.push([['rp', 'bgm'], { src: row.bgm, title: row.bgmTitle || row.n || '', group: '', at: Date.now() }]);
     await A().setMany(ops);
     const head = roll ? `🎲 ${table.name} 2D6 = ${roll}` : table.name;
     A().sysLog(`【장면표】 ${head} → ${row.n || '(이름 없는 장면)'}${row.msg ? '\n' + row.msg : ''}`, 'battle');
-  }
-  /* 배경 · BGM 은 방의 rp 칸이라 PL 자리는 못 쓴다 — PL 이 굴리면 battle.sg.sceneLook 에 맡겨 두고 GM 화면이 옮긴다(watchSceneLook) */
-  function sceneLookOps(table, row) {
-    const at = Date.now();
-    const look = [];
-    if (row.bg) look.push([['rp', 'bg'], { src: row.bg, name: row.n || table.name, at }]);
-    if (row.bgm) look.push([['rp', 'bgm'], { src: row.bgm, title: row.bgmTitle || row.n || '', group: '', at }]);
-    if (isGm() || !look.length) return look;
-    return [[['battle', 'sg', 'sceneLook'], { at, ops: look }]];
-  }
-  let sceneLookBusy = 0;
-  async function watchSceneLook() {
-    const look = meta().sceneLook;
-    if (!isGm() || !look || sceneLookBusy === look.at) return;
-    sceneLookBusy = look.at;
-    await A().setMany(look.ops.concat([[['battle', 'sg', 'sceneLook'], null]]));
   }
   /* 12-14 전체 검토: 새 장면표는 2~12 빈 줄 11개로 시작해서, 고르기 창에 「(이름 없음) · 배경 없음」 카드만 가득했다 — 아무것도 안 적은 줄은 카드로 안 띄우고 굴림에도 안 걸린다 */
   const sceneRowBlank = row => !row || !(row.n || row.bg || row.bgm || row.msg);
@@ -3965,7 +3951,11 @@ window.OM_SG_UI = (() => {
     const buttons = !own
       ? ''
       : `<button type="button" class="btn xs pri" data-judgeopen="${esc(c.id)}" title="판정 · 명중 · 감정 맺기 · 거처 얻기 · 비밀 얻기">🎲 판정</button><button type="button" class="btn xs" data-act="${esc(c.id)}|ninpo" title="인법 · 오의 · 정보 넘기기">인법</button>`;
-    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}" ${own ? `data-cardsum="${esc(c.id)}" title="한 장 요약"` : ''}>${portrait}<div class="sgb-rpbody"><div class="sgb-ninhead"><button type="button" class="sgb-namebtn" ${sum}>${esc(c.name)}</button>${hens}<span class="sgb-sp"></span>${buttons}</div>${pipsHtml(c)}${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}</div></div>`;
+    /* 12-19 시노비 피드백 「좀 잘려서 보인다」: 남의 PC 카드까지 서면서 카드가 길어졌다 — 맺은 · 받은 감정 · 정보 칩을 한 흐름(.sgb-rplines)으로 잇고,
+       단추가 없는 남의 카드는 생명력 칸을 이름 줄에 올려 줄 수를 줄인다 */
+    const pips = pipsHtml(c);
+    const lines = `${emoHtml(c)}${got ? `<div class="sgb-emos">${got}</div>` : ''}${infoHtml(c)}`;
+    return `<div class="sgb-rpcard ${mine(c.id) ? 'mine' : ''} ${c.out ? 'out' : ''}" ${own ? `data-cardsum="${esc(c.id)}" title="한 장 요약"` : ''}>${portrait}<div class="sgb-rpbody"><div class="sgb-ninhead"><button type="button" class="sgb-namebtn" ${sum}>${esc(c.name)}</button>${hens}<span class="sgb-sp"></span>${own ? buttons : pips}</div>${own ? pips : ''}${lines ? `<div class="sgb-rplines">${lines}</div>` : ''}</div></div>`;
   }
   function drawRpBar() {
     watchFx();
@@ -4650,7 +4640,7 @@ window.OM_SG_UI = (() => {
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
   }
 
-  return { render, rpBar, logCard, seatNinjas, ninjaEntry, pullStands, syncStands, watchAsks, rpAct, renderSheets, renderHall, renderCycles };
+  return { render, rpBar, myScene, logCard, seatNinjas, ninjaEntry, pullStands, syncStands, watchAsks, rpAct, renderSheets, renderHall, renderCycles };
 })();
 /* 12-14 전체 검토: 채팅 창이 이 모듈보다 먼저 그려지면(새로고침 직후) 판정 줄이 카드가 아니라 글로만 나왔다 — 모듈이 오면 한 번 다시 그린다 */
 if (window.OM_APP && window.OM_APP.relog && window.OM_APP.ST.room) window.OM_APP.relog();
