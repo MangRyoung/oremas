@@ -526,14 +526,7 @@
               k = b.dataset.nsadd1;
             const d = ((DB().states || {}).st || {})[k] || {};
             const n = Math.round(+o.n);
-            const c =
-              n > 0
-                ? Math.min(n, 999)
-                : d.min >= 1000 || !d.min
-                  ? 1000
-                  : +d.max > +d.min && +d.max < 1000
-                    ? +d.min + Math.floor(Math.random() * (+d.max - +d.min + 1))
-                    : +d.min;
+            const c = n > 0 ? Math.min(n, 999) : stRollTurns(d);
             const ns = Object.assign({}, m.states || {}, { [k]: c });
             await stSave(m, ns);
             if (k === 'LeechSeed') await A().set(P('seedFrom'), seedSrc(ctx().b, m));

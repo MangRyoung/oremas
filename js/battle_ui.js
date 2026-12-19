@@ -650,6 +650,13 @@ window.OM_BATTLE_UI = (() => {
   /* 11-27 20:09 망령 「버텨라!는 턴 종료 시까지 반감이 아니라 다음 공격 1회만 반감」: ② 반감은 ③(빈사 안 됨)과 같이 첫 공격에 쓰이면 끝 (flags.endureUsed) — ① 회피율 0 은 턴 종료까지 그대로 */
   const endHalf = m => !!(m && m.flags && m.flags.endure && !m.flags.endureUsed);
   const cntSt = (k, d) => !!(FX() && FX().isCountSt && FX().isCountSt(k, d)); /* 턴으로 줄지 않는 카운터 상태 */
+  /* 12-19 망령 「혼란을 손으로 걸 때 무작위 턴(-1)」: 지속 턴이 범위(혼란 1~4 …)인 상태 — 랭크·상태 창에서 턴 칸을 비우거나 0 이하(-1)면 범위에서 굴린다 */
+  const stRanged = (k, d) => !cntSt(k, d) && +d.min >= 1 && +d.max > +d.min && +d.max < 1000;
+  function stRollTurns(d) {
+    if (d.min >= 1000 || !d.min) return 1000;
+    if (+d.max > +d.min && +d.max < 1000) return +d.min + Math.floor(Math.random() * (+d.max - +d.min + 1));
+    return +d.min;
+  }
   function stockFix(m0, nm) {
     if (!FX() || !FX().stockOf) return '';
     const st = nm.states || {};
@@ -15353,7 +15360,7 @@ window.OM_BATTLE_UI = (() => {
              const d = sdb.st[k] || { ko: k };
              const v = (m.states || {})[k];
              const im = simg(k);
-             return `<label class="stt ${v ? 'on' : ''} ${d.abn ? 'abn' : ''}" data-stq="${esc((d.ko + ' ' + k + ' ' + (d.desc || []).join(' ')).toLowerCase())}" title="${esc((d.desc || []).join(' '))}"><input type="checkbox" data-st="${k}" ${v ? 'checked' : ''}>${im ? `<img src="${esc(im)}" alt="">` : `<span class="sti0">${esc(String(d.ko || k).slice(0, 1))}</span>`}<span class="stn">${esc(d.ko)}</span>${d.prog === 'turn' || d.prog === 'move' || cntSt(k, d) ? `<input type="number" class="n xs" data-stc="${k}" value="${v && v < 1000 ? v : d.min < 1000 ? d.min : cntSt(k, d) ? 1 : ''}" placeholder="${cntSt(k, d) ? '수' : 'T'}">` : ''}</label>`;
+             return `<label class="stt ${v ? 'on' : ''} ${d.abn ? 'abn' : ''}" data-stq="${esc((d.ko + ' ' + k + ' ' + (d.desc || []).join(' ')).toLowerCase())}" title="${esc((d.desc || []).join(' '))}"><input type="checkbox" data-st="${k}" ${v ? 'checked' : ''}>${im ? `<img src="${esc(im)}" alt="">` : `<span class="sti0">${esc(String(d.ko || k).slice(0, 1))}</span>`}<span class="stn">${esc(d.ko)}</span>${d.prog === 'turn' || d.prog === 'move' || cntSt(k, d) ? `<input type="number" class="n xs" data-stc="${k}" value="${v && v < 1000 ? v : stRanged(k, d) ? '' : d.min < 1000 ? d.min : cntSt(k, d) ? 1 : ''}" placeholder="${cntSt(k, d) ? '수' : stRanged(k, d) ? d.min + '~' + d.max : 'T'}"${stRanged(k, d) ? ` title="비우거나 -1 = 무작위 ${d.min}~${d.max}턴"` : ''}>` : ''}</label>`;
            })
            .join('')}</div>`
      )
@@ -15418,8 +15425,8 @@ window.OM_BATTLE_UI = (() => {
             const d = sdb.st[k] || { ko: k };
             const im = simg(k);
             const ci = md.querySelector(`[data-stc="${k}"]`);
-            const v = ci ? (ci.value === '' ? '' : +ci.value) : null;
-            return `<span class="stchip ${d.abn ? 'abn' : ''}" data-stinfo="${esc(k)}" title="${esc((d.desc || []).join(' '))}">${im ? `<img src="${esc(im)}" alt="">` : ''}${esc(d.ko)}${ci ? `<span class="stcnt"><b data-sd="${k}" data-d="-1">−</b><i>${v === '' || v >= 1000 ? '계속' : v}</i><b data-sd="${k}" data-d="1">+</b></span>` : ''}<b class="stx" data-soff="${k}" title="풀기">✕</b></span>`;
+            const v = ci ? (ci.value === '' || (stRanged(k, d) && +ci.value <= 0) ? '' : +ci.value) : null;
+            return `<span class="stchip ${d.abn ? 'abn' : ''}" data-stinfo="${esc(k)}" title="${esc((d.desc || []).join(' '))}">${im ? `<img src="${esc(im)}" alt="">` : ''}${esc(d.ko)}${ci ? `<span class="stcnt"><b data-sd="${k}" data-d="-1">−</b><i>${v === '' && stRanged(k, d) ? `무작위 ${d.min}~${d.max}` : v === '' || v >= 1000 ? '계속' : v}</i><b data-sd="${k}" data-d="1">+</b></span>` : ''}<b class="stx" data-soff="${k}" title="풀기">✕</b></span>`;
           }).join('')
         : '<span class="small dim">없음</span>';
       md.querySelectorAll('[data-soff]').forEach(
@@ -15437,10 +15444,11 @@ window.OM_BATTLE_UI = (() => {
           (x.onclick = () => {
             const ci = md.querySelector(`[data-stc="${x.dataset.sd}"]`);
             if (!ci) return;
-            ci.value = Math.max(
-              1,
-              Math.min(x.dataset.sd === 'Stockpile' ? 3 : 999, (+ci.value || 0) + +x.dataset.d)
-            ); /* 11-27 비축 카운터는 3 까지 */
+            const nv = (+ci.value || 0) + +x.dataset.d;
+            const d = sdb.st[x.dataset.sd] || {};
+            /* 12-19 범위 상태는 1 에서 − 를 누르면 무작위(빈 칸) */
+            if (nv < 1 && stRanged(x.dataset.sd, d)) ci.value = '';
+            else ci.value = Math.max(1, Math.min(x.dataset.sd === 'Stockpile' ? 3 : 999, nv)); /* 11-27 비축 카운터는 3 까지 */
             updOn();
           })
       );
@@ -15526,15 +15534,8 @@ window.OM_BATTLE_UI = (() => {
         const k = cb.dataset.st;
         const ci = md.querySelector(`[data-stc="${k}"]`);
         const d = sdb.st[k] || {};
-        nm.states[k] =
-          ci && ci.value !== ''
-            ? +ci.value
-            : +(m.states || {})[k] ||
-              (d.min >= 1000 || !d.min
-                ? 1000
-                : +d.max > +d.min && +d.max < 1000
-                  ? +d.min + Math.floor(Math.random() * (+d.max - +d.min + 1))
-                  : +d.min);
+        const typed = ci && ci.value !== '' && !(stRanged(k, d) && +ci.value <= 0);
+        nm.states[k] = typed ? +ci.value : +(m.states || {})[k] || stRollTurns(d);
       });
       if (nm.states.LeechSeed && !(m.states || {}).LeechSeed) {
         const sf = seedSrc(b, m);
@@ -28011,14 +28012,7 @@ ${(() => {
               k = b.dataset.nsadd1;
             const d = ((DB().states || {}).st || {})[k] || {};
             const n = Math.round(+o.n);
-            const c =
-              n > 0
-                ? Math.min(n, 999)
-                : d.min >= 1000 || !d.min
-                  ? 1000
-                  : +d.max > +d.min && +d.max < 1000
-                    ? +d.min + Math.floor(Math.random() * (+d.max - +d.min + 1))
-                    : +d.min;
+            const c = n > 0 ? Math.min(n, 999) : stRollTurns(d);
             const ns = Object.assign({}, m.states || {}, { [k]: c });
             await stSave(m, ns);
             if (k === 'LeechSeed') await A().set(P('seedFrom'), seedSrc(ctx().b, m));

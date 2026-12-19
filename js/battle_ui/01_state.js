@@ -174,6 +174,13 @@
   /* 11-27 20:09 망령 「버텨라!는 턴 종료 시까지 반감이 아니라 다음 공격 1회만 반감」: ② 반감은 ③(빈사 안 됨)과 같이 첫 공격에 쓰이면 끝 (flags.endureUsed) — ① 회피율 0 은 턴 종료까지 그대로 */
   const endHalf = m => !!(m && m.flags && m.flags.endure && !m.flags.endureUsed);
   const cntSt = (k, d) => !!(FX() && FX().isCountSt && FX().isCountSt(k, d)); /* 턴으로 줄지 않는 카운터 상태 */
+  /* 12-19 망령 「혼란을 손으로 걸 때 무작위 턴(-1)」: 지속 턴이 범위(혼란 1~4 …)인 상태 — 랭크·상태 창에서 턴 칸을 비우거나 0 이하(-1)면 범위에서 굴린다 */
+  const stRanged = (k, d) => !cntSt(k, d) && +d.min >= 1 && +d.max > +d.min && +d.max < 1000;
+  function stRollTurns(d) {
+    if (d.min >= 1000 || !d.min) return 1000;
+    if (+d.max > +d.min && +d.max < 1000) return +d.min + Math.floor(Math.random() * (+d.max - +d.min + 1));
+    return +d.min;
+  }
   function stockFix(m0, nm) {
     if (!FX() || !FX().stockOf) return '';
     const st = nm.states || {};

@@ -900,6 +900,7 @@ window.OM_ITEMS = (() => {
       }
       return { lines: L, st: ST };
     }
+    let stole = false;
     for (const h of hits || []) {
       const d = b.mons[h.id];
       if (!d || !h.hit || (d.id === aid && !(h.self && (kind === 'set' || kind === 'add')))) continue;
@@ -1055,21 +1056,22 @@ window.OM_ITEMS = (() => {
         if (stay.length) L.push(`${d.name} ${stay.join(' · ')} 그대로`);
         continue;
       }
+      /* 12-19 망령 「도둑질을 발동할 수 없는데도 상대 소지품이 뜬다」: 빼앗지 못하면 상대 소지품 이름을 줄에 적지 않는다 (로그 머리띠 아이콘 · 정보 공개 방지) — 이미 지녔으면 상대를 보지도 않는다 */
       if (kind === 'steal') {
+        if (nm(a.item)) {
+          if (!stole) L.push(`${hd} 이미 소지품을 지니고 있어 빼앗지 못했다`);
+          break;
+        }
         const keep = keepOf(d, h);
         const k = held(d).find(k => !locked(d, k) && !keep.has(nm(slotX(d, k).item)));
         if (k == null) continue;
-        const n = nm(slotX(d, k).item);
-        if (nm(a.item)) {
-          L.push(`${hd} 이미 소지품을 지니고 있어 「${n}」${J(n, '을', '를')} 빼앗지 못했다`);
-          continue;
-        }
         if (sticky(d)) {
-          L.push(`${hd} ${d.name} ${stickyWhy(d)} — 「${n}」${J(n, '을', '를')} 빼앗지 못했다`);
+          L.push(`${hd} ${d.name} ${stickyWhy(d)} — 소지품을 빼앗지 못했다`);
           continue;
         }
         const o = takeOut(d, k, 'steal', a.name, turn);
         putIn(a, o);
+        stole = true;
         L.push(`${hd} ${d.name} 의 「${o.name}」${J(o.name, '을', '를')} 빼앗았다`);
         continue;
       }
