@@ -232,6 +232,7 @@
   function watchAsks() {
     drawReroll();
     watchRedo();
+    watchPlots();
   }
   function draw() {
     drawRpBar();
