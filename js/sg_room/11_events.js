@@ -78,6 +78,7 @@
     if (D.control) return openControl(D.control);
     if (D.boss) return nextBoss(D.boss);
     if (D.waveoff) return clearWave(D.waveoff);
+    if (D.waveout) return waveDropOut(D.waveout);
     if (D.modpick) return openModPicker(D.modpick);
     if (D.moddel) return clearJudgeMod(...D.moddel.split('|'));
     if (D.infodel) return dropInfo(...D.infodel.split('|'));
@@ -173,7 +174,21 @@
     if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
   }
 
-  return { render, rpBar, myScene, logCard, seatNinjas, ninjaEntry, pullStands, syncStands, watchAsks, rpAct, renderSheets, renderHall, renderCycles };
+  return {
+    render,
+    rpBar,
+    myScene,
+    logCard,
+    seatNinjas,
+    ninjaEntry,
+    pullStands,
+    syncStands,
+    watchAsks,
+    rpAct,
+    renderSheets,
+    renderHall,
+    renderCycles
+  };
 })();
 /* 12-14 전체 검토: 채팅 창이 이 모듈보다 먼저 그려지면(새로고침 직후) 판정 줄이 카드가 아니라 글로만 나왔다 — 모듈이 오면 한 번 다시 그린다 */
 if (window.OM_APP && window.OM_APP.relog && window.OM_APP.ST.room) window.OM_APP.relog();

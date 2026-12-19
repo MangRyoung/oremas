@@ -65,10 +65,21 @@
   /* 파랑(규칙 9.08): 플롯이 공개된 전투 중의 펌블은 펌블 표 대신 파랑 — 그 라운드의 남은 행동 판정은 자동으로 실패(달성치 0)하고 새 라운드에 풀린다.
      【완전 성공】이나 「파랑 중에도 쓸 수 있다」는 인법은 파랑보다 먼저라, 칩을 눌러 풀 수 있게 둔다(본인 · GM) */
   const waveRoll = (c, calm) => !calm && phase() === 'open' && c.pos != null;
+  /* 12-19 시노비 피드백 「파랑(역지)로 셀프 추락 할 수 있게」: 파랑 칩 옆에 「스스로 탈락」 — 그 닌자를 다루는 사람(본인 · GM)만, 묻고 나서 전투에서 뺀다 */
   const waveHtml = c =>
-    (c.wave
-      ? `<button type="button" class="sgb-tag out" data-waveoff="${esc(c.id)}" title="파랑 — 이 라운드의 남은 행동 판정은 자동 실패. 새 라운드에 풀려요 (눌러서 풀기)">🌊 파랑</button>`
-      : '');
+    c.wave
+      ? `<button type="button" class="sgb-tag out" data-waveoff="${esc(c.id)}" title="파랑 — 이 라운드의 남은 행동 판정은 자동 실패. 새 라운드에 풀려요 (눌러서 풀기)">🌊 파랑</button>` +
+        (canEdit(c.id) && !c.out
+          ? `<button type="button" class="sgb-tag out" data-waveout="${esc(c.id)}" title="파랑 상태에서 스스로 전투에서 탈락해요">스스로 탈락</button>`
+          : '')
+      : '';
+  async function waveDropOut(id) {
+    const c = charOf(id);
+    if (!canEdit(id) || c.out) return;
+    if (!(await A().askOk(`${c.name} — 파랑 상태에서 스스로 전투에서 탈락할까요?`, '탈락', '그만'))) return;
+    await A().setMany([[path(id, 'out'), true], [path(id, 'wave'), null], ...followerOutOps(id)]);
+    A().sysLog(`🌊 ${c.name} — 파랑 상태에서 스스로 전투에서 탈락했어요`, 'battle');
+  }
   async function afterFumble(id, calm) {
     const c = charOf(id);
     if (!waveRoll(c, calm)) return rollFumbleTable(id);
