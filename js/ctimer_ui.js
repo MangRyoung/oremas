@@ -413,6 +413,19 @@ window.OM_CTIMER = (() => {
 .ctz .ctl{font-size:11px;flex:none}
 .ctmrow{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line,#333)}.ctmrow b{flex:1}.ctmrow i{font-style:normal;font-variant-numeric:tabular-nums;min-width:4.5em;text-align:right}
 @media (max-width:760px){#rpu_me .mebar{position:relative}#rpu_me .mebar>.ctim{position:absolute;top:8px;right:8px;z-index:2}.ctz{font-size:11px;gap:3px}.ctz .ctc{padding:2px 6px;gap:3px}.ctz .ctc b{max-width:4.5em}.ctz .ctb{padding:1px 5px}}`;
+  /* 12-19 포켓몬 방 제보 「PL들 씬 시작/멈춤이 고장」: 시계 칸을 0.5초(내 줄 · 채팅창 위) · 1초(설정 창)마다 innerHTML 로 통째로 바꿔,
+     누르는 사이(mousedown → mouseup)에 단추가 새것으로 갈려 click 이 단추에 닿지 않았다 — 남은 시간 글자(.ctt)만 바뀐 것이면 그 글자만 고친다 */
+  const TIME_RE = /<i class="ctt">([^<]*)<\/i>/g;
+  function paint(box, h) {
+    if (box._h === h) return;
+    const shape = h.replace(TIME_RE, '<i class="ctt"></i>');
+    const cells = box._shape === shape ? box.querySelectorAll('i.ctt') : null;
+    const texts = [...h.matchAll(TIME_RE)].map(m => m[1]);
+    if (cells && cells.length === texts.length) cells.forEach((cell, i) => (cell.textContent = texts[i]));
+    else box.innerHTML = h;
+    box._h = h;
+    box._shape = shape;
+  }
   function css() {
     if (document.getElementById('ctimcss')) return;
     const s = document.createElement('style');
@@ -427,7 +440,7 @@ window.OM_CTIMER = (() => {
       .filter(Boolean)
       .join(' ');
     const free = run && T.free;
-    return `<span class="${cls}${free ? ' free' : ''}" ${G ? `data-ct="start" data-s="${esc(s)}" title="${run ? (free ? '개인플 — 시간을 안 쓰는 씬' : T.since ? '지금 씬 주인 — 누르면 일시 정지' : '일시 정지 중 — 누르면 이어서') : '눌러서 이 사람 씬 시작'}"` : ''}>${run ? (free ? '∞' : T.since ? '▶' : '⏸') : ''}<b>${esc(nameOf(s))}</b><i>${free ? '개인플' : fmt(r)}</i></span>`;
+    return `<span class="${cls}${free ? ' free' : ''}" ${G ? `data-ct="start" data-s="${esc(s)}" title="${run ? (free ? '개인플 — 시간을 안 쓰는 씬' : T.since ? '지금 씬 주인 — 누르면 일시 정지' : '일시 정지 중 — 누르면 이어서') : '눌러서 이 사람 씬 시작'}"` : ''}>${run ? (free ? '∞' : T.since ? '▶' : '⏸') : ''}<b>${esc(nameOf(s))}</b><i class="ctt">${free ? '개인플' : fmt(r)}</i></span>`;
   }
   /* ① 채팅창 머리: 모두의 남은 시간 */
   function sideHtml(T, now) {
@@ -562,10 +575,7 @@ window.OM_CTIMER = (() => {
           if (id && id.nextSibling) bar.insertBefore(box, id.nextSibling);
           else bar.appendChild(box);
         }
-        if (box._h !== h) {
-          box.innerHTML = h;
-          box._h = h;
-        }
+        paint(box, h);
         return;
       } /* 11-15 개인플: 타이머가 꺼져 있으면 좌석이 바로 여닫는다 */
       if (!stage || !T || !T.on) {
@@ -587,10 +597,7 @@ window.OM_CTIMER = (() => {
             if (id && id.nextSibling) bar.insertBefore(box, id.nextSibling);
             else bar.appendChild(box);
           }
-          if (box._h !== h) {
-            box.innerHTML = h;
-            box._h = h;
-          }
+          paint(box, h);
         }
       }
       if (phone) {
@@ -605,10 +612,7 @@ window.OM_CTIMER = (() => {
             if (pb && pb.nextSibling) phone.insertBefore(sbox, pb.nextSibling);
             else phone.prepend(sbox);
           }
-          if (sbox._h !== h) {
-            sbox.innerHTML = h;
-            sbox._h = h;
-          }
+          paint(sbox, h);
         }
       }
       /* 알림: 1분 남음 · 시간 종료 — 각자 화면에서 한 번씩 (씬마다) */
@@ -658,6 +662,19 @@ window.OM_CTIMER = (() => {
     if (k === 'end') return end();
     if (k === 'open') return open();
   }
+  /* 12-19 포켓몬 방 제보 「1분 단위 말고 5분 10분, 혹은 지정해서 추가할 수 있도록」: 더하고 빼는 단추 표 + 「분…」(직접 적기 — 빼려면 음수) */
+  const ADJ_STEPS = [-5, -1, 1, 5, 10];
+  const adjButtonsHtml = s =>
+    ADJ_STEPS.map(
+      m => `<button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="${m * 60000}">${m > 0 ? '+' : '−'}${Math.abs(m)}분</button>`
+    ).join('') + `<button class="btn xs" data-m="adjask" data-s="${esc(s)}" title="몇 분을 더할지 직접 적는다 (빼려면 -3 처럼)">분…</button>`;
+  async function adjAsk(s) {
+    const v = prompt(`${nameOf(s)} — 몇 분을 더할까? (빼려면 -3 처럼)`, '');
+    if (v === null) return;
+    const min = parseFloat(String(v).replace(',', '.'));
+    if (!isFinite(min) || !min) return A().toast('분을 숫자로 적어 줘');
+    return adj(s, Math.round(min * 60000));
+  }
   /* ---------- 설정 창 (GM) ---------- */
   function open() {
     if (!gm()) return A().toast('장면 타이머는 GM 이 다룬다');
@@ -678,13 +695,13 @@ window.OM_CTIMER = (() => {
         ob.textContent = T.on ? '화면에서 숨기기' : '화면에 띄우기';
         ob.classList.toggle('pri', !T.on);
       }
-      el.innerHTML = L.length
+      const html = L.length
         ? L.map(
             s =>
-              `<div class="ctmrow"><b>${T.run === s ? (T.since ? '▶ ' : '⏸ ') : ''}${esc(nameOf(s))}</b><i>${fmt(rem(T, s, now))}</i><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="-60000">−1분</button><button class="btn xs" data-m="adj" data-s="${esc(s)}" data-d="60000">+1분</button><button class="btn xs ${T.run === s ? '' : 'pri'}" data-m="start" data-s="${esc(s)}">${T.run === s ? (T.free ? '∞ 개인플 중' : T.since ? '⏸ 멈춤' : '▶ 이어서') : '▶ 씬 시작'}</button>${T.run === s ? '' : `<button class="btn xs" data-m="startfree" data-s="${esc(s)}" title="씬은 열지만 이 사람 시간은 안 쓴다">∞ 개인플</button>`}${T.run === s ? `<button class="btn xs" data-m="end">■ 씬 종료</button>` : ''}<button class="btn xs ghost" data-m="hide" data-s="${esc(s)}" title="이 목록 · 스킬 체크 「누가」에서 뺀다">숨기기</button></div>`
+              `<div class="ctmrow"><b>${T.run === s ? (T.since ? '▶ ' : '⏸ ') : ''}${esc(nameOf(s))}</b><i class="ctt">${fmt(rem(T, s, now))}</i>${adjButtonsHtml(s)}<button class="btn xs ${T.run === s ? '' : 'pri'}" data-m="start" data-s="${esc(s)}">${T.run === s ? (T.free ? '∞ 개인플 중' : T.since ? '⏸ 멈춤' : '▶ 이어서') : '▶ 씬 시작'}</button>${T.run === s ? '' : `<button class="btn xs" data-m="startfree" data-s="${esc(s)}" title="씬은 열지만 이 사람 시간은 안 쓴다">∞ 개인플</button>`}${T.run === s ? `<button class="btn xs" data-m="end">■ 씬 종료</button>` : ''}<button class="btn xs ghost" data-m="hide" data-s="${esc(s)}" title="이 목록 · 스킬 체크 「누가」에서 뺀다">숨기기</button></div>`
           ).join('')
         : '<div class="small dim">아직 자리에 앉은 플레이어가 없다</div>';
-      el.innerHTML += hiddenRowHtml();
+      paint(el, html + hiddenRowHtml());
     };
     rows();
     const iv = setInterval(() => {
@@ -702,6 +719,7 @@ window.OM_CTIMER = (() => {
         await fill(md.querySelector('#ctBase').value);
       } else if (k === 'onoff') await setOn(!(T0() || {}).on);
       else if (k === 'adj') await adj(b.dataset.s, +b.dataset.d);
+      else if (k === 'adjask') await adjAsk(b.dataset.s);
       else if (k === 'hide' || k === 'unhide') await setHidden(b.dataset.s, k === 'hide');
       else if (k === 'start') {
         const t = T0() || {};
