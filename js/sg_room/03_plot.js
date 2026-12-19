@@ -29,6 +29,28 @@
       A().toast('플롯을 못 냈어요: ' + e.message);
     }
   }
+  /* 12-19 망령 「플롯 정했는데 정했다 알람이 안 뜨네요 … 전부 다 준비하면 알람 울리게 해」: ready 칸을 지켜보다가 남이 플롯을 내면 「○○ 플롯 정함」 토스트,
+     살아 있는 닌자가 모두 내면 GM 화면이 배틀 로그 【준비 완료】 줄을 남긴다 — 그 줄은 app.js notifyReady 가 모두에게 토스트 · 알림음 · 탭 제목으로 알린다.
+     어느 탭에서나 돌도록 watchAsks 에서 부른다. 처음 본 상태(새로고침 직후)는 알리지 않고 기억만 한다 */
+  const PLOT_SEEN = { round: 0, ids: null };
+  function watchPlots() {
+    if (phase() !== 'plot') {
+      PLOT_SEEN.ids = null;
+      return;
+    }
+    const live = chars().filter(c => !c.out);
+    const done = live.filter(c => ready(c.id));
+    const before = PLOT_SEEN.round === round() ? PLOT_SEEN.ids : null;
+    PLOT_SEEN.round = round();
+    PLOT_SEEN.ids = new Set(done.map(c => c.id));
+    if (!before) return;
+    const fresh = done.filter(c => !before.has(c.id));
+    const shown = fresh.filter(c => !plotter(c.id));
+    if (shown.length) A().toast(`${shown.map(c => c.name).join(' · ')} — 플롯 정함 (${done.length}/${live.length})`, 3000);
+    if (isGm() && fresh.length && done.length === live.length) {
+      A().sysLog('【준비 완료】 모든 닌자가 플롯을 정했다 — GM 의 「한꺼번에 공개」를 기다린다', 'battle');
+    }
+  }
   /* GM: 낸 플롯을 모아 한꺼번에 공개 — 토큰이 그 칸으로 간다 */
   async function reveal() {
     const live = chars().filter(c => !c.out);
