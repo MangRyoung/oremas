@@ -218,6 +218,7 @@ html[data-lt] .sgb-jb.special{--jbt:#eee}
 .sgb-pips i.off{background:var(--red,#e4002b);color:#fff;border-color:var(--red,#e4002b);text-decoration:line-through;opacity:.75}
 .sgb-pips i.ex{border-style:dashed}
 .sgb-emo.from{border-style:dashed}
+.sgb-emo.note{border-style:dotted;opacity:.85}
 .sgb-on .meid{display:none}
 /* 채팅의 판정 카드 */
 .sgj{border-left:4px solid var(--fg,#eee);padding:4px 0 4px 10px;display:flex;flex-direction:column;gap:3px;min-width:220px}

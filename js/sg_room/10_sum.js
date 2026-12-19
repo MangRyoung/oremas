@@ -68,6 +68,24 @@
     ).join('<i class="sgb-brk"></i>');
     return `<details class="sgb-emoedit"><summary class="sgb-emo">→ ${esc(charOf(otherId).name)} · ${esc(name)} <small>바꾸기</small></summary><div class="sgb-actline">${choices}<i class="sgb-brk"></i><button type="button" class="btn xs ghost" data-emoset="${esc(otherId)}|">감정 지우기</button></div></details>`;
   }
+  /* 12-19 시노비 피드백 「감정을 추가하거나 바꾸는 건 세션노트에서만 … 웹툴에서도」: 판정 없이 감정을 바로 적는 칸 — 아직 감정이 없는 상대를 고르고 종류를 누른다(setFeel 과 같은 길).
+     이미 맺은 감정은 위의 「바꾸기」로 */
+  function feelAddHtml(c) {
+    const others = chars().filter(t => t.id !== c.id && !(c.emo || {})[t.id]);
+    if (!others.length) return '';
+    const options = others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+    const choices = EMOTIONS.map(pair =>
+      pair.map(kind => `<button type="button" class="btn xs" data-emoadd="${kind}">${kind}</button>`).join('')
+    ).join('<i class="sgb-brk"></i>');
+    return `<details class="sgb-emoedit"><summary class="sgb-emo">＋ 감정 적기 <small>판정 없이</small></summary><div class="sgb-actline"><select data-emotarget>${options}</select><i class="sgb-brk"></i>${choices}</div></details>`;
+  }
+  /* 시트 인물란에만 있는 감정(이 방에 없는 인물) — 보기만, 고치는 곳은 세션 노트 */
+  function sheetFeelsHtml(c) {
+    const names = chars().map(t => t.name);
+    return ((sheetOf(c.id) || {}).persons || [])
+      .filter(p => p.emo && p.n && !names.includes(p.n))
+      .map(p => `<span class="sgb-emo note" title="세션 노트 시트 인물란">→ ${esc(p.n)} · ${esc(p.emo)} <small>시트</small></span>`);
+  }
   function sumFeelHtml(c) {
     const gave = Object.entries(c.emo || {})
       .filter(([otherId]) => charOf(otherId))
@@ -75,14 +93,34 @@
     const got = chars()
       .filter(t => t.id !== c.id && (t.emo || {})[c.id])
       .map(t => `<span class="sgb-emo from">← ${esc(t.name)} · ${esc(t.emo[c.id])}</span>`);
-    return gave.concat(got).length ? `<div class="sgb-emos">${gave.concat(got).join('')}</div>` : '';
+    const body = gave.concat(sheetFeelsHtml(c), got).join('') + feelAddHtml(c);
+    return body ? `<div class="sgb-emos">${body}</div>` : '';
   }
   async function setFeel(id, otherId, kind) {
     const c = charOf(id);
+    const was = (c.emo || {})[otherId] || '없음';
     await A().set(path(id, 'emo', otherId), kind || null);
     noteFeel(id, charOf(otherId).name, kind);
-    A().sysLog(`${c.name} — ${charOf(otherId).name}에 대한 감정: ${c.emo[otherId]} → ${kind || '지움'}`, 'battle');
+    A().sysLog(`${c.name} — ${charOf(otherId).name}에 대한 감정: ${was} → ${kind || '지움'}`, 'battle');
     openSummary(id, 'bg');
+  }
+  /* 12-19 시노비 피드백 「세션노트에서 감정 추가해도 웹툴에서 확인되지 않는」: 시트를 읽으면 인물란의 감정을 방의 맺은 감정(emo)에 맞춘다 — 인물 이름이 방의 닌자 이름과 같을 때만.
+     웹툴에서 맺거나 바꾼 감정은 시트에도 적히므로(noteFeel) 시트와 다르면 노트에서 고친 것 — 시트를 따른다. 시트 칸이 비어 있으면 방의 감정을 지우지 않는다. 고칠 수 있는 닌자만 */
+  function feelsFromSheets() {
+    return chars()
+      .filter(c => canEdit(c.id))
+      .flatMap(c =>
+        ((sheetOf(c.id) || {}).persons || [])
+          .map(p => [p, p.emo && chars().find(t => t.id !== c.id && t.name === (p.n || '').trim())])
+          .filter(([p, other]) => other && (c.emo || {})[other.id] !== p.emo)
+          .map(([p, other]) => [path(c.id, 'emo', other.id), p.emo])
+      );
+  }
+  async function syncFeels() {
+    const ops = feelsFromSheets();
+    if (!ops.length) return;
+    await A().setMany(ops);
+    A().toast(`세션 노트 시트의 감정 ${ops.length}개를 받았어요`);
   }
   /* 12-01 16:42 망령 (요약 그림) 「여기서 회복 기능이나 소지품 소모도 있긴 해야 할듯」 · 16:43 「여기서도 인법 쓸 수 있게」:
      요약 머리 아래에 상태 패널(panelHtml — 생명력 칸 · 상태이상 · 소지품)을 그대로 두고, 인법 · 오의 카드마다 「쓰기」(행동 창을 그 탭으로 연다).
@@ -102,13 +140,23 @@
     };
     let tabNow = tabKey || SUM_TABS[0][0];
     showTab(tabNow);
+    if (!tabKey) refreshSummary(id, modal, () => tabNow);
     modal.addEventListener('click', e => {
       const feel = e.target.closest('[data-emoset]');
       if (feel) return setFeel(id, ...feel.dataset.emoset.split('|'));
+      const add = e.target.closest('[data-emoadd]');
+      if (add) return setFeel(id, modal.querySelector('[data-emotarget]').value, add.dataset.emoadd);
       const tab = e.target.closest('[data-sumtab]');
       if (tab) return showTab((tabNow = tab.dataset.sumtab));
       if (!e.target.closest('button') || e.target.closest('[data-x]')) return;
       onClick(e);
       setTimeout(() => modal.isConnected && modal.querySelector('.sgb-sum') && openSummary(id, tabNow), 400);
     });
+  }
+  /* 12-19 시노비 피드백: 한 장 요약을 열 때 시트를 다시 읽는다 — 노트에서 고친 감정 · 인물란이 페이지를 새로 열지 않아도 보이게. 바뀐 것이 있을 때만 다시 그린다 */
+  async function refreshSummary(id, modal, tabOf) {
+    const before = JSON.stringify([sheetOf(id), charOf(id).emo]);
+    await loadSheets(true);
+    const after = JSON.stringify([sheetOf(id), (charOf(id) || {}).emo]);
+    if (before !== after && modal.isConnected && modal.querySelector('.sgb-sum')) openSummary(id, tabOf());
   }

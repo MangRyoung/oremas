@@ -4,14 +4,16 @@
      시트(특기 · 인법 · 오의)는 방 상태에 넣지 않고 이어 둔 노트에서 읽어 이 브라우저에만 둔다: GM 은 온 시트, PL 은 공개 쪽 + 자기 것 */
   const X = () => window.NT_SG_DB;
   const SHEETS = { key: '', map: {} };
-  async function loadSheets() {
+  /* 12-19 시노비 피드백 「세션노트에서 감정 추가해도 웹툴의 감정/배경 항목에서 확인되지 않는」: fresh = 같은 방 · 같은 닌자여도 다시 읽는다(한 장 요약을 열 때).
+     읽은 뒤 시트 인물란의 감정을 방의 맺은 감정에 맞춘다(syncFeels) */
+  async function loadSheets(fresh) {
     const key =
       A().ST.room +
       '|' +
       chars()
         .map(c => c.id)
         .join(',');
-    if (SHEETS.key === key || !chars().length) return;
+    if ((SHEETS.key === key && !fresh) || !chars().length) return;
     SHEETS.key = key;
     try {
       const camp = await window.OM_NOTES.linked();
@@ -20,6 +22,7 @@
       for (const c of chars()) {
         SHEETS.map[c.id] = (pick('pcp', c.id) || {}).sg || pick('sgn', c.id) || (pick('pc', c.id) || {}).sg || pick('sgnp', c.id) || null;
       }
+      await syncFeels();
     } catch (e) {}
     draw();
   }
