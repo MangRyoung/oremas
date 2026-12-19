@@ -70,9 +70,17 @@
     c.wave
       ? `<button type="button" class="sgb-tag out" data-waveoff="${esc(c.id)}" title="파랑 — 이 라운드의 남은 행동 판정은 자동 실패. 새 라운드에 풀려요 (눌러서 풀기)">🌊 파랑</button>` +
         (canEdit(c.id) && !c.out
-          ? `<button type="button" class="sgb-tag out" data-waveout="${esc(c.id)}" title="파랑 상태에서 스스로 전투에서 탈락해요">스스로 탈락</button>`
+          ? `<button type="button" class="sgb-tag ${c.waveSkip ? 'ok' : ''}" data-waveskip="${esc(c.id)}" title="파랑 영향 무시 — 다음 판정 한 번은 파랑 없이 굴려요(「파랑 중에도 판정할 수 있다」 효과). 다시 누르면 거둬요">${c.waveSkip ? '파랑 무시 ✓' : '파랑 무시'}</button>` +
+            `<button type="button" class="sgb-tag out" data-waveout="${esc(c.id)}" title="파랑 상태에서 스스로 전투에서 탈락해요">스스로 탈락</button>`
           : '')
       : '';
+  /* 12-19 시노비 피드백 「파랑일 때 파랑 영향 없이 판정 가능하게 … 파랑 영향 무시~ 란 특수룰은 좀 자주 나오는 편」: 파랑은 그대로 두고 다음 판정 한 번만 넘긴다(waveSkip — 판정 때 지운다) */
+  async function toggleWaveSkip(id) {
+    const c = charOf(id);
+    if (!canEdit(id) || !c.wave) return;
+    await A().set(path(id, 'waveSkip'), c.waveSkip ? null : true);
+    A().sysLog(`🌊 ${c.name} — ${c.waveSkip ? '파랑 무시를 거뒀어요' : '다음 판정 한 번은 파랑 영향 없이 굴려요'}`, 'battle');
+  }
   async function waveDropOut(id) {
     const c = charOf(id);
     if (!canEdit(id) || c.out) return;
@@ -88,12 +96,20 @@
   }
   async function clearWave(id) {
     if (!canEdit(id)) return;
-    await A().set(path(id, 'wave'), null);
+    await A().setMany([
+      [path(id, 'wave'), null],
+      [path(id, 'waveSkip'), null]
+    ]);
     A().sysLog(`${charOf(id).name} — 파랑을 풀었어요`, 'battle');
   }
   /* 파랑 중의 판정: 굴리지 않고 실패로 적는다 → 돌려주는 값 (파랑이 아니면 null) */
   function waveFail(c, tag, calm) {
     if (!c.wave || !waveRoll(c, calm)) return null;
+    if (c.waveSkip) {
+      A().set(path(c.id, 'waveSkip'), null);
+      A().sysLog(`${tag} — 🌊 파랑 무시: 이번 판정은 파랑 없이 굴려요`, 'battle');
+      return null;
+    }
     A().sysLog(`【판정】 ${tag} — 🌊 파랑 중: 자동 실패(달성치 0)`, 'battle');
     return { ok: false, fumble: false, special: false };
   }

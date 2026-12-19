@@ -385,11 +385,33 @@ window.OM_SG_UI = (() => {
       window.OM_CUTIN.phase('플롯 공개', `라운드 ${round()}`, true);
     } catch (e) {}
   }
+  /* 12-19 시노비 피드백 「턴 시작 후 플롯 이동도 가능해야」: 공개 뒤 속도 칸 옮기기는 GM 과 그 닌자를 다루는 사람 — 옮긴 것은 배틀 로그에 남긴다 */
+  async function movePlot(id, pos) {
+    const c = charOf(id);
+    if (!canEdit(id) || c.pos === pos) return;
+    await A().set(path(id, 'pos'), pos);
+    A().sysLog(`【플롯 이동】 ${c.name} — ${c.pos == null ? '대기' : '속도 ' + c.pos} → ${pos == null ? '대기' : '속도 ' + pos}`, 'battle');
+  }
+  /* 12-19 시노비 피드백 「라운드 종료 타이밍이 있어야 할 듯 … 이때 들어가는 처리들이 좀 있기도 해서 (예: 극지, 유도)」:
+     공개(open) → GM 의 「라운드 끝」(phase 'end' — 토큰은 이번 라운드 칸에 남는다) → 「다음 라운드」. 라운드 끝 처리(미뤄 둔 대미지 · 폭위/군세 · 전장(극지) · 맹독/기아)는
+     「라운드 끝」에서 하고, 인법 · 상태이상 · 전장 글에 「라운드 끝/종료」가 적힌 것은 알림 줄로 띄운다(처리는 사람이) */
+  async function roundEnd() {
+    if (phase() !== 'open') return;
+    await A().set(['battle', 'sg', 'phase'], 'end');
+    A().sysLog(`【라운드 ${round()} 끝】 라운드 끝 처리를 해요 — 끝나면 GM 이 「다음 라운드」`, 'battle');
+    await roundEndSteps();
+    roundEndNotes();
+  }
+  async function roundEndSteps() {
+    await releaseHeld();
+    await bossRoundEnd();
+    await fieldRoundRoll();
+    roundEndRolls();
+  }
   async function nextRound(end) {
     if (end) await recordHall();
-    await releaseHeld();
-    if (!end) await bossRoundEnd();
-    if (!end) await fieldRoundRoll();
+    if (!end && phase() === 'open') await roundEndSteps();
+    else await releaseHeld();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
     chars().forEach(c =>
       ops.push(
@@ -402,8 +424,8 @@ window.OM_SG_UI = (() => {
       )
     );
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'ougiWait'], null], [['battle', 'sg', 'peek'], null]);
-    if (!end) roundEndRolls();
-    else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
+    chars().forEach(c => ops.push([path(c.id, 'waveSkip'), null]));
+    if (end) chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     /* 12-14 전체 검토: 쓰는 순간 방 상태가 바로 바뀌므로 다음 라운드 수는 쓰기 전에 잡는다(알림이 한 라운드 앞서 나갔다) */
     const nextNo = end ? 1 : round() + 1;
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], nextNo], [['ready'], {}]);
@@ -713,7 +735,7 @@ window.OM_SG_UI = (() => {
       .join(' · ');
     const face = j.img ? `<span class="sgb-face" style="background-image:url('${cssu(j.img)}')"></span>` : '';
     const notes = (j.notes || []).map(line => `<div class="sgj-note">${esc(line)}</div>`).join('');
-    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${dieHtml(j, 0)}${dieHtml(j, 1)}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}</div>${notes}</div>`;
+    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${dieHtml(j, 0)}${dieHtml(j, 1)}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}${j.t ? `<button type="button" class="sgj-undo" data-sgundo="${esc(j.t)}" title="방금 굴린 판정을 없던 일로 — 가장 최근 판정 · 3분 안">↩ 취소</button>` : ''}</div>${notes}</div>`;
   }
   /* ── 조각 04_reroll.js — 다시 굴림 묻기: 신통환 · 둔갑부 ── */
   /* 12-01 망령 「응」(판정을 굴린 직후 쓸 수 있는 사람 화면에 「다시 굴릴까요」를 띄우고, 그동안 결과 적용을 멈춘다):
@@ -813,6 +835,7 @@ window.OM_SG_UI = (() => {
     'recallMod',
     'recalled',
     'wave',
+    'waveSkip',
     'slump',
     'yoma',
     'forms',
@@ -859,19 +882,21 @@ window.OM_SG_UI = (() => {
     if (item === '둔갑부' && last.id === id) return '둔갑부는 다른 닌자가 방금 굴린 판정에만 써요';
     return '';
   }
-  async function runRedo(why, dice) {
+  /* cancel = 다시 굴리지 않고 되돌리기만(판정 취소) */
+  async function runRedo(why, dice, cancel) {
     const redo = REDO;
     REDO = null;
     await A().setMany(restoreOps(redo.snap).concat([[['battle', 'sg', 'redo'], null]]));
-    const how = dice ? `주사위를 ${dice.join(' · ')}(으)로 바꿔요` : '다시 굴려요';
+    const how = cancel ? '판정을 없던 일로 해요' : dice ? `주사위를 ${dice.join(' · ')}(으)로 바꿔요` : '다시 굴려요';
     A().sysLog(`↩ ${meta().lastJudge.tag} — 판정 결과를 되돌리고 ${how} (${why})`, 'battle');
+    if (cancel) return A().set(['battle', 'sg', 'lastJudge'], null);
     return redo.again(why, dice);
   }
   /* dice 를 주면 다시 굴리지 않고 그 눈으로 판정을 다시 한다(주사위 바꾸기) */
-  async function redoJudge(id, why, dice) {
+  async function redoJudge(id, why, dice, cancel) {
     const last = meta().lastJudge;
-    if (REDO && REDO.t === last.t) return runRedo(why, dice);
-    await A().set(['battle', 'sg', 'redo'], { t: last.t, why, dice: dice || null });
+    if (REDO && REDO.t === last.t) return runRedo(why, dice, cancel);
+    await A().set(['battle', 'sg', 'redo'], { t: last.t, why, dice: dice || null, cancel: !!cancel });
     setTimeout(() => {
       if ((meta().redo || {}).t !== last.t) return;
       A().set(['battle', 'sg', 'redo'], null);
@@ -880,7 +905,20 @@ window.OM_SG_UI = (() => {
   }
   function watchRedo() {
     const asked = meta().redo;
-    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why, asked.dice);
+    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why, asked.dice, asked.cancel);
+  }
+  /* 12-19 시노비 피드백 「오의파훼 주사위를 취소하는 기능」: 판정 카드의 「↩ 취소」 — 가장 최근 판정(같은 라운드 · 3분 안)을 굴리기 전 모습으로 되돌린다.
+     오의 파훼면 파훼 전의 오의 대기(ougiNow)로, 대미지 · 상태이상 · 회피 대기도 함께 돌아온다. 주사위 바꾸기와 같은 길(redoJudge)이고 다시 굴리지는 않는다 */
+  async function cancelJudge(t) {
+    const last = meta().lastJudge;
+    if (!isGm() && !A().ST.seat) return A().toast('판정 취소는 GM 과 자리에 앉은 사람만 할 수 있어요');
+    if (!last || String(last.t) !== String(t) || last.round !== round() || Date.now() - last.t > REDO_LIMIT) {
+      return A().toast('판정 취소는 방금 굴린 판정만 할 수 있어요 (가장 최근 판정 · 3분 안)');
+    }
+    if (!(await A().askOk(`${last.tag}\n이 판정을 취소할까요? 판정 뒤에 생긴 일(대미지 · 파훼 · 상태이상 …)도 되돌려요.`, '취소하기', '그만')))
+      return;
+    const who = isGm() ? 'GM' : (charOf(A().ST.seat) || {}).name || 'PL';
+    redoJudge(last.id, who + ' 취소', null, true);
   }
   /* 12-01 19:05 망령 「주사위 클릭하면 변경할 수 있게」: 판정 카드의 주사위를 누르면 눈(1~6)을 고르는 창 — 고르면 그 판정의 결과를 되돌리고 바꾼 눈으로 다시 판정한다(뒤 처리까지 · redoJudge).
      닌구와 같은 틀이라 방에서 가장 최근 판정 · 같은 라운드 · REDO_LIMIT 안에서만. GM 과 자리에 앉은 PL 이 누를 수 있다. 카드는 채팅 어디에나 뜨므로 문서에 한 번만 단다 */
@@ -911,6 +949,8 @@ window.OM_SG_UI = (() => {
   document.addEventListener('click', e => {
     const die = e.target.closest('[data-sgdie]');
     if (die) openDie(die.dataset.sgdie);
+    const undo = e.target.closest('[data-sgundo]');
+    if (undo) cancelJudge(undo.dataset.sgundo);
   });
   /* ── 조각 04_wave.js — 레귤레이션 · 펌블 표 · 파랑 · 회상 장면 ── */
   /* 12-01 20:36 망령 「이것들도 보충 해둬」 — 레귤레이션(battle.sg.reg): 전국편이면 무작위 상태이상을 「전국 상태이상 표」로 굴린다(규칙 자료 H 명세 F3 R2).
@@ -984,9 +1024,17 @@ window.OM_SG_UI = (() => {
     c.wave
       ? `<button type="button" class="sgb-tag out" data-waveoff="${esc(c.id)}" title="파랑 — 이 라운드의 남은 행동 판정은 자동 실패. 새 라운드에 풀려요 (눌러서 풀기)">🌊 파랑</button>` +
         (canEdit(c.id) && !c.out
-          ? `<button type="button" class="sgb-tag out" data-waveout="${esc(c.id)}" title="파랑 상태에서 스스로 전투에서 탈락해요">스스로 탈락</button>`
+          ? `<button type="button" class="sgb-tag ${c.waveSkip ? 'ok' : ''}" data-waveskip="${esc(c.id)}" title="파랑 영향 무시 — 다음 판정 한 번은 파랑 없이 굴려요(「파랑 중에도 판정할 수 있다」 효과). 다시 누르면 거둬요">${c.waveSkip ? '파랑 무시 ✓' : '파랑 무시'}</button>` +
+            `<button type="button" class="sgb-tag out" data-waveout="${esc(c.id)}" title="파랑 상태에서 스스로 전투에서 탈락해요">스스로 탈락</button>`
           : '')
       : '';
+  /* 12-19 시노비 피드백 「파랑일 때 파랑 영향 없이 판정 가능하게 … 파랑 영향 무시~ 란 특수룰은 좀 자주 나오는 편」: 파랑은 그대로 두고 다음 판정 한 번만 넘긴다(waveSkip — 판정 때 지운다) */
+  async function toggleWaveSkip(id) {
+    const c = charOf(id);
+    if (!canEdit(id) || !c.wave) return;
+    await A().set(path(id, 'waveSkip'), c.waveSkip ? null : true);
+    A().sysLog(`🌊 ${c.name} — ${c.waveSkip ? '파랑 무시를 거뒀어요' : '다음 판정 한 번은 파랑 영향 없이 굴려요'}`, 'battle');
+  }
   async function waveDropOut(id) {
     const c = charOf(id);
     if (!canEdit(id) || c.out) return;
@@ -1002,12 +1050,20 @@ window.OM_SG_UI = (() => {
   }
   async function clearWave(id) {
     if (!canEdit(id)) return;
-    await A().set(path(id, 'wave'), null);
+    await A().setMany([
+      [path(id, 'wave'), null],
+      [path(id, 'waveSkip'), null]
+    ]);
     A().sysLog(`${charOf(id).name} — 파랑을 풀었어요`, 'battle');
   }
   /* 파랑 중의 판정: 굴리지 않고 실패로 적는다 → 돌려주는 값 (파랑이 아니면 null) */
   function waveFail(c, tag, calm) {
     if (!c.wave || !waveRoll(c, calm)) return null;
+    if (c.waveSkip) {
+      A().set(path(c.id, 'waveSkip'), null);
+      A().sysLog(`${tag} — 🌊 파랑 무시: 이번 판정은 파랑 없이 굴려요`, 'battle');
+      return null;
+    }
     A().sysLog(`【판정】 ${tag} — 🌊 파랑 중: 자동 실패(달성치 0)`, 'battle');
     return { ok: false, fumble: false, special: false };
   }
@@ -1338,8 +1394,10 @@ window.OM_SG_UI = (() => {
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
   const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
-  /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다 */
-  const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
+  /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다.
+     12-19 시노비 피드백 「간격 수정 기능 필요」(비행 우산처럼 공격 인법 간격을 늘리는 서포트 · 장비): 행동 칸 머리의 「간격 +」(rangeUp)를 그 닌자의 공격 인법 간격에 더한다 */
+  const rangeOf = (n, c) =>
+    /^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? (+fieldFx().range || 0) + (c ? +c.rangeUp || 0 : 0) : 0) : null;
   /* 12-01 20:36 망령 「이것들도 보충 해둬」 — 규칙 자료 H 명세 「전투 코스트」: 플롯 때는 쓴 코스트 합계가 6 이하, 플롯 공개 뒤에는 플롯 때 쓴 것까지 합쳐 지금 플롯치 이하.
      코스트 없음 · 0 인 인법은 이미 넘었어도 쓸 수 있다. 상한을 올리는 효과는 모두 더한다(costUp — 행동 칸 머리의 「상한 +」에 적는다). 전투 밖(속도가 없음)은 따지지 않는다 */
   const PLOT_COST_MAX = 6;
@@ -1463,6 +1521,32 @@ window.OM_SG_UI = (() => {
   }
   /* 12-01 16:58 망령 「접근전 대미지도 받는 사람이 받게 해둬」: 접근전 대미지는 바로 깎지 않고 맞은 닌자에 점수만 걸어 둔다(sg.hurt) —
      받는 쪽(그 자리의 PL, 자리가 비었으면 GM) 화면에 창이 떠서 직접 1D6 을 굴린다(openHurt → rollMelee) */
+  /* 12-19 시노비 피드백 「자체적으로 피해를 받는 기능 … 접근전 사격전 나눠서」: 패널의 「＋ 피해」 — 내 닌자가 스스로(인법 대가 · 효과) 대미지를 받는다.
+     접근전은 1D6 창(meleeDamage), 사격전은 본인이 분야를 고른다(shotDamage 의 고르는 사람 = 자기) */
+  function openSelfHurt(id) {
+    const c = charOf(id);
+    const modal = A().openModal(
+      `<h3>스스로 대미지 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">인법의 대가 · 효과로 내가 받는 대미지예요. 접근전은 1D6 으로, 사격전은 내가 분야를 골라요.</div><div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><label class="small">점수 <input type="number" data-selfn min="1" max="12" value="1" style="width:56px"></label><button type="button" class="btn sm pri" data-selfkind="접근전">접근전</button><button type="button" class="btn sm pri" data-selfkind="사격전">사격전</button></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn ghost" data-x>닫기</button></div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('[data-selfkind]');
+      if (!b) return;
+      const n = Math.max(1, Math.min(12, +modal.querySelector('[data-selfn]').value || 1));
+      A().closeModal();
+      A().sysLog(`${c.name} — 스스로 ${b.dataset.selfkind} 대미지 ${n}점`, 'battle');
+      if (b.dataset.selfkind === '접근전') meleeDamage(id, n);
+      else shotDamage(id, n, id);
+    });
+  }
+  /* 12-19 시노비 피드백 「피해를 나중에 대신 취소하거나」: 아직 굴리지 · 고르지 않은 대미지(hurt · shot)를 지운다 — 맞은 닌자를 다루는 사람 · 분야를 고를 사람 · GM.
+     이미 잃은 생명력은 생명력 칸을 눌러 되살린다 */
+  async function cancelHurt(id, kind) {
+    const c = charOf(id);
+    const what = kind === 'hurt' ? `접근전 ${+c.hurt}점` : `${shotKind(c)} ${+(c.shot || {}).n}점`;
+    if (!(await A().askOk(`${c.name}에게 걸린 ${what} 대미지를 취소할까요?`, '취소하기', '그만'))) return;
+    await A().set(path(id, kind), null);
+    A().sysLog(`↩ ${c.name} — 걸려 있던 ${what} 대미지를 취소했어요`, 'battle');
+  }
   async function meleeDamage(id, points) {
     const c = charOf(id);
     await A().set(path(id, 'hurt'), (+c.hurt || 0) + points);
@@ -2084,7 +2168,8 @@ window.OM_SG_UI = (() => {
     const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${costLimit(c) != null ? '/' + costLimit(c) : ''}<span title="코스트 상한을 올리는 효과의 합 — 여러 효과는 모두 더해요">＋<input type="number" data-f="costUp" min="0" max="20" value="${+c.costUp || 0}"></span></label>`;
     const fumble = `<label class="sgb-stat" title="펌블치 — 눌러서 고쳐요(인법 · 배경 효과 등)"><small>펌블</small><input type="number" data-f="fumble" min="2" max="12" value="${fumbleOf(c)}"></label>`;
     const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
-    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
+    const range = `<label class="sgb-stat" title="공격 인법의 간격을 늘리는 효과의 합(비행 우산 등) — 라운드가 넘어가도 남으니 효과가 끝나면 0 으로"><small>간격</small>＋<input type="number" data-f="rangeUp" min="-6" max="6" value="${+c.rangeUp || 0}"></label>`;
+    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${range}${fumble}${special}</div>`;
   }
   /* 12-01 15:40 망령 「판정 표를 첨부시키고 좀 더 시각적으로 … 특기는 특기표 칸 칠해둔걸 보여줘야 … 판정 값은 어떻게 편하게 보라고?」:
      특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
@@ -2132,7 +2217,7 @@ window.OM_SG_UI = (() => {
     const goal = X() && X().POS[n.skill] ? targetOf(c.id, n.skill) : null;
     const metas = [
       `《${n.skill || '없음'}》`,
-      `간격 ${n.range || '없음'}`,
+      `간격 ${n.range || '없음'}${rangeOf(n, c) != null && rangeOf(n, c) !== +n.range ? ` → ${rangeOf(n, c)}` : ''}`,
       `코스트 ${n.cost || '없음'}`,
       usedThisRound(c, n) ? '이번 라운드 사용함' : ''
     ]
@@ -2192,7 +2277,7 @@ window.OM_SG_UI = (() => {
     const curse = lockedOf(c, 'ninpo_lock');
     const others = chars().filter(t => t.id !== id && !t.out);
     const foes = n => {
-      const range = rangeOf(n);
+      const range = rangeOf(n, c);
       return others.filter(t => c.pos == null || t.pos == null || canReach(c, t, range));
     };
     const ninpo = (sheet.ninpo || []).map((n, i) => ninpoCardHtml(c, n, i, foes(n), curse.includes(n.n))).join('') + ritesHtml(c, sheet);
@@ -2298,6 +2383,11 @@ window.OM_SG_UI = (() => {
       const value = Math.max(0, +e.target.value || 0);
       A().set(path(id, 'costUp'), value || null);
       A().sysLog(`${charOf(id).name} — 코스트 상한 +${value}`, 'battle');
+    };
+    field('rangeUp').onchange = e => {
+      const value = Math.max(-6, Math.min(6, +e.target.value || 0));
+      A().set(path(id, 'rangeUp'), value || null);
+      A().sysLog(`${charOf(id).name} — 공격 인법 간격 ${value >= 0 ? '+' : ''}${value}`, 'battle');
     };
     field('fumble').onchange = e => {
       const c = charOf(id);
@@ -2516,6 +2606,23 @@ window.OM_SG_UI = (() => {
     const hit = roll <= round();
     await A().sysLog(`전장 ${meta().field} — 1D6 = ${roll} / 지난 라운드 ${round()} → ${hit ? '모두 접근전 대미지 1' : '무사'}`, 'battle');
     if (hit) for (const c of chars().filter(x => !x.out && x.pos != null)) await meleeDamage(c.id, 1);
+  }
+  /* 12-19 시노비 피드백 「라운드 종료 타이밍」: 라운드 끝에 처리할 글이 있는 인법 · 상태이상 · 전장을 알림 줄로(맹독 · 기아 · 극지처럼 자동인 것은 뺀다).
+     글을 읽어 고르는 꼴은 표 하나 — 새 꼴은 ROUND_END_WORDS 에 줄을 더한다 */
+  const ROUND_END_WORDS = [/라운드\s*(?:의\s*)?(?:끝|종료)/, /라운드가\s*(?:끝나|종료)/];
+  const atRoundEnd = text => ROUND_END_WORDS.some(re => re.test(text || ''));
+  function roundEndNotes() {
+    const lines = [];
+    for (const c of chars().filter(x => !x.out)) {
+      ((sheetOf(c.id) || {}).ninpo || []).filter(n => atRoundEnd(n.fx)).forEach(n => lines.push(`${c.name} 「${n.n}」 — ${n.fx}`));
+      [...new Set(c.hencho || [])]
+        .map(henOf)
+        .filter(h => !/^round_/.test(h.auto || '') && atRoundEnd(h.fx))
+        .forEach(h => lines.push(`${c.name} ${h.icon || ''} ${h.n} — ${h.fx}`));
+    }
+    const field = fieldOf(meta().field || '평지');
+    if (atRoundEnd(field.memo)) lines.push(`전장 ${meta().field} — ${field.memo}`);
+    if (lines.length) A().sysLog(`【라운드 끝 효과 확인】 손으로 처리해 주세요\n${lines.join('\n')}`, 'battle');
   }
   /* 사이클 끝(GM): 회복 특기가 있는 상태이상마다 회복 판정 — 성공하면 그 상태이상이 풀린다 */
   async function cureRolls(c) {
@@ -2811,8 +2918,8 @@ window.OM_SG_UI = (() => {
       ? `<button type="button" class="sgb-item add" data-modpick="${esc(c.id)}" title="판정 보정 걸기 — 펌블 표 사이클 −1 · 감정 · 연출 수정">＋ 보정</button>`
       : '';
     const speed =
-      isGm() && phase() === 'open'
-        ? `<select data-pos="${esc(c.id)}" title="속도 칸 옮기기 (0 · 7 은 인법 · 오의 효과일 때)"><option value="">대기</option>${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<option ${c.pos === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`
+      E && phase() === 'open'
+        ? `<select data-pos="${esc(c.id)}" title="플롯(속도 칸) 옮기기 — 인법 · 오의 효과로 공개 뒤에 옮길 때 (0 · 7 은 효과일 때만)"><option value="">대기</option>${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<option ${c.pos === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`
         : c.pos != null
           ? `<span class="sgb-spd">속도 ${c.pos}</span>`
           : '';
@@ -2837,11 +2944,19 @@ window.OM_SG_UI = (() => {
       (fallen(c) || c.lastStrike) && E
         ? `<button type="button" class="btn xs sgb-evade" data-fall="${esc(c.id)}">생명력 0 — ${c.lastStrike ? '최후의 일격 쓰기' : '행동불능 · 유언 · 최후의 일격'}</button>`
         : '';
+    const cancelBtn = kind =>
+      `<button type="button" class="btn xs ghost" data-hurtcancel="${esc(c.id)}|${kind}" title="걸린 대미지 취소 — 대신 받기 · 무효 효과 등">취소</button>`;
     const hurtBtn =
-      +c.hurt && !c.out && E ? `<button type="button" class="btn xs sgb-evade" data-hurt="${esc(c.id)}">접근전 ${+c.hurt}점 — 굴리기</button>` : '';
+      +c.hurt && !c.out && E
+        ? `<button type="button" class="btn xs sgb-evade" data-hurt="${esc(c.id)}">접근전 ${+c.hurt}점 — 굴리기</button>${cancelBtn('hurt')}`
+        : '';
     const shot =
-      c.shot && !c.out && (isGm() || mine(c.shot.by))
-        ? `<button type="button" class="btn xs sgb-evade" data-shot="${esc(c.id)}">${shotKind(c)} ${+c.shot.n}점 — 분야 고르기</button>`
+      c.shot && !c.out && (isGm() || mine(c.shot.by) || E)
+        ? `${isGm() || mine(c.shot.by) ? `<button type="button" class="btn xs sgb-evade" data-shot="${esc(c.id)}">${shotKind(c)} ${+c.shot.n}점 — 분야 고르기</button>` : `<span class="sgb-tag">${shotKind(c)} ${+c.shot.n}점 대기</span>`}${cancelBtn('shot')}`
+        : '';
+    const selfHurt =
+      E && !c.out
+        ? `<button type="button" class="sgb-item add" data-selfhurt="${esc(c.id)}" title="스스로 대미지 받기 — 접근전 · 사격전">＋ 피해</button>`
         : '';
     const locks = (c.locks || []).length ? `<div class="sgb-locks">봉인 · ${c.locks.map(l => esc(l.what)).join(' · ')}</div>` : '';
     const act = E && !c.out ? `<button type="button" class="btn xs pri" data-act="${esc(c.id)}">행동</button>` : '';
@@ -2863,10 +2978,11 @@ window.OM_SG_UI = (() => {
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(PC 는 모두 · NPC 는 GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${selfHurt}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
+    if (phase() === 'end') return `<div class="sgb-note">라운드 끝 — 라운드 끝 효과를 처리하고 GM 이 「다음 라운드」를 눌러요.</div>`;
     if (phase() !== 'plot')
       return `<div class="sgb-note">플롯이 공개됐어요 — 속도가 높은 쪽부터 행동해요. 같은 칸은 동시 행동이에요. 내 행동은 왼쪽 칸에서 해요.</div>`;
     if (!L.length) return `<div class="sgb-note">${chars().length ? '플롯을 정할 내 닌자가 없어요 — 「자리」에서 내 닌자에 앉아 주세요.' : ''}</div>`;
@@ -2875,11 +2991,18 @@ window.OM_SG_UI = (() => {
       return `<div class="sgb-plot"><b>${esc(c.name)}</b>${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="sgb-pb ${+MY.plots[c.id] === n ? 'sel' : ''}" data-plot="${esc(c.id)}|${n}" ${done ? 'disabled' : ''}>${n}</button>`).join('')}<button type="button" class="btn sm ${done ? 'ghost' : 'pri'}" data-plotgo="${esc(c.id)}">${done ? '다시 정하기' : '플롯 정하기'}</button><small class="muted">공개 전까지 나와 GM 만 봐요</small></div>`;
     }).join('');
   }
+  /* 12-19 「라운드 종료 타이밍」: GM 단추는 차례대로 한꺼번에 공개 → 라운드 끝 → 다음 라운드 */
+  const GM_STEP = {
+    plot: `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>`,
+    open: `<button class="btn sm pri" data-rend title="이번 라운드 행동이 다 끝났으면 — 라운드 끝 처리(전장 · 맹독/기아 · 라운드 끝 효과)를 해요">라운드 끝</button>`,
+    end: `<button class="btn sm pri" data-next>다음 라운드</button>`
+  };
+  const PHASE_TAG = { open: ['ok', '공개됨'], end: ['', '라운드 끝'] };
   function toolbarHtml() {
     const L = chars().filter(c => !c.out);
     const n = L.filter(c => ready(c.id)).length;
     const gm = isGm()
-      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<button class="btn sm ghost" data-end>전투 끝</button>`
+      ? `<button class="btn sm" data-load>닌자 불러오기</button>${GM_STEP[phase()] || GM_STEP.end}<button class="btn sm ghost" data-end>전투 끝</button>`
       : '';
     const held = (meta().held || []).length;
     const heldBtn =
@@ -2887,7 +3010,7 @@ window.OM_SG_UI = (() => {
         ? `<button class="btn sm pri sgb-evade" data-heldgo title="같은 속도의 행동이 다 끝났으면 눌러요 — 미뤄 둔 대미지가 한꺼번에 들어가요">동시 행동 끝 · 대미지 ${held}건</button>`
         : '';
     /* 12-01 19:21 망령 「도안 싸이클 장면을 차라리 오른쪽에 놓자」: 왼쪽에 라운드 · 전장 · 플롯, 오른쪽에 도안 · 사이클 · 장면(도안은 GM 에게만 보인다 — mainBarHtml) 그 뒤에 단추들 */
-    return `<b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}${regChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${mainBarHtml()}<i class="sgb-brk"></i>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
+    return `<b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}${regChipHtml()}<span class="sgb-tag ${(PHASE_TAG[phase()] || [''])[0]}">${(PHASE_TAG[phase()] || [])[1] || `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${mainBarHtml()}<i class="sgb-brk"></i>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 토큰 크기(sg.size) — 보이는 것만 · 룰은 그대로 */
@@ -2944,8 +3067,8 @@ window.OM_SG_UI = (() => {
   function rulerHtml(c) {
     const byRange = {};
     ((sheetOf(c.id) || {}).ninpo || [])
-      .filter(n => n.type === '공격' && rangeOf(n) != null)
-      .forEach(n => (byRange[rangeOf(n)] = (byRange[rangeOf(n)] || []).concat(n.n)));
+      .filter(n => n.type === '공격' && rangeOf(n, c) != null)
+      .forEach(n => (byRange[rangeOf(n, c)] = (byRange[rangeOf(n, c)] || []).concat(n.n)));
     ((sheetOf(c.id) || {}).ougi || [])
       .filter(o => (OUGI_FX[o.fx] || {}).target)
       .forEach(o => (byRange[ougiRange(o)] = (byRange[ougiRange(o)] || []).concat(`『${o.n}』`)));
@@ -4590,6 +4713,7 @@ window.OM_SG_UI = (() => {
     const D = b.dataset;
     if (D.load != null) return openLoad();
     if (D.reveal != null) return reveal();
+    if (D.rend != null) return roundEnd();
     if (D.next != null) return nextRound(false);
     if (D.heldgo != null) return releaseHeld();
     if (D.acted) return setActed(D.acted, !charOf(D.acted).acted);
@@ -4613,6 +4737,9 @@ window.OM_SG_UI = (() => {
     if (D.boss) return nextBoss(D.boss);
     if (D.waveoff) return clearWave(D.waveoff);
     if (D.waveout) return waveDropOut(D.waveout);
+    if (D.waveskip) return toggleWaveSkip(D.waveskip);
+    if (D.selfhurt) return openSelfHurt(D.selfhurt);
+    if (D.hurtcancel) return cancelHurt(...D.hurtcancel.split('|'));
     if (D.modpick) return openModPicker(D.modpick);
     if (D.moddel) return clearJudgeMod(...D.moddel.split('|'));
     if (D.infodel) return dropInfo(...D.infodel.split('|'));
@@ -4705,7 +4832,7 @@ window.OM_SG_UI = (() => {
   function onChange(e) {
     const t = e.target;
     const D = t.dataset;
-    if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
+    if (D.pos != null) return movePlot(D.pos, t.value === '' ? null : +t.value);
   }
 
   return {

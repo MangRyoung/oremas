@@ -57,6 +57,23 @@
     await A().sysLog(`전장 ${meta().field} — 1D6 = ${roll} / 지난 라운드 ${round()} → ${hit ? '모두 접근전 대미지 1' : '무사'}`, 'battle');
     if (hit) for (const c of chars().filter(x => !x.out && x.pos != null)) await meleeDamage(c.id, 1);
   }
+  /* 12-19 시노비 피드백 「라운드 종료 타이밍」: 라운드 끝에 처리할 글이 있는 인법 · 상태이상 · 전장을 알림 줄로(맹독 · 기아 · 극지처럼 자동인 것은 뺀다).
+     글을 읽어 고르는 꼴은 표 하나 — 새 꼴은 ROUND_END_WORDS 에 줄을 더한다 */
+  const ROUND_END_WORDS = [/라운드\s*(?:의\s*)?(?:끝|종료)/, /라운드가\s*(?:끝나|종료)/];
+  const atRoundEnd = text => ROUND_END_WORDS.some(re => re.test(text || ''));
+  function roundEndNotes() {
+    const lines = [];
+    for (const c of chars().filter(x => !x.out)) {
+      ((sheetOf(c.id) || {}).ninpo || []).filter(n => atRoundEnd(n.fx)).forEach(n => lines.push(`${c.name} 「${n.n}」 — ${n.fx}`));
+      [...new Set(c.hencho || [])]
+        .map(henOf)
+        .filter(h => !/^round_/.test(h.auto || '') && atRoundEnd(h.fx))
+        .forEach(h => lines.push(`${c.name} ${h.icon || ''} ${h.n} — ${h.fx}`));
+    }
+    const field = fieldOf(meta().field || '평지');
+    if (atRoundEnd(field.memo)) lines.push(`전장 ${meta().field} — ${field.memo}`);
+    if (lines.length) A().sysLog(`【라운드 끝 효과 확인】 손으로 처리해 주세요\n${lines.join('\n')}`, 'battle');
+  }
   /* 사이클 끝(GM): 회복 특기가 있는 상태이상마다 회복 판정 — 성공하면 그 상태이상이 풀린다 */
   async function cureRolls(c) {
     for (const name of [...new Set(c.hencho || [])]) {

@@ -2,8 +2,10 @@
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
   const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
-  /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다 */
-  const rangeOf = n => (/^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? +fieldFx().range || 0 : 0) : null);
+  /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다.
+     12-19 시노비 피드백 「간격 수정 기능 필요」(비행 우산처럼 공격 인법 간격을 늘리는 서포트 · 장비): 행동 칸 머리의 「간격 +」(rangeUp)를 그 닌자의 공격 인법 간격에 더한다 */
+  const rangeOf = (n, c) =>
+    /^\d+$/.test(String(n.range)) ? +n.range + (n.type === '공격' ? (+fieldFx().range || 0) + (c ? +c.rangeUp || 0 : 0) : 0) : null;
   /* 12-01 20:36 망령 「이것들도 보충 해둬」 — 규칙 자료 H 명세 「전투 코스트」: 플롯 때는 쓴 코스트 합계가 6 이하, 플롯 공개 뒤에는 플롯 때 쓴 것까지 합쳐 지금 플롯치 이하.
      코스트 없음 · 0 인 인법은 이미 넘었어도 쓸 수 있다. 상한을 올리는 효과는 모두 더한다(costUp — 행동 칸 머리의 「상한 +」에 적는다). 전투 밖(속도가 없음)은 따지지 않는다 */
   const PLOT_COST_MAX = 6;
@@ -127,6 +129,32 @@
   }
   /* 12-01 16:58 망령 「접근전 대미지도 받는 사람이 받게 해둬」: 접근전 대미지는 바로 깎지 않고 맞은 닌자에 점수만 걸어 둔다(sg.hurt) —
      받는 쪽(그 자리의 PL, 자리가 비었으면 GM) 화면에 창이 떠서 직접 1D6 을 굴린다(openHurt → rollMelee) */
+  /* 12-19 시노비 피드백 「자체적으로 피해를 받는 기능 … 접근전 사격전 나눠서」: 패널의 「＋ 피해」 — 내 닌자가 스스로(인법 대가 · 효과) 대미지를 받는다.
+     접근전은 1D6 창(meleeDamage), 사격전은 본인이 분야를 고른다(shotDamage 의 고르는 사람 = 자기) */
+  function openSelfHurt(id) {
+    const c = charOf(id);
+    const modal = A().openModal(
+      `<h3>스스로 대미지 — ${esc(c.name)}</h3><div class="small muted" style="margin-bottom:8px">인법의 대가 · 효과로 내가 받는 대미지예요. 접근전은 1D6 으로, 사격전은 내가 분야를 골라요.</div><div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><label class="small">점수 <input type="number" data-selfn min="1" max="12" value="1" style="width:56px"></label><button type="button" class="btn sm pri" data-selfkind="접근전">접근전</button><button type="button" class="btn sm pri" data-selfkind="사격전">사격전</button></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn ghost" data-x>닫기</button></div>`
+    );
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('[data-selfkind]');
+      if (!b) return;
+      const n = Math.max(1, Math.min(12, +modal.querySelector('[data-selfn]').value || 1));
+      A().closeModal();
+      A().sysLog(`${c.name} — 스스로 ${b.dataset.selfkind} 대미지 ${n}점`, 'battle');
+      if (b.dataset.selfkind === '접근전') meleeDamage(id, n);
+      else shotDamage(id, n, id);
+    });
+  }
+  /* 12-19 시노비 피드백 「피해를 나중에 대신 취소하거나」: 아직 굴리지 · 고르지 않은 대미지(hurt · shot)를 지운다 — 맞은 닌자를 다루는 사람 · 분야를 고를 사람 · GM.
+     이미 잃은 생명력은 생명력 칸을 눌러 되살린다 */
+  async function cancelHurt(id, kind) {
+    const c = charOf(id);
+    const what = kind === 'hurt' ? `접근전 ${+c.hurt}점` : `${shotKind(c)} ${+(c.shot || {}).n}점`;
+    if (!(await A().askOk(`${c.name}에게 걸린 ${what} 대미지를 취소할까요?`, '취소하기', '그만'))) return;
+    await A().set(path(id, kind), null);
+    A().sysLog(`↩ ${c.name} — 걸려 있던 ${what} 대미지를 취소했어요`, 'battle');
+  }
   async function meleeDamage(id, points) {
     const c = charOf(id);
     await A().set(path(id, 'hurt'), (+c.hurt || 0) + points);

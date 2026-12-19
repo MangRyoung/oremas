@@ -55,8 +55,8 @@
       ? `<button type="button" class="sgb-item add" data-modpick="${esc(c.id)}" title="판정 보정 걸기 — 펌블 표 사이클 −1 · 감정 · 연출 수정">＋ 보정</button>`
       : '';
     const speed =
-      isGm() && phase() === 'open'
-        ? `<select data-pos="${esc(c.id)}" title="속도 칸 옮기기 (0 · 7 은 인법 · 오의 효과일 때)"><option value="">대기</option>${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<option ${c.pos === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`
+      E && phase() === 'open'
+        ? `<select data-pos="${esc(c.id)}" title="플롯(속도 칸) 옮기기 — 인법 · 오의 효과로 공개 뒤에 옮길 때 (0 · 7 은 효과일 때만)"><option value="">대기</option>${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<option ${c.pos === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`
         : c.pos != null
           ? `<span class="sgb-spd">속도 ${c.pos}</span>`
           : '';
@@ -81,11 +81,19 @@
       (fallen(c) || c.lastStrike) && E
         ? `<button type="button" class="btn xs sgb-evade" data-fall="${esc(c.id)}">생명력 0 — ${c.lastStrike ? '최후의 일격 쓰기' : '행동불능 · 유언 · 최후의 일격'}</button>`
         : '';
+    const cancelBtn = kind =>
+      `<button type="button" class="btn xs ghost" data-hurtcancel="${esc(c.id)}|${kind}" title="걸린 대미지 취소 — 대신 받기 · 무효 효과 등">취소</button>`;
     const hurtBtn =
-      +c.hurt && !c.out && E ? `<button type="button" class="btn xs sgb-evade" data-hurt="${esc(c.id)}">접근전 ${+c.hurt}점 — 굴리기</button>` : '';
+      +c.hurt && !c.out && E
+        ? `<button type="button" class="btn xs sgb-evade" data-hurt="${esc(c.id)}">접근전 ${+c.hurt}점 — 굴리기</button>${cancelBtn('hurt')}`
+        : '';
     const shot =
-      c.shot && !c.out && (isGm() || mine(c.shot.by))
-        ? `<button type="button" class="btn xs sgb-evade" data-shot="${esc(c.id)}">${shotKind(c)} ${+c.shot.n}점 — 분야 고르기</button>`
+      c.shot && !c.out && (isGm() || mine(c.shot.by) || E)
+        ? `${isGm() || mine(c.shot.by) ? `<button type="button" class="btn xs sgb-evade" data-shot="${esc(c.id)}">${shotKind(c)} ${+c.shot.n}점 — 분야 고르기</button>` : `<span class="sgb-tag">${shotKind(c)} ${+c.shot.n}점 대기</span>`}${cancelBtn('shot')}`
+        : '';
+    const selfHurt =
+      E && !c.out
+        ? `<button type="button" class="sgb-item add" data-selfhurt="${esc(c.id)}" title="스스로 대미지 받기 — 접근전 · 사격전">＋ 피해</button>`
         : '';
     const locks = (c.locks || []).length ? `<div class="sgb-locks">봉인 · ${c.locks.map(l => esc(l.what)).join(' · ')}</div>` : '';
     const act = E && !c.out ? `<button type="button" class="btn xs pri" data-act="${esc(c.id)}">행동</button>` : '';
@@ -107,10 +115,11 @@
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(PC 는 모두 · NPC 는 GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${selfHurt}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => !c.out && plotter(c.id));
+    if (phase() === 'end') return `<div class="sgb-note">라운드 끝 — 라운드 끝 효과를 처리하고 GM 이 「다음 라운드」를 눌러요.</div>`;
     if (phase() !== 'plot')
       return `<div class="sgb-note">플롯이 공개됐어요 — 속도가 높은 쪽부터 행동해요. 같은 칸은 동시 행동이에요. 내 행동은 왼쪽 칸에서 해요.</div>`;
     if (!L.length) return `<div class="sgb-note">${chars().length ? '플롯을 정할 내 닌자가 없어요 — 「자리」에서 내 닌자에 앉아 주세요.' : ''}</div>`;
@@ -119,11 +128,18 @@
       return `<div class="sgb-plot"><b>${esc(c.name)}</b>${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="sgb-pb ${+MY.plots[c.id] === n ? 'sel' : ''}" data-plot="${esc(c.id)}|${n}" ${done ? 'disabled' : ''}>${n}</button>`).join('')}<button type="button" class="btn sm ${done ? 'ghost' : 'pri'}" data-plotgo="${esc(c.id)}">${done ? '다시 정하기' : '플롯 정하기'}</button><small class="muted">공개 전까지 나와 GM 만 봐요</small></div>`;
     }).join('');
   }
+  /* 12-19 「라운드 종료 타이밍」: GM 단추는 차례대로 한꺼번에 공개 → 라운드 끝 → 다음 라운드 */
+  const GM_STEP = {
+    plot: `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>`,
+    open: `<button class="btn sm pri" data-rend title="이번 라운드 행동이 다 끝났으면 — 라운드 끝 처리(전장 · 맹독/기아 · 라운드 끝 효과)를 해요">라운드 끝</button>`,
+    end: `<button class="btn sm pri" data-next>다음 라운드</button>`
+  };
+  const PHASE_TAG = { open: ['ok', '공개됨'], end: ['', '라운드 끝'] };
   function toolbarHtml() {
     const L = chars().filter(c => !c.out);
     const n = L.filter(c => ready(c.id)).length;
     const gm = isGm()
-      ? `<button class="btn sm" data-load>닌자 불러오기</button>${phase() === 'plot' ? `<button class="btn sm pri" data-reveal>한꺼번에 공개</button>` : `<button class="btn sm pri" data-next>다음 라운드</button>`}<button class="btn sm ghost" data-end>전투 끝</button>`
+      ? `<button class="btn sm" data-load>닌자 불러오기</button>${GM_STEP[phase()] || GM_STEP.end}<button class="btn sm ghost" data-end>전투 끝</button>`
       : '';
     const held = (meta().held || []).length;
     const heldBtn =
@@ -131,7 +147,7 @@
         ? `<button class="btn sm pri sgb-evade" data-heldgo title="같은 속도의 행동이 다 끝났으면 눌러요 — 미뤄 둔 대미지가 한꺼번에 들어가요">동시 행동 끝 · 대미지 ${held}건</button>`
         : '';
     /* 12-01 19:21 망령 「도안 싸이클 장면을 차라리 오른쪽에 놓자」: 왼쪽에 라운드 · 전장 · 플롯, 오른쪽에 도안 · 사이클 · 장면(도안은 GM 에게만 보인다 — mainBarHtml) 그 뒤에 단추들 */
-    return `<b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}${regChipHtml()}<span class="sgb-tag ${phase() === 'open' ? 'ok' : ''}">${phase() === 'open' ? '공개됨' : `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${mainBarHtml()}<i class="sgb-brk"></i>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
+    return `<b class="sgb-round">라운드 ${round()}</b>${fieldChipHtml()}${regChipHtml()}<span class="sgb-tag ${(PHASE_TAG[phase()] || [''])[0]}">${(PHASE_TAG[phase()] || [])[1] || `플롯 ${n} / ${L.length}`}</span><span class="sgb-sp"></span>${mainBarHtml()}<i class="sgb-brk"></i>${heldBtn}${window.OM_RP_UI.bsayToggleHtml()}${gm}`;
   }
   /* 토큰은 지우지 않고 자리만 옮긴다 — 그래야 대기선에서 속도 칸으로 걸어가는 것이 보인다 */
   /* 12-01 망령 「배틀 토큰 사이즈는 대형/거대 가 있으면」: 닌자마다 토큰 크기(sg.size) — 보이는 것만 · 룰은 그대로 */
@@ -188,8 +204,8 @@
   function rulerHtml(c) {
     const byRange = {};
     ((sheetOf(c.id) || {}).ninpo || [])
-      .filter(n => n.type === '공격' && rangeOf(n) != null)
-      .forEach(n => (byRange[rangeOf(n)] = (byRange[rangeOf(n)] || []).concat(n.n)));
+      .filter(n => n.type === '공격' && rangeOf(n, c) != null)
+      .forEach(n => (byRange[rangeOf(n, c)] = (byRange[rangeOf(n, c)] || []).concat(n.n)));
     ((sheetOf(c.id) || {}).ougi || [])
       .filter(o => (OUGI_FX[o.fx] || {}).target)
       .forEach(o => (byRange[ougiRange(o)] = (byRange[ougiRange(o)] || []).concat(`『${o.n}』`)));

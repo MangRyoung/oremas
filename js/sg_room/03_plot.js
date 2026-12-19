@@ -88,11 +88,33 @@
       window.OM_CUTIN.phase('플롯 공개', `라운드 ${round()}`, true);
     } catch (e) {}
   }
+  /* 12-19 시노비 피드백 「턴 시작 후 플롯 이동도 가능해야」: 공개 뒤 속도 칸 옮기기는 GM 과 그 닌자를 다루는 사람 — 옮긴 것은 배틀 로그에 남긴다 */
+  async function movePlot(id, pos) {
+    const c = charOf(id);
+    if (!canEdit(id) || c.pos === pos) return;
+    await A().set(path(id, 'pos'), pos);
+    A().sysLog(`【플롯 이동】 ${c.name} — ${c.pos == null ? '대기' : '속도 ' + c.pos} → ${pos == null ? '대기' : '속도 ' + pos}`, 'battle');
+  }
+  /* 12-19 시노비 피드백 「라운드 종료 타이밍이 있어야 할 듯 … 이때 들어가는 처리들이 좀 있기도 해서 (예: 극지, 유도)」:
+     공개(open) → GM 의 「라운드 끝」(phase 'end' — 토큰은 이번 라운드 칸에 남는다) → 「다음 라운드」. 라운드 끝 처리(미뤄 둔 대미지 · 폭위/군세 · 전장(극지) · 맹독/기아)는
+     「라운드 끝」에서 하고, 인법 · 상태이상 · 전장 글에 「라운드 끝/종료」가 적힌 것은 알림 줄로 띄운다(처리는 사람이) */
+  async function roundEnd() {
+    if (phase() !== 'open') return;
+    await A().set(['battle', 'sg', 'phase'], 'end');
+    A().sysLog(`【라운드 ${round()} 끝】 라운드 끝 처리를 해요 — 끝나면 GM 이 「다음 라운드」`, 'battle');
+    await roundEndSteps();
+    roundEndNotes();
+  }
+  async function roundEndSteps() {
+    await releaseHeld();
+    await bossRoundEnd();
+    await fieldRoundRoll();
+    roundEndRolls();
+  }
   async function nextRound(end) {
     if (end) await recordHall();
-    await releaseHeld();
-    if (!end) await bossRoundEnd();
-    if (!end) await fieldRoundRoll();
+    if (!end && phase() === 'open') await roundEndSteps();
+    else await releaseHeld();
     const ops = chars().map(c => [path(c.id, 'pos'), null]);
     chars().forEach(c =>
       ops.push(
@@ -105,8 +127,8 @@
       )
     );
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'ougiWait'], null], [['battle', 'sg', 'peek'], null]);
-    if (!end) roundEndRolls();
-    else chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
+    chars().forEach(c => ops.push([path(c.id, 'waveSkip'), null]));
+    if (end) chars().forEach(c => ops.push([path(c.id, 'hencho'), (c.hencho || []).filter(h => henOf(h).when !== 'scene')]));
     /* 12-14 전체 검토: 쓰는 순간 방 상태가 바로 바뀌므로 다음 라운드 수는 쓰기 전에 잡는다(알림이 한 라운드 앞서 나갔다) */
     const nextNo = end ? 1 : round() + 1;
     ops.push([['battle', 'sg', 'phase'], 'plot'], [['battle', 'sg', 'round'], nextNo], [['ready'], {}]);

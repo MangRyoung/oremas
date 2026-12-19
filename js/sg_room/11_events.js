@@ -56,6 +56,7 @@
     const D = b.dataset;
     if (D.load != null) return openLoad();
     if (D.reveal != null) return reveal();
+    if (D.rend != null) return roundEnd();
     if (D.next != null) return nextRound(false);
     if (D.heldgo != null) return releaseHeld();
     if (D.acted) return setActed(D.acted, !charOf(D.acted).acted);
@@ -79,6 +80,9 @@
     if (D.boss) return nextBoss(D.boss);
     if (D.waveoff) return clearWave(D.waveoff);
     if (D.waveout) return waveDropOut(D.waveout);
+    if (D.waveskip) return toggleWaveSkip(D.waveskip);
+    if (D.selfhurt) return openSelfHurt(D.selfhurt);
+    if (D.hurtcancel) return cancelHurt(...D.hurtcancel.split('|'));
     if (D.modpick) return openModPicker(D.modpick);
     if (D.moddel) return clearJudgeMod(...D.moddel.split('|'));
     if (D.infodel) return dropInfo(...D.infodel.split('|'));
@@ -171,7 +175,7 @@
   function onChange(e) {
     const t = e.target;
     const D = t.dataset;
-    if (D.pos != null) return A().set(path(D.pos, 'pos'), t.value === '' ? null : +t.value);
+    if (D.pos != null) return movePlot(D.pos, t.value === '' ? null : +t.value);
   }
 
   return {

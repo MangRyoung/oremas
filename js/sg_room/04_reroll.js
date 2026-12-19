@@ -96,6 +96,7 @@
     'recallMod',
     'recalled',
     'wave',
+    'waveSkip',
     'slump',
     'yoma',
     'forms',
@@ -142,19 +143,21 @@
     if (item === '둔갑부' && last.id === id) return '둔갑부는 다른 닌자가 방금 굴린 판정에만 써요';
     return '';
   }
-  async function runRedo(why, dice) {
+  /* cancel = 다시 굴리지 않고 되돌리기만(판정 취소) */
+  async function runRedo(why, dice, cancel) {
     const redo = REDO;
     REDO = null;
     await A().setMany(restoreOps(redo.snap).concat([[['battle', 'sg', 'redo'], null]]));
-    const how = dice ? `주사위를 ${dice.join(' · ')}(으)로 바꿔요` : '다시 굴려요';
+    const how = cancel ? '판정을 없던 일로 해요' : dice ? `주사위를 ${dice.join(' · ')}(으)로 바꿔요` : '다시 굴려요';
     A().sysLog(`↩ ${meta().lastJudge.tag} — 판정 결과를 되돌리고 ${how} (${why})`, 'battle');
+    if (cancel) return A().set(['battle', 'sg', 'lastJudge'], null);
     return redo.again(why, dice);
   }
   /* dice 를 주면 다시 굴리지 않고 그 눈으로 판정을 다시 한다(주사위 바꾸기) */
-  async function redoJudge(id, why, dice) {
+  async function redoJudge(id, why, dice, cancel) {
     const last = meta().lastJudge;
-    if (REDO && REDO.t === last.t) return runRedo(why, dice);
-    await A().set(['battle', 'sg', 'redo'], { t: last.t, why, dice: dice || null });
+    if (REDO && REDO.t === last.t) return runRedo(why, dice, cancel);
+    await A().set(['battle', 'sg', 'redo'], { t: last.t, why, dice: dice || null, cancel: !!cancel });
     setTimeout(() => {
       if ((meta().redo || {}).t !== last.t) return;
       A().set(['battle', 'sg', 'redo'], null);
@@ -163,7 +166,20 @@
   }
   function watchRedo() {
     const asked = meta().redo;
-    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why, asked.dice);
+    if (asked && REDO && REDO.t === asked.t) runRedo(asked.why, asked.dice, asked.cancel);
+  }
+  /* 12-19 시노비 피드백 「오의파훼 주사위를 취소하는 기능」: 판정 카드의 「↩ 취소」 — 가장 최근 판정(같은 라운드 · 3분 안)을 굴리기 전 모습으로 되돌린다.
+     오의 파훼면 파훼 전의 오의 대기(ougiNow)로, 대미지 · 상태이상 · 회피 대기도 함께 돌아온다. 주사위 바꾸기와 같은 길(redoJudge)이고 다시 굴리지는 않는다 */
+  async function cancelJudge(t) {
+    const last = meta().lastJudge;
+    if (!isGm() && !A().ST.seat) return A().toast('판정 취소는 GM 과 자리에 앉은 사람만 할 수 있어요');
+    if (!last || String(last.t) !== String(t) || last.round !== round() || Date.now() - last.t > REDO_LIMIT) {
+      return A().toast('판정 취소는 방금 굴린 판정만 할 수 있어요 (가장 최근 판정 · 3분 안)');
+    }
+    if (!(await A().askOk(`${last.tag}\n이 판정을 취소할까요? 판정 뒤에 생긴 일(대미지 · 파훼 · 상태이상 …)도 되돌려요.`, '취소하기', '그만')))
+      return;
+    const who = isGm() ? 'GM' : (charOf(A().ST.seat) || {}).name || 'PL';
+    redoJudge(last.id, who + ' 취소', null, true);
   }
   /* 12-01 19:05 망령 「주사위 클릭하면 변경할 수 있게」: 판정 카드의 주사위를 누르면 눈(1~6)을 고르는 창 — 고르면 그 판정의 결과를 되돌리고 바꾼 눈으로 다시 판정한다(뒤 처리까지 · redoJudge).
      닌구와 같은 틀이라 방에서 가장 최근 판정 · 같은 라운드 · REDO_LIMIT 안에서만. GM 과 자리에 앉은 PL 이 누를 수 있다. 카드는 채팅 어디에나 뜨므로 문서에 한 번만 단다 */
@@ -194,4 +210,6 @@
   document.addEventListener('click', e => {
     const die = e.target.closest('[data-sgdie]');
     if (die) openDie(die.dataset.sgdie);
+    const undo = e.target.closest('[data-sgundo]');
+    if (undo) cancelJudge(undo.dataset.sgundo);
   });

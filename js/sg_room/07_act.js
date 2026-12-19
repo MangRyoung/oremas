@@ -160,7 +160,8 @@
     const cost = `<label class="sgb-stat" title="이번 라운드에 쓴 코스트 — 눌러서 고쳐요"><small>코스트</small><input type="number" data-f="cost" min="0" max="99" value="${+c.cost || 0}">${costLimit(c) != null ? '/' + costLimit(c) : ''}<span title="코스트 상한을 올리는 효과의 합 — 여러 효과는 모두 더해요">＋<input type="number" data-f="costUp" min="0" max="20" value="${+c.costUp || 0}"></span></label>`;
     const fumble = `<label class="sgb-stat" title="펌블치 — 눌러서 고쳐요(인법 · 배경 효과 등)"><small>펌블</small><input type="number" data-f="fumble" min="2" max="12" value="${fumbleOf(c)}"></label>`;
     const special = `<label class="sgb-stat" title="이 닌자의 모든 판정에 쓰는 스페셜치 — 장비 인법 등으로 바뀌면 여기서 고쳐요"><small>스페셜</small><input type="number" data-f="special" min="2" max="12" value="${specialOf(c)}"></label>`;
-    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${fumble}${special}</div>`;
+    const range = `<label class="sgb-stat" title="공격 인법의 간격을 늘리는 효과의 합(비행 우산 등) — 라운드가 넘어가도 남으니 효과가 끝나면 0 으로"><small>간격</small>＋<input type="number" data-f="rangeUp" min="-6" max="6" value="${+c.rangeUp || 0}"></label>`;
+    return `<div class="sgb-acthead">${faceHtml(c)}<b>${esc(c.name)}</b><span class="sgb-sp"></span>${statHtml('속도', c.pos == null ? '대기' : c.pos)}${cost}${range}${fumble}${special}</div>`;
   }
   /* 12-01 15:40 망령 「판정 표를 첨부시키고 좀 더 시각적으로 … 특기는 특기표 칸 칠해둔걸 보여줘야 … 판정 값은 어떻게 편하게 보라고?」:
      특기표(여섯 분야 × 열한 줄)를 그대로 그린다 — 가진 특기는 칠하고, 칸마다 그 닌자의 목표값을 적는다(가진 특기 5 · 멀수록 큼 · 마비로 막힌 특기는 빼고 셈).
@@ -208,7 +209,7 @@
     const goal = X() && X().POS[n.skill] ? targetOf(c.id, n.skill) : null;
     const metas = [
       `《${n.skill || '없음'}》`,
-      `간격 ${n.range || '없음'}`,
+      `간격 ${n.range || '없음'}${rangeOf(n, c) != null && rangeOf(n, c) !== +n.range ? ` → ${rangeOf(n, c)}` : ''}`,
       `코스트 ${n.cost || '없음'}`,
       usedThisRound(c, n) ? '이번 라운드 사용함' : ''
     ]
@@ -268,7 +269,7 @@
     const curse = lockedOf(c, 'ninpo_lock');
     const others = chars().filter(t => t.id !== id && !t.out);
     const foes = n => {
-      const range = rangeOf(n);
+      const range = rangeOf(n, c);
       return others.filter(t => c.pos == null || t.pos == null || canReach(c, t, range));
     };
     const ninpo = (sheet.ninpo || []).map((n, i) => ninpoCardHtml(c, n, i, foes(n), curse.includes(n.n))).join('') + ritesHtml(c, sheet);
@@ -374,6 +375,11 @@
       const value = Math.max(0, +e.target.value || 0);
       A().set(path(id, 'costUp'), value || null);
       A().sysLog(`${charOf(id).name} — 코스트 상한 +${value}`, 'battle');
+    };
+    field('rangeUp').onchange = e => {
+      const value = Math.max(-6, Math.min(6, +e.target.value || 0));
+      A().set(path(id, 'rangeUp'), value || null);
+      A().sysLog(`${charOf(id).name} — 공격 인법 간격 ${value >= 0 ? '+' : ''}${value}`, 'battle');
     };
     field('fumble').onchange = e => {
       const c = charOf(id);
