@@ -6,14 +6,21 @@
     MY.loaded = key;
     MY.round = round();
     MY.plots = {};
+    MY.extra = {};
     try {
       if (isGm()) {
         const row = ((await S().secretGet(A().ST.room, A().ST.secret, 'sgplot')) || []).find(r => r.id === 'gm');
-        if (row && row.data && +row.data.r === round()) MY.plots = row.data.plots || {};
+        if (row && row.data && +row.data.r === round()) {
+          MY.plots = row.data.plots || {};
+          MY.extra = row.data.extra || {};
+        }
       } else if (A().ST.seat) {
         const row = ((await S().secretGet(A().ST.room, A().ST.secret, 'cmd')) || []).find(r => r.id === A().ST.seat);
         const d = row && row.data && row.data.sg;
-        if (d && +d.r === round()) MY.plots = { [A().ST.seat]: +d.plot };
+        if (d && +d.r === round()) {
+          MY.plots = { [A().ST.seat]: +d.plot };
+          MY.extra = { [A().ST.seat]: d.extra || [] };
+        }
       }
     } catch (e) {}
     draw();
@@ -22,8 +29,8 @@
     const n = +MY.plots[id];
     if (!(n >= 1 && n <= 6)) return A().toast('플롯 값을 먼저 골라 주세요');
     try {
-      if (isGm()) await S().secretPut(A().ST.room, A().ST.secret, 'sgplot', 'gm', { r: round(), plots: MY.plots });
-      else await S().secretPut(A().ST.room, A().ST.secret, 'cmd', id, { sg: { r: round(), plot: n } });
+      if (isGm()) await S().secretPut(A().ST.room, A().ST.secret, 'sgplot', 'gm', { r: round(), plots: MY.plots, extra: MY.extra });
+      else await S().secretPut(A().ST.room, A().ST.secret, 'cmd', id, { sg: { r: round(), plot: n, extra: MY.extra[id] || [] } });
       await A().set(['ready', id], round());
     } catch (e) {
       A().toast('플롯을 못 냈어요: ' + e.message);
@@ -55,12 +62,19 @@
   async function reveal() {
     const live = chars().filter(fighting);
     const plots = {};
+    const extra = {};
     try {
       const mineRow = ((await S().secretGet(A().ST.room, A().ST.secret, 'sgplot')) || []).find(r => r.id === 'gm');
-      if (mineRow && mineRow.data && +mineRow.data.r === round()) Object.assign(plots, mineRow.data.plots || {});
+      if (mineRow && mineRow.data && +mineRow.data.r === round()) {
+        Object.assign(plots, mineRow.data.plots || {});
+        Object.assign(extra, mineRow.data.extra || {});
+      }
       for (const row of (await S().secretGet(A().ST.room, A().ST.secret, 'cmd')) || []) {
         const d = row.data && row.data.sg;
-        if (d && +d.r === round()) plots[row.id] = +d.plot;
+        if (d && +d.r === round()) {
+          plots[row.id] = +d.plot;
+          extra[row.id] = d.extra || [];
+        }
       }
     } catch (e) {
       return A().toast('플롯을 못 읽었어요: ' + e.message);
@@ -75,12 +89,13 @@
       ));
     if (!goOn) return;
     const ops = live.filter(c => plots[c.id]).flatMap(c => plotOps(c, plots[c.id]));
+    live.filter(c => plots[c.id] && (extra[c.id] || []).length).forEach(c => ops.push([path(c.id, 'extraPlot'), extra[c.id]]));
     ops.push([['battle', 'sg', 'phase'], 'open'], [['ready'], {}]);
     await A().setMany(ops);
     const line = live
       .filter(c => plots[c.id])
       .sort((x, y) => plots[y.id] - plots[x.id])
-      .map(c => `${c.name} ${plots[c.id]}`)
+      .map(c => `${c.name} ${plots[c.id]}${(extra[c.id] || []).length ? ` (추가 ${extra[c.id].join(' · ')})` : ''}`)
       .join(' · ');
     A().sysLog(`【플롯 공개】 라운드 ${round()} — ${line}`, 'battle');
     bossRevealLog();
@@ -95,6 +110,13 @@
     if (!c.bench) ops.push([path(id, 'pos'), null], [path(id, 'pend'), null]);
     await A().setMany(ops);
     A().sysLog(`${c.name} — ${c.bench ? '전투에 참가해요' : '전투에서 빠져요(방에는 남아요)'}`, 'battle');
+  }
+  /* 12-19 시노비 피드백 「그림자분신, 나락 등 플롯치를 추가로 지정해둬야하는 인법들이 플롯치를 추가로 지정해두고 공개할 방법이 없습니다」:
+     플롯 칸의 「추가 플롯」 — 본 플롯과 함께 비밀 칸에 내고(extra), 공개 때 닌자의 extraPlot 으로 드러난다(패널 · 공개 줄). 효과 처리는 사람이 */
+  function toggleExtraPlot(id, n) {
+    const list = MY.extra[id] || [];
+    MY.extra[id] = list.includes(n) ? list.filter(x => x !== n) : list.concat(n).sort((a, b) => a - b);
+    draw();
   }
   /* 12-19 시노비 피드백 「턴 시작 후 플롯 이동도 가능해야」: 공개 뒤 속도 칸 옮기기는 GM 과 그 닌자를 다루는 사람 — 옮긴 것은 배틀 로그에 남긴다 */
   async function movePlot(id, pos) {
@@ -131,7 +153,8 @@
         [path(c.id, 'wave'), null],
         [path(c.id, 'guess'), null],
         [path(c.id, 'pend'), null],
-        [path(c.id, 'acted'), null]
+        [path(c.id, 'acted'), null],
+        [path(c.id, 'extraPlot'), null]
       )
     );
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'ougiWait'], null], [['battle', 'sg', 'peek'], null]);

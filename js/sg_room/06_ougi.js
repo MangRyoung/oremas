@@ -31,6 +31,13 @@
     await A().setMany(ougiNextOps());
     A().sysLog(`↩ ${now.from} 『${now.n || '오의'}』 — 파훼 대기를 지웠어요(효과 없음)`, 'battle');
   }
+  async function setOugiUses(key, value) {
+    const [id, name] = [key.slice(0, key.indexOf('|')), key.slice(key.indexOf('|') + 1)];
+    if (!canEdit(id)) return;
+    const uses = Math.max(0, Math.min(20, Math.round(+value || 0)));
+    await A().set(['battle', 'sg', 'used', key], uses || null);
+    A().sysLog(`${charOf(id).name} 『${name}』 — 쓴 횟수를 ${uses}번으로 고쳤어요`, 'battle');
+  }
   async function brokeOugi(id, now) {
     A().sysLog(`【오의 파훼】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
     await A().setMany(ougiNextOps());
@@ -143,6 +150,7 @@
         `불사신 — ${fixed ? `【${fixed}】 ${MOD_AUTO[fixed].healFrom}` : `1D6(${roll})`} − 쓴 횟수 ${uses}${modSum(o, 'healLess') ? ` − ${modSum(o, 'healLess')}` : ''} = 생명력 ${amount}점 회복`
       );
       plan.heal = amount;
+      plan.healDie = fixed ? null : { roll, minus: uses + modSum(o, 'healLess') };
       plan.healLabel = `불사신 『${o.n || '이름 없는 오의'}』`;
     }
     if (base.guard) {
@@ -195,7 +203,7 @@
   async function ougiEffect(now) {
     if ((now.lines || []).length) await A().sysLog(now.lines.join('\n'), 'battle');
     if (now.guard) await applyGuard(now.id, now.guard);
-    if (now.heal) await openHealMany(now.id, now.healLabel, now.heal, true);
+    if (now.heal != null) await openHealMany(now.id, now.healLabel, now.heal, true, now.healDie);
     /* 12-14 전체 검토: 완전성공도 글만 떴다 — 쓴 닌자에 sure 를 적어 두면 그 닌자의 다음 판정(judge)이 굴리지 않고 성공한다 */
     if (now.sure) await A().set(path(now.id, 'sure'), true);
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);

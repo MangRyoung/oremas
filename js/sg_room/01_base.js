@@ -27,7 +27,7 @@ window.OM_SG_UI = (() => {
     혼잡: { bg: FIELD_ART + 'crowd_mx4dcaw6.webp', icon: '👥', fumble: 1, note: '펌블치 +1' },
     위험지대: { bg: FIELD_ART + 'danger_mx4dcaw6.webp', icon: '☠', roundRoll: true, note: '라운드 끝 1D6 ≤ 지난 라운드 수면 모두 접근전 대미지 1' }
   };
-  const MY = { round: -1, plots: {}, loaded: '' }; /* 이번 라운드에 내가 고른 플롯 (공개 전에는 이 브라우저와 비밀 칸에만) */
+  const MY = { round: -1, plots: {}, extra: {}, loaded: '' }; /* 이번 라운드에 내가 고른 플롯 (공개 전에는 이 브라우저와 비밀 칸에만) */
   const battle = () => A().ST.state.battle || {};
   const meta = () => battle().sg || {};
   const round = () => +meta().round || 1;

@@ -97,7 +97,7 @@
     if (attack && !foes.length) return '<small class="muted">간격 안에 상대가 없어요</small>';
     const auto = X() ? X().ninpoAuto(n) : {};
     const cap = +auto.many || 1;
-    const rolls = X() && X().POS[n.skill];
+    const rolls = X() && (X().POS[n.skill] || variableSkill(n));
     const checked = foes.length === 1 || cap >= foes.length;
     const input = `type="${cap > 1 ? 'checkbox' : 'radio'}" name="sgbNin${index}" data-ninpick="${index}" ${checked ? 'checked' : ''}`;
     const picks = attack ? foes.map(t => targetChipHtml(t, input)).join('') : '';
@@ -241,16 +241,12 @@
       knowers(key)
         .map(t => t.name)
         .join(' · ') || '없음';
-    const metas = [
-      `《${o.skill || ''}》`,
-      ...(o.insight ? ['간파 판정 필요'] : []),
-      ...modsOf(o).map(m => `개조 ${m}`),
-      `${usesOf(key)}번 씀`,
-      `아는 닌자 ${known}`
-    ]
+    const metas = [`《${o.skill || ''}》`, ...(o.insight ? ['간파 판정 필요'] : []), ...modsOf(o).map(m => `개조 ${m}`), `아는 닌자 ${known}`]
       .map(metaHtml)
       .join('');
-    return `<div class="sgb-nin ougi" ${decoStyle(ougiDeco(o))}><div class="sgb-ninhead">${decoLeadHtml(ougiDeco(o))}<b>『${esc(o.n)}』</b>${decoSubHtml(ougiDeco(o))}<span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
+    /* 12-19 시노비 피드백 「불사신 오의 사용이력을 수동조정도 가능하게」: 쓴 횟수는 눌러서 고치는 칸(battle.sg.used) — 잘못 쓴 오의를 되돌릴 때 */
+    const uses = `<label class="sgb-meta" title="이 오의를 쓴 횟수 — 잘못 썼으면 고쳐요(불사신 회복 · 횟수 제한이 이 값을 봐요)"><input type="number" data-ougiuses="${esc(key)}" min="0" max="20" value="${usesOf(key)}" style="width:40px">번 씀</label>`;
+    return `<div class="sgb-nin ougi" ${decoStyle(ougiDeco(o))}><div class="sgb-ninhead">${decoLeadHtml(ougiDeco(o))}<b>『${esc(o.n)}』</b>${decoSubHtml(ougiDeco(o))}<span class="sgb-tag">${esc(o.fx || '')}</span>${metas}${uses}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
   }
   function givePaneHtml(c, sheet, others, noItems) {
     const options = giveOptions(c, sheet, noItems);
@@ -393,6 +389,10 @@
       A().set(path(id, 'special'), value === 12 ? null : value);
       A().sysLog(`${charOf(id).name} — 스페셜치 ${value}`, 'battle');
     };
+    root.addEventListener('change', e => {
+      const key = e.target.dataset.ougiuses;
+      if (key) setOugiUses(key, e.target.value);
+    });
     root.addEventListener('click', e => {
       const fx = e.target.closest('.sgb-ninfx.clamp');
       if (fx) return fx.classList.toggle('open');

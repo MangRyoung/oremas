@@ -1,6 +1,10 @@
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
   const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };
+  /* 12-19 시노비 피드백 「지정특기가 없음(가변)으로 되어있는 공격인법들이 명중 회피 대미지 등등에 보정을 못 넣게 … 서포트인법들은 판정에 추가보정을 못」:
+     지정특기가 특기표에 없는 공격 인법과 「가변 · 자유」라고 적힌 서포트 인법은 쓸 때 특기를 고르게 하고(askSkill), 보정 칸도 지정특기가 있는 인법과 같이 보인다 */
+  const VARIABLE_SKILL = /가변|자유/;
+  const variableSkill = n => !(X() && X().POS[n.skill]) && (n.type === '공격' || VARIABLE_SKILL.test(n.skill || ''));
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
   /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다.
      12-19 시노비 피드백 「간격 수정 기능 필요」(비행 우산처럼 공격 인법 간격을 늘리는 서포트 · 장비): 행동 칸 머리의 「간격 +」(rangeUp)를 그 닌자의 공격 인법 간격에 더한다 */
@@ -62,7 +66,8 @@
       line: n.memo || ''
     });
     if (!X()) return true;
-    const skill = X().POS[n.skill] ? n.skill : n.type === '공격' && targets.length ? await askSkill(id, n.n) : '';
+    const asks = variableSkill(n) && (n.type !== '공격' || targets.length);
+    const skill = X().POS[n.skill] ? n.skill : asks ? await askSkill(id, n.n) : '';
     if (!skill) return true;
     const auto = X().ninpoAuto(n);
     const pend = {
@@ -89,7 +94,7 @@
   function askSkill(id, ninpoName) {
     return new Promise(resolve => {
       const modal = A().openModal(
-        `<div class="mhead"><h2>「${esc(ninpoName)}」 — 지정특기 고르기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">이 인법은 지정특기가 비어 있어요(《자유》). 이번 명중 판정에 쓸 특기를 표에서 눌러 주세요 — 세션 노트 닌자 시트에서 골라 두면 다음부터 안 물어요.</div>${skillTableHtml(id, '')}`
+        `<div class="mhead"><h2>「${esc(ninpoName)}」 — 지정특기 고르기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">이 인법은 지정특기가 비어 있어요(《자유》). 이번 판정에 쓸 특기를 표에서 눌러 주세요 — 세션 노트 닌자 시트에서 골라 두면 다음부터 안 물어요.</div>${skillTableHtml(id, '')}`
       );
       let done = false;
       const finish = value => {

@@ -117,6 +117,10 @@
       return A()
         .askOk('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.', '전투 끝', '그만')
         .then(yes => yes && nextRound(true));
+    if (D.plotx) {
+      const [id, n] = D.plotx.split('|');
+      return toggleExtraPlot(id, +n);
+    }
     if (D.plot) {
       const [id, n] = D.plot.split('|');
       MY.plots[id] = +n;

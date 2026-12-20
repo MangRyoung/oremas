@@ -164,14 +164,16 @@
   }
   const canHeal = c => FIELDS.some(f => (c.life || {})[f] === false && !(c.taint || []).includes(f)) || (c.hencho || []).length > 0;
   /* 12-19 시노비 피드백 「불사신으로 회복하는 분량 선택창에서 변조는 제한 없이 선택이 가능해야 … 변조 회복 선택 시 체력 회복이 줄어드는」:
-     henFree 면 상태이상은 회복 점수를 쓰지 않는다(불사신) — 점수는 생명력 분야에만 센다. 스페셜(생명력 1 또는 상태이상 하나)은 전처럼 함께 센다 */
-  function openHealMany(id, label, points, henFree) {
+     henFree 면 상태이상은 회복 점수를 쓰지 않는다(불사신) — 점수는 생명력 분야에만 센다. 스페셜(생명력 1 또는 상태이상 하나)은 전처럼 함께 센다.
+     12-20 「불사신 쓰고 기본회복이 아예 안되면 상태이상이 안 풀리는 듯」 · 「1d6 주사위들도 다시 굴리게 하거나 특정 숫자로 고정」: 회복 0 점이어도 상태이상이 있으면 창을 띄우고,
+     die = { roll, minus } 가 있으면 창 머리에서 1D6 을 다시 굴리거나 눈을 고정해 회복 점수를 다시 셈한다 */
+  function openHealMany(id, label, points, henFree, die) {
     const c = charOf(id);
     const lost = FIELDS.filter(f => (c.life || {})[f] === false && !(c.taint || []).includes(f));
     const hens = [...new Set(c.hencho || [])];
-    if (points <= 0) return null;
     const counted = names => (henFree ? 0 : names.length);
-    if (lost.length + counted(hens) <= points && !(henFree && hens.length)) return healPicks(id, label, lost, hens);
+    if (points <= 0 && !(henFree && (hens.length || die))) return null;
+    if (lost.length + counted(hens) <= points && !(henFree && hens.length) && !die) return healPicks(id, label, lost, hens);
     const checkAll = henFree && lost.length <= points ? 'checked' : '';
     const boxes = lost
       .map(f => `<label class="sgb-many"><input type="checkbox" data-healf="${f}" ${checkAll}> ${f}</label>`)
@@ -180,9 +182,11 @@
       ? `생명력 ${points}점 — 되돌릴 생명력 분야를 ${points}개까지 골라요. 상태이상은 개수와 상관없이 풀 것을 골라요.`
       : `회복 ${points}점 — 되돌릴 생명력 분야나 풀 상태이상을 ${points}개까지 골라요.`;
     const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — ${esc(label)}</h2><span class="sp"></span><button class="btn ghost" data-x>나중에</button></div><div class="sgb-note">${note}</div><div class="sgb-actline">${boxes.join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-healgo>회복하기</button></div>`
+      `<div class="mhead"><h2>${esc(c.name)} — ${esc(label)}</h2><span class="sp"></span><button class="btn ghost" data-x>나중에</button></div>${die ? healDieHtml(die) : ''}<div class="sgb-note">${note}</div><div class="sgb-actline">${boxes.join('') || '<small class="muted">회복할 것이 없어요</small>'}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-healgo>회복하기</button></div>`
     );
     modal.addEventListener('click', e => {
+      const face = e.target.closest('[data-healdie]');
+      if (face) return rerollHeal(id, label, die, face.dataset.healdie === 'roll' ? d6() : +face.dataset.healdie);
       if (!e.target.closest('[data-healgo]')) return;
       const fields = [...modal.querySelectorAll('[data-healf]:checked')].map(x => x.dataset.healf);
       const names = [...modal.querySelectorAll('[data-healh]:checked')].map(x => x.dataset.healh);
@@ -192,6 +196,16 @@
       healPicks(id, label, fields, names);
     });
     return null;
+  }
+  const healDieHtml = die =>
+    `<div class="sgb-actline"><b class="small">1D6 = ${die.roll} − ${die.minus} = ${Math.max(0, die.roll - die.minus)}점</b>${[1, 2, 3, 4, 5, 6]
+      .map(n => `<button type="button" class="sgb-pb ${n === die.roll ? 'sel' : ''}" data-healdie="${n}" title="눈을 ${n}(으)로 고정">${n}</button>`)
+      .join('')}<button type="button" class="btn sm" data-healdie="roll" title="1D6 다시 굴리기">🎲 다시</button></div>`;
+  function rerollHeal(id, label, die, roll) {
+    A().closeModal();
+    const next = { roll, minus: die.minus };
+    A().sysLog(`${charOf(id).name} — ${label}: 1D6 을 ${roll}(으)로 바꿔 생명력 ${Math.max(0, roll - die.minus)}점 회복`, 'battle');
+    openHealMany(id, label, Math.max(0, roll - die.minus), true, next);
   }
   const ITEM_AUTO = { 병량환: openHealPick, 신통환: id => redoJudge(id, '신통환'), 둔갑부: id => redoJudge(id, `${charOf(id).name}의 둔갑부`) };
   async function spendItem(id, index) {

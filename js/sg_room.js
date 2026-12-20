@@ -28,7 +28,7 @@ window.OM_SG_UI = (() => {
     혼잡: { bg: FIELD_ART + 'crowd_mx4dcaw6.webp', icon: '👥', fumble: 1, note: '펌블치 +1' },
     위험지대: { bg: FIELD_ART + 'danger_mx4dcaw6.webp', icon: '☠', roundRoll: true, note: '라운드 끝 1D6 ≤ 지난 라운드 수면 모두 접근전 대미지 1' }
   };
-  const MY = { round: -1, plots: {}, loaded: '' }; /* 이번 라운드에 내가 고른 플롯 (공개 전에는 이 브라우저와 비밀 칸에만) */
+  const MY = { round: -1, plots: {}, extra: {}, loaded: '' }; /* 이번 라운드에 내가 고른 플롯 (공개 전에는 이 브라우저와 비밀 칸에만) */
   const battle = () => A().ST.state.battle || {};
   const meta = () => battle().sg || {};
   const round = () => +meta().round || 1;
@@ -306,14 +306,21 @@ window.OM_SG_UI = (() => {
     MY.loaded = key;
     MY.round = round();
     MY.plots = {};
+    MY.extra = {};
     try {
       if (isGm()) {
         const row = ((await S().secretGet(A().ST.room, A().ST.secret, 'sgplot')) || []).find(r => r.id === 'gm');
-        if (row && row.data && +row.data.r === round()) MY.plots = row.data.plots || {};
+        if (row && row.data && +row.data.r === round()) {
+          MY.plots = row.data.plots || {};
+          MY.extra = row.data.extra || {};
+        }
       } else if (A().ST.seat) {
         const row = ((await S().secretGet(A().ST.room, A().ST.secret, 'cmd')) || []).find(r => r.id === A().ST.seat);
         const d = row && row.data && row.data.sg;
-        if (d && +d.r === round()) MY.plots = { [A().ST.seat]: +d.plot };
+        if (d && +d.r === round()) {
+          MY.plots = { [A().ST.seat]: +d.plot };
+          MY.extra = { [A().ST.seat]: d.extra || [] };
+        }
       }
     } catch (e) {}
     draw();
@@ -322,8 +329,8 @@ window.OM_SG_UI = (() => {
     const n = +MY.plots[id];
     if (!(n >= 1 && n <= 6)) return A().toast('플롯 값을 먼저 골라 주세요');
     try {
-      if (isGm()) await S().secretPut(A().ST.room, A().ST.secret, 'sgplot', 'gm', { r: round(), plots: MY.plots });
-      else await S().secretPut(A().ST.room, A().ST.secret, 'cmd', id, { sg: { r: round(), plot: n } });
+      if (isGm()) await S().secretPut(A().ST.room, A().ST.secret, 'sgplot', 'gm', { r: round(), plots: MY.plots, extra: MY.extra });
+      else await S().secretPut(A().ST.room, A().ST.secret, 'cmd', id, { sg: { r: round(), plot: n, extra: MY.extra[id] || [] } });
       await A().set(['ready', id], round());
     } catch (e) {
       A().toast('플롯을 못 냈어요: ' + e.message);
@@ -355,12 +362,19 @@ window.OM_SG_UI = (() => {
   async function reveal() {
     const live = chars().filter(fighting);
     const plots = {};
+    const extra = {};
     try {
       const mineRow = ((await S().secretGet(A().ST.room, A().ST.secret, 'sgplot')) || []).find(r => r.id === 'gm');
-      if (mineRow && mineRow.data && +mineRow.data.r === round()) Object.assign(plots, mineRow.data.plots || {});
+      if (mineRow && mineRow.data && +mineRow.data.r === round()) {
+        Object.assign(plots, mineRow.data.plots || {});
+        Object.assign(extra, mineRow.data.extra || {});
+      }
       for (const row of (await S().secretGet(A().ST.room, A().ST.secret, 'cmd')) || []) {
         const d = row.data && row.data.sg;
-        if (d && +d.r === round()) plots[row.id] = +d.plot;
+        if (d && +d.r === round()) {
+          plots[row.id] = +d.plot;
+          extra[row.id] = d.extra || [];
+        }
       }
     } catch (e) {
       return A().toast('플롯을 못 읽었어요: ' + e.message);
@@ -375,12 +389,13 @@ window.OM_SG_UI = (() => {
       ));
     if (!goOn) return;
     const ops = live.filter(c => plots[c.id]).flatMap(c => plotOps(c, plots[c.id]));
+    live.filter(c => plots[c.id] && (extra[c.id] || []).length).forEach(c => ops.push([path(c.id, 'extraPlot'), extra[c.id]]));
     ops.push([['battle', 'sg', 'phase'], 'open'], [['ready'], {}]);
     await A().setMany(ops);
     const line = live
       .filter(c => plots[c.id])
       .sort((x, y) => plots[y.id] - plots[x.id])
-      .map(c => `${c.name} ${plots[c.id]}`)
+      .map(c => `${c.name} ${plots[c.id]}${(extra[c.id] || []).length ? ` (추가 ${extra[c.id].join(' · ')})` : ''}`)
       .join(' · ');
     A().sysLog(`【플롯 공개】 라운드 ${round()} — ${line}`, 'battle');
     bossRevealLog();
@@ -395,6 +410,13 @@ window.OM_SG_UI = (() => {
     if (!c.bench) ops.push([path(id, 'pos'), null], [path(id, 'pend'), null]);
     await A().setMany(ops);
     A().sysLog(`${c.name} — ${c.bench ? '전투에 참가해요' : '전투에서 빠져요(방에는 남아요)'}`, 'battle');
+  }
+  /* 12-19 시노비 피드백 「그림자분신, 나락 등 플롯치를 추가로 지정해둬야하는 인법들이 플롯치를 추가로 지정해두고 공개할 방법이 없습니다」:
+     플롯 칸의 「추가 플롯」 — 본 플롯과 함께 비밀 칸에 내고(extra), 공개 때 닌자의 extraPlot 으로 드러난다(패널 · 공개 줄). 효과 처리는 사람이 */
+  function toggleExtraPlot(id, n) {
+    const list = MY.extra[id] || [];
+    MY.extra[id] = list.includes(n) ? list.filter(x => x !== n) : list.concat(n).sort((a, b) => a - b);
+    draw();
   }
   /* 12-19 시노비 피드백 「턴 시작 후 플롯 이동도 가능해야」: 공개 뒤 속도 칸 옮기기는 GM 과 그 닌자를 다루는 사람 — 옮긴 것은 배틀 로그에 남긴다 */
   async function movePlot(id, pos) {
@@ -431,7 +453,8 @@ window.OM_SG_UI = (() => {
         [path(c.id, 'wave'), null],
         [path(c.id, 'guess'), null],
         [path(c.id, 'pend'), null],
-        [path(c.id, 'acted'), null]
+        [path(c.id, 'acted'), null],
+        [path(c.id, 'extraPlot'), null]
       )
     );
     ops.push([['battle', 'sg', 'ougiNow'], null], [['battle', 'sg', 'ougiWait'], null], [['battle', 'sg', 'peek'], null]);
@@ -1404,6 +1427,10 @@ window.OM_SG_UI = (() => {
   /* ── 조각 05_ninpo.js — 인법 쓰기 · 대미지 · 회피 ── */
   /* 12-01 17:03 망령 「공격 서포트 장비는 좀 각자 다른 색칠 해두면 가시성이」: 인법 카드의 종류 빛깔(css .sgb-nin.attack 주홍 · support 쪽빛 · equip 풀빛) */
   const NINPO_KIND = { 공격: 'attack', 서포트: 'support', 장비: 'equip' };
+  /* 12-19 시노비 피드백 「지정특기가 없음(가변)으로 되어있는 공격인법들이 명중 회피 대미지 등등에 보정을 못 넣게 … 서포트인법들은 판정에 추가보정을 못」:
+     지정특기가 특기표에 없는 공격 인법과 「가변 · 자유」라고 적힌 서포트 인법은 쓸 때 특기를 고르게 하고(askSkill), 보정 칸도 지정특기가 있는 인법과 같이 보인다 */
+  const VARIABLE_SKILL = /가변|자유/;
+  const variableSkill = n => !(X() && X().POS[n.skill]) && (n.type === '공격' || VARIABLE_SKILL.test(n.skill || ''));
   const costOf = n => (/^\d+$/.test(String(n.cost)) ? +n.cost : 0);
   /* 간격: 전장 악천후면 공격 인법의 간격이 늘어난다.
      12-19 시노비 피드백 「간격 수정 기능 필요」(비행 우산처럼 공격 인법 간격을 늘리는 서포트 · 장비): 행동 칸 머리의 「간격 +」(rangeUp)를 그 닌자의 공격 인법 간격에 더한다 */
@@ -1465,7 +1492,8 @@ window.OM_SG_UI = (() => {
       line: n.memo || ''
     });
     if (!X()) return true;
-    const skill = X().POS[n.skill] ? n.skill : n.type === '공격' && targets.length ? await askSkill(id, n.n) : '';
+    const asks = variableSkill(n) && (n.type !== '공격' || targets.length);
+    const skill = X().POS[n.skill] ? n.skill : asks ? await askSkill(id, n.n) : '';
     if (!skill) return true;
     const auto = X().ninpoAuto(n);
     const pend = {
@@ -1492,7 +1520,7 @@ window.OM_SG_UI = (() => {
   function askSkill(id, ninpoName) {
     return new Promise(resolve => {
       const modal = A().openModal(
-        `<div class="mhead"><h2>「${esc(ninpoName)}」 — 지정특기 고르기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">이 인법은 지정특기가 비어 있어요(《자유》). 이번 명중 판정에 쓸 특기를 표에서 눌러 주세요 — 세션 노트 닌자 시트에서 골라 두면 다음부터 안 물어요.</div>${skillTableHtml(id, '')}`
+        `<div class="mhead"><h2>「${esc(ninpoName)}」 — 지정특기 고르기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">이 인법은 지정특기가 비어 있어요(《자유》). 이번 판정에 쓸 특기를 표에서 눌러 주세요 — 세션 노트 닌자 시트에서 골라 두면 다음부터 안 물어요.</div>${skillTableHtml(id, '')}`
       );
       let done = false;
       const finish = value => {
@@ -1822,6 +1850,13 @@ window.OM_SG_UI = (() => {
     await A().setMany(ougiNextOps());
     A().sysLog(`↩ ${now.from} 『${now.n || '오의'}』 — 파훼 대기를 지웠어요(효과 없음)`, 'battle');
   }
+  async function setOugiUses(key, value) {
+    const [id, name] = [key.slice(0, key.indexOf('|')), key.slice(key.indexOf('|') + 1)];
+    if (!canEdit(id)) return;
+    const uses = Math.max(0, Math.min(20, Math.round(+value || 0)));
+    await A().set(['battle', 'sg', 'used', key], uses || null);
+    A().sysLog(`${charOf(id).name} 『${name}』 — 쓴 횟수를 ${uses}번으로 고쳤어요`, 'battle');
+  }
   async function brokeOugi(id, now) {
     A().sysLog(`【오의 파훼】 ${charOf(id).name} — 『${now.n}』 무효`, 'battle');
     await A().setMany(ougiNextOps());
@@ -1934,6 +1969,7 @@ window.OM_SG_UI = (() => {
         `불사신 — ${fixed ? `【${fixed}】 ${MOD_AUTO[fixed].healFrom}` : `1D6(${roll})`} − 쓴 횟수 ${uses}${modSum(o, 'healLess') ? ` − ${modSum(o, 'healLess')}` : ''} = 생명력 ${amount}점 회복`
       );
       plan.heal = amount;
+      plan.healDie = fixed ? null : { roll, minus: uses + modSum(o, 'healLess') };
       plan.healLabel = `불사신 『${o.n || '이름 없는 오의'}』`;
     }
     if (base.guard) {
@@ -1986,7 +2022,7 @@ window.OM_SG_UI = (() => {
   async function ougiEffect(now) {
     if ((now.lines || []).length) await A().sysLog(now.lines.join('\n'), 'battle');
     if (now.guard) await applyGuard(now.id, now.guard);
-    if (now.heal) await openHealMany(now.id, now.healLabel, now.heal, true);
+    if (now.heal != null) await openHealMany(now.id, now.healLabel, now.heal, true, now.healDie);
     /* 12-14 전체 검토: 완전성공도 글만 떴다 — 쓴 닌자에 sure 를 적어 두면 그 닌자의 다음 판정(judge)이 굴리지 않고 성공한다 */
     if (now.sure) await A().set(path(now.id, 'sure'), true);
     for (const target of (now.targets || []).filter(charOf)) await ougiHit(now, target);
@@ -2132,7 +2168,7 @@ window.OM_SG_UI = (() => {
     if (attack && !foes.length) return '<small class="muted">간격 안에 상대가 없어요</small>';
     const auto = X() ? X().ninpoAuto(n) : {};
     const cap = +auto.many || 1;
-    const rolls = X() && X().POS[n.skill];
+    const rolls = X() && (X().POS[n.skill] || variableSkill(n));
     const checked = foes.length === 1 || cap >= foes.length;
     const input = `type="${cap > 1 ? 'checkbox' : 'radio'}" name="sgbNin${index}" data-ninpick="${index}" ${checked ? 'checked' : ''}`;
     const picks = attack ? foes.map(t => targetChipHtml(t, input)).join('') : '';
@@ -2276,16 +2312,12 @@ window.OM_SG_UI = (() => {
       knowers(key)
         .map(t => t.name)
         .join(' · ') || '없음';
-    const metas = [
-      `《${o.skill || ''}》`,
-      ...(o.insight ? ['간파 판정 필요'] : []),
-      ...modsOf(o).map(m => `개조 ${m}`),
-      `${usesOf(key)}번 씀`,
-      `아는 닌자 ${known}`
-    ]
+    const metas = [`《${o.skill || ''}》`, ...(o.insight ? ['간파 판정 필요'] : []), ...modsOf(o).map(m => `개조 ${m}`), `아는 닌자 ${known}`]
       .map(metaHtml)
       .join('');
-    return `<div class="sgb-nin ougi" ${decoStyle(ougiDeco(o))}><div class="sgb-ninhead">${decoLeadHtml(ougiDeco(o))}<b>『${esc(o.n)}』</b>${decoSubHtml(ougiDeco(o))}<span class="sgb-tag">${esc(o.fx || '')}</span>${metas}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
+    /* 12-19 시노비 피드백 「불사신 오의 사용이력을 수동조정도 가능하게」: 쓴 횟수는 눌러서 고치는 칸(battle.sg.used) — 잘못 쓴 오의를 되돌릴 때 */
+    const uses = `<label class="sgb-meta" title="이 오의를 쓴 횟수 — 잘못 썼으면 고쳐요(불사신 회복 · 횟수 제한이 이 값을 봐요)"><input type="number" data-ougiuses="${esc(key)}" min="0" max="20" value="${usesOf(key)}" style="width:40px">번 씀</label>`;
+    return `<div class="sgb-nin ougi" ${decoStyle(ougiDeco(o))}><div class="sgb-ninhead">${decoLeadHtml(ougiDeco(o))}<b>『${esc(o.n)}』</b>${decoSubHtml(ougiDeco(o))}<span class="sgb-tag">${esc(o.fx || '')}</span>${metas}${uses}</div><div class="sgb-ninfx clamp" title="눌러서 펼쳐요">${ougiInfoHtml(o)}</div><div class="sgb-ninuse">${ougiUseHtml(c, o, index, others)}</div></div>`;
   }
   function givePaneHtml(c, sheet, others, noItems) {
     const options = giveOptions(c, sheet, noItems);
@@ -2428,6 +2460,10 @@ window.OM_SG_UI = (() => {
       A().set(path(id, 'special'), value === 12 ? null : value);
       A().sysLog(`${charOf(id).name} — 스페셜치 ${value}`, 'battle');
     };
+    root.addEventListener('change', e => {
+      const key = e.target.dataset.ougiuses;
+      if (key) setOugiUses(key, e.target.value);
+    });
     root.addEventListener('click', e => {
       const fx = e.target.closest('.sgb-ninfx.clamp');
       if (fx) return fx.classList.toggle('open');
@@ -2742,14 +2778,16 @@ window.OM_SG_UI = (() => {
   }
   const canHeal = c => FIELDS.some(f => (c.life || {})[f] === false && !(c.taint || []).includes(f)) || (c.hencho || []).length > 0;
   /* 12-19 시노비 피드백 「불사신으로 회복하는 분량 선택창에서 변조는 제한 없이 선택이 가능해야 … 변조 회복 선택 시 체력 회복이 줄어드는」:
-     henFree 면 상태이상은 회복 점수를 쓰지 않는다(불사신) — 점수는 생명력 분야에만 센다. 스페셜(생명력 1 또는 상태이상 하나)은 전처럼 함께 센다 */
-  function openHealMany(id, label, points, henFree) {
+     henFree 면 상태이상은 회복 점수를 쓰지 않는다(불사신) — 점수는 생명력 분야에만 센다. 스페셜(생명력 1 또는 상태이상 하나)은 전처럼 함께 센다.
+     12-20 「불사신 쓰고 기본회복이 아예 안되면 상태이상이 안 풀리는 듯」 · 「1d6 주사위들도 다시 굴리게 하거나 특정 숫자로 고정」: 회복 0 점이어도 상태이상이 있으면 창을 띄우고,
+     die = { roll, minus } 가 있으면 창 머리에서 1D6 을 다시 굴리거나 눈을 고정해 회복 점수를 다시 셈한다 */
+  function openHealMany(id, label, points, henFree, die) {
     const c = charOf(id);
     const lost = FIELDS.filter(f => (c.life || {})[f] === false && !(c.taint || []).includes(f));
     const hens = [...new Set(c.hencho || [])];
-    if (points <= 0) return null;
     const counted = names => (henFree ? 0 : names.length);
-    if (lost.length + counted(hens) <= points && !(henFree && hens.length)) return healPicks(id, label, lost, hens);
+    if (points <= 0 && !(henFree && (hens.length || die))) return null;
+    if (lost.length + counted(hens) <= points && !(henFree && hens.length) && !die) return healPicks(id, label, lost, hens);
     const checkAll = henFree && lost.length <= points ? 'checked' : '';
     const boxes = lost
       .map(f => `<label class="sgb-many"><input type="checkbox" data-healf="${f}" ${checkAll}> ${f}</label>`)
@@ -2758,9 +2796,11 @@ window.OM_SG_UI = (() => {
       ? `생명력 ${points}점 — 되돌릴 생명력 분야를 ${points}개까지 골라요. 상태이상은 개수와 상관없이 풀 것을 골라요.`
       : `회복 ${points}점 — 되돌릴 생명력 분야나 풀 상태이상을 ${points}개까지 골라요.`;
     const modal = A().openModal(
-      `<div class="mhead"><h2>${esc(c.name)} — ${esc(label)}</h2><span class="sp"></span><button class="btn ghost" data-x>나중에</button></div><div class="sgb-note">${note}</div><div class="sgb-actline">${boxes.join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-healgo>회복하기</button></div>`
+      `<div class="mhead"><h2>${esc(c.name)} — ${esc(label)}</h2><span class="sp"></span><button class="btn ghost" data-x>나중에</button></div>${die ? healDieHtml(die) : ''}<div class="sgb-note">${note}</div><div class="sgb-actline">${boxes.join('') || '<small class="muted">회복할 것이 없어요</small>'}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" data-healgo>회복하기</button></div>`
     );
     modal.addEventListener('click', e => {
+      const face = e.target.closest('[data-healdie]');
+      if (face) return rerollHeal(id, label, die, face.dataset.healdie === 'roll' ? d6() : +face.dataset.healdie);
       if (!e.target.closest('[data-healgo]')) return;
       const fields = [...modal.querySelectorAll('[data-healf]:checked')].map(x => x.dataset.healf);
       const names = [...modal.querySelectorAll('[data-healh]:checked')].map(x => x.dataset.healh);
@@ -2770,6 +2810,16 @@ window.OM_SG_UI = (() => {
       healPicks(id, label, fields, names);
     });
     return null;
+  }
+  const healDieHtml = die =>
+    `<div class="sgb-actline"><b class="small">1D6 = ${die.roll} − ${die.minus} = ${Math.max(0, die.roll - die.minus)}점</b>${[1, 2, 3, 4, 5, 6]
+      .map(n => `<button type="button" class="sgb-pb ${n === die.roll ? 'sel' : ''}" data-healdie="${n}" title="눈을 ${n}(으)로 고정">${n}</button>`)
+      .join('')}<button type="button" class="btn sm" data-healdie="roll" title="1D6 다시 굴리기">🎲 다시</button></div>`;
+  function rerollHeal(id, label, die, roll) {
+    A().closeModal();
+    const next = { roll, minus: die.minus };
+    A().sysLog(`${charOf(id).name} — ${label}: 1D6 을 ${roll}(으)로 바꿔 생명력 ${Math.max(0, roll - die.minus)}점 회복`, 'battle');
+    openHealMany(id, label, Math.max(0, roll - die.minus), true, next);
   }
   const ITEM_AUTO = { 병량환: openHealPick, 신통환: id => redoJudge(id, '신통환'), 둔갑부: id => redoJudge(id, `${charOf(id).name}의 둔갑부`) };
   async function spendItem(id, index) {
@@ -2965,6 +3015,9 @@ window.OM_SG_UI = (() => {
         : c.pos != null
           ? `<span class="sgb-spd">속도 ${c.pos}</span>`
           : '';
+    const extraPos = (c.extraPlot || []).length
+      ? `<span class="sgb-spd" title="인법으로 더 정해 둔 플롯치">추가 ${c.extraPlot.join(' · ')}</span>`
+      : '';
     const items = withBasics(c.items)
       .map(
         (it, i) =>
@@ -3022,7 +3075,17 @@ window.OM_SG_UI = (() => {
     const gmBtn = isGm()
       ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|1" title="연출 수정 — 이 닌자의 다음 판정에 +1">연출 ＋1</button>${+c.stageMod ? `<button type="button" class="btn xs ghost" data-stagemod="${esc(c.id)}|-1" aria-label="연출 수정 하나 빼기">−</button>` : ''}<button type="button" class="btn xs ghost" data-size="${esc(c.id)}" title="토큰 크기 — 누를 때마다 보통 → 대형 → 거대">${c.size || '크기'}</button><button type="button" class="btn xs ghost" data-cardshow="${esc(c.id)}" title="RP 화면 아래 닌자 카드 줄에 보일지 — 누를 때마다 기본(PC 는 모두 · NPC 는 GM) → 모두 → GM만 → 숨김">${CARD_LABEL[c.card || ''] || CARD_LABEL['']}</button><button type="button" class="btn xs ${c.bench ? 'pri' : 'ghost'}" data-bench="${esc(c.id)}" title="전투에 넣거나 빼기 — 전투 밖이면 플롯 · 속도 칸 · 공격 상대에서 빠져요(탈락과 달라요)">${c.bench ? '전투 참가' : '전투 제외'}</button><button type="button" class="btn xs ghost" data-out="${esc(c.id)}">${c.out ? '복귀' : '탈락'}</button><button type="button" class="btn xs ghost danger" data-rm="${esc(c.id)}" title="이 방에서 빼기">×</button>`
       : '';
-    return `<div class="sgb-panel ${c.out || c.bench ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${selfHurt}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+    return `<div class="sgb-panel ${c.out || c.bench ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${extraPos}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${selfHurt}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
+  }
+  function extraPlotHtml(c, done) {
+    const picked = MY.extra[c.id] || [];
+    const buttons = [1, 2, 3, 4, 5, 6]
+      .map(
+        n =>
+          `<button type="button" class="sgb-pb ${picked.includes(n) ? 'sel' : ''}" data-plotx="${esc(c.id)}|${n}" ${done ? 'disabled' : ''}>${n}</button>`
+      )
+      .join('');
+    return `<details class="sgb-mods" ${picked.length ? 'open' : ''}><summary title="그림자분신 · 나락처럼 플롯치를 더 정해 두는 인법 — 본 플롯과 함께 공개돼요">추가 플롯${picked.length ? ' ' + picked.join('·') : ''}</summary>${buttons}</details>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => fighting(c) && plotter(c.id));
@@ -3032,7 +3095,7 @@ window.OM_SG_UI = (() => {
     if (!L.length) return `<div class="sgb-note">${chars().length ? '플롯을 정할 내 닌자가 없어요 — 「자리」에서 내 닌자에 앉아 주세요.' : ''}</div>`;
     return L.map(c => {
       const done = ready(c.id);
-      return `<div class="sgb-plot"><b>${esc(c.name)}</b>${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="sgb-pb ${+MY.plots[c.id] === n ? 'sel' : ''}" data-plot="${esc(c.id)}|${n}" ${done ? 'disabled' : ''}>${n}</button>`).join('')}<button type="button" class="btn sm ${done ? 'ghost' : 'pri'}" data-plotgo="${esc(c.id)}">${done ? '다시 정하기' : '플롯 정하기'}</button><small class="muted">공개 전까지 나와 GM 만 봐요</small></div>`;
+      return `<div class="sgb-plot"><b>${esc(c.name)}</b>${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="sgb-pb ${+MY.plots[c.id] === n ? 'sel' : ''}" data-plot="${esc(c.id)}|${n}" ${done ? 'disabled' : ''}>${n}</button>`).join('')}${extraPlotHtml(c, done)}<button type="button" class="btn sm ${done ? 'ghost' : 'pri'}" data-plotgo="${esc(c.id)}">${done ? '다시 정하기' : '플롯 정하기'}</button><small class="muted">공개 전까지 나와 GM 만 봐요</small></div>`;
     }).join('');
   }
   /* 12-19 「라운드 종료 타이밍」: GM 단추는 차례대로 한꺼번에 공개 → 라운드 끝 → 다음 라운드 */
@@ -4828,6 +4891,10 @@ window.OM_SG_UI = (() => {
       return A()
         .askOk('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.', '전투 끝', '그만')
         .then(yes => yes && nextRound(true));
+    if (D.plotx) {
+      const [id, n] = D.plotx.split('|');
+      return toggleExtraPlot(id, +n);
+    }
     if (D.plot) {
       const [id, n] = D.plot.split('|');
       MY.plots[id] = +n;
