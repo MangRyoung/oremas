@@ -113,6 +113,16 @@
   }
   /* 12-19 시노비 피드백 「그림자분신, 나락 등 플롯치를 추가로 지정해둬야하는 인법들이 플롯치를 추가로 지정해두고 공개할 방법이 없습니다」:
      플롯 칸의 「추가 플롯」 — 본 플롯과 함께 비밀 칸에 내고(extra), 공개 때 닌자의 extraPlot 으로 드러난다(패널 · 공개 줄). 효과 처리는 사람이 */
+  async function dropExtraPlot(key) {
+    const [id, n] = [key.slice(0, key.lastIndexOf('|')), +key.slice(key.lastIndexOf('|') + 1)];
+    const c = charOf(id);
+    if (!c || !canEdit(id)) return;
+    await A().set(
+      path(id, 'extraPlot'),
+      (c.extraPlot || []).filter(x => x !== n)
+    );
+    A().sysLog(`${c.name} — 추가 플롯 ${n} 표시를 지웠어요`, 'battle');
+  }
   function toggleExtraPlot(id, n) {
     const list = MY.extra[id] || [];
     MY.extra[id] = list.includes(n) ? list.filter(x => x !== n) : list.concat(n).sort((a, b) => a - b);

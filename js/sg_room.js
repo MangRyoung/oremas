@@ -413,6 +413,16 @@ window.OM_SG_UI = (() => {
   }
   /* 12-19 시노비 피드백 「그림자분신, 나락 등 플롯치를 추가로 지정해둬야하는 인법들이 플롯치를 추가로 지정해두고 공개할 방법이 없습니다」:
      플롯 칸의 「추가 플롯」 — 본 플롯과 함께 비밀 칸에 내고(extra), 공개 때 닌자의 extraPlot 으로 드러난다(패널 · 공개 줄). 효과 처리는 사람이 */
+  async function dropExtraPlot(key) {
+    const [id, n] = [key.slice(0, key.lastIndexOf('|')), +key.slice(key.lastIndexOf('|') + 1)];
+    const c = charOf(id);
+    if (!c || !canEdit(id)) return;
+    await A().set(
+      path(id, 'extraPlot'),
+      (c.extraPlot || []).filter(x => x !== n)
+    );
+    A().sysLog(`${c.name} — 추가 플롯 ${n} 표시를 지웠어요`, 'battle');
+  }
   function toggleExtraPlot(id, n) {
     const list = MY.extra[id] || [];
     MY.extra[id] = list.includes(n) ? list.filter(x => x !== n) : list.concat(n).sort((a, b) => a - b);
@@ -3177,7 +3187,31 @@ window.OM_SG_UI = (() => {
         tk.style.top = top + 'px';
       }
     });
+    placeGhosts(area, L, stack);
     drawStage(area);
+  }
+  /* 12-20 망령 「추가 플롯 표시용 아이콘 토큰은 띄워두는게 어때? 지울 수도 있게」: 공개된 추가 플롯(extraPlot)마다 그 속도 칸에 흐린 표시 토큰 —
+     표시일 뿐(간격 · 동시 행동은 본 토큰만 센다). 다루는 사람(본인 · GM)에게는 × 로 지우기 */
+  function placeGhosts(area, L, stack) {
+    const want = L.filter(c => !c.out).flatMap(c => (c.extraPlot || []).map(n => ({ c, n, key: c.id + '|' + n })));
+    const keep = new Set(want.map(g => g.key));
+    area.querySelectorAll('.sgb-ghost').forEach(g => keep.has(g.dataset.ghost) || g.remove());
+    want.forEach(({ c, n, key }) => {
+      let g = [...area.querySelectorAll('.sgb-ghost')].find(x => x.dataset.ghost === key);
+      if (!g) {
+        g = document.createElement('div');
+        g.dataset.ghost = key;
+        area.appendChild(g);
+      }
+      g.className = `sgb-ghost ${mine(c.id) ? 'mine' : ''}`;
+      g.title = `${c.name} — 추가 플롯 ${n}`;
+      g.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
+      g.innerHTML = `${c.image ? '' : esc(initialOf(c))}${canEdit(c.id) ? `<button type="button" data-ghostdel="${esc(key)}" aria-label="추가 플롯 표시 지우기">×</button>` : ''}`;
+      const top = stack[n] || 40;
+      stack[n] = top + 56;
+      g.style.left = (n + 0.5) * 12.5 + '%';
+      g.style.top = top + 'px';
+    });
   }
   /* 12-01 망령 「조우 가시성을 올려줄 요소」 → 16:16 「안한거 다 해봐」: 간격 자 — 내 닌자의 공격 인법 · 상대를 고르는 오의(16:30 「오의가 안나오는 듯」)가 닿는 속도 칸을 간격마다 띠 하나로(대기 띠 바로 위).
      내가 다루는 닌자의 것만 그린다(인법은 시트에서 읽으므로 남의 것은 애초에 안 나온다) */
@@ -4891,6 +4925,7 @@ window.OM_SG_UI = (() => {
       return A()
         .askOk('전투를 끝낼까요? 라운드와 속도 칸이 처음으로 돌아가요.', '전투 끝', '그만')
         .then(yes => yes && nextRound(true));
+    if (D.ghostdel) return dropExtraPlot(D.ghostdel);
     if (D.plotx) {
       const [id, n] = D.plotx.split('|');
       return toggleExtraPlot(id, +n);
