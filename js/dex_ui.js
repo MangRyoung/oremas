@@ -59,13 +59,23 @@ window.OM_DEX_UI = (() => {
   };
   const monOf = mid => ((A().ST.state.battle || {}).mons || {})[mid] || ((A().ST.state.roster || {}).mons || {})[mid];
   const trOf = tid => ((A().ST.state.battle || {}).trainers || {})[tid] || ((A().ST.state.roster || {}).trainers || {})[tid] || {};
+  /* 12-20 망령 「해석 성공 표기는 나왔는데 정작 해석은 안 된」: 추가 파티(좌석 X 의 X~2 · X~3 …)가 하는 해석은 좌석 X 의 도감에 적는다 —
+    서버는 도감 칸 dex[X] 를 좌석 X 와 GM 만 쓰게 하고, 화면도 좌석 X 의 도감을 읽는다 */
+  function seatOf(tid) {
+    const s = String(tid || '');
+    const i = s.indexOf('~');
+    const base = i > 0 ? s.slice(0, i) : '';
+    return base && (A().ST.state.seats || {})[base] ? base : s;
+  }
+  const canWrite = viewer => gm() || (!!viewer && viewer === me());
   /* 보는 사람 기준 공개 범위: 'all' | ['move','type'] | [] */
   /* 10-25 망령: 함께 지시 · 함께 지시하기(합치기) 중이면 같이 쓰는 사람끼리 트레이너 · 도감을 나눈다
-    team(viewer) = 이 좌석이 다루는 트레이너들 (자기 · co 로 받은 · 합쳐진 호스트), seats(viewer) = 도감을 함께 보는 좌석들 */
+    team(viewer) = 이 좌석이 다루는 트레이너들 (자기 · co 로 받은 · 합쳐진 호스트 · 추가 파티), seats(viewer) = 도감을 함께 보는 좌석들 */
   function team(viewer) {
-    const out = new Set([viewer]);
+    const out = new Set([viewer, seatOf(viewer)]);
     const b = A().ST.state.battle || {},
       R = (A().ST.state.roster || {}).trainers || {};
+    for (const id of Object.keys(b.trainers || {})) if (id !== viewer && seatOf(id) === viewer) out.add(id);
     for (const [id, t] of Object.entries(b.trainers || {}))
       if (t && (t.mates || []).some(x => x && (x.seat === viewer || x.id === viewer))) out.add(id);
     for (const [id, t] of Object.entries(R)) if (t && Array.isArray(t.co) && t.co.includes(viewer)) out.add(id);
@@ -309,8 +319,10 @@ window.OM_DEX_UI = (() => {
   /* 해석 실행 (dex_run) */
   async function analyze(viewer, mid, o) {
     o = o || {};
-    const m = monOf(mid);
     const vt = trOf(viewer);
+    viewer = seatOf(viewer);
+    if (!canWrite(viewer)) return askOwner('dex', viewer, mid, o);
+    const m = monOf(mid);
     if (!m) return;
     const d = dx(viewer);
     const left = maxOf(vt) - d.used;
@@ -389,8 +401,10 @@ window.OM_DEX_UI = (() => {
   /* 11-21 소지품 해석: 데이터 해석과 따로. 해석 차단(데이터)은 소지품 해석을 막지 않는다 */
   async function analyzeItem(viewer, mid, o) {
     o = o || {};
-    const m = monOf(mid);
     const vt = trOf(viewer);
+    viewer = seatOf(viewer);
+    if (viewer && !canWrite(viewer)) return askOwner('item', viewer, mid, o);
+    const m = monOf(mid);
     if (!m || !viewer) return false;
     /* 11-23 「해석차단 소지품」(따라큐 『수수께끼 탈』): 소지품 해석을 막는다 */ if (!o.forced) {
       try {
@@ -487,5 +501,39 @@ window.OM_DEX_UI = (() => {
         })
     );
   }
-  return { open, openMgr, analyze, analyzeItem, itemSeen, scope };
+  /* 12-20 망령 「해석 성공 표기는 나왔는데 정작 해석은 안 된」: 효과 해석(비독 『변장자의 관찰』 · 「데이터 공개」 등)이 남의 화면에서 돌면
+    도감 쓰기가 서버에서 거절되는데 로그만 「해석 성공」으로 남았다. 쓸 수 없는 화면은 battle.dexAsk 에 맡기고(배틀 칸은 누구나 쓴다),
+    그 도감의 주인 좌석 화면이 받아 해석 · 로그 · 「해석했을 때」 계기를 낸다. 주인이 좌석이 아니거나 접속해 있지 않으면 GM 화면이 받는다 */
+  const ASK_KEEP = ['parts', 'forced', 'free', 'quiet', 'via', 'by', 'byMid', 'reveal', 'silent'];
+  async function askOwner(kind, viewer, mid, o) {
+    const keep = {};
+    for (const k of ASK_KEEP) if (o[k] !== undefined) keep[k] = o[k];
+    const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await A().set(['battle', 'dexAsk', id], { kind, viewer, mid, o: keep, at: Date.now() });
+    return false;
+  }
+  function askMine(a) {
+    if (!a || !a.viewer || !a.mid) return false;
+    if (!gm()) return a.viewer === me();
+    const isSeat = !!(A().ST.state.seats || {})[a.viewer];
+    return !isSeat || !(A().online && A().online(a.viewer));
+  }
+  const ASK_DONE = new Set();
+  async function watchAsks() {
+    const Q = (A().ST.state.battle || {}).dexAsk || {};
+    for (const [id, a] of Object.entries(Q)) {
+      if (ASK_DONE.has(id) || !askMine(a)) continue;
+      ASK_DONE.add(id);
+      await A().set(['battle', 'dexAsk', id], null);
+      const o = Object.assign({}, a.o || {});
+      if (a.viewer !== me()) o.quiet = true;
+      try {
+        if (a.kind === 'item') await analyzeItem(a.viewer, a.mid, o);
+        else await analyze(a.viewer, a.mid, o);
+      } catch (e) {
+        console.warn('dexAsk', e);
+      }
+    }
+  }
+  return { open, openMgr, analyze, analyzeItem, itemSeen, scope, watchAsks };
 })();

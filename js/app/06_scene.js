@@ -325,6 +325,8 @@
     try {
       if (sgRoom() && window.OM_SG_UI && window.OM_SG_UI.watchAsks) window.OM_SG_UI.watchAsks();
     } catch (e) {}
+    /* 12-20 남의 화면에서 돈 효과 해석(battle.dexAsk)을 도감 주인 화면(없으면 GM)이 받아 적는다 */
+    if (window.OM_DEX_UI && window.OM_DEX_UI.watchAsks) window.OM_DEX_UI.watchAsks().catch(e => console.warn('dexAsk', e));
     if (window.OM_DB_UI) {
       window.OM_DB_UI.applyOverride(ST.state.dbx);
       if (ST.role === 'gm' && window.OM_DB_UI.startAuto) window.OM_DB_UI.startAuto();
