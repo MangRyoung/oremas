@@ -172,7 +172,7 @@
      오의 파훼면 파훼 전의 오의 대기(ougiNow)로, 대미지 · 상태이상 · 회피 대기도 함께 돌아온다. 주사위 바꾸기와 같은 길(redoJudge)이고 다시 굴리지는 않는다 */
   async function cancelJudge(t) {
     const last = meta().lastJudge;
-    if (!isGm() && !A().ST.seat) return A().toast('판정 취소는 GM 과 자리에 앉은 사람만 할 수 있어요');
+    if (!isGm() && !(last && mine(last.id))) return A().toast('판정 취소는 GM 과 그 닌자를 다루는 사람만 할 수 있어요');
     if (!last || String(last.t) !== String(t) || last.round !== round() || Date.now() - last.t > REDO_LIMIT) {
       return A().toast('판정 취소는 방금 굴린 판정만 할 수 있어요 (가장 최근 판정 · 3분 안)');
     }

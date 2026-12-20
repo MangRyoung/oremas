@@ -662,6 +662,7 @@ window.OM_SG_UI = (() => {
     const notes = ctx.notes.concat(roll.open ? [] : judgeOutcome(ctx, roll));
     const card = {
       t: ctx.t,
+      id: c.id,
       name: c.name,
       img: c.image || '',
       skill: ctx.skill,
@@ -770,6 +771,8 @@ window.OM_SG_UI = (() => {
     j.t
       ? `<button type="button" class="sgj-die" data-sgdie="${esc(j.t)}|${i}|${j.dice.join('|')}" title="눌러서 눈을 바꿔요">${JUDGE_DICE[j.dice[i] - 1]}</button>`
       : JUDGE_DICE[j.dice[i] - 1];
+  /* 12-20 망령 「자신 캐릭터가 아니라도 판정 취소 버튼이 보이네요」: 「↩ 취소」는 GM 과 그 닌자를 다루는 사람에게만(옛 카드는 GM 만) */
+  const canUndo = j => !!j.t && (isGm() || (!!j.id && mine(j.id)));
   function logCard(data) {
     const j = data.sgj;
     const [a, b] = j.dice;
@@ -779,7 +782,7 @@ window.OM_SG_UI = (() => {
       .join(' · ');
     const face = j.img ? `<span class="sgb-face" style="background-image:url('${cssu(j.img)}')"></span>` : '';
     const notes = (j.notes || []).map(line => `<div class="sgj-note">${esc(line)}</div>`).join('');
-    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${dieHtml(j, 0)}${dieHtml(j, 1)}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}${j.t ? `<button type="button" class="sgj-undo" data-sgundo="${esc(j.t)}" title="방금 굴린 판정을 없던 일로 — 가장 최근 판정 · 3분 안">↩ 취소</button>` : ''}</div>${notes}</div>`;
+    return `<div class="sgj ${JUDGE_SEAL[j.verdict] || 'ok'}"><div class="sgj-head">${face}<b>${esc(j.name)}</b><span class="sgj-skill">《${esc(j.skill)}》</span>${j.label ? `<span class="sgj-label">${esc(j.label)}</span>` : ''}</div><div class="sgj-body"><span class="sgj-dice">${dieHtml(j, 0)}${dieHtml(j, 1)}</span><span class="sgj-sum">${a} + ${b}${modText} = <b>${a + b + j.mod}</b></span><span class="sgj-goal">목표 ${esc(j.goal)}</span><span class="sgj-seal">${esc(j.verdict)}</span></div><div class="sgj-foot">${esc(foot)}${canUndo(j) ? `<button type="button" class="sgj-undo" data-sgundo="${esc(j.t)}" title="방금 굴린 판정을 없던 일로 — 가장 최근 판정 · 3분 안">↩ 취소</button>` : ''}</div>${notes}</div>`;
   }
   /* ── 조각 04_reroll.js — 다시 굴림 묻기: 신통환 · 둔갑부 ── */
   /* 12-01 망령 「응」(판정을 굴린 직후 쓸 수 있는 사람 화면에 「다시 굴릴까요」를 띄우고, 그동안 결과 적용을 멈춘다):
@@ -955,7 +958,7 @@ window.OM_SG_UI = (() => {
      오의 파훼면 파훼 전의 오의 대기(ougiNow)로, 대미지 · 상태이상 · 회피 대기도 함께 돌아온다. 주사위 바꾸기와 같은 길(redoJudge)이고 다시 굴리지는 않는다 */
   async function cancelJudge(t) {
     const last = meta().lastJudge;
-    if (!isGm() && !A().ST.seat) return A().toast('판정 취소는 GM 과 자리에 앉은 사람만 할 수 있어요');
+    if (!isGm() && !(last && mine(last.id))) return A().toast('판정 취소는 GM 과 그 닌자를 다루는 사람만 할 수 있어요');
     if (!last || String(last.t) !== String(t) || last.round !== round() || Date.now() - last.t > REDO_LIMIT) {
       return A().toast('판정 취소는 방금 굴린 판정만 할 수 있어요 (가장 최근 판정 · 3분 안)');
     }
