@@ -82,9 +82,13 @@ window.OM_TALK = (() => {
     if (!now) return;
     tabs.querySelectorAll('[data-ch]').forEach(b => b.classList.remove('on'));
     if (side) side.classList.remove('ooc');
+    paintWho();
+  }
+  /* 입력칸 안내: 지금 누구 이름으로 문자가 나가는지 — GM 이 화자 단추를 바꾸면 app.js 가 다시 부른다 */
+  function paintWho() {
     const talk = phoneTalk();
     const inp = $('#chatIn');
-    if (inp && A().ST.role) inp.placeholder = `${talk ? talk.who() + ' 이름으로 ' : ''}문자 · 세션 로그에 남지 않는다`;
+    if (cur() && inp && A().ST.role) inp.placeholder = `${talk ? talk.who() + ' 이름으로 ' : ''}문자 · 세션 로그에 남지 않는다`;
   }
   /* 탭 줄(#ctabs) 뒤쪽에 톡 탭과 「＋」를 그린다. 바뀐 것이 없으면 그대로 둔다 */
   function mount() {
@@ -229,5 +233,5 @@ window.OM_TALK = (() => {
     else mount();
     return showing;
   }
-  return { mount, show, leave, cur, draw, send, onRow };
+  return { mount, show, leave, cur, draw, send, onRow, paintWho };
 })();

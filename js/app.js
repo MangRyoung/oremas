@@ -3044,6 +3044,7 @@
     const fill = () => {
       if (!okKey(ST.chatAs)) ST.chatAs = def;
       if (R() && R().spkBtnFill) R().spkBtnFill(s, ST.chatAs);
+      if (window.OM_TALK && window.OM_TALK.paintWho) window.OM_TALK.paintWho();
     };
     fill();
     s._fill = fill;

@@ -959,8 +959,21 @@ window.OM_PHONE_UI = (() => {
     if (!gm()) return face;
     return `<button type="button" class="ph-spkbtn ${PH.spkOpen ? 'on' : ''}" data-ph="spkpick" title="말하는 사람 바꾸기 — 지금 ${esc(S.name)}">${face}<i class="ph-spkcar">${PH.spkOpen ? '▾' : '▴'}</i></button>`;
   }
-  async function smsPut(room, t) {
-    const S = spk();
+  /* 12-21 망령 「화자 변경 여기서도 할 수 있게 — 휴대폰 화자 변경 여기엔 안되네」: 채팅창 톡 탭에서 GM 은 입력칸 왼쪽 화자 단추(ST.chatAs)로 말한다.
+     화자 키(gm · 트레이너 id · npc:이름 · pm:포켓몬) → 문자 쪽 신분. 관계도에 없는 인물 · 포켓몬은 이름만 실어 보낸다(cid 없음) */
+  function spkOfKey(key) {
+    if (!key || key === 'gm' || key.startsWith('gm@')) return { key: 'gm', cid: 'gm', name: 'GM', img: '' };
+    if (trs()[key]) return { key, cid: key, name: trs()[key].name, img: cidImg(key) };
+    const R = window.OM_RP_UI;
+    const c = R && R.charOf ? R.charOf(key) : null;
+    const name = c ? c.name : key.replace(/^(npc|as|pm):/, '');
+    const node = Object.values(G().nodes || {}).find(n => n.name === name);
+    const cid = node ? cidOfNode(node) : '';
+    return { key: cid ? cidKey(cid) : key, cid, name, img: cid ? cidImg(cid) : R && R.imgOfKey ? R.imgOfKey(key) : '' };
+  }
+  const talkSpk = () => (gm() ? spkOfKey(A().ST.chatAs || 'gm') : spk());
+  async function smsPut(room, t, as) {
+    const S = as || spk();
     const ST = A().ST;
     try {
       await window.OM_STORE.addLog(ST.room, ST.secret, 'chat', S.name || ST.name || '', { t, sms: room, as: S.name, k: S.key, cid: S.cid });
@@ -1972,6 +1985,13 @@ window.OM_PHONE_UI = (() => {
     PH.room = id;
     open('smsroom');
   }
-  const talk = { rooms: talkRooms, html: id => smsRowsHtml(smsLogs(id)), markSeen, send: smsPut, who: () => spk().name, openRoom: talkOpenRoom };
+  const talk = {
+    rooms: talkRooms,
+    html: id => smsRowsHtml(smsLogs(id)),
+    markSeen,
+    send: (room, t) => smsPut(room, t, talkSpk()),
+    who: () => talkSpk().name,
+    openRoom: talkOpenRoom
+  };
   return { open, onSms, unreadAll, popSms, refresh, bookFor, openFor, talk };
 })();
