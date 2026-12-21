@@ -1277,6 +1277,8 @@
         return window.OM_STAGE_UI && window.OM_STAGE_UI.open(d.side || '', d.tid || '');
       case 'orders':
         return openOrders(d.tid);
+      case 'unload':
+        return A().unloadTrainer(d.tid);
       case 'co':
         return openCo(d.tid);
       case 'copick': {

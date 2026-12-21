@@ -200,7 +200,7 @@ window.OM_DG_UI = (() => {
             me = canWalk(tid);
           const two =
             A().twoAble && A().twoAble(t)
-              ? `<button type="button" class="dgpt-two${t.two ? ' on' : ''}" ${me ? `data-dgtwo="${H(tid)}"` : 'disabled'} title="${H(A().TWO_TITLE)}">${t.two ? (t.twoSub ? '3체' : '2체') : '6체'}</button>`
+              ? `<button type="button" class="dgpt-two${t.two ? ' on' : ''}" ${me ? `data-dgtwo="${H(tid)}"` : 'disabled'} title="${H(A().TWO_TITLE)}">${t.two ? (t.twoSub ? '2체·서브' : '2체') : '6체'}</button>`
               : '';
           const balls = pids
             .map(id => {

@@ -1380,9 +1380,10 @@
             ((t.mates || []).length || (multi && ti === 0)) && A().canTeamPor && A().canTeamPor(tid)
               ? `<button class="btn xs ghost tnmini" data-act="teampor" data-tid="${tid}" title="여럿이 함께 든 그림을 메인 트레이너 그림 · 시합 개시 VS 컷인으로">팀 그림</button>`
               : '';
-          /* 11-09 망령 「줄이 밀렸잖아」: 강제 발동 토글도 자주 안 쓰니 이름 줄 (필드 · SP 옆) */ return fe || sp || ff || tp
-            ? `<span class="tnmore">${tp}${fe}${sp}${ff}</span>`
-            : '';
+          /* 12-21 PL 제보 「앉은 자리에서 나가는 버튼은 하나 있었음 좋겠네요 — 비우기 말고는 방법이 없어」: 이 트레이너만 배틀에서 내린다 (app unloadTrainer) */
+          const out = `<button class="btn xs ghost tnmini" data-act="unload" data-tid="${tid}" title="이 트레이너와 파티만 배틀에서 뺀다 — 시트는 그대로 남는다">나가기</button>`;
+          /* 11-09 망령 「줄이 밀렸잖아」: 강제 발동 토글도 자주 안 쓰니 이름 줄 (필드 · SP 옆) */
+          return `<span class="tnmore">${tp}${fe}${sp}${ff}${out}</span>`;
         })()}</div>
      <div class="rk4">${['지시', '육성', '통솔', '능력'].map(k => `<span><small>${k}</small><b>${esc(t.ranks[k] || '-')}</b></span>`).join('')}</div>${o || coOf(c, tid).length ? `<div class="tr">${o ? `<span class="who">${esc(o.name)}</span>` : ''}${coHtml(c, tid)}</div>` : ''}</div>
      </div>${perT(tid)}${(() => {

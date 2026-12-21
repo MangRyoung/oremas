@@ -309,12 +309,13 @@ window.OM_SKILL_UI = (() => {
       return {};
     }
   };
-  /* 10-31: 2체 기준이면 각성체만 판정 · 동행에 쓴다 (12-21: 3체 기준이면 데려가는 서브도) */
+  /* 10-31: 2체 기준이면 각성체만 판정 · 동행에 쓴다 (12-21: 서브로 바꿔 나갔으면 서브 각성체 대신 그 서브 — app twoPids) */
   const twoOk = (tid, mid) => {
     const t = trs()[tid],
       m = mons()[mid];
     if (!t || !t.two || !m) return !!m;
-    return !!m.awaken || mid === t.twoSub || !Object.values(mons()).some(x => x.tid === tid && x.awaken);
+    if (!Object.values(mons()).some(x => x.tid === tid && x.awaken)) return true;
+    return A().twoPids ? A().twoPids(t).includes(mid) : !!m.awaken;
   };
   const tsk = tid => {
     const x = Object.assign({ myosu: 0, sup: 0, inj: 0, comp: [], swap: 0, cov: 0 }, (st().trainers || {})[tid] || {});

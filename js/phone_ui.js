@@ -1011,6 +1011,17 @@ window.OM_PHONE_UI = (() => {
       A().toast('보내지 못했다: ' + e.message);
     }
   }
+  /* 12-21 PL 제보 「톡방에서 메시지 입력 중에 다른 사람 메시지가 오면 치던 중에 커서가 맨앞으로 가버린다」:
+     보고 있는 방에 새 줄이 오면 화면을 통째로 다시 그리지 않고 말풍선 줄만 바꾼다 — 입력칸(커서 · 조합 중인 한글)은 그대로 */
+  function smsRoomRefresh(md) {
+    const list = $('.ph-sms', md);
+    if (!list || !$('#smsIn', md)) return draw(md);
+    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    list.innerHTML = smsRowsHtml(smsLogs(PH.room)) || '<div class="ph-empty">첫 메시지를 보내 봐</div>';
+    bind(md);
+    if (atEnd) list.scrollTop = list.scrollHeight;
+    markSeen(PH.room);
+  }
   /* 새 문자가 오면 (내 방이고 내 것이 아니면) 알림을 띄우고, 열려 있으면 다시 그린다 */
   function onSms(row) {
     const d = row.data || {};
@@ -1025,7 +1036,7 @@ window.OM_PHONE_UI = (() => {
     }
     const openHere = md && PH.screen === 'smsroom' && PH.room === d.sms;
     if (openHere) {
-      draw(md);
+      smsRoomRefresh(md);
       try {
         const mine = A().isMineLog ? A().isMineLog(row) : d.cid === myCid();
         if (!mine && (d.t || d.img) && (!A().alarm || A().alarm().sms) && window.OM_PREFS) window.OM_PREFS.alert('smsin');

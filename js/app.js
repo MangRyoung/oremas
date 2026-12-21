@@ -4398,7 +4398,8 @@
   }
   async function unloadTrainer(tid) {
     const b = B();
-    if (!confirm('이 트레이너와 파티를 배틀에서 뺄까?')) return;
+    const name = ((b.trainers || {})[tid] || {}).name || '이 트레이너';
+    if (!confirm(`「${name}」와(과) 그 파티를 배틀에서 뺄까?\n\n시트는 그대로 남고, 다시 불러올 수 있다.`)) return;
     const b0 = JSON.parse(JSON.stringify(b)),
       nb = JSON.parse(JSON.stringify(b0));
     for (const s of ['left', 'right']) {
@@ -5009,25 +5010,29 @@
     const ms = roster().mons || {};
     return !!t && (t.pids || []).some(id => ms[id] && ms[id].awaken);
   }
-  /* 12-21 슬라임 「각성체 말고 다른 서브 가져오는 기능은 없는 거 같은디 · 2:2 할 때 서브 기능이 안 먹힌다」: 3체 기준 = 각성체 2 + 서브 1 (11-11 · 12-08 결정).
+  /* 12-21 슬라임 「각성체 말고 다른 서브 가져오는 기능은 없는 거 같은디 · 2:2 할 때 서브 기능이 안 먹힌다」: 서브를 데려가는 2체 기준 (처음엔 3체 = 각성체 2 + 서브 1 로 만들었다가 같은 날 교체로 바꿈 — twoPids).
      서브 후보 = 제작기에서 「서브」로 체크한 PL 포켓몬(mon.sub), 데려갈 한 체 = roster.trainers.<id>.twoSub (2체 기준이 켜져 있을 때만 뜻이 있다) */
   function twoSubs(t) {
     const ms = roster().mons || {};
     return ((t && t.pids) || []).filter(id => ms[id] && ms[id].sub && !ms[id].awaken);
   }
+  /* 12-21 망령 「서브는 기존 룰에 따라 서브 각성체랑 체인지 할 수 있는 개념」(카드에서 「서브 각성체와 교체 (2체 유지)」):
+     서브를 데려가면 서브 각성체(각성 (보조) = awaken 'c' · 없으면 뒤쪽 각성체) 자리에 서브가 들어간다 — 늘 2체. 예전 3체(각성체 2 + 서브)는 걷었다 */
   function twoPids(t) {
     const ms = roster().mons || {};
     const L = (t && t.pids) || [];
-    return t && t.two ? L.filter(id => ms[id] && (ms[id].awaken || id === t.twoSub)) : L;
+    if (!t || !t.two) return L;
+    const aw = L.filter(id => ms[id] && ms[id].awaken);
+    if (!t.twoSub || !ms[t.twoSub]) return aw;
+    const out = aw.length > 1 ? aw.find(id => ms[id].awaken === 'c') || aw[aw.length - 1] : '';
+    return L.filter(id => (aw.includes(id) && id !== out) || id === t.twoSub);
   }
-  /* 지금 들고 가는 4식 · 6령 종류: 2체 몫 + (서브를 데려가면) 3체 때 더 들고 가는 것. 제작기에서 안 골랐으면 null */
+  /* 지금 들고 가는 4식 · 6령 종류: 제작기 「2체 기준」에서 고른 것(서브로 바꿔 나가도 2체라 같다). 안 골랐으면 null */
   function twoPickOf(t) {
     const base = t.twoPick0 || t.twoPick;
-    if (!base) return null;
-    const more = t.twoSub && t.twoPick0 ? t.twoPick0 : {};
-    return { o: [...(base.o || []), ...(more.o3 || [])], c: [...(base.c || []), ...(more.c3 || [])] };
+    return base ? { o: [...(base.o || [])], c: [...(base.c || [])] } : null;
   }
-  /* 단추 한 번에 한 칸씩: 6체 → 2체(각성체만) → 3체(서브 ①) → 3체(서브 ②) → 6체 */
+  /* 단추 한 번에 한 칸씩: 6체 → 2체(각성체만) → 2체(서브 ① 로 교체) → 2체(서브 ② 로 교체) → 6체 */
   function twoNext(t) {
     const S = twoSubs(t);
     if (!t.two) return { on: true, sub: '' };
@@ -5037,11 +5042,11 @@
   function twoLabel(t) {
     if (!t.two) return '6체';
     const m = t.twoSub && (roster().mons || {})[t.twoSub];
-    return m ? `3체 · 서브 ${m.name}` : '2체';
+    return m ? `2체 · 서브 ${m.name}` : '2체';
   }
-  const TWO_TITLE = '미사그 대학: 누를 때마다 6체 → 2체(각성체만) → 3체(각성체 2 + 서브) 차례로. 4식 · 6령은 제작기 「2체 기준」 · 「3체 기준 (서브)」에서 고른 것';
+  const TWO_TITLE = '미사그 대학: 누를 때마다 6체 → 2체(각성체만) → 2체(서브 각성체 대신 서브) 차례로. 4식 · 6령은 제작기 「2체 기준」에서 고른 것';
   /* 12-21 슬라임 「2체 뽑기는 여전히 각성체만 됨」: 「서브」 표시가 생기기 전에 불러온 방 시트에는 서브가 없다 —
-     서브가 하나도 없으면 제작기에서 서브 표시와 3체 몫 4식 · 지령만 받아 와 방 시트에 적는다(시트의 다른 값은 그대로) */
+     서브가 하나도 없으면 제작기에서 서브 표시만 받아 와 방 시트에 적는다(시트의 다른 값은 그대로) */
   async function pullSubs(tid) {
     const t = roster().trainers[tid];
     if (!t || !t.misag || twoSubs(t).length || !DBS().makerParty) return;
@@ -5057,8 +5062,6 @@
       .filter(doc => ((doc.data && doc.data.data) || doc.data || {}).sub && ms[doc.id] && !ms[doc.id].awaken && (t.pids || []).includes(doc.id))
       .map(doc => [['roster', 'mons', doc.id, 'sub'], true]);
     if (!ops.length) return;
-    const mo = window.OM_IMPORT.trainer(party.trainer).mkOrders;
-    if (mo && mo.two) ops.push([['roster', 'trainers', tid, 'twoPick0'], mo.two]);
     await setMany(ops);
   }
   async function cycleTwo(tid) {
@@ -5068,7 +5071,7 @@
     const t = roster().trainers[tid];
     const n = twoNext(t);
     const ok = await setTwo(tid, n.on, n.sub);
-    if (ok && t.two && !n.on && !twoSubs(t).length) toast(`${t.name} — 6체 기준 · 제작기에서 「서브」로 체크한 포켓몬이 없어 3체 기준은 건너뛰었다`);
+    if (ok && t.two && !n.on && !twoSubs(t).length) toast(`${t.name} — 6체 기준 · 제작기에서 「서브」로 체크한 포켓몬이 없어 서브 교체는 건너뛰었다`);
     return ok;
   }
   function twoApply(t, on) {
