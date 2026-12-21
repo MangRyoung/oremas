@@ -425,5 +425,37 @@ window.OM_PICK = (() => {
        : '<div class="small dim">없음</div>'
    }</div>`;
   }
-  return { types, base, form, formsSec, step };
+  /* 12-21 슬라임 「역할 정도는 변경이 쉬웠으면 · 익스펜션이랑 전술도」: 포텐셜 한 칸을 같은 묶음의 다른 것으로 바꾸는 창.
+     rows = 제작기 포텐셜 표 줄 [분류, 이름, 효과, 비고], opt = {title, cur(지금 이름), note}. 분류가 바뀌는 곳마다 머리 줄. done(고른 줄) */
+  const potGroupLab = kind => String(kind || '').replace(/\.\s*(?=\D)/, '. ');
+  function potCardHtml(r, i, cur) {
+    const note = String(r[3] || '').trim();
+    const eff = String(r[2] || '').replace(/<br\s*\/?>/gi, '\n');
+    return `<button type="button" class="pkp${r[1] === cur ? ' on' : ''}" data-i="${i}"><span class="pkph"><b>${esc(r[1])}</b>${r[1] === cur ? '<em>지금</em>' : ''}</span><span class="pkpe">${esc(eff)}</span>${note && note !== '-' ? `<small>${esc(note)}</small>` : ''}</button>`;
+  }
+  function pot(rows, opt, done) {
+    opt = opt || {};
+    let last = null;
+    const body = rows
+      .map((r, i) => {
+        const head = potGroupLab(r[0]) !== last ? `<div class="pkp-h">${esc(potGroupLab(r[0]))}</div>` : '';
+        last = potGroupLab(r[0]);
+        return head + potCardHtml(r, i, opt.cur);
+      })
+      .join('');
+    const md = A()
+      .openModal(`<div class="mhead"><h2>${esc(opt.title || '포텐셜 바꾸기')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+   ${opt.note ? `<div class="small dim" style="margin-bottom:8px">${esc(opt.note)}</div>` : ''}
+   <div class="pkp-grid">${body}</div>`);
+    md.classList.add('pkmodal');
+    md.querySelectorAll('.pkp').forEach(
+      b =>
+        (b.onclick = async () => {
+          const r = rows[+b.dataset.i];
+          A().closeModal();
+          if (r && r[1] !== opt.cur) await done(r);
+        })
+    );
+  }
+  return { types, base, form, formsSec, step, pot };
 })();

@@ -1947,6 +1947,23 @@ span.qe{display:inline-block;min-width:1.5em}
 .potc .potn{font-family:var(--lab);font-size:16px;color:#fff;letter-spacing:.01em}
 .potc .potn small{font-size:11px;color:var(--mute)}
 .pota .btn{margin:0}
+/* 12-21 슬라임: 역할 · 전술 · 익스펜션 바꾸기 단추와 고르기 창 (pick_ui pot) */
+.potc .potsw{margin:0}
+.pkp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:65vh;overflow:auto}
+.pkp-h{grid-column:1/-1;font-size:12px;color:var(--fg2);margin-top:6px;padding-bottom:2px;border-bottom:1px solid var(--line)}
+.pkp{display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px 10px;background:#18191d;border:1px solid var(--line2);border-left:4px solid var(--yel2);color:#e4e3de;cursor:pointer;font:inherit}
+.pkp:hover{border-color:var(--yel2)}
+.pkp.on{background:#23221a;border-color:#ffd84a}
+.pkph{display:flex;gap:6px;align-items:center}
+.pkph b{color:#fff;font-size:14px}
+.pkph em{font-style:normal;font-size:10px;background:#ffd84a;color:#111;padding:1px 5px}
+.pkpe{font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:keep-all}
+.pkp small{font-size:11px;color:var(--mute)}
+/* 12-21 슬라임: 팀 그림 창 (app openTeamPor) */
+.tpor-wrap{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.tpor-prev{flex:0 0 180px;height:180px;background:#101114 center/cover no-repeat;border:1px solid var(--line2)}
+.tpor-form{flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px}
+.tpor-form input[type=text]{width:100%}
 .pote{margin-top:6px;font-size:14px;line-height:1.65;color:#e4e3de;word-break:keep-all;white-space:pre-wrap}
 .pote .ptqt{color:#ffd56b;font-weight:600}
 .pote .ptbk{color:#7cc8ff;font-weight:700}

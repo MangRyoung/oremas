@@ -4096,6 +4096,12 @@
     const a = st[+t.standActive || 0] || st[0];
     return (a && a.src) || t.image || '';
   }
+  /* 12-21 슬라임 「배틀 시작 전 컷씬도 — 지금은 맨 처음 사람 것만」: 팀 그림(teamPor — app openTeamPor)이나 함께 지시하기로 합친 그림(mates 가 있을 때의 image)은
+     맨 앞 사람의 스탠딩보다 먼저 — 여럿이 한 장에 든 그림이라서. 없으면 '' */
+  function teamImgOf(t) {
+    if (!t) return '';
+    return t.teamPor || ((t.mates || []).length ? t.image || '' : '');
+  }
   const potKey = n =>
     String(n || '')
       .replace(/『|』/g, '')
@@ -4257,7 +4263,7 @@
       if (T.length <= 1 && all.length <= 6)
         return Object.assign(
           {
-            img: t ? trainerImg(t) : (all[0] || {}).image || '',
+            img: t ? teamImgOf(t) || trainerImg(t) : (all[0] || {}).image || '',
             t: t ? t.name : '야생의 ' + (all[0] || {}).name,
             sub: t ? ['지시', '육성', '통솔', '능력'].map(k => k + ' ' + ((t.ranks || {})[k] || '-')).join('·') : ''
           },
@@ -4274,8 +4280,8 @@
       }
       const solo = T.some(x => x.solo);
       return {
-        img: t ? trainerImg(t) : '',
-        img2: T[1] ? trainerImg(T[1]) : '',
+        img: t ? teamImgOf(t) || trainerImg(t) : '',
+        img2: T[1] && !teamImgOf(t) ? trainerImg(T[1]) : '',
         t: T.length > 1 ? T.map(x => x.name).join(solo ? ' · ' : ' & ') : t ? t.name : '',
         sub: '',
         solo,

@@ -100,6 +100,8 @@
     cleanupTrainer,
     openMon,
     openLoadParty,
+    openTeamPor,
+    canTeamPor,
     loadFromRoster,
     encounter,
     loadMaker,

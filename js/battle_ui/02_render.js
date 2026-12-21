@@ -1375,8 +1375,13 @@
               ? `<button class="btn xs ghost tnmini spbtn" data-act="spmgr" data-side="${side}" data-tid="${tid}" title="SP (서포터) — 밖에서 돕는 조력자의 한 수">SP</button>`
               : '';
           const ff = '';
-          /* 11-09 망령 「줄이 밀렸잖아」: 강제 발동 토글도 자주 안 쓰니 이름 줄 (필드 · SP 옆) */ return fe || sp || ff
-            ? `<span class="tnmore">${fe}${sp}${ff}</span>`
+          /* 12-21 슬라임: 여럿이 함께 지시하는 트레이너(또는 한 진영 맨 앞 트레이너)는 팀 그림을 올릴 수 있다 (app openTeamPor) */
+          const tp =
+            ((t.mates || []).length || (multi && ti === 0)) && A().canTeamPor && A().canTeamPor(tid)
+              ? `<button class="btn xs ghost tnmini" data-act="teampor" data-tid="${tid}" title="여럿이 함께 든 그림을 메인 트레이너 그림 · 시합 개시 VS 컷인으로">팀 그림</button>`
+              : '';
+          /* 11-09 망령 「줄이 밀렸잖아」: 강제 발동 토글도 자주 안 쓰니 이름 줄 (필드 · SP 옆) */ return fe || sp || ff || tp
+            ? `<span class="tnmore">${tp}${fe}${sp}${ff}</span>`
             : '';
         })()}</div>
      <div class="rk4">${['지시', '육성', '통솔', '능력'].map(k => `<span><small>${k}</small><b>${esc(t.ranks[k] || '-')}</b></span>`).join('')}</div>${o || coOf(c, tid).length ? `<div class="tr">${o ? `<span class="who">${esc(o.name)}</span>` : ''}${coHtml(c, tid)}</div>` : ''}</div>

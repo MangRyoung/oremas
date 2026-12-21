@@ -683,6 +683,13 @@ window.OM_SHEET_UI = (() => {
           });
         })
     );
+    el.querySelectorAll('[data-qsw]').forEach(
+      q =>
+        (q.onclick = e => {
+          e.stopPropagation();
+          potSwap(c, t, +q.dataset.qsw);
+        })
+    );
     el.querySelectorAll('[data-qdb]').forEach(
       q =>
         (q.onclick = e => {
@@ -1206,7 +1213,7 @@ window.OM_SHEET_UI = (() => {
         return `<div class="mvc" style="--tc:${typeCol(mv.typeEn)}"><div class="mvh">${typeChip(mv.typeEn)}<b class="lnk mvn" data-mvdb="${esc(mv.name)}" title="DB 에서 보기">${esc(mv.name)}</b>${mv.missing ? '<span class="small" style="color:var(--red)">DB 없음</span>' : ''}${mv.adj ? '<span class="mvadj" title="이 포켓몬만 조정한 기술">조정됨</span>' : ''}${mv.hide ? '<span class="mvadj mvhid" title="한 장 요약 · 도감에 안 나온다 (시트 · 배틀에는 그대로)">숨김</span>' : ''}<span class="sp"></span><span class="mvcat c-${{ 물리: 'p', 특수: 's', 변화: 'x' }[mv.cat] || 'x'}">${esc(mv.cat || '-')}</span>${(c => (c === 'O' ? '<span class="mvct" title="접촉 기술">접촉</span>' : c === 'X' ? '<span class="mvct no" title="비접촉 기술">비접촉</span>' : ''))(window.OM_APP.contactOf(mv))}</div><div class="mvs"><span><small>위력</small><b>${mv.pow || '-'}</b></span><span><small>명중</small><b>${mv.acc || '필중'}</b></span><span><small>범위</small><b>${esc(mv.range || '-')}</b></span><span class="${pr ? 'hot' : ''}"><small>우선</small><b>${pr > 0 ? '+' + pr : pr}</b></span></div>${mv.eff ? `<div class="mve">${potFmt(mv.eff)}</div>` : ''}${QE ? `<div class="mvt"><button class="btn xs" data-qmv="adj" data-i="${mi}" title="타입 · 위력 · 명중 · 효과를 이 포켓몬만 바꾼다">기술 조정</button><button class="btn xs ghost" data-qmv="swap" data-i="${mi}" title="DB 에서 다른 기술로 바꾸기">바꾸기</button><button class="btn xs ${mv.hide ? 'pri' : 'ghost'}" data-qmv="hide" data-i="${mi}" title="켜면 한 장 요약 · 도감에 이 기술이 안 나온다 (시트 · 배틀에는 그대로)">${mv.hide ? '숨김 켬' : '숨기기'}</button><span class="sp"></span><button class="btn xs ghost" data-qmv="up" data-i="${mi}" ${mi ? '' : 'disabled'}>↑</button><button class="btn xs ghost" data-qmv="dn" data-i="${mi}" ${mi < m.moves.length - 1 ? '' : 'disabled'}>↓</button><button class="btn xs ghost danger" data-qmv="del" data-i="${mi}">빼기</button></div>` : ''}</div>`;
       })
       .join('')}</div></div>
-   <div class="spanel two"><div><div class="sh">포텐셜 ${m.pots.filter(p => !p.ph).length}${QE ? '<span class="sp"></span><button class="btn xs" data-act="addpot">＋ 포텐셜</button>' : ''}</div>${E ? `<table class="t">${m.pots.map((p, i) => `<tr${p.ph ? ' style="opacity:.45"' : ''}><th style="width:140px;white-space:normal"><input type="text" data-me="pot_name_${i}" value="${esc(p.name)}" style="width:100%">${p.ph ? ' <span class="small">(미정)</span>' : ''}<div class="small dim">${esc(p.kind)}</div>${p.name && !p.ph ? autoBtn(m, 'pot', p.name, E) : ''}<button class="btn xs ghost danger" data-act="delpot" data-i="${i}" title="이 포텐셜 지우기" style="margin-top:4px">× 지우기</button></th><td class="pre small"><textarea data-me="pot_eff_${i}" rows="2" style="width:100%">${esc(p.eff)}</textarea></td></tr>`).join('')}</table><button class="btn xs" data-act="addpot">+ 포텐셜</button>` : `<div class="potl">${m.pots.map((p, i) => potCard(m, p.name, p.kind, p.eff, { ph: p.ph, kn: `me:pot_name_${i}`, ke: `me:pot_eff_${i}`, del: `data-act="delpot" data-i="${i}"` })).join('')}</div>`}</div>
+   <div class="spanel two"><div><div class="sh">포텐셜 ${m.pots.filter(p => !p.ph).length}${QE ? '<span class="sp"></span><button class="btn xs" data-act="addpot">＋ 포텐셜</button>' : ''}</div>${E ? `<table class="t">${m.pots.map((p, i) => `<tr${p.ph ? ' style="opacity:.45"' : ''}><th style="width:140px;white-space:normal"><input type="text" data-me="pot_name_${i}" value="${esc(p.name)}" style="width:100%">${p.ph ? ' <span class="small">(미정)</span>' : ''}<div class="small dim">${esc(p.kind)}</div>${potSwapBtn(p, i)}${p.name && !p.ph ? autoBtn(m, 'pot', p.name, E) : ''}<button class="btn xs ghost danger" data-act="delpot" data-i="${i}" title="이 포텐셜 지우기" style="margin-top:4px">× 지우기</button></th><td class="pre small"><textarea data-me="pot_eff_${i}" rows="2" style="width:100%">${esc(p.eff)}</textarea></td></tr>`).join('')}</table><button class="btn xs" data-act="addpot">+ 포텐셜</button>` : `<div class="potl">${m.pots.map((p, i) => potCard(m, p.name, p.kind, p.eff, { ph: p.ph, kn: `me:pot_name_${i}`, ke: `me:pot_eff_${i}`, del: `data-act="delpot" data-i="${i}"`, sw: potSwapBtn(p, i) })).join('')}</div>`}</div>
     <div><div class="sh">${t.wild ? '야생 포텐셜 <small class="dim">(전용)</small>' : '전용 포텐셜'}${QE ? `<span class="sp"></span><button class="btn xs" data-act="addexcl">＋ ${t.wild ? '야생' : '전용'} 포텐셜</button>` : ''}</div>${
       E
         ? `<table class="t">${exclList(m)
@@ -1282,11 +1289,52 @@ window.OM_SHEET_UI = (() => {
       })
       .join('');
   }
+  /* 12-21 슬라임 「역할 정도는 변경이 쉬웠으면 · 익스펜션이랑 전술도」: 시트에서 「바꾸기」로 고를 수 있는 포텐셜 묶음.
+     slot = 시트의 칸이 이 묶음인지(이름 · 분류), row = 고를 후보인지(제작기 포텐셜 표 줄 [분류, 이름, 효과, 비고]). 빈 자리(역할 포텐셜 · 전술 포텐셜① · 익스펜션 : ○○)도 칸으로 친다 */
+  const POT_SWAP = [
+    { key: 'role', lab: '역할', slot: (n, k) => /^00\./.test(k) || n === '역할 포텐셜', row: r => /^00\.\d/.test(r[0]) && /역할/.test(r[0]) },
+    { key: 'tac', lab: '전술', slot: (n, k) => /^12\./.test(k) || /^전술 포텐셜/.test(n), row: r => /^12\.\s*전술/.test(r[0]) },
+    { key: 'exp', lab: '익스펜션', slot: n => /^익스펜션\s*:/.test(n), row: r => /^익스펜션\s*:/.test(r[1]) && !/○○/.test(r[1]) }
+  ];
+  const potSwapOf = p => (p ? POT_SWAP.find(g => g.slot(String(p.name || ''), String(p.kind || ''))) : null);
+  /* 야생 전용 역할(【야생】)은 야생 시트에서만 후보로 */
+  function potSwapRows(g, t) {
+    const wildOnly = r => /【야생】/.test(String(r[2] || ''));
+    return ((DB().maker || {}).pots || [])
+      .filter(r => r && g.row(r) && (t.wild || !wildOnly(r)))
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  }
+  function potSwapBtn(p, i) {
+    const g = potSwapOf(p);
+    return g ? `<button class="btn xs potsw" data-qsw="${i}" title="같은 묶음(${g.lab})의 다른 포텐셜로 바꾼다">${g.lab} 바꾸기</button>` : '';
+  }
+  /* 고른 줄로 칸을 바꾼다: 이름 · 분류 · 효과 글을 제작기 표 것으로, 옛 이름의 구문은 지우고, 역할이면 m.role 도 다시 */
+  function potSwap(c, t, i) {
+    const m = c.r.mons[UI.mid];
+    const p = m && m.pots[i];
+    const g = potSwapOf(p);
+    if (!g || !t || !canEdit(c, t.id) || !window.OM_PICK) return;
+    const rows = potSwapRows(g, t);
+    if (!rows.length) return A().toast(`제작기 포텐셜 표에 ${g.lab} 후보가 없다`);
+    const note = '시트의 이 칸만 바뀐다 (다음에 배틀로 보낼 때부터) · 제작기 시트는 그대로';
+    window.OM_PICK.pot(rows, { title: `${m.name} — ${g.lab} 바꾸기`, cur: p.ph ? '' : p.name, note }, async r => {
+      const src = c.r.mons[m.id] || m;
+      const nm = JSON.parse(JSON.stringify(src));
+      const old = nm.pots[i];
+      const name = String(r[1]).replace(/『|』/g, '');
+      if (old.name && nm.auto) delete nm.auto[String(old.name).replace(/『|』/g, '')];
+      nm.pots[i] = Object.assign({}, old, { name, kind: r[0], eff: String(r[2] || '').replace(/<br\s*\/?>/gi, '\n'), ph: !!old.apt });
+      if (g.key === 'role') nm.role = I().roleOf({ pots: nm.pots.map(x => (x && !x.ph ? x.name : '')) });
+      const was = old.ph ? '(미정)' : old.name;
+      if ((await putMon(m.id, src, nm)) && A().selfLog) A().selfLog(`${m.name} ${g.lab} 「${was}」 → 「${name}」 (시트)`);
+      A().renderScene();
+    });
+  }
   function potCard(m, name, kind, eff, o) {
     o = o || {};
     const k = potKind(kind);
     const hue = POT_HUE[k.lab] || '#3fc7c0';
-    return `<div class="potc${o.ph ? ' ph' : ''}${o.ex ? ' ex' : ''}" style="--ph:${hue}"><div class="poth"><span class="potk">${k.no ? `<em>${esc(k.no)}</em>` : ''}${k.lab ? `<span>${esc(k.lab)}</span>` : ''}</span><b class="potn">${o.kn ? qe(o.kn, esc(name)) : esc(name)}${o.ph ? ' <small>(미정)</small>' : ''}</b><span class="sp"></span>${name && !o.ph ? autoBtn(m, 'pot', name, false).replace('<div class="small" style="margin-top:2px">', '<div class="pota">') : ''}${QE && o.del ? `<button class="btn xs ghost danger potx" ${o.del} title="지우기">×</button>` : ''}</div>${o.ph ? '' : `<div class="pote">${o.ke ? qe(o.ke, potFmt(eff), 1) : potFmt(eff)}</div>`}</div>`;
+    return `<div class="potc${o.ph ? ' ph' : ''}${o.ex ? ' ex' : ''}" style="--ph:${hue}"><div class="poth"><span class="potk">${k.no ? `<em>${esc(k.no)}</em>` : ''}${k.lab ? `<span>${esc(k.lab)}</span>` : ''}</span><b class="potn">${o.kn ? qe(o.kn, esc(name)) : esc(name)}${o.ph ? ' <small>(미정)</small>' : ''}</b><span class="sp"></span>${name && !o.ph ? autoBtn(m, 'pot', name, false).replace('<div class="small" style="margin-top:2px">', '<div class="pota">') : ''}${QE && o.sw ? o.sw : ''}${QE && o.del ? `<button class="btn xs ghost danger potx" ${o.del} title="지우기">×</button>` : ''}</div>${o.ph ? '' : `<div class="pote">${o.ke ? qe(o.ke, potFmt(eff), 1) : potFmt(eff)}</div>`}</div>`;
   }
   /* 기술 조정 창: 이 포켓몬의 기술 하나만 타입 · 분류 · 위력 · 명중 · 범위 · 우선 · 효과를 바꾼다 (DB 는 그대로) */
   function moveAdj(m, i, st, done) {

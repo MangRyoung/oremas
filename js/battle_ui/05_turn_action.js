@@ -1599,6 +1599,8 @@
         if (!stxOk(c, d.tid)) return;
         return window.OM_STATUS_UI && window.OM_STATUS_UI.open(d.tid);
       } /* 10-27 망령: 현황 창 */
+      case 'teampor':
+        return A().openTeamPor && A().openTeamPor(d.tid);
       case 'timeok':
         return grantTime(d.seat);
       case 'cmdsave':

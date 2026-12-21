@@ -2340,8 +2340,13 @@ window.OM_BATTLE_UI = (() => {
               ? `<button class="btn xs ghost tnmini spbtn" data-act="spmgr" data-side="${side}" data-tid="${tid}" title="SP (서포터) — 밖에서 돕는 조력자의 한 수">SP</button>`
               : '';
           const ff = '';
-          /* 11-09 망령 「줄이 밀렸잖아」: 강제 발동 토글도 자주 안 쓰니 이름 줄 (필드 · SP 옆) */ return fe || sp || ff
-            ? `<span class="tnmore">${fe}${sp}${ff}</span>`
+          /* 12-21 슬라임: 여럿이 함께 지시하는 트레이너(또는 한 진영 맨 앞 트레이너)는 팀 그림을 올릴 수 있다 (app openTeamPor) */
+          const tp =
+            ((t.mates || []).length || (multi && ti === 0)) && A().canTeamPor && A().canTeamPor(tid)
+              ? `<button class="btn xs ghost tnmini" data-act="teampor" data-tid="${tid}" title="여럿이 함께 든 그림을 메인 트레이너 그림 · 시합 개시 VS 컷인으로">팀 그림</button>`
+              : '';
+          /* 11-09 망령 「줄이 밀렸잖아」: 강제 발동 토글도 자주 안 쓰니 이름 줄 (필드 · SP 옆) */ return fe || sp || ff || tp
+            ? `<span class="tnmore">${tp}${fe}${sp}${ff}</span>`
             : '';
         })()}</div>
      <div class="rk4">${['지시', '육성', '통솔', '능력'].map(k => `<span><small>${k}</small><b>${esc(t.ranks[k] || '-')}</b></span>`).join('')}</div>${o || coOf(c, tid).length ? `<div class="tr">${o ? `<span class="who">${esc(o.name)}</span>` : ''}${coHtml(c, tid)}</div>` : ''}</div>
@@ -6897,6 +6902,8 @@ window.OM_BATTLE_UI = (() => {
         if (!stxOk(c, d.tid)) return;
         return window.OM_STATUS_UI && window.OM_STATUS_UI.open(d.tid);
       } /* 10-27 망령: 현황 창 */
+      case 'teampor':
+        return A().openTeamPor && A().openTeamPor(d.tid);
       case 'timeok':
         return grantTime(d.seat);
       case 'cmdsave':
@@ -21554,6 +21561,12 @@ window.OM_BATTLE_UI = (() => {
     const a = st[+t.standActive || 0] || st[0];
     return (a && a.src) || t.image || '';
   }
+  /* 12-21 슬라임 「배틀 시작 전 컷씬도 — 지금은 맨 처음 사람 것만」: 팀 그림(teamPor — app openTeamPor)이나 함께 지시하기로 합친 그림(mates 가 있을 때의 image)은
+     맨 앞 사람의 스탠딩보다 먼저 — 여럿이 한 장에 든 그림이라서. 없으면 '' */
+  function teamImgOf(t) {
+    if (!t) return '';
+    return t.teamPor || ((t.mates || []).length ? t.image || '' : '');
+  }
   const potKey = n =>
     String(n || '')
       .replace(/『|』/g, '')
@@ -21715,7 +21728,7 @@ window.OM_BATTLE_UI = (() => {
       if (T.length <= 1 && all.length <= 6)
         return Object.assign(
           {
-            img: t ? trainerImg(t) : (all[0] || {}).image || '',
+            img: t ? teamImgOf(t) || trainerImg(t) : (all[0] || {}).image || '',
             t: t ? t.name : '야생의 ' + (all[0] || {}).name,
             sub: t ? ['지시', '육성', '통솔', '능력'].map(k => k + ' ' + ((t.ranks || {})[k] || '-')).join('·') : ''
           },
@@ -21732,8 +21745,8 @@ window.OM_BATTLE_UI = (() => {
       }
       const solo = T.some(x => x.solo);
       return {
-        img: t ? trainerImg(t) : '',
-        img2: T[1] ? trainerImg(T[1]) : '',
+        img: t ? teamImgOf(t) || trainerImg(t) : '',
+        img2: T[1] && !teamImgOf(t) ? trainerImg(T[1]) : '',
         t: T.length > 1 ? T.map(x => x.name).join(solo ? ' · ' : ' & ') : t ? t.name : '',
         sub: '',
         solo,

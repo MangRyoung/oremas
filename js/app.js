@@ -4796,6 +4796,12 @@
         })
     );
     if (g.uUses) H.uUses = Object.assign({}, g.uUses, H.uUses || {});
+    const teamPor = String(((roster().trainers || {})[hostId] || {}).teamPor || '');
+    if (teamPor) {
+      H.image0 = H.image0 || H.image || '';
+      H.image = teamPor;
+      H.teamPor = teamPor;
+    }
     const ordFull = mergedOrdFull(H, gT || g, ord);
     Object.assign(H, window.OM_ORDERS.merge(H, gT || g, ord));
     H.ordFull = ordFull;
@@ -4814,7 +4820,7 @@
       }
     } else if (gSeat && !rt) coNote = ' · (시트에 없는 트레이너라 손님 좌석 권한은 GM 이 「함께 지시」로 준다)';
     const OL = { host: (H.name0 || '') + ' 것으로 통일', guest: g.name + ' 것으로 통일', both: '모두 합침' };
-    mergePor(hostId, [H.image0 || H.image || '', ...H.mates.map(x => x.image || '')]); /* 10-25 망령: 초상도 합친다 (뒤에서 · 실패하면 그대로) */
+    if (!H.teamPor) mergePor(hostId, [H.image0 || H.image || '', ...H.mates.map(x => x.image || '')]); /* 10-25 망령: 초상도 합친다 (뒤에서 · 실패하면 그대로) */
     toast(`${H.name} — ${mons.length}체 합류`);
     sysLog(
       `【함께 지시하기】 ${H.name} (${H.side === 'left' ? '좌측' : '우측'}) — ${g.name} 의 파티 ${mons.length}체 합류 · 4식 6령: ${OL[ord] || ord}${coNote}`,
@@ -4885,6 +4891,72 @@
     } catch (e) {
       console.warn('mergePor', e);
     }
+  }
+  /* 12-21 슬라임 「3인 합성 이미지를 메인 트레이너 포트로 올릴 수 있는 기능 · 배틀 시작 전 컷씬도 — 지금은 맨 처음 사람 것만」:
+     배틀 트레이너의 그림을 직접 고른 팀 그림(teamPor)으로. 원래 그림은 image0 에 남기고, 시트 트레이너에도 적어 다음 함께 지시하기 때 그대로 쓴다.
+     VS 컷인(battle_ui teamImgOf)은 teamPor 가 있으면 스탠딩 대신 이 그림 하나를 띄운다 */
+  function canTeamPor(tid) {
+    const t = (B().trainers || {})[tid];
+    if (!t) return false;
+    if (ST.role === 'gm' || tid === ST.seat) return true;
+    const rt = (roster().trainers || {})[tid] || {};
+    return (rt.co || []).includes(ST.seat) || (t.mates || []).some(x => x && x.seat === ST.seat);
+  }
+  async function saveTeamPor(tid, url) {
+    const t = (B().trainers || {})[tid];
+    if (!t) return;
+    const orig = t.image0 != null ? t.image0 : t.image || '';
+    const ops = [
+      [['battle', 'trainers', tid, 'image0'], orig],
+      [['battle', 'trainers', tid, 'image'], url || orig],
+      [['battle', 'trainers', tid, 'teamPor'], url || null]
+    ];
+    if (!(await setMany(ops))) return;
+    const rt = (roster().trainers || {})[tid];
+    if (rt && (ST.role === 'gm' || tid === ST.seat)) await set(['roster', 'trainers', tid, 'teamPor'], url || null);
+    sysLog(`【팀 그림】 ${t.name} — ${url ? '메인 트레이너 그림을 팀 그림으로 바꿨다' : '원래 그림으로 되돌렸다'}`, 'battle');
+    renderScene();
+  }
+  function teamPorHtml(t) {
+    const cur = t.teamPor || '';
+    const names = [t.name0 || t.name, ...(t.mates || []).map(x => x && x.name)].filter(Boolean);
+    return `<div class="mhead"><h2>팀 그림 — ${esc(t.name)}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+  <div class="small dim" style="margin-bottom:8px">여럿이 함께 지시할 때 진영 머리(트레이너 칸)와 시합 개시 VS 컷인에 이 그림 한 장이 나온다. ${names.length > 1 ? esc(names.join(' · ')) + ' 이 함께 든 그림을 올려 두면 좋다.' : ''} 시트 트레이너에도 적어 두어 다음 배틀에서 함께 지시하기로 합칠 때 그대로 쓴다.</div>
+  <div class="tpor-wrap"><div class="tpor-prev" id="tp_prev" style="${t.image ? `background-image:url('${esc(t.image)}')` : ''}"></div>
+  <div class="tpor-form"><label class="btn sm">파일 올리기<input type="file" accept="image/*" id="tp_f" hidden></label>
+  <input type="text" id="tp_u" value="${esc(cur)}" placeholder="또는 그림 주소 https://…">
+  <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm ghost" id="tp_orig" ${cur ? '' : 'disabled'}>원래 그림으로</button><span class="sp"></span><button class="btn pri" id="tp_ok">적용</button></div></div></div>`;
+  }
+  function openTeamPor(tid) {
+    const t = (B().trainers || {})[tid];
+    if (!t || !canTeamPor(tid)) return;
+    const m = openModal(teamPorHtml(t));
+    m.classList.add('pkmodal');
+    const inp = m.querySelector('#tp_u');
+    const prev = () => (m.querySelector('#tp_prev').style.backgroundImage = inp.value.trim() ? `url('${inp.value.trim().replace(/'/g, '%27')}')` : '');
+    inp.oninput = prev;
+    m.querySelector('#tp_f').onchange = async ev => {
+      const f = ev.target.files[0];
+      if (!f) return;
+      toast('올리는 중…');
+      try {
+        inp.value = await DBS().uploadImage(`rooms/${ST.room}/teampor_${tid}_${Date.now().toString(36)}`, f);
+        prev();
+        toast('올렸다 — 「적용」을 누르면 바뀐다');
+      } catch (e) {
+        toast(e.message);
+      }
+    };
+    m.querySelector('#tp_orig').onclick = () => {
+      closeModal();
+      saveTeamPor(tid, '');
+    };
+    m.querySelector('#tp_ok').onclick = () => {
+      const u = inp.value.trim();
+      if (u && !/^https?:\/\//.test(u)) return toast('https:// 로 시작하는 주소나 파일을 골라 줘');
+      closeModal();
+      if (u !== (t.teamPor || '')) saveTeamPor(tid, u);
+    };
   }
   /* ---------- 2체 기준 (10-30 망령: 「웹툴에서 파티 추가, 불러오기, 던전 참여할 때 2체 기준으로도 들어갈 수 있게」) ----------
    미사그 대학 트레이너(각성체가 있는 로스터 트레이너)는 roster.trainers.<id>.two 를 켜면 각성체 2체만 배틀 · 던전에 들어간다.
@@ -7869,6 +7941,8 @@
     cleanupTrainer,
     openMon,
     openLoadParty,
+    openTeamPor,
+    canTeamPor,
     loadFromRoster,
     encounter,
     loadMaker,
