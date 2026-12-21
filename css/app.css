@@ -3572,6 +3572,11 @@ html[data-vt] .phone .ptitle .btn *{color:inherit!important}
 /* 세로로 긴 화면(휴대폰): 그림은 띠 위(오른쪽 편은 띠 아래)로 비키고, 글자는 띠를 가로로 다 쓴다 */
 .c2.c2-nar .c2-por{--py:0;top:auto;bottom:80%;height:calc(var(--u)*44*var(--k));width:calc(var(--u)*30*var(--k))}
 .c2.c2-nar .c2-side.c2-R .c2-por{top:80%;bottom:auto}
+/* 12-22 여럿이 한 장에 든 그림(합친 초상 · 팀 그림)의 컷인 틀: 정사각 · 비스듬한 자르기는 얕게(양 끝 사람이 잘리지 않게) */
+.c2 .c2-wide .c2-por{width:calc(calc(var(--u)*64)*var(--k))}
+.c2 .c2-wide .c2-por .c2-im{background-position:50% 50%}
+.c2.c25 .c2-wide .c2-por .c2-fr,.c2.c25 .c2-wide .c2-por .c2-sh,.c2.c25 .c2-wide .c2-por .c2-im{clip-path:polygon(8% 0,100% 0,92% 100%,0 100%)}
+.c2.c2-nar .c2-wide .c2-por{width:calc(var(--u)*44*var(--k))}
 .c2.c2-nar.c2-vs .c2-side.c2-L{--y:30vh!important}.c2.c2-nar.c2-vs .c2-side.c2-R{--y:70vh!important}
 .c2 .c2-line{margin-top:calc(var(--u)*.6)}
 .c2 .c2-por .c2-im.none{background:linear-gradient(160deg,var(--pc),#111)}

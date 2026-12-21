@@ -2820,7 +2820,7 @@ window.OM_BATTLE_UI = (() => {
     const nowM = ph >= 2 && ph < 5 && o ? (c.b.mons || {})[o.mid] : null;
     const isNow = !!(nowM && nowM.id === m.id && m.hp.cur > 0);
     const isWait = !!(nowM && !isNow && ph === 3 && m.hp.cur > 0 && !sameT(nowM, m, c.b));
-    const NMB = `${(!full && c.seat) || c.gm ? `<button class="btn xs ghost dexb" data-act="dex" data-mid="${m.id}" title="${esc(A().dexName(0, c.gm ? null : c.seat))} 정보 · 해석">${esc(A().dexName(1, c.gm ? null : c.seat))}</button>` : ''}${full && mode(c.b) >= 2 && m.hp.cur > 0 ? `<button class="btn xs ghost dexb" data-act="areaswap" data-mid="${m.id}" title="같은 편 다른 에리어와 자리 바꾸기 (사이드체인지 등)">⇄ 에리어</button>` : ''}${(!full && c.seat && !sameT(c.seat, m, c.b) && (+c.b.phase || 0) === 0) || (c.gm && !full) ? `<button class="btn xs ghost dexb" data-act="time" data-mid="${m.id}" title="「타임」 — 상대 지시의 꼴 엿보기">타임</button>` : ''}`; /* 11-05 망령: 폰에선 도감·타입 단추를 타입 줄 오른쪽에 (이름 밑 한 줄을 따로 먹지 않게) */
+    const NMB = `${(!full && c.seat) || c.gm ? `<button class="btn xs ghost dexb" data-act="dex" data-mid="${m.id}" title="${esc(A().dexName(0, c.gm ? null : c.seat))} 정보 · 해석">${esc(A().dexName(1, c.gm ? null : c.seat))}</button>` : ''}${full && mode(c.b) >= 2 && m.hp.cur > 0 ? `<button class="btn xs ghost dexb" data-act="areaswap" data-mid="${m.id}" title="같은 편 다른 에리어와 자리 바꾸기 (사이드체인지 등)">⇄ 에리어</button>` : ''}${(!full && !!timeSeatTid(c, m) && (+c.b.phase || 0) === 0) || (c.gm && !full) ? `<button class="btn xs ghost dexb" data-act="time" data-mid="${m.id}" title="「타임」 — 상대 지시의 꼴 엿보기">타임</button>` : ''}`; /* 11-05 망령: 폰에선 도감·타입 단추를 타입 줄 오른쪽에 (이름 밑 한 줄을 따로 먹지 않게) */
     return `<div class="mon big ${sizeCls(m)} ${m.hp.cur <= 0 ? 'fainted' : ''} ${isNow ? 'now' : isWait ? 'wait' : ''}" data-mon="${m.id}">${sizeHero(m, span)}<div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
    <div class="minfo">${sizeHeadOpen(m)}<div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty">${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
    ${hpBar(m, full)}${sizeHeadClose(m)}<div class="rks">${(() => {
@@ -6936,7 +6936,7 @@ window.OM_BATTLE_UI = (() => {
       }
       /* 12-11 망령 「상대측 준비 완료인데도 포켓몬 타임은 저장된 지시가 없다」: 모의전(플레이어도 배틀 진행)에선 PL 도 mgr 이라 GM 바로 보기로 갔는데 PL 은 상대 비밀 지시를 못 읽는다 — 바로 보기는 GM 만, 나머지는 묘수 흐름 */
       case 'time':
-        return c.gm ? requestTime(d.mid) : openMyosu(c.seat, d.mid);
+        return c.gm ? requestTime(d.mid) : openMyosu(timeSeatTid(c, (c.b.mons || {})[d.mid]), d.mid);
       case 'myosu':
         return openMyosu(d.tid);
       case 'stx': {
@@ -13019,6 +13019,15 @@ window.OM_BATTLE_UI = (() => {
     const k = (shape.kind || {})[m.id];
     const nm = timeMoveSeen(m.id, viewer) ? (shape.mv || {})[m.id] || '' : '';
     return { text: SHAPE_KO[k] || SHAPE_KO.move, mv: nm };
+  }
+  /* 12-22 망령 「합쳤을 때 타임 제대로 못 쓰는 것도 고쳐놓고」: 함께 지시로 합쳐진 손님 좌석은 제 id 의 트레이너가 배틀에 없다(주인 밑으로 들어감) —
+     카드의 「타임」 단추가 좌석 id 로 묘수 창을 열어 아무 일도 안 일어났다. 그 좌석이 다루는 트레이너(제 것 · 함께 지시) 가운데 상대 m 의 반대편을 고른다 */
+  function timeSeatTid(c, m) {
+    if (!c.seat) return '';
+    const b = c.b;
+    const mine = Object.keys((b && b.trainers) || {}).filter(k => (b.trainers[k] || {}).side && ownT(c, k));
+    mine.sort((x, y) => (y === c.seat) - (x === c.seat));
+    return mine.find(k => !m || !sameT(k, m, b)) || '';
   }
   function openMyosu(tid, pick) {
     const c = ctx();
@@ -21778,7 +21787,9 @@ window.OM_BATTLE_UI = (() => {
           }
         }
       } /* 11-03 (검토 10): 동시 컷인의 좌/우 자리 · PLAYER/RIVAL 글자 */
-      CUT().fire(Object.assign({ tok, src, tag, ment, color, line: line || '', side }, CC ? { cc: 1 } : {}));
+      const team = /^t:/.test(tok) ? teamImgOf((b.trainers || {})[tok.slice(2)]) : '';
+      const wide = team && team === src ? { wide: 1 } : {}; /* 12-22 합친 그림 · 팀 그림은 넓은 틀 (cutin.js porGap) */
+      CUT().fire(Object.assign({ tok, src, tag, ment, color, line: line || '', side }, CC ? { cc: 1 } : {}, wide));
     } catch (e) {}
   }
   /* 컷인을 띄울 포텐셜: rp.cutin.pot = excl(전용·고유만, 기본) | all | none */

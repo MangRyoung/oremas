@@ -413,6 +413,8 @@
     '명령': '#1f6fd1',
     '공개': '#d6a23b',
     '스킬 체크': '#2b8fa8',
+    '해석': '#1b8f8a',
+    '소지품 해석': '#c7651a',
     '모두 공개': '#d6a23b',
     '공격': '#c8362b',
     '전달': '#8a4b2a',
@@ -616,6 +618,19 @@
       .map(l => `<div class="bl">${esc(josa(String(l)))}</div>`)
       .join('')}</div></div>`;
   }
+  /* 12-21 망령 「이런 것도 ui 좀 꾸미시고」(해석 · 소지품 해석 줄이 밋밋한 알약으로 나옴): 도감(dex_ui)이 남기는
+     「머리 (꼬리표) 누가 → 누구: 결과」 꼴을 로그 카드 글(【꼬리표】 제목 + 줄)로 바꿔 읽는다 — 이미 남은 옛 줄도 같이 카드가 된다.
+     도감 이름(『…』)은 방마다 달라서 뒤에 붙는 횟수 · 강제 꼬리표로 알아본다 */
+  const SCAN_RE =
+    /^(「소지품 해석」|「데이터 해석」|『[^』\n]+』(?=\s*【(?:강제|\d+\/시)】))\s*((?:\([^)\n]*\)\s*)?(?:【[^】\n]*】\s*)*)([^\n]*?)\s*→\s*([^:\n]+):\s*([\s\S]+)$/;
+  function scanAsCard(text) {
+    const m = String(text || '').match(SCAN_RE);
+    if (!m) return text;
+    const head = m[1].replace(/[「」『』]/g, '');
+    const tag = head === '소지품 해석' ? head : '해석';
+    const note = [head === tag ? '' : head, m[2].trim()].filter(Boolean).join(' ');
+    return `【${tag}】 ${m[3].trim()} → ${m[4].trim()}\n${note ? '▸ ' + note + '\n' : ''}${m[5].trim()}`;
+  }
   function battleCard(d) {
     if (d.hp && d.hp.max) return josa(hpCard(d));
     if (d.fc && window.OM_BATTLE_UI && window.OM_BATTLE_UI.fieldCard) {
@@ -648,7 +663,7 @@
       const tg = (String(d.t || '').match(/^【([^】]+)】/) || [])[1] || '공개';
       return rvCard(d, tg);
     }
-    const t = josa(d.t || '');
+    const t = scanAsCard(josa(d.t || ''));
     const m = t.match(/^【([^】]+)】\s*([^\n]*)\n?([\s\S]*)$/);
     if (!m) return '';
     let tag = m[1];

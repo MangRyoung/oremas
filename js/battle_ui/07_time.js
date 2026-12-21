@@ -203,6 +203,15 @@
     const nm = timeMoveSeen(m.id, viewer) ? (shape.mv || {})[m.id] || '' : '';
     return { text: SHAPE_KO[k] || SHAPE_KO.move, mv: nm };
   }
+  /* 12-22 망령 「합쳤을 때 타임 제대로 못 쓰는 것도 고쳐놓고」: 함께 지시로 합쳐진 손님 좌석은 제 id 의 트레이너가 배틀에 없다(주인 밑으로 들어감) —
+     카드의 「타임」 단추가 좌석 id 로 묘수 창을 열어 아무 일도 안 일어났다. 그 좌석이 다루는 트레이너(제 것 · 함께 지시) 가운데 상대 m 의 반대편을 고른다 */
+  function timeSeatTid(c, m) {
+    if (!c.seat) return '';
+    const b = c.b;
+    const mine = Object.keys((b && b.trainers) || {}).filter(k => (b.trainers[k] || {}).side && ownT(c, k));
+    mine.sort((x, y) => (y === c.seat) - (x === c.seat));
+    return mine.find(k => !m || !sameT(k, m, b)) || '';
+  }
   function openMyosu(tid, pick) {
     const c = ctx();
     const b = c.b;

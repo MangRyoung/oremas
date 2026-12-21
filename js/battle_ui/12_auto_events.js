@@ -4238,7 +4238,9 @@
           }
         }
       } /* 11-03 (검토 10): 동시 컷인의 좌/우 자리 · PLAYER/RIVAL 글자 */
-      CUT().fire(Object.assign({ tok, src, tag, ment, color, line: line || '', side }, CC ? { cc: 1 } : {}));
+      const team = /^t:/.test(tok) ? teamImgOf((b.trainers || {})[tok.slice(2)]) : '';
+      const wide = team && team === src ? { wide: 1 } : {}; /* 12-22 합친 그림 · 팀 그림은 넓은 틀 (cutin.js porGap) */
+      CUT().fire(Object.assign({ tok, src, tag, ment, color, line: line || '', side }, CC ? { cc: 1 } : {}, wide));
     } catch (e) {}
   }
   /* 컷인을 띄울 포텐셜: rp.cutin.pot = excl(전용·고유만, 기본) | all | none */
