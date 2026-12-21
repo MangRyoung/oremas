@@ -330,7 +330,7 @@ window.OM_SG_UI = (() => {
     if (!(n >= 1 && n <= 6)) return A().toast('플롯 값을 먼저 골라 주세요');
     try {
       if (isGm()) await S().secretPut(A().ST.room, A().ST.secret, 'sgplot', 'gm', { r: round(), plots: MY.plots, extra: MY.extra });
-      else await S().secretPut(A().ST.room, A().ST.secret, 'cmd', id, { sg: { r: round(), plot: n, extra: MY.extra[id] || [] } });
+      else await S().secretPut(A().ST.room, A().ST.secret, 'cmd', id, { sg: { r: round(), plot: n, extra: extraList(MY.extra[id]) } });
       await A().set(['ready', id], round());
     } catch (e) {
       A().toast('플롯을 못 냈어요: ' + e.message);
@@ -389,13 +389,13 @@ window.OM_SG_UI = (() => {
       ));
     if (!goOn) return;
     const ops = live.filter(c => plots[c.id]).flatMap(c => plotOps(c, plots[c.id]));
-    live.filter(c => plots[c.id] && (extra[c.id] || []).length).forEach(c => ops.push([path(c.id, 'extraPlot'), extra[c.id]]));
+    live.filter(c => plots[c.id] && extraList(extra[c.id]).length).forEach(c => ops.push([path(c.id, 'extraPlot'), extraList(extra[c.id])]));
     ops.push([['battle', 'sg', 'phase'], 'open'], [['ready'], {}]);
     await A().setMany(ops);
     const line = live
       .filter(c => plots[c.id])
       .sort((x, y) => plots[y.id] - plots[x.id])
-      .map(c => `${c.name} ${plots[c.id]}${(extra[c.id] || []).length ? ` (추가 ${extra[c.id].join(' · ')})` : ''}`)
+      .map(c => `${c.name} ${plots[c.id]}${extraList(extra[c.id]).length ? ` (추가 ${extraText(extra[c.id])})` : ''}`)
       .join(' · ');
     A().sysLog(`【플롯 공개】 라운드 ${round()} — ${line}`, 'battle');
     bossRevealLog();
@@ -413,25 +413,44 @@ window.OM_SG_UI = (() => {
   }
   /* 12-19 시노비 피드백 「그림자분신, 나락 등 플롯치를 추가로 지정해둬야하는 인법들이 플롯치를 추가로 지정해두고 공개할 방법이 없습니다」:
      플롯 칸의 「추가 플롯」 — 본 플롯과 함께 비밀 칸에 내고(extra), 공개 때 닌자의 extraPlot 으로 드러난다(패널 · 공개 줄). 효과 처리는 사람이 */
+  /* 12-21 시노비 피드백 「추가 플롯들이 2 2 5 3 이런 식으로 나와서 뭐가 어느 인법에 의한건지 텍스트 쓸 수 있게」:
+     추가 플롯 하나는 {n: 플롯치, note: 어느 인법 때문인지} — 예전 방에 남은 숫자만의 목록도 같은 꼴로 읽는다 */
+  function extraList(list) {
+    return (list || []).map(x => (typeof x === 'object' && x ? { n: +x.n, note: String(x.note || '') } : { n: +x, note: '' }));
+  }
+  function extraText(list) {
+    return extraList(list)
+      .map(x => (x.note ? `${x.n}(${x.note})` : String(x.n)))
+      .join(' · ');
+  }
   /* 같은 값이 여러 개일 수 있어(12-21) 표시 토큰 열쇠는 「닌자|몇 번째」 — 그 하나만 지운다 */
   async function dropExtraPlot(key) {
     const [id, index] = [key.slice(0, key.lastIndexOf('|')), +key.slice(key.lastIndexOf('|') + 1)];
     const c = charOf(id);
-    const list = (c && c.extraPlot) || [];
-    if (!c || !canEdit(id) || list[index] == null) return;
+    const list = extraList(c && c.extraPlot);
+    if (!c || !canEdit(id) || !list[index]) return;
     await A().set(
       path(id, 'extraPlot'),
       list.filter((x, i) => i !== index)
     );
-    A().sysLog(`${c.name} — 추가 플롯 ${list[index]} 표시를 지웠어요`, 'battle');
+    A().sysLog(`${c.name} — 추가 플롯 ${extraText([list[index]])} 표시를 지웠어요`, 'battle');
   }
   function addExtraPlot(id, n) {
-    MY.extra[id] = (MY.extra[id] || []).concat(n).sort((a, b) => a - b);
+    MY.extra[id] = extraList(MY.extra[id])
+      .concat({ n, note: '' })
+      .sort((a, b) => a.n - b.n);
     draw();
   }
   function dropExtraPick(id, index) {
-    MY.extra[id] = (MY.extra[id] || []).filter((x, i) => i !== index);
+    MY.extra[id] = extraList(MY.extra[id]).filter((x, i) => i !== index);
     draw();
+  }
+  /* 메모는 적는 동안 화면을 다시 그리지 않는다(적던 칸이 사라지지 않게) — 내 기억에만 두고 「플롯 정하기」 때 함께 낸다 */
+  function noteExtraPick(id, index, text) {
+    const list = extraList(MY.extra[id]);
+    if (!list[index]) return;
+    list[index].note = text.slice(0, 40);
+    MY.extra[id] = list;
   }
   /* 12-19 시노비 피드백 「턴 시작 후 플롯 이동도 가능해야」: 공개 뒤 속도 칸 옮기기는 GM 과 그 닌자를 다루는 사람 — 옮긴 것은 배틀 로그에 남긴다 */
   async function movePlot(id, pos) {
@@ -3033,8 +3052,8 @@ window.OM_SG_UI = (() => {
         : c.pos != null
           ? `<span class="sgb-spd">속도 ${c.pos}</span>`
           : '';
-    const extraPos = (c.extraPlot || []).length
-      ? `<span class="sgb-spd" title="인법으로 더 정해 둔 플롯치">추가 ${c.extraPlot.join(' · ')}</span>`
+    const extraPos = extraList(c.extraPlot).length
+      ? `<span class="sgb-spd" title="인법으로 더 정해 둔 플롯치">추가 ${esc(extraText(c.extraPlot))}</span>`
       : '';
     const items = withBasics(c.items)
       .map(
@@ -3097,8 +3116,9 @@ window.OM_SG_UI = (() => {
   }
   /* 12-21 시노비 피드백 「추가플롯은 최대 1개만 추가되는데 여러개 할수도 있는거라서」: 숫자 단추는 누를 때마다 하나씩 더한다(같은 값도 여러 번) —
      고른 것은 칩으로 늘어놓고 × 로 하나씩 뺀다 */
+  /* 12-21 「뭐가 어느 인법에 의한건지 텍스트」: 칩마다 메모 칸 — 공개 때 패널 · 공개 줄 · 표시 토큰에 같이 나온다 */
   function extraPlotHtml(c, done) {
-    const picked = MY.extra[c.id] || [];
+    const picked = extraList(MY.extra[c.id]);
     const buttons = [1, 2, 3, 4, 5, 6]
       .map(
         n =>
@@ -3107,12 +3127,22 @@ window.OM_SG_UI = (() => {
       .join('');
     const chips = picked
       .map(
-        (n, i) =>
-          `<span class="sgb-hen">${n}${done ? '' : `<button type="button" data-plotxdel="${esc(c.id)}|${i}" aria-label="추가 플롯 ${n} 빼기">×</button>`}</span>`
+        (x, i) =>
+          `<span class="sgb-hen sgb-xplot"><b>${x.n}</b><input type="text" maxlength="40" data-plotxnote="${esc(c.id)}|${i}" value="${esc(x.note)}" placeholder="어느 인법?" ${done ? 'disabled' : ''} aria-label="추가 플롯 ${x.n} — 어느 인법 때문인지">${done ? '' : `<button type="button" data-plotxdel="${esc(c.id)}|${i}" aria-label="추가 플롯 ${x.n} 빼기">×</button>`}</span>`
       )
       .join('');
-    const list = picked.length ? `<div class="sgb-hens">${chips}</div>` : '<div class="sgb-note">누를 때마다 하나씩 더해요 (같은 값도 여러 번)</div>';
-    return `<details class="sgb-mods" ${picked.length ? 'open' : ''}><summary title="그림자분신 · 나락처럼 플롯치를 더 정해 두는 인법 — 본 플롯과 함께 공개돼요">추가 플롯${picked.length ? ` ${picked.length}개 · ${picked.join('·')}` : ''}</summary>${buttons}${list}</details>`;
+    const list = picked.length
+      ? `<div class="sgb-hens">${chips}</div>`
+      : '<div class="sgb-note">누를 때마다 하나씩 더해요 (같은 값도 여러 번) — 칸마다 어느 인법 때문인지 적을 수 있어요</div>';
+    const summary = picked.length ? ` ${picked.length}개 · ${esc(picked.map(x => x.n).join('·'))}` : '';
+    return `<details class="sgb-mods" ${picked.length ? 'open' : ''}><summary title="그림자분신 · 나락처럼 플롯치를 더 정해 두는 인법 — 본 플롯과 함께 공개돼요">추가 플롯${summary}</summary>${buttons}${list}</details>`;
+  }
+  /* 추가 플롯 메모를 적는 중이면 플롯 줄은 다시 그리지 않는다(남이 플롯을 내서 화면이 다시 그려져도 적던 글이 날아가지 않게) */
+  function drawPlotBar() {
+    const box = ROOT.querySelector('.sgb-plots');
+    const typing = document.activeElement;
+    if (typing && typing.dataset && typing.dataset.plotxnote != null && box.contains(typing)) return;
+    box.innerHTML = plotBarHtml();
   }
   function plotBarHtml() {
     const L = chars().filter(c => fighting(c) && plotter(c.id));
@@ -3210,10 +3240,10 @@ window.OM_SG_UI = (() => {
   /* 12-20 망령 「추가 플롯 표시용 아이콘 토큰은 띄워두는게 어때? 지울 수도 있게」: 공개된 추가 플롯(extraPlot)마다 그 속도 칸에 흐린 표시 토큰 —
      표시일 뿐(간격 · 동시 행동은 본 토큰만 센다). 다루는 사람(본인 · GM)에게는 × 로 지우기 */
   function placeGhosts(area, L, stack) {
-    const want = L.filter(c => !c.out).flatMap(c => (c.extraPlot || []).map((n, i) => ({ c, n, key: c.id + '|' + i })));
+    const want = L.filter(c => !c.out).flatMap(c => extraList(c.extraPlot).map((x, i) => ({ c, n: x.n, note: x.note, key: c.id + '|' + i })));
     const keep = new Set(want.map(g => g.key));
     area.querySelectorAll('.sgb-ghost').forEach(g => keep.has(g.dataset.ghost) || g.remove());
-    want.forEach(({ c, n, key }) => {
+    want.forEach(({ c, n, note, key }) => {
       let g = [...area.querySelectorAll('.sgb-ghost')].find(x => x.dataset.ghost === key);
       if (!g) {
         g = document.createElement('div');
@@ -3221,9 +3251,9 @@ window.OM_SG_UI = (() => {
         area.appendChild(g);
       }
       g.className = `sgb-ghost ${mine(c.id) ? 'mine' : ''}`;
-      g.title = `${c.name} — 추가 플롯 ${n}`;
+      g.title = `${c.name} — 추가 플롯 ${n}${note ? ' · ' + note : ''}`;
       g.style.backgroundImage = c.image ? `url('${cssu(c.image)}')` : '';
-      g.innerHTML = `${c.image ? '' : esc(initialOf(c))}${canEdit(c.id) ? `<button type="button" data-ghostdel="${esc(key)}" aria-label="추가 플롯 표시 지우기">×</button>` : ''}`;
+      g.innerHTML = `${c.image ? '' : esc(initialOf(c))}${note ? `<span class="sgb-ghostnote">${esc(note)}</span>` : ''}${canEdit(c.id) ? `<button type="button" data-ghostdel="${esc(key)}" aria-label="추가 플롯 표시 지우기">×</button>` : ''}`;
       const top = stack[n] || 40;
       stack[n] = top + 56;
       g.style.left = (n + 0.5) * 12.5 + '%';
@@ -3291,7 +3321,7 @@ window.OM_SG_UI = (() => {
     const now = sideChar(L);
     drawSide(now);
     ROOT.querySelector('.sgb-row').innerHTML = L.map(c => miniHtml(c, now && now.id)).join('');
-    ROOT.querySelector('.sgb-plots').innerHTML = plotBarHtml();
+    drawPlotBar();
     placeTokens(ROOT.querySelector('.sgb-area'));
     placeRuler(ROOT.querySelector('.sgb-area'), now);
     effects(L);
@@ -4835,6 +4865,7 @@ window.OM_SG_UI = (() => {
       ROOT = el.querySelector('.sgb');
       ROOT.addEventListener('click', onClick);
       ROOT.addEventListener('change', onChange);
+      ROOT.addEventListener('input', onInput);
     }
     draw();
     loadMine();
@@ -5017,6 +5048,12 @@ window.OM_SG_UI = (() => {
     const t = e.target;
     const D = t.dataset;
     if (D.pos != null) return movePlot(D.pos, t.value === '' ? null : +t.value);
+  }
+  function onInput(e) {
+    const D = e.target.dataset;
+    if (D.plotxnote == null) return;
+    const [id, index] = D.plotxnote.split('|');
+    noteExtraPick(id, +index, e.target.value);
   }
 
   return {

@@ -30,7 +30,7 @@
     if (!(n >= 1 && n <= 6)) return A().toast('플롯 값을 먼저 골라 주세요');
     try {
       if (isGm()) await S().secretPut(A().ST.room, A().ST.secret, 'sgplot', 'gm', { r: round(), plots: MY.plots, extra: MY.extra });
-      else await S().secretPut(A().ST.room, A().ST.secret, 'cmd', id, { sg: { r: round(), plot: n, extra: MY.extra[id] || [] } });
+      else await S().secretPut(A().ST.room, A().ST.secret, 'cmd', id, { sg: { r: round(), plot: n, extra: extraList(MY.extra[id]) } });
       await A().set(['ready', id], round());
     } catch (e) {
       A().toast('플롯을 못 냈어요: ' + e.message);
@@ -89,13 +89,13 @@
       ));
     if (!goOn) return;
     const ops = live.filter(c => plots[c.id]).flatMap(c => plotOps(c, plots[c.id]));
-    live.filter(c => plots[c.id] && (extra[c.id] || []).length).forEach(c => ops.push([path(c.id, 'extraPlot'), extra[c.id]]));
+    live.filter(c => plots[c.id] && extraList(extra[c.id]).length).forEach(c => ops.push([path(c.id, 'extraPlot'), extraList(extra[c.id])]));
     ops.push([['battle', 'sg', 'phase'], 'open'], [['ready'], {}]);
     await A().setMany(ops);
     const line = live
       .filter(c => plots[c.id])
       .sort((x, y) => plots[y.id] - plots[x.id])
-      .map(c => `${c.name} ${plots[c.id]}${(extra[c.id] || []).length ? ` (추가 ${extra[c.id].join(' · ')})` : ''}`)
+      .map(c => `${c.name} ${plots[c.id]}${extraList(extra[c.id]).length ? ` (추가 ${extraText(extra[c.id])})` : ''}`)
       .join(' · ');
     A().sysLog(`【플롯 공개】 라운드 ${round()} — ${line}`, 'battle');
     bossRevealLog();
@@ -113,25 +113,44 @@
   }
   /* 12-19 시노비 피드백 「그림자분신, 나락 등 플롯치를 추가로 지정해둬야하는 인법들이 플롯치를 추가로 지정해두고 공개할 방법이 없습니다」:
      플롯 칸의 「추가 플롯」 — 본 플롯과 함께 비밀 칸에 내고(extra), 공개 때 닌자의 extraPlot 으로 드러난다(패널 · 공개 줄). 효과 처리는 사람이 */
+  /* 12-21 시노비 피드백 「추가 플롯들이 2 2 5 3 이런 식으로 나와서 뭐가 어느 인법에 의한건지 텍스트 쓸 수 있게」:
+     추가 플롯 하나는 {n: 플롯치, note: 어느 인법 때문인지} — 예전 방에 남은 숫자만의 목록도 같은 꼴로 읽는다 */
+  function extraList(list) {
+    return (list || []).map(x => (typeof x === 'object' && x ? { n: +x.n, note: String(x.note || '') } : { n: +x, note: '' }));
+  }
+  function extraText(list) {
+    return extraList(list)
+      .map(x => (x.note ? `${x.n}(${x.note})` : String(x.n)))
+      .join(' · ');
+  }
   /* 같은 값이 여러 개일 수 있어(12-21) 표시 토큰 열쇠는 「닌자|몇 번째」 — 그 하나만 지운다 */
   async function dropExtraPlot(key) {
     const [id, index] = [key.slice(0, key.lastIndexOf('|')), +key.slice(key.lastIndexOf('|') + 1)];
     const c = charOf(id);
-    const list = (c && c.extraPlot) || [];
-    if (!c || !canEdit(id) || list[index] == null) return;
+    const list = extraList(c && c.extraPlot);
+    if (!c || !canEdit(id) || !list[index]) return;
     await A().set(
       path(id, 'extraPlot'),
       list.filter((x, i) => i !== index)
     );
-    A().sysLog(`${c.name} — 추가 플롯 ${list[index]} 표시를 지웠어요`, 'battle');
+    A().sysLog(`${c.name} — 추가 플롯 ${extraText([list[index]])} 표시를 지웠어요`, 'battle');
   }
   function addExtraPlot(id, n) {
-    MY.extra[id] = (MY.extra[id] || []).concat(n).sort((a, b) => a - b);
+    MY.extra[id] = extraList(MY.extra[id])
+      .concat({ n, note: '' })
+      .sort((a, b) => a.n - b.n);
     draw();
   }
   function dropExtraPick(id, index) {
-    MY.extra[id] = (MY.extra[id] || []).filter((x, i) => i !== index);
+    MY.extra[id] = extraList(MY.extra[id]).filter((x, i) => i !== index);
     draw();
+  }
+  /* 메모는 적는 동안 화면을 다시 그리지 않는다(적던 칸이 사라지지 않게) — 내 기억에만 두고 「플롯 정하기」 때 함께 낸다 */
+  function noteExtraPick(id, index, text) {
+    const list = extraList(MY.extra[id]);
+    if (!list[index]) return;
+    list[index].note = text.slice(0, 40);
+    MY.extra[id] = list;
   }
   /* 12-19 시노비 피드백 「턴 시작 후 플롯 이동도 가능해야」: 공개 뒤 속도 칸 옮기기는 GM 과 그 닌자를 다루는 사람 — 옮긴 것은 배틀 로그에 남긴다 */
   async function movePlot(id, pos) {

@@ -616,5 +616,11 @@ html[data-vt="sg"] .rpstage:not(.hasbg){background:radial-gradient(circle at 78%
 .sgb-ghost.mine{border-color:var(--yel,#ffd12e)}
 .sgb-ghost:hover{opacity:.85}
 .sgb-ghost>button{all:unset;position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#000c;color:#fff;font-size:12px;line-height:18px;text-align:center;cursor:pointer}
-@media (max-width:640px){.sgb-ghost{width:32px;height:32px;margin-left:-16px;font-size:12px}}
+/* 12-21 추가 플롯 메모: 칩 안 메모 칸 · 표시 토큰 아래 메모 글 */
+.sgb-xplot{gap:4px;padding:1px 4px 1px 6px}
+.sgb-xplot input{width:7.5em;min-width:0;font:inherit;font-size:12px;padding:0 4px;background:transparent;border:0;border-bottom:1px dashed currentColor;color:inherit}
+.sgb-xplot input::placeholder{color:inherit;opacity:.55}
+.sgb-xplot input:focus{outline:none;border-bottom-style:solid}
+.sgb-ghostnote{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;border-radius:4px;background:#000b;color:#fff;font-size:10px;font-weight:500;line-height:15px}
+@media (max-width:640px){.sgb-ghost{width:32px;height:32px;margin-left:-16px;font-size:12px}.sgb-ghostnote{max-width:64px;font-size:9px}}
 @media (prefers-reduced-motion:reduce){.sgb-ghost{transition:none}}

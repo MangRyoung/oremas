@@ -5,6 +5,7 @@
       ROOT = el.querySelector('.sgb');
       ROOT.addEventListener('click', onClick);
       ROOT.addEventListener('change', onChange);
+      ROOT.addEventListener('input', onInput);
     }
     draw();
     loadMine();
@@ -187,6 +188,12 @@
     const t = e.target;
     const D = t.dataset;
     if (D.pos != null) return movePlot(D.pos, t.value === '' ? null : +t.value);
+  }
+  function onInput(e) {
+    const D = e.target.dataset;
+    if (D.plotxnote == null) return;
+    const [id, index] = D.plotxnote.split('|');
+    noteExtraPick(id, +index, e.target.value);
   }
 
   return {
