@@ -4829,7 +4829,7 @@
     H.pids = (H.pids || []).concat(mons.map(x => x.id));
     const seats = ST.state.seats || {};
     const gSeat = seats[g.id] ? g.id : '';
-    H.mates = (H.mates || []).concat([{ id: g.id, name: g.name, image: g.image || '', seat: gSeat }]);
+    H.mates = (H.mates || []).concat([{ id: g.id, name: g.name, image: g.image || '', seat: gSeat, misag: (gT || g).misag || null }]);
     H.name0 = H.name0 || H.name;
     H.name = [H.name0, ...H.mates.map(x => x.name)].join(' & ');
     H.ranks0 = H.ranks0 || Object.assign({}, H.ranks || {});

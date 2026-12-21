@@ -3440,11 +3440,23 @@ window.OM_BATTLE_UI = (() => {
     if (!cand.length) return true;
     return F.priOk(cand[0], q[1] + q[2]);
   }
+  /* 12-21 망령 「대가 받는 본인 외에 아군의 각성체엔 영향 안줘」: 함께 지시로 합친 트레이너는 포켓몬이 모두 한 tid 아래라, 맨 처음 사람의 대가가 합류한 사람의 각성체에도 걸렸다.
+     대가는 그 포켓몬의 원래 주인 것만 본다 — 합류한 포켓몬(otid)은 그 주인의 대가(합칠 때 mates 에 적어 둔 것 · 없으면 시트 트레이너), 식구(mates)도 같은 주인의 포켓몬만 */
+  function misagCtx(b, m) {
+    const t = ((b && b.trainers) || {})[m && m.tid];
+    if (!t || !m) return { M: null, two: false, mates: [] };
+    const owner = m.otid || '';
+    const mates = Object.values(b.mons || {}).filter(x => x && x.tid === m.tid && (x.otid || '') === owner);
+    if (!owner) return { M: t.misag || null, two: !!t.two, mates };
+    const mate = (t.mates || []).find(x => x && x.id === owner) || {};
+    const sheet = (((A().ST.state.roster || {}).trainers || {})[owner]) || {};
+    return { M: mate.misag || sheet.misag || null, two: !!sheet.two, mates };
+  }
   /* 10-28 망령: 미사그 대학 (4+2) 각성체 대가 — 제작기 「각성체 대가」의 통솔 항목으로 포텐셜 발동을 막는다. 항목 이름 B-2 · A-1 · A-2 로 판정
     B-2 지정 역할의 역할 포텐셜 · A-1 필드 위 다른 아군 중 지정 타입이 없으면 각성 (대가) 포켓몬의 포텐셜 · A-2 각성 (대가)가 필드에 있으면 다른 아군의 역할 포텐셜. 막은 이유를 돌려준다 */
   function misagBlock(b, m, name) {
-    const t = ((b && b.trainers) || {})[m && m.tid];
-    const M = t && t.misag;
+    const MC = misagCtx(b, m);
+    const M = MC.M;
     if (!M || !Array.isArray(M.items) || !M.items.length) return '';
     const nm = x =>
       String(x || '')
@@ -3455,8 +3467,7 @@ window.OM_BATTLE_UI = (() => {
     const keys = M.items.map(x => x.key);
     const isRole = /역할/.test(String(pot.kind || ''));
     const onF = x => !!(x && x.entry && x.hp && x.hp.cur > 0);
-    const mates = Object.values(b.mons || {}).filter(x => x && x.tid === m.tid);
-    const aw = mates.find(x => x.awaken === 'free');
+    const aw = MC.mates.find(x => x.awaken === 'free');
     {
       const RF = x => (FX() && FX().roleFams ? FX().roleFams(x) : [nm(x)]);
       const fam0 = RF(M.role);
@@ -3481,10 +3492,8 @@ window.OM_BATTLE_UI = (() => {
   }
   /* 11-05: A-2 가 지금 걸려 있나 (각성 (대가)가 필드에 없음) — 걸려 있으면 그 트레이너의 역할 포텐셜 이름들 */
   function misagA2Off(b, m) {
-    const t = ((b && b.trainers) || {})[m && m.tid];
-    const M = t && t.misag;
+    const { M, mates } = misagCtx(b, m);
     if (!M || !(M.items || []).some(x => x.key === 'A-2')) return null;
-    const mates = Object.values(b.mons || {}).filter(x => x && x.tid === m.tid);
     const aw = mates.find(x => x.awaken === 'free');
     if (!aw || (aw.entry && aw.hp && aw.hp.cur > 0)) return null;
     const nm = x =>
@@ -3528,8 +3537,8 @@ window.OM_BATTLE_UI = (() => {
     return ((m && m.typesOrig) || []).some(ty => ty && ty !== '-' && !now.includes(ty));
   }
   function misagA1Cond(b, m) {
-    const t = ((b && b.trainers) || {})[m && m.tid];
-    const M = t && t.misag;
+    const MC = misagCtx(b, m);
+    const M = MC.M;
     if (!M || m.awaken !== 'free' || !(M.items || []).some(x => x.key === 'A-1')) return '';
     const onF = x => !!(x && x.entry && x.hp && x.hp.cur > 0);
     const hasType = (x, ko) => {
@@ -3537,9 +3546,8 @@ window.OM_BATTLE_UI = (() => {
       if (teraOn(x)) return x.teraEn === en;
       return (x.types || []).includes(en) || (x.typesKo || []).includes(ko);
     }; /* 테라스탈이면 타입 4 만 (11-02) */
-    const own = Object.values(b.mons || {}).filter(x => x && x.tid === m.tid);
     /* 11-10 망령 「2체 기준을 바꾸자 — 짝으로 판정 말고 필드 위에 아군이 없을 때 혹은 자신의 타입이 변경되어 있을 때」: 2체 기준(트레이너 two · 그 트레이너가 이 배틀에 2체 이하)은 지정 타입을 세지 않는다 — 자신의 타입이 바뀌어 있으면(타입 변경 typesOrig · 테라스탈) 또는 필드 위에 자신 이외의 아군(같은 진영 · 다른 PC 포켓몬도 됨)이 한 체도 없으면 행동 불능. (11-09 「짝 기준」 대체) */
-    if (t.two || own.length <= 2) {
+    if (MC.two || MC.mates.length <= 2) {
       if (typeLost(m) || teraOn(m)) return `각성체 대가 A-1 — 자신의 타입이 바뀌어 있어(${teraOn(m) ? '테라스탈' : '타입 변경'}) 행동 불능`;
       return Object.values(b.mons || {}).some(x => x && x.side === m.side && x.id !== m.id && onF(x))
         ? ''
