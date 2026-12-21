@@ -2932,10 +2932,12 @@
   }
 
   /* 대사 화자 이름: as 가 있으면 그것, 좌석의 세션 대사(예전 줄)는 그 좌석 캐릭터 이름, 잡담·그 밖은 남긴 이름 그대로 */
+  /* 12-21 망령 「잡담에선 GM 나레이션으로 뜨고 있다 · GM 분리 좀 해」: 잡담 탭의 GM 줄은 닉을 앞세운다(「닉 (GM)」) —
+     얼굴도 공용 나레이션 그림 대신 그 닉 전용 프로필만(05_chat avatarOf). 세션 탭은 전처럼 「GM · 닉」 */
   function chatName(r) {
     const d = r.data || {};
     if (d.as) return d.as;
-    if (d.gmn && d.from === 'gm') return 'GM · ' + d.gmn;
+    if (d.gmn && d.from === 'gm') return isOoc(r) ? d.gmn + ' (GM)' : 'GM · ' + d.gmn;
     if (r.kind === 'chat' && !isOoc(r) && !d.sms && d.from && d.from !== 'gm') {
       const t = ((ST.state.roster || {}).trainers || {})[d.from];
       if (t && t.name) return t.name;
@@ -3357,6 +3359,7 @@
         const k = U.gmKeyOf(d.gmn);
         if (k !== 'gm') return U.imgOfKey(k);
       }
+      if (d.gmn && isOoc(r)) return '';
       return (ST.state.rp || {}).gmImg || '';
     }
     const b = ST.state.battle || {};

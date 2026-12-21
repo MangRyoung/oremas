@@ -413,6 +413,7 @@
         const k = U.gmKeyOf(d.gmn);
         if (k !== 'gm') return U.imgOfKey(k);
       }
+      if (d.gmn && isOoc(r)) return '';
       return (ST.state.rp || {}).gmImg || '';
     }
     const b = ST.state.battle || {};
