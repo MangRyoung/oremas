@@ -37,9 +37,17 @@ window.OM_MKH_UI = (() => {
   }
   /* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면 좋겠고」: 탁자 위에 배틀 · 시노비 방과 같은 화자 줄(rp_ui bspkHtml — GM · 조사자 · 판 위의 적 · 고정 인물,
      누르면 그 화자로 말한다)을 둔다. GM 만(아무 화자로나 말할 수 있는 것은 GM 뿐). 탁자는 shadow root 라 BGM 줄처럼 그 바깥(탁자 묶음 앞)에 둔다 */
+  /* 12-21 16:33 망령 「화자 스탠딩 창이 한 줄 밀리게 하는 것 같은데, 저기 BGM 칸 줄 넓직하니 저기로」: 접어 둔 화자 줄(단추 하나 + 「지금 화자」)은
+     채팅창 머리의 BGM 칸(rp_ui psSync 의 #prpslot — 넓은 화면에서 bgmSlot 이 만든다) 앞쪽에 둔다 — 탁자 위에 한 줄을 차지하지 않는다.
+     편 화자 줄(칩이 늘어선 줄)은 전처럼 탁자 위에. BGM 칸이 없으면(좁은 화면) 접은 것도 탁자 위에 */
+  function speakerHost(el, html) {
+    const slot = document.getElementById('prpslot');
+    const folded = html.includes('class="bspk shut"');
+    return folded && slot && slot.isConnected ? slot : el;
+  }
   function speakerBar(el) {
     const R = window.OM_RP_UI;
-    let bar = el.querySelector(':scope > .mkh-bspk');
+    let bar = document.querySelector('.mkh-bspk');
     const html = R && R.bspkHtml && A().ST.role === 'gm' ? R.bspkHtml() : '';
     if (!html) {
       if (bar) bar.remove();
@@ -48,8 +56,9 @@ window.OM_MKH_UI = (() => {
     if (!bar) {
       bar = document.createElement('div');
       bar.className = 'mkh-bspk';
-      el.prepend(bar);
     }
+    const host = speakerHost(el, html);
+    if (bar.parentNode !== host) host.prepend(bar);
     if (bar._html !== html) {
       bar.innerHTML = html;
       bar._html = html;
@@ -59,8 +68,8 @@ window.OM_MKH_UI = (() => {
   function render(el) {
     if (window.MKH && window.MKH.room) {
       window.MKH.room.mount(el);
-      speakerBar(el);
-      return bgmBar(el);
+      bgmBar(el);
+      return speakerBar(el);
     }
     el.innerHTML = '<div class="lobby muted">아컴호러 탁자를 불러오는 중…</div>';
     if (!el._waiting) {

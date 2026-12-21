@@ -6117,6 +6117,8 @@ body:is([data-sys=mkh],[data-sys=sg]) :is(#skillBtn,#dexBtn,#dbBtn,#rmBtn){displ
 /* 12-14 시노비 전체 검토: RP 무대 띠의 「덱」(은열쇠 카드)은 포켓몬 것 — 시노비 방에서는 숨긴다 */
 body[data-sys=sg] [data-rp="deck"]{display:none!important}
 .mkh-bspk{padding:4px 10px 6px}.mkh-bspk .bspk{margin-top:0;padding-top:0;border-top:0}
+/* 12-21 망령 「저기 BGM 칸 줄 넓직하니 저기로」: 접은 화자 줄이 채팅창 머리의 BGM 칸(#prpslot) 앞에 들어갔을 때 — 한 줄 · 줄바꿈 없음 · 이름은 말줄임 */
+.prpslot>.mkh-bspk{position:static;flex:0 1 auto;min-width:0;padding:0;border:0;background:none;backdrop-filter:none}.prpslot>.mkh-bspk .bspk-h{flex-wrap:nowrap;gap:6px}.prpslot>.mkh-bspk .bspk-h .btn{white-space:nowrap}.prpslot>.mkh-bspk .bspk-now{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 12-13 망령 「붙여두자」: 넓은 화면에서는 탁자를 내려도 화자 줄이 위에 붙어 있다(굴러가는 칸 .scene 의 맨 위) */
 @media (min-width:761px){.mkh-bspk{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg2) 94%,transparent);backdrop-filter:blur(4px);border-bottom:1px solid var(--line2)}}
 /* 12-13 망령 「(휴대폰) 세 줄이 안되게 해 + 접어둬」: 휴대폰은 칩을 한 줄로 늘어놓고 옆으로 민다(나눔 글은 세로로) — 처음에는 접혀 있다(rp_ui bspkOpen) */
