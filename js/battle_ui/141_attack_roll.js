@@ -287,10 +287,11 @@
     const multiTarget = targets.length > 1;
     const SPW = specialPowFor(mv.name, atk);
     /* 12-21 망령 「전파잭 같이 특정 타입일 때 명중률 바뀌는 것들」: accIs = 내보내는 쪽이 그 타입이면 그 명중 (제작기 moveauto) */
-    const ACCX = d => {
+    /* 12-21 망령 「일격기는 내보내는 쪽 기준」: accNot(「타입 : X」가 아니라면 명중 N)도 맞는 쪽이 아니라 내보내는 쪽 타입으로 */
+    const ACCX = () => {
       const au = moveAuto(mv);
       if (au && au.accIs && atkTypes.includes(au.accIs.ty)) return au.accIs.acc;
-      return au && au.accNot && d && !tysOf(d).includes(au.accNot.ty) ? au.accNot.acc : mv.acc;
+      return au && au.accNot && !atkTypes.includes(au.accNot.ty) ? au.accNot.acc : mv.acc;
     };
     const MAU0 = moveAuto(mv),
       MAU1 =
