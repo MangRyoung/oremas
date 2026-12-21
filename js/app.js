@@ -4753,7 +4753,7 @@
           .sort((x, y) => (x.slot || 0) - (y.slot || 0));
         const U = [...(h.unique || []), ...(g.unique || [])].filter(u => u && u.name);
         m.querySelector('#mgPrev').innerHTML =
-          `<div class="mghead"><b>${esc([h.name0 || h.name, ...(h.mates || []).map(x => x.name), g.name].join(' & '))}</b><span class="small dim">포켓몬 ${hm.length} + ${mons.length} = ${hm.length + mons.length}체 · 고유 ${U.length}개</span></div>
+          `<div class="mghead"><b>${esc([h.name0 || h.name, ...(h.mates || []).map(x => x.name), g.name].join(' & '))}</b><span class="small dim">자질 ${esc(Object.entries(bestRanks(h.ranks, gT.ranks)).map(([k, v]) => k + ' ' + v).join(' · '))} (높은 쪽) · </span><span class="small dim">포켓몬 ${hm.length} + ${mons.length} = ${hm.length + mons.length}체 · 고유 ${U.length}개</span></div>
    <div class="mgmons">${[...hm, ...mons].map(x => `<span class="mgm ${hm.includes(x) ? '' : 'g'}" title="${esc(hm.includes(x) ? h.name0 || h.name : g.name)}">${esc(x.name)}</span>`).join('')}</div>
    ${U.length ? `<div class="mgmons">${U.map(u => `<span class="mgm u">고유 · ${esc(u.name)}</span>`).join('')}</div>` : ''}${OD.chips(r)}${mergeWarnHtml(h, gT, mode)}`;
       };
@@ -4781,6 +4781,22 @@
     const hFull = H.ordFull || OD.fill(H, H.orderBase == null ? 1 : H.orderBase);
     const gFull = OD.fill(g, g.orderBase == null ? 1 : g.orderBase);
     return OD.merge(Object.assign({}, H, { orderCount: hFull }), Object.assign({}, g, { orderCount: gFull }), ord).orderCount;
+  }
+  /* 12-21 망령 「여러명 합체하면 자질은 참여자 중 제일 높은 것으로 — 지금 가장 먼저 등록된 사람걸로 하네」:
+     자질 등급의 높낮이 = 등급표(E D C B A AA AAA S) 자리 × 3 + 꼬리표(+ 는 1 · − 는 −1). 모르는 글자는 가장 낮게 */
+  const RANK_ORDER = ['E', 'D', 'C', 'B', 'A', 'AA', 'AAA', 'S'];
+  function rankScore(rank) {
+    const m = String(rank || '')
+      .trim()
+      .toUpperCase()
+      .match(/^([A-Z]+)([+-])?$/);
+    const at = m ? RANK_ORDER.indexOf(m[1]) : -1;
+    return at < 0 ? -9 : at * 3 + (m[2] === '+' ? 1 : m[2] === '-' ? -1 : 0);
+  }
+  function bestRanks(a, b) {
+    const out = Object.assign({}, a || {});
+    for (const k of Object.keys(b || {})) if (rankScore(b[k]) > rankScore(out[k])) out[k] = b[k];
+    return out;
   }
   /* 12-21 망령 「등록 때 경고도 해둬」: 같은 4식 · 지령이 2개를 넘어 잘리면 고르기 창에 알린다 */
   function mergeWarnHtml(h, g, mode) {
@@ -4815,6 +4831,8 @@
     H.mates = (H.mates || []).concat([{ id: g.id, name: g.name, image: g.image || '', seat: gSeat }]);
     H.name0 = H.name0 || H.name;
     H.name = [H.name0, ...H.mates.map(x => x.name)].join(' & ');
+    H.ranks0 = H.ranks0 || Object.assign({}, H.ranks || {});
+    H.ranks = bestRanks(H.ranks, (gT || g).ranks);
     const have = new Set((H.unique || []).map(u => u && u.name));
     H.unique = (H.unique || []).concat(
       (g.unique || [])
