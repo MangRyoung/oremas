@@ -54,14 +54,35 @@ window.OM_PHONE_UI = (() => {
   const cal = () => A().ST.state.calendar || {};
   const PH = { screen: 'home', tid: '', tab: '', draft: {}, cq: '', ownOpen: false, as: '', spkOpen: false };
   /* 이 휴대폰의 주인: 좌석이면 내 트레이너, GM 이면 고른 트레이너 */
+  /* 12-21 망령 「GM은 왜 자꾸 물이고인 광장으로 휴대폰 시작하는거야?」: GM 휴대폰의 첫 주인이 명단 맨 앞 열쇠(야생 무리 · 장소 이름 트레이너일 수 있다)이던 것 —
+     지난번에 고른 주인(이 브라우저 · 방마다 기억)으로 열고, 없으면 주인 고르기 목록의 맨 위 사람(야생 아님) */
+  const OWN_KEY = () => 'om_ph_own_' + (A().ST.room || '');
+  function ownSave(tid) {
+    try {
+      localStorage.setItem(OWN_KEY(), tid);
+    } catch (e) {
+      console.warn('휴대폰 주인 기억', e);
+    }
+  }
+  function ownFirst() {
+    let last = '';
+    try {
+      last = localStorage.getItem(OWN_KEY()) || '';
+    } catch (e) {
+      console.warn('휴대폰 주인 기억', e);
+    }
+    if (last && (trs()[last] || (last.startsWith('n:') && (G().nodes || {})[last.slice(2)]))) return last;
+    const first = (ownerGroups()[0] || { items: [] }).items[0];
+    return first ? first.id : Object.keys(trs())[0] || '';
+  }
   function owner() {
     const T = trs();
     if (gm()) {
+      if (!PH.tid || (!PH.tid.startsWith('n:') && !T[PH.tid])) PH.tid = ownFirst();
       if (PH.tid && PH.tid.startsWith('n:')) {
         const n = (G().nodes || {})[PH.tid.slice(2)];
         if (n) return { id: PH.tid, name: n.name, image: por(n.name, n.img), npc: true, nid: n.id, kind: n.kind };
       }
-      if (!PH.tid || !T[PH.tid]) PH.tid = Object.keys(T)[0] || '';
       return T[PH.tid] || null;
     }
     PH.tid = A().ST.seat;
@@ -1828,6 +1849,7 @@ window.OM_PHONE_UI = (() => {
       row =>
         (row.onclick = () => {
           PH.tid = row.dataset.phown;
+          ownSave(PH.tid);
           PH.as = '';
           PH.ownOpen = false;
           re();

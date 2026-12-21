@@ -329,6 +329,7 @@
       .map(id => (b.trainers || {})[id])
       .filter(h => h && h.id !== tid && h.srcTid !== tid && !(h.mates || []).some(x => x.id === tid) && own(h));
   }
+  /* 12-21 망령 「카렌 꺼 지령하고 4식만 … 파티 합산으로 나와야지」: 4식 · 6령 고르기의 기본을 「주인 것으로 통일」에서 「모두 합치기」로 (맨 앞) */
   function askMerge(hosts, g, mons, side) {
     return new Promise(res => {
       const OD = window.OM_ORDERS;
@@ -343,7 +344,7 @@
   <div class="mgopt"><label><input type="radio" name="mgm" value="merge" checked> <b>함께 지시하기</b> — ${hosts.length > 1 ? `<select id="mgHost">${hosts.map(h => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('')}</select>` : `<b>${esc(hosts[0].name)}</b>`} 와(과) 「${esc(g.name)}」 를 한 트레이너로 합친다</label>
    <label><input type="radio" name="mgm" value="sep"> ${sep}</label>
    <label><input type="radio" name="mgm" value="swap"> <b>교체하기</b> — ${hosts.length > 1 ? `<select id="mgSwap">${hosts.map(h => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('')}</select>` : `<b>${esc(hosts[0].name)}</b>`} 를(을) 빼고 「${esc(g.name)}」 를 그 자리에 넣는다 <small class="dim">빠진 트레이너 · 포켓몬은 배틀에서 내려간다</small></label></div>
-  <div id="mgBody"><div class="sec">4식 · 6령</div><div class="mgord"><label><input type="radio" name="mgo" value="host" checked> <span id="mgHn"></span> 것으로 통일</label><label><input type="radio" name="mgo" value="guest"> ${esc(g.name)} 것으로 통일</label><label><input type="radio" name="mgo" value="both"> 모두 합치기 <small class="dim">같은 이름은 횟수를 더한다 · 2개까지</small></label></div>
+  <div id="mgBody"><div class="sec">4식 · 6령</div><div class="mgord"><label><input type="radio" name="mgo" value="both" checked> 모두 합치기 (파티 합산) <small class="dim">같은 이름은 횟수를 더한다 · 2개까지</small></label><label><input type="radio" name="mgo" value="host"> <span id="mgHn"></span> 것으로 통일</label><label><input type="radio" name="mgo" value="guest"> ${esc(g.name)} 것으로 통일</label></div>
    <div class="sec">합친 결과 미리 보기</div><div class="mgprev" id="mgPrev"></div></div>
   <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" data-x>취소</button><button class="btn pri" id="mgGo">불러오기</button></div>`);
       const hostOf = () => {
