@@ -9630,6 +9630,23 @@ window.OM_RP_UI = (() => {
   async function bspkPinSave(L) {
     await A().set(['rp', 'bspkPin'], [...new Set(L)]);
   }
+  /* 12-21 망령 「오른쪽에 NPC들 마구마구 튀어나와 있네. 정리 좀 시켜줘」: 고정 화자가 PIN_FOLD_OVER 명을 넘으면 접어 둔다(「📌 고정 N ▸」 단추로 펴기 — 이 브라우저의 방마다 기억).
+     접혀 있어도 지금 말하는 고정 화자 한 사람은 보인다 */
+  const PIN_FOLD_OVER = 4;
+  function pinOpenKey() {
+    return 'om_bspk_pinopen_' + (A().ST.room || '');
+  }
+  function pinOpen(count) {
+    return LSg(pinOpenKey(), count > PIN_FOLD_OVER ? '0' : '1') !== '0';
+  }
+  function pinGroupHtml(pins, cur, chip, sep) {
+    if (!pins.length) return '';
+    if (pins.length <= PIN_FOLD_OVER) return sep('📌 고정') + pins.map(k => chip(k, true)).join('');
+    const open = pinOpen(pins.length);
+    const shown = open ? pins : pins.filter(k => k === cur);
+    const fold = `<button type="button" class="bspk-sep bspk-pinfold" data-bspk="pinfold" data-n="${pins.length}" title="고정한 인물 ${pins.length}명 ${open ? '접기' : '펴기'}">📌 고정 ${pins.length} ${open ? '◂' : '▸'}</button>`;
+    return fold + shown.map(k => chip(k, true)).join('');
+  }
   function bsayToggleHtml() {
     return `<button type="button" class="btn sm ${bsayOn() ? 'pri' : 'ghost'} bsaytog" data-bspk="on" title="배틀 말풍선(대사창) 켜기 · 끄기 — 이 브라우저의 이 방에서만">💬<span class="lbl"> 대사창</span> ${bsayOn() ? 'ON' : 'OFF'}</button>`;
   }
@@ -9646,7 +9663,7 @@ window.OM_RP_UI = (() => {
     };
     const sep = t => `<span class="bspk-sep">${t}</span>`;
     return `<div class="bspk ${bspkOpen() ? '' : 'shut'}"><div class="bspk-h"><button type="button" class="btn sm ghost" data-bspk="fold" title="화자 줄 접기 · 펴기 (스탠딩 크기 · 미리보기도 여기)">🎭 화자 · 스탠딩 ${bspkOpen() ? '▴' : '▾'}</button>${bspkOpen() ? `<span class="bspk-opt"><label title="배틀 말풍선의 스탠딩 크기 — 이 브라우저에만">스탠딩 크기 <input type="range" min="60" max="200" step="10" value="${bsayScale()}" data-bspk="sc"><b data-bspk-v>${bsayScale()}%</b></label><button type="button" class="btn xs ghost" data-bspk="test" title="지금 화자로 말풍선 미리보기 (나만 보인다)">미리보기</button></span>` : `<span class="small dim bspk-now">지금 화자: <b>${esc(spkInfo(cur).name)}</b></span>`}</div>
-   ${bspkOpen() ? `<div class="spkbar bspk-row">${chip('gm')}<button type="button" class="spk add" data-bspk="pin" title="배틀에 안 나온 인물을 이 줄에 늘 두기 (방 전체 · GM)"><i>＋</i><span>인물 추가</span></button><button type="button" class="spk add" data-bspk="more" title="모든 화자에서 찾아 이번만 말하기"><i>⋯</i><span>더 찾기</span></button>${bs.front.length ? sep(bs.foes ? '조사자' : '⚔ 필드') + bs.front.map(k => chip(k)).join('') : ''}${(bs.foes || []).length ? sep('👹 적') + bs.foes.map(k => chip(k)).join('') : ''}${pins.length ? sep('📌 고정') + pins.map(k => chip(k, true)).join('') : ''}${bs.bench.length ? sep('벤치') + bs.bench.map(k => chip(k)).join('') : ''}</div>` : ''}</div>`;
+   ${bspkOpen() ? `<div class="spkbar bspk-row">${chip('gm')}<button type="button" class="spk add" data-bspk="pin" title="배틀에 안 나온 인물을 이 줄에 늘 두기 (방 전체 · GM)"><i>＋</i><span>인물 추가</span></button><button type="button" class="spk add" data-bspk="more" title="모든 화자에서 찾아 이번만 말하기"><i>⋯</i><span>더 찾기</span></button>${bs.front.length ? sep(bs.foes ? '조사자' : '⚔ 필드') + bs.front.map(k => chip(k)).join('') : ''}${(bs.foes || []).length ? sep('👹 적') + bs.foes.map(k => chip(k)).join('') : ''}${pinGroupHtml(pins, cur, chip, sep)}${bs.bench.length ? sep('벤치') + bs.bench.map(k => chip(k)).join('') : ''}</div>` : ''}</div>`;
   }
   function bspkSet(k, el) {
     const ST = A().ST;
@@ -9733,6 +9750,11 @@ window.OM_RP_UI = (() => {
       if (k === 'fold')
         b.onclick = () => {
           LSs(bspkOpenKey(), bspkOpen() ? '0' : '1');
+          A().renderScene();
+        };
+      if (k === 'pinfold')
+        b.onclick = () => {
+          LSs(pinOpenKey(), pinOpen(+b.dataset.n) ? '0' : '1');
           A().renderScene();
         };
       if (k === 'more')

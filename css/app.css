@@ -3969,6 +3969,8 @@ button.tag.solo:hover{border-color:var(--yel2)}
 .bspk-row{margin-top:6px;align-items:stretch}
 .bspk-row .spk{position:relative}
 .bspk-sep{flex:none;align-self:center;writing-mode:vertical-rl;font-size:11px;color:var(--yel2,#ffd12e);padding:4px 2px;border-left:1px solid var(--line2);margin-left:2px}
+/* 12-21 고정 화자 접기 단추 — 가름 글(.bspk-sep) 모양 그대로 누를 수 있게 */
+.bspk-pinfold{background:none;border-top:0;border-right:0;border-bottom:0;cursor:pointer;font-family:inherit;border-radius:0}.bspk-pinfold:hover{color:#fff}
 .bspk-fd{position:absolute;top:2px;right:2px;font-style:normal;font-size:9px;background:var(--red);color:#fff;border-radius:3px;padding:0 3px}
 .bsaytog{white-space:nowrap}
 @media (max-width:760px){.bspk-opt input[type=range]{width:90px}.bspk-row .spk{min-width:56px}.bspk-row .spk i{width:38px;height:38px}}
