@@ -6131,7 +6131,9 @@ body[data-sys=sg] [data-rp="deck"]{display:none!important}
 .ctabs .tktab .tkx{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:15px;height:15px;line-height:15px;text-align:center;font-size:10px;font-weight:400;opacity:.6;border-radius:50%}
 .ctabs .tktab .tkx:hover{opacity:1;background:rgba(0,0,0,.4)}
 .ctabs .tktab .cdot{top:3px;right:auto;left:3px}
-.ctabs button.tkadd{flex:0 0 30px;border-left:1px solid #000}
+.ctabs button.tkadd{flex:0 0 30px;border-left:1px solid #000;position:sticky;right:0;z-index:1}
+/* 좁은 탭 줄(휴대폰 — 탭 줄이 머리 단추와 한 줄을 나눠 쓴다)에서도 「＋」는 늘 보이게 붙여 두고, 톡 탭은 그 밑으로 옆으로 밀린다 */
+@media (max-width:760px){.ctabs.tk button[data-ch]{flex:1 0 42px}.ctabs button.tktab{min-width:74px}}
 .tkhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#17181d;border-bottom:2px solid #000;font-size:13px;color:#fff}
 .tkhead b{white-space:nowrap}.tkhead small{flex:1;min-width:0;color:var(--mute);font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tkhead .sp{display:none}.tkhead .btn{flex:none}
 .log .tklog{flex:none;overflow:visible}
