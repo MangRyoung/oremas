@@ -108,3 +108,9 @@ html:not(#_) .phone-modal .ph-ownrow:hover,html:not(#_) .phone-modal .ph-ownrow.
 html:not(#_) .phone-modal .ph-ownrow .ph-av{width:34px;height:34px;flex:none}
 html:not(#_) .phone-modal .ph-ownrow b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html:not(#_) .phone-modal .ph-wall.ph-picking>.ph-apps,html:not(#_) .phone-modal .ph-wall.ph-picking>.ph-sec3,html:not(#_) .phone-modal .ph-wall.ph-picking>.ph-recent{display:none}
+/* 12-21 대화방 화자 고르기(GM): 입력칸 왼쪽 얼굴 단추 → 입력칸 위 목록 */
+html:not(#_) .phone-modal .ph-spkbtn{display:flex;align-items:center;gap:2px;flex:none;padding:2px 4px 2px 2px;background:var(--pp);border:1px solid var(--pl);border-radius:20px;cursor:pointer;color:var(--pm)}
+html:not(#_) .phone-modal .ph-spkbtn.on,html:not(#_) .phone-modal .ph-spkbtn:hover{border-color:var(--pt)}
+html:not(#_) .phone-modal .ph-spkcar{font-style:normal;font-size:10px}
+html:not(#_) .phone-modal .ph-gmface{display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700;color:var(--pt);background:var(--pl)}
+html:not(#_) .phone-modal .ph-spklist{margin:0;border-radius:12px 12px 0 0;max-height:46%;flex:none;border-top:1px solid var(--pl)}

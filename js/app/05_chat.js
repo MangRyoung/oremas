@@ -135,6 +135,25 @@
       bc = HEX(y.bc);
     return { bub: (tc ? `color:${tc};` : '') + (bc ? `background:${bc};` : ''), who: nc ? `color:${nc};border-left-color:${nc};` : '' };
   }
+  /* 12-21 망령 「폰 알림 꺼둘 수도 있긴 해야겠다. 위쪽에다가 알림 관련, 스탠딩설정 관련 ui 띄우는 버튼」:
+     채팅창 머리 줄의 🔔 · 🧍 — 환경 설정(OM_PREFS)의 그 구역만 작은 창으로 연다. 문자 알림을 끄면 종이 🔕 로 바뀐다 */
+  function bindQuickPrefs() {
+    const bell = $('#quickAlarm');
+    const paintBell = () => {
+      const on = !!alarm().sms;
+      bell.classList.toggle('off', !on);
+      bell.firstChild.textContent = on ? '🔔' : '🔕';
+    };
+    if (bell)
+      bell.onclick = () => {
+        if (!window.OM_PREFS) return toast('설정을 불러오지 못했다');
+        window.OM_PREFS.openQuick('alarm');
+        const md = $('.pf-quick');
+        if (md) md.addEventListener('change', paintBell);
+      };
+    const stand = $('#quickStand');
+    if (stand) stand.onclick = () => (window.OM_PREFS ? window.OM_PREFS.openQuick('stand') : toast('설정을 불러오지 못했다'));
+  }
   function openChatPrefs() {
     const y = chatSty();
     const md = openModal(`<div class="mhead"><h2>채팅 설정</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>

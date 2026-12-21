@@ -335,32 +335,32 @@ window.OM_PREFS = (() => {
     const vb = lsNum('om_vol', 0.5),
       vs = lsNum('om_vol_se', 0.7);
     return `<div class="pf ${opt.compact ? 'cmp' : ''}">
-  <section class="pf-card"><header><i>♪</i><b>소리</b><small>이 기기에서만</small></header>
+  <section class="pf-card" data-sec="sound"><header><i>♪</i><b>소리</b><small>이 기기에서만</small></header>
    ${sl('bgm', 'BGM', 0, 1, 0.05, vb, '%1', `<button class="pf-mute ${P.bgmMute ? 'on' : ''}" data-pfb="bgmMute" title="BGM 정지 · 다시">${P.bgmMute ? '정지됨' : '정지'}</button>`)}
    ${sl('se', '효과음', 0, 1, 0.05, vs, '%1', `<button class="pf-mute ${P.seMute ? 'on' : ''}" data-pfb="seMute" title="효과음 끄기 · 켜기">${P.seMute ? '꺼짐' : '끄기'}</button>`)}
    ${sl('alertVol', '알림음', 0, 1, 0.05, P.alertVol, '%1', `<button class="pf-mute" data-pfb="alertTest" title="들어 보기">▶</button><button class="pf-mute" data-pfb="smsTest" title="문자 알림음 들어 보기">💬</button>`)}
    <div class="pf-chips">${SOUNDS.map(([k, n]) => `<button class="pf-chip ${P.alertSound === k ? 'on' : ''}" data-pfs="${k}">${n}</button>`).join('')}</div></section>
-  <section class="pf-card"><header><i>🔔</i><b>알림</b></header>
+  <section class="pf-card" data-sec="alarm"><header><i>🔔</i><b>알림</b></header>
    ${sw('al_chat', al.chat, '채팅이 올라오면 소리')}
    ${sw('quiet', P.quiet, '화면을 보고 있을 땐 울리지 않기', '다른 탭·창에 있을 때만 알림음')}
    ${sw('al_sms', al.sms, '문자가 오면 소리 · 알림')}
    ${sw('al_typing', al.typing, '입력 중 표시')}</section>
-  <section class="pf-card"><header><i>가</i><b>글자</b></header>
+  <section class="pf-card" data-sec="font"><header><i>가</i><b>글자</b></header>
    ${opt.compact ? '' : sl('scale', '화면 크기 (PC)', 80, 140, 5, ui.scale || 100, '%')}
    ${sl('chat', '채팅 글씨', 11, 20, 1, ui.chat || 13, 'px')}
    ${sl('dlg', '대사 글씨', 16, 34, 1, ui.dlg || 22, 'px')}
    <div class="pf-sel"><span class="pf-lb">본문 폰트</span><select data-pf="font">${F.map(([k, n]) => `<option value="${k}" ${ui.font === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
    <div class="pf-sel"><span class="pf-lb">제목 폰트</span><select data-pf="head">${H.map(([k, n]) => `<option value="${k}" ${ui.head === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></section>
-  <section class="pf-card"><header><i>💬</i><b>대사 연출</b><small>무대 대사 상자</small></header>
+  <section class="pf-card" data-sec="dlg"><header><i>💬</i><b>대사 연출</b><small>무대 대사 상자</small></header>
    ${sw('tw', P.tw, '한 글자씩 찍기 (타자기)', '여러 줄이 한꺼번에 와도 한 줄씩 차례로 · 대사 상자를 누르면 넘긴다')}
    <div class="pf-twwrap ${P.tw ? '' : 'off'}">${sl('twSpeed', '글자 속도', 1, 5, 1, P.twSpeed, 'sp')}
    ${sl('twHold', '머무는 시간', 0.5, 4, 0.5, P.twHold, 's')}
    ${sw('twFast', P.twFast, '줄이 쌓이면 빨리 넘기기', '3줄 이상 밀리면 빠르게 · 8줄 넘게 밀리면 마지막 3줄만')}</div></section>
-  <section class="pf-card"><header><i>▣</i><b>이미지</b></header>
+  <section class="pf-card" data-sec="img"><header><i>▣</i><b>이미지</b></header>
    ${sl('av', '채팅 초상', 24, 72, 2, ui.av || 40, 'px')}
    ${sl('stand', '무대 스탠딩', 50, 150, 5, P.stand, '%')}
    ${sl('cutin', '컷인', 50, 150, 5, P.cutin, '%', `<button class="pf-mute" data-pfb="cutTest" title="미리 보기">▶</button>`)}</section>
-  <section class="pf-card"><header><i>⌨</i><b>단축키</b><small>키보드가 있을 때 · 입력칸 밖에서</small></header>
+  <section class="pf-card" data-sec="keys"><header><i>⌨</i><b>단축키</b><small>키보드가 있을 때 · 입력칸 밖에서</small></header>
    ${sw('keysOn', P.keysOn, '단축키 쓰기', '끄면 아래 키가 모두 멈춘다 (설정은 남는다)')}
    <div class="pf-keywrap ${P.keysOn ? '' : 'off'}">   ${KGRP.filter(([g]) => ACTS.some(a => (a[3] || '') === g))
      .map(
@@ -377,13 +377,35 @@ window.OM_PREFS = (() => {
      .join('')}
    <div class="pf-note">칸을 누르고 키를 누르면 바뀐다 · Backspace 지우기 · Esc 취소 · 노란 칸은 겹친 키</div>
    <div class="pf-foot"><button class="btn xs ghost" data-pfb="keyreset">단축키만 기본으로</button></div></div></section>
-  <div class="pf-foot"><button class="btn xs ghost" data-pfb="reset">모두 기본으로</button></div></div>`;
+  <div class="pf-foot" data-sec="reset"><button class="btn xs ghost" data-pfb="reset">모두 기본으로</button></div></div>`;
+  }
+  /* 12-21 망령 「위쪽에다가 알림 관련, 스탠딩설정 관련 ui 띄우는 버튼 만들자」: 설정 판에서 몇 구역만 보여 주는 작은 창.
+     판에 data-only="alarm,sound" 처럼 적어 두면 다시 그릴 때도 그 구역만 남는다 */
+  function trimSecs(root) {
+    const only = (root.dataset.only || '').split(',').filter(Boolean);
+    if (only.length) root.querySelectorAll('[data-sec]').forEach(sec => only.includes(sec.dataset.sec) || sec.remove());
+  }
+  const QUICK = {
+    alarm: { title: '🔔 알림', secs: 'alarm,sound' },
+    stand: { title: '🧍 스탠딩 · 그림', secs: 'img,dlg' }
+  };
+  function openQuick(kind) {
+    const q = QUICK[kind];
+    if (!q || !A()) return;
+    const md = A().openModal(
+      `<div class="mhead"><h2>${q.title}</h2><span class="small dim">이 기기에서만 · 나만 적용</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="pf-host cmp pf-quick" data-only="${q.secs}"></div>`
+    );
+    const root = md.querySelector('.pf-host');
+    root.innerHTML = html({ compact: true });
+    trimSecs(root);
+    bind(root);
   }
   function bind(root, redraw) {
     const R = () => {
       if (redraw) redraw();
       else {
         root.innerHTML = html({ compact: root.classList.contains('cmp') || !!root.closest('.ph-screen') });
+        trimSecs(root);
         bind(root);
       }
     };
@@ -501,5 +523,5 @@ window.OM_PREFS = (() => {
     );
   }
   apply();
-  return { get, html, bind, alert, notify, watching, setBgmMute, apply, ACTS };
+  return { get, html, bind, openQuick, alert, notify, watching, setBgmMute, apply, ACTS };
 })();

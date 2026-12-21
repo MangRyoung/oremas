@@ -3416,6 +3416,7 @@ body.m-chat .mecard{display:none}
 .mgrow{display:flex;align-items:center;gap:6px;margin-top:4px}.mgrow .gk{font-family:var(--lab);font-size:10px;letter-spacing:.15em;background:var(--blue);color:#fff;padding:0 6px}.mgrow .gk.c{background:var(--red)}
 .mgc{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1px solid var(--line);font-size:12px;background:#1d1f24}.mgc b{color:#ffd98a;font-variant-numeric:tabular-nums}
 .mgc.co{border-color:#d6a23b}.mgc.z{opacity:.4}
+.mgwarn{border:1px solid #d6a23b;background:#2a2212;color:#ffd98a;padding:6px 10px;font-size:12.5px}
 .oown{display:inline-block;font-style:normal;font-size:10px;padding:0 5px;margin:1px 0;background:#d6a23b;color:#1a1306;border-radius:2px}
 .firerow .oown{margin-left:6px}
 /* 접속자 전체 목록 창 · 넓은 PC 에선 위 띠를 한 줄로 (테마 단추가 아래 줄로 밀리지 않게 — 넘치면 접속자 칸이 먼저 줄어든다) (2026-10-24) */
@@ -6175,3 +6176,5 @@ body[data-sys=sg] [data-rp="deck"]{display:none!important}
  :root .side .phone:has(.ctabs.tk) .log{grid-row:3}
  :root .side .phone:has(.ctabs.tk) .inbox{grid-row:4}
 }
+/* 12-21 채팅창 머리 줄의 알림 · 스탠딩 빠른 설정 */
+.phone .ptitle .plog.off{opacity:.6}.pf-quick{max-height:70vh;overflow:auto}

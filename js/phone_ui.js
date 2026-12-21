@@ -52,7 +52,7 @@ window.OM_PHONE_UI = (() => {
   const noOwnerText = () => (sysRoom() ? sysOwner().none : '아직 내 파티가 없다 — 시트 탭에서 「내 파티 불러오기」');
   const G = () => A().ST.state.graph || { nodes: {}, edges: {} };
   const cal = () => A().ST.state.calendar || {};
-  const PH = { screen: 'home', tid: '', tab: '', draft: {}, cq: '', ownOpen: false };
+  const PH = { screen: 'home', tid: '', tab: '', draft: {}, cq: '', ownOpen: false, as: '', spkOpen: false };
   /* 이 휴대폰의 주인: 좌석이면 내 트레이너, GM 이면 고른 트레이너 */
   function owner() {
     const T = trs();
@@ -658,8 +658,10 @@ window.OM_PHONE_UI = (() => {
   function unreadAll() {
     return rooms().reduce((a, r) => a + unread(r.id), 0);
   }
+  /* 12-21 망령 「GM의 경우 폰에서 말할 수 있는 화자 변경하는 기능」 · 「GM으로써도 휴대폰에서 말할 수 있게」:
+     GM 은 대화방 입력칸에서 화자를 따로 고른다(PH.as — 'gm' 이면 GM 본인). 고르지 않았으면 휴대폰 주인 */
   function spk() {
-    const me = myCid();
+    const me = (gm() && PH.as) || myCid();
     return { key: cidKey(me), cid: me, name: cidName(me) || A().ST.name || '', img: cidImg(me) };
   }
   function roomIcon(r) {
@@ -753,7 +755,8 @@ window.OM_PHONE_UI = (() => {
       : '';
     return `<div class="ph-head green"><button class="ph-back" data-ph="sms">‹</button><div><b>${esc(r.name)}</b><small>${esc(memLine)} · ${L.length}개</small></div>${tools}</div>
    <div class="ph-sms">${rows || '<div class="ph-empty">첫 메시지를 보내 봐</div>'}</div>
-   ${A().ST.role ? `<div class="ph-smsin"><i class="ph-av sm" title="${esc(S.name)}" style="${S.img ? `background-image:url('${cssu(S.img)}')` : ''}"></i><label class="ph-clip" title="그림 보내기 (끌어 놓기 · Ctrl+V 도 된다)">📎<input type="file" accept="image/*" id="smsFile" hidden></label><input type="text" id="smsIn" placeholder="${esc(S.name)}${ro(S.name)} 보내기 · @이름" value="${esc(PH.draft[r.id] || '')}"><button class="btn pri sm" data-ph="smssend">➤</button></div>` : ''}`;
+   ${gm() && PH.spkOpen ? spkPickHtml(r) : ''}
+   ${A().ST.role ? `<div class="ph-smsin">${spkChipHtml(S)}<label class="ph-clip" title="그림 보내기 (끌어 놓기 · Ctrl+V 도 된다)">📎<input type="file" accept="image/*" id="smsFile" hidden></label><input type="text" id="smsIn" placeholder="${esc(S.name)}${ro(S.name)} 보내기 · @이름" value="${esc(PH.draft[r.id] || '')}"><button class="btn pri sm" data-ph="smssend">➤</button></div>` : ''}`;
   }
   /* ----- SNS (10-24 벨벳 NyangStar 참고): 방 모두가 보는 타임라인. 로그 kind chat + data.sms='sns' — 문자처럼 채팅 · 무대 · 세션 로그에서 빠진다.
     글 {t,img?} · 댓글 {re:글 id} · 좋아요 {like:글 id} (같은 사람이 다시 누르면 취소) · 지우기 {del:글 id, 쓴 사람 · GM}.
@@ -926,6 +929,36 @@ window.OM_PHONE_UI = (() => {
     }
   }
   /* 문자 한 줄을 방(room)에 남긴다 — 휴대폰 입력칸과 채팅창 톡 탭이 같이 쓴다 */
+  /* 이 방에서 말할 만한 사람: 휴대폰 주인 · GM · 방 사람(단톡 · 1:1 · 같은 파티 코드) */
+  function spkRoomCids(r) {
+    const inRoom =
+      r.kind === 'party'
+        ? Object.values(trs())
+            .filter(x => 'party:' + roomOf2(x.id) === r.id)
+            .map(x => x.id)
+        : r.kind === 'dm'
+          ? r.id.slice(3).split('|')
+          : r.members || [];
+    return [...new Set([myCid(), 'gm', ...inRoom])].filter(Boolean);
+  }
+  function spkPickHtml(r) {
+    const now = spk().cid;
+    const row = x =>
+      `<button type="button" class="ph-ownrow ${x.id === now ? 'on' : ''}" data-phspk="${esc(x.id)}" data-name="${esc(x.name)}">${av(x.name, x.image, '')}<b>${esc(x.name)}</b></button>`;
+    const here = spkRoomCids(r);
+    const first = { label: '이 방', items: here.map(cid => ({ id: cid, name: cidName(cid), image: cidImg(cid) })) };
+    const rest = ownerGroups()
+      .map(g => ({ label: g.label, items: g.items.filter(x => !here.includes(x.id)) }))
+      .filter(g => g.items.length);
+    const groups = [first, ...rest].map(g => `<div class="ph-owng"><small>${esc(g.label)}</small>${g.items.map(row).join('')}</div>`).join('');
+    return `<div class="ph-ownlist ph-spklist"><input type="text" id="phSpkQ" placeholder="이름 찾기" autocomplete="off">${groups}</div>`;
+  }
+  /* 입력칸 왼쪽의 화자 얼굴: GM 은 누르면 화자 목록이 열린다 */
+  function spkChipHtml(S) {
+    const face = `<i class="ph-av sm ${S.cid === 'gm' ? 'ph-gmface' : ''}" title="${esc(S.name)}" style="${S.img ? `background-image:url('${cssu(S.img)}')` : ''}">${S.cid === 'gm' ? 'GM' : ''}</i>`;
+    if (!gm()) return face;
+    return `<button type="button" class="ph-spkbtn ${PH.spkOpen ? 'on' : ''}" data-ph="spkpick" title="말하는 사람 바꾸기 — 지금 ${esc(S.name)}">${face}<i class="ph-spkcar">${PH.spkOpen ? '▾' : '▴'}</i></button>`;
+  }
   async function smsPut(room, t) {
     const S = spk();
     const ST = A().ST;
@@ -1649,6 +1682,10 @@ window.OM_PHONE_UI = (() => {
             return re();
           }
           if (k === 'smssend') return smsSend(md);
+          if (k === 'spkpick') {
+            PH.spkOpen = !PH.spkOpen;
+            return re();
+          }
           if (k === 'smsnew') return newSms();
           if (k === 'dm') {
             if (!A().ST.role) return A().toast('자리에 앉아야 문자를 보낼 수 있다');
@@ -1753,10 +1790,21 @@ window.OM_PHONE_UI = (() => {
       };
     const ownQ = $('#phOwnQ', md);
     if (ownQ) ownQ.oninput = () => ownerFilter(md, ownQ.value);
+    const spkQ = $('#phSpkQ', md);
+    if (spkQ) spkQ.oninput = () => ownerFilter(md, spkQ.value);
+    md.querySelectorAll('[data-phspk]').forEach(
+      row =>
+        (row.onclick = () => {
+          PH.as = row.dataset.phspk === myCid() ? '' : row.dataset.phspk;
+          PH.spkOpen = false;
+          re();
+        })
+    );
     md.querySelectorAll('[data-phown]').forEach(
       row =>
         (row.onclick = () => {
           PH.tid = row.dataset.phown;
+          PH.as = '';
           PH.ownOpen = false;
           re();
           const st = md.querySelector('.ph-status span');

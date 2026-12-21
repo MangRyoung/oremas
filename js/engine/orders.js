@@ -359,7 +359,13 @@ window.OM_ORDERS = (() => {
   }
   /* 함께 지시하기 (10-23 망령): 트레이너 h 에 g 를 합칠 때 4식/6령. mode host=h 것으로 통일 · guest=g 것으로 통일 · both=모두 합치기
     (같은 이름은 횟수를 더하고, h 에 없는 이름은 g 몫(coOrd)으로 붙인다). 돌려줌: h 에 덮어쓸 칸 */
-  function merge(h, g, mode) {
+  /* 12-21 망령 「3명 합체할 때 같은 종류의 4식/지령들 2개 초과 못하는거」: 합친 같은 이름의 횟수는 MERGE_CAP 까지만
+     (한 사람이 이미 그보다 많이 가진 것은 그대로 둔다). 잘린 것은 cuts 에 [{name, sum, to}] */
+  const MERGE_CAP = 2;
+  function mergeCapped(had, add) {
+    return Math.min(had + add, Math.max(MERGE_CAP, had, add));
+  }
+  function merge(h, g, mode, cuts) {
     h = h || {};
     g = g || {};
     const gc = g.orderCount && Object.keys(g.orderCount).length ? g.orderCount : fill(g, g.orderBase || 1);
@@ -403,7 +409,9 @@ window.OM_ORDERS = (() => {
         if (!nm) continue;
         if (hn.has(nm)) {
           const hk2 = hn.get(nm);
-          hc[P + hk2] = (+hc[P + hk2] || 0) + v;
+          const had = +hc[P + hk2] || 0;
+          hc[P + hk2] = mergeCapped(had, v);
+          if (cuts && hc[P + hk2] < had + v) cuts.push({ name: nm, sum: had + v, to: hc[P + hk2] });
         } else if (v > 0) {
           (kind === 'order' ? ent.ok : ent.ck).push(k);
           hc[P + k + '@' + n] = v;
@@ -413,6 +421,13 @@ window.OM_ORDERS = (() => {
     if (ent.ok.length || ent.ck.length) co.push(ent);
     return { orderCount: hc, coOrd: co };
   }
+  /* 합칠 때 상한에 걸려 잘리는 것들 — 고르기 창의 경고 · 합류 로그가 쓴다 */
+  function mergeCuts(h, g, mode) {
+    const cuts = [];
+    merge(h, g, mode, cuts);
+    return cuts;
+  }
+  const cutsText = cuts => cuts.map(c => `『${c.name}』 ${c.sum} → ${c.to}`).join(' · ');
   /* 미리 보기: 이름 × 남은 횟수 */
   function chips(t) {
     const cnt = t.orderCount || {};
@@ -466,6 +481,8 @@ window.OM_ORDERS = (() => {
   }
   return {
     merge,
+    mergeCuts,
+    cutsText,
     chips,
     sp,
     coKeys,

@@ -2113,7 +2113,7 @@
    }${ST.role === 'gm' ? '<button class="btn sm" id="roomSet">⚙ 설정</button>' : '<button class="btn sm ghost" id="roomSet" title="내 설정 — 소리·알림·글자·이미지·단축키">⚙ 설정</button>'}
   </div>
   <div class="body"><div class="scene" id="scene"></div><div class="resizer" id="resizer" title="끌어서 채팅 창 너비 조절"></div>
-   <div class="side" id="side"><div class="phone"><div class="pbar"><span>●●●</span><span class="ptime" id="pclock"></span></div><div class="ptitle"><span class="plogs">${ST.role === 'gm' ? '<button class="btn xs ghost plog" id="clearLog" title="로그 비우기">🧹<span class="plt"> 비우기</span></button>' : ''}<button class="btn xs ghost plog ${LOGPIN ? 'on' : ''}" id="pinLog" title="채팅 고정 — 켜 두면 새 글이 올라와도 맨 아래로 내려가지 않는다 (지난 글 읽을 때)">📌<span class="plt"> 고정</span></button><button class="btn xs ghost plog" id="saveLog" title="채팅 로그를 파일로 저장">💾<span class="plt"> 로그</span></button><button class="btn xs ghost plog" id="chatPrefs" title="채팅 설정 — 글자 크기 · 내 글자색 · 닉네임 색">⚙<span class="plt"> 채팅 설정</span></button></span><span class="pname">${esc(r.name || r.id)}<small>${ST.role === 'gm' ? 'GM' : ST.role === 'seat' ? esc(ST.name) : '관전'} · 오레마스</small></span></div><div class="ctabs" id="ctabs"><button type="button" data-ch="s">세션</button><button type="button" data-ch="o">잡담<i class="cdot"></i></button></div><div class="log" id="log"></div>
+   <div class="side" id="side"><div class="phone"><div class="pbar"><span>●●●</span><span class="ptime" id="pclock"></span></div><div class="ptitle"><span class="plogs">${ST.role === 'gm' ? '<button class="btn xs ghost plog" id="clearLog" title="로그 비우기">🧹<span class="plt"> 비우기</span></button>' : ''}<button class="btn xs ghost plog ${LOGPIN ? 'on' : ''}" id="pinLog" title="채팅 고정 — 켜 두면 새 글이 올라와도 맨 아래로 내려가지 않는다 (지난 글 읽을 때)">📌<span class="plt"> 고정</span></button><button class="btn xs ghost plog" id="saveLog" title="채팅 로그를 파일로 저장">💾<span class="plt"> 로그</span></button><button class="btn xs ghost plog ${alarm().sms ? '' : 'off'}" id="quickAlarm" title="알림 설정 — 채팅 · 문자(휴대폰) 알림 켜고 끄기 · 알림음">${alarm().sms ? '🔔' : '🔕'}<span class="plt"> 알림</span></button><button class="btn xs ghost plog" id="quickStand" title="스탠딩 설정 — 무대 스탠딩 · 컷인 크기 · 대사 연출">🧍<span class="plt"> 스탠딩</span></button><button class="btn xs ghost plog" id="chatPrefs" title="채팅 설정 — 글자 크기 · 내 글자색 · 닉네임 색">⚙<span class="plt"> 채팅 설정</span></button></span><span class="pname">${esc(r.name || r.id)}<small>${ST.role === 'gm' ? 'GM' : ST.role === 'seat' ? esc(ST.name) : '관전'} · 오레마스</small></span></div><div class="ctabs" id="ctabs"><button type="button" data-ch="s">세션</button><button type="button" data-ch="o">잡담<i class="cdot"></i></button></div><div class="log" id="log"></div>
     <div class="inbox">${ST.role ? '<button type="button" class="spkpbtn" id="chatAs" title="누구로 말할지 (세션 탭) — 배틀 화면에서 말하면 그 사람 진영 쪽에 말풍선이 뜬다"></button>' : ''}<input type="text" id="chatIn" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${ST.role ? '메시지 · /r 1d100 · /w 이름 메시지' : '자리에 앉으면 말할 수 있다'}" ${ST.role ? '' : 'disabled'}><button class="btn" id="chatSend" ${ST.role ? '' : 'disabled'}>➤</button></div></div></div>
   </div>
   <div class="mbar" id="mbar"><button data-m="scene" class="on"><i>🎭</i><span>무대</span></button><button data-m="chat"><i>💬</i><span>채팅</span><em id="mUnread" class="mbadge" style="display:none"></em></button><button data-m="phone"><i>📱</i><span>휴대폰</span></button><button data-m="top" title="맨 위로"><i>▲</i><span>맨 위</span></button><button data-m="menu"><i>☰</i><span>메뉴</span></button></div></div>`;
@@ -2138,6 +2138,7 @@
     if (sl) sl.onclick = openSaveLog;
     const cpf = $('#chatPrefs');
     if (cpf) cpf.onclick = openChatPrefs;
+    bindQuickPrefs();
     const cl = $('#clearLog');
     if (cl) cl.onclick = openClearLog;
     const pr = $('#presence');
@@ -3077,6 +3078,25 @@
       nc = HEX(y.nc),
       bc = HEX(y.bc);
     return { bub: (tc ? `color:${tc};` : '') + (bc ? `background:${bc};` : ''), who: nc ? `color:${nc};border-left-color:${nc};` : '' };
+  }
+  /* 12-21 망령 「폰 알림 꺼둘 수도 있긴 해야겠다. 위쪽에다가 알림 관련, 스탠딩설정 관련 ui 띄우는 버튼」:
+     채팅창 머리 줄의 🔔 · 🧍 — 환경 설정(OM_PREFS)의 그 구역만 작은 창으로 연다. 문자 알림을 끄면 종이 🔕 로 바뀐다 */
+  function bindQuickPrefs() {
+    const bell = $('#quickAlarm');
+    const paintBell = () => {
+      const on = !!alarm().sms;
+      bell.classList.toggle('off', !on);
+      bell.firstChild.textContent = on ? '🔔' : '🔕';
+    };
+    if (bell)
+      bell.onclick = () => {
+        if (!window.OM_PREFS) return toast('설정을 불러오지 못했다');
+        window.OM_PREFS.openQuick('alarm');
+        const md = $('.pf-quick');
+        if (md) md.addEventListener('change', paintBell);
+      };
+    const stand = $('#quickStand');
+    if (stand) stand.onclick = () => (window.OM_PREFS ? window.OM_PREFS.openQuick('stand') : toast('설정을 불러오지 못했다'));
   }
   function openChatPrefs() {
     const y = chatSty();
@@ -4708,7 +4728,7 @@
   <div class="mgopt"><label><input type="radio" name="mgm" value="merge" checked> <b>함께 지시하기</b> — ${hosts.length > 1 ? `<select id="mgHost">${hosts.map(h => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('')}</select>` : `<b>${esc(hosts[0].name)}</b>`} 와(과) 「${esc(g.name)}」 를 한 트레이너로 합친다</label>
    <label><input type="radio" name="mgm" value="sep"> ${sep}</label>
    <label><input type="radio" name="mgm" value="swap"> <b>교체하기</b> — ${hosts.length > 1 ? `<select id="mgSwap">${hosts.map(h => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('')}</select>` : `<b>${esc(hosts[0].name)}</b>`} 를(을) 빼고 「${esc(g.name)}」 를 그 자리에 넣는다 <small class="dim">빠진 트레이너 · 포켓몬은 배틀에서 내려간다</small></label></div>
-  <div id="mgBody"><div class="sec">4식 · 6령</div><div class="mgord"><label><input type="radio" name="mgo" value="host" checked> <span id="mgHn"></span> 것으로 통일</label><label><input type="radio" name="mgo" value="guest"> ${esc(g.name)} 것으로 통일</label><label><input type="radio" name="mgo" value="both"> 모두 합치기 <small class="dim">같은 이름은 횟수를 더한다</small></label></div>
+  <div id="mgBody"><div class="sec">4식 · 6령</div><div class="mgord"><label><input type="radio" name="mgo" value="host" checked> <span id="mgHn"></span> 것으로 통일</label><label><input type="radio" name="mgo" value="guest"> ${esc(g.name)} 것으로 통일</label><label><input type="radio" name="mgo" value="both"> 모두 합치기 <small class="dim">같은 이름은 횟수를 더한다 · 2개까지</small></label></div>
    <div class="sec">합친 결과 미리 보기</div><div class="mgprev" id="mgPrev"></div></div>
   <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" data-x>취소</button><button class="btn pri" id="mgGo">불러오기</button></div>`);
       const hostOf = () => {
@@ -4730,7 +4750,7 @@
         m.querySelector('#mgPrev').innerHTML =
           `<div class="mghead"><b>${esc([h.name0 || h.name, ...(h.mates || []).map(x => x.name), g.name].join(' & '))}</b><span class="small dim">포켓몬 ${hm.length} + ${mons.length} = ${hm.length + mons.length}체 · 고유 ${U.length}개</span></div>
    <div class="mgmons">${[...hm, ...mons].map(x => `<span class="mgm ${hm.includes(x) ? '' : 'g'}" title="${esc(hm.includes(x) ? h.name0 || h.name : g.name)}">${esc(x.name)}</span>`).join('')}</div>
-   ${U.length ? `<div class="mgmons">${U.map(u => `<span class="mgm u">고유 · ${esc(u.name)}</span>`).join('')}</div>` : ''}${OD.chips(r)}`;
+   ${U.length ? `<div class="mgmons">${U.map(u => `<span class="mgm u">고유 · ${esc(u.name)}</span>`).join('')}</div>` : ''}${OD.chips(r)}${mergeWarnHtml(h, gT, mode)}`;
       };
       m.querySelectorAll('input[type=radio],select').forEach(x => (x.onchange = draw));
       draw();
@@ -4756,6 +4776,12 @@
     const hFull = H.ordFull || OD.fill(H, H.orderBase == null ? 1 : H.orderBase);
     const gFull = OD.fill(g, g.orderBase == null ? 1 : g.orderBase);
     return OD.merge(Object.assign({}, H, { orderCount: hFull }), Object.assign({}, g, { orderCount: gFull }), ord).orderCount;
+  }
+  /* 12-21 망령 「등록 때 경고도 해둬」: 같은 4식 · 지령이 2개를 넘어 잘리면 고르기 창에 알린다 */
+  function mergeWarnHtml(h, g, mode) {
+    const OD = window.OM_ORDERS;
+    const cuts = OD.mergeCuts(h, g, mode);
+    return cuts.length ? `<div class="mgwarn">⚠ 같은 4식 · 지령은 합쳐서 2개까지 — ${esc(OD.cutsText(cuts))}</div>` : '';
   }
   async function mergeInto(hostId, g, mons, ord, gT) {
     const b0 = JSON.parse(JSON.stringify(B())),
@@ -4802,6 +4828,7 @@
       H.image = teamPor;
       H.teamPor = teamPor;
     }
+    const ordCuts = window.OM_ORDERS.mergeCuts(H, gT || g, ord);
     const ordFull = mergedOrdFull(H, gT || g, ord);
     Object.assign(H, window.OM_ORDERS.merge(H, gT || g, ord));
     H.ordFull = ordFull;
@@ -4823,7 +4850,7 @@
     if (!H.teamPor) mergePor(hostId, [H.image0 || H.image || '', ...H.mates.map(x => x.image || '')]); /* 10-25 망령: 초상도 합친다 (뒤에서 · 실패하면 그대로) */
     toast(`${H.name} — ${mons.length}체 합류`);
     sysLog(
-      `【함께 지시하기】 ${H.name} (${H.side === 'left' ? '좌측' : '우측'}) — ${g.name} 의 파티 ${mons.length}체 합류 · 4식 6령: ${OL[ord] || ord}${coNote}`,
+      `【함께 지시하기】 ${H.name} (${H.side === 'left' ? '좌측' : '우측'}) — ${g.name} 의 파티 ${mons.length}체 합류 · 4식 6령: ${OL[ord] || ord}${ordCuts.length ? ` (같은 것은 2개까지: ${window.OM_ORDERS.cutsText(ordCuts)})` : ''}${coNote}`,
       'battle'
     );
     VIEW = 'battle';
@@ -5009,11 +5036,36 @@
     return m ? `3체 · 서브 ${m.name}` : '2체';
   }
   const TWO_TITLE = '미사그 대학: 누를 때마다 6체 → 2체(각성체만) → 3체(각성체 2 + 서브) 차례로. 4식 · 6령은 제작기 「2체 기준」 · 「3체 기준 (서브)」에서 고른 것';
-  function cycleTwo(tid) {
+  /* 12-21 슬라임 「2체 뽑기는 여전히 각성체만 됨」: 「서브」 표시가 생기기 전에 불러온 방 시트에는 서브가 없다 —
+     서브가 하나도 없으면 제작기에서 서브 표시와 3체 몫 4식 · 지령만 받아 와 방 시트에 적는다(시트의 다른 값은 그대로) */
+  async function pullSubs(tid) {
     const t = roster().trainers[tid];
-    if (!t) return Promise.resolve(false);
+    if (!t || !t.misag || twoSubs(t).length || !DBS().makerParty) return;
+    let party = null;
+    try {
+      party = await DBS().makerParty(t.mkId || tid);
+    } catch (e) {
+      console.warn('pullSubs', e);
+    }
+    if (!party || !party.trainer) return;
+    const ms = roster().mons || {};
+    const ops = party.pokemon
+      .filter(doc => ((doc.data && doc.data.data) || doc.data || {}).sub && ms[doc.id] && !ms[doc.id].awaken && (t.pids || []).includes(doc.id))
+      .map(doc => [['roster', 'mons', doc.id, 'sub'], true]);
+    if (!ops.length) return;
+    const mo = window.OM_IMPORT.trainer(party.trainer).mkOrders;
+    if (mo && mo.two) ops.push([['roster', 'trainers', tid, 'twoPick0'], mo.two]);
+    await setMany(ops);
+  }
+  async function cycleTwo(tid) {
+    if (!roster().trainers[tid]) return false;
+    const noSub = !twoSubs(roster().trainers[tid]).length;
+    if (noSub && (ST.role === 'gm' || tid === ST.seat)) await pullSubs(tid);
+    const t = roster().trainers[tid];
     const n = twoNext(t);
-    return setTwo(tid, n.on, n.sub);
+    const ok = await setTwo(tid, n.on, n.sub);
+    if (ok && t.two && !n.on && !twoSubs(t).length) toast(`${t.name} — 6체 기준 · 제작기에서 「서브」로 체크한 포켓몬이 없어 3체 기준은 건너뛰었다`);
+    return ok;
   }
   function twoApply(t, on) {
     const oc = Object.assign({}, t.orderCount || {});
