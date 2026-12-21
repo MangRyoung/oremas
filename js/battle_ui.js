@@ -3522,6 +3522,11 @@ window.OM_BATTLE_UI = (() => {
       .replace(/^각성체 대가 A-1 — /, '')
       .replace(/\s*행동 불능$/, '')} → 이번 턴 행동 불능 (교대는 된다)`;
   }
+  /* 12-21 망령 「(A-1) 타입 추가에는 왜 발동해 이거?」: 타입이 「바뀌었다」 = 원래 타입(typesOrig) 중 지금 없는 것이 있다 — 원래 타입을 그대로 둔 채 더해지기만 한 것(타입 추가)은 아니다 */
+  function typeLost(m) {
+    const now = (m && m.types) || [];
+    return ((m && m.typesOrig) || []).some(ty => ty && ty !== '-' && !now.includes(ty));
+  }
   function misagA1Cond(b, m) {
     const t = ((b && b.trainers) || {})[m && m.tid];
     const M = t && t.misag;
@@ -3535,7 +3540,7 @@ window.OM_BATTLE_UI = (() => {
     const own = Object.values(b.mons || {}).filter(x => x && x.tid === m.tid);
     /* 11-10 망령 「2체 기준을 바꾸자 — 짝으로 판정 말고 필드 위에 아군이 없을 때 혹은 자신의 타입이 변경되어 있을 때」: 2체 기준(트레이너 two · 그 트레이너가 이 배틀에 2체 이하)은 지정 타입을 세지 않는다 — 자신의 타입이 바뀌어 있으면(타입 변경 typesOrig · 테라스탈) 또는 필드 위에 자신 이외의 아군(같은 진영 · 다른 PC 포켓몬도 됨)이 한 체도 없으면 행동 불능. (11-09 「짝 기준」 대체) */
     if (t.two || own.length <= 2) {
-      if (m.typesOrig || teraOn(m)) return `각성체 대가 A-1 — 자신의 타입이 바뀌어 있어(${teraOn(m) ? '테라스탈' : '타입 변경'}) 행동 불능`;
+      if (typeLost(m) || teraOn(m)) return `각성체 대가 A-1 — 자신의 타입이 바뀌어 있어(${teraOn(m) ? '테라스탈' : '타입 변경'}) 행동 불능`;
       return Object.values(b.mons || {}).some(x => x && x.side === m.side && x.id !== m.id && onF(x))
         ? ''
         : '각성체 대가 A-1 — 필드 위에 자신 이외의 아군이 없어 행동 불능';
