@@ -122,15 +122,24 @@
       : '';
     return `<div class="sgb-panel ${c.out || c.bench ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${extraPos}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${selfHurt}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
+  /* 12-21 시노비 피드백 「추가플롯은 최대 1개만 추가되는데 여러개 할수도 있는거라서」: 숫자 단추는 누를 때마다 하나씩 더한다(같은 값도 여러 번) —
+     고른 것은 칩으로 늘어놓고 × 로 하나씩 뺀다 */
   function extraPlotHtml(c, done) {
     const picked = MY.extra[c.id] || [];
     const buttons = [1, 2, 3, 4, 5, 6]
       .map(
         n =>
-          `<button type="button" class="sgb-pb ${picked.includes(n) ? 'sel' : ''}" data-plotx="${esc(c.id)}|${n}" ${done ? 'disabled' : ''}>${n}</button>`
+          `<button type="button" class="sgb-pb" data-plotx="${esc(c.id)}|${n}" ${done ? 'disabled' : ''} aria-label="추가 플롯 ${n} 더하기">${n}</button>`
       )
       .join('');
-    return `<details class="sgb-mods" ${picked.length ? 'open' : ''}><summary title="그림자분신 · 나락처럼 플롯치를 더 정해 두는 인법 — 본 플롯과 함께 공개돼요">추가 플롯${picked.length ? ' ' + picked.join('·') : ''}</summary>${buttons}</details>`;
+    const chips = picked
+      .map(
+        (n, i) =>
+          `<span class="sgb-hen">${n}${done ? '' : `<button type="button" data-plotxdel="${esc(c.id)}|${i}" aria-label="추가 플롯 ${n} 빼기">×</button>`}</span>`
+      )
+      .join('');
+    const list = picked.length ? `<div class="sgb-hens">${chips}</div>` : '<div class="sgb-note">누를 때마다 하나씩 더해요 (같은 값도 여러 번)</div>';
+    return `<details class="sgb-mods" ${picked.length ? 'open' : ''}><summary title="그림자분신 · 나락처럼 플롯치를 더 정해 두는 인법 — 본 플롯과 함께 공개돼요">추가 플롯${picked.length ? ` ${picked.length}개 · ${picked.join('·')}` : ''}</summary>${buttons}${list}</details>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => fighting(c) && plotter(c.id));
@@ -228,7 +237,7 @@
   /* 12-20 망령 「추가 플롯 표시용 아이콘 토큰은 띄워두는게 어때? 지울 수도 있게」: 공개된 추가 플롯(extraPlot)마다 그 속도 칸에 흐린 표시 토큰 —
      표시일 뿐(간격 · 동시 행동은 본 토큰만 센다). 다루는 사람(본인 · GM)에게는 × 로 지우기 */
   function placeGhosts(area, L, stack) {
-    const want = L.filter(c => !c.out).flatMap(c => (c.extraPlot || []).map(n => ({ c, n, key: c.id + '|' + n })));
+    const want = L.filter(c => !c.out).flatMap(c => (c.extraPlot || []).map((n, i) => ({ c, n, key: c.id + '|' + i })));
     const keep = new Set(want.map(g => g.key));
     area.querySelectorAll('.sgb-ghost').forEach(g => keep.has(g.dataset.ghost) || g.remove());
     want.forEach(({ c, n, key }) => {

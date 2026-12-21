@@ -17,7 +17,9 @@
   function planPickHtml(all, cur) {
     if (all.length < 2) return '';
     const options = all
-      .map((d, i) => `<option value="${esc(d.id)}" ${d.id === cur.id ? 'selected' : ''}>${esc(d.data.title || `제목 없는 시나리오 ${i + 1}`)}</option>`)
+      .map(
+        (d, i) => `<option value="${esc(d.id)}" ${d.id === cur.id ? 'selected' : ''}>${esc(d.data.title || `제목 없는 시나리오 ${i + 1}`)}</option>`
+      )
       .join('');
     return `<div class="sgb-actline"><span class="small">이 방에서 쓸 도안</span><select data-planpick title="세션 노트에 저장한 시나리오 중에서 골라요">${options}</select></div>`;
   }

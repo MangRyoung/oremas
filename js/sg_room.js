@@ -413,19 +413,24 @@ window.OM_SG_UI = (() => {
   }
   /* 12-19 시노비 피드백 「그림자분신, 나락 등 플롯치를 추가로 지정해둬야하는 인법들이 플롯치를 추가로 지정해두고 공개할 방법이 없습니다」:
      플롯 칸의 「추가 플롯」 — 본 플롯과 함께 비밀 칸에 내고(extra), 공개 때 닌자의 extraPlot 으로 드러난다(패널 · 공개 줄). 효과 처리는 사람이 */
+  /* 같은 값이 여러 개일 수 있어(12-21) 표시 토큰 열쇠는 「닌자|몇 번째」 — 그 하나만 지운다 */
   async function dropExtraPlot(key) {
-    const [id, n] = [key.slice(0, key.lastIndexOf('|')), +key.slice(key.lastIndexOf('|') + 1)];
+    const [id, index] = [key.slice(0, key.lastIndexOf('|')), +key.slice(key.lastIndexOf('|') + 1)];
     const c = charOf(id);
-    if (!c || !canEdit(id)) return;
+    const list = (c && c.extraPlot) || [];
+    if (!c || !canEdit(id) || list[index] == null) return;
     await A().set(
       path(id, 'extraPlot'),
-      (c.extraPlot || []).filter(x => x !== n)
+      list.filter((x, i) => i !== index)
     );
-    A().sysLog(`${c.name} — 추가 플롯 ${n} 표시를 지웠어요`, 'battle');
+    A().sysLog(`${c.name} — 추가 플롯 ${list[index]} 표시를 지웠어요`, 'battle');
   }
-  function toggleExtraPlot(id, n) {
-    const list = MY.extra[id] || [];
-    MY.extra[id] = list.includes(n) ? list.filter(x => x !== n) : list.concat(n).sort((a, b) => a - b);
+  function addExtraPlot(id, n) {
+    MY.extra[id] = (MY.extra[id] || []).concat(n).sort((a, b) => a - b);
+    draw();
+  }
+  function dropExtraPick(id, index) {
+    MY.extra[id] = (MY.extra[id] || []).filter((x, i) => i !== index);
     draw();
   }
   /* 12-19 시노비 피드백 「턴 시작 후 플롯 이동도 가능해야」: 공개 뒤 속도 칸 옮기기는 GM 과 그 닌자를 다루는 사람 — 옮긴 것은 배틀 로그에 남긴다 */
@@ -3090,15 +3095,24 @@ window.OM_SG_UI = (() => {
       : '';
     return `<div class="sgb-panel ${c.out || c.bench ? 'out' : ''} ${mine(c.id) ? 'mine' : ''} ${c.kind !== '닌자' ? 'npc' : ''}"><div class="sgb-ph"><span class="sgb-face" style="${c.image ? `background-image:url('${cssu(c.image)}')` : ''}">${c.image ? '' : esc(initialOf(c))}</span><b>${esc(c.name)}</b>${state}<span class="sgb-sp"></span>${speed}${extraPos}${gmBtn}</div><div class="sgb-lifes">${boxes}${extra}</div><div class="sgb-hens">${hens}${henAdd}${modAdd}${selfHurt}${waveHtml(c)}${kindTagsHtml(c)}${recallHtml(c)}</div>${henLines}${locks}${emoHtml(c)}${infoHtml(c)}<div class="row sgb-actrow">${act}${pend}${hurtBtn}${shot}${fallBtn}${breaker}${peekBtn}${applyNow}</div><div class="sgb-items">${items}${itemAdd}</div></div>`;
   }
+  /* 12-21 시노비 피드백 「추가플롯은 최대 1개만 추가되는데 여러개 할수도 있는거라서」: 숫자 단추는 누를 때마다 하나씩 더한다(같은 값도 여러 번) —
+     고른 것은 칩으로 늘어놓고 × 로 하나씩 뺀다 */
   function extraPlotHtml(c, done) {
     const picked = MY.extra[c.id] || [];
     const buttons = [1, 2, 3, 4, 5, 6]
       .map(
         n =>
-          `<button type="button" class="sgb-pb ${picked.includes(n) ? 'sel' : ''}" data-plotx="${esc(c.id)}|${n}" ${done ? 'disabled' : ''}>${n}</button>`
+          `<button type="button" class="sgb-pb" data-plotx="${esc(c.id)}|${n}" ${done ? 'disabled' : ''} aria-label="추가 플롯 ${n} 더하기">${n}</button>`
       )
       .join('');
-    return `<details class="sgb-mods" ${picked.length ? 'open' : ''}><summary title="그림자분신 · 나락처럼 플롯치를 더 정해 두는 인법 — 본 플롯과 함께 공개돼요">추가 플롯${picked.length ? ' ' + picked.join('·') : ''}</summary>${buttons}</details>`;
+    const chips = picked
+      .map(
+        (n, i) =>
+          `<span class="sgb-hen">${n}${done ? '' : `<button type="button" data-plotxdel="${esc(c.id)}|${i}" aria-label="추가 플롯 ${n} 빼기">×</button>`}</span>`
+      )
+      .join('');
+    const list = picked.length ? `<div class="sgb-hens">${chips}</div>` : '<div class="sgb-note">누를 때마다 하나씩 더해요 (같은 값도 여러 번)</div>';
+    return `<details class="sgb-mods" ${picked.length ? 'open' : ''}><summary title="그림자분신 · 나락처럼 플롯치를 더 정해 두는 인법 — 본 플롯과 함께 공개돼요">추가 플롯${picked.length ? ` ${picked.length}개 · ${picked.join('·')}` : ''}</summary>${buttons}${list}</details>`;
   }
   function plotBarHtml() {
     const L = chars().filter(c => fighting(c) && plotter(c.id));
@@ -3196,7 +3210,7 @@ window.OM_SG_UI = (() => {
   /* 12-20 망령 「추가 플롯 표시용 아이콘 토큰은 띄워두는게 어때? 지울 수도 있게」: 공개된 추가 플롯(extraPlot)마다 그 속도 칸에 흐린 표시 토큰 —
      표시일 뿐(간격 · 동시 행동은 본 토큰만 센다). 다루는 사람(본인 · GM)에게는 × 로 지우기 */
   function placeGhosts(area, L, stack) {
-    const want = L.filter(c => !c.out).flatMap(c => (c.extraPlot || []).map(n => ({ c, n, key: c.id + '|' + n })));
+    const want = L.filter(c => !c.out).flatMap(c => (c.extraPlot || []).map((n, i) => ({ c, n, key: c.id + '|' + i })));
     const keep = new Set(want.map(g => g.key));
     area.querySelectorAll('.sgb-ghost').forEach(g => keep.has(g.dataset.ghost) || g.remove());
     want.forEach(({ c, n, key }) => {
@@ -4218,10 +4232,12 @@ window.OM_SG_UI = (() => {
   const kindsOf = owner => (meta().climax && owner.id === 'gm' ? SCENE_KINDS.concat('클라이맥스') : SCENE_KINDS);
   function sceneOwnerCardHtml(owner) {
     const scene = meta().scene || {};
-    const kinds = kindsOf(owner).map(
-      kind =>
-        `<button type="button" class="btn sm ${scene.id === owner.id && scene.kind === kind ? 'pri' : ''}" data-sceneset="${esc(owner.id)}|${kind}">${kind}</button>`
-    ).join('');
+    const kinds = kindsOf(owner)
+      .map(
+        kind =>
+          `<button type="button" class="btn sm ${scene.id === owner.id && scene.kind === kind ? 'pri' : ''}" data-sceneset="${esc(owner.id)}|${kind}">${kind}</button>`
+      )
+      .join('');
     const done = owner.id !== 'gm' && sceneDone(owner.id) ? '<small>이번 사이클에 장면을 가졌어요</small>' : '';
     return `<div class="sgb-card owner ${scene.id === owner.id ? 'on' : ''}"><b>${owner.id === 'gm' ? '<span class="sgb-face"></span>' : faceHtml(owner)}${esc(owner.name)}</b>${done}<span class="sgb-ninuse">${kinds}</span></div>`;
   }
@@ -4254,7 +4270,8 @@ window.OM_SG_UI = (() => {
       meta().climax || meta().epilogue
         ? '<button type="button" class="sgb-chip" data-epilogue title="에필로그 · 세션 결산 — 공적점 · 제어 판정 · 남은 상태이상">🌅 결산</button>'
         : '';
-    const pick = '<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button>';
+    const pick =
+      '<button class="btn sm" data-scenepick title="세션 노트에서 만든 장면표 — 고르면 배경 · BGM 이 바뀌고 전환 메시지가 나가요">🎴 장면표</button>';
     const tools = pick + (scene ? '<button class="btn sm pri" data-sceneend>장면 끝</button>' : '');
     return `<button type="button" class="sgb-chip" data-planopen title="세션 노트의 시노비 도안 — 핸드아웃 귓속말 · 페이즈 이벤트 · 프라이즈 · 에니그마 (GM 만)">📜 도안</button><button type="button" class="sgb-chip" data-cyclepick title="사이클 맞추기 · 사이클 끝">🌙 ${cycleText}</button><button type="button" class="sgb-chip ${scene ? 'live' : ''}" data-sceneowner title="${scene ? '장면 주인 · 종류 바꾸기' : '장면 시작'}">🎭 ${scene ? sceneText : '＋ 장면 시작'}${place}</button>${epi}${tools}`;
   }
@@ -4352,7 +4369,9 @@ window.OM_SG_UI = (() => {
   function planPickHtml(all, cur) {
     if (all.length < 2) return '';
     const options = all
-      .map((d, i) => `<option value="${esc(d.id)}" ${d.id === cur.id ? 'selected' : ''}>${esc(d.data.title || `제목 없는 시나리오 ${i + 1}`)}</option>`)
+      .map(
+        (d, i) => `<option value="${esc(d.id)}" ${d.id === cur.id ? 'selected' : ''}>${esc(d.data.title || `제목 없는 시나리오 ${i + 1}`)}</option>`
+      )
       .join('');
     return `<div class="sgb-actline"><span class="small">이 방에서 쓸 도안</span><select data-planpick title="세션 노트에 저장한 시나리오 중에서 골라요">${options}</select></div>`;
   }
@@ -4931,7 +4950,11 @@ window.OM_SG_UI = (() => {
     if (D.ghostdel) return dropExtraPlot(D.ghostdel);
     if (D.plotx) {
       const [id, n] = D.plotx.split('|');
-      return toggleExtraPlot(id, +n);
+      return addExtraPlot(id, +n);
+    }
+    if (D.plotxdel) {
+      const [id, index] = D.plotxdel.split('|');
+      return dropExtraPick(id, +index);
     }
     if (D.plot) {
       const [id, n] = D.plot.split('|');

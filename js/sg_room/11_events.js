@@ -120,7 +120,11 @@
     if (D.ghostdel) return dropExtraPlot(D.ghostdel);
     if (D.plotx) {
       const [id, n] = D.plotx.split('|');
-      return toggleExtraPlot(id, +n);
+      return addExtraPlot(id, +n);
+    }
+    if (D.plotxdel) {
+      const [id, index] = D.plotxdel.split('|');
+      return dropExtraPick(id, +index);
     }
     if (D.plot) {
       const [id, n] = D.plot.split('|');
