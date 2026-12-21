@@ -12036,15 +12036,58 @@ window.OM_BATTLE_UI = (() => {
     if (!os.length) return a;
     return Object.assign({}, a, { ops: os.flatMap(o => o.ops || []) });
   }
+  /* 턴 종료 단계 후보(포텐셜 · 특성) 하나를 구문으로 건다 — 확인 단추와 저절로 걸기(endAuto)가 같이 쓴다. 구문이 없거나 손으로 하는 것이면 false.
+     11-07 망령 「턴 종료 시 HP 회복은 중첩 안 돼 — 가장 높은 것만」: 턴 종료 단계에서 회복이 두 번 들어오면 큰 쪽만 남기고, 몫을 m.teHeal 에 적어 소지품 · 상태 회복(turnEnd)과도 견준다 */
+  async function endFire(x, step) {
+    const fk2 = x.kind === 'trait' ? 'trait' : 'pot';
+    const a0 = FX() && FX().autoOf(x.m, fk2, x.name);
+    const a = endPick(a0, step);
+    if (!(a && a.ops && a.ops.length && !a.manual)) return false;
+    const mid = x.m.id;
+    const h0 = +(((ctx().b.mons || {})[mid] || {}).hp || {}).cur || 0;
+    await fireAuto(mid, fk2, x.name, a !== a0 ? { auto: a } : undefined);
+    if (step !== 'end') return true;
+    const m1 = (ctx().b.mons || {})[mid];
+    const got = (+((m1 || {}).hp || {}).cur || 0) - h0;
+    if (got <= 0) return true;
+    const T = +ctx().b.turn || 0;
+    const pr = m1.teHeal && +m1.teHeal.t === T ? +m1.teHeal.v || 0 : 0;
+    if (pr > 0) {
+      const keep = h0 + Math.max(0, got - pr);
+      await A().set(['battle', 'mons', mid, 'hp', 'cur'], keep);
+      A().sysLog(
+        `${m1.name} 턴 종료 회복은 가장 높은 것만 — 먼저 ${pr} 회복해서 『${x.name}』은(는) ${Math.max(0, got - pr)}만 (HP ${keep}/${m1.hp.max})`,
+        'battle'
+      );
+    }
+    await A().set(['battle', 'mons', mid, 'teHeal'], { t: T, v: Math.max(pr, got) });
+    return true;
+  }
+  /* 12-21 망령 「공주님 회복 자동 아니야? 왜 안하지」: 특성은 고를 것이 없는 상시 효과라, 그 타이밍의 구문이 있으면 【자동】 포텐셜처럼 묻지 않고 건다.
+     줄 고르기(선택:)가 이 단계 줄로 좁혀지지 않는 구문은 확인 단추에 남긴다 */
+  async function endAutoTrait(x, step, key) {
+    const a = endPick(FX().autoOf(x.m, 'trait', x.name), step);
+    if (!a || !realOps(a) || a.manual || a.ops.some(o => o && o.k === 'choice')) return;
+    EAUTO[key] = 1;
+    try {
+      await endFire(x, step);
+    } catch (e) {
+      console.warn('endAutoTrait', e);
+    }
+  }
   async function endAuto(step) {
     if (!FX()) return;
     const b = ctx().b;
     const T = turnKey(b);
     for (const x of endCands(b, step)) {
-      if (x.kind !== 'pot' && x.kind !== 'uq') continue;
-      if (!/【\s*자동\s*】/.test(String(x.eff || ''))) continue;
       const k = [T, step, x.kind, x.m.id, x.name].join('|');
       if (EAUTO[k]) continue;
+      if (x.kind === 'trait') {
+        await endAutoTrait(Object.assign({}, x, { m: ctx().b.mons[x.m.id] || x.m }), step, k);
+        continue;
+      }
+      if (x.kind !== 'pot' && x.kind !== 'uq') continue;
+      if (!/【\s*자동\s*】/.test(String(x.eff || ''))) continue;
       const cur = ctx().b.mons[x.m.id] || x.m;
       const a = endPick(FX().autoOf(x.kind === 'uq' ? { tid: x.m.tid } : cur, 'pot', x.name) || FX().autoOf(cur, 'pot', x.name), step);
       if (!a || !realOps(a) || a.manual) continue;
@@ -12269,34 +12312,7 @@ window.OM_BATTLE_UI = (() => {
         });
         return A().renderScene();
       }
-      const fk2 = x.kind === 'trait' ? 'trait' : 'pot';
-      const a0 = FX() && FX().autoOf(x.m, fk2, x.name);
-      const a = endPick(a0, q.step);
-      if (a && a.ops && a.ops.length && !a.manual) {
-        const mid = x.m.id;
-        const h0 = +(((ctx().b.mons || {})[mid] || {}).hp || {}).cur || 0;
-        await fireAuto(mid, fk2, x.name, a !== a0 ? { auto: a } : undefined);
-        /* 11-07 망령 「턴 종료 시 HP 회복은 중첩 안 돼 — 가장 높은 것만」: 턴 종료 단계에서 회복이 두 번 들어오면 큰 쪽만 남기고, 몫을 m.teHeal 에 적어 소지품 · 상태 회복(turnEnd)과도 견준다 */
-        if (q.step === 'end') {
-          const m1 = (ctx().b.mons || {})[mid];
-          const h1 = +((m1 || {}).hp || {}).cur || 0;
-          const got = h1 - h0;
-          if (got > 0) {
-            const T = +ctx().b.turn || 0;
-            const pr = m1.teHeal && +m1.teHeal.t === T ? +m1.teHeal.v || 0 : 0;
-            if (pr > 0) {
-              const keep = h0 + Math.max(0, got - pr);
-              await A().set(['battle', 'mons', mid, 'hp', 'cur'], keep);
-              A().sysLog(
-                `${m1.name} 턴 종료 회복은 가장 높은 것만 — 먼저 ${pr} 회복해서 『${x.name}』은(는) ${Math.max(0, got - pr)}만 (HP ${keep}/${m1.hp.max})`,
-                'battle'
-              );
-            }
-            await A().set(['battle', 'mons', mid, 'teHeal'], { t: T, v: Math.max(pr, got) });
-          }
-        }
-        return A().renderScene();
-      }
+      if (await endFire(x, q.step)) return A().renderScene();
       A().sysLog(`【${x.tag}】 ${x.m.name} 『${x.name}』 (${END_STEP[q.step]})`, 'battle', {
         mid: x.m.id,
         img: x.m.image || '',
