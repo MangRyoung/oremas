@@ -200,7 +200,7 @@ window.OM_TALK = (() => {
     const fresh = el._talkId !== id;
     el._lm = null;
     el._talkId = id;
-    el.innerHTML = `<div class="tkhead"><b>${iconOf(room)} ${esc(room.name)}</b><small>휴대폰 문자 · 세션 로그 · 무대에 안 남는다</small><span class="sp"></span><button type="button" class="btn xs ghost" data-talkphone title="이 방을 휴대폰에서 연다 — 그림 보내기 · 연락처 카드 · 초대는 휴대폰에서">📱 휴대폰으로</button></div><div class="ph-sms tklog">${talk.html(id) || '<div class="ph-empty">첫 메시지를 보내 봐</div>'}</div>${room.can ? '' : '<div class="msg sys"><div class="bub">이 방의 사람이 아니라 읽기만 된다 — 휴대폰에서 「누구의 휴대폰」을 바꾸면 그 사람으로 보낼 수 있다</div></div>'}`;
+    el.innerHTML = `<div class="tkhead"><b>${iconOf(room)} ${esc(room.name)}</b><small>휴대폰 문자 · 세션 로그 · 무대에 안 남는다</small><span class="sp"></span><button type="button" class="btn xs ghost" data-talkphone title="이 방을 휴대폰에서 연다 — 그림 보내기 · 연락처 카드 · 초대는 휴대폰에서">📱 휴대폰으로</button></div><div class="ph-sms tklog">${talk.html(id) || '<div class="ph-empty">첫 메시지를 보내 봐</div>'}</div>${room.can ? '' : '<div class="msg sys"><div class="bub">자리에 앉아야 보낼 수 있다 — 지금은 읽기만 된다</div></div>'}`;
     el.querySelectorAll('[data-talkphone],[data-ph]').forEach(b => (b.onclick = () => talk.openRoom(id)));
     el.scrollTop = scroll === 'force' || fresh || near ? el.scrollHeight : top0;
     if (el.offsetParent !== null && !document.hidden) talk.markSeen(id);
@@ -215,7 +215,7 @@ window.OM_TALK = (() => {
     const room = talk.rooms().find(x => x.id === id);
     if (!room) return '';
     if (!A().ST.role || !room.can) {
-      A().toast('이 방에는 보낼 수 없다 — 방 사람이 아니다');
+      A().toast('자리에 앉아야 보낼 수 있다');
       return 'blocked';
     }
     talk.send(id, text);

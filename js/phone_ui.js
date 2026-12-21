@@ -1902,7 +1902,8 @@ window.OM_PHONE_UI = (() => {
     return open(screen, gm() && tid ? { tid } : null);
   }
   /* 12-21 망령 「채팅창 세션/잡담 탭 외에도 휴대폰 톡 기능이나 파티 방 채팅 같은 거 추가해서 열었다 닫을 수 있게」:
-    채팅창 톡 탭(js/talk_tabs.js)에 내주는 문 — 방 목록 · 말풍선 · 안 읽은 수 · 보내기는 휴대폰 문자 것 그대로 (주인 = 이 휴대폰의 주인) */
+    채팅창 톡 탭(js/talk_tabs.js)에 내주는 문 — 방 목록 · 말풍선 · 안 읽은 수 · 보내기는 휴대폰 문자 것 그대로 (주인 = 이 휴대폰의 주인).
+    보낼 수 있나(can)도 휴대폰 문자 화면과 같게 — 자리에 앉았으면(GM 포함) 보이는 방 어디든 */
   function talkRooms() {
     return rooms().map(r => {
       const logs = smsLogs(r.id);
@@ -1911,7 +1912,7 @@ window.OM_PHONE_UI = (() => {
         id: r.id,
         name: r.name,
         kind: r.kind,
-        can: !!A().ST.role && memberOf(r),
+        can: !!A().ST.role,
         unread: unread(r.id),
         last: last ? ((last.data.as || last.who) + ': ' + preview(last.data)).slice(0, 40) : ''
       };
