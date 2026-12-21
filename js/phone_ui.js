@@ -697,21 +697,14 @@ window.OM_PHONE_UI = (() => {
     const my = roomOf2(PH.tid) === v.code;
     return `<div class="ph-bub ph-cardb inv"><i class="ph-av sm ph-room">👥</i><div><small>파티 초대</small><b>${esc(v.code)}</b></div>${canWrite() ? (my ? '<span class="ph-cardok">참가 중</span>' : mine ? '' : `<button class="btn xs pri" data-ph="invjoin" data-code="${esc(v.code)}">참가</button>`) : ''}</div>`;
   }
-  function smsRoom(t) {
-    const rs = rooms();
-    const r = rs.find(x => x.id === PH.room) || rs[0];
-    if (!r) {
-      PH.screen = 'sms';
-      return smsRooms(t);
-    }
-    PH.room = r.id;
-    const L = smsLogs(r.id);
+  /* 문자 방의 말풍선 줄 — 휴대폰 문자 화면과 채팅창 톡 탭(js/talk_tabs.js)이 같이 쓴다 */
+  function smsRowsHtml(L) {
     const me = myCid();
     const R = window.OM_RP_UI;
     let lastDay = '';
     let prevK = '',
       prevAt = 0;
-    const rows = L.map(x => {
+    return L.map(x => {
       const d = x.data;
       const at = new Date(x.at);
       const day = isNaN(at) ? '' : `${at.getMonth() + 1}/${at.getDate()}`;
@@ -739,6 +732,17 @@ window.OM_PHONE_UI = (() => {
         `<div class="ph-msg ${mine ? 'me' : ''} ${cont ? 'cont' : ''}">${mine ? '' : `<i class="ph-av sm" style="${img ? `background-image:url('${cssu(img)}')` : ''}"></i>`}<div class="ph-mb">${cont ? '' : `<small class="ph-mn">${esc(name)}</small>`}${pic ? `<div class="ph-bub pic">${pic}</div>` : ''}${d.t ? `<div class="ph-bub">${txt}</div>` : ''}${d.card ? cardBub(d, mine) : ''}${d.inv ? invBub(d, mine) : ''}<small class="ph-mt">${hm}</small></div></div>`
       );
     }).join('');
+  }
+  function smsRoom(t) {
+    const rs = rooms();
+    const r = rs.find(x => x.id === PH.room) || rs[0];
+    if (!r) {
+      PH.screen = 'sms';
+      return smsRooms(t);
+    }
+    PH.room = r.id;
+    const L = smsLogs(r.id);
+    const rows = smsRowsHtml(L);
     const S = spk();
     const memLine = r.kind === 'group' ? (r.members || []).map(nm).join(' · ') : r.kind === 'dm' ? '1:1' : '모두';
     const can = !!A().ST.role && memberOf(r);
@@ -919,20 +923,24 @@ window.OM_PHONE_UI = (() => {
       A().toast('그림을 올리지 못했다: ' + e.message);
     }
   }
+  /* 문자 한 줄을 방(room)에 남긴다 — 휴대폰 입력칸과 채팅창 톡 탭이 같이 쓴다 */
+  async function smsPut(room, t) {
+    const S = spk();
+    const ST = A().ST;
+    try {
+      await window.OM_STORE.addLog(ST.room, ST.secret, 'chat', S.name || ST.name || '', { t, sms: room, as: S.name, k: S.key, cid: S.cid });
+    } catch (e) {
+      A().toast('보내지 못했다: ' + e.message);
+    }
+  }
   async function smsSend(md) {
     const inp = $('#smsIn', md);
     if (!inp) return;
     const t = inp.value.trim();
     if (!t) return;
     inp.value = '';
-    const S = spk();
-    const ST = A().ST;
     delete PH.draft[PH.room];
-    try {
-      await window.OM_STORE.addLog(ST.room, ST.secret, 'chat', S.name || ST.name || '', { t, sms: PH.room, as: S.name, k: S.key, cid: S.cid });
-    } catch (e) {
-      A().toast('보내지 못했다: ' + e.message);
-    }
+    await smsPut(PH.room, t);
   }
   /* 문자로 그림 보내기: 📎 · 끌어 놓기 · 붙여넣기 → 저장소에 올리고 data.img 로 한 줄 */
   async function smsImg(f) {
