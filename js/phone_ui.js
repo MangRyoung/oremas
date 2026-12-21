@@ -333,7 +333,7 @@ window.OM_PHONE_UI = (() => {
    cid(문자 쪽 신분) = 트레이너 id · 'n:'+관계도 노드 id · 'gm'. 휴대폰 주인이 곧 보내는 사람. ----- */
   const SEEN_KEY = 'om_sms_seen',
     OPEN_KEY = 'om_sms_open';
-  const KINDN = { pc: 'PC', npc: 'NPC', org: '조직' };
+  const KINDN = { pc: 'PC', guest: '객원', pvp: 'PVP', npc: 'NPC', org: '조직' };
   /* 휴대폰 주인의 cid: 좌석은 내 트레이너, GM 은 고른 주인(트레이너 또는 NPC 노드) */
   function myCid() {
     const t = owner();
@@ -405,6 +405,8 @@ window.OM_PHONE_UI = (() => {
     const t = trs()[cid];
     return t ? (t.kind === 'npc' ? 'NPC' : 'PC') : '';
   }
+  /* 12-21 슬라임 「연락처 넣기에 멤버가 일부만 나온다」: 관계도 노드 종류 객원 · PVP 도 PL 쪽 사람(graph_ui PL_KINDS) — 예전엔 'pc' 만 쳐서 추가 목록에서 빠졌다 */
+  const PL_NODE_KINDS = ['pc', 'guest', 'pvp'];
   /* 연락처를 건네거나 넣을 수 있는 사람: 이 방의 트레이너(비공개 시트 빼고) + 관계도의 NPC · 조직 */
   function people() {
     const me = myCid();
@@ -418,7 +420,7 @@ window.OM_PHONE_UI = (() => {
     for (const x of Object.values(trs())) if (okT(x)) put(x.id, x.name, por(x.name, x.image));
     for (const n of Object.values(G().nodes || {})) {
       const t = Object.values(trs()).find(x => x.name === n.name);
-      if (t ? okT(t) : gm() || n.kind === 'pc' || inBook('n:' + n.id)) put(cidOfNode(n), n.name, por(n.name, n.img));
+      if (t ? okT(t) : gm() || PL_NODE_KINDS.includes(n.kind) || inBook('n:' + n.id)) put(cidOfNode(n), n.name, por(n.name, n.img));
     }
     return [...out.values()].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
   }

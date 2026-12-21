@@ -71,7 +71,7 @@
             const t = r.trainers[id];
             const n = twoPids(t).length;
             const tw = twoAble(t) && (ST.role === 'gm' || id === ST.seat);
-            return `<li><b>${esc(t.name)}</b><span class="small muted">${esc(['지시', '육성', '통솔', '능력'].map(k => k + ' ' + ((t.ranks || {})[k] || '-')).join(' · '))} · ${n}체</span><span class="sp"></span>${inB[id] || Object.values(inB).some(x => x && x.srcTid === id) ? '<span class="tag">배틀에 있음</span>' : ''}${ST.role !== 'gm' && id !== ST.seat ? '<span class="tag" title="불러온 사람이 지시한다 (내 몫으로 올림)">빌려 쓰기</span>' : ''}${tw ? `<button class="btn sm ${t.two ? 'on' : 'ghost'}" data-two="${id}" title="미사그 대학: 각성체 2체만 + 제작기 「2체 기준」 4식 · 6령 / 다시 누르면 6체">${t.two ? '2체 기준 ✓' : '6체 · 2체로'}</button>` : ''}<button class="btn sm pri" data-pick="${id}">불러오기</button></li>`;
+            return `<li><b>${esc(t.name)}</b><span class="small muted">${esc(['지시', '육성', '통솔', '능력'].map(k => k + ' ' + ((t.ranks || {})[k] || '-')).join(' · '))} · ${n}체</span><span class="sp"></span>${inB[id] || Object.values(inB).some(x => x && x.srcTid === id) ? '<span class="tag">배틀에 있음</span>' : ''}${ST.role !== 'gm' && id !== ST.seat ? '<span class="tag" title="불러온 사람이 지시한다 (내 몫으로 올림)">빌려 쓰기</span>' : ''}${tw ? `<button class="btn sm ${t.two ? 'on' : 'ghost'}" data-two="${id}" title="${TWO_TITLE}">${esc(twoLabel(t))}</button>` : ''}<button class="btn sm pri" data-pick="${id}">불러오기</button></li>`;
           })
           .join('')}</ul>`
       : '<div class="empty">로스터가 비어 있다.</div>'
@@ -94,7 +94,7 @@
         (btn.onclick = async () => {
           const t = roster().trainers[btn.dataset.two];
           if (!t) return;
-          if (await setTwo(t.id, !t.two)) {
+          if (await cycleTwo(t.id)) {
             closeModal();
             openLoadParty(side);
           }
@@ -612,14 +612,46 @@
     const ms = roster().mons || {};
     return !!t && (t.pids || []).some(id => ms[id] && ms[id].awaken);
   }
+  /* 12-21 슬라임 「각성체 말고 다른 서브 가져오는 기능은 없는 거 같은디 · 2:2 할 때 서브 기능이 안 먹힌다」: 3체 기준 = 각성체 2 + 서브 1 (11-11 · 12-08 결정).
+     서브 후보 = 제작기에서 「서브」로 체크한 PL 포켓몬(mon.sub), 데려갈 한 체 = roster.trainers.<id>.twoSub (2체 기준이 켜져 있을 때만 뜻이 있다) */
+  function twoSubs(t) {
+    const ms = roster().mons || {};
+    return ((t && t.pids) || []).filter(id => ms[id] && ms[id].sub && !ms[id].awaken);
+  }
   function twoPids(t) {
     const ms = roster().mons || {};
     const L = (t && t.pids) || [];
-    return t && t.two ? L.filter(id => ms[id] && ms[id].awaken) : L;
+    return t && t.two ? L.filter(id => ms[id] && (ms[id].awaken || id === t.twoSub)) : L;
+  }
+  /* 지금 들고 가는 4식 · 6령 종류: 2체 몫 + (서브를 데려가면) 3체 때 더 들고 가는 것. 제작기에서 안 골랐으면 null */
+  function twoPickOf(t) {
+    const base = t.twoPick0 || t.twoPick;
+    if (!base) return null;
+    const more = t.twoSub && t.twoPick0 ? t.twoPick0 : {};
+    return { o: [...(base.o || []), ...(more.o3 || [])], c: [...(base.c || []), ...(more.c3 || [])] };
+  }
+  /* 단추 한 번에 한 칸씩: 6체 → 2체(각성체만) → 3체(서브 ①) → 3체(서브 ②) → 6체 */
+  function twoNext(t) {
+    const S = twoSubs(t);
+    if (!t.two) return { on: true, sub: '' };
+    const k = S.indexOf(t.twoSub);
+    return k + 1 < S.length ? { on: true, sub: S[k + 1] } : { on: false, sub: '' };
+  }
+  function twoLabel(t) {
+    if (!t.two) return '6체';
+    const m = t.twoSub && (roster().mons || {})[t.twoSub];
+    return m ? `3체 · 서브 ${m.name}` : '2체';
+  }
+  const TWO_TITLE = '미사그 대학: 누를 때마다 6체 → 2체(각성체만) → 3체(각성체 2 + 서브) 차례로. 4식 · 6령은 제작기 「2체 기준」 · 「3체 기준 (서브)」에서 고른 것';
+  function cycleTwo(tid) {
+    const t = roster().trainers[tid];
+    if (!t) return Promise.resolve(false);
+    const n = twoNext(t);
+    return setTwo(tid, n.on, n.sub);
   }
   function twoApply(t, on) {
     const oc = Object.assign({}, t.orderCount || {});
-    const pk = t.twoPick;
+    const pk = twoPickOf(t);
     let sv = Object.assign({}, t.twoSave || {});
     for (const k in sv) if (k in oc) oc[k] = sv[k];
     sv = {}; /* 먼저 되돌린다 */
@@ -633,9 +665,9 @@
           oc[k] = 0;
         }
       }
-    return { two: !!on, orderCount: oc, twoSave: Object.keys(sv).length ? sv : null };
+    return { two: !!on, orderCount: oc, twoSave: Object.keys(sv).length ? sv : null, twoPick: pk };
   }
-  async function setTwo(tid, on) {
+  async function setTwo(tid, on, sub) {
     const t = roster().trainers[tid];
     if (!t) return false;
     if (ST.role !== 'gm' && tid !== ST.seat) {
@@ -646,16 +678,20 @@
       toast('각성체가 없는 트레이너다');
       return false;
     }
-    const v = twoApply(t, on);
+    const twoSub = on && twoSubs(t).includes(sub) ? sub : '';
+    const next = Object.assign({}, t, { two: !!on, twoSub });
+    const v = twoApply(next, on);
     const ok = await setMany([
       [['roster', 'trainers', tid, 'two'], v.two || null],
+      [['roster', 'trainers', tid, 'twoSub'], twoSub || null],
+      [['roster', 'trainers', tid, 'twoPick'], v.twoPick],
       [['roster', 'trainers', tid, 'orderCount'], v.orderCount],
       [['roster', 'trainers', tid, 'twoSave'], v.twoSave]
     ]);
     if (ok !== false) {
       toast(
-        `${t.name} — ${on ? '2체 기준 (각성체 ' + twoPids(Object.assign({}, t, { two: true })).length + '체)' : '6체 기준'}` +
-          (on && !t.twoPick ? ' · 제작기에서 2체 기준 4식 · 6령을 아직 안 골라 지시 횟수는 그대로' : '')
+        `${t.name} — ${on ? twoLabel(next) + ' 기준 (' + twoPids(next).length + '체)' : '6체 기준'}` +
+          (on && !v.twoPick ? ' · 제작기에서 2체 기준 4식 · 6령을 아직 안 골라 지시 횟수는 그대로' : '')
       );
       renderScene();
     }
@@ -797,7 +833,7 @@
       sysLog(
         swapName
           ? `${swapName} → ${trainer.name} 교체 (${side === 'left' ? '좌측' : '우측'}) · ${mons.length}체`
-          : `${trainer.name} (${side === 'left' ? '좌측' : '우측'}${trainer.solo ? ' · 개인전' : ''}${t.two ? ' · 2체 기준' : ''}) 파티 등록 · ${mons.length}체`,
+          : `${trainer.name} (${side === 'left' ? '좌측' : '우측'}${trainer.solo ? ' · 개인전' : ''}${t.two ? ' · ' + twoLabel(t) + ' 기준' : ''}) 파티 등록 · ${mons.length}체`,
         'battle'
       );
       VIEW = 'battle';

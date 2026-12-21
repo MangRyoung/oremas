@@ -2404,7 +2404,11 @@ window.OM_SHEET_UI = (() => {
     {
       const mo = trainer.mkOrders;
       delete trainer.mkOrders;
-      if (mo && mo.two) trainer.twoPick = mo.two;
+      if (mo && mo.two) trainer.twoPick0 = mo.two;
+      else delete trainer.twoPick0;
+      if (old && old.twoSub && (trainer.pids || []).includes(old.twoSub)) trainer.twoSub = old.twoSub;
+      const pick = A().twoPickOf ? A().twoPickOf(trainer) : null;
+      if (pick) trainer.twoPick = pick;
       else delete trainer.twoPick;
       if (mo) {
         const tcx =

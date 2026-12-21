@@ -171,7 +171,9 @@ window.OM_IMPORT = (() => {
                 const f = a => (Array.isArray(a) ? a : []).filter(k => /^[a-z]+$/.test(k));
                 const o = f(pk.o),
                   c = f(pk.c);
-                return o.length || c.length ? { two: { o, c } } : {};
+                const p3 = d.orders.pick3 && typeof d.orders.pick3 === 'object' ? d.orders.pick3 : {};
+                /* 12-21 슬라임 「각성체 말고 서브 가져오는 기능」: 3체 기준(서브) 때 더 들고 가는 것(pick3)도 같이 — o3 · c3 */
+                return o.length || c.length ? { two: { o, c, o3: f(p3.o), c3: f(p3.c) } } : {};
               })(),
               (() => {
                 /* 10-28 미사그 대학: 각성체 대가(지시)로 뺀 ORDER · COMMAND 는 0 회 */ const M = misagOf(d);
@@ -433,6 +435,9 @@ window.OM_IMPORT = (() => {
       pride: d.pride || '',
       egg: [d.egg1 || '-', d.egg2 || '-'],
       partner: !!d.partner,
+      ...(d.sub && tr && tr.misag && !(d.awaken === 'free' || d.awaken === 'c')
+        ? { sub: true }
+        : {}) /* 12-21 미사그 서브 (3체로 나설 때 데려가는 PL 포켓몬) */,
       awaken: tr && tr.misag && (d.awaken === 'free' || d.awaken === 'c') ? d.awaken : '',
       image: d.image || '',
       stands: standsOf(d.stands),

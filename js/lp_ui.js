@@ -143,7 +143,7 @@ window.OM_LP_UI = (() => {
     }).join('')}<span class="lpcnt">${R.n}체${R.avg ? ` · 평균 Lv ${R.avg}` : ''}</span></div>
     <div class="lpms">${R.mons.map(m => monChip(m, R.inc.has(m.id))).join('') || '<span class="dim small">포켓몬 없음</span>'}</div>
    </div>
-   <div class="lpa">${tw ? `<button class="btn xs ${t.two ? 'on' : 'ghost'}" data-lptwo="${esc(id)}" title="미사그 대학: 각성체 2체만 + 제작기 「2체 기준」 4식 · 6령 / 다시 누르면 6체">${t.two ? '2체 기준 ✓' : '6체 · 2체로'}</button>` : ''}<button class="btn xs ghost" data-lphide="${esc(id)}" title="${H ? '불러오기 창에 다시 보이기' : '불러오기 창에서 숨긴다 (이 브라우저 · 이 방만 — 시트는 그대로)'}">${H ? '다시 보이기' : '숨기기'}</button><button class="btn sm pri" data-lppick="${esc(id)}">불러오기</button></div></div>`;
+   <div class="lpa">${tw ? `<button class="btn xs ${t.two ? 'on' : 'ghost'}" data-lptwo="${esc(id)}" title="${esc(A().TWO_TITLE)}">${esc(A().twoLabel(t))} 기준</button>` : ''}<button class="btn xs ghost" data-lphide="${esc(id)}" title="${H ? '불러오기 창에 다시 보이기' : '불러오기 창에서 숨긴다 (이 브라우저 · 이 방만 — 시트는 그대로)'}">${H ? '다시 보이기' : '숨기기'}</button><button class="btn sm pri" data-lppick="${esc(id)}">불러오기</button></div></div>`;
   }
 
   function open(side) {
@@ -298,7 +298,7 @@ window.OM_LP_UI = (() => {
           (b.onclick = async () => {
             const t = ((ST().state.roster || {}).trainers || {})[b.dataset.lptwo];
             if (!t) return;
-            if (await A().setTwo(t.id, !t.two)) {
+            if (await A().cycleTwo(t.id)) {
               draw();
               setTimeout(draw, 400);
             }

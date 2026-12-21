@@ -200,7 +200,7 @@ window.OM_DG_UI = (() => {
             me = canWalk(tid);
           const two =
             A().twoAble && A().twoAble(t)
-              ? `<button type="button" class="dgpt-two${t.two ? ' on' : ''}" ${me ? `data-dgtwo="${H(tid)}"` : 'disabled'} title="미사그 대학: ${t.two ? '2체 기준 (각성체 2체 · 제작기 「2체 기준」 4식 · 6령) — 눌러서 6체로' : '6체 기준 — 눌러서 2체 기준(각성체만)으로'}">${t.two ? '2체' : '6체'}</button>`
+              ? `<button type="button" class="dgpt-two${t.two ? ' on' : ''}" ${me ? `data-dgtwo="${H(tid)}"` : 'disabled'} title="${H(A().TWO_TITLE)}">${t.two ? (t.twoSub ? '3체' : '2체') : '6체'}</button>`
               : '';
           const balls = pids
             .map(id => {
@@ -3107,7 +3107,7 @@ window.OM_DG_UI = (() => {
       e.stopPropagation();
       e.preventDefault();
       const t = (RO().trainers || {})[b.dataset.dgtwo];
-      if (t && A().setTwo) await A().setTwo(t.id, !t.two);
+      if (t && A().cycleTwo) await A().cycleTwo(t.id);
     },
     true
   );
