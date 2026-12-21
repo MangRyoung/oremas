@@ -6753,7 +6753,8 @@ window.OM_BATTLE_UI = (() => {
                   }
                   return { name: m.item, eff: m.itemEff };
                 })()
-              : potSrc(m).find(p => p && p.name === name) || { name, eff: '' };
+              : /* 12-21 망령 「이거 왜 효과 출력 안 돼?」(【지원】 전용 『음식의 공주신』): 지금 꺼져 있는 포텐셜(필드 위의 【지원】 · 프라이드에 막힌 것)도 글은 나오게 — 전체 목록에서 찾는다 */
+                potSrc(m, true).find(p => p && p.name === name) || { name, eff: '' };
         return A().sysLog(`【${{ pot: '포텐셜', trait: '특성', item: '소지품' }[kind]}】 ${m.name} 『${src.name}』`, 'battle', {
           mid: m.id,
           img: m.image || '',
