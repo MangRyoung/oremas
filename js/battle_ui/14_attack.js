@@ -152,17 +152,33 @@
   }
   /* 11-15 망령 「에이스 방호 뚫게 해」: 「①이 발동했을 때 대상의 『에이스』 포텐셜의 【방호】 효과를 무시」(킬러 · 디스럽터 ②) — 맞는 쪽의 『에이스』 배율(방어 · 특방 · 회피)을 빼고 계산한 사본 */
   const ACE_HO_RE = /대상의\s*『\s*에이스\s*』\s*포텐셜의\s*【\s*방호\s*】\s*효과를\s*무시/;
+  /* 12-21 망령 「(다음 기술에 포켓몬 【방호】 무시) 이게 에이스 강화를 못 뚫었데」: 포켓몬 【방호】 무시(구문 방호무시 — 때리는 쪽에 걸린 줄)는 완화 줄만 건너뛰고
+     【방호】 포텐셜이 건 배율(『에이스』 · 『와일드』 … 의 방어 · 특방 · 회피)은 그대로였다 — 그 배율도 같이 뺀다. 트레이너 고유의 【방호】는 따로라 빼지 않는다 */
+  const HO_TAG_RE = /【\s*방호\s*】/;
+  const potNameOf = n =>
+    String(n || '')
+      .replace(/『|』/g, '')
+      .trim();
+  function hoAllOn(atk) {
+    return !!(FX() && FX().liveMods && FX().liveMods(atk).some(e => e && e.kind === 'boost' && e.hoi));
+  }
+  function hoPotName(def, name) {
+    const own = potSrc(def, true).find(p => potNameOf(p.name) === name);
+    if (own) return HO_TAG_RE.test(String(own.eff || ''));
+    const uniq = (((ctx().b || {}).trainers || {})[def.tid] || {}).unique || [];
+    if (uniq.some(u => u && potNameOf(u.name) === name)) return false;
+    return HO_TAG_RE.test(String((potRowOf(name) || [])[2] || ''));
+  }
   function aceDef(atk, def) {
     try {
       if (!atk || !def || atk.id === def.id) return def;
-      if (!potSrc(atk).some(p => p && ACE_HO_RE.test(String(p.eff || '')))) return def;
-      const es = ((def.fx || {}).mults || []).filter(
-        e =>
-          e &&
-          String(e.name || '')
-            .replace(/『|』/g, '')
-            .trim() === '에이스'
-      );
+      const aceOnly = potSrc(atk).some(p => p && ACE_HO_RE.test(String(p.eff || '')));
+      const all = hoAllOn(atk);
+      if (!aceOnly && !all) return def;
+      const es = ((def.fx || {}).mults || []).filter(e => {
+        const name = e ? potNameOf(e.name) : '';
+        return name && ((aceOnly && name === '에이스') || (all && hoPotName(def, name)));
+      });
       if (!es.length) return def;
       const x = Object.assign({}, def);
       x.mod = Object.assign({}, def.mod || {});

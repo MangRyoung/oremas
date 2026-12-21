@@ -5798,13 +5798,17 @@ window.OM_BATTLE_UI = (() => {
   };
   const PRE_LATER =
     /받(?:을|았을|으면|는)|맞(?:을|았을|으면)|명중\s*굴림|명중굴림|공격(?:할|하기|을 받|받을)|기술을\s*(?:쓸|사용할|낼)|다음\s*(?:기술|공격|행동)|행동(?:할|하기|한 뒤|했을)|쓰러|빈사|교대|등장|퇴장|턴\s*종료|【\s*(?:임의|사전)\s*】/;
-  /* 선행 입력한 포텐셜이 턴 개시(선행 발동)에 발동하나: 'now' — 글에 「턴 개시」 · 이름이 결계/법계 · 【선행】인데 따로 때(받을 때 · 명중굴림 · 다음 기술 …)가 없다 / 'later' — 조건 때 손으로 */
+  /* 선행 입력한 포텐셜이 턴 개시(선행 발동)에 발동하나: 'now' — 글에 「턴 개시」 · 이름이 결계/법계 · 턴 개시 메가진화 / 'later' — 조건 때 손으로.
+     12-21 망령 「삼각 같은건 발동할 때 공개잖아. 턴 개시 시란 워딩 없으면 안뜨게 해」: 【선행】만 적히고 때가 없는 글을 'now' 로 보던 것을 걷음 — 턴 개시에 저절로 걸리며 공개됐다 */
+  /* 12-21 같은 말: 아직 발동하지 않은 선행 포텐셜의 이름이 든 알림(조건이 되면 · 남은 횟수 없음 · 주인이 발동)은 공개 로그가 아니라 주인에게만 */
+  function preNote(mid, text) {
+    A().sysLog('【선행】 ' + text, 'battle', { gmPriv: 1, mid });
+  }
   function preWhen(pn, m) {
     const p = m ? potSrc(m).find(q => q.name === pn) : null;
     const row = potRowOf(pn);
     const tx = String((p && p.eff) || (row && row[2]) || rmText(pn) || '').replace(/<br\s*\/?>/g, ' ');
     if (TS(tx) || /결계|법계/.test(pn) || (/메가진화/.test(pn + ' ' + tx) && !PRE_LATER.test(tx.replace(/메가진화/g, '')))) return 'now';
-    if (/【\s*선행\s*】/.test(tx) && !PRE_LATER.test(tx)) return 'now';
     return 'later';
   }
   function preCounts(t, x, m) {
@@ -6257,12 +6261,12 @@ window.OM_BATTLE_UI = (() => {
               const fpot = ((((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {}).pot || {};
               const cur = (ctx().b.mons || {})[mid] || mm;
               if (preWhen(pn, cur) !== 'now') {
-                MAN.push(`${TN(tid)} · ${cur.name} 『${pn}』 — 조건이 되면 「포텐셜 발동 → 선행 발동」`);
+                preNote(mid, `${cur.name} 『${pn}』 — 조건이 되면 「포텐셜 발동 → 선행 발동」`);
                 MANT.add(tid);
                 continue;
               }
               if (c.fair && seatOwned(c, tid)) {
-                MAN.push(`${TN(tid)} · ${cur.name} 『${pn}』 — 주인이 「선행 발동」`);
+                preNote(mid, `${cur.name} 『${pn}』 — 주인이 「선행 발동」`);
                 MANT.add(tid);
                 continue;
               }
@@ -6273,7 +6277,7 @@ window.OM_BATTLE_UI = (() => {
                 if (sp) {
                   if (fpot['e:' + pn]) continue;
                   if (sp.left !== null && sp.left <= 0) {
-                    MAN.push(`${cur.name} 『${pn}』 — 남은 횟수가 없다`);
+                    preNote(mid, `${cur.name} 『${pn}』 — 남은 횟수가 없다`);
                     MANT.add(tid);
                     continue;
                   }
@@ -6293,7 +6297,7 @@ window.OM_BATTLE_UI = (() => {
                   if (pl) {
                     const left = (cur.potUses || {})[pn] == null ? pl.max : +(cur.potUses || {})[pn];
                     if (left <= 0) {
-                      MAN.push(`${cur.name} 『${pn}』 — 남은 횟수가 없다`);
+                      preNote(mid, `${cur.name} 『${pn}』 — 남은 횟수가 없다`);
                       MANT.add(tid);
                       continue;
                     }
@@ -25431,17 +25435,33 @@ ${(() => {
   }
   /* 11-15 망령 「에이스 방호 뚫게 해」: 「①이 발동했을 때 대상의 『에이스』 포텐셜의 【방호】 효과를 무시」(킬러 · 디스럽터 ②) — 맞는 쪽의 『에이스』 배율(방어 · 특방 · 회피)을 빼고 계산한 사본 */
   const ACE_HO_RE = /대상의\s*『\s*에이스\s*』\s*포텐셜의\s*【\s*방호\s*】\s*효과를\s*무시/;
+  /* 12-21 망령 「(다음 기술에 포켓몬 【방호】 무시) 이게 에이스 강화를 못 뚫었데」: 포켓몬 【방호】 무시(구문 방호무시 — 때리는 쪽에 걸린 줄)는 완화 줄만 건너뛰고
+     【방호】 포텐셜이 건 배율(『에이스』 · 『와일드』 … 의 방어 · 특방 · 회피)은 그대로였다 — 그 배율도 같이 뺀다. 트레이너 고유의 【방호】는 따로라 빼지 않는다 */
+  const HO_TAG_RE = /【\s*방호\s*】/;
+  const potNameOf = n =>
+    String(n || '')
+      .replace(/『|』/g, '')
+      .trim();
+  function hoAllOn(atk) {
+    return !!(FX() && FX().liveMods && FX().liveMods(atk).some(e => e && e.kind === 'boost' && e.hoi));
+  }
+  function hoPotName(def, name) {
+    const own = potSrc(def, true).find(p => potNameOf(p.name) === name);
+    if (own) return HO_TAG_RE.test(String(own.eff || ''));
+    const uniq = (((ctx().b || {}).trainers || {})[def.tid] || {}).unique || [];
+    if (uniq.some(u => u && potNameOf(u.name) === name)) return false;
+    return HO_TAG_RE.test(String((potRowOf(name) || [])[2] || ''));
+  }
   function aceDef(atk, def) {
     try {
       if (!atk || !def || atk.id === def.id) return def;
-      if (!potSrc(atk).some(p => p && ACE_HO_RE.test(String(p.eff || '')))) return def;
-      const es = ((def.fx || {}).mults || []).filter(
-        e =>
-          e &&
-          String(e.name || '')
-            .replace(/『|』/g, '')
-            .trim() === '에이스'
-      );
+      const aceOnly = potSrc(atk).some(p => p && ACE_HO_RE.test(String(p.eff || '')));
+      const all = hoAllOn(atk);
+      if (!aceOnly && !all) return def;
+      const es = ((def.fx || {}).mults || []).filter(e => {
+        const name = e ? potNameOf(e.name) : '';
+        return name && ((aceOnly && name === '에이스') || (all && hoPotName(def, name)));
+      });
       if (!es.length) return def;
       const x = Object.assign({}, def);
       x.mod = Object.assign({}, def.mod || {});
