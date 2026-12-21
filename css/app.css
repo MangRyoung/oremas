@@ -6178,3 +6178,11 @@ body[data-sys=sg] [data-rp="deck"]{display:none!important}
 }
 /* 12-21 채팅창 머리 줄의 알림 · 스탠딩 빠른 설정 */
 .phone .ptitle .plog.off{opacity:.6}.pf-quick{max-height:70vh;overflow:auto}
+/* 12-21 일루젼 고르기 카드 (필드 위 · 등장 전 두 창) */
+.illugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:8px;max-height:62vh;overflow:auto;padding:2px}
+.illuc{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 6px;background:#141518;border:1px solid var(--line);color:inherit;cursor:pointer;text-align:center;font:inherit}
+.illuc:hover{border-color:var(--yel2)}.illuc.on{border-color:var(--yel2);background:#2e2810}
+.illuc-img{width:72px;height:72px;border-radius:8px;background:#0e0e10 center/contain no-repeat;display:grid;place-items:center;font-style:normal;font-size:26px}
+.illuc b{font-size:13px;line-height:1.25;word-break:keep-all}.illuc small{font-size:11px;color:var(--mute);line-height:1.25}
+.illuc em{position:absolute;top:4px;right:5px;font-style:normal;font-size:10px;padding:0 5px;background:var(--yel2);color:#1a1a1a}
+@media(max-width:480px){.illugrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.illuc-img{width:60px;height:60px}}

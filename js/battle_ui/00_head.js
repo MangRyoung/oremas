@@ -345,7 +345,7 @@ window.OM_BATTLE_UI = (() => {
   function illuWearer(c, t) {
     if (!t || t.entry) return null;
     const L = Object.values((c.b && c.b.mons) || {}).filter(
-      x => x && x.id !== t.id && x.tid === t.tid && x.disg === t.id && x.hp.cur > 0 && !illuTrue(c, x)
+      x => x && x.id !== t.id && sameT(x, t, c.b) && x.disg === t.id && x.hp.cur > 0 && !illuTrue(c, x)
     );
     return L.find(x => x.entry) || L[0] || null;
   }
@@ -378,15 +378,17 @@ window.OM_BATTLE_UI = (() => {
       .sort((x, y) => (x.slot || 0) - (y.slot || 0));
     return L.length ? L[L.length - 1] : null;
   }
-  /* 변장할 수 있는 모습 목록: 일루젼 폼(있으면) + 같은 트레이너의 벤치 아군(쓰러지지 않은) — 카드의 🎭 창과 등장 전 예약이 같이 쓴다 */
+  /* 변장할 수 있는 모습 목록: 일루젼 폼(있으면) + 배틀에 나온 같은 편의 벤치 포켓몬(쓰러지지 않은) — 카드의 🎭 창과 등장 전 예약이 같이 쓴다.
+     12-21 망령 「동료랑 같이할 땐 동료도 대상으로 나와야지. 배틀에 참가하는 포켓몬 기준으로 해」: 내 트레이너 것 먼저, 그 뒤로 같은 편 동료 것(개인전은 남) */
   function illuCands(b, m) {
+    const mine = x => (x.tid === m.tid ? 0 : 1);
     return formsOf(m)
       .map((f, k) => (f && f.kind === '일루젼' ? illuOf(b, Object.assign({}, m, { disg: '@f' + k })) : null))
       .filter(Boolean)
       .concat(
         Object.values((b && b.mons) || {})
-          .filter(x => x && x.tid === m.tid && x.id !== m.id && x.hp && x.hp.cur > 0 && !x.entry)
-          .sort((x, y) => (x.slot || 0) - (y.slot || 0))
+          .filter(x => x && sameT(x, m, b) && x.id !== m.id && x.hp && x.hp.cur > 0 && !x.entry)
+          .sort((x, y) => mine(x) - mine(y) || String(x.tid).localeCompare(String(y.tid)) || (x.slot || 0) - (y.slot || 0))
       );
   }
   /* 11-26 PL 제보 「일루젼 모습은 등장 전에 선택이 가능하도록 — 지금은 필드에 나와야만 바꿀 수 있다」:

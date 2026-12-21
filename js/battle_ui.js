@@ -346,7 +346,7 @@ window.OM_BATTLE_UI = (() => {
   function illuWearer(c, t) {
     if (!t || t.entry) return null;
     const L = Object.values((c.b && c.b.mons) || {}).filter(
-      x => x && x.id !== t.id && x.tid === t.tid && x.disg === t.id && x.hp.cur > 0 && !illuTrue(c, x)
+      x => x && x.id !== t.id && sameT(x, t, c.b) && x.disg === t.id && x.hp.cur > 0 && !illuTrue(c, x)
     );
     return L.find(x => x.entry) || L[0] || null;
   }
@@ -379,15 +379,17 @@ window.OM_BATTLE_UI = (() => {
       .sort((x, y) => (x.slot || 0) - (y.slot || 0));
     return L.length ? L[L.length - 1] : null;
   }
-  /* 변장할 수 있는 모습 목록: 일루젼 폼(있으면) + 같은 트레이너의 벤치 아군(쓰러지지 않은) — 카드의 🎭 창과 등장 전 예약이 같이 쓴다 */
+  /* 변장할 수 있는 모습 목록: 일루젼 폼(있으면) + 배틀에 나온 같은 편의 벤치 포켓몬(쓰러지지 않은) — 카드의 🎭 창과 등장 전 예약이 같이 쓴다.
+     12-21 망령 「동료랑 같이할 땐 동료도 대상으로 나와야지. 배틀에 참가하는 포켓몬 기준으로 해」: 내 트레이너 것 먼저, 그 뒤로 같은 편 동료 것(개인전은 남) */
   function illuCands(b, m) {
+    const mine = x => (x.tid === m.tid ? 0 : 1);
     return formsOf(m)
       .map((f, k) => (f && f.kind === '일루젼' ? illuOf(b, Object.assign({}, m, { disg: '@f' + k })) : null))
       .filter(Boolean)
       .concat(
         Object.values((b && b.mons) || {})
-          .filter(x => x && x.tid === m.tid && x.id !== m.id && x.hp && x.hp.cur > 0 && !x.entry)
-          .sort((x, y) => (x.slot || 0) - (y.slot || 0))
+          .filter(x => x && sameT(x, m, b) && x.id !== m.id && x.hp && x.hp.cur > 0 && !x.entry)
+          .sort((x, y) => mine(x) - mine(y) || String(x.tid).localeCompare(String(y.tid)) || (x.slot || 0) - (y.slot || 0))
       );
   }
   /* 11-26 PL 제보 「일루젼 모습은 등장 전에 선택이 가능하도록 — 지금은 필드에 나와야만 바꿀 수 있다」:
@@ -6762,13 +6764,17 @@ window.OM_BATTLE_UI = (() => {
         if (!m.entry) return illuPreOpen(m);
         const L = illuCands(b, m);
         const cur = illuOf(b, m);
+        const cards = [
+          ...L.map(x => illuCardOf(b, m, x, x.dv || x.id, !!cur && cur.id === x.id)),
+          ...(cur ? [illuCardHtml({ v: '', name: '변장 풀기', note: '진짜 모습으로 — 로그에 남는다', icon: '✕' })] : [])
+        ];
         const md = A().openModal(
-          `<div class="mhead"><h2>🎭 ${esc(m.name)} · 일루젼</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small" style="margin-top:0">상대 화면에 누구의 모습으로 보일지 골라요. 기술의 대미지를 받으면 풀려요.</p><div class="firelist">${L.map(x => `<label class="firerow ${cur && cur.id === x.id ? 'on' : ''}" data-il="${x.dv || x.id}"><b>${esc(x.name)}</b>${x.fake ? '<span class="small dim">일루젼 폼</span>' : ''}${cur && cur.id === x.id ? '<span class="small dim">지금</span>' : ''}</label>`).join('') || '<div class="small dim">변장할 수 있는 아군(벤치 · 쓰러지지 않음)이 없다</div>'}${cur ? '<label class="firerow" data-il=""><b>변장 풀기</b><span class="small dim">진짜 모습으로 — 로그에 남는다</span></label>' : ''}</div>`
+          `<div class="mhead"><h2>🎭 ${esc(m.name)} · 일루젼</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small" style="margin-top:0">상대 화면에 누구의 모습으로 보일지 골라요. 기술의 대미지를 받으면 풀려요.</p>${L.length ? '' : '<div class="small dim">변장할 수 있는 아군(벤치 · 쓰러지지 않음)이 없다</div>'}<div class="illugrid">${cards.join('')}</div>`
         );
-        md.querySelectorAll('[data-il]').forEach(
+        md.querySelectorAll('[data-ilv]').forEach(
           el =>
             (el.onclick = async () => {
-              const v = el.dataset.il;
+              const v = el.dataset.ilv;
               A().closeModal();
               const was = illuOf(ctx().b, m);
               if (!v) {
@@ -8618,22 +8624,38 @@ window.OM_BATTLE_UI = (() => {
     const t = dsg && !/^@f\d+$/.test(String(dsg)) ? (b.mons || {})[dsg] : null;
     if (t && !t.seen) await A().set(['battle', 'mons', t.id, 'seen'], true);
     for (const x of Object.values(b.mons || {}))
-      if (m && x && x.id !== mid && x.tid === m.tid && !x.entry && x.disg === mid) await A().set(['battle', 'mons', x.id, 'disg'], null);
+      if (m && x && x.id !== mid && sameT(x, m, b) && !x.entry && x.disg === mid) await A().set(['battle', 'mons', x.id, 'disg'], null);
   }
   /* 11-26 등장 전(벤치)에 일루젼 모습을 미리 고르는 창 — 고른 값은 m.disgPre (illuPreOf 가 읽는다) */
+  /* 12-21 망령 「이거 ui 좀 개선하고. 이미지 뜨게 할 수 있잖아」: 일루젼 고르기 두 창(필드 위 · 등장 전)이 같이 쓰는 그림 카드.
+     o = {v(고를 값), name, note, image, icon(그림 없을 때 글자), on(지금 고른 것)} */
+  function illuCardHtml(o) {
+    const face = o.image ? `<i class="illuc-img" style="background-image:url('${cssu(o.image)}')"></i>` : `<i class="illuc-img none">${esc(o.icon || '?')}</i>`;
+    return `<button type="button" class="illuc ${o.on ? 'on' : ''}" data-ilv="${esc(o.v)}">${face}<b>${esc(o.name)}</b><small>${esc(o.note || '')}</small>${o.on ? '<em>지금</em>' : ''}</button>`;
+  }
+  /* 후보 한 칸(illuCands) → 카드. 동료 트레이너의 포켓몬이면 누구 것인지 적는다 */
+  function illuCardOf(b, m, x, v, on) {
+    const owner = !x.fake && x.tid !== m.tid ? ((b.trainers || {})[x.tid] || {}).name || '동료' : '';
+    const types = (x.typesKo || []).join(' · ');
+    const note = x.fake ? '일루젼 폼' : [owner ? owner + '의 포켓몬' : '벤치', types].filter(Boolean).join(' · ');
+    return illuCardHtml({ v, name: x.name, note, image: x.image, on });
+  }
   function illuPreOpen(m) {
     const b = ctx().b;
     const L = illuCands(b, m);
     const cur = illuPreOf(b, m);
-    const row = (v, name, note, on) =>
-      `<label class="firerow ${on ? 'on' : ''}" data-ilp="${esc(v)}"><b>${esc(name)}</b>${note ? `<span class="small dim">${note}</span>` : ''}${on ? '<span class="small dim">지금</span>' : ''}</label>`;
+    const cards = [
+      illuCardHtml({ v: '', name: '자동', note: '일루젼 폼, 없으면 벤치 맨 뒤', icon: '🎲', on: !cur }),
+      ...L.map(x => illuCardOf(b, m, x, x.dv || x.id, !!cur && cur !== 'none' && cur.id === x.id)),
+      illuCardHtml({ v: 'none', name: '변장 없이', note: '진짜 모습으로 등장', image: m.image, on: cur === 'none' })
+    ];
     const md = A().openModal(
-      `<div class="mhead"><h2>🎭 ${esc(m.name)} · 일루젼 (등장 전)</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small" style="margin-top:0">등장했을 때 상대 화면에 누구의 모습으로 보일지 미리 골라 둬요. 상대에게는 보이지 않아요. 고른 모습이 그때 쓰러졌거나 필드에 나와 있으면 자동으로 정해요.</p><div class="firelist">${row('', '자동', '일루젼 폼, 없으면 벤치 맨 뒤', !cur)}${L.map(x => row(x.dv || x.id, x.name, x.fake ? '일루젼 폼' : '', cur && cur !== 'none' && cur.id === x.id)).join('')}${row('none', '변장 없이', '진짜 모습으로 등장', cur === 'none')}</div>`
+      `<div class="mhead"><h2>🎭 ${esc(m.name)} · 일루젼 (등장 전)</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small" style="margin-top:0">등장했을 때 상대 화면에 누구의 모습으로 보일지 미리 골라 둬요. 상대에게는 보이지 않아요. 고른 모습이 그때 쓰러졌거나 필드에 나와 있으면 자동으로 정해요.</p><div class="illugrid">${cards.join('')}</div>`
     );
-    md.querySelectorAll('[data-ilp]').forEach(
+    md.querySelectorAll('[data-ilv]').forEach(
       el =>
         (el.onclick = async () => {
-          const v = el.dataset.ilp;
+          const v = el.dataset.ilv;
           A().closeModal();
           await A().set(['battle', 'mons', m.id, 'disgPre'], v || null);
           const p = illuPreOf(ctx().b, Object.assign({}, m, { disgPre: v || null }));
