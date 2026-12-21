@@ -36,7 +36,9 @@
     seen: { s: 0, o: 0 }
   };
   const isOoc = r => !!(r && r.data && r.data.ch === 'ooc');
+  /* 12-21 톡 탭(js/talk_tabs.js): 세션 · 잡담 탭을 누르면 톡 탭에서 나가고, 탭 줄을 다시 그릴 때(quiet)는 보던 톡 탭을 지킨다 */
   function setChan(ch, quiet) {
+    if (!quiet && window.OM_TALK) window.OM_TALK.leave();
     CHAN.cur = ch === 'o' ? 'o' : 's';
     try {
       localStorage.setItem('om_chan', CHAN.cur);
@@ -47,6 +49,7 @@
     if (inp && ST.role) inp.placeholder = CHAN.cur === 'o' ? '잡담 · 세션 로그에 남지 않는다' : '메시지 · /r 1d100 · /w 이름 메시지';
     const side = $('#side');
     if (side) side.classList.toggle('ooc', CHAN.cur === 'o');
+    if (window.OM_TALK) window.OM_TALK.mount();
     if (!quiet) {
       LOGNEW = false;
       renderLog('force');
@@ -66,9 +69,12 @@
       CHAN.room = ST.room;
       CHAN.seen = { s: last.s, o: last.o };
     } /* 방에 들어올 때까지의 줄은 읽은 것으로 */
+    const seenWas = CHAN.seen[CHAN.cur];
     CHAN.seen[CHAN.cur] = Math.max(CHAN.seen[CHAN.cur], last[CHAN.cur]);
+    const inTalk = !!(window.OM_TALK && window.OM_TALK.cur());
+    if (inTalk) CHAN.seen[CHAN.cur] = seenWas;
     tb.querySelectorAll('[data-ch]').forEach(b =>
-      b.classList.toggle('new', b.dataset.ch !== CHAN.cur && last[b.dataset.ch] > CHAN.seen[b.dataset.ch])
+      b.classList.toggle('new', (inTalk || b.dataset.ch !== CHAN.cur) && last[b.dataset.ch] > CHAN.seen[b.dataset.ch])
     );
   }
   /* GM 채팅 화자: RP 무대의 화자 목록(GM · NPC · PC · 포켓몬)을 그대로 쓴다. 열 때마다 목록을 새로 채운다 */
@@ -219,6 +225,11 @@
     let t = inp.value.trim();
     if (!t) return;
     LOGMINE = Date.now();
+    /* 12-21 톡 탭에서는 휴대폰 문자로 보낸다 */
+    if (window.OM_TALK && window.OM_TALK.send(t)) {
+      inp.value = '';
+      return;
+    }
     const SY = chatSty();
     const ch = Object.assign(CHAN.cur === 'o' ? { ch: 'ooc' } : {}, Object.keys(SY).length ? { sty: SY } : {});
     const nf = CHAN.cur === 'o' ? {} : { nf: 1 };
@@ -733,6 +744,8 @@
         }
       });
     }
+    /* 12-21 톡 탭이 켜져 있으면 그 방의 문자를 그린다 */
+    if (window.OM_TALK && window.OM_TALK.draw(el, scroll)) return chanDots();
     const foldAt = +(ST.state.rp || {}).logClearAt || 0;
     const cut = logOlder.open ? 0 : foldAt;
     const logMax = LOGMAX + logOlder.extra;

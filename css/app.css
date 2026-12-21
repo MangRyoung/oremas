@@ -6122,3 +6122,17 @@ body[data-sys=sg] [data-rp="deck"]{display:none!important}
 /* 12-13 망령 「(휴대폰) 세 줄이 안되게 해 + 접어둬」: 휴대폰은 칩을 한 줄로 늘어놓고 옆으로 민다(나눔 글은 세로로) — 처음에는 접혀 있다(rp_ui bspkOpen) */
 @media (max-width:760px){.mkh-bspk .bspk-row{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-bottom:2px}.mkh-bspk .bspk-sep{writing-mode:vertical-rl;flex-basis:auto;border-top:0;border-left:1px solid var(--line2);margin:0 0 0 2px;padding:4px 2px}.mkh-bspk .bspk-row .spk{flex:none;width:58px;min-width:58px}}
 .skrow.skhid { opacity: 0.55; } /* 12-12 스킬 체크 목록에서 숨긴 트레이너 (상태 탭) */
+/* 12-21 채팅창 톡 탭 (js/talk_tabs.js): 세션 · 잡담 뒤에 휴대폰 문자 방 탭(✕ 로 닫기)과 「＋」 */
+.ctabs{overflow-x:auto;scrollbar-width:none}.ctabs::-webkit-scrollbar{display:none}
+.ctabs.tk button[data-ch]{flex:1 0 50px}
+.ctabs button.tktab{flex:0 1 auto;min-width:62px;max-width:128px;padding:5px 20px 5px 8px;letter-spacing:0;text-align:left;border-left:1px solid #000}
+:root .side .phone .ctabs button.tktab{padding-left:8px!important;padding-right:20px!important}
+.ctabs .tktab .tkn{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ctabs .tktab .tkx{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:15px;height:15px;line-height:15px;text-align:center;font-size:10px;font-weight:400;opacity:.6;border-radius:50%}
+.ctabs .tktab .tkx:hover{opacity:1;background:rgba(0,0,0,.4)}
+.ctabs .tktab .cdot{top:3px;right:auto;left:3px}
+.ctabs button.tkadd{flex:0 0 30px;border-left:1px solid #000}
+.tkhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#17181d;border-bottom:2px solid #000;font-size:13px;color:#fff}
+.tkhead b{white-space:nowrap}.tkhead small{flex:1;min-width:0;color:var(--mute);font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tkhead .sp{display:none}.tkhead .btn{flex:none}
+.log .tklog{flex:none;overflow:visible}
+.tkpick{max-height:min(56vh,460px);overflow:auto}

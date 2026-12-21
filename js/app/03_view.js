@@ -352,11 +352,12 @@
     };
     if (window.OM_RP_UI && window.OM_RP_UI.acBind)
       window.OM_RP_UI.acBind($('#chatIn'), () => {
-        if (CHAN.cur === 'o' || !ST.role) return false;
+        if (CHAN.cur === 'o' || !ST.role || (window.OM_TALK && window.OM_TALK.cur())) return false;
         const kk = ST.role === 'gm' ? ST.chatAs || 'gm' : ST.chatAs && ST.chatAs.startsWith('pm:') ? ST.chatAs : ST.seat;
         return window.OM_RP_UI.acCharOf(kk) || null;
       });
     /* 11-09 @표정 · !감정 자동완성 (세션 탭만) */ $('#chatIn').oninput = () => {
+      if (window.OM_TALK && window.OM_TALK.cur()) return;
       if (window.OM_RP_UI && window.OM_RP_UI.typingPing) window.OM_RP_UI.typingPing(CHAN.cur === 'o');
     };
     /* 채팅 창 너비: 끌어서 조절, 브라우저에 기억 */

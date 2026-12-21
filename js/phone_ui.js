@@ -986,7 +986,10 @@ window.OM_PHONE_UI = (() => {
     } /* 10-26: 그 방을 보고 있어도 짧게 */
     const isMine = A().isMineLog ? A().isMineLog(row) : d.cid === myCid();
     const room = roomOf(d.sms);
-    const al = A().alarm ? A().alarm().sms : 1;
+    /* 12-21 채팅창 톡 탭으로 그 방을 보고 있으면 알림 카드 없이 짧은 소리만 (휴대폰에서 그 방을 열어 둔 때와 같게) */
+    const inTab = !!(window.OM_TALK && window.OM_TALK.onRow(d.sms));
+    const al = (A().alarm ? A().alarm().sms : 1) && !inTab;
+    if (inTab && !isMine && (d.t || d.img) && (!A().alarm || A().alarm().sms) && window.OM_PREFS) window.OM_PREFS.alert('smsin');
     /* 10-26 망령 「문자 왔을 때 알림음」: 문자 전용 소리(띠링띠링 · 효과음 목록에 sms 가 있으면 그 파일). 단체방 첫 메시지(d.room)도 울린다 */
     if (!isMine && room && al && (d.t || d.img || d.card || d.inv)) {
       popSms(row, room);
@@ -1898,5 +1901,26 @@ window.OM_PHONE_UI = (() => {
     }
     return open(screen, gm() && tid ? { tid } : null);
   }
-  return { open, onSms, unreadAll, popSms, refresh, bookFor, openFor };
+  /* 12-21 망령 「채팅창 세션/잡담 탭 외에도 휴대폰 톡 기능이나 파티 방 채팅 같은 거 추가해서 열었다 닫을 수 있게」:
+    채팅창 톡 탭(js/talk_tabs.js)에 내주는 문 — 방 목록 · 말풍선 · 안 읽은 수 · 보내기는 휴대폰 문자 것 그대로 (주인 = 이 휴대폰의 주인) */
+  function talkRooms() {
+    return rooms().map(r => {
+      const logs = smsLogs(r.id);
+      const last = logs[logs.length - 1];
+      return {
+        id: r.id,
+        name: r.name,
+        kind: r.kind,
+        can: !!A().ST.role && memberOf(r),
+        unread: unread(r.id),
+        last: last ? ((last.data.as || last.who) + ': ' + preview(last.data)).slice(0, 40) : ''
+      };
+    });
+  }
+  function talkOpenRoom(id) {
+    PH.room = id;
+    open('smsroom');
+  }
+  const talk = { rooms: talkRooms, html: id => smsRowsHtml(smsLogs(id)), markSeen, send: smsPut, who: () => spk().name, openRoom: talkOpenRoom };
+  return { open, onSms, unreadAll, popSms, refresh, bookFor, openFor, talk };
 })();

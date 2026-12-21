@@ -10857,6 +10857,7 @@ window.OM_RP_UI = (() => {
       send = $('#chatSend');
     if (!ci || !tabs || !send || !A().ST.role) return A().toast('자리에 앉아야 말할 수 있다');
     const prev = ((tabs.querySelector('[data-ch].on') || {}).dataset || {}).ch || 's';
+    const talkWas = window.OM_TALK ? window.OM_TALK.cur() : '';
     const keep = ci.value;
     const to = tabs.querySelector('[data-ch="o"]');
     if (!to) return;
@@ -10869,6 +10870,7 @@ window.OM_RP_UI = (() => {
       const b = tabs.querySelector(`[data-ch="${prev}"]`);
       if (b) b.click();
     }
+    if (talkWas) window.OM_TALK.show(talkWas);
     inp.value = '';
     inp.focus();
   }
