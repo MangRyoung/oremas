@@ -1028,7 +1028,7 @@
           const t = b.trainers[tid];
           cutFire(
             't:' + tid,
-            trainerImg(t),
+            firerOf(t, '').img,
             '『지령』 & 『포텐셜』 발동',
             t.name,
             t.side === 'left' ? '#1f6fd1' : '#e3101f',

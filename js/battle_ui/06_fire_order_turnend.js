@@ -667,9 +667,10 @@
     if (ST2 === 2) await A().set(['battle', 'cmds', tid, 'fired', '_t', 'pot', 'u2:' + name], 1);
     if (USUP && m) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', 'u:' + name], 1);
     if (m && sk !== 'uq') await shareMark(mid, name); /* 11-10 【공유】 */
+    const UQF = sk === 'uq' ? firerOf(t, x.p.from || t.name0 || '') : null;
     if (sk === 'uq') {
       if (String(((A().ST.state.rp || {}).cutin || {}).ord) !== '0')
-        cutFire('t:' + tid, trainerImg(t), `${t.name}의 고유!`, `『${name}』`, t.side === 'left' ? '#1f6fd1' : '#e3101f');
+        cutFire('t:' + tid, UQF.img, `${UQF.name}의 고유!`, `『${name}』`, t.side === 'left' ? '#1f6fd1' : '#e3101f');
     } else if (wantCut(m, name)) cutFire('m:' + m.id, m.image, m.name, `『${name}』`, m.side === 'left' ? '#1f6fd1' : '#e3101f');
     if (sk !== 'uq' && m && ((m.excl && m.excl.name === name) || (m.exclX || []).some(q => q && q.name === name)))
       setTimeout(() => rcvReact(tid, mid, 'excl', name).catch(e => console.warn('rcvReact', e)), 1200); /* 11-09 「전용 포텐셜이 발동했을 때」 계기 */
@@ -686,7 +687,7 @@
         : TP && (b.mons || {})[TP]
           ? ` → ${(b.mons || {})[TP].name} (에리어 ${String((b.mons || {})[TP].entry).toUpperCase()})`
           : '';
-    const img = sk === 'uq' ? trainerImg(t) : m.image || '';
+    const img = sk === 'uq' ? UQF.img : m.image || '';
     /* 11-14 망령 「커맨드 미션류」: 「이번 턴 … 『지령』의 효과를 【…】로 변경한다」 — 지금 효과를 걸지 않고 이번 턴 표만 세운다 (지령을 쓸 때 cmdChange 가 바꿔 건다) */
     {
       const e0 = String(x.p.eff || '');
@@ -1027,10 +1028,11 @@
     const okT = await saveTr(tid, b0.trainers[tid], t);
     if (!okT) return;
     if (FBOR) await pBorrowSave(tid, [FBOR]);
+    const ORF = firerOf(t, ordOwner(t, key));
     if (String(((A().ST.state.rp || {}).cutin || {}).ord) !== '0')
-      cutFire('t:' + tid, trainerImg(t), `${t.name}의 지시!`, `『${name}』`, t.side === 'left' ? '#1f6fd1' : '#e3101f');
+      cutFire('t:' + tid, ORF.img, `${ORF.name}의 지시!`, `『${name}』`, t.side === 'left' ? '#1f6fd1' : '#e3101f');
     b.trainers[tid] = b0.trainers[tid];
-    await saveBattle(b0, b, f, { n: t.name, s: name, img: trainerImg(t) });
+    await saveBattle(b0, b, f, { n: t.name, s: name, img: ORF.img });
     if (RW) await A().set(['battle', 'rinne', 't', tid], null);
     else await A().set(['battle', 'cmds', tid, 'fired', mid, kind], key); /* ② 는 지난 턴 몫 — 이번 턴 「한 턴 하나」에 세지 않는다 */
     /* 11-03 21:54 망령 「4식이나 지령 발동할 때 효과도 UI 에 넣어서 나와야지」: 레디메이드 글이 비어 있으면 제작기 포텐셜 표(4식 · 6령 · 5계 · 영창 …)의 효과 글 */
@@ -1044,7 +1046,7 @@
       'battle',
       {
         mid: m.id,
-        img: trainerImg(t),
+        img: ORF.img,
         eff: String(oeff)
           .replace(/<br\s*\/?>/g, '\n')
           .slice(0, 400)

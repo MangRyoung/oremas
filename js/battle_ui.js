@@ -6341,7 +6341,7 @@ window.OM_BATTLE_UI = (() => {
           const t = b.trainers[tid];
           cutFire(
             't:' + tid,
-            trainerImg(t),
+            firerOf(t, '').img,
             '『지령』 & 『포텐셜』 발동',
             t.name,
             t.side === 'left' ? '#1f6fd1' : '#e3101f',
@@ -10249,9 +10249,10 @@ window.OM_BATTLE_UI = (() => {
     if (ST2 === 2) await A().set(['battle', 'cmds', tid, 'fired', '_t', 'pot', 'u2:' + name], 1);
     if (USUP && m) await A().set(['battle', 'mons', mid, 'potTurn', '_sup', 'u:' + name], 1);
     if (m && sk !== 'uq') await shareMark(mid, name); /* 11-10 【공유】 */
+    const UQF = sk === 'uq' ? firerOf(t, x.p.from || t.name0 || '') : null;
     if (sk === 'uq') {
       if (String(((A().ST.state.rp || {}).cutin || {}).ord) !== '0')
-        cutFire('t:' + tid, trainerImg(t), `${t.name}의 고유!`, `『${name}』`, t.side === 'left' ? '#1f6fd1' : '#e3101f');
+        cutFire('t:' + tid, UQF.img, `${UQF.name}의 고유!`, `『${name}』`, t.side === 'left' ? '#1f6fd1' : '#e3101f');
     } else if (wantCut(m, name)) cutFire('m:' + m.id, m.image, m.name, `『${name}』`, m.side === 'left' ? '#1f6fd1' : '#e3101f');
     if (sk !== 'uq' && m && ((m.excl && m.excl.name === name) || (m.exclX || []).some(q => q && q.name === name)))
       setTimeout(() => rcvReact(tid, mid, 'excl', name).catch(e => console.warn('rcvReact', e)), 1200); /* 11-09 「전용 포텐셜이 발동했을 때」 계기 */
@@ -10268,7 +10269,7 @@ window.OM_BATTLE_UI = (() => {
         : TP && (b.mons || {})[TP]
           ? ` → ${(b.mons || {})[TP].name} (에리어 ${String((b.mons || {})[TP].entry).toUpperCase()})`
           : '';
-    const img = sk === 'uq' ? trainerImg(t) : m.image || '';
+    const img = sk === 'uq' ? UQF.img : m.image || '';
     /* 11-14 망령 「커맨드 미션류」: 「이번 턴 … 『지령』의 효과를 【…】로 변경한다」 — 지금 효과를 걸지 않고 이번 턴 표만 세운다 (지령을 쓸 때 cmdChange 가 바꿔 건다) */
     {
       const e0 = String(x.p.eff || '');
@@ -10609,10 +10610,11 @@ window.OM_BATTLE_UI = (() => {
     const okT = await saveTr(tid, b0.trainers[tid], t);
     if (!okT) return;
     if (FBOR) await pBorrowSave(tid, [FBOR]);
+    const ORF = firerOf(t, ordOwner(t, key));
     if (String(((A().ST.state.rp || {}).cutin || {}).ord) !== '0')
-      cutFire('t:' + tid, trainerImg(t), `${t.name}의 지시!`, `『${name}』`, t.side === 'left' ? '#1f6fd1' : '#e3101f');
+      cutFire('t:' + tid, ORF.img, `${ORF.name}의 지시!`, `『${name}』`, t.side === 'left' ? '#1f6fd1' : '#e3101f');
     b.trainers[tid] = b0.trainers[tid];
-    await saveBattle(b0, b, f, { n: t.name, s: name, img: trainerImg(t) });
+    await saveBattle(b0, b, f, { n: t.name, s: name, img: ORF.img });
     if (RW) await A().set(['battle', 'rinne', 't', tid], null);
     else await A().set(['battle', 'cmds', tid, 'fired', mid, kind], key); /* ② 는 지난 턴 몫 — 이번 턴 「한 턴 하나」에 세지 않는다 */
     /* 11-03 21:54 망령 「4식이나 지령 발동할 때 효과도 UI 에 넣어서 나와야지」: 레디메이드 글이 비어 있으면 제작기 포텐셜 표(4식 · 6령 · 5계 · 영창 …)의 효과 글 */
@@ -10626,7 +10628,7 @@ window.OM_BATTLE_UI = (() => {
       'battle',
       {
         mid: m.id,
-        img: trainerImg(t),
+        img: ORF.img,
         eff: String(oeff)
           .replace(/<br\s*\/?>/g, '\n')
           .slice(0, 400)
@@ -21598,6 +21600,25 @@ window.OM_BATTLE_UI = (() => {
   function teamImgOf(t) {
     if (!t) return '';
     return t.teamPor || ((t.mates || []).length ? t.image || '' : '');
+  }
+  /* 12-21 망령 「합치면 포텐셜 발동할 때 이미지도 가장 먼저 등록된 애가 아니라 합산으로 하던가 … 아니면 해당 포텐셜 주인이 하게 하던지」:
+     함께 지시로 합친 트레이너가 고유 · 4식 · 지령을 쓸 때 컷인 · 로그에 나올 사람 {name, img}. owner = 그 포텐셜 주인의 이름
+     (고유의 from · 지시 열쇠 @N 의 coOrd 사람 · 맨 처음 사람은 name0). 주인을 가릴 수 없으면(같은 이름을 합친 4식 · 지령 등) 합친 그림과 합친 이름 */
+  function firerOf(t, owner) {
+    const mates = (t && t.mates) || [];
+    if (!mates.length) return { name: t ? t.name : '', img: trainerImg(t) };
+    const mate = owner ? mates.find(x => x && x.name === owner) : null;
+    if (mate) return { name: mate.name, img: mate.image || teamImgOf(t) };
+    if (owner && owner === t.name0) {
+      const stand = (t.stands || [])[+t.standActive || 0] || (t.stands || [])[0];
+      return { name: t.name0, img: (stand && stand.src) || t.image0 || t.image || '' };
+    }
+    return { name: t.name, img: teamImgOf(t) || trainerImg(t) };
+  }
+  /* 합친 4식 · 지령 열쇠(k@N)의 주인 이름 — @ 가 없으면 '' (맨 처음 사람 것이거나 같은 이름을 합친 것) */
+  function ordOwner(t, key) {
+    const at = String(key || '').split('@')[1];
+    return at ? (((t && t.coOrd) || [])[+at - 1] || {}).name || '' : '';
   }
   const potKey = n =>
     String(n || '')

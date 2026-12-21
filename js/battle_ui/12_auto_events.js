@@ -4102,6 +4102,25 @@
     if (!t) return '';
     return t.teamPor || ((t.mates || []).length ? t.image || '' : '');
   }
+  /* 12-21 망령 「합치면 포텐셜 발동할 때 이미지도 가장 먼저 등록된 애가 아니라 합산으로 하던가 … 아니면 해당 포텐셜 주인이 하게 하던지」:
+     함께 지시로 합친 트레이너가 고유 · 4식 · 지령을 쓸 때 컷인 · 로그에 나올 사람 {name, img}. owner = 그 포텐셜 주인의 이름
+     (고유의 from · 지시 열쇠 @N 의 coOrd 사람 · 맨 처음 사람은 name0). 주인을 가릴 수 없으면(같은 이름을 합친 4식 · 지령 등) 합친 그림과 합친 이름 */
+  function firerOf(t, owner) {
+    const mates = (t && t.mates) || [];
+    if (!mates.length) return { name: t ? t.name : '', img: trainerImg(t) };
+    const mate = owner ? mates.find(x => x && x.name === owner) : null;
+    if (mate) return { name: mate.name, img: mate.image || teamImgOf(t) };
+    if (owner && owner === t.name0) {
+      const stand = (t.stands || [])[+t.standActive || 0] || (t.stands || [])[0];
+      return { name: t.name0, img: (stand && stand.src) || t.image0 || t.image || '' };
+    }
+    return { name: t.name, img: teamImgOf(t) || trainerImg(t) };
+  }
+  /* 합친 4식 · 지령 열쇠(k@N)의 주인 이름 — @ 가 없으면 '' (맨 처음 사람 것이거나 같은 이름을 합친 것) */
+  function ordOwner(t, key) {
+    const at = String(key || '').split('@')[1];
+    return at ? (((t && t.coOrd) || [])[+at - 1] || {}).name || '' : '';
+  }
   const potKey = n =>
     String(n || '')
       .replace(/『|』/g, '')
