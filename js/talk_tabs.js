@@ -207,19 +207,19 @@ window.OM_TALK = (() => {
     mount();
     return true;
   }
-  /* 톡 탭에서 누른 「보내기」 — 보냈거나 막았으면 true (app.js sendChat 이 제 일을 건너뛴다) */
+  /* 톡 탭에서 누른 「보내기」 — 'sent'(보냄) · 'blocked'(막음 — 친 글은 입력칸에 남긴다) · ''(톡 탭이 아님 — app.js sendChat 이 제 일을 한다) */
   function send(text) {
     const id = cur();
     const talk = phoneTalk();
-    if (!id || !talk) return false;
+    if (!id || !talk) return '';
     const room = talk.rooms().find(x => x.id === id);
-    if (!room) return false;
+    if (!room) return '';
     if (!A().ST.role || !room.can) {
       A().toast('이 방에는 보낼 수 없다 — 방 사람이 아니다');
-      return true;
+      return 'blocked';
     }
     talk.send(id, text);
-    return true;
+    return 'sent';
   }
   /* 새 문자가 왔을 때 휴대폰(onSms)이 부른다: 그 방 탭을 보고 있으면 다시 그리고 true (휴대폰 알림 카드는 띄우지 않는다) */
   function onRow(roomId) {

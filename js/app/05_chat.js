@@ -226,8 +226,9 @@
     if (!t) return;
     LOGMINE = Date.now();
     /* 12-21 톡 탭에서는 휴대폰 문자로 보낸다 */
-    if (window.OM_TALK && window.OM_TALK.send(t)) {
-      inp.value = '';
+    const talked = window.OM_TALK ? window.OM_TALK.send(t) : '';
+    if (talked) {
+      if (talked === 'sent') inp.value = '';
       return;
     }
     const SY = chatSty();
