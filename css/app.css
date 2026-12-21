@@ -6201,3 +6201,34 @@ body[data-sys=sg] [data-rp="deck"]{display:none!important}
 .log .ph-bub.pic,.log .ph-msg.me .ph-bub.pic{background:transparent;padding:0}
 .log .ph-pic img{border-radius:12px}
 .log .ph-mn{color:var(--mute);font-size:11.5px}.log .ph-at{color:#ffcf6b}
+/* 12-21 방금 조작 되돌리기 — 위 띠 ↶ ▾ 와 조작 기록 창 (js/app/04_undo.js) */
+.undobtns{display:inline-flex;flex:none}
+.undobtns .btn{clip-path:none;padding-left:8px;padding-right:8px;font-size:16px;line-height:1.2}
+.undobtns #undoMore{padding-left:5px;padding-right:5px;font-size:11px;margin-left:-1px}
+.undobtns .btn.dim{opacity:.45}
+@media (max-width:760px){.top .undobtns #undoBtn{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:32px}}
+.undonote{margin-bottom:8px}
+.undolist{display:flex;flex-direction:column;gap:3px;max-height:60vh;overflow:auto}
+.undorow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);padding:7px 10px;cursor:pointer}
+.undorow small{flex:none;color:var(--mute);font-variant-numeric:tabular-nums}
+.undorow b{flex:1;min-width:0;font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.undorow i{flex:none;font-style:normal;font-size:12px;color:var(--mute)}
+.undorow.auto b{color:var(--mute)}
+.undorow.redo b{text-decoration:line-through;opacity:.65}
+.undorow:hover,.undorow:focus-visible{border-color:var(--red)}
+.undorow:hover i,.undorow:focus-visible i{color:var(--fg)}
+@media (max-width:760px){.undorow{padding:9px 8px;gap:7px}.undorow b{white-space:normal}}
+/* 12-21 끌어 옮기기(js/app/05_drag.js) — 따라오는 그림 · 놓을 자리 밝히기 */
+.dragghost{position:fixed!important;z-index:9999!important;pointer-events:none!important;transition:none!important;animation:none!important;opacity:.85!important;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5))}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.dragover{outline:3px solid var(--yel2,var(--yel));outline-offset:-3px}
+@media (hover:hover){.bench .mon.small[data-mon]:not(.secret),.area .mon.big[data-mon]>.pic{user-select:none}}
+/* 12-21 행동 순서 고치기 창 (js/battle_ui/06_order_edit.js) */
+.oelist{display:flex;flex-direction:column;gap:4px}
+.oerow{display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--panel2);border:1px solid var(--line)}
+.oerow.left{border-color:var(--left)}.oerow.right{border-color:var(--right)}
+.oerow>b{min-width:20px;text-align:center}
+.oerow .oename{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oerow.done .oename{opacity:.5}
+.oerow.now{box-shadow:0 0 0 2px var(--yel2,var(--yel))}
+.pic.dragghost{background-color:#222;background-size:cover;background-position:center;border:2px solid var(--yel2,var(--yel));border-radius:6px}

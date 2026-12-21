@@ -624,3 +624,17 @@ html[data-vt="sg"] .rpstage:not(.hasbg){background:radial-gradient(circle at 78%
 .sgb-ghostnote{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;border-radius:4px;background:#000b;color:#fff;font-size:10px;font-weight:500;line-height:15px}
 @media (max-width:640px){.sgb-ghost{width:32px;height:32px;margin-left:-16px;font-size:12px}.sgb-ghostnote{max-width:64px;font-size:9px}}
 @media (prefers-reduced-motion:reduce){.sgb-ghost{transition:none}}
+/* 12-21 끌어 옮기기 · 손보기 창 (js/sg_room/09_drag.js · 08_hand.js) */
+.sgb-area>.sgb-tk,.sgb-area>.sgb-ghost{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sgb-tk.dragghost,.sgb-ghost.dragghost{margin:0!important}
+.sgb-col.dragover,.sgb-wait.dragover{background-color:color-mix(in srgb,var(--yel,#ffd12e) 26%,transparent)}
+button.sgb-round{background:none;border:0;border-bottom:1px dotted currentColor;color:inherit;padding:0;cursor:pointer}
+.sgb-locks button{background:none;border:0;border-bottom:1px dotted currentColor;color:inherit;font:inherit;padding:0 2px;cursor:pointer}
+.sgb-hand{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.sgb-handname{flex:0 0 112px}
+.sgb-handnum{min-width:24px;text-align:center}
+.sgb-handpair{display:inline-flex;align-items:center;gap:4px;font-size:13px;margin-right:8px}
+.sgb-pick{font:inherit;font-size:13px;min-height:28px;padding:2px 10px;border:1px solid var(--line2,#555);background:var(--panel,#1a1a1a);color:var(--fg,#eee);cursor:pointer}
+.sgb-pick.on{background:var(--red,#e4002b);border-color:var(--red,#e4002b);color:#fff}
+.sgb-pick:disabled{opacity:.4;cursor:default}
+@media (max-width:640px){.sgb-handname{flex:1 0 100%}.sgb-pick{min-height:34px}}

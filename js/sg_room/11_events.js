@@ -60,6 +60,9 @@
     if (D.rend != null) return roundEnd();
     if (D.next != null) return nextRound(false);
     if (D.heldgo != null) return releaseHeld();
+    if (D.heldlist != null) return openHeld();
+    if (D.roundpick != null) return openRound();
+    if (D.hand) return openHand(D.hand);
     if (D.acted) return setActed(D.acted, !charOf(D.acted).acted);
     if (D.planopen != null) return openPlan();
     if (D.epilogue != null) return openEpilogue();
@@ -196,8 +199,10 @@
     noteExtraPick(id, +index, e.target.value);
   }
 
+  if (window.OM_APP) bindTokenDrag();
   return {
     render,
+    afterUndo,
     rpBar,
     myScene,
     logCard,

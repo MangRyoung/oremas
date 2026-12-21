@@ -95,6 +95,7 @@
     }
     WQ.sec = ST.secret;
     for (const [p, v] of ops) {
+      undoRecord(p.map(String), v);
       applyLocal(p, v);
       WQ.ops.push([p.map(String), v === undefined ? null : v]);
     }
@@ -311,6 +312,7 @@
   } /* 11-14: GM 몫이면 불러온 GM 계정(gmAcct)도 */ /* 11-07: 포켓몬 주인 자리 (없으면 GM) */
   async function sysLog(t, kind, extra) {
     const k = kind || 'sys';
+    const hand = undoHand();
     /* 11-22 망령 「【은폐】: 사용자가 따로 공개하지 않는 이상 시스템 로그에 공개하지 않을 수 있는 키워드」 — 【은폐】 효과가 발동한 줄은 주인 귓속말(gmPriv)로. 주인은 「출력」으로 공개할 수 있다 */
     if ((k === 'battle' || k === 'sys') && !(extra && (extra.privDone || extra.gmPriv))) {
       try {
@@ -377,6 +379,7 @@
       }
     }
     /* 11-05 일루젼: 변장 중인 포켓몬의 진짜 이름 · 그림을 공개 로그에서 가짜로 */ t = josa(t);
+    if (k === 'battle' || k === 'sys') undoName(hand, t);
     /* 10-26 망령: 같은 배틀 로그가 여러 길로 겹쳐 두 번 찍히던 것 — 6초 안에 똑같은 글이면 한 번만 */ if (k === 'battle') {
       const now = Date.now();
       if (LASTLOG.t === t && now - LASTLOG.at < 6000) return;

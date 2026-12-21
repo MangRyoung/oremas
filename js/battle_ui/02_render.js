@@ -15,6 +15,7 @@
   }
   function render(el) {
     fixStDesc();
+    bindBattleDrag();
     setTimeout(() => {
       try {
         dupWatch(ctx(), ctx().b);

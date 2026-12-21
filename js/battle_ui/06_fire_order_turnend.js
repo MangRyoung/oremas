@@ -2014,6 +2014,8 @@
       return;
     }
     const rest = O.slice(st);
+    if (auto && handMoved(rest)) return;
+    rest.forEach(o => delete o.hand);
     if (rest.some(o => o.pursuitHit)) return A().toast('따라가때리기가 걸린 차례가 남아 있어 다시 계산하지 않는다 — 초상을 눌러 손으로 옮긴다');
     const f = fieldOf(b);
     const trick = ((f.rooms || {})['트릭룸'] || 0) > 0;

@@ -1649,7 +1649,7 @@
       if (o.order !== 20) return '「' + esc(orderValueName(o.order)) + '」';
       return '「우선도 : ' + (o.prio > 0 ? '+' : '') + o.prio + '」';
     };
-    return `<div class="orderbox"><div class="ohead"><span class="olab">행동 순서</span><span class="small dim">${(b.orderNotes || []).length ? esc((b.orderNotes || []).join(' · ')) : '스피드 순 · 초상을 누르면 그 차례로'}</span><span class="sp"></span>${c.mgr ? `<button class="btn xs ghost" data-act="oprev">◀</button><span class="small">${Math.min(cur + 1, b.order.length)} / ${b.order.length}</span><button class="btn xs pri" data-act="onext">다음 행동 ▶</button><button class="btn xs ghost" data-act="oresort" title="아직 행동하지 않은 포켓몬만 지금 스피드 · 랭크 · 마비 · 트릭룸 · 순풍 등으로 다시 줄 세운다 (이미 행동한 차례와 지금 차례는 그대로)">순서 다시 계산</button>` : ''}</div>
+    return `<div class="orderbox"><div class="ohead"><span class="olab">행동 순서</span><span class="small dim">${(b.orderNotes || []).length ? esc((b.orderNotes || []).join(' · ')) : '스피드 순 · 초상을 누르면 그 차례로' + (c.mgr ? ' · 끌면 순서 바꾸기' : '')}</span><span class="sp"></span>${c.mgr ? `<button class="btn xs ghost" data-act="oprev">◀</button><span class="small">${Math.min(cur + 1, b.order.length)} / ${b.order.length}</span><button class="btn xs pri" data-act="onext">다음 행동 ▶</button><button class="btn xs ghost" data-act="oresort" title="아직 행동하지 않은 포켓몬만 지금 스피드 · 랭크 · 마비 · 트릭룸 · 순풍 등으로 다시 줄 세운다 (이미 행동한 차례와 지금 차례는 그대로)">순서 다시 계산</button><button class="btn xs ghost" data-act="oedit" title="차례를 앞뒤로 옮기고 · 빼고 · 더한다 (초상을 끌어서 옮겨도 된다)">고치기</button>` : ''}</div>
    <div class="ostrip">${b.order
      .map((o, i) => {
        const m = V(c, (b.mons || {})[o.mid] || {});

@@ -197,6 +197,7 @@
   });
   function openMobMenu() {
     const items = [
+      ['undoMore', '↶ 조작 기록 · 다시 하기'],
       ['skillBtn', '스킬 체크'],
       ['dexBtn', dexName(1, ST.seat)],
       ['ntBtn', '📓 세션 노트'],
@@ -258,7 +259,7 @@
    ${ST.role === 'gm' ? '<span class="badge gm">GM</span>' : ST.role === 'seat' ? `<span class="badge seat">${esc(ST.name)}</span>` : '<span class="badge">관전</span>'}
    <span class="tabs" id="sceneTabs"></span>
    <span class="sp"></span><span id="typingTop" class="typingtop"></span><span id="presence" class="presence" title="지금 접속 중인 사람 · 누르면 전체 목록 (내 이름 바꾸기도 여기서)"></span><span id="conn" class="small muted">○ 연결 중</span>
-   ${ST.role ? `<button class="btn sm ${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? 'pri' : ''}" id="skillBtn">스킬 체크${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? ' !' : ''}</button>${ST.role === 'seat' ? `<button class="btn sm" id="dexBtn" title="${esc(dexName(0, ST.seat))} · 해석 관리">${esc(dexName(1, ST.seat))}</button>` : ''}` : ''}<button class="btn sm" id="ntBtn" title="세션 노트">📓 노트</button><button class="btn sm" id="dbBtn">DB</button><button class="btn sm" id="rmBtn" title="레디메이드 (자동화 효과 사전)">레디메이드</button><button class="btn sm" id="seatBtn" title="${ST.role === 'gm' ? '자리 관리 — 자리 비우기 · 옮기기 (플레이어 · GM 링크는 ⚙ 설정 → 방 설정 → 방 칸)' : ST.asPlGm ? 'PL 로 볼 자리 고르기' : '자리 고르기'}">자리</button>
+   ${ST.role ? undoBtnsHtml() : ''}${ST.role ? `<button class="btn sm ${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? 'pri' : ''}" id="skillBtn">스킬 체크${window.OM_SKILL_UI && window.OM_SKILL_UI.pending() ? ' !' : ''}</button>${ST.role === 'seat' ? `<button class="btn sm" id="dexBtn" title="${esc(dexName(0, ST.seat))} · 해석 관리">${esc(dexName(1, ST.seat))}</button>` : ''}` : ''}<button class="btn sm" id="ntBtn" title="세션 노트">📓 노트</button><button class="btn sm" id="dbBtn">DB</button><button class="btn sm" id="rmBtn" title="레디메이드 (자동화 효과 사전)">레디메이드</button><button class="btn sm" id="seatBtn" title="${ST.role === 'gm' ? '자리 관리 — 자리 비우기 · 옮기기 (플레이어 · GM 링크는 ⚙ 설정 → 방 설정 → 방 칸)' : ST.asPlGm ? 'PL 로 볼 자리 고르기' : '자리 고르기'}">자리</button>
    ${
      ST.role === 'gm'
        ? `<button class="btn sm ghost" id="asPlBtn" title="다시 들어가지 않고 권한만 PL 로 — 고른 트레이너 눈으로 본다 (GM 비밀값은 그대로). 고른 자리는 이 브라우저에 기억돼 다음에도 그 자리로 들어온다 · 「GM 으로」를 누르면 잊는다">PL 로</button>`
@@ -308,6 +309,7 @@
       pr.onclick = () => {
         openWho();
       };
+    bindUndoBtns();
     const sk = $('#skillBtn');
     if (sk) sk.onclick = () => window.OM_SKILL_UI.open();
     const dxb = $('#dexBtn');

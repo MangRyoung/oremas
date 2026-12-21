@@ -1751,6 +1751,8 @@
       }
       case 'oresort':
         return resortOrder();
+      case 'oedit':
+        return openOrderEdit();
       case 'turnend':
         return endFlow();
       case 'resetcmd':
