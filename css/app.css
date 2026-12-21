@@ -6126,7 +6126,7 @@ body[data-sys=sg] [data-rp="deck"]{display:none!important}
  .mkh-bspk .bspk{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
  .mkh-bspk .bspk-h{flex:none;gap:8px}
  .mkh-bspk .bspk-opt input[type=range]{width:90px}
- .mkh-bspk .bspk-row{flex:1 1 auto;flex-wrap:wrap;align-items:center;gap:4px;margin-top:0;min-width:0}
+ .mkh-bspk .bspk-row{flex:1 1 0;flex-wrap:wrap;align-items:center;gap:4px;margin-top:0;min-width:0;overflow:visible;padding:0}
  .mkh-bspk .bspk-row .spk{flex-direction:row;gap:5px;min-width:0;padding:2px 8px 2px 3px;border-radius:999px;font-size:12px}
  .mkh-bspk .bspk-row .spk i{width:22px;height:22px;font-size:10px;border-width:1px}
  .mkh-bspk .bspk-row .spk.add i{font-size:14px}
