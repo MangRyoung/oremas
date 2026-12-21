@@ -1346,7 +1346,8 @@
           ? `<button class="btn xs ghost" data-act="stx" data-tid="${tid}" title="PT 요약 — 포켓몬 · 소지품 착용 · 소지품 소켓">요약</button>`
           : ''; /* 10-27 망령: 「현황」 → 「요약」, 카드 옆으로 */
       const cb = cardBtn(c, tid);
-      return cb || sm || sb ? `<div class="tbtns tbtns-own">${cb}${sb}<span class="sp"></span>${sm}</div>` : '';
+      const ob = outBtn(c, tid);
+      return cb || sm || sb || ob ? `<div class="tbtns tbtns-own">${cb}${sb}${ob}<span class="sp"></span>${sm}</div>` : '';
     };
     const items = ids
       .map((tid, ti) => {
@@ -1380,10 +1381,9 @@
             ((t.mates || []).length || (multi && ti === 0)) && A().canTeamPor && A().canTeamPor(tid)
               ? `<button class="btn xs ghost tnmini" data-act="teampor" data-tid="${tid}" title="여럿이 함께 든 그림을 메인 트레이너 그림 · 시합 개시 VS 컷인으로">팀 그림</button>`
               : '';
-          /* 12-21 PL 제보 「앉은 자리에서 나가는 버튼은 하나 있었음 좋겠네요 — 비우기 말고는 방법이 없어」: 이 트레이너만 배틀에서 내린다 (app unloadTrainer) */
-          const out = `<button class="btn xs ghost tnmini" data-act="unload" data-tid="${tid}" title="이 트레이너와 파티만 배틀에서 뺀다 — 시트는 그대로 남는다">나가기</button>`;
-          /* 11-09 망령 「줄이 밀렸잖아」: 강제 발동 토글도 자주 안 쓰니 이름 줄 (필드 · SP 옆) */
-          return `<span class="tnmore">${tp}${fe}${sp}${ff}${out}</span>`;
+          /* 11-09 망령 「줄이 밀렸잖아」: 강제 발동 토글도 자주 안 쓰니 이름 줄 (필드 · SP 옆) */ return fe || sp || ff || tp
+            ? `<span class="tnmore">${tp}${fe}${sp}${ff}</span>`
+            : '';
         })()}</div>
      <div class="rk4">${['지시', '육성', '통솔', '능력'].map(k => `<span><small>${k}</small><b>${esc(t.ranks[k] || '-')}</b></span>`).join('')}</div>${o || coOf(c, tid).length ? `<div class="tr">${o ? `<span class="who">${esc(o.name)}</span>` : ''}${coHtml(c, tid)}</div>` : ''}</div>
      </div>${perT(tid)}${(() => {
@@ -1449,10 +1449,17 @@
         ids.length === 1 && stxOk(c, ids[0]) && window.OM_STATUS_UI
           ? `<button class="btn xs ghost" data-act="stx" data-tid="${ids[0]}" title="PT 요약 — 포켓몬 · 소지품 착용 · 소지품 소켓">요약</button>`
           : '';
-      return sm || cb || sb ? `<div class="shead2">${cb}${sb}<span class="sp"></span>${sm}</div>` : '';
+      const ob = ids.length === 1 ? outBtn(c, ids[0]) : '';
+      return sm || cb || sb || ob ? `<div class="shead2">${cb}${sb}${ob}<span class="sp"></span>${sm}</div>` : '';
     })()}${items || '<div class="aempty small">트레이너 없음' + (canLoad(c) ? ` — <button class="btn xs pri" data-act="load" data-side="${side}">+ 파티 불러오기</button>` : ' — 진행하는 사람이 파티를 불러온다') + '</div>'}${sidePanel(c, side, ready)}</div>`;
   }
   /* 벤치 아래 빈 곳: 그 진영이 입력해 둔 지시 현황. 내 트레이너(GM 은 볼 수 있는 것 전부)는 편집 중인 지시를, 남의 것은 공개된 만큼만 */
+  /* 12-21 PL 제보 「앉은 자리에서 나가는 버튼은 하나 있었음 좋겠네요 — 비우기 말고는 방법이 없어」: 이 트레이너만 배틀에서 내린다 (app unloadTrainer).
+     같은 날 망령 「줄을 뭉개고 있음」: 이름 줄이 아니라 카드 · 요약 줄에 둔다 */
+  function outBtn(c, tid) {
+    if (!(c.gm || tid === c.seat || ownT(c, tid))) return '';
+    return `<button class="btn xs ghost" data-act="unload" data-tid="${tid}" title="이 트레이너와 파티만 배틀에서 뺀다 — 시트는 그대로 남는다">나가기</button>`;
+  }
   function cardBtn(c, tid) {
     {
       const R3 = window.OM_SK3R;
@@ -1462,7 +1469,7 @@
         const n = R3.heldOf
           ? R3.heldOf(tid)
           : null; /* 11-04 19:46 망령 「카드 눌렀을 때 UI 는 지금 룰적으로 — 큰 창 · 코스트 필요 없다」: 은열쇠 네 칸 작은 창 */
-        return `<button class="btn xs ghost cardtg ${n ? '' : 'empty'}" data-act="sk3one" data-tid="${tid}" title="은열쇠 카드 — 체크 · 던전 · 배틀 · 예비 (배틀 카드는 자기 포켓몬에게만)">🗝 카드 <b>${n == null ? '-' : n + '/4'}</b></button>`;
+        return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="sk3one" data-tid="${tid}" title="은열쇠 카드 — 체크 · 던전 · 배틀 · 예비 (배틀 카드는 자기 포켓몬에게만)">🗝 카드 <b>${n == null ? '-' : n + '/4'}</b></button>`;
       }
     }
     const D = window.OM_DECK_UI;
@@ -1470,7 +1477,7 @@
     const own = c.gm || tid === c.seat || ownT(c, tid);
     if (!own) return '';
     const n = D.handCount(tid);
-    return `<button class="btn xs ghost cardtg ${n ? '' : 'empty'}" data-act="cards" data-tid="${tid}" title="손패에서 카드를 쓴다 · 무덤(버린 카드)에서 되돌리기도 여기서">🃏 카드 <b>${n}</b></button>`;
+    return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="cards" data-tid="${tid}" title="손패에서 카드를 쓴다 · 무덤(버린 카드)에서 되돌리기도 여기서">🃏 카드 <b>${n}</b></button>`;
   }
   function sidePanel(c, side, ready) {
     const b = c.b;

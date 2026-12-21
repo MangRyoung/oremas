@@ -77,6 +77,7 @@ html[data-vt="sg"] .side .log .lognew{color:rgba(16,12,1,1)!important}
 html[data-vt="sg"] .bdlt.over{color:rgba(16,12,1,1)!important}
 html[data-vt="sg"] .cmdfab[data-badge]:not([data-badge=""])::after{color:rgba(16,12,1,1)!important}
 html[data-vt="sg"] .gmk-tab.on{color:rgba(16,12,1,1)!important}
+html[data-vt="sg"] .log .ph-msg.me .ph-bub{color:rgba(16,12,1,1)!important}
 html[data-vt="sg"] .bbs-dot{color:rgba(16,12,1,1)!important}
 html[data-vt="sg"] .sgb-card>b em{color:rgba(16,12,1,1)!important}
 html[data-vt="sg"] .sgb-tabs button.on{color:rgba(16,12,1,1)!important}
