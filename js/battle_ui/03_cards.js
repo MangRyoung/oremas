@@ -939,13 +939,20 @@
     }
     return null;
   }
+  /* 12-21 망령 「지금 걸린거 해제시켜둬」: 고치기 전 판정으로 잘못 걸린 잠금은 읽을 때 버린다 —
+     그 포켓몬에게 A-1 대가가 없거나(합류한 사람의 각성체), 「타입 변경」으로 걸렸는데 원래 타입이 다 남아 있으면(타입 추가) 무효 */
+  function a1LockStale(b, m, lock) {
+    const M = misagCtx(b, m).M;
+    if (!M || !(M.items || []).some(x => x.key === 'A-1')) return true;
+    return /타입 변경/.test(String(lock.why || '')) && !typeLost(m);
+  }
   function misagA1(b, m) {
     {
       const ts = tstopBy(b, m);
       if (ts) return `「타임」이 발동한 턴 — ${ts.name} 이외는 이번 턴 행동 불능 (교대는 된다)`;
     }
     const L = m && m.a1Lock;
-    if (!L || +L.t !== (+(b || {}).turn || 0)) return '';
+    if (!L || +L.t !== (+(b || {}).turn || 0) || a1LockStale(b, m, L)) return '';
     return `각성체 대가 A-1 — 지난 턴 종료 때 ${String(L.why || '')
       .replace(/^각성체 대가 A-1 — /, '')
       .replace(/\s*행동 불능$/, '')} → 이번 턴 행동 불능 (교대는 된다)`;
