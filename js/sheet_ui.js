@@ -2521,7 +2521,7 @@ window.OM_SHEET_UI = (() => {
         }
         keepNoble(m, om);
         if (!(m.fields || []).length && (om.fields || []).length) m.fields = om.fields;
-        if (!(m.forms || []).length && (om.forms || []).length) m.forms = om.forms;
+        if (!(m.forms || []).length) m.forms = roomForms(om.forms);
         recalc(m, trainer);
       }
       r.mons[m.id] = m;
@@ -2529,6 +2529,12 @@ window.OM_SHEET_UI = (() => {
     if (trainer.wild) trainer.folderName = '';
     r.trainers[trainer.id] = trainer;
     return { r0, r, trainer, mons, old };
+  }
+  /* 12-21 망령 「(일루젼 폼) 현재 삭제한 상태여도 나오는 거라 … 지워둬」: 제작기에 폼이 없을 때 방의 옛 폼을 통째로 지키던 것 —
+     제작기에서 온 폼(가져올 때 mk 표시 · 그 전 것은 가져오기만 붙이는 exRep 칸으로 가림)은 제작기에서 지우면 같이 사라지고, 방 시트에서 직접 만든 폼만 남긴다 */
+  function roomForms(forms) {
+    const kept = (forms || []).filter(f => f && !f.mk && !('exRep' in f));
+    return kept.length ? kept : null;
   }
   async function commitTrainer(P, quiet) {
     const { r0, r, trainer, mons, old } = P;

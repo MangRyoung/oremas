@@ -607,7 +607,8 @@ window.OM_IMPORT = (() => {
                 x.auto ? { auto: String(x.auto).slice(0, 1500) } : {}
               )
             ),
-          exRep: !!f.exRep
+          exRep: !!f.exRep,
+          mk: true /* 12-21 제작기에서 온 폼 표시 — 제작기에서 지우면 방에서도 사라지게 (sheet_ui roomForms) */
         };
       });
     return out.length ? out : null;
