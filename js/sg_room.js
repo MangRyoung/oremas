@@ -4760,8 +4760,7 @@ window.OM_SG_UI = (() => {
     const before = chars().find(c => c.name === row.holder);
     const after = chars().find(c => c.name === name);
     row.holder = name;
-    const camp = await window.OM_NOTES.linked();
-    await S().ntPut(camp.id, noteSecret(camp.id), 'sgplan', planId, plan, 'gm');
+    await savePlan(planId, plan);
     if (listKey === 'prizes' && row.n) {
       const ops = [];
       if (before) ops.push([path(before.id, 'items'), withBasics(before.items).filter(it => it.n !== row.n)]);
@@ -4774,15 +4773,80 @@ window.OM_SG_UI = (() => {
         ]);
       if (ops.length) await A().setMany(ops);
     }
-    A().sysLog(`【${listKey === 'prizes' ? '프라이즈' : '에니그마'}】 ${row.n || ''} — 가진 사람: ${name || '아무도 없음'}`, 'battle');
+    A().sysLog(`【${BOX_LABEL[listKey]}】 ${row.n || ''} — 가진 사람: ${name || '아무도 없음'}`, 'battle');
   }
-  function planBoxHtml(plan, listKey, label) {
-    return (plan[listKey] || [])
-      .map(
-        (row, i) =>
-          `<div class="sgb-nin"><div class="sgb-ninhead"><b>${esc(row.n || '')}</b><span class="sgb-tag">${label}</span><span class="sgb-sp"></span>${holderSelectHtml(listKey, i, row.holder)}<button type="button" class="btn xs" data-planshow="${listKey}|${i}" title="이름과 공개 글만 채팅에 내요">공개 글 내기</button></div>${row.pub ? `<div class="sgb-ninfx pre">${esc(row.pub)}</div>` : ''}${row.secret ? `<div class="sgb-ninfx pre"><b>비밀(GM)</b> ${esc(row.secret)}</div>` : ''}</div>`
-      )
+  /* 12-23 망령 「프라이즈랑 에니그마도 추가비밀 … 공개 비공개(전체 비밀 추가비밀마다) … PC들한테 보여주는 기능」: 줄의 조각(이름 · 공개 글 / 비밀 / 추가 비밀마다)을
+     「모두」는 채팅에, 닌자 한 명은 귓속말로 보낸다. 보여 준 사람은 도안에 적히고 세션 노트의 PL 화면(kind sgshow)에도 같이 뜬다 — 규칙은 노트 js/sg_db.js boxPieces · syncShown 한 벌 */
+  async function savePlan(planId, plan) {
+    const camp = await window.OM_NOTES.linked();
+    const secret = noteSecret(camp.id);
+    const kind = X().SHOW_KIND;
+    await S().ntPut(camp.id, secret, 'sgplan', planId, plan, 'gm');
+    const docs = await S().ntDocs(camp.id, secret, [kind]);
+    await X().syncShown({
+      planId,
+      plan,
+      have: docs.filter(d => d.kind === kind),
+      put: (id, data, vis) => S().ntPut(camp.id, secret, kind, id, data, vis),
+      del: id => S().ntDel(camp.id, secret, kind, id)
+    });
+  }
+  const BOX_LABEL = { prizes: '프라이즈', enigmas: '에니그마' };
+  function planPieceHtml(at, piece) {
+    const people = [[X().SEEN_ALL, '모두']].concat(
+      chars()
+        .filter(c => c.side !== 'right')
+        .map(c => [c.id, c.name])
+    );
+    const chips = people
+      .map(([who, name]) => {
+        const seen = X().seenBy(piece.to, who);
+        const byAll = who !== X().SEEN_ALL && piece.to.includes(X().SEEN_ALL);
+        return `<button type="button" class="sgb-chip ${seen ? 'seen' : ''}" ${byAll ? 'disabled' : ''} aria-pressed="${seen}" data-planpiece="${at}|${piece.key}|${esc(who)}" title="${seen ? '이미 보여 줬어요 — 누르면 세션 노트에서 다시 가려요(채팅에 나간 글은 남아요)' : '눌러서 보여 줘요'}">${seen ? '✓ ' : ''}${esc(name)}</button>`;
+      })
       .join('');
+    return `<div class="sgb-piece"><div class="sgb-ninfx pre"><b>${esc(piece.name)}</b> ${esc(piece.text)}</div><div class="sgb-pieceto"><span class="small muted">보여 주기</span>${chips}</div></div>`;
+  }
+  function planBoxHtml(plan, listKey) {
+    return (plan[listKey] || [])
+      .map((row, i) => {
+        const pieces = X()
+          .boxPieces(row)
+          .filter(piece => piece.key === 'pub' || piece.text)
+          .map(piece => planPieceHtml(`${listKey}|${i}`, piece))
+          .join('');
+        return `<div class="sgb-nin"><div class="sgb-ninhead"><b>${esc(row.n || '')}</b><span class="sgb-tag">${BOX_LABEL[listKey]}</span><span class="sgb-sp"></span>${holderSelectHtml(listKey, i, row.holder)}</div>${pieces}</div>`;
+      })
+      .join('');
+  }
+  const planBoxesHtml = plan => planBoxHtml(plan, 'prizes') + planBoxHtml(plan, 'enigmas');
+  async function tellPiece(listKey, row, piece, who) {
+    const title = `【${BOX_LABEL[listKey]}】 ${row.n || ''}${piece.key === 'pub' ? '' : ' — ' + piece.name}`;
+    const text = title + (piece.text ? '\n' + piece.text : '');
+    if (who === X().SEEN_ALL) return A().sysLog(text, 'battle');
+    const name = (charOf(who) || {}).name || who;
+    await S().addLog(A().ST.room, A().ST.secret, 'whisper', 'GM', { t: text, to: who, toName: name });
+    A().toast(`${name}에게 귓속말로 보여 줬어요`);
+  }
+  /* 도안에 먼저 적고(실패하면 채팅에도 안 나간다) 보낸다. 이미 보여 준 것을 누르면 거둔다 */
+  async function togglePiece(planId, plan, at) {
+    const [listKey, i, key, ...rest] = at.split('|');
+    const who = rest.join('|');
+    const row = plan[listKey][+i];
+    const before = JSON.parse(JSON.stringify(row));
+    const piece = X()
+      .boxPieces(row)
+      .find(p => p.key === key);
+    const on = !piece.to.includes(who);
+    X().showPiece(row, key, who, on);
+    try {
+      await savePlan(planId, plan);
+    } catch (e) {
+      plan[listKey][+i] = before;
+      return A().toast('보여 주지 못했어요: ' + e.message);
+    }
+    if (on) return tellPiece(listKey, row, piece, who);
+    A().toast('세션 노트에서 다시 가렸어요 — 채팅에 나간 글은 남아 있어요');
   }
   async function sendHandout(plan, id) {
     const c = charOf(id);
@@ -4803,14 +4867,13 @@ window.OM_SG_UI = (() => {
     }
     const cur = pickedPlan(all);
     const plan = cur.data;
-    const boxes = planBoxHtml(plan, 'prizes', '프라이즈') + planBoxHtml(plan, 'enigmas', '에니그마');
     /* 17:52 점검: 도안의 사이클 수와 방의 사이클 수가 다르면 맞추는 단추 */
     const cycleFix =
       (+plan.cycles || 3) !== cycleMax()
         ? `<div class="sgb-actline"><span class="small">도안은 ${+plan.cycles || 3}사이클, 이 방은 ${cycleMax()}사이클이에요.</span><button type="button" class="btn xs pri" data-plancycle="${+plan.cycles || 3}">방을 ${+plan.cycles || 3}사이클로 맞추기</button></div>`
         : '';
     const modal = A().openModal(
-      `<div class="mhead"><h2>도안${plan.title ? ' — ' + esc(plan.title) : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">GM 만 보는 창이에요. 고치기는 세션 노트의 「시나리오 → 도안」에서.</div>${planPickHtml(all, cur)}${cycleFix}${sumBlock('핸드아웃', planHandHtml(plan))}${sumBlock('페이즈 이벤트', planEventsHtml(plan))}${sumBlock('프라이즈 · 에니그마', boxes)}`
+      `<div class="mhead"><h2>도안${plan.title ? ' — ' + esc(plan.title) : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="sgb-note">GM 만 보는 창이에요. 고치기는 세션 노트의 「시나리오 → 도안」에서.</div>${planPickHtml(all, cur)}${cycleFix}${sumBlock('핸드아웃', planHandHtml(plan))}${sumBlock('페이즈 이벤트', planEventsHtml(plan))}${sumBlock('프라이즈 · 에니그마', `<div data-planboxes>${planBoxesHtml(plan)}</div>`)}`
     );
     modal.addEventListener('change', async e => {
       if (e.target.dataset.planpick != null) {
@@ -4822,7 +4885,7 @@ window.OM_SG_UI = (() => {
       const [listKey, i] = e.target.dataset.planholder.split('|');
       setHolder(cur.id, plan, listKey, +i, e.target.value);
     });
-    modal.addEventListener('click', e => {
+    modal.addEventListener('click', async e => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.planhand) return sendHandout(plan, b.dataset.planhand);
@@ -4834,10 +4897,12 @@ window.OM_SG_UI = (() => {
         const [key, index] = b.dataset.planevent.split('|');
         return A().sysLog(`【이벤트】 ${((plan.events || {})[key] || [])[+index].n || ''}`, 'battle');
       }
-      if (!b.dataset.planshow) return;
-      const [listKey, i] = b.dataset.planshow.split('|');
-      const row = plan[listKey][+i];
-      A().sysLog(`【${listKey === 'prizes' ? '프라이즈' : '에니그마'}】 ${row.n || ''}${row.pub ? '\n' + row.pub : ''}`, 'battle');
+      if (!b.dataset.planpiece) return;
+      const box = modal.querySelector('[data-planboxes]');
+      box.inert = true;
+      await togglePiece(cur.id, plan, b.dataset.planpiece);
+      box.inert = false;
+      box.innerHTML = planBoxesHtml(plan);
     });
   }
   /* ── 조각 10_sum.js — 참전 줄 · 한 장 요약 ── */

@@ -638,3 +638,8 @@ button.sgb-round{background:none;border:0;border-bottom:1px dotted currentColor;
 .sgb-pick.on{background:var(--red,#e4002b);border-color:var(--red,#e4002b);color:#fff}
 .sgb-pick:disabled{opacity:.4;cursor:default}
 @media (max-width:640px){.sgb-handname{flex:1 0 100%}.sgb-pick{min-height:34px}}
+/* 12-23 도안 창: 프라이즈 · 에니그마 조각마다 보여 주기 (js/sg_room/10_plan.js) */
+.sgb-piece{border-top:1px solid var(--line,#333);padding:4px 0 6px}
+.sgb-pieceto{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.sgb-chip.seen{border-color:var(--ok,#3ddc84);color:var(--ok,#3ddc84)}
+.sgb-chip:disabled{opacity:.55;cursor:default}
