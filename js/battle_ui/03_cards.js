@@ -869,7 +869,7 @@
     const mates = Object.values(b.mons || {}).filter(x => x && x.tid === m.tid && (x.otid || '') === owner);
     if (!owner) return { M: t.misag || null, two: !!t.two, mates };
     const mate = (t.mates || []).find(x => x && x.id === owner) || {};
-    const sheet = (((A().ST.state.roster || {}).trainers || {})[owner]) || {};
+    const sheet = ((A().ST.state.roster || {}).trainers || {})[owner] || {};
     return { M: mate.misag || sheet.misag || null, two: !!sheet.two, mates };
   }
   /* 10-28 망령: 미사그 대학 (4+2) 각성체 대가 — 제작기 「각성체 대가」의 통솔 항목으로 포텐셜 발동을 막는다. 항목 이름 B-2 · A-1 · A-2 로 판정

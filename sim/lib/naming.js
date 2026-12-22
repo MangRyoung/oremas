@@ -675,18 +675,16 @@ function mCands(rng, ty, clips, ends, g, clipsEn, beast, style) {
       const rt = [...r].slice(-1)[0];
       if (!(hasBat(rt) || rt === '스') || hangul(c) < 2) continue;
       out.push(fin(c + rt));
-    } /* 조각 + 뿌리 끝(받침 · 센소리만)  모스칸 · 셸론 — 「리자루 · 불프모」 같은 건 뺌 */
-    else if (y < 0.7) out.push(fin(m + c)); /* 외신 + 조각        니아폭스 · 크솔몰 */
+    } /* 조각 + 뿌리 끝(받침 · 센소리만)  모스칸 · 셸론 — 「리자루 · 불프모」 같은 건 뺌 */ else if (y < 0.7)
+      out.push(fin(m + c)); /* 외신 + 조각        니아폭스 · 크솔몰 */
     else if (y < 0.86) {
       const r1 = [...r][0];
       if (!hasBat(r1)) continue;
       out.push(fin(r1 + c));
-    } /* 뿌리 첫 음절(받침 있는 것만) + 조각  녹펠리 · 칼울프 — 「에캣드 · 미램프」 뺌 */
-    else if (g !== 'C') {
+    } /* 뿌리 첫 음절(받침 있는 것만) + 조각  녹펠리 · 칼울프 — 「에캣드 · 미램프」 뺌 */ else if (g !== 'C') {
       const n0 = r + m;
       out.push(hangul(n0) >= 4 ? n0 : n0 + e);
-    } /* 뿌리 + 외신 (B/A)   녹스엘드 · 마레샤그 */
-    else out.push(fin(r + c));
+    } /* 뿌리 + 외신 (B/A)   녹스엘드 · 마레샤그 */ else out.push(fin(r + c));
   }
   return out.filter(Boolean);
 }

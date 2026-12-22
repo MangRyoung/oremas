@@ -214,8 +214,7 @@
       else if (au.failHit && (+atk.hitT === T || (atk.lastTaken && atk.lastTaken.hit && +atk.lastTaken.turn === T))) why = '이번 턴 공격을 받아';
       else if (au.failNoAtk && d0 && d0 !== atk && !ordAtk(b, d0)) why = `${d0.name}이(가) 공격하지 않아`;
       else if (au.failLate && d0 && d0 !== atk && actedB4(b, d0)) why = `${d0.name}이(가) 먼저 행동해서`;
-      /* 11-23 망령 「응」: 「트림」(나무열매를 소모한 상태가 아니면) · 「추월」(대상이 「미래예지」 상태가 아니면)의 실패를 판정 — 구문 「실패무시 기술:X」가 걸려 있으면 넘긴다 */
-      else if (
+      /* 11-23 망령 「응」: 「트림」(나무열매를 소모한 상태가 아니면) · 「추월」(대상이 「미래예지」 상태가 아니면)의 실패를 판정 — 구문 「실패무시 기술:X」가 걸려 있으면 넘긴다 */ else if (
         (au.failNoBerry || au.failNoSt) &&
         (() => {
           if (nofailOk(atk, mv, d0)) return false;
@@ -232,8 +231,7 @@
       ) {
       } else if (au.onlyVs && d0 && !(au.onlyVsL || [au.onlyVs]).some(t => tysOf(d0).includes(t)))
         why = `${d0.name}이(가) 「${(au.onlyVsL || [au.onlyVs]).map(t => S().typeKo(t)).join(' · ')}」 타입이 아니라`;
-      /* 11-25 망령 「불꽃특공 화상은 불꽃도 걸려야」: 「반동 : 화상」 기술은 자신이 「화상」이 될 수 없으면 실패 — 기술 글(비고)에 「「타입 : 불꽃」이라도 「화상」」이면 불꽃 타입 면역만 넘긴다 */
-      else if (
+      /* 11-25 망령 「불꽃특공 화상은 불꽃도 걸려야」: 「반동 : 화상」 기술은 자신이 「화상」이 될 수 없으면 실패 — 기술 글(비고)에 「「타입 : 불꽃」이라도 「화상」」이면 불꽃 타입 면역만 넘긴다 */ else if (
         RCB_RE.test(String(mv.eff || '')) &&
         FX() &&
         FX().canState &&
@@ -757,9 +755,7 @@
       if (t1 && t1 !== '-' && (moveTypes || []).includes(t1)) NUL = '룬';
     }
     /* 와이드가드(「전체기 방어」): 그 진영이 받는 전체기(대상 2체 이상 · 범위가 전체인 기술)를 막는다 — 같은 편 전체기도 */ const wideBlock =
-      def !== atk &&
-      +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 &&
-      spreadMove(mv, multiTarget);
+      def !== atk && +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 && spreadMove(mv, multiTarget);
     /* 11-22 망령 「특성 엔진 처리」: 너럭바위 = 【방호】/아군이 「타입 : 바위」일 때 아군 전체에 대한 「전체기」를 무효화 (그 편 필드에 너럭바위 + 다른 바위 타입 아군) · 프렌드쉽 = 아군에 대한 「전체기」가 반드시 빗나간다 (같은 편끼리 맞는 전체기) */
     const SPRD = spreadMove(mv, multiTarget);
     const rockH =

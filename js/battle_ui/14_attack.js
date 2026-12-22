@@ -162,7 +162,12 @@
   /* 때리는 쪽에 살아 있는 방호 무시 줄: p = 포켓몬 【방호】(방호무시) · t = 트레이너 고유의 【방호】(트레이너방호무시 — 삼각).
      12-21 망령 「삼각은 이것(트레이너 고유의 【방호】)도 뚫어」 */
   function hoOn(atk) {
-    const mods = FX() && FX().liveMods ? FX().liveMods(atk).filter(e => e && e.kind === 'boost') : [];
+    const mods =
+      FX() && FX().liveMods
+        ? FX()
+            .liveMods(atk)
+            .filter(e => e && e.kind === 'boost')
+        : [];
     return { p: mods.some(e => e.hoi), t: mods.some(e => e.hot) };
   }
   /* 이름이 name 인 맞는 쪽 포텐셜이 【방호】인가 — 'p' 포켓몬 것(공용 포텐셜 표 포함) · 't' 트레이너 고유 · '' 아님 */

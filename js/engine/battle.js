@@ -349,8 +349,13 @@ window.OM_BATTLE = (() => {
     }
     let value = pick.v;
     if (o.force != null && o.force !== '') value = +o.force;
-    /* 11-22 망령 「특성 엔진 처리」 — 역설: 받는 「상성 : 2배~8배」와 「1/2~1/8배」의 최종 상성이 반대 (2↔1/2 · 4↔1/4 · 8↔1/8, 1배 · 0배는 그대로). o.mold(특성 무시)면 안 뒤집는다 */
-    else if (!o.mold && abName(def) === '역설' && value > 0 && value !== 1) value = 1 / value;
+    /* 11-22 망령 「특성 엔진 처리」 — 역설: 받는 「상성 : 2배~8배」와 「1/2~1/8배」의 최종 상성이 반대 (2↔1/2 · 4↔1/4 · 8↔1/8, 1배 · 0배는 그대로). o.mold(특성 무시)면 안 뒤집는다 */ else if (
+      !o.mold &&
+      abName(def) === '역설' &&
+      value > 0 &&
+      value !== 1
+    )
+      value = 1 / value;
     return { value, type: pick.type, stab: pick.stab, all: vals };
   }
 

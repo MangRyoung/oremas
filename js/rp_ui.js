@@ -899,8 +899,7 @@ window.OM_RP_UI = (() => {
             : bub[w2 === 'l' ? 'r' : 'l']
               ? { v: w2, src: bub[w2 === 'l' ? 'r' : 'l'], flip: 1 }
               : { v: w2, src: DEF('l'), flip: w2 === 'r' ? 1 : 0 };
-        } /* 좌우 분리: 가운데 화자도 한쪽 꼬리 그림으로 */
-        else if (inDg || (sl !== 'left' && sl !== 'right')) {
+        } /* 좌우 분리: 가운데 화자도 한쪽 꼬리 그림으로 */ else if (inDg || (sl !== 'left' && sl !== 'right')) {
           skin = { v: 'm', src: bub.m || DEF('m') };
           if (inDg && (sl === 'left' || sl === 'right')) skin.at = sl;
         } /* 10-26 망령: 던전에선 가운데 말풍선 그림을 쓰되 자리는 말하는 사람 위로 (skin.at → 아래에서 스탠딩 가운데에 맞춘다) */ else if (bub[want])

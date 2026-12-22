@@ -2217,8 +2217,7 @@ window.OM_BATTLE_UI = (() => {
         const on = teraOn(def);
         p = on ? 240 : 120;
         why = on ? '대상이 「테라스탈」 상태 — 위력 2배' : '대상이 테라스탈 아님';
-      } /* 11-02 망령 */
-      else if (k === 'grass') {
+      } /* 11-02 망령 */ else if (k === 'grass') {
         const bh = +(def.base || [])[0] || 0;
         p = 20;
         for (const [t, v] of [
@@ -3453,7 +3452,7 @@ window.OM_BATTLE_UI = (() => {
     const mates = Object.values(b.mons || {}).filter(x => x && x.tid === m.tid && (x.otid || '') === owner);
     if (!owner) return { M: t.misag || null, two: !!t.two, mates };
     const mate = (t.mates || []).find(x => x && x.id === owner) || {};
-    const sheet = (((A().ST.state.roster || {}).trainers || {})[owner]) || {};
+    const sheet = ((A().ST.state.roster || {}).trainers || {})[owner] || {};
     return { M: mate.misag || sheet.misag || null, two: !!sheet.two, mates };
   }
   /* 10-28 망령: 미사그 대학 (4+2) 각성체 대가 — 제작기 「각성체 대가」의 통솔 항목으로 포텐셜 발동을 막는다. 항목 이름 B-2 · A-1 · A-2 로 판정
@@ -8694,7 +8693,9 @@ window.OM_BATTLE_UI = (() => {
   /* 12-21 망령 「이거 ui 좀 개선하고. 이미지 뜨게 할 수 있잖아」: 일루젼 고르기 두 창(필드 위 · 등장 전)이 같이 쓰는 그림 카드.
      o = {v(고를 값), name, note, image, icon(그림 없을 때 글자), on(지금 고른 것)} */
   function illuCardHtml(o) {
-    const face = o.image ? `<i class="illuc-img" style="background-image:url('${cssu(o.image)}')"></i>` : `<i class="illuc-img none">${esc(o.icon || '?')}</i>`;
+    const face = o.image
+      ? `<i class="illuc-img" style="background-image:url('${cssu(o.image)}')"></i>`
+      : `<i class="illuc-img none">${esc(o.icon || '?')}</i>`;
     return `<button type="button" class="illuc ${o.on ? 'on' : ''}" data-ilv="${esc(o.v)}">${face}<b>${esc(o.name)}</b><small>${esc(o.note || '')}</small>${o.on ? '<em>지금</em>' : ''}</button>`;
   }
   /* 후보 한 칸(illuCands) → 카드. 동료 트레이너의 포켓몬이면 누구 것인지 적는다 */
@@ -22687,8 +22688,7 @@ window.OM_BATTLE_UI = (() => {
       else if (au.failHit && (+atk.hitT === T || (atk.lastTaken && atk.lastTaken.hit && +atk.lastTaken.turn === T))) why = '이번 턴 공격을 받아';
       else if (au.failNoAtk && d0 && d0 !== atk && !ordAtk(b, d0)) why = `${d0.name}이(가) 공격하지 않아`;
       else if (au.failLate && d0 && d0 !== atk && actedB4(b, d0)) why = `${d0.name}이(가) 먼저 행동해서`;
-      /* 11-23 망령 「응」: 「트림」(나무열매를 소모한 상태가 아니면) · 「추월」(대상이 「미래예지」 상태가 아니면)의 실패를 판정 — 구문 「실패무시 기술:X」가 걸려 있으면 넘긴다 */
-      else if (
+      /* 11-23 망령 「응」: 「트림」(나무열매를 소모한 상태가 아니면) · 「추월」(대상이 「미래예지」 상태가 아니면)의 실패를 판정 — 구문 「실패무시 기술:X」가 걸려 있으면 넘긴다 */ else if (
         (au.failNoBerry || au.failNoSt) &&
         (() => {
           if (nofailOk(atk, mv, d0)) return false;
@@ -22705,8 +22705,7 @@ window.OM_BATTLE_UI = (() => {
       ) {
       } else if (au.onlyVs && d0 && !(au.onlyVsL || [au.onlyVs]).some(t => tysOf(d0).includes(t)))
         why = `${d0.name}이(가) 「${(au.onlyVsL || [au.onlyVs]).map(t => S().typeKo(t)).join(' · ')}」 타입이 아니라`;
-      /* 11-25 망령 「불꽃특공 화상은 불꽃도 걸려야」: 「반동 : 화상」 기술은 자신이 「화상」이 될 수 없으면 실패 — 기술 글(비고)에 「「타입 : 불꽃」이라도 「화상」」이면 불꽃 타입 면역만 넘긴다 */
-      else if (
+      /* 11-25 망령 「불꽃특공 화상은 불꽃도 걸려야」: 「반동 : 화상」 기술은 자신이 「화상」이 될 수 없으면 실패 — 기술 글(비고)에 「「타입 : 불꽃」이라도 「화상」」이면 불꽃 타입 면역만 넘긴다 */ else if (
         RCB_RE.test(String(mv.eff || '')) &&
         FX() &&
         FX().canState &&
@@ -23230,9 +23229,7 @@ window.OM_BATTLE_UI = (() => {
       if (t1 && t1 !== '-' && (moveTypes || []).includes(t1)) NUL = '룬';
     }
     /* 와이드가드(「전체기 방어」): 그 진영이 받는 전체기(대상 2체 이상 · 범위가 전체인 기술)를 막는다 — 같은 편 전체기도 */ const wideBlock =
-      def !== atk &&
-      +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 &&
-      spreadMove(mv, multiTarget);
+      def !== atk && +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 && spreadMove(mv, multiTarget);
     /* 11-22 망령 「특성 엔진 처리」: 너럭바위 = 【방호】/아군이 「타입 : 바위」일 때 아군 전체에 대한 「전체기」를 무효화 (그 편 필드에 너럭바위 + 다른 바위 타입 아군) · 프렌드쉽 = 아군에 대한 「전체기」가 반드시 빗나간다 (같은 편끼리 맞는 전체기) */
     const SPRD = spreadMove(mv, multiTarget);
     const rockH =
@@ -25756,7 +25753,12 @@ ${(() => {
   /* 때리는 쪽에 살아 있는 방호 무시 줄: p = 포켓몬 【방호】(방호무시) · t = 트레이너 고유의 【방호】(트레이너방호무시 — 삼각).
      12-21 망령 「삼각은 이것(트레이너 고유의 【방호】)도 뚫어」 */
   function hoOn(atk) {
-    const mods = FX() && FX().liveMods ? FX().liveMods(atk).filter(e => e && e.kind === 'boost') : [];
+    const mods =
+      FX() && FX().liveMods
+        ? FX()
+            .liveMods(atk)
+            .filter(e => e && e.kind === 'boost')
+        : [];
     return { p: mods.some(e => e.hoi), t: mods.some(e => e.hot) };
   }
   /* 이름이 name 인 맞는 쪽 포텐셜이 【방호】인가 — 'p' 포켓몬 것(공용 포텐셜 표 포함) · 't' 트레이너 고유 · '' 아님 */

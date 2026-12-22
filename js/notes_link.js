@@ -1397,10 +1397,8 @@ window.OM_NOTES = (() => {
           const x = docs.find(d => (d.kind === 'pc' || d.kind === 'npc') && d.vis === 'pub' && (d.data.name || '') === n.name);
           if (!x) continue;
           n.nt = grKey(x);
-        } /* 노트에 없는 PC 는 이 방에만 */
-        /* 11-04 망령 「앞으로 뭐 추가했다고 항목칸에 냅다 올리지 말고」: 이 방에서 만든 노드는 노드 창 「📓 노트에 올리기」(n.ntPush)를 누른 것만 노트 항목으로 */
-        else if (!n.ntPush) continue;
-        else {
+        } /* 노트에 없는 PC 는 이 방에만 */ else if (!n.ntPush) continue;
+        /* 11-04 망령 「앞으로 뭐 추가했다고 항목칸에 냅다 올리지 말고」: 이 방에서 만든 노드는 노드 창 「📓 노트에 올리기」(n.ntPush)를 누른 것만 노트 항목으로 */ else {
           const id = 'e' + rid8();
           rows.push({
             kind: 'ents',

@@ -1248,8 +1248,7 @@
         const on = teraOn(def);
         p = on ? 240 : 120;
         why = on ? '대상이 「테라스탈」 상태 — 위력 2배' : '대상이 테라스탈 아님';
-      } /* 11-02 망령 */
-      else if (k === 'grass') {
+      } /* 11-02 망령 */ else if (k === 'grass') {
         const bh = +(def.base || [])[0] || 0;
         p = 20;
         for (const [t, v] of [

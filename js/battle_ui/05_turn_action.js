@@ -3345,7 +3345,9 @@
   /* 12-21 망령 「이거 ui 좀 개선하고. 이미지 뜨게 할 수 있잖아」: 일루젼 고르기 두 창(필드 위 · 등장 전)이 같이 쓰는 그림 카드.
      o = {v(고를 값), name, note, image, icon(그림 없을 때 글자), on(지금 고른 것)} */
   function illuCardHtml(o) {
-    const face = o.image ? `<i class="illuc-img" style="background-image:url('${cssu(o.image)}')"></i>` : `<i class="illuc-img none">${esc(o.icon || '?')}</i>`;
+    const face = o.image
+      ? `<i class="illuc-img" style="background-image:url('${cssu(o.image)}')"></i>`
+      : `<i class="illuc-img none">${esc(o.icon || '?')}</i>`;
     return `<button type="button" class="illuc ${o.on ? 'on' : ''}" data-ilv="${esc(o.v)}">${face}<b>${esc(o.name)}</b><small>${esc(o.note || '')}</small>${o.on ? '<em>지금</em>' : ''}</button>`;
   }
   /* 후보 한 칸(illuCands) → 카드. 동료 트레이너의 포켓몬이면 누구 것인지 적는다 */

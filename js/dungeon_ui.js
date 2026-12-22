@@ -1321,8 +1321,7 @@ window.OM_DG_UI = (() => {
         try {
           A().goView('rp');
         } catch (e) {}
-      } /* 탐색은 RP 무대에서 (방 화면이 배경) — 큰 지도는 던전 탭 */
-      else {
+      } /* 탐색은 RP 무대에서 (방 화면이 배경) — 큰 지도는 던전 탭 */ else {
         cut('ESCAPE', '던전 귀환', '무대로 돌아왔다', 'out');
         try {
           if (A().view === 'dungeon' && !gm()) A().goView('');

@@ -2446,8 +2446,8 @@ window.OM_SHEET_UI = (() => {
           }
         }
         trainer.mkOrdSig = sig;
-      } /* 10-28 미사그 대학: 각성체 대가로 뺀 항목도 0 회 */
-      /* 1인 기준: 고르지 않은 항목은 0 회 */ else if (old && old.mkOrdSig) trainer.mkOrdSig = old.mkOrdSig;
+      } /* 10-28 미사그 대학: 각성체 대가로 뺀 항목도 0 회 */ else if (old && old.mkOrdSig) trainer.mkOrdSig = old.mkOrdSig;
+      /* 1인 기준: 고르지 않은 항목은 0 회 */
     }
     if (!trainer.orderCount) Object.assign(trainer, window.OM_ORDERS.auto(trainer, 'assoc', 1));
     if (old) {
