@@ -60,7 +60,7 @@
     const options = (names.includes(holder || '') ? names : names.concat(holder))
       .map(name => `<option value="${esc(name)}" ${name === (holder || '') ? 'selected' : ''}>${esc(name || '아무도 없음')}</option>`)
       .join('');
-    return `<select data-planholder="${listKey}|${i}" title="지금 가진 사람">${options}</select>`;
+    return `<label class="sgb-hold">가진 사람<select data-planholder="${listKey}|${i}" title="지금 가진 사람">${options}</select></label>`;
   }
   async function setHolder(planId, plan, listKey, index, name) {
     const row = await freshRow(planId, plan, listKey, index);

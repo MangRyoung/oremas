@@ -91,8 +91,13 @@ window.OM_RP_UI = (() => {
   let rpFold = false,
     mapUnfold = false;
   /* 11-03 망령 「2번으로」: 휴대폰에서 지도가 열려 있으면 무대 버튼을 ⋯ 하나(와 지도 닫기)로 접는다. ⋯ 를 누르면 펼침, 지도를 닫으면 다시 접힘 상태로 */ try {
-    rpFold = !!localStorage.getItem('om_rpfold');
+    rpFold = foldSaved(localStorage.getItem('om_rpfold'));
   } catch (e) {} // 무대 우상단 탭(배경·BGM·기록·지도·덱·휴대폰·표정) 접기 — 내 브라우저에만
+  /* 12-23 망령 「네가 보기에 중요한 것들 다 해봐」: 휴대폰에서는 단추 묶음이 무대의 4분의 1을 덮는다 — 한 번도 고른 적 없으면 좁은 화면은 접힌 채로 시작(고른 뒤로는 그대로) */
+  function foldSaved(saved) {
+    if (saved == null) return innerWidth <= 760;
+    return !!saved;
+  }
   /* 무대 위 화자 자리: 로그를 차례로 먹여서 모두 같은 결과가 나온다 */
   const STAGE = { slots: { left: null, center: null, right: null }, last: {}, active: null, seen: 0 };
   function R() {

@@ -878,7 +878,8 @@ html[data-vt="p3"] .stand.portrait{--ptac:#4fc3ff}
 html[data-vt="mm"] .stand.portrait{--ptac:#a3182a}
 html[data-vt="cd"] .stand.portrait,html[data-vt="wh"] .stand.portrait{--ptac:#3f8fe0}
 html[data-vt="sg"] .stand.portrait{--ptac:#b3261e}
-.stand.portrait.off{filter:brightness(.5) saturate(.75)}
+/* 12-23: 흰 바탕 초상이 회색으로 바래 보여서 덜 어둡게(.5 → .68) */
+.stand.portrait.off{filter:brightness(.68) saturate(.9)}
 .stand.portrait.off::before{translate:0 0}
 /* 비공개 (상대 볼 안) */
 .mon.secret .pic{background:#222 !important;position:relative}.mon.secret .pic::after{content:'?';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--head);font-size:22px;color:#777}
