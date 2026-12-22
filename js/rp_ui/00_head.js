@@ -306,30 +306,9 @@ window.OM_RP_UI = (() => {
     for (const g of bgGroups()) for (const i of g.i) if (i.k === k) return Object.assign({ g: g.n }, i);
     return null;
   }
-  /* 브금 목록 = 기본 목록 + 방에서 더한 것 − 방에서 지운 것 (rp.bgmX = {add:{g:{s:url}}, del:{"g":1, "g\u0001s":1}}) */
+  /* 브금 목록 = 기본 목록 + 방에서 더한 것 − 방에서 지운 것 — 규칙은 js/bgmlist.js 한 벌 */
   function bgmGroups() {
-    const b = DB().bgm || { groups: {} };
-    const X = R().bgmX || {};
-    const del = X.del || {};
-    const out = {};
-    for (const g in b.groups) {
-      if (del[g]) continue;
-      out[g] = {};
-      for (const s in b.groups[g]) {
-        if (del[g + '\u0001' + s]) continue;
-        out[g][s] = b.groups[g][s];
-      }
-    }
-    for (const g in X.add || {}) {
-      if (del[g]) continue;
-      out[g] = out[g] || {};
-      for (const s in X.add[g]) {
-        if (del[g + '\u0001' + s]) continue;
-        out[g][s] = X.add[g][s];
-      }
-    }
-    for (const g in out) if (!Object.keys(out[g]).length && !(X.add || {})[g]) delete out[g];
-    return out;
+    return window.OM_BGMLIST.groups(DB().bgm, R().bgmX);
   }
   function bgmUrl(g, s) {
     const b = DB().bgm || {};

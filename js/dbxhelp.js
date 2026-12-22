@@ -5,6 +5,7 @@
 window.OM_DBXHELP = (() => {
   const BASE = 'http://localhost:5078';
   const OFF = '드롭박스 업로더가 꺼져 있다 — PC 에서 「드롭박스 업로더.bat」을 켠 뒤 다시';
+  const BLOCKED = '브라우저가 이 PC 의 업로더를 부르지 못하게 막아 뒀다 — 주소창 왼쪽 아이콘에서 「로컬 네트워크」(기기의 앱) 접근을 허용으로';
   const YT_RE = /^https?:\/\/(?:[\w-]+\.)?(?:youtube\.com|youtu\.be)\//i;
   const isYoutube = u => YT_RE.test(String(u || '').trim());
 
@@ -25,10 +26,22 @@ window.OM_DBXHELP = (() => {
     }
   }
 
-  /* 켜져 있는가 · 드롭박스에 연결돼 있는가. 꺼져 있으면 null */
+  /* 12-22: 크롬(142판쯤부터)은 사이트가 이 PC 의 도우미(localhost)를 처음 부를 때 허락을 묻는다. 그 권한의 상태 — 'prompt' · 'denied' · 'granted', 모르면 '' */
+  const PERMS = ['loopback-network', 'local-network-access'];
+  async function localPerm() {
+    for (const name of PERMS) {
+      try {
+        return (await navigator.permissions.query({ name })).state;
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  /* 켜져 있는가 · 드롭박스에 연결돼 있는가. 꺼져 있으면 null. 브라우저가 허락을 묻는 중이면 답할 때까지 기다린다 */
   async function info() {
+    const wait = (await localPerm()) === 'prompt' ? 60000 : 1500;
     try {
-      return await call('/api/info', null, 1500);
+      return await call('/api/info', null, wait);
     } catch (e) {
       return null;
     }
@@ -50,6 +63,7 @@ window.OM_DBXHELP = (() => {
 
   async function ready() {
     const i = await info();
+    if (!i && (await localPerm()) === 'denied') throw new Error(BLOCKED);
     if (!i) throw new Error(OFF);
     if (!i.connected) throw new Error('드롭박스 업로더가 드롭박스에 연결돼 있지 않다 — 업로더 화면에서 먼저 연결');
   }

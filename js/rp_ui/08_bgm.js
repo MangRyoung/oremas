@@ -40,9 +40,9 @@
     return m ? m[1] : '';
   };
   async function bgmPullRead(id) {
-    const pick = await window.OM_STORE.roomPick(id);
+    const pick = await window.OM_STORE.roomBgm(id);
     if (!pick) throw new Error('그런 방이 없다');
-    return bgmPullPlan((pick.rp || {}).bgmX || {});
+    return bgmPullPlan(pick.bgmX || {});
   }
   /* 12-01 18:56 망령 「다른 방 곡 가져오기에 몽환 세계는 안 뜨는데」: 이 기기의 최근 방만(그것도 앞 12개만) 보던 것 — 계정의 내 방(acct.me 의 rooms)을 합쳐서 본다.
      최근 방이 앞, 그 뒤에 내 방(같은 방은 한 번만) · BGM_PULL_MAX 까지 */
@@ -586,25 +586,15 @@
     X.del = X.del || {};
     return X;
   }
-  function direct(u) {
-    u = String(u || '').trim();
-    const m = u.match(/^https?:\/\/(?:www\.)?dropbox\.com\/(scl\/fi\/[^?]+|s\/[^?]+)(\?.*)?$/);
-    if (m) {
-      const q = (m[2] || '').replace(/[?&]dl=\d/, '').replace(/^&/, '?');
-      return 'https://dl.dropboxusercontent.com/' + m[1] + (q === '?' ? '' : q);
-    }
-    return u;
-  }
-  function bgmMode() {
-    const m = R().bgmMode;
-    return m === 'seq' || m === 'shuf' ? m : '';
-  }
+  const direct = u => window.OM_BGMLIST.direct(u);
+  const bgmMode = () => window.OM_BGMLIST.modeOf(R());
   /* 12-16 망령 「로그에 bgm 첨부는 어디갔어?」 → 「넣어. 채팅창에도 보이게」: 모두에게 곡을 걸 때마다 로그에 「♪ 곡」 줄(data.bgm)을 남긴다.
     채팅창 · 로그 저장(곡 링크) · 로그 정리기(BGM 줄)가 이 줄을 읽는다 */
   async function bgmLogLine(v) {
     if (!v || !v.src) return;
     try {
-      await A().sysLog('♪ ' + (v.title || 'BGM'), 'sys', { bgm: { src: v.src, title: v.title || '', group: v.group || '' } });
+      const line = window.OM_BGMLIST.logLine(v);
+      await A().sysLog(line.text, 'sys', line.data);
     } catch (e) {
       console.warn('BGM 로그 줄', e);
     }
@@ -613,13 +603,10 @@
     const u = bgmUrl(g, s);
     if (!u) return A().toast('주소가 없다');
     unlocked = true;
-    const v = { src: u, title: s, group: g, at: Date.now() };
-    const qm = q === undefined ? bgmMode() : q;
-    if (qm) v.q = qm;
+    const v = window.OM_BGMLIST.playValue(g, s, u, q === undefined ? bgmMode() : q);
     await A().set(['rp', 'bgm'], v);
     await bgmLogLine(v);
-    const rec = [{ g, s }, ...(R().recentBgm || []).filter(x => !(x.g === g && x.s === s))].slice(0, 10);
-    await A().set(['rp', 'recentBgm'], rec);
+    await A().set(['rp', 'recentBgm'], window.OM_BGMLIST.recentWith(R().recentBgm, g, s));
     syncBgm(true);
     if (re) re();
   }

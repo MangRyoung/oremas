@@ -1,0 +1,32 @@
+/* inbox.html — 업로더가 여는 「웹툴로 BGM 보내기」 작은 창. 웹툴 기본 테마(검정 · 빨강 · 흰)와 같은 느낌, 좁은 창 한 줄 배치 */
+:root{--bg:#0a0a0a;--panel:#1a1a1a;--line:#333;--line2:#555;--fg:#f4f4f4;--mute:#9a9a9a;--red:#e4002b;--ok:#3ddc84;--yel:#ffd12e;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 'IBM Plex Sans KR','Noto Sans KR',system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:18px 18px 28px;display:grid;gap:14px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:3px solid var(--red);padding-bottom:8px}
+h1{font:400 23px/1.2 'Do Hyeon','IBM Plex Sans KR',sans-serif;margin:0}
+#who{font-size:13px;color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+p{margin:0}
+#msg{color:var(--mute)}
+#msg.ok{color:var(--ok)}
+#msg.err{color:var(--yel)}
+#login{display:grid;gap:12px;justify-items:start;background:var(--panel);border:1px solid var(--line2);padding:14px}
+#dest{display:grid;gap:8px}
+#dest label{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:10px}
+#dest span{font-size:13px;color:var(--mute)}
+select,input[type=text]{width:100%;min-width:0;font:inherit;color:var(--fg);background:#000;border:1px solid var(--line2);padding:8px 10px;border-radius:0}
+select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--yel);outline-offset:1px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#songs li{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:6px;align-items:center}
+#songs button{height:38px;padding:0;background:var(--panel);color:var(--fg);border:1px solid var(--line2);font:inherit;cursor:pointer}
+#songs button:hover,#songs button.on{border-color:var(--yel);color:var(--yel)}
+#acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{display:inline-block;font:400 16px/1.3 'Do Hyeon','IBM Plex Sans KR',sans-serif;padding:9px 18px;border:2px solid #fff;background:transparent;color:var(--fg);cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--red)}
+.btn:hover{background:#fff;color:#000}
+.btn:disabled{opacity:.4;cursor:default}
+.chk{flex-basis:100%;display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.chk input{width:17px;height:17px;accent-color:var(--red)}
+#done li{padding:8px 10px;background:var(--panel);border-left:3px solid var(--ok);font-size:14px;overflow-wrap:anywhere}
+#done small{display:block;color:var(--mute);font-size:13px}
