@@ -3,43 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>웹툴로 BGM 보내기 — 오레마스</title>
-<!-- 11-28 망령 「업로더에서 보내기」 · 12-22 「웹툴쪽에 BGM 바로 보내는 기능」:
+<title>웹툴로 보내기 — 오레마스</title>
+<!-- 11-28 망령 「업로더에서 보내기」 · 12-22 「웹툴쪽에 BGM 바로 보내는 기능」 · 「1 · 2묶음 함께」(효과음 · 그림):
      PC 의 드롭박스 업로더 화면(localhost:5078)이 이 장을 작은 창으로 열고 곡 · 그림을 넘긴다. 하는 일은 js/inbox_page.js 머리글에. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/inbox.css?v=202612221300bg">
+<link rel="stylesheet" href="css/inbox.css?v=202612221800in">
 </head>
 <body>
 <main>
   <header>
-    <h1>웹툴로 BGM 보내기</h1>
+    <h1>웹툴로 보내기</h1>
     <span id="who"></span>
   </header>
-  <p id="msg" role="status">곡을 기다리는 중…</p>
+  <p id="msg" role="status">보낸 것을 기다리는 중…</p>
   <section id="login" hidden>
-    <p><b>웹툴에 로그인돼 있지 않아요.</b> 웹툴에서 「이 기기에서 로그인 유지」를 켜고 로그인하면 이 창이 바로 알아채요. 받은 곡은 사흘 동안 남아 있어요.</p>
+    <p><b>웹툴에 로그인돼 있지 않아요.</b> 웹툴에서 「이 기기에서 로그인 유지」를 켜고 로그인하면 이 창이 바로 알아채요. 받은 것은 사흘 동안 남아 있어요.</p>
     <a class="btn pri" href="./" target="_blank">웹툴 열어 로그인</a>
   </section>
-  <section id="dest" hidden>
+  <section class="dest" id="dest" hidden>
     <label><span>방</span><select id="room"></select></label>
-    <label><span>그룹</span><select id="group"></select></label>
-    <label id="newWrap" hidden><span>새 그룹</span><input type="text" id="newGroup" placeholder="예: 20. 무진 · 항구" autocomplete="off"></label>
   </section>
-  <ul id="songs"></ul>
-  <section id="acts" hidden>
-    <button type="button" class="btn pri" id="put">방에 넣기</button>
-    <button type="button" class="btn" id="putPlay">넣고 모두에게 재생</button>
-    <label class="chk"><input type="checkbox" id="auto"> 다음부터 묻지 않고 이 방 · 이 그룹에 바로 넣기</label>
+  <section class="part" id="songPart" hidden>
+    <div class="dest">
+      <div class="line"><span>넣을 곳</span><div class="seg" id="kind"><button type="button" data-v="bgm">BGM 목록</button><button type="button" data-v="se">방 효과음</button></div></div>
+      <label id="groupWrap"><span>그룹</span><select id="group"></select></label>
+      <label id="newWrap" hidden><span>새 그룹</span><input type="text" id="newGroup" placeholder="예: 20. 무진 · 항구" autocomplete="off"></label>
+    </div>
+    <ul id="songs"></ul>
+    <div class="acts">
+      <button type="button" class="btn pri" id="put">방에 넣기</button>
+      <button type="button" class="btn" id="putPlay">넣고 모두에게 재생</button>
+      <label class="chk" id="autoWrap"><input type="checkbox" id="auto"> 다음부터 묻지 않고 이 방 · 이 그룹에 바로 넣기</label>
+    </div>
+  </section>
+  <section class="part" id="picPart" hidden>
+    <div class="dest"><label><span>인물</span><select id="person"></select></label></div>
+    <ul id="pics"></ul>
+    <div class="acts"><button type="button" class="btn pri" id="putPics">그림 넣기</button></div>
+    <p class="hint">「나중에」로 둔 그림은 웹툴의 그림 칸마다 「받은 그림」으로 떠 있어요. 사흘 동안 남아요.</p>
   </section>
   <ul id="done"></ul>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="js/config.js?v=202612060100nl"></script>
-<script src="js/store.js?v=202612221300bg"></script>
+<script src="js/store.js?v=202612221800in"></script>
 <script src="data/bgm.js?v=202610202310"></script>
-<script src="js/bgmlist.js?v=202612221300bg"></script>
+<script src="data/se.js?v=202611062040"></script>
+<script src="js/bgmlist.js?v=202612221800in"></script>
+<script src="js/loud.js?v=202612221800in"></script>
+<script src="js/bgmcue.js?v=202612221800in"></script>
 <script src="js/inbox.js?v=202611281300ib"></script>
-<script src="js/inbox_page.js?v=202612221300bg"></script>
+<script src="js/inbox_pics.js?v=202612221800in"></script>
+<script src="js/inbox_page.js?v=202612221800in"></script>
 </body>
 </html>

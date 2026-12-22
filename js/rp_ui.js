@@ -312,9 +312,11 @@ window.OM_RP_UI = (() => {
     return window.OM_BGMLIST.groups(DB().bgm, R().bgmX);
   }
   function bgmUrl(g, s) {
-    const b = DB().bgm || {};
-    const p = (bgmGroups()[g] || {})[s];
-    return p ? (/^https?:/.test(p) ? p : b.base + p) : '';
+    return bgmFull((bgmGroups()[g] || {})[s]);
+  }
+  /* 기본 목록의 주소는 앞자리(base)를 뗀 꼴이다 */
+  function bgmFull(p) {
+    return p ? (/^https?:/.test(p) ? p : (DB().bgm || {}).base + p) : '';
   }
 
   /* ── 조각 01_speaker.js — 화자(스탠딩) ── */
@@ -6113,7 +6115,7 @@ window.OM_RP_UI = (() => {
     } else if (GC.tab === 'se') {
       const SG = seList();
       body = `${sec('효과음', '누르면 모두에게 한 번 · 배틀의 명중/급소/빗나감/빈사/주사위/공개는 자동')}<div class="row"><input type="search" id="gseq" placeholder="효과음 이름으로 찾기" value="${esc(GC.seQ)}" style="flex:1"></div>
-    <div class="gsel">${Object.keys(SG)
+    <div class="gsel">${seRoomHtml()}${Object.keys(SG)
       .sort()
       .map(
         g =>
@@ -6122,7 +6124,7 @@ window.OM_RP_UI = (() => {
             .join('')}</div></div>`
       )
       .join('')}</div>
-    <div class="row" style="margin-top:8px"><input type="text" id="gseu" placeholder="목록에 없는 효과음 — 직링크 (mp3/wav)" style="flex:1"><button class="btn sm" data-gc="seurl">울리기</button></div>`;
+    <div class="row" style="margin-top:8px"><input type="text" id="gseu" placeholder="목록에 없는 효과음 — 직링크 · 드롭박스 공유 링크 (mp3/wav)" style="flex:2 1 200px"><button class="btn sm" data-gc="seurl">울리기</button><input type="text" id="gsen" placeholder="이름" style="flex:1 1 90px"><button class="btn sm" data-gc="seadd">이 방에 더하기</button></div>`;
     } else {
       const seats = Object.entries(ST.state.seats || {});
       body = `${sec('귓속말', '받는 사람과 GM 만 본다')}${seats.length ? `<div class="row"><select id="gwto">${seats.map(([k, v]) => `<option value="${esc(k)}">${esc((((ST.state.roster || {}).trainers || {})[k] || {}).name || k)} (${esc(v.name)})</option>`).join('')}</select><input type="text" id="gwt" placeholder="메시지 — 엔터로 보내기" style="flex:1"><button class="btn sm pri" data-gc="whisper">보내기</button></div>` : '<div class="small dim">아직 자리에 앉은 플레이어가 없다</div>'}
@@ -6488,10 +6490,29 @@ window.OM_RP_UI = (() => {
           return playSe(b.dataset.n);
         }
         if (k === 'seurl') {
-          const u = $('#gseu', md).value.trim();
+          const u = direct($('#gseu', md).value);
           if (!u) return;
           unlocked = true;
           return playSe(u);
+        }
+        if (k === 'seadd') {
+          const u = $('#gseu', md).value.trim(),
+            n = $('#gsen', md).value.trim();
+          if (!/^https?:/.test(u) || !n) return A().toast(n ? '소리 주소를 적어 줘' : '효과음 이름을 적어 줘');
+          await seRoomAdd(n, u);
+          return re();
+        }
+        if (k === 'seed') {
+          GC.seEd = !GC.seEd;
+          return re();
+        }
+        if (k === 'seren') {
+          await seRoomRename(b.dataset.n);
+          return re();
+        }
+        if (k === 'sedel') {
+          await A().set(['rp', 'seX', b.dataset.n], null);
+          return re();
         }
         if (k === 'cutvs' || k === 'cutwarn') {
           const B = window.OM_BATTLE_UI;
@@ -7620,7 +7641,7 @@ window.OM_RP_UI = (() => {
   function bgmPullPlan(other) {
     const G = bgmGroups();
     const del = (R().bgmX || {}).del || {};
-    const plan = { add: {}, n: 0, same: 0, cut: 0 };
+    const plan = { add: {}, meta: {}, n: 0, same: 0, cut: 0 };
     const add = (other && other.add) || {};
     for (const g in add) {
       if (del[g]) {
@@ -7632,6 +7653,8 @@ window.OM_RP_UI = (() => {
         else if (del[g + '\u0001' + sn]) plan.cut++;
         else {
           (plan.add[g] = plan.add[g] || {})[sn] = add[g][sn];
+          const mk = window.OM_BGMLIST.songKey(bgmFull(add[g][sn]));
+          if ((other.meta || {})[mk]) plan.meta[mk] = other.meta[mk];
           plan.n++;
         }
       }
@@ -7694,6 +7717,7 @@ window.OM_RP_UI = (() => {
     if (!plan.n && !Object.keys(plan.add).length) return A().toast(`가져올 새 곡이 없다${skip ? ' (' + skip + '은 건너뜀)' : ''}`);
     const X = bgmX();
     for (const g in plan.add) X.add[g] = Object.assign({}, X.add[g] || {}, plan.add[g]);
+    X.meta = Object.assign({}, plan.meta, X.meta);
     await saveBgmX(X);
     BG.pull = null;
     A().toast(`「${name || id}」에서 ${plan.n}곡을 가져왔다${skip ? ' (' + skip + '은 건너뜀)' : ''}`);
@@ -7723,7 +7747,7 @@ window.OM_RP_UI = (() => {
       const on = now.title === sn && now.group === g;
       const bad = BGMBAD[bgmUrl(g, sn)];
       const ck = BGCK.res[bgmUrl(g, sn)];
-      return `<div class="song ${on ? 'cur' : ''} ${bad ? 'bad' : ''}"><button class="pv ${PV.g === g && PV.s === sn ? 'on' : ''}" data-bq="pv" data-g="${esc(g)}" data-s="${esc(sn)}" title="나만 미리듣기">▶</button><span class="sn" data-bq="play" data-g="${esc(g)}" data-s="${esc(sn)}">${bad ? `<i class="bgmbad" title="재생 실패: ${esc(bad.m)}">⚠</i>` : ck === 'ok' ? '<i class="bgmok" title="링크 확인됨">✓</i>' : ck === '?' ? '<i class="bgmbad dim" title="응답이 없다 (시간 초과)">?</i>' : ''}<b>${esc(sn)}</b>${withGroup ? `<small class="dim"> ${esc(gshort(g))}</small>` : ''}${on ? '<em class="nowtag">재생 중</em>' : ''}</span><span class="sp"></span><button class="btn xs pri" data-bq="play" data-g="${esc(g)}" data-s="${esc(sn)}">모두에게 재생</button>${withGroup ? '' : `<button class="btn xs ghost" data-bq="sedit" data-g="${esc(g)}" data-s="${esc(sn)}" title="곡 수정">✎</button><button class="btn xs ghost danger" data-bq="sdel" data-g="${esc(g)}" data-s="${esc(sn)}" title="곡 삭제">✕</button>`}</div>`;
+      return `<div class="song ${on ? 'cur' : ''} ${bad ? 'bad' : ''}"><button class="pv ${PV.g === g && PV.s === sn ? 'on' : ''}" data-bq="pv" data-g="${esc(g)}" data-s="${esc(sn)}" title="나만 미리듣기">▶</button><span class="sn" data-bq="play" data-g="${esc(g)}" data-s="${esc(sn)}">${bad ? `<i class="bgmbad" title="재생 실패: ${esc(bad.m)}">⚠</i>` : ck === 'ok' ? '<i class="bgmok" title="링크 확인됨">✓</i>' : ck === '?' ? '<i class="bgmbad dim" title="응답이 없다 (시간 초과)">?</i>' : ''}<b>${esc(sn)}</b>${cueTag(bgmUrl(g, sn))}${withGroup ? `<small class="dim"> ${esc(gshort(g))}</small>` : ''}${on ? '<em class="nowtag">재생 중</em>' : ''}</span><span class="sp"></span><button class="btn xs pri" data-bq="play" data-g="${esc(g)}" data-s="${esc(sn)}">모두에게 재생</button>${withGroup ? '' : `<button class="btn xs ghost" data-bq="sedit" data-g="${esc(g)}" data-s="${esc(sn)}" title="곡 수정">✎</button><button class="btn xs ghost danger" data-bq="sdel" data-g="${esc(g)}" data-s="${esc(sn)}" title="곡 삭제">✕</button>`}</div>`;
     };
     let head = '',
       list = '';
@@ -7738,7 +7762,7 @@ window.OM_RP_UI = (() => {
           .map(([v, l]) => `<option value="${v}" ${bgmMode() === v ? 'selected' : ''}>${l}</option>`)
           .join(
             ''
-          )}</select><span class="small dim">${now.q ? `이어 재생 중 (${now.q === 'shuf' ? '섞기' : '순서'}) — 곡이 끝나면 GM 화면이 다음 곡을 모두에게 건다` : '곡 하나를 반복한다'}</span>${Object.keys(BGMBAD).length ? `<span class="sp"></span><span class="small" style="color:var(--yel2)">⚠ 실패한 곡 ${Object.keys(BGMBAD).length}</span><button class="btn xs ghost" data-bq="badclr" title="⚠ 표시를 모두 지운다">표시 지우기</button>` : ''}</div>`
+          )}</select><span class="small dim">${now.q ? `이어 재생 중 (${now.q === 'shuf' ? '섞기' : '순서'}) — 곡이 끝나면 GM 화면이 다음 곡을 모두에게 건다` : '곡 하나를 반복한다'}</span><label class="small" title="큰 곡을 줄여 곡마다 크기가 비슷하게 들리게 한다. 처음 트는 곡은 GM 화면이 몇 초 동안 재서 기억한다"><input type="checkbox" id="gbeven" ${window.OM_BGMLIST.evenOn(r) ? 'checked' : ''}> 곡 음량 맞추기</label>${Object.keys(BGMBAD).length ? `<span class="sp"></span><span class="small" style="color:var(--yel2)">⚠ 실패한 곡 ${Object.keys(BGMBAD).length}</span><button class="btn xs ghost" data-bq="badclr" title="⚠ 표시를 모두 지운다">표시 지우기</button>` : ''}</div>`
       : ''
   }`;
     if (!BG.g) {
@@ -7776,7 +7800,7 @@ window.OM_RP_UI = (() => {
       const g = BG.g;
       const S = Object.keys(G[g] || {}).sort();
       const m = bgmMeta(g);
-      head = `<div class="sec gh"><a class="back" data-bq="home">◂ 그룹 목록</a><div style="flex:1;min-width:0"><b>${esc(gshort(g))} <span class="small dim">${S.length}곡</span></b><div class="small dim">${esc(m.d || '')}</div></div><button class="btn sm pri" data-bq="rand" data-g="${esc(g)}">▶ 랜덤 재생</button>${gm() ? `<button class="btn sm" data-bq="sadd" data-g="${esc(g)}">＋ 곡 추가</button><button class="btn sm ghost" data-bq="check" data-g="${esc(g)}" title="그룹의 곡을 차례로 불러 보며 죽은 링크를 찾는다 (재생은 안 한다)">${BGCK.g === g && BGCK.busy ? '■ 점검 중단' : '🔗 링크 점검'}</button>` : ''}</div>${BGCK.g === g && (BGCK.busy || BGCK.msg) ? `<div class="small bgck">${esc(BGCK.msg)}</div>` : ''}<div class="row" style="margin-bottom:6px"><input type="text" id="bgq" placeholder="이 그룹에서 곡 검색" value="${esc(BG.q)}" style="flex:1"></div>${gm() && BG.ed && BG.ed.g === g ? `<div class="bgmed" id="bgmed"><b class="small">${BG.ed.sn0 ? '곡 수정' : '곡 추가'}</b><input type="text" id="bgedt" placeholder="곡 제목" value="${esc(BG.ed.t || '')}" autocomplete="off"><input type="text" id="bgedu" placeholder="주소 (Dropbox 공유 링크도 됨)" value="${esc(BG.ed.u || '')}" autocomplete="off"><button class="btn sm pri" data-bq="edok">${BG.ed.sn0 ? '저장' : '추가'}</button>${BG.ed.sn0 ? '' : '<button class="btn sm" data-bq="edmore" title="넣고 칸을 비워 다음 곡을 이어서 적는다">추가하고 계속</button>'}<button class="btn sm ghost" data-bq="edx">취소</button><span class="small dim bgmedn">적어 둔 것은 다른 탭에 다녀와도 그대로 남는다 · Enter 저장 · Esc 취소</span><span class="bgmedn bgmin" id="bgedin"></span><span class="small bgmedn bgmeds" id="bgeds">${esc(BG.ed.st || '유튜브 주소를 넣거나 음악 파일을 이 칸에 끌어 놓으면 PC 의 「드롭박스 업로더」가 받아 올린다 (업로더가 켜져 있을 때)')}</span></div>` : ''}`;
+      head = `<div class="sec gh"><a class="back" data-bq="home">◂ 그룹 목록</a><div style="flex:1;min-width:0"><b>${esc(gshort(g))} <span class="small dim">${S.length}곡</span></b><div class="small dim">${esc(m.d || '')}</div></div><button class="btn sm pri" data-bq="rand" data-g="${esc(g)}">▶ 랜덤 재생</button>${gm() ? `<button class="btn sm" data-bq="sadd" data-g="${esc(g)}">＋ 곡 추가</button><button class="btn sm ghost" data-bq="check" data-g="${esc(g)}" title="그룹의 곡을 차례로 불러 보며 죽은 링크를 찾는다 (재생은 안 한다)">${BGCK.g === g && BGCK.busy ? '■ 점검 중단' : '🔗 링크 점검'}</button>` : ''}</div>${BGCK.g === g && (BGCK.busy || BGCK.msg) ? `<div class="small bgck">${esc(BGCK.msg)}</div>` : ''}<div class="row" style="margin-bottom:6px"><input type="text" id="bgq" placeholder="이 그룹에서 곡 검색" value="${esc(BG.q)}" style="flex:1"></div>${gm() && BG.ed && BG.ed.g === g ? `<div class="bgmed" id="bgmed"><b class="small">${BG.ed.sn0 ? '곡 수정' : '곡 추가'}</b><input type="text" id="bgedt" placeholder="곡 제목" value="${esc(BG.ed.t || '')}" autocomplete="off"><input type="text" id="bgedu" placeholder="주소 (Dropbox 공유 링크도 됨)" value="${esc(BG.ed.u || '')}" autocomplete="off"><button class="btn sm pri" data-bq="edok">${BG.ed.sn0 ? '저장' : '추가'}</button>${BG.ed.sn0 ? '' : '<button class="btn sm" data-bq="edmore" title="넣고 칸을 비워 다음 곡을 이어서 적는다">추가하고 계속</button>'}<button class="btn sm ghost" data-bq="edx">취소</button><span class="small dim bgmedn">적어 둔 것은 다른 탭에 다녀와도 그대로 남는다 · Enter 저장 · Esc 취소</span><span class="bgmedn bgmin" id="bgedin"></span>${BG.ed.sn0 ? '<div class="bgmedn" id="bgedcue"></div>' : ''}<span class="small bgmedn bgmeds" id="bgeds">${esc(BG.ed.st || '유튜브 주소를 넣거나 음악 파일을 이 칸에 끌어 놓으면 PC 의 「드롭박스 업로더」가 받아 올린다 (업로더가 켜져 있을 때)')}</span></div>` : ''}`;
       const rows = S.filter(sn => !q || sn.toLowerCase().includes(q))
         .map(sn => row(g, sn, false))
         .join('');
@@ -7802,8 +7826,15 @@ window.OM_RP_UI = (() => {
         try {
           localStorage.setItem('om_vol', vol);
         } catch (e) {}
-        if (audio) audio.volume = vol;
-        if (PV.audio) PV.audio.volume = vol;
+        if (audio) audio.volume = volOf(audio);
+        if (PV.audio) PV.audio.volume = volOf(PV.audio);
+      };
+    const ev = $('#gbeven', md);
+    if (ev)
+      ev.onchange = async () => {
+        await A().set(['rp', 'bgmEven'], ev.checked ? null : 0);
+        syncBgm();
+        re();
       };
     const mo = $('#gbmode', md);
     if (mo)
@@ -7870,6 +7901,7 @@ window.OM_RP_UI = (() => {
       }
     };
     edInbox($('#bgedin', md), re);
+    edCue($('#bgedcue', md));
     const edZone = $('#bgmed', md);
     if (edZone) {
       edZone.ondragover = e => e.preventDefault();
@@ -7900,16 +7932,21 @@ window.OM_RP_UI = (() => {
         return;
       }
       const g = E.g,
-        X = bgmX();
-      if (E.sn0) {
+        X = bgmX(),
+        same = E.sn0 === t && direct(u) === bgmUrl(g, t); /* 앞뒤만 고쳤을 때는 곡 칸을 건드리지 않는다 */
+      if (E.sn0 && !same) {
         if (X.add[g] && X.add[g][E.sn0]) delete X.add[g][E.sn0];
         else X.del[g + '\u0001' + E.sn0] = 1;
       }
-      X.add[g] = X.add[g] || {};
-      X.add[g][t] = direct(u);
-      delete X.del[g + '\u0001' + t];
+      if (!same) {
+        X.add[g] = X.add[g] || {};
+        X.add[g][t] = direct(u);
+        delete X.del[g + '\u0001' + t];
+      }
+      cueKeep(X, direct(u), E.cue);
       BG.ed = more ? { g, sn0: '', t: '', u: '' } : null;
       await saveBgmX(X);
+      syncBgm();
       A().toast(`「${t}」 ${E.sn0 ? '고쳤다' : '넣었다'}`);
       re();
       if (more) {
@@ -7986,7 +8023,9 @@ window.OM_RP_UI = (() => {
             const u = bgmUrl(g, sn);
             if (!u) return;
             PV.audio = new Audio(u);
-            PV.audio.volume = vol;
+            setGain(PV.audio, u);
+            window.OM_BGMLIST.cue(PV.audio, window.OM_BGMLIST.metaOf(R().bgmX, u));
+            PV.audio.volume = volOf(PV.audio);
             PV.audio.play().catch(() => A().toast('재생하지 못했다'));
             PV.g = g;
             PV.s = sn;
@@ -8035,7 +8074,7 @@ window.OM_RP_UI = (() => {
             return;
           }
           if (k === 'sedit') {
-            BG.ed = { g, sn0: sn, t: sn, u: G[g][sn] || '' };
+            BG.ed = { g, sn0: sn, t: sn, u: bgmUrl(g, sn) };
             re();
             const f = $('#bgedt');
             if (f) {
@@ -8191,6 +8230,34 @@ window.OM_RP_UI = (() => {
     return X;
   }
   const direct = u => window.OM_BGMLIST.direct(u);
+  /* 12-22 망령 「3묶음도 해둬」: 곡 고치기 칸의 「앞뒤 자르기 · 반복 구간」 (js/bgmcue.js). 고른 것은 BG.ed.cue 에 두었다가 저장할 때 rp.bgmX.meta 로 */
+  async function edCue(box) {
+    if (!box || !BG.ed) return;
+    const E = BG.ed;
+    const now = window.OM_BGMLIST.metaOf(R().bgmX, E.u);
+    await Promise.all(['loud', 'bgmcue'].map(A().ensure));
+    if (!box.isConnected || BG.ed !== E || !/^https?:/.test(E.u)) return;
+    pvStop();
+    window.OM_BGMCUE.mount(box, {
+      url: direct(E.u),
+      meta: E.cue || now,
+      vol,
+      change: m => {
+        E.cue = m;
+      }
+    });
+  }
+  function cueKeep(X, url, cue) {
+    if (!cue) return;
+    const k = window.OM_BGMLIST.songKey(url);
+    const m = Object.assign({}, (X.meta || {})[k], cue);
+    for (const f in m) if (m[f] == null) delete m[f];
+    X.meta = Object.assign({}, X.meta, { [k]: m });
+  }
+  const cueTag = url => {
+    const m = window.OM_BGMLIST.metaOf(R().bgmX, url);
+    return m.a || m.b || m.r != null ? '<i class="bgmcut" title="앞뒤를 자르거나 반복 구간을 정한 곡">✂</i>' : '';
+  };
   const bgmMode = () => window.OM_BGMLIST.modeOf(R());
   /* 12-16 망령 「로그에 bgm 첨부는 어디갔어?」 → 「넣어. 채팅창에도 보이게」: 모두에게 곡을 걸 때마다 로그에 「♪ 곡」 줄(data.bgm)을 남긴다.
     채팅창 · 로그 저장(곡 링크) · 로그 정리기(BGM 줄)가 이 줄을 읽는다 */
@@ -8314,6 +8381,36 @@ window.OM_RP_UI = (() => {
     };
     z.append(b);
   }
+  /* 12-22 망령 「1 · 2묶음 함께」: 「받은 그림」 — 드롭박스 업로더의 포트레이트 따기가 보내 둔 그림(OM_INBOX)을 눌러 이 칸에 올린다. 받은 것이 있을 때만 보인다 */
+  async function dzInbox(z, run) {
+    if (!window.OM_INBOX || z.classList.contains('mini')) return;
+    const pics = await window.OM_INBOX.list('image').catch(() => []);
+    if (!pics.length || !z.isConnected || z.querySelector('.dzin')) return;
+    const box = document.createElement('div');
+    box.className = 'dzin';
+    box.innerHTML = `<b class="small">받은 그림 ${pics.length}</b>`;
+    box.onclick = e => e.stopPropagation();
+    for (const x of pics) {
+      const b = document.createElement('button');
+      const im = new Image();
+      b.type = 'button';
+      b.title = `「${x.title}」을(를) 이 칸에 올린다`;
+      im.alt = x.title;
+      im.onload = () => URL.revokeObjectURL(im.src);
+      im.src = URL.createObjectURL(x.blob);
+      b.append(im);
+      b.onclick = async () => {
+        b.disabled = true;
+        await window.OM_INBOX.remove(x.id); /* 올리고 나면 창이 새로 그려지므로 먼저 빼고, 못 올렸으면 도로 담는다 */
+        const ok = await run([new File([x.blob], x.title + '.' + x.blob.type.split('/')[1], { type: x.blob.type })]);
+        if (ok) return b.remove();
+        await window.OM_INBOX.add({ kind: x.kind, title: x.title, blob: x.blob });
+        b.disabled = false;
+      };
+      box.append(b);
+    }
+    z.append(box);
+  }
   function bindDz(md, sel, onFiles, multi) {
     const z = typeof sel === 'string' ? $(sel, md) : sel;
     if (!z) return;
@@ -8329,6 +8426,7 @@ window.OM_RP_UI = (() => {
       if (t) t.textContent = '올리는 중…';
       try {
         await onFiles(multi ? fs : [fs[0]]);
+        return true;
       } catch (e) {
         A().toast('올리지 못했다: ' + e.message);
       } finally {
@@ -8349,6 +8447,7 @@ window.OM_RP_UI = (() => {
       };
     }
     dzCutBtn(z, multi, run);
+    dzInbox(z, run);
     let d = 0;
     z.addEventListener('dragenter', e => {
       if (!hasF(e)) return;
@@ -8706,9 +8805,11 @@ window.OM_RP_UI = (() => {
       }
       await save(true);
       A().toast(`스탠딩 ${add}장 추가${rep ? ` · ${rep}장 교체` : ''}${fail ? ` · ${fail}장 실패` : ''}`);
+      return true;
     };
     if (canEdit) {
       const dz = $('#st_dz', md);
+      dzInbox(dz, addFiles);
       let depth = 0;
       md.addEventListener('dragenter', e => {
         if (![...e.dataTransfer.types].includes('Files')) return;
@@ -8925,11 +9026,40 @@ window.OM_RP_UI = (() => {
   function seUrl(name) {
     const G = (DB().se || {}).groups || {};
     for (const g in G) if (G[g][name]) return G[g][name];
-    return '';
+    return (R().seX || {})[name] || '';
   }
   function seList() {
     const G = (DB().se || {}).groups || {};
     return G;
+  }
+  /* 12-22 망령 「1 · 2묶음 함께」: 방 효과음 — 이 방에서만 쓰는 소리 목록 rp.seX = {이름: 주소}. 업로더가 여는 작은 창(js/inbox_page.js)도 같은 자리에 넣는다 */
+  function seRoomHtml() {
+    const X = R().seX || {};
+    const chips = Object.keys(X)
+      .sort()
+      .map(n =>
+        GC.seEd
+          ? `<span class="chip seed"><b>${esc(n)}</b><button class="btn xs ghost" data-gc="seren" data-n="${esc(n)}" title="이름 바꾸기">✎</button><button class="btn xs ghost danger" data-gc="sedel" data-n="${esc(n)}" title="목록에서 빼기">✕</button></span>`
+          : `<button class="chip" data-gc="se" data-n="${esc(n)}" data-q="${esc(n.toLowerCase())}">${esc(n)}</button>`
+      )
+      .join('');
+    const edit = chips ? ` <button class="btn xs ghost" data-gc="seed">${GC.seEd ? '다 고쳤다' : '고치기'}</button>` : '';
+    const none = '<span class="small dim">아래에 주소를 적어 더하거나, 드롭박스 업로더의 「웹툴로」에서 「방 효과음」을 골라 보낸다</span>';
+    return `<div class="gseg" data-seg><div class="small dim">이 방 효과음${edit}</div><div class="gsec">${chips || none}</div></div>`;
+  }
+  async function seRoomAdd(name, url) {
+    const plan = window.OM_BGMLIST.addSeOps(DB().se, R().seX, [{ title: name, url }]);
+    for (const [path, v] of plan.ops) await A().set(path, v);
+    A().toast(plan.put.length ? `효과음 「${plan.put[0]}」을(를) 이 방에 더했다` : '이미 이 방에 있는 소리다');
+  }
+  async function seRoomRename(old) {
+    const X = Object.assign({}, R().seX);
+    const n = (prompt('효과음 이름', old) || '').trim();
+    if (!n || n === old) return;
+    if (seUrl(n)) return A().toast('이미 있는 이름이다');
+    X[n] = X[old];
+    delete X[old];
+    await A().set(['rp', 'seX'], X);
   }
   const seOff = () => !!(window.OM_PREFS && window.OM_PREFS.get().seMute);
   /* 10-24 망령: 같은 소리는 한 번 받아 둔 걸 다시 쓴다 (매번 새로 받느라 컷인보다 늦게 울리던 것). 배틀 기본 효과음은 첫 클릭 뒤 미리 받아 둔다 */
@@ -9096,8 +9226,8 @@ window.OM_RP_UI = (() => {
       try {
         localStorage.setItem('om_vol', v);
       } catch (e) {}
-      if (audio) audio.volume = v;
-      if (PV.audio) PV.audio.volume = v;
+      if (audio) audio.volume = volOf(audio);
+      if (PV.audio) PV.audio.volume = volOf(PV.audio);
     }
   }
   /* ----- 배너 / BGM / 상태 변화 ----- */
@@ -9153,11 +9283,44 @@ window.OM_RP_UI = (() => {
   /* 11-03 망령: ① 그룹 「이어 재생」(rp.bgm.q = seq 순서 · shuf 섞기) — 곡이 끝나면 GM 화면이 다음 곡을 모두에게 건다 (GM 이 소리를 꺼 두었어도 소리 없이 재생해 끝을 잰다)
     ② 곡이 바뀔 때 0.8초 페이드(각자 브라우저) ③ 재생 실패(죽은 링크 · 디코딩 오류)는 GM 에게 토스트 + 콘솔 목록 ⚠, 이어 재생 중이면 다음 곡으로 */
   const FADE_MS = 800;
+  /* 12-22 망령 「3묶음도 해둬」: 곡마다의 손질(음량 맞추기 · 시작과 끝) — 규칙은 js/bgmlist.js, 재는 것은 js/loud.js. a._gain = 이 곡에 곱할 크기 */
+  const volOf = a => vol * (a._gain == null ? 1 : a._gain);
+  const EVEN_WAIT = 4000; /* 다른 화면들이 곡을 받기 시작한 다음에 */
+  const GAIN_STEP = 0.04;
+  function setGain(a, src) {
+    const g = window.OM_BGMLIST.gainOf(R(), src);
+    if (a._gain == null) a._gain = g;
+    if (a._gain === g || a._gainTo === g) return;
+    a._gainTo = g;
+    clearInterval(a._gainT);
+    a._gainT = setInterval(() => {
+      const d = g - a._gain;
+      a._gain = Math.abs(d) <= GAIN_STEP ? g : a._gain + Math.sign(d) * GAIN_STEP;
+      if (!a._fading) a.volume = volOf(a);
+      if (a._gain === g) clearInterval(a._gainT);
+    }, 60);
+  }
+  /* 아직 안 잰 곡은 GM 화면이 처음 틀 때 한 번 재서 방에 적어 둔다 — 다음부터는 모두가 그 값을 쓴다 */
+  const EVEN_TRIED = new Set();
+  function measureLater(a, src) {
+    const LIST = window.OM_BGMLIST;
+    if (!gm() || !LIST.evenOn(R()) || LIST.metaOf(R().bgmX, src).l != null || EVEN_TRIED.has(src)) return;
+    setTimeout(async () => {
+      if (audio !== a || EVEN_TRIED.has(src) || LIST.metaOf(R().bgmX, src).l != null) return;
+      EVEN_TRIED.add(src);
+      try {
+        const { l } = await (await A().ensure('loud')).read(src);
+        if (l != null) for (const [path, v] of LIST.metaOps(src, { l })) await A().set(path, v);
+      } catch (e) {
+        console.warn('[오레마스] 곡 음량을 재지 못함', e);
+      }
+    }, EVEN_WAIT);
+  }
   function fadeOut(a) {
     if (!a) return;
     try {
-      a.loop = false;
-      a.onended = null;
+      window.OM_BGMLIST.uncue(a);
+      clearInterval(a._gainT);
       a.onerror = null;
     } catch (e) {}
     const v0 = a.volume,
@@ -9195,12 +9358,12 @@ window.OM_RP_UI = (() => {
         clearInterval(iv);
         a._fading = false;
         try {
-          a.volume = vol;
+          a.volume = volOf(a);
         } catch (e) {}
         return;
       }
       try {
-        a.volume = vol * k;
+        a.volume = volOf(a) * k;
       } catch (e) {}
     }, 50);
   }
@@ -9263,11 +9426,8 @@ window.OM_RP_UI = (() => {
     }
   }
   function bgmHook(a, b) {
-    a.loop = !b.q;
-    a.onended = () => {
-      if (audio !== a || !b.q) return;
-      bgmAdvance(b, 'ended');
-    };
+    setGain(a, b.src);
+    window.OM_BGMLIST.cue(a, window.OM_BGMLIST.metaOf(R().bgmX, b.src), b.q ? () => audio === a && bgmAdvance(b, 'ended') : null);
     a.onplaying = () => {
       if (audio === a) BGQ.errs = 0;
     };
@@ -9313,7 +9473,7 @@ window.OM_RP_UI = (() => {
     if (src === lastBgm && !force && audio) {
       if (audio.muted !== silent) {
         audio.muted = silent;
-        if (!silent && !audio._fading) audio.volume = vol;
+        if (!silent && !audio._fading) audio.volume = volOf(audio);
       }
       bgmHook(audio, b);
       return;
@@ -9331,6 +9491,7 @@ window.OM_RP_UI = (() => {
         if (audio === a && !/NotAllowed|NotSupported|Abort/.test(String(e && e.name))) console.warn('[오레마스] BGM', e);
       });
       if (!silent) fadeIn(a);
+      measureLater(a, src);
     }
   }
   /* ── 조각 11_speaker_pick.js — 화자 고르기 창 ── */

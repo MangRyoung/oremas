@@ -126,10 +126,16 @@ window.OM_STORE = (() => {
   }
   /* 12-22: 방의 브금 칸만 (다른 방 곡 가져오기 · 업로더의 「BGM 보내기」 창) — DB(dbx) · 채팅 배경까지 받지 않게 */
   async function roomBgm(room) {
-    const cols = 'bgmX:data->rp->bgmX,bgmMode:data->rp->bgmMode,recentBgm:data->rp->recentBgm';
+    const cols = 'bgmX:data->rp->bgmX,bgmMode:data->rp->bgmMode,recentBgm:data->rp->recentBgm,bgmEven:data->rp->bgmEven,seX:data->rp->seX';
     const r = await sb().from('om_state').select(cols).eq('room', room).maybeSingle();
     if (r.error) throw err(r.error);
     return r.data;
+  }
+  /* 12-22: 그림을 넣을 인물(자리의 트레이너 · 관계도 인물)만 — 업로더가 여는 작은 창(js/inbox_pics.js) */
+  async function roomCast(room) {
+    const r = await sb().from('om_state').select('trainers:data->roster->trainers,nodes:data->graph->nodes').eq('room', room).maybeSingle();
+    if (r.error) throw err(r.error);
+    return r.data || {};
   }
   async function getStateV(room) {
     const r = await sb().from('om_state').select('v').eq('room', room).maybeSingle();
@@ -696,6 +702,7 @@ window.OM_STORE = (() => {
   return {
     roomPick,
     roomBgm,
+    roomCast,
     patchesSince,
     setStateMany,
     snap,

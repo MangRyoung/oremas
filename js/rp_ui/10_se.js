@@ -8,11 +8,40 @@
   function seUrl(name) {
     const G = (DB().se || {}).groups || {};
     for (const g in G) if (G[g][name]) return G[g][name];
-    return '';
+    return (R().seX || {})[name] || '';
   }
   function seList() {
     const G = (DB().se || {}).groups || {};
     return G;
+  }
+  /* 12-22 망령 「1 · 2묶음 함께」: 방 효과음 — 이 방에서만 쓰는 소리 목록 rp.seX = {이름: 주소}. 업로더가 여는 작은 창(js/inbox_page.js)도 같은 자리에 넣는다 */
+  function seRoomHtml() {
+    const X = R().seX || {};
+    const chips = Object.keys(X)
+      .sort()
+      .map(n =>
+        GC.seEd
+          ? `<span class="chip seed"><b>${esc(n)}</b><button class="btn xs ghost" data-gc="seren" data-n="${esc(n)}" title="이름 바꾸기">✎</button><button class="btn xs ghost danger" data-gc="sedel" data-n="${esc(n)}" title="목록에서 빼기">✕</button></span>`
+          : `<button class="chip" data-gc="se" data-n="${esc(n)}" data-q="${esc(n.toLowerCase())}">${esc(n)}</button>`
+      )
+      .join('');
+    const edit = chips ? ` <button class="btn xs ghost" data-gc="seed">${GC.seEd ? '다 고쳤다' : '고치기'}</button>` : '';
+    const none = '<span class="small dim">아래에 주소를 적어 더하거나, 드롭박스 업로더의 「웹툴로」에서 「방 효과음」을 골라 보낸다</span>';
+    return `<div class="gseg" data-seg><div class="small dim">이 방 효과음${edit}</div><div class="gsec">${chips || none}</div></div>`;
+  }
+  async function seRoomAdd(name, url) {
+    const plan = window.OM_BGMLIST.addSeOps(DB().se, R().seX, [{ title: name, url }]);
+    for (const [path, v] of plan.ops) await A().set(path, v);
+    A().toast(plan.put.length ? `효과음 「${plan.put[0]}」을(를) 이 방에 더했다` : '이미 이 방에 있는 소리다');
+  }
+  async function seRoomRename(old) {
+    const X = Object.assign({}, R().seX);
+    const n = (prompt('효과음 이름', old) || '').trim();
+    if (!n || n === old) return;
+    if (seUrl(n)) return A().toast('이미 있는 이름이다');
+    X[n] = X[old];
+    delete X[old];
+    await A().set(['rp', 'seX'], X);
   }
   const seOff = () => !!(window.OM_PREFS && window.OM_PREFS.get().seMute);
   /* 10-24 망령: 같은 소리는 한 번 받아 둔 걸 다시 쓴다 (매번 새로 받느라 컷인보다 늦게 울리던 것). 배틀 기본 효과음은 첫 클릭 뒤 미리 받아 둔다 */
@@ -179,8 +208,8 @@
       try {
         localStorage.setItem('om_vol', v);
       } catch (e) {}
-      if (audio) audio.volume = v;
-      if (PV.audio) PV.audio.volume = v;
+      if (audio) audio.volume = volOf(audio);
+      if (PV.audio) PV.audio.volume = volOf(PV.audio);
     }
   }
   /* ----- 배너 / BGM / 상태 변화 ----- */
@@ -236,11 +265,44 @@
   /* 11-03 망령: ① 그룹 「이어 재생」(rp.bgm.q = seq 순서 · shuf 섞기) — 곡이 끝나면 GM 화면이 다음 곡을 모두에게 건다 (GM 이 소리를 꺼 두었어도 소리 없이 재생해 끝을 잰다)
     ② 곡이 바뀔 때 0.8초 페이드(각자 브라우저) ③ 재생 실패(죽은 링크 · 디코딩 오류)는 GM 에게 토스트 + 콘솔 목록 ⚠, 이어 재생 중이면 다음 곡으로 */
   const FADE_MS = 800;
+  /* 12-22 망령 「3묶음도 해둬」: 곡마다의 손질(음량 맞추기 · 시작과 끝) — 규칙은 js/bgmlist.js, 재는 것은 js/loud.js. a._gain = 이 곡에 곱할 크기 */
+  const volOf = a => vol * (a._gain == null ? 1 : a._gain);
+  const EVEN_WAIT = 4000; /* 다른 화면들이 곡을 받기 시작한 다음에 */
+  const GAIN_STEP = 0.04;
+  function setGain(a, src) {
+    const g = window.OM_BGMLIST.gainOf(R(), src);
+    if (a._gain == null) a._gain = g;
+    if (a._gain === g || a._gainTo === g) return;
+    a._gainTo = g;
+    clearInterval(a._gainT);
+    a._gainT = setInterval(() => {
+      const d = g - a._gain;
+      a._gain = Math.abs(d) <= GAIN_STEP ? g : a._gain + Math.sign(d) * GAIN_STEP;
+      if (!a._fading) a.volume = volOf(a);
+      if (a._gain === g) clearInterval(a._gainT);
+    }, 60);
+  }
+  /* 아직 안 잰 곡은 GM 화면이 처음 틀 때 한 번 재서 방에 적어 둔다 — 다음부터는 모두가 그 값을 쓴다 */
+  const EVEN_TRIED = new Set();
+  function measureLater(a, src) {
+    const LIST = window.OM_BGMLIST;
+    if (!gm() || !LIST.evenOn(R()) || LIST.metaOf(R().bgmX, src).l != null || EVEN_TRIED.has(src)) return;
+    setTimeout(async () => {
+      if (audio !== a || EVEN_TRIED.has(src) || LIST.metaOf(R().bgmX, src).l != null) return;
+      EVEN_TRIED.add(src);
+      try {
+        const { l } = await (await A().ensure('loud')).read(src);
+        if (l != null) for (const [path, v] of LIST.metaOps(src, { l })) await A().set(path, v);
+      } catch (e) {
+        console.warn('[오레마스] 곡 음량을 재지 못함', e);
+      }
+    }, EVEN_WAIT);
+  }
   function fadeOut(a) {
     if (!a) return;
     try {
-      a.loop = false;
-      a.onended = null;
+      window.OM_BGMLIST.uncue(a);
+      clearInterval(a._gainT);
       a.onerror = null;
     } catch (e) {}
     const v0 = a.volume,
@@ -278,12 +340,12 @@
         clearInterval(iv);
         a._fading = false;
         try {
-          a.volume = vol;
+          a.volume = volOf(a);
         } catch (e) {}
         return;
       }
       try {
-        a.volume = vol * k;
+        a.volume = volOf(a) * k;
       } catch (e) {}
     }, 50);
   }
@@ -346,11 +408,8 @@
     }
   }
   function bgmHook(a, b) {
-    a.loop = !b.q;
-    a.onended = () => {
-      if (audio !== a || !b.q) return;
-      bgmAdvance(b, 'ended');
-    };
+    setGain(a, b.src);
+    window.OM_BGMLIST.cue(a, window.OM_BGMLIST.metaOf(R().bgmX, b.src), b.q ? () => audio === a && bgmAdvance(b, 'ended') : null);
     a.onplaying = () => {
       if (audio === a) BGQ.errs = 0;
     };
@@ -396,7 +455,7 @@
     if (src === lastBgm && !force && audio) {
       if (audio.muted !== silent) {
         audio.muted = silent;
-        if (!silent && !audio._fading) audio.volume = vol;
+        if (!silent && !audio._fading) audio.volume = volOf(audio);
       }
       bgmHook(audio, b);
       return;
@@ -414,5 +473,6 @@
         if (audio === a && !/NotAllowed|NotSupported|Abort/.test(String(e && e.name))) console.warn('[오레마스] BGM', e);
       });
       if (!silent) fadeIn(a);
+      measureLater(a, src);
     }
   }

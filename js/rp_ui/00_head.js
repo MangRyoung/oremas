@@ -311,8 +311,10 @@ window.OM_RP_UI = (() => {
     return window.OM_BGMLIST.groups(DB().bgm, R().bgmX);
   }
   function bgmUrl(g, s) {
-    const b = DB().bgm || {};
-    const p = (bgmGroups()[g] || {})[s];
-    return p ? (/^https?:/.test(p) ? p : b.base + p) : '';
+    return bgmFull((bgmGroups()[g] || {})[s]);
+  }
+  /* 기본 목록의 주소는 앞자리(base)를 뗀 꼴이다 */
+  function bgmFull(p) {
+    return p ? (/^https?:/.test(p) ? p : (DB().bgm || {}).base + p) : '';
   }
 

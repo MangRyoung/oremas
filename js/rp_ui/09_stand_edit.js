@@ -79,6 +79,36 @@
     };
     z.append(b);
   }
+  /* 12-22 망령 「1 · 2묶음 함께」: 「받은 그림」 — 드롭박스 업로더의 포트레이트 따기가 보내 둔 그림(OM_INBOX)을 눌러 이 칸에 올린다. 받은 것이 있을 때만 보인다 */
+  async function dzInbox(z, run) {
+    if (!window.OM_INBOX || z.classList.contains('mini')) return;
+    const pics = await window.OM_INBOX.list('image').catch(() => []);
+    if (!pics.length || !z.isConnected || z.querySelector('.dzin')) return;
+    const box = document.createElement('div');
+    box.className = 'dzin';
+    box.innerHTML = `<b class="small">받은 그림 ${pics.length}</b>`;
+    box.onclick = e => e.stopPropagation();
+    for (const x of pics) {
+      const b = document.createElement('button');
+      const im = new Image();
+      b.type = 'button';
+      b.title = `「${x.title}」을(를) 이 칸에 올린다`;
+      im.alt = x.title;
+      im.onload = () => URL.revokeObjectURL(im.src);
+      im.src = URL.createObjectURL(x.blob);
+      b.append(im);
+      b.onclick = async () => {
+        b.disabled = true;
+        await window.OM_INBOX.remove(x.id); /* 올리고 나면 창이 새로 그려지므로 먼저 빼고, 못 올렸으면 도로 담는다 */
+        const ok = await run([new File([x.blob], x.title + '.' + x.blob.type.split('/')[1], { type: x.blob.type })]);
+        if (ok) return b.remove();
+        await window.OM_INBOX.add({ kind: x.kind, title: x.title, blob: x.blob });
+        b.disabled = false;
+      };
+      box.append(b);
+    }
+    z.append(box);
+  }
   function bindDz(md, sel, onFiles, multi) {
     const z = typeof sel === 'string' ? $(sel, md) : sel;
     if (!z) return;
@@ -94,6 +124,7 @@
       if (t) t.textContent = '올리는 중…';
       try {
         await onFiles(multi ? fs : [fs[0]]);
+        return true;
       } catch (e) {
         A().toast('올리지 못했다: ' + e.message);
       } finally {
@@ -114,6 +145,7 @@
       };
     }
     dzCutBtn(z, multi, run);
+    dzInbox(z, run);
     let d = 0;
     z.addEventListener('dragenter', e => {
       if (!hasF(e)) return;
@@ -471,9 +503,11 @@
       }
       await save(true);
       A().toast(`스탠딩 ${add}장 추가${rep ? ` · ${rep}장 교체` : ''}${fail ? ` · ${fail}장 실패` : ''}`);
+      return true;
     };
     if (canEdit) {
       const dz = $('#st_dz', md);
+      dzInbox(dz, addFiles);
       let depth = 0;
       md.addEventListener('dragenter', e => {
         if (![...e.dataTransfer.types].includes('Files')) return;

@@ -1,4 +1,4 @@
-/* inbox.html — 업로더가 여는 「웹툴로 BGM 보내기」 작은 창. 웹툴 기본 테마(검정 · 빨강 · 흰)와 같은 느낌, 좁은 창 한 줄 배치 */
+/* inbox.html — 업로더가 여는 「웹툴로 보내기」 작은 창. 웹툴 기본 테마(검정 · 빨강 · 흰)와 같은 느낌, 좁은 창 한 줄 배치 */
 :root{--bg:#0a0a0a;--panel:#1a1a1a;--line:#333;--line2:#555;--fg:#f4f4f4;--mute:#9a9a9a;--red:#e4002b;--ok:#3ddc84;--yel:#ffd12e;color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -12,16 +12,16 @@ p{margin:0}
 #msg.ok{color:var(--ok)}
 #msg.err{color:var(--yel)}
 #login{display:grid;gap:12px;justify-items:start;background:var(--panel);border:1px solid var(--line2);padding:14px}
-#dest{display:grid;gap:8px}
-#dest label{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:10px}
-#dest span{font-size:13px;color:var(--mute)}
+.dest{display:grid;gap:8px}
+.dest label,.dest .line{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:10px}
+.dest label>span,.dest .line>span{font-size:13px;color:var(--mute)}
 select,input[type=text]{width:100%;min-width:0;font:inherit;color:var(--fg);background:#000;border:1px solid var(--line2);padding:8px 10px;border-radius:0}
 select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--yel);outline-offset:1px}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-#songs li{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:6px;align-items:center}
-#songs button{height:38px;padding:0;background:var(--panel);color:var(--fg);border:1px solid var(--line2);font:inherit;cursor:pointer}
-#songs button:hover,#songs button.on{border-color:var(--yel);color:var(--yel)}
-#acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#songs li{display:grid;grid-template-columns:36px minmax(0,1fr) 36px 36px;gap:6px;align-items:center}
+#songs li>button,#pics button{height:38px;padding:0;background:var(--panel);color:var(--fg);border:1px solid var(--line2);font:inherit;cursor:pointer}
+#songs li>button:hover,#songs li>button.on,#songs li>.set,#pics button:hover{border-color:var(--yel);color:var(--yel)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .btn{display:inline-block;font:400 16px/1.3 'Do Hyeon','IBM Plex Sans KR',sans-serif;padding:9px 18px;border:2px solid #fff;background:transparent;color:var(--fg);cursor:pointer;text-decoration:none}
 .btn.pri{background:var(--red)}
 .btn:hover{background:#fff;color:#000}
@@ -30,3 +30,18 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .chk input{width:17px;height:17px;accent-color:var(--red)}
 #done li{padding:8px 10px;background:var(--panel);border-left:3px solid var(--ok);font-size:14px;overflow-wrap:anywhere}
 #done small{display:block;color:var(--mute);font-size:13px}
+/* 12-22 효과음 · 그림 · 앞뒤 자르기 */
+.part{display:grid;gap:12px}
+#picPart:not(:first-of-type){border-top:1px solid var(--line);padding-top:14px}
+.noroom .dest,.noroom .acts{display:none}
+.seg{display:flex}
+.seg button{flex:1;font:inherit;padding:7px 10px;color:var(--mute);background:#000;border:1px solid var(--line2);cursor:pointer}
+.seg button+button{border-left:0}
+.seg button[aria-pressed=true]{color:#fff;background:var(--red);border-color:var(--red)}
+#songs .cue{grid-column:1/-1;padding:10px;background:var(--panel);border:1px solid var(--line2);min-width:0}
+#songs.se li{grid-template-columns:36px minmax(0,1fr) 36px}
+#songs.se .cut{display:none}
+#pics li{display:grid;grid-template-columns:64px 104px minmax(0,1fr) 36px;gap:8px;align-items:center}
+#pics img{width:64px;height:64px;object-fit:contain;background:#000;border:1px solid var(--line2)}
+#pics button{grid-column:4}
+.hint{font-size:13px;color:var(--mute)}

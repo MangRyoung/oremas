@@ -352,7 +352,7 @@
     } else if (GC.tab === 'se') {
       const SG = seList();
       body = `${sec('효과음', '누르면 모두에게 한 번 · 배틀의 명중/급소/빗나감/빈사/주사위/공개는 자동')}<div class="row"><input type="search" id="gseq" placeholder="효과음 이름으로 찾기" value="${esc(GC.seQ)}" style="flex:1"></div>
-    <div class="gsel">${Object.keys(SG)
+    <div class="gsel">${seRoomHtml()}${Object.keys(SG)
       .sort()
       .map(
         g =>
@@ -361,7 +361,7 @@
             .join('')}</div></div>`
       )
       .join('')}</div>
-    <div class="row" style="margin-top:8px"><input type="text" id="gseu" placeholder="목록에 없는 효과음 — 직링크 (mp3/wav)" style="flex:1"><button class="btn sm" data-gc="seurl">울리기</button></div>`;
+    <div class="row" style="margin-top:8px"><input type="text" id="gseu" placeholder="목록에 없는 효과음 — 직링크 · 드롭박스 공유 링크 (mp3/wav)" style="flex:2 1 200px"><button class="btn sm" data-gc="seurl">울리기</button><input type="text" id="gsen" placeholder="이름" style="flex:1 1 90px"><button class="btn sm" data-gc="seadd">이 방에 더하기</button></div>`;
     } else {
       const seats = Object.entries(ST.state.seats || {});
       body = `${sec('귓속말', '받는 사람과 GM 만 본다')}${seats.length ? `<div class="row"><select id="gwto">${seats.map(([k, v]) => `<option value="${esc(k)}">${esc((((ST.state.roster || {}).trainers || {})[k] || {}).name || k)} (${esc(v.name)})</option>`).join('')}</select><input type="text" id="gwt" placeholder="메시지 — 엔터로 보내기" style="flex:1"><button class="btn sm pri" data-gc="whisper">보내기</button></div>` : '<div class="small dim">아직 자리에 앉은 플레이어가 없다</div>'}
@@ -727,10 +727,29 @@
           return playSe(b.dataset.n);
         }
         if (k === 'seurl') {
-          const u = $('#gseu', md).value.trim();
+          const u = direct($('#gseu', md).value);
           if (!u) return;
           unlocked = true;
           return playSe(u);
+        }
+        if (k === 'seadd') {
+          const u = $('#gseu', md).value.trim(),
+            n = $('#gsen', md).value.trim();
+          if (!/^https?:/.test(u) || !n) return A().toast(n ? '소리 주소를 적어 줘' : '효과음 이름을 적어 줘');
+          await seRoomAdd(n, u);
+          return re();
+        }
+        if (k === 'seed') {
+          GC.seEd = !GC.seEd;
+          return re();
+        }
+        if (k === 'seren') {
+          await seRoomRename(b.dataset.n);
+          return re();
+        }
+        if (k === 'sedel') {
+          await A().set(['rp', 'seX', b.dataset.n], null);
+          return re();
         }
         if (k === 'cutvs' || k === 'cutwarn') {
           const B = window.OM_BATTLE_UI;

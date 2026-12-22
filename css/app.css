@@ -5945,6 +5945,15 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 .bgmed .bgmin:empty{display:none}
 .bgmed .bgmin .btn{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:760px){.bgmed input[type=text],.bgmed #bgedu{flex:1 1 100%}}
+/* 12-22 앞뒤를 자른 곡 표시 · 이 방 효과음 고치기 · 그림 칸의 「받은 그림」(업로더의 포트레이트 따기가 보낸 것) */
+.bgmcut{font-style:normal;color:var(--yel2);margin-left:5px}
+.bgmmode label{display:inline-flex;gap:5px;align-items:center}
+.chip.seed{display:inline-flex;gap:4px;align-items:center;cursor:default}
+.dzin{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center;margin-top:5px;cursor:default}
+.dzin b{color:var(--yel2)}
+.dzin button{width:46px;height:46px;padding:2px;background:#000;border:1px solid var(--line2);cursor:pointer}
+.dzin button:hover{border-color:var(--yel2)}
+.dzin img{width:100%;height:100%;object-fit:contain;display:block}
 
 /* 11-26 369 휴대폰 공격 창: 굴린 뒤 결과 표(#ares 바로 아래 table.t — 7칸)가 683px 라 창이 가로로 밀렸다.
    700px 이하에서는 대상마다 한 묶음으로 쌓는다 (대상 · 최종은 한 줄 전체, 나머지는 두 칸 · 칸 이름은 ::before). 「적용된 보정」 칩은 칩 안에서 줄바꿈 */

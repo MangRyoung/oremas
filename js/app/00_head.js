@@ -176,6 +176,8 @@
     bbs: 'OM_BBS_UI',
     tour: 'OM_TOUR',
     slim: 'OM_SLIM',
+    loud: 'OM_LOUD' /* 곡의 크기 · 파형 재기 */,
+    bgmcue: 'OM_BGMCUE' /* 곡 앞뒤 자르기 · 반복 구간 칸 */,
     sg: 'OM_SG_UI',
     mkh: 'OM_MKH_UI' /* 연결 줄 js/mkh_link.js — 화면은 망캄호러 저장소의 room/ 을 불러 쓴다 */,
     sgdb: 'NT_SG_DB' /* 세션 노트 저장소의 js/sg_db.js — 특기표 · 목표값 계산을 그대로 쓴다 */
