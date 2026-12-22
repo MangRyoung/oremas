@@ -643,3 +643,5 @@ button.sgb-round{background:none;border:0;border-bottom:1px dotted currentColor;
 .sgb-pieceto{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .sgb-chip.seen{border-color:var(--ok,#3ddc84);color:var(--ok,#3ddc84)}
 .sgb-chip:disabled{opacity:.55;cursor:default}
+/* 12-23: 비밀을 보내기 전 「한 번 더」 */
+.sgb-chip.arm{border-color:var(--red,#e4002b);color:var(--red,#e4002b);font-weight:700}

@@ -1406,6 +1406,8 @@ window.OM_RP_UI = (() => {
       const img = ch.querySelector('img');
       if (img.getAttribute('src') !== w.src) {
         img.src = w.src;
+        /* 12-23 검토: 새 그림이 올 때까지 앞 그림의 흐린 바탕이 남지 않게 */
+        ch.querySelector('.ptbg').style.backgroundImage = '';
         img.onload = () => {
           standShape(ch, img, ch.dataset.kind);
           standPut(img, +img.dataset.k || 1);

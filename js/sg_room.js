@@ -4756,7 +4756,8 @@ window.OM_SG_UI = (() => {
     return `<select data-planholder="${listKey}|${i}" title="지금 가진 사람">${options}</select>`;
   }
   async function setHolder(planId, plan, listKey, index, name) {
-    const row = plan[listKey][index];
+    const row = await freshRow(planId, plan, listKey, index);
+    if (!row) return A().toast(PLAN_MOVED);
     const before = chars().find(c => c.name === row.holder);
     const after = chars().find(c => c.name === name);
     row.holder = name;
@@ -4828,16 +4829,53 @@ window.OM_SG_UI = (() => {
     await S().addLog(A().ST.room, A().ST.secret, 'whisper', 'GM', { t: text, to: who, toName: name });
     A().toast(`${name}에게 귓속말로 보여 줬어요`);
   }
+  /* 12-23 검토: 창을 열어 둔 사이 세션 노트에서 도안을 고쳤을 수 있다 — 적기 직전에 도안을 다시 읽어 그 위에 적는다(창이 들고 있던 옛 글로 덮지 않게).
+     줄이 없어졌거나 다른 줄이 그 자리에 와 있으면 null */
+  async function freshRow(planId, plan, listKey, i) {
+    const name = ((plan[listKey] || [])[i] || {}).n;
+    const now = (await loadPlans()).find(d => d.id === planId);
+    if (!now) return null;
+    for (const key of Object.keys(plan)) delete plan[key];
+    Object.assign(plan, now.data);
+    const row = (plan[listKey] || [])[i];
+    return row && row.n === name ? row : null;
+  }
+  const PLAN_MOVED = '세션 노트에서 도안이 바뀌었어요 — 새 내용으로 다시 그렸으니 한 번 더 눌러 주세요';
+  /* 12-23 검토: 비밀 · 추가 비밀은 한 번 누르면 채팅 · 귓속말로 나가 되돌릴 수 없다 — 처음 누르면 단추가 「한 번 더」로 바뀌고, 4초 안에 다시 눌러야 보낸다.
+     이름 · 공개 글과 다시 가리기는 바로 한다. 보내도 되면 true */
+  const ARM_MS = 4000;
+  function armedPiece(button) {
+    const key = button.dataset.planpiece.split('|')[2];
+    if (key === 'pub' || button.getAttribute('aria-pressed') === 'true' || button.dataset.armed) return true;
+    const label = button.textContent;
+    button.dataset.armed = '1';
+    button.classList.add('arm');
+    button.textContent = `${label} — 한 번 더`;
+    setTimeout(() => {
+      delete button.dataset.armed;
+      button.classList.remove('arm');
+      button.textContent = label;
+    }, ARM_MS);
+    return false;
+  }
   /* 도안에 먼저 적고(실패하면 채팅에도 안 나간다) 보낸다. 이미 보여 준 것을 누르면 거둔다 */
   async function togglePiece(planId, plan, at) {
     const [listKey, i, key, ...rest] = at.split('|');
     const who = rest.join('|');
-    const row = plan[listKey][+i];
-    const before = JSON.parse(JSON.stringify(row));
-    const piece = X()
-      .boxPieces(row)
-      .find(p => p.key === key);
+    let row;
+    try {
+      row = await freshRow(planId, plan, listKey, +i);
+    } catch (e) {
+      return A().toast('도안을 다시 읽지 못했어요: ' + e.message);
+    }
+    const piece = row
+      ? X()
+          .boxPieces(row)
+          .find(p => p.key === key)
+      : null;
+    if (!piece) return A().toast(PLAN_MOVED);
     const on = !piece.to.includes(who);
+    const before = JSON.parse(JSON.stringify(row));
     X().showPiece(row, key, who, on);
     try {
       await savePlan(planId, plan);
@@ -4897,7 +4935,7 @@ window.OM_SG_UI = (() => {
         const [key, index] = b.dataset.planevent.split('|');
         return A().sysLog(`【이벤트】 ${((plan.events || {})[key] || [])[+index].n || ''}`, 'battle');
       }
-      if (!b.dataset.planpiece) return;
+      if (!b.dataset.planpiece || !armedPiece(b)) return;
       const box = modal.querySelector('[data-planboxes]');
       box.inert = true;
       await togglePiece(cur.id, plan, b.dataset.planpiece);
