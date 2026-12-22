@@ -107,8 +107,9 @@ function load(W) {
     room: 'sim',
     secret: ''
   };
-  const H = { ST, state: ST.state, logs: [], fn: {} };
+  const H = { ST, state: ST.state, logs: [], fn: {}, writes: 0 };
   const setPath = (p, v) => {
+    H.writes++;
     if (!p || !p.length) {
       ST.state = v || {};
       H.state = ST.state;
@@ -174,6 +175,14 @@ function load(W) {
     describe: () => ''
   };
   W.OM_STORE = { secretGet: () => Promise.resolve([]), setState: () => Promise.resolve(true) };
+  /* 12-22: 웹툴은 「몇 초 안에 같은 일」을 Date.now() 로 가른다(계기 장부 열쇠) — 시뮬은 한순간에 여러 턴이 지나 서로 다른 일이 같은 것으로 묶이고, 돌릴 때마다 달라질 수 있다.
+     부를 때마다 1.1초씩 가는 시계를 준다(같은 씨앗 = 같은 결과) */
+  let clock = 1.7e12;
+  W.Date = class extends Date {
+    static now() {
+      return (clock += 1100);
+    }
+  };
   /* 가짜 DOM · 타이머 · 난수 */
   const doc = W.document;
   doc.querySelector = () => D;
@@ -443,6 +452,13 @@ function load(W) {
   /* 11-15: 지금 낼 수 없는 기술(사슬묶기 · 앙코르 · 트집 · 도발 … 웹툴 mvBan)은 시뮬 후보에서 뺀다.
      12-15: 「봉인」된 기술(sealed) · 「도발」 중 변화기(taunted)도 — 공격 창은 GM 이면 「판정은 한다」며 굴려 주므로 고르는 쪽에서 걸러야 한다 */
   function hideBanned() {
+    /* 12-22 모의전에서 찾음: 못 내는 기술을 거른 목록의 번호를 지시에 적어 웹툴이 다른 기술로 읽었다(우선도 4 『판별』이 맨 뒤에 나감) — 지시 · 대상은 늘 웹툴 목록의 번호(_i)로 */
+    H.fn.numberedMoves = m => {
+      const usable = new Set(H.fn.MVS(m).map(mv => mv && mv.name));
+      return H.get('MVS')(m)
+        .map((mv, i) => Object.assign({}, mv, { _i: i }))
+        .filter(mv => mv.name && usable.has(mv.name));
+    };
     const M0 = H.fn.MVS,
       BAN = H.fn.mvBan,
       sealed = H.get('sealed'),
@@ -613,6 +629,16 @@ function load(W) {
           at: 0
         };
         return `${me.name} 「${nm}」 — 《이계/${b.field.stage.name}》 전개${turns ? ' ' + turns + '턴' : ''}`;
+      },
+      /* 12-22 모의전에서 찾음: 강제 교대 · 임의 교대가 글만 남고 안 일어났다 — 웹툴 함수를 그대로 부른다. 임의 교대를 할지 · 누구와 할지는 battle3 H.freeSwitchOk 가 정한다 */
+      forceSwitch: (m, nm) => {
+        setTimeout(() => H.get('forceSwitchFx')(m.id, nm).catch(() => {}), 0);
+        return `${m.name} 「${nm}」 — 강제 교대`;
+      },
+      freeSwitch: (m, nm) => {
+        if (!H.freeSwitchOk || !H.freeSwitchOk(m, nm)) return `${m.name} 「${nm}」 — 임의 교대하지 않는다`;
+        setTimeout(() => H.get('freeSwitchUI')(m.id, nm).catch(() => {}), 0);
+        return `${m.name} 「${nm}」 — 임의 교대`;
       },
       /* 11-15 에리어 이동 (웹툴 areaMove — 2체면 옮길 자리가 하나라 바로) */ areaMove: (m, nm) => {
         setTimeout(() => H.fn.areaSwap(m.id).catch(() => {}), 0);

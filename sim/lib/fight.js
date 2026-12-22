@@ -23,17 +23,14 @@ const tick = async n => {
 };
 /* 웹툴 공격 창(openAttack)에 넘길 인자.
    o.open = 웹툴이 스스로 열려던 창(기술사용 · 반사 · 추가 공격 · 행동 순서의 추가 행동)의 인자 그대로 · o.mvObj = 기술 목록에 없는 기술(이름으로 — 창이 기술 DB 에서 붙인다) ·
-   그 밖 = 지시로 고른 기술(시뮬 목록의 idx → 웹툴 목록의 번호 — 시뮬 목록은 못 내는 기술을 걸러 번호가 다를 수 있다) */
+   그 밖 = 지시로 고른 기술(웹툴 목록의 번호 — numberedMoves). 지시한 뒤에 못 내게 됐으면(도발 · 사슬묶기 …) 열지 않는다 */
 function openArgs(H, atk, idx, targets, o) {
   const tg = (targets || []).slice();
   const withTargets = opt => (tg.length ? Object.assign({}, opt, { targets: tg, preT: 1 }) : opt);
   if (o.open) return o.open.targets && o.open.targets.length ? o.open : withTargets(o.open);
   if (o.mvObj) return withTargets({ mvName: o.mvObj.name, by: o.by || '추가 행동', rangeDone: 1, skipSt: o.skipSt || '' });
-  const mv = H.fn.MVS(atk)[idx];
-  if (!mv) return null;
-  const at = H.get('MVS')(atk).findIndex(q => q && q.name === mv.name);
-  if (at < 0) return null;
-  return withTargets({ mvIdx: at, skipSt: o.skipSt || '' });
+  if (!H.fn.numberedMoves(atk).some(mv => mv._i === idx)) return null;
+  return withTargets({ mvIdx: idx, skipSt: o.skipSt || '' });
 }
 /* 「굴리기」를 누른다 — 창이 쥔 값 묶음(RESULT · ACCKEEP)을 돌려준다. 굴리지 못했으면(실패 조건 · 못 내는 기술) null */
 function pressRoll(W, md) {
@@ -469,9 +466,9 @@ function statusPick(H, W, c) {
   /* 새 로직의 C 는 판 깔기(벽 · 순풍 · 오로라베일 · 트릭룸 · 설치기)를 쓴다 — 지침 2-12 ② */ const b = FN.ctx().b;
   const f = FN.fieldOf(b);
   const turn = +b.turn || 1;
-  const L = FN.MVS(m)
-    .map((mv, i) => Object.assign({}, mv, { _i: i }))
-    .filter(mv => mv && mv.cat === '변화' && !mv.virt && (!mv.ext || /^(도우미|쉬프트업|감싸기)$/.test(String(mv.name || '').trim())));
+  const L = FN.numberedMoves(m).filter(
+    mv => mv.cat === '변화' && !mv.virt && (!mv.ext || /^(도우미|쉬프트업|감싸기)$/.test(String(mv.name || '').trim()))
+  );
   if (!L.length) return null; /* 11-15 05시: 『어시스트』 기능 확장 도우미 · 쉬프트업도 */
   const hpR = m.hp.cur / m.hp.max;
   const danger = c.dangerOf(m);
@@ -624,6 +621,8 @@ function statusPick(H, W, c) {
       let bt = null;
       for (const t of thr) {
         if (t.x === m || t.fr < 0.6) continue;
+        const ja = c.J && c.J.get ? c.J.get(t.x.id) : null;
+        if (ja && (ja.prot || ja.sw || ja.rest)) continue;
         const sx = +c.spd(t.x),
           sf = +c.spd(t.f);
         if (sx < sf && sx * 1.5 > sf) {
@@ -730,7 +729,7 @@ function statusPick(H, W, c) {
     for (const op of ops) {
       if (op.k === 'state' && op.tgt === 'self' && op.state === 'FollowMe') {
         /* 11-15 망령 「날따름으로 공격을 유도」: 짝이 위험하고 내가 받아낼 수 있으면 */ const pt = c.allies[0];
-        if (!pt || (!c.ai && pol === 'C')) continue;
+        if (!pt || (!c.ai && pol === 'C') || lastSame(mv)) continue;
         const pa = c.dangerOf(pt) / Math.max(1, pt.hp.cur);
         const me = danger / Math.max(1, m.hp.cur);
         /* 상대 둘이 다 나를 때리는 최악 = danger 그대로 */ if (pa < 0.5 || me >= pa || me >= 1.6) continue;

@@ -189,14 +189,19 @@ async function runBattle(W, opt) {
     const u = PX[k] || { n: 0, t: -9 };
     PX[k] = { n: u.n + 1, t: +C().turn || 0 };
   };
+  /* 12-22 망령 「모의전 진행에서 처리 이상한거 없는지 전체적으로 재검토해」: 「반동 : 행동불능」 — 상태가 남아 있는 동안은 다음 행동이 없다(공격 · 교대 · 위협 없음) */
+  const resting = m => !!(m.states || {}).Recharge;
+  /* 12-22 재검토: 각성체 대가 A-1 · 「타임」이 멈춘 턴의 행동 불능(웹툴 misagA1) — 교대는 되지만 기술은 못 쓴다. 웹툴 공격 창은 알려만 주고 굴려 주므로 지시에서 거른다 */
+  const locked = m => !!H.get('misagA1')(C(), m);
+  const idle = m => resting(m) || locked(m);
   const dmgMoves = m =>
-    FN.MVS(m)
-      .map((mv, i) => Object.assign({}, mv, { _i: i }))
-      .filter(mv => mv && mv.cat !== '변화' && +mv.pow > 0 && !mv.virt && (!mv.ext || (AI(m.side) && extOk(m, mv))));
-  const allMoves = m =>
-    FN.MVS(m)
-      .map((mv, i) => Object.assign({}, mv, { _i: i }))
-      .filter(mv => mv && !mv.virt && !mv.ext);
+    idle(m) ? [] : FN.numberedMoves(m).filter(mv => mv.cat !== '변화' && +mv.pow > 0 && !mv.virt && (!mv.ext || (AI(m.side) && extOk(m, mv))));
+  const allMoves = m => FN.numberedMoves(m).filter(mv => !mv.virt && !mv.ext);
+  /* 「반동 : 행동불능」 기술의 값에서 뺄 몫 — 다음 턴을 통째로 쉰다 */
+  const restCost = mv => (/「반동\s*:\s*행동불능」/.test(String(mv.eff || '')) ? 0.25 : 0);
+  /* 12-22 재검토: 「특성 : 미라」인 상대를 접촉기로 때리면 내 특성도 「미라」가 된다 — 선녀가 제가 만든 미라를 때리고 「스카이스킨」을 잃는 일이 잦았다. 특성 하나 몫을 값에서 뺀다 */
+  const MUMMY_COST = 0.2;
+  const mummyCost = (m, mv, foe) => (mv.contact === 'O' && FN.abNm(foe) === '미라' && FN.abNm(m) !== '미라' ? MUMMY_COST : 0);
   /* 11-14 「차지」 기술: 모으는 턴이 있어 한 턴 값은 반 (날씨로 생략 · 파워풀허브 · 이미 모았으면 그대로) */
   const CHG_RE = /「차지」/;
   const chargeSkip = (m, mv) => {
@@ -491,8 +496,31 @@ async function runBattle(W, opt) {
     }
     return out;
   };
+  /* 12-22 모의전에서 찾음: 「임의 교대 할 수 있다」 포텐셜(『질풍을 타고 나는 뱀신』 · 『계약 윤회』 …)이 글만 남고 안 일어났다 —
+     벤치에 맞대결이 확실히 나은 아이가 있을 때만 바꾼다. 「『X』를 가진 아군과」 가 적혔으면 그 아이들만. 야생은 하지 않는다 */
+  const FREE_SWITCH_GAIN = 0.3;
+  let freeSwitchAim = '';
+  const freeSwitchTo = (m, name) => {
+    if (isWildT(m.tid)) return null;
+    const src = FN.potSrc(m).find(p => p && p.name === name);
+    const need = (String((src && src.eff) || '').match(/『\s*([^』]+?)\s*』\s*[을를]\s*가진\s*아군과/) || [])[1];
+    const score = x => foes(m.side).reduce((sum, f) => sum + matchup(x, f), 0);
+    const best = bench(m.side)
+      .filter(x => x.tid === m.tid && (!need || FN.potSrc(x).some(p => p && p.name === need)))
+      .map(x => ({ x, s: score(x) }))
+      .sort((a, c) => c.s - a.s)[0];
+    return best && best.s > score(m) + FREE_SWITCH_GAIN ? best.x : null;
+  };
+  H.freeSwitchOk = (m, name) => {
+    const to = freeSwitchTo(m, name);
+    freeSwitchAim = to ? to.id : '';
+    return !!to;
+  };
   /* 12-15 자기 교대(유턴 · 배턴터치 …)로 들어올 포켓몬: 웹툴 공격 창 「적용」이 묻는 것에 지시 로직(pickIn)이 답한다 — 같은 트레이너 것부터 */
   H.switchPick = (list, self) => {
+    const aimed = freeSwitchAim && list.find(x => x.id === freeSwitchAim);
+    freeSwitchAim = '';
+    if (aimed) return aimed;
     const own = pickIn(self.side, 1, self.tid).filter(x => x.tid === self.tid)[0] || pickIn(self.side, 1)[0];
     return (own && list.find(x => x.id === own.id)) || null;
   };
@@ -559,7 +587,9 @@ async function runBattle(W, opt) {
       const tg = front(m, fs);
       let best = null,
         bv = -1;
+      /* 12-22 망령 「처리 이상한거 없는지 전체적으로 재검토해」: 야생이 이미 예고가 걸린 상대에게 『파멸의소원』을 되풀이해 턴을 버렸다 — 반드시 실패하는 예고는 후보에서 뺀다 */
       for (const mv of dm) {
+        if (isDelayed(mv) && tg && tg.futRsv) continue;
         const e = B.effectiveness([mv.typeEn], tg, { atkTypes: m.types }).value;
         const bucket = e >= 2 ? 2 : e === 0 ? 0 : e < 1 ? 0.5 : 1;
         const v = +mv.pow * bucket * (/전체|자신 이외/.test(mv.range || '') ? 0.75 : 1);
@@ -619,7 +649,8 @@ async function runBattle(W, opt) {
   /* 새 로직 ④: 두 마리 공격을 함께 고른다 (11-14) — 상대마다 「얼마나 위협적인가」 × 깎는 비율(쓰러뜨리면 덤), 같은 편을 맞히는 전체기는 뺀다.
     한 마리를 확실히 쓰러뜨리는 쪽(상대 공격 수가 줄어든다)이 두 마리를 반씩 깎는 것보다 낫게 */
   const SPREAD = /전체|자신 이외|상대 2체/;
-  const BARRIER_GAIN = 0.2; /* 12-22 배리어를 깨는 값 (수읽기 점수 — 한 마리 HP 몫 1 = 1) */
+  const EDICT_SURVIVE = 0.3; /* 12-22 칙령 턴에 「우리 둘 다 움직인다」로 보는 몫 */
+  const BARRIER_GAIN = 1.5; /* 12-22 배리어를 깨는 값 (수읽기 점수 — 한 마리 HP 몫 1 = 1) */
   /* 11-15 망령 「포켓몬 할 줄 몰라? 상성으로 교대해서 받거나 · 방어로 막거나 · 4식 6령으로 흘리고, 거기서부터 상대의 대응을 읽는 수읽기」:
     두 수 읽기(chooseJoint2) — ① 상대 쪽 후보(공격 · 방어 · 안전한 교대)를 「우리가 평범하게 칠 때」 기준으로 저울질해 상대가 둘 만한 수 몇 개를 뽑고(상대가 아는 것 = 우리가 공개한 기술만)
     ② 우리 후보(공격 · 방어 · 안전한 교대) 마다 그 상대 수들에 대해 한 턴을 돌려 가중 평균이 가장 큰 것을 고른다. C 는 상대 수 1개(지금 그대로 · 읽기 없음) · B 3개 · A · AA 4개. 교대는 그 자리로 오는 공격을 들어온 아이가 받는다 · 상대가 교대하면 우리 공격은 들어온 아이에게. */
@@ -648,6 +679,9 @@ async function runBattle(W, opt) {
     const due = x => dueOf.get(x.id) || 0;
     /* 후보: 공격(상위 6) · 방어 · 안전한 교대(상위 2) */
     const cands = (m, mine, opp, side) => {
+      const stay = { rest: 1, tg: m, d: {}, pen: 0 };
+      if (resting(m)) return [stay];
+      const stuck = locked(m);
       const L = [];
       const st = m.states || {};
       for (const mv of moves(m, mine)) {
@@ -655,27 +689,26 @@ async function runBattle(W, opt) {
         {
           const fx = fixTg(m, mv, opp);
           if (fx) {
-            for (const f of fx) L.push({ mv, tg: f, d: { [f.id]: ex(m, mv, f, false) }, pen: 0 });
+            for (const f of fx) L.push({ mv, tg: f, d: { [f.id]: ex(m, mv, f, false) }, pen: restCost(mv) + mummyCost(m, mv, f) });
             continue;
           }
         }
         if (SPREAD.test(mv.range || '')) {
           const d = {};
           for (const f of opp) d[f.id] = ex(m, mv, f, true);
-          let pen = 0;
+          let pen = restCost(mv);
           if (mv.range === '자신 이외') for (const x of active(side)) if (x !== m) pen += ex(m, mv, x, true) / Math.max(1, x.hp.cur);
           L.push({ mv, d, pen });
-        } else for (const f of opp) L.push({ mv, tg: f, d: { [f.id]: ex(m, mv, f, false) }, pen: 0 });
+        } else for (const f of opp) L.push({ mv, tg: f, d: { [f.id]: ex(m, mv, f, false) }, pen: restCost(mv) + mummyCost(m, mv, f) });
       }
       const L2 = L.sort((a, c) => Object.values(c.d).reduce((x, y) => x + y, 0) - Object.values(a.d).reduce((x, y) => x + y, 0)).slice(0, 6);
-      if (!process.env.NOPROT && !st.Taunt && m.protectLast !== T0 - 1) {
-        const pm = FN.MVS(m)
-          .map((mv, i) => Object.assign({}, mv, { _i: i }))
-          .find(mv => mv && FN.protMove(mv) && !mv.virt);
+      if (stuck) L2.push(stay);
+      if (!stuck && !process.env.NOPROT && !st.Taunt && m.protectLast !== T0 - 1) {
+        const pm = FN.numberedMoves(m).find(mv => FN.protMove(mv) && !mv.virt);
         if (pm && (mine || (seen.get(m.id) || new Set()).has(pm.name) || P0 !== 'C')) L2.push({ mv: pm, tg: m, d: {}, pen: 0, prot: 1 });
       }
       const dodges = due(m) >= m.hp.cur * 0.3;
-      if (!ENVS('NOJSW', side) && !(st.Bind || st.MeanLook || st.Block || m.charge) && (dodges || !(T0 > 1 && +m.inT >= T0 - 1))) {
+      if (!ENVS('NOJSW', side) && !(st.Bind || st.MeanLook || st.Block || m.charge) && (dodges || stuck || !(T0 > 1 && +m.inT >= T0 - 1))) {
         const m0 = ms(m, opp);
         const mates = active(side).filter(y => y !== m);
         bench(side)
@@ -730,7 +763,7 @@ async function runBattle(W, opt) {
       SH.set(x.id, h);
       return h;
     };
-    const evalP = (A, B, pa, pb, twB) => {
+    const evalP = (A, B, pa, pb, twB, foeMiss) => {
       const hp = {};
       const all = [...A, ...B];
       for (const x of all) hp[x.id] = x.hp.cur;
@@ -763,7 +796,7 @@ async function runBattle(W, opt) {
       for (const x of actors) {
         if (hp[x.id] <= 0) continue;
         const p = isA.has(x.id) ? pa[x.id] : pb[x.id];
-        if (!p || p.sw || p.prot) continue;
+        if (!p || p.sw || p.prot || (foeMiss && !isA.has(x.id))) continue;
         for (const tid of Object.keys(p.d)) {
           const T = all.find(z => z.id === tid);
           if (!T) continue;
@@ -891,11 +924,15 @@ async function runBattle(W, opt) {
       }
       foeP = sc.map(o => ({ p: o.p, w: o.w / sw }));
     }
+    /* 12-22 망령 「주인의 칙령은 사전으로 공개되는데 왜 빗나가는 공격을 때린거임?」: 느린 아이가 먼저 쓰러질 어림이면 어느 수나 점수가 같아져 둘이 따로 때리고 둘 다 헛쳤다 —
+       칙령이 보이는 턴에는 상대 공격이 빗나가거나 4식으로 넘긴 경우도 섞어, 앞이 벗기고 뒤가 맞히는 수를 고르게 한다 */
+    const edictTurn = fs.some(edictUp);
     let best = null,
       bv = -1e9;
     for (const pa of plansOf(CA[0], CA[1], me)) {
       let v = 0;
       for (const o of foeP) v += o.w * evalP(me, fs, pa, o.p, twF);
+      if (edictTurn) v = v * (1 - EDICT_SURVIVE) + EDICT_SURVIVE * evalP(me, fs, pa, foeP[0].p, twF, true);
       if (v > bv) {
         bv = v;
         best = pa;
@@ -907,8 +944,8 @@ async function runBattle(W, opt) {
       const x = best[m.id];
       out.set(
         m.id,
-        x.sw
-          ? { sw: x.sw }
+        x.sw || x.rest
+          ? { sw: x.sw, rest: x.rest }
           : {
               mv: x.mv,
               tg:
@@ -964,9 +1001,7 @@ async function runBattle(W, opt) {
       const L2 = L.sort((a, c) => Object.values(c.d).reduce((x, y) => x + y, 0) - Object.values(a.d).reduce((x, y) => x + y, 0)).slice(0, 8);
       /* 11-14 기술 방어도 후보 — 연속이면 1/3 확률이라 지난 턴에 썼으면 뺀다 */
       if (!process.env.NOPROT && !(m.states || {}).Taunt && m.protectLast !== (+C().turn || 0) - 1) {
-        const pm = FN.MVS(m)
-          .map((mv, i) => Object.assign({}, mv, { _i: i }))
-          .find(mv => mv && FN.protMove(mv) && !mv.virt);
+        const pm = FN.numberedMoves(m).find(mv => FN.protMove(mv) && !mv.virt);
         if (pm) L2.push({ mv: pm, tg: m, d: {}, pen: 0, prot: 1 });
       }
       /* 11-15 망령 「타입 상성으로 교대해서 받거나 · 방어로 막거나 · 4식 6령으로 흘리고 거기서 수읽기」: 교대도 같은 저울에 — 들어오는 아이가 그 자리로 오는 공격을 대신 받고, 앞으로의 맞대결 차이를 덤으로 (막 나온 아이는 빼고) */
@@ -1322,10 +1357,92 @@ async function runBattle(W, opt) {
       }
     }
   };
+  /* 12-22 재검토: 웹툴은 화면을 그릴 때마다 watch() 가 「상태가 되었을 때 · HP 가 회복했을 때 · 날씨 · 특성이 바뀌었을 때 · N턴째」 계기를 본다 —
+     시뮬엔 화면이 없어 빈사 말고는 한 번도 안 봤다(디케 『공정한 천칭』이 조용히 빠졌다). 배틀이 바뀐 만큼 다시 보되 세 바퀴까지만 */
+  const WATCHES = [
+    'stateWatch',
+    'healWatch',
+    'leaveWatch',
+    'weatherWatch',
+    'objGoneWatch',
+    'typeWatch',
+    'trWatch',
+    'symWatch',
+    'whileWatch',
+    'roleNullWatch',
+    'itdaWatch',
+    'hpFormWatch'
+  ];
+  const lookAround = async () => {
+    for (let lap = 0; lap < 3; lap++) {
+      const before = H.writes;
+      await H.get('delayWatch')(FN.ctx(), C());
+      for (const name of WATCHES) await H.get(name)();
+      await flush(1);
+      if (H.writes === before) return;
+    }
+  };
+  /* 12-22 재검토: 배소림 고유 둘은 글에 계기만 있고 웹툴에선 사람이 누르는 것이라 시뮬이 한 번도 안 썼다 —
+     아군이 나무열매를 쓰면 비축 +1(『열매 한 알에서 가득차는 만복』), 지시 단계에 비축 1 을 써서 쓴 열매를 다시 든다(『씨앗 한 알에서 피어나는 기적』 · 【보급】이라 나와 있는 동안 한 번) */
+  const BERRY_GAIN = /아군이\s*「소지품\s*:\s*나무열매」를\s*사용했을\s*때\s*「비축카운터\s*:\s*\+1」/;
+  const BERRY_BACK = /아군의\s*「비축카운터\s*:\s*-1」\s*해서\s*「소지품\s*:\s*나무열매」를\s*착용/;
+  const berrySeen = new Set();
+  const uniqWith = (tid, re) =>
+    (isWildT(tid) ? [] : H.get('uniqList')(T(tid))).find(q => re.test(String(q.p.eff || '')) && (q.left === null || q.left > 0));
+  const fireUniqAt = async (tid, m, name, how = 'free') => {
+    H.pickHint = m.id;
+    await H.get('fireSpecial')(tid, m.id, 'uq', name, how);
+    await flush(1);
+    H.pickHint = null;
+  };
+  const ateBerry = m => !!m.itemUsed && /열매$/.test(String(m.itemUsed.name || '').trim());
+  /* 12-22 망령 「배소림 1고유는 지원 (상위) 붙어서 자기 포켓몬 없어도 발동 가능」 — 시트 글에 태그가 아직 없으면 웹툴이 막으므로 그때는 「강제」로 누른다 */
+  const stockBerries = async () => {
+    for (const tid of Object.keys(C().trainers)) {
+      const gain = uniqWith(tid, BERRY_GAIN);
+      if (!gain) continue;
+      for (const m of active(T(tid).side)) {
+        const key = [tid, m.id, (m.itemUsed || {}).turn, (m.itemUsed || {}).name].join('|');
+        if (!ateBerry(m) || berrySeen.has(key)) continue;
+        berrySeen.add(key);
+        await fireUniqAt(tid, m, gain.p.name, H.get('uqAbsentWhy')(C(), tid, gain.p) ? 'force' : 'free');
+      }
+    }
+  };
+  const regrown = new Set();
+  const regrowBerry = async tid => {
+    const back = uniqWith(tid, BERRY_BACK);
+    if (!back) return;
+    const m = active(T(tid).side).find(
+      x => +(x.states || {}).Stockpile > 0 && ateBerry(x) && !String(x.item || '').trim() && !regrown.has(x.id + '|' + x.inT)
+    );
+    if (!m) return;
+    regrown.add(m.id + '|' + m.inT);
+    await fireUniqAt(tid, m, back.p.name);
+    await FN.itemConsume(m.id, true);
+    await flush(1);
+  };
+  /* 12-22 재검토: 특성 『네크로맨서』 꼴(「공격이 명중했을 때 대상을 「특성 : X」로 만든다」)은 구문에 계기가 없어 웹툴도 사람이 「발동」을 누른다 — 맞힌 상대마다 누른다 */
+  const HIT_TRAIT = /공격이\s*명중했을\s*때\s*대상을\s*「특성\s*:\s*([^」]+?)\s*」로\s*만든다/;
+  const traitOnHit = async (m0, hp0) => {
+    const m = C().mons[m0.id];
+    if (!m || !m.entry || !alive(m)) return;
+    const word = (String(FN.slotEff(m, 'trait', m.ability) || '').match(HIT_TRAIT) || [])[1];
+    if (!word) return;
+    for (const foe of foes(m.side)) {
+      if (!(foe.hp.cur < hp0[foe.id]) || FN.abNm(foe) === word) continue;
+      H.pickHint = foe.id;
+      await FN.fireAuto(m.id, 'trait', m.ability, { manual: 1, quiet: true });
+      await flush(1);
+      H.pickHint = null;
+    }
+  };
   const gmChores = async () => {
     await gmHp();
     if (FN.faintWatch) await FN.faintWatch();
     await flush(1);
+    await lookAround();
+    await stockBerries();
   };
   /* 새 로직 ②: 4식을 이름으로 (지시 체계마다 같은 칸에 다른 4식이 들어간다 — 십계면 「버텨라」 칸이 『정화의 법계』). 11-14 */
   const NEG = ['Burn', 'Poison', 'Toxic', 'Paralysis', 'Sleep', 'Freeze', 'Confusion'];
@@ -1350,6 +1467,10 @@ async function runBattle(W, opt) {
     const o = (FN.fieldOf(C()).objects || {})[sd] || {};
     return +o[nm] > 0;
   };
+  /* 12-22 모의전에서 찾음: 「회복봉인」(HP +0) · 「회복반전」 상태인 아이에게 회복 지령 · 치유의 법계를 쓰지 않는다 */
+  /* 이번 턴 스스로 막는 아이 — 수읽기의 방어(prot)와 변화기로 고른 방어(『팬텀가드』 꼴) 둘 다 */
+  const guards = a => !!a.prot || !!(a.mv && FN.protMove(a.mv));
+  const canHeal = m => !(m.states || {}).HealBlock && !(m.states || {})[FX.stEn('회복반전')];
   async function ordersNew(tid, pol, mine, acts) {
     const t = T(tid);
     const sd = t.side;
@@ -1372,19 +1493,19 @@ async function runBattle(W, opt) {
     {
       const pu = has(/정화의 법계/);
       if (pu) {
-        const bad = active(sd).filter(m => NEG.some(k => (m.states || {})[k]));
+        const bad = active(sd).filter(m => !isOld(m) && NEG.some(k => (m.states || {})[k]));
         if (bad.length && (await fire(tid, bad[0].id, 'order', pu.k))) return;
       }
       const he = has(/치유의 법계/);
       if (he) {
-        const al = active(sd);
+        const al = active(sd).filter(m => !isOld(m) && canHeal(m));
         const miss = al.reduce((a, m) => a + (m.hp.max - m.hp.cur) / m.hp.max, 0);
         if ((miss >= 0.7 || al.some(m => m.hp.cur < m.hp.max * 0.35)) && (await fire(tid, al[0].id, 'order', he.k))) return;
       }
     }
     /* 지키는 4식: 이번 턴 쓰러질 아이 (위협 ≥ 남은 HP) — 필중이면 버텨라 · 물리면 물러나 · 특수면 피해라 */
     for (const m of mine.slice().sort((a, c) => a.hp.cur / a.hp.max - c.hp.cur / c.hp.max)) {
-      if (acts.some(a => a.m === m && a.sw)) continue;
+      if (acts.some(a => a.m === m && (a.sw || guards(a)))) continue;
       const th = topThreat(P2, m);
       const stall = (() => {
         const F0 = FN.fieldOf(C());
@@ -1415,7 +1536,7 @@ async function runBattle(W, opt) {
   }
   /* 새 로직 ③: 손으로 쓰는 포텐셜(고유 · 전용 · 포켓몬 포텐셜의 【사전】 · 【선행】 · 【N/시】) — 자동 구문이 있는 것만, 구문 종류로 때를 고른다. 11-14
     판 깔기(이계 · 필드 · 날씨 · 설치) · 상대에게 상태 → 첫 기회 / 자기 · 아군 강화 → 이번 턴 공격하는 아이가 있을 때 / 완화 · 회피 · 방어 → 위협이 셀 때 / 회복 → HP 반 아래 */
-  const TRIG = /했을\s*때|받았을\s*때|받을\s*때|【\s*(자동|등장|퇴장|준비|함성|지원|동조|방호|공세|수세|보급)|턴\s*종료|가장\s*마지막|쓰러/;
+  const TRIG = /했을\s*때|받았을\s*때|받을\s*때|【\s*(자동|등장|퇴장|준비|함성|지원|동조|방호|공세|수세)|턴\s*종료|가장\s*마지막|쓰러/;
   const splitTag = e => {
     const t = String(e || '');
     const m = t.match(/^\s*[①-⑳]?\s*((?:【[^】]*】\s*)*)\/?/);
@@ -1425,8 +1546,9 @@ async function runBattle(W, opt) {
   const manualTag = e => {
     const { head, body } = splitTag(e);
     if (!/【\s*(사전|선행)\s*】|【\s*\d+\s*\/\s*시\s*】|【\s*(탈진|소진)\s*】/.test(head)) return false;
-    /* 11-15: 【탈진】 · 【소진】만 붙은 손 발동(그 턴만 — 망령)도 */ if (/【\s*(자동|등장|퇴장|준비|함성|지원|동조|보급|방호|공세|수세)/.test(head))
+    /* 11-15: 【탈진】 · 【소진】만 붙은 손 발동(그 턴만 — 망령)도 */ if (/【\s*(자동|등장|퇴장|준비|함성|지원|동조|방호|공세|수세)/.test(head))
       return false;
+    /* 12-22 재검토: 【보급】은 「필드에 나와 1번까지」라는 횟수 제한이지 계기가 아니다(11-11 망령) — 『백골야행』 · 『풍신뱀의 질주』를 한 번도 못 썼다 */
     /* 12-22: 「턴 종료 시까지 …」는 지속이지 계기가 아니다 — 디케 『정의의 법정』을 한 번도 못 쓰고 있었다 */
     return !/했을\s*때|받았을\s*때|받을\s*때|턴\s*종료(?!\s*시\s*까지)|가장\s*마지막/.test(body.slice(0, 60));
   };
@@ -1442,6 +1564,15 @@ async function runBattle(W, opt) {
       if (found) return { when, word: found[1] };
     }
     return null;
+  };
+  /* 12-22 모의전에서 찾음: 「타임」으로 확인한 상대에게 거는 고유(아야메 『옳지 않아, 이 모든 것이.』)를 「타임」 없이 썼다 — 남은 「타임」이 있을 때만, 하나 쓰고 건다 */
+  const needsTime = eff => /「\s*타임\s*」\s*(?:으로|을\s*사용해)\s*확인한/.test(String(eff || ''));
+  const timeUse = tid => H.get('timeOf')(T(tid), +C().turn || 0).used;
+  const timeLeft = tid => H.get('timeLimit')(FN.ctx(), tid) - timeUse(tid);
+  const spendTime = async tid => {
+    const time = Object.assign({}, T(tid).time, { turn: +C().turn || 0, used: timeUse(tid) + 1, sw: 1 });
+    await W.OM_APP.set(['battle', 'trainers', tid, 'time'], time);
+    W.OM_APP.sysLog(`(지시) ${T(tid).name} 「타임」 — 이번 배틀 ${time.used}번째`, 'battle');
   };
   const uniqKey = (tid, name) => 'u|' + tid + '|' + name;
   const uniqTired = (tid, p) => {
@@ -1510,6 +1641,7 @@ async function runBattle(W, opt) {
     const P2 = POLS[tid] === 'D' ? 'C' : POLS[tid];
     const mine = active(sd).filter(m => m.tid === tid);
     if (!mine.length) return;
+    await regrowBerry(tid);
     const T0 = +C().turn || 0;
     const attacking = m => acts.some(a => a.m.id === m.id && a.mv && a.mv.cat !== '변화' && !edictEats(a, acts));
     const danger = m => {
@@ -1517,6 +1649,25 @@ async function runBattle(W, opt) {
       return th.mv && th.v >= m.hp.cur * 0.6;
     };
     /* 11-15: 기술 · 태그 · 비자속 한정 강화는 이번 턴 그 기술을 낼 때만 (불굴귀의 투창 = 타입 비일치 「가시창」) */
+    /* 12-22: 상대 특성(『백골야행』 미라) · 우선도(『풍신뱀의 질주』) 조건, 다른 능력치로 바꿔 셈하는 것(as · das)은 지금보다 셀 때만 */
+    const RANK_IX = { attack: 1, defense: 2, specialattack: 3, specialdefense: 4, speed: 5 };
+    const stateFits = (foe, word) => {
+      const name = word.replace(/^!/, '');
+      const has = name === '이상' ? NEG.some(st => (foe.states || {})[st]) : !!(foe.states || {})[name];
+      return word === name ? has : !has;
+    };
+    const foeFits = (o, m, a) => {
+      const foe = a.tg && a.tg.side !== m.side ? a.tg : foes(sd)[0];
+      if (!foe) return false;
+      if (o.os && !stateFits(foe, String(o.os))) return false;
+      if (Array.isArray(o.oab) && o.oab.length && !o.oab.includes(FN.abNm(foe))) return false;
+      const prio = FX.prioOf ? +FX.prioOf(m, a.mv) || 0 : +(a.mv.prio || 0);
+      if (Array.isArray(o.pr) && o.pr.some(q => q.c === 'ge' && prio < +q.s * +q.n)) return false;
+      if (!o.as && !o.das) return true;
+      const phys = a.mv.cat === '물리';
+      const now = m.stats[phys ? 1 : 3] / Math.max(1, foe.stats[phys ? 2 : 4]);
+      return (o.as ? m.stats[RANK_IX[o.as]] : m.stats[phys ? 1 : 3]) / Math.max(1, foe.stats[o.das ? RANK_IX[o.das] : phys ? 2 : 4]) > now;
+    };
     const mvOk = (ops, m) => {
       const a = acts.find(x => x.m.id === m.id && x.mv && x.mv.cat !== '변화');
       if (!a) return false;
@@ -1529,6 +1680,7 @@ async function runBattle(W, opt) {
           !o.tg.some(t => String(a.mv.name).includes(t) || [].concat(a.mv.tags || []).some(x => String(x).includes(t)))
         )
           return false;
+        if (!foeFits(o, m, a)) return false;
         if (o.sb === 'nonstab' && (m.types || []).some(t => t === a.mv.typeEn || t === a.mv.type)) return false;
         if (o.sb === 'stab' && !(m.types || []).some(t => t === a.mv.typeEn || t === a.mv.type)) return false;
       }
@@ -1598,22 +1750,19 @@ async function runBattle(W, opt) {
         for (const m of mine) {
           const a = acts.find(x => x.m.id === m.id);
           if (!a || a.sw || !a.mv) continue;
-          const L = FN.MVS(C().mons[m.id] || m);
-          const i = L.findIndex(
-            x => x && x.cat === '변화' && /^「우선도」\+\d+\.\s*에리어를 이동한다/.test(String(x.eff || '')) && !(FN.mvBan && FN.mvBan(m, x))
+          const sc = FN.numberedMoves(C().mons[m.id] || m).find(
+            x => x.cat === '변화' && /^「우선도」\+\d+\.\s*에리어를 이동한다/.test(String(x.eff || ''))
           );
-          if (i < 0) continue;
-          const sc = L[i];
+          if (!sc) continue;
           if (m.lastMove && m.lastMove.name === sc.name && +m.lastMove.turn === T0 - 1) continue;
           const own = a.mv.cat === '변화' ? 0 : Math.max(0, ...foes(sd).map(f => vfr(expect(m, a.mv, f) / Math.max(1, f.hp.cur))));
           if (own >= G) continue;
-          const mv = Object.assign({}, sc, { _i: i });
-          a.mv = mv;
+          a.mv = sc;
           a.tg = null;
           a.targets = [];
           a.prot = 0;
           const ct = C().cmds || {};
-          if (ct[tid] && ct[tid].mons) ct[tid].mons[m.id] = { move: i, targets: [] };
+          if (ct[tid] && ct[tid].mons) ct[tid].mons[m.id] = { move: sc._i, targets: [] };
           if (H.logOn) W.OM_APP.sysLog(`(지시) ${m.name} 『${sc.name}』 — 자리를 바꿔 상대 공격을 옆 아이에게 (이득 ${G.toFixed(2)})`, 'battle');
           break;
         }
@@ -1745,6 +1894,10 @@ async function runBattle(W, opt) {
       }
       const m = cls === 'heal' ? mine.slice().sort((x, y) => x.hp.cur / x.hp.max - y.hp.cur / y.hp.max)[0] : mine.find(x => attacking(x)) || mine[0];
       if (!want(cls, m)) continue;
+      if (needsTime(e)) {
+        if (timeLeft(tid) <= 0) continue;
+        await spendTime(tid);
+      }
       PU[k] = T0;
       try {
         await (H.fn.fireSpecial || H.get('fireSpecial'))(tid, m.id, 'uq', q.p.name, 'free');
@@ -1809,6 +1962,7 @@ async function runBattle(W, opt) {
     if (!m || !m.entry || !alive(m)) return;
     const au = FX.autoOf(m, 'pot', x.name);
     if (!au || !au.ops || !au.ops.length || au.manual) return;
+    if (au.ops.some(o => o && o.k === 'freeswitch') && !freeSwitchTo(m, x.name)) return;
     const p = FN.potSrc(m).find(q => q && q.name === x.name);
     if (p) {
       const L = FN.limOf(p, m.potUses || {}, m.potTurn || {});
@@ -1939,31 +2093,41 @@ async function runBattle(W, opt) {
     if (buffed) await fire(tid, buffed.id, 'command', 'attack');
   }
   /* 새 로직 ⑤: 단순 6령(C) — 이번 턴 효과가 확실한 쪽부터: 공격 +1 로 쓰러뜨림이 되는 아이 > 방어 +1 로 버티게 되는 아이 > HP 40% 아래 회복 > 가장 센 공격수 (11-14) */
-  async function cmdNewC(tid, mine, myActs) {
+  async function cmdNewC(tid, mine, myActs, guarded) {
     const t = T(tid);
     const ck = k => cmdLeft(t, k);
+    const open = mine.filter(m => !guarded.has(m.id));
     for (const a of myActs.slice().sort((x, y) => y.v - x.v)) {
       if (!a.tg || !alive(a.tg)) continue;
       const k = a.mv.cat === '특수' ? 'specialattack' : 'attack';
       if (ck(k) && a.v < a.tg.hp.cur && a.v * 1.5 >= a.tg.hp.cur && (await fire(tid, a.m.id, 'command', k))) return;
     }
-    for (const m of mine) {
+    for (const m of open) {
       const th = topThreat('C', m);
       if (!th.mv) continue;
       const k = th.mv.cat === '특수' ? 'specialdefense' : 'defense';
       if (ck(k) && th.v >= m.hp.cur && th.v / 1.5 < m.hp.cur && (await fire(tid, m.id, 'command', k))) return;
     }
     {
-      const w = mine.filter(m => m.hp.cur < m.hp.max * 0.4).sort((a, c) => a.hp.cur / a.hp.max - c.hp.cur / c.hp.max)[0];
+      const w = mine.filter(m => canHeal(m) && m.hp.cur < m.hp.max * 0.4).sort((a, c) => a.hp.cur / a.hp.max - c.hp.cur / c.hp.max)[0];
       if (w && ck('heal') && (await fire(tid, w.id, 'command', 'heal'))) return;
     }
     if (process.env.HOLDCMD) return;
-    {
-      const a = myActs.slice().sort((x, y) => y.v - x.v)[0];
-      if (a) {
-        const k = a.mv.cat === '특수' ? 'specialattack' : 'attack';
-        if (ck(k)) await fire(tid, a.m.id, 'command', k);
-      }
+    for (const a of myActs.slice().sort((x, y) => y.v - x.v)) {
+      const k = a.mv.cat === '특수' ? 'specialattack' : 'attack';
+      if (ck(k) && (await fire(tid, a.m.id, 'command', k))) return;
+    }
+    await cmdGuard(tid, open, ck);
+  }
+  /* 12-22 모의전에서 찾음: 올릴 공격 지령이 다 떨어지면 남은 방어 지령을 쥔 채 졌다 — 이번 턴 HP 의 3할 넘게 맞을 아이에게 쓴다 */
+  async function cmdGuard(tid, mine, ck) {
+    const hits = mine
+      .map(m => ({ m, th: topThreat('C', m) }))
+      .filter(x => x.th.mv && x.th.v >= x.m.hp.cur * 0.3)
+      .sort((x, y) => y.th.v / y.m.hp.cur - x.th.v / x.m.hp.cur);
+    for (const x of hits) {
+      const k = x.th.mv.cat === '특수' ? 'specialdefense' : 'defense';
+      if (ck(k) && (await fire(tid, x.m.id, 'command', k))) return;
     }
   }
   /* ---- 결과 기록 ---- */
@@ -2025,6 +2189,7 @@ async function runBattle(W, opt) {
   await FN.startBattle();
   await flush();
   await syncLook();
+  await lookAround();
   if (!process.env.NOPVP && !Object.keys(C().trainers || {}).some(isWildT)) await W.OM_APP.set(['battle', 'pvp'], true);
   /* 11-15 05시: 학생끼리 = PVP (유대 버티기 시합 중 한 번 — 웹툴 bondBand) */ if (FN.faintWatch) await FN.faintWatch();
   let turn = 0;
@@ -2035,6 +2200,7 @@ async function runBattle(W, opt) {
     turn = +C().turn || turn + 1;
     const hp0 = hpMap();
     await syncLook();
+    await lookAround();
     for (const m of active('left').concat(active('right'))) fought.add(m.id);
     /* 11-02 「상비약」: 턴 개시 때 아군 1체의 상태 이상 하나를 치유 (주된 상태 이상이 있는 가장 앞 포켓몬) */
     if (H.cards) {
@@ -2077,6 +2243,7 @@ async function runBattle(W, opt) {
             : chooseJoint2(sd)
           : null;
       for (const m of active(sd)) {
+        if (resting(m)) continue;
         if (J && J.has(m.id) && J.get(m.id).sw) {
           acts.push({ sd, m, sw: J.get(m.id).sw });
           continue;
@@ -2086,6 +2253,7 @@ async function runBattle(W, opt) {
           acts.push({ sd, m, sw });
           continue;
         }
+        if (locked(m)) continue;
         const stk = sleepTalkPick(m);
         if (stk) {
           acts.push(Object.assign({ sd, m }, stk));
@@ -2136,6 +2304,7 @@ async function runBattle(W, opt) {
     const TORD = Object.keys(C().trainers);
     if (!process.env.NOFLIP && rng() < 0.5) TORD.reverse();
     for (const tid of TORD) if (AI(sideOfTid(tid))) await potsNew(tid, acts);
+    await lookAround();
     /* 6령 · 4식 선행 (트레이너마다) */
     for (const tid of TORD) {
       if (isWildT(tid)) {
@@ -2152,7 +2321,8 @@ async function runBattle(W, opt) {
         await cmdNewC(
           tid,
           mine,
-          myActs.filter(a => !edictEats(a, acts))
+          myActs.filter(a => !edictEats(a, acts)),
+          new Set(acts.filter(guards).map(a => a.m.id))
         );
       } else if (pol === 'C') {
         const th = mine
@@ -2201,6 +2371,7 @@ async function runBattle(W, opt) {
         if (await fire(tid, m.id, 'order', k)) break;
       }
     }
+    await lookAround();
     /* 2. 순서 (웹툴 computeOrder) + 숙달민첩 ② */
     await FN.computeOrder();
     await flush(1);
@@ -2289,20 +2460,26 @@ async function runBattle(W, opt) {
       ordAt(o);
       const m = C().mons[o.mid];
       if (!m || !m.entry || !alive(m)) continue;
+      if (+(m.states || {}).Recharge === 1 || locked(m)) {
+        const planned = acts.find(x => x.m.id === o.mid);
+        if (o.xact || !(planned && planned.sw)) {
+          W.OM_APP.sysLog(`(차례) ${m.name} — ${resting(m) ? '반동으로 쉰다' : H.get('misagA1')(C(), m)}`, 'battle');
+          continue;
+        }
+      }
       /* 11-15 11시 「추가 행동」(행동 순서 xact — 『네 마리의 용』 4배수 턴 가장 마지막 「드래곤옐」 · 「가장 마지막에 「X」에 의한 추가 행동」): 지금까지 그 자리의 원래 지시(공격)를 한 번 더 했다 → 적힌 기술로 (웹툴 openAttack xact 와 같다) */
       if (o.xact) {
-        const L = FN.MVS(m);
-        let i = L.findIndex(x => (x && FN.mvNameEq ? FN.mvNameEq(x.name, o.move) : x && x.name === o.move));
-        const mvO = i < 0 && W.OM_IMPORT ? W.OM_IMPORT.move(o.move, false) : null;
-        if (i < 0 && !(mvO && mvO.cat)) continue;
-        const mv = i >= 0 ? L[i] : mvO;
+        const own = FN.numberedMoves(m).find(x => (FN.mvNameEq ? FN.mvNameEq(x.name, o.move) : x.name === o.move));
+        const mvO = !own && W.OM_IMPORT ? W.OM_IMPORT.move(o.move, false) : null;
+        if (!own && !(mvO && mvO.cat)) continue;
+        const mv = own || mvO;
         let tg = (o.targets || []).filter(s => {
           const [sd, ar] = s.split('_');
           return !!FN.entered(C(), sd)[ar];
         });
         if (!tg.length) {
           const r = String(mv.range || '');
-          const dt = i >= 0 ? FN.defaultTargets(C(), m.id, String(i)) : [];
+          const dt = own ? FN.defaultTargets(C(), m.id, String(own._i)) : [];
           if (dt.length && !(r === '1체' || r === '')) tg = dt;
           else if (mv.cat !== '변화' || /^1체$|^$/.test(r)) {
             const fs = foes(m.side);
@@ -2331,6 +2508,7 @@ async function runBattle(W, opt) {
         await FN.enterMon(a.sw.id, area, { sys: true, how: '통상 교대' });
         await flush();
         await syncLook();
+        await lookAround();
         continue;
       }
       /* 대상이 쓰러졌으면 남은 상대 (3-3) */
@@ -2353,23 +2531,22 @@ async function runBattle(W, opt) {
           .filter(Boolean)
           .find(d => d.side !== m.side);
         if (tg0) {
+          const DF = tg0.flags || {};
+          const dodged = ((DF.dodgePhys && a.mv.cat === '물리') || (DF.dodgeSpec && a.mv.cat === '특수')) && !isSure(a.mv);
+          const wasted = dodged || !!(tg0.states || {}).Protect;
           const tidA = m.tid;
-          if (!isWildT(tidA) && mastery(tidA) && !cmdUsed(tidA) && !isOld(m) && !edictStops(m, a.mv, tg0)) {
+          if (!wasted && !isWildT(tidA) && mastery(tidA) && !cmdUsed(tidA) && !isOld(m) && !edictStops(m, a.mv, tg0)) {
             const v = expect(C().mons[m.id], a.mv, tg0);
             if (v < tg0.hp.cur && v * 1.5 >= tg0.hp.cur) await fire(tidA, m.id, 'command', a.mv.cat === '특수' ? 'specialattack' : 'attack');
             else if (POLS[tidA] === 'A' && v >= tg0.hp.cur && +a.mv.acc && +a.mv.acc < 100 && cmdLeft(T(tidA), 'accuracy'))
               await fire(tidA, m.id, 'command', 'accuracy');
           }
           const tidD = tg0.tid;
-          if (!isWildT(tidD) && mastery(tidD) && !cmdUsed(tidD) && !isOld(tg0)) {
-            const DF = tg0.flags || {};
-            const dodged = ((DF.dodgePhys && a.mv.cat === '물리') || (DF.dodgeSpec && a.mv.cat === '특수')) && !isSure(a.mv);
-            if (!dodged) {
-              const v = expect(C().mons[m.id], a.mv, C().mons[tg0.id]);
-              if (v >= tg0.hp.cur && v / 1.5 < tg0.hp.cur) await fire(tidD, tg0.id, 'command', a.mv.cat === '특수' ? 'specialdefense' : 'defense');
-              else if (POLS[tidD] === 'A' && v >= tg0.hp.cur && !isSure(a.mv) && cmdLeft(T(tidD), 'evasion'))
-                await fire(tidD, tg0.id, 'command', 'evasion');
-            }
+          if (!wasted && !isWildT(tidD) && mastery(tidD) && !cmdUsed(tidD) && !isOld(tg0)) {
+            const v = expect(C().mons[m.id], a.mv, C().mons[tg0.id]);
+            if (v >= tg0.hp.cur && v / 1.5 < tg0.hp.cur) await fire(tidD, tg0.id, 'command', a.mv.cat === '특수' ? 'specialdefense' : 'defense');
+            else if (POLS[tidD] === 'A' && v >= tg0.hp.cur && !isSure(a.mv) && cmdLeft(T(tidD), 'evasion'))
+              await fire(tidD, tg0.id, 'command', 'evasion');
           }
         }
       }
@@ -2416,6 +2593,7 @@ async function runBattle(W, opt) {
       markSeen(m, a.mv.name);
       if (a.mv.ext) await extUsed(m, a.mv);
       await uniqAfter(m, a.mv, before, statesBefore);
+      await traitOnHit(m, before);
       for (const id in before) if (before[id] > 0 && C().mons[id] && !alive(C().mons[id])) C().mons[id]._by = m.name;
       if (Object.keys(before).some(id => before[id] > 0 && !alive(C().mons[id]))) await syncLook();
       if (!active('left').length || !active('right').length) break;
@@ -2428,7 +2606,7 @@ async function runBattle(W, opt) {
     for (const tid of TORD) {
       if (isWildT(tid) || !mastery(tid) || cmdUsed(tid) || !cmdLeft(T(tid), 'heal')) continue;
       const w = active(T(tid).side)
-        .filter(m => m.tid === tid && !isOld(m) && m.hp.cur <= m.hp.max * 0.5)
+        .filter(m => m.tid === tid && !isOld(m) && canHeal(m) && m.hp.cur <= m.hp.max * 0.5)
         .sort((a, c) => a.hp.cur / a.hp.max - c.hp.cur / c.hp.max)[0];
       if (w) await fire(tid, w.id, 'command', 'heal');
     }
@@ -2459,6 +2637,7 @@ async function runBattle(W, opt) {
         if (!nx) continue;
         await FN.enterMon(nx.id, ar, { sys: true, how: '죽어내밀기' });
         await flush();
+        await lookAround();
       }
     }
     turnsLog.push({ turn, hp: hpMap() });
