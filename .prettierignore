@@ -5,6 +5,9 @@
 /sim/*
 !/sim/lib
 !/sim/bin
+!/sim/ui
+/sim/ui/*
+!/sim/ui/*.js
 /js/config.js
 /js/battle_ui/
 /js/sg_room/

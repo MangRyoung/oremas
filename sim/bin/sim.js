@@ -117,6 +117,8 @@ const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
         if (!r.length) throw new Error('트레이너 못 찾음: ' + s + ' (list 로 확인)');
         return r;
       });
+  /* 12-22 검증 판을 여러 줄로 (lib/runner.js · 줄 수는 환경 변수 SIM_JOBS) */
+  const parallelWin = C => C.quickWinBy(require('../lib/runner.js').createRunner({ snapFile: snapFile() }).map);
   if (cmd === 'battle') {
     const WD = require('../lib/wild.js'),
       BT = require('../lib/battle.js');
@@ -363,9 +365,8 @@ const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
     const all = D.dungeons();
     const ids = opt.dungeon ? String(opt.dungeon).split(',') : Object.keys(all).filter(k => /^auto_/.test(k));
     const pool = String(opt.pool || P.testPool(snap).join(',')).split(',');
-    const built = {};
-    for (const s of pool) built[s] = P.pick(W, snap, s)[0];
-    const wf = P.wildFrom(W, snap);
+    const measure = parallelWin(C);
+    const TR = C.trios(pool, 20, +opt.tseed || 11);
     for (const id of ids) {
       const dg = all[id];
       if (!dg) {
@@ -373,16 +374,7 @@ const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
         continue;
       }
       const tier = (dg.gen && dg.gen.tier) || (id.match(/^auto_(easy|normal|hard)_/) || [])[1] || 'normal';
-      /* 11-01: 난이도는 던전에 적힌 값(id 꼴에 기대지 않는다) */ const wr = await C.quickWin(
-        W,
-        built,
-        wf,
-        dg,
-        C.trios(pool, 20, +opt.tseed || 11),
-        +opt.vn || 3,
-        777000,
-        CARDS
-      );
+      /* 11-01: 난이도는 던전에 적힌 값(id 꼴에 기대지 않는다) */ const wr = await measure(dg, TR, +opt.vn || C.runsPerTrio(TR, 60), 777000, CARDS);
       const tg = C.TGT[tier];
       const old = (dg.gen || {}).verify;
       console.log(
@@ -653,7 +645,8 @@ const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
         band: opt.band,
         tries: +opt.tries || 8,
         extra,
-        cards: CARDS
+        cards: CARDS,
+        quickWin: parallelWin(C)
       });
       const v = dg.gen.verify;
       console.log(

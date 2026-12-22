@@ -244,8 +244,11 @@ function start(opt) {
         dungeonName: KO.dungeonName(s.dungeon),
         party: s.party,
         partyKo: KO.partyKo(s.party, P.list(snap())),
-        desc: KO.describe(s.adjust, s.policy),
+        desc: KO.describe(s.adjust, s.policy, false, s.cards),
         n: s.n,
+        seed: s.seed,
+        wn: s.wn,
+        cards: s.cards,
         adjust: s.adjust,
         policy: s.policy,
         at: s.at,
@@ -310,8 +313,16 @@ function start(opt) {
     fs.mkdirSync(path.dirname(awkF()), { recursive: true });
     fs.writeFileSync(awkF(), JSON.stringify(d, null, 1));
   };
+  const RUNNER = require('./runner.js').createRunner({ snapFile });
+  const JOBS = require('./jobs.js').createJobs(RUNNER, require('./work.js').createWork({ W, snap, snapFile, pickParties }));
   const api = {
     state: () => state(),
+    /* 12-22 오래 걸리는 일(run · battle · league · autoTest · genDungeon — lib/work.js): 시작 → 물어보기 → 멈추기 */
+    jobStart: b => JOBS.start(b.name, b.body),
+    job: b => JOBS.look(b.id, b.since),
+    jobStop: b => JOBS.stop(b.id),
+    /* 모의전 탭 총당 「미사그 학생 모두」 */
+    duelStudents: b => require('./duel.js').students(W, snap(), { two: !!b.two }),
     /* 11-02 망령 「카드풀은 아티팩트가 아니라 시뮬레이터에」: 은열쇠 공통 카드 후보 300 → 확정 카드풀 (ui/cards.html). 고른 것 · 고친 것은 records/silverkey_pool.json */
     cardPool: () => {
       const R = f => path.join(SIM, 'records', f);
@@ -361,96 +372,6 @@ function start(opt) {
       fs.writeFileSync(path.join(SIM, 'records', 'silverkey_pool.json'), JSON.stringify(doc, null, 1));
       return { ok: 1, at: doc.at };
     },
-    run: async b => {
-      const dg = D.dungeons()[b.dungeon];
-      if (!dg) throw new Error('던전 없음');
-      const parties = pickParties(b.party || []);
-      if (!parties.length) throw new Error('일행을 고르세요');
-      const n = Math.max(1, Math.min(5000, +b.n || 200));
-      const rows = [];
-      const t0 = Date.now();
-      const wf = P.wildFrom(W, snap());
-      const priv = P.isPrivate(parties, dg);
-      for (let i = 0; i < n; i++)
-        rows.push(
-          await D.run(W, dg, parties, {
-            seed: (+b.seed || 1) + i,
-            adjust: b.adjust || {},
-            policy: b.policy || {},
-            wn: +b.wn || undefined,
-            wildFrom: wf
-          })
-        );
-      const agg = R.aggregate(rows);
-      const sample = await D.run(W, dg, parties, {
-        seed: +b.seed || 1,
-        adjust: b.adjust || {},
-        policy: b.policy || {},
-        wn: +b.wn || undefined,
-        events: true,
-        wildFrom: wf
-      });
-      let saved = '';
-      if (b.save) {
-        const name = String(b.id || '').trim() || `${KO.dungeonName(b.dungeon)} · ${KO.describe(b.adjust, b.policy)}`;
-        const id = String(b.id || `${KO.dungeonName(b.dungeon)}_${KO.stamp()}`).replace(/[^\w가-힣=._-]/g, '_');
-        const RD = R.recDir(priv);
-        fs.mkdirSync(RD, { recursive: true });
-        const base = path.join(RD, id);
-        fs.writeFileSync(base + '.jsonl', rows.map(r => JSON.stringify(r)).join('\n') + '\n');
-        fs.writeFileSync(
-          base + '.summary.json',
-          JSON.stringify(
-            {
-              id,
-              name,
-              private: priv || undefined,
-              dungeon: b.dungeon,
-              party: b.party,
-              n,
-              seed: +b.seed || 1,
-              adjust: b.adjust || {},
-              policy: b.policy || {},
-              at: new Date().toISOString(),
-              snapshot: path.basename(snapFile()),
-              agg
-            },
-            null,
-            1
-          )
-        );
-        R.build();
-        saved = id;
-      }
-      return { agg, ms: Date.now() - t0, sample: sample.events, saved };
-    },
-    battle: async b => {
-      const parties = pickParties(b.party || []).map(p => {
-        P.orders(W, p.trainer, { mons: p.mons });
-        return { trainer: p.trainer, mons: p.mons.slice(0, +b.wn || 2) };
-      });
-      const pk = WD.packs()[b.pack];
-      if (!pk) throw new Error('야생 무리 없음');
-      const n = Math.max(1, Math.min(2000, +b.n || 100));
-      let w = 0,
-        T = 0,
-        hp = 0,
-        log = [];
-      for (let i = 0; i < n; i++) {
-        const r = await BT.runBattle(W, {
-          left: { parties },
-          right: WD.build(W, pk),
-          seed: (+b.seed || 1) + i,
-          format: parties.reduce((a, p) => a + p.mons.length, 0) >= 3 ? 3 : 2,
-          log: i === 0
-        });
-        if (r.winner === 'left') w++;
-        T += r.turns;
-        hp += r.left.reduce((a, m) => a + m.hp / m.max, 0) / r.left.length;
-        if (i === 0) log = r.log;
-      }
-      return { win: w / n, turns: T / n, hp: hp / n, n, log };
-    },
     /* 던전 자동 생성 (lib/autogen.js · docs/던전_자동생성.md) */
     autoGen: b => {
       const AG = require('./autogen.js');
@@ -462,29 +383,6 @@ function start(opt) {
         branches: b.branches == null || b.branches === '' ? undefined : +b.branches
       });
       return { dungeon: dg, webtool: AG.toWebtool(dg), themes: Object.keys(AG.THEMES) };
-    },
-    autoTest: async b => {
-      const dg = b.dungeon;
-      if (!dg || !dg.rooms) throw new Error('던전 없음');
-      const parties = pickParties(b.party || []);
-      if (!parties.length) throw new Error('일행을 고르세요');
-      const n = Math.max(1, Math.min(2000, +b.n || 200));
-      const wf = P.wildFrom(W, snap());
-      const rows = [];
-      const t0 = Date.now();
-      for (let i = 0; i < n; i++) rows.push(await D.run(W, dg, parties, { seed: (+b.seed || 1) + i, wildFrom: wf, policy: b.policy || {} }));
-      const al = rows.map(r => r.alert || 0);
-      return {
-        agg: R.aggregate(rows),
-        ms: Date.now() - t0,
-        alert: {
-          avg: al.reduce((a, b) => a + b, 0) / n,
-          over30: al.filter(x => x >= 30).length / n,
-          over70: al.filter(x => x >= 70).length / n,
-          lock: rows.filter(r => r.lockdown).length / n
-        },
-        sample: (await D.run(W, dg, parties, { seed: +b.seed || 1, wildFrom: wf, events: true })).events
-      };
     },
     autoWebtool: b => require('./autogen.js').toWebtool(b.dungeon),
     autoSave: b => {
@@ -738,7 +636,6 @@ function start(opt) {
     },
     regenMon: b => {
       const M = require('./mongen.js'),
-        BT = require('./battle.js'),
         WB = require('./wilddb.js');
       const rng = BT.mkRng(+b.seed || Date.now() % 1e6);
       const used = new Set(WB.fullV2().map(e => e.name));
@@ -835,7 +732,6 @@ function start(opt) {
     abilDel: b => require('./abilgen.js').remove(b.names || []),
     genMons: b => {
       const M = require('./mongen.js'),
-        BT = require('./battle.js'),
         WB = require('./wilddb.js'),
         AM = require('./automove.js');
       const rng = BT.mkRng(+b.seed || Date.now() % 1e6);
@@ -927,36 +823,6 @@ function start(opt) {
         }
       };
     },
-    packTest: async b => {
-      const pk = b.pack;
-      if (!pk || !pk.mons || !pk.mons.length) throw new Error('무리가 비었어요');
-      const parties = pickParties(b.party || []).map(p => {
-        P.orders(W, p.trainer, { mons: p.mons });
-        return { trainer: p.trainer, mons: p.mons.slice(0, +b.wn || 2) };
-      });
-      if (!parties.length) throw new Error('일행을 고르세요');
-      const n = Math.max(1, Math.min(500, +b.n || 60));
-      let w = 0,
-        T = 0,
-        hp = 0,
-        log = null;
-      for (let i = 0; i < n; i++) {
-        const r = await BT.runBattle(W, {
-          left: { parties },
-          right: WD.build(W, pk),
-          seed: (+b.seed || 1) + i,
-          format: parties.reduce((a, p) => a + p.mons.length, 0) >= 3 ? 3 : 2,
-          log: i === 0
-        });
-        if (r.winner === 'left') w++;
-        T += r.turns;
-        hp += r.left.reduce((a, m) => a + m.hp / m.max, 0) / r.left.length;
-        if (i === 0) log = r.log;
-      }
-      const WB = require('./wilddb.js');
-      WB.clearCache();
-      return { win: w / n, turns: T / n, hp: hp / n, n, log };
-    },
     packSave: b => {
       const pk = b.pack;
       if (!pk || !pk.mons) throw new Error('무리가 비었어요');
@@ -1009,63 +875,6 @@ function start(opt) {
       d.entries = d.entries.filter(e => !S.has(e.id));
       fs.writeFileSync(f, JSON.stringify(d, null, 1));
       return { total: d.entries.length };
-    },
-    genDungeon: async b => {
-      const AG = require('./autogen.js'),
-        C = require('./calib.js');
-      const o = {
-        tier: b.tier || 'normal',
-        seed: +b.seed || Math.floor(Math.random() * 1e6),
-        theme: b.theme || undefined,
-        knobs: Object.assign({}, b.knobs || {}),
-        shape: b.shape || undefined,
-        sideRooms: b.sideRooms === '' || b.sideRooms == null ? undefined : +b.sideRooms,
-        branches: b.branches === '' || b.branches == null ? undefined : +b.branches
-      };
-      let dg;
-      if (b.verify) {
-        const pool = String(b.pool || P.testPool(snap()).join(',')).split(',');
-        const built = {};
-        for (const s of pool) {
-          const r = P.pick(W, snap(), s);
-          if (r.length) built[s] = r[0];
-        }
-        const pl = Object.keys(built);
-        if (pl.length < 3) throw new Error('검증용 시험 일행이 스냅샷에 없어요');
-        dg = await C.verified(W, built, P.wildFrom(W, snap()), o.tier, {
-          seed: o.seed,
-          theme: o.theme,
-          knobs: o.knobs,
-          trios: C.trios(pl, +b.vt || 10, 11),
-          n: +b.vn || 3,
-          tries: +b.tries || 6,
-          cards: b.cards === undefined ? 'base' : b.cards || null
-        }); /* 11-02: 검증은 은열쇠 기본 덱을 켜고 */
-        if (o.shape || o.sideRooms != null || o.branches != null) {
-          /* verified 는 shape · 곁방 손잡이를 모른다 → 같은 씨앗으로 다시 (지도만 달라지고 승률에 닿는 길은 같다) */ const v = dg.gen.verify;
-          dg = AG.generate(Object.assign({}, o, { seed: dg.gen.seed }));
-          dg.gen.verify = v;
-        }
-      } else dg = AG.generate(o);
-      let fit = null;
-      if (b.fitParty && b.party && b.party.length) {
-        /* 체크 목표를 고른 일행에 맞춤 (lib/checkgen.js) */ const CG = require('./checkgen.js');
-        const parties = pickParties(b.party);
-        const info = CG.partyInfo(parties, +b.wn || 2, +b.fieldMax || 1);
-        const BT = require('./battle.js');
-        const rng = BT.mkRng(o.seed + 5);
-        const band = CG.BAND[o.tier];
-        fit = [];
-        for (const r of dg.rooms)
-          if (r.check && !r.check.optional) {
-            const ro = CG.roller(info, r.check.stat, r.check.hint);
-            const T = CG.pickTarget(rng, ro, band);
-            const from = SK.up(r.check).target;
-            fit.push({ room: r.name, stat: r.check.stat, from, to: T.t, who: ro.P.name, okPlus: T.o.okPlus });
-            Object.assign(r.check, SK.up(r.check), { target: T.t });
-          }
-      }
-      return { dungeon: dg, webtool: AG.toWebtool(dg), fit };
     },
     prideCalc: b => {
       const P2 = require('./pride.js');

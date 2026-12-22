@@ -10,7 +10,7 @@ const fs = require('fs'),
   path = require('path'),
   vm = require('vm');
 const { formDom } = require('./formdom');
-const { ROOT } = require('./env.js');
+const { ROOT, memoHead } = require('./env.js');
 
 /* 무엇이든 받아 주는 가짜 DOM 요소: 속성은 다시 가짜, 호출해도 가짜, 값으로 쓰면 빈 글자 */
 function dummy() {
@@ -58,7 +58,10 @@ const PATCH = [
   /* 12-07 공격 창 열기(잠꼬대 등 웹툴 함수가 「이 기술로 공격 창을 연다」): 시뮬은 H.useQ 에 적어 두고 fight.js useQDrain 이 낸다 */
   [/function openAttack\(mid,\s*opt\)\s*\{/, 'if(window.__SIM&&window.__SIM.openAttack)return window.__SIM.openAttack(mid,opt);', 'after'],
   /* 12-15 공격 창을 그대로 돌린다(fight.js): 굴리기가 받은 묶음(AENV — 창이 쥔 RESULT · ACCKEEP 가 ALIVE 에)을 시뮬이 읽게 건넨다 */
-  [/function attackRoll\(AENV\)\s*\{/, 'if(window.__SIM)window.__SIM.aenv=AENV;', 'after']
+  [/function attackRoll\(AENV\)\s*\{/, 'if(window.__SIM)window.__SIM.aenv=AENV;', 'after'],
+  /* 12-22 빠르게: 포텐셜 글 머리 태그 읽기는 같은 글이면 한 번만 (env.js memoHead) */
+  [/function supKind\(eff\)\s*\{/, memoHead('supKind', 'eff'), 'after'],
+  [/function priHeadSpec\(cl\)\s*\{/, memoHead('priHeadSpec', 'cl'), 'after']
 ];
 
 /* 바뀐 칸 찾기 (웹툴 app.js diffOps 와 같은 뜻) — JSON 글자 비교 대신 빠른 깊은 비교 */

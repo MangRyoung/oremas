@@ -85,7 +85,7 @@ tr.hl td{background:var(--accent-soft)!important}
 .ptgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.ptc{position:relative;isolation:isolate;border:1px solid var(--line);border-radius:11px;background:linear-gradient(100deg,color-mix(in srgb,var(--tc) 17%,var(--surface)),color-mix(in srgb,var(--tc) 5%,var(--surface)) 55%,var(--surface) 85%);padding:10px 12px 10px 16px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}.ptc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--tc);border-radius:11px 0 0 11px}.ptc:hover{box-shadow:var(--shadow)}.ptc.on{outline:2px solid var(--accent);outline-offset:-1px}
 .ptc .hd{display:flex;gap:10px;align-items:center}.ptc .avatar{width:40px;height:40px;font-size:19px}.ptc .tname{font-size:17px}.ptc .mons{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:3px}.ptc .mons div{font-size:11.5px;padding:2px 6px;border-radius:6px;border:1px solid var(--line);border-left:3px solid var(--mc);background:var(--surface);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ptc .mons div small{color:var(--muted)}.ptc .ft{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--muted)}
 .ovl{position:fixed;inset:0;background:rgba(10,14,20,.55);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}.ovl[hidden]{display:none}.dlg{background:var(--bg);border:1px solid var(--line);border-radius:12px;width:min(820px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.35)}.dlg.wide{width:min(1000px,100%)}.dlg .dh{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface);border-radius:12px 12px 0 0;font-size:15px}.dlg .db{padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:8px}
-.packgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}.pk2{border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}.pk2 .ph{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:var(--sunk);border-bottom:1px solid var(--line);border-radius:10px 10px 0 0}.pk2 .ph input.pnm{font:700 15px var(--body);width:130px;border:0;background:transparent;color:var(--ink);padding:2px 4px;border-radius:5px}.pk2 .ph input.pnm:hover,.pk2 .ph input.pnm:focus{background:var(--surface);outline:1px solid var(--line)}.pk2 .ph select,.pk2 .ph input[type=number]{padding:1px 4px;font-size:12px}
+.packgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:8px}.pk2{border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}.pk2 .ph{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:var(--sunk);border-bottom:1px solid var(--line);border-radius:10px 10px 0 0}.pk2 .ph input.pnm{font:700 15px var(--body);width:130px;border:0;background:transparent;color:var(--ink);padding:2px 4px;border-radius:5px}.pk2 .ph input.pnm:hover,.pk2 .ph input.pnm:focus{background:var(--surface);outline:1px solid var(--line)}.pk2 .ph select,.pk2 .ph input[type=number]{padding:1px 4px;font-size:12px}
 .pk2 .pb{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;align-items:center}.mchip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px 3px 6px;border-radius:7px;border:1px solid var(--line);border-left:4px solid var(--mc,var(--line));background:var(--surface);cursor:pointer;font-size:12.5px;position:relative}.mchip:hover{background:var(--sunk)}.mchip.boss{border-color:var(--g-a);box-shadow:0 0 0 1px var(--g-a)}.mchip .gd{min-width:20px;padding:0 4px;font-size:10px}.mchip small{color:var(--muted);font-family:var(--mono)}.mchip .pop{position:absolute;z-index:6;top:100%;left:0;margin-top:4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:10px;display:grid;gap:6px;width:340px;max-height:70vh;overflow:auto;cursor:default;font-size:12px;font-weight:400}@media(max-width:700px){.mchip .pop{position:fixed;left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:75vh;z-index:50}}
 .pk2 .sum{font-size:11.5px;color:var(--muted);padding:0 10px 8px}
 .stc{display:inline-grid;grid-template-columns:repeat(6,1fr);gap:2px;vertical-align:middle}.stc span{display:inline-block;min-width:30px;text-align:center;font:600 11px var(--mono);padding:1px 3px;border-radius:4px;color:#fff;line-height:1.3}.stc span small{display:block;font-size:8.5px;opacity:.85;font-weight:500}
@@ -355,25 +355,50 @@ td.n,th.n,.mono{font-variant-numeric:tabular-nums}
 @container (max-width:720px){.dgi-nm small{display:none}.dgi-loc em{display:none}.dgi-loc b{font-size:15px}.dgi-sum div{min-width:40px;padding:4px 7px}.dgi-sum b{font-size:14px}}
 .dgi.pv .dgi-loc{display:none}@container (max-width:520px){.dgi-loc{display:none}.dgi-cap{font-size:10px;padding:2px 7px;left:6px;bottom:6px}}
 @media(prefers-reduced-motion:reduce){.dgi-haze,.dgi-pulse{animation:none!important}.dgi-tilt{transition:none}}
-</style></head><body>
+</style><link rel="stylesheet" href="/sim_ui.css"></head><body>
 <header><span class="crest"><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M20 2 37 8v14c0 11-7.5 18.5-17 22C10.5 40.5 3 33 3 22V8Z" fill="rgba(110,16,25,.55)" stroke="currentColor" stroke-width="2"/><path d="M11 16h18v14H11zM20 16v14" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="20" cy="9.5" r="2.2" fill="currentColor"/></svg></span><div class="ttl"><small class="en">MISAG UNIVERSITY · SIMULATION ROOM</small><h1>시뮬레이션 열람실<small>망켓몬 던전 · 스킬 체크 시뮬레이터 — 가이드라인 자료 수집용</small></h1></div><span class="small" id="snapInfo">…</span><span class="sp"></span><button class="b sm" id="btnFetch" title="제작기 공유 DB 에서 트레이너 · 포켓몬을 받아 data/snapshot.json 으로">제작기에서 받기</button><button class="b sm" id="btnReload">새로고침</button></header>
-<nav id="nav"><button data-t="run" class="on">돌리기</button><button data-t="pt">일행</button><button data-t="dg">던전</button><button data-t="gen">생성기</button><button data-t="auto">던전 생성</button><button data-t="wild">야생</button><button data-t="sdb">특성 · 체크 DB</button><button data-t="rec">기록 · 리포트</button><button data-t="fb">피드백 · 인수인계</button><button data-t="tbl">체크 확률표</button><button data-t="doc">설계도</button><button data-t="cards">은열쇠 카드풀</button></nav>
+<nav id="nav"><button data-t="run" class="on">돌리기</button><button data-t="duel">모의전</button><button data-t="pt">일행</button><button data-t="dg">던전</button><button data-t="gen">생성기</button><button data-t="auto">던전 생성</button><button data-t="wild">야생</button><button data-t="sdb">특성 · 체크 DB</button><button data-t="rec">기록 · 리포트</button><button data-t="fb">피드백 · 인수인계</button><button data-t="tbl">체크 확률표</button><button data-t="doc">설계도</button><button data-t="cards">은열쇠 카드풀</button></nav>
 <main>
 <section id="t-run">
  <div class="grid">
-  <div class="card col"><h3>일행 <span class="small">카드를 누르면 넣고 빼요 · 전체 시트는 「일행」 탭</span><span class="sp"></span><label class="f" style="flex-direction:row;align-items:center;gap:4px;font-size:12px">동행<select id="wn"><option value="1">1체</option><option value="2" selected>2체</option><option value="3">3체</option></select></label></h3>
+  <div class="card col"><h3>일행 <span class="small">카드를 누르면 넣고 빼요 · 전체 시트는 「일행」 탭</span><span class="sp"></span><label class="f" style="flex-direction:row;align-items:center;gap:4px;font-size:12px" title="한 사람이 던전에 데려가는 포켓몬 수">동행<select id="wn"><option value="1">1체</option><option value="2" selected>2체</option><option value="3">3체</option></select></label></h3>
+   <div class="row picked" id="trPicked"></div><div class="row" id="trGroups"></div>
    <div class="row" style="margin-bottom:6px"><input class="inp" id="trQ" placeholder="이름 · 포켓몬 검색" style="width:160px"><select class="inp" id="trF"><option value="">폴더 전부</option></select><span class="small">파트너 먼저, 그다음 순서대로 동행이 돼요 — 진하게 표시된 포켓몬이 이번에 가요.</span></div>
-   <div id="trList" class="trgrid"></div><div id="trSum" class="small" style="margin-top:8px"></div></div>
+   <div id="trList" class="trgrid scroll"></div></div>
   <div class="card col"><h3>던전 · 설정</h3>
    <label class="f">던전<select id="dgSel"></select></label><div class="dg-strip small" id="dgStrip"></div><details class="dgprev" id="dgPrevBox"><summary class="small">지도 미리 보기</summary><div id="dgPrev"></div></details>
-   <div class="row"><label class="f">판 수<input type="number" id="n" value="300" min="1" max="5000"></label><label class="f">씨앗<input type="number" id="seed" value="1"></label><label class="f" style="flex:1;min-width:160px">기록 이름<input id="recId" placeholder="비우면 「던전 · 조정」 으로"></label></div>
+   <div class="row"><label class="f">판 수<input type="number" id="n" value="100" min="1" max="5000"></label><label class="f" title="같은 씨앗이면 같은 결과가 나와요">씨앗<input type="number" id="seed" value="1"></label><label class="f" style="flex:1;min-width:160px">기록 이름<input id="recId" placeholder="비우면 「던전 · 조정」 으로"></label></div><div class="small" id="runPace"></div>
    <fieldset><legend>조정 (룰 값을 흔들어 본다)</legend><div class="row"><label class="f">목표치 가감<input type="number" id="aTarget" value="0" step="1"></label><label class="f">패널티 배율<input type="number" id="aPen" value="1" step="0.5"></label><label class="f">체크 간격<select id="aEvery"><option value="1">모두</option><option value="2">하나 걸러</option><option value="3">셋에 하나</option></select></label><label class="f">단계 보정(전체)<input type="number" id="aStep" value="0" step="1"></label><label class="f">야생 레벨 +<input type="number" id="aWildLv" value="0" step="5"></label><label class="f">야생 추가 체<input type="number" id="aWildExtra" value="0" step="1" min="0" max="3"></label><label class="f" title="mix 로 만든 보스 방의 적 수 (비우면 던전 파일 값)">보스방 적 수<select id="aBossN"><option value="0">던전 값</option><option value="4">4체</option><option value="6">6체</option><option value="3">3체</option><option value="5">5체</option></select></label><label class="f" title="보스의 「레이드 배틀 : X」 (비우면 던전 파일 값, 0 = 레이드 없음)">레이드 X<input type="number" id="aRaidX" value="" min="0" step="1" placeholder="던전 값"></label><label class="f" title="배리어식 = 웹툴 · 맵툴 처리 / 턴당 상한식 = 포텐셜 글 「턴 중 HP 1/X 초과 피해를 받지 않는다」">레이드 방식<select id="aRaidMode"><option value="barrier">배리어식</option><option value="cap">턴당 상한식</option></select></label></div></fieldset>
-   <fieldset><legend>정책 (탁자에서 사람이 하는 선택)</legend><div class="row"><label class="f">누가 굴리나<select id="pWho"><option value="best">보정 합 큰 사람</option><option value="round">돌아가며</option></select></label><label class="f">커버<select id="pCover"><option value="fail">실패를 받침</option><option value="never">안 받침</option></select></label><label class="f">동료<select id="pPartner"><option value="match">조건 맞는 포켓몬</option><option value="any">아무 포켓몬</option><option value="none">늘 혼자</option></select></label><label class="f">초상 능력<select id="pInou"><option value="yes">씀</option><option value="no">안 씀</option></select></label><label class="f">필드 포켓몬<select id="aField" title="판정 · 커버에 쓰는 트레이너당 포켓몬 수 (웹툴 스킬 체크 설정 「필드 포켓몬 수」)"><option value="1">1체 (웹툴 기본)</option><option value="2">2체 (동행 전부)</option></select></label></div></fieldset>
-   <div class="row"><button class="b pri" id="btnRun">돌리기</button><label class="chk"><input type="checkbox" id="save" checked> 기록에 남기기</label><span class="small" id="runMsg"></span></div>
+   <fieldset><legend>정책 (탁자에서 사람이 하는 선택)</legend><div class="row"><label class="f">누가 굴리나<select id="pWho"><option value="best">보정 합 큰 사람</option><option value="round">돌아가며</option></select></label><label class="f" title="은열쇠 덱이 있으면 커버를 쓰지 않는 규칙이에요">커버<select id="pCover"><option value="">규칙대로</option><option value="fail">실패를 받침</option><option value="never">안 받침</option></select></label><label class="f">동료<select id="pPartner"><option value="match">조건 맞는 포켓몬</option><option value="any">아무 포켓몬</option><option value="none">늘 혼자</option></select></label><label class="f">초상 능력<select id="pInou"><option value="yes">씀</option><option value="no">안 씀</option></select></label><label class="f">필드 포켓몬<select id="aField" title="판정 · 커버에 쓰는 트레이너당 포켓몬 수 (웹툴 스킬 체크 설정 「필드 포켓몬 수」)"><option value="1">1체 (웹툴 기본)</option><option value="2">2체 (동행 전부)</option></select></label><label class="f" title="일행이 들고 가는 은열쇠">은열쇠<select id="pCards"><option value="">없음</option><option value="base">기본 덱</option><option value="slot24">시작 카드 24장</option></select></label></div></fieldset>
+   <div class="row"><button class="b pri" id="btnRun" title="Ctrl + Enter">돌리기</button><label class="chk"><input type="checkbox" id="save" checked> 기록에 남기기</label><span class="sp"></span><button class="b sm" id="runReset" title="조정 · 정책 칸을 처음 값으로">설정 처음대로</button></div>
+   <div id="runBar"></div><div class="small" id="runMsg"></div>
   </div>
  </div>
  <div class="card" id="runOut" hidden></div>
- <div class="card"><details><summary><b>배틀만 따로</b> <span class="small">일행 vs 야생 무리 N 판 · 첫 판 로그</span></summary><div class="row" style="margin-top:8px"><label class="f">야생 무리<select id="bPack"></select></label><label class="f">판 수<input type="number" id="bN" value="100"></label><button class="b" id="btnBattle">배틀 돌리기</button><span class="small" id="bMsg"></span></div><div class="log" id="bLog" hidden></div></details></div>
+ <div class="card"><div class="row"><b>배틀만 따로</b><span class="small">던전 없이 이 일행을 야생 무리나 다른 트레이너와 붙여 봐요.</span><span class="sp"></span><button class="b" id="toDuel">이 일행으로 모의전</button></div></div>
+</section>
+<section id="t-duel" hidden>
+ <div class="gsub" id="duMode"><button data-dm="vs">한 짝 붙이기</button><button data-dm="league">총당 (돌아가며 전부)</button></div>
+ <div class="card">
+  <div id="duSides" class="du-sides"></div>
+  <div class="row" id="duGroups"></div>
+  <div class="row" style="margin:6px 0"><input class="inp" id="duQ" placeholder="이름 · 포켓몬 검색" style="width:180px"><select class="inp" id="duFolder" aria-label="폴더"></select><span class="small" data-dufor="vs">테두리가 켜진 쪽에 들어가요. 쪽을 누르면 바뀌어요.</span></div>
+  <div id="duList" class="du-list scroll"></div>
+ </div>
+ <div class="card"><div class="row">
+   <label class="f">데려가는 수<select id="duWn"><option value="0">전부</option><option value="1">1체</option><option value="2">2체</option><option value="3">3체</option><option value="4">4체</option></select></label>
+   <label class="f" title="미사그 2체 기준 = 각성체 2체 · 1인 지시 횟수">파티 기준<select id="duTwo"><option value="sheet">시트대로</option><option value="all">6체 전부</option><option value="two">미사그 2체</option></select></label>
+   <label class="f">필드<select id="duFormat"><option value="0">자동</option><option value="1">1 대 1</option><option value="2">2 대 2</option><option value="3">3 대 3</option></select></label>
+   <label class="f" data-dufor="vs">판 수<input type="number" id="duN" value="30" min="1" max="2000"></label>
+   <label class="f" data-dufor="league">짝마다 판 수<input type="number" id="duLeagueN" value="4" min="1" max="50"></label>
+   <label class="f" title="같은 씨앗이면 같은 결과가 나와요">씨앗<input type="number" id="duSeed" value="1"></label>
+   <label class="f" data-dufor="vs" title="이 턴까지 안 끝나면 무승부">턴 상한<input type="number" id="duMax" value="30" min="5" max="100"></label>
+   <button class="b pri" id="duGo" title="Ctrl + Enter" style="align-self:end">붙이기</button><span class="small" id="duPace" style="align-self:end"></span></div>
+  <div id="duBar"></div></div>
+ <div class="card" id="duOut" hidden></div>
+ <div class="card" id="duLogCard" hidden><h3>배틀 로그 <span class="small" id="duLogTitle"></span><span class="sp"></span></h3>
+  <div class="row"><span class="chip" data-dulog="all">전부</span><span class="chip" data-dulog="attack">공격 · 교대 · 쓰러짐만</span><select class="inp" id="duLogWho" aria-label="포켓몬으로 거르기"></select></div>
+  <div id="duLog"></div></div>
 </section>
 <section id="t-gen" hidden>
  <div class="gsub" id="gSub"><button data-g="abil" class="on">✨ 특성</button><button data-g="mon">🐾 야생 포켓몬</button><button data-g="pack">🎲 즉석 무리</button><button data-g="chk">🎯 스킬 체크</button></div>
@@ -384,7 +409,7 @@ td.n,th.n,.mono{font-variant-numeric:tabular-nums}
   <div class="row"><label class="f">난이도<select id="agTier"><option value="easy">쉬움 — 보스방 4체 · 레이드 2 (약 8할)</option><option value="normal" selected>보통 — 4체 · 레이드 3 (약 6할)</option><option value="hard">어려움 — 6체 · 레이드 3 (약 3할)</option></select></label>
    <label class="f">테마<select id="agTheme"><option value="">무작위</option><option>폐가</option><option>동굴</option><option>숲</option><option>연구소</option><option>유적</option><option>바다</option><option>화산</option><option>설원</option></select></label>
    <label class="f">씨앗<input type="number" id="agSeed" placeholder="비우면 무작위" style="width:120px"></label>
-   <button class="b pri" id="agGen">생성</button><button class="b" id="agAgain" title="같은 설정 · 새 씨앗">다시 뽑기</button><span class="small" id="agMsg"></span></div>
+   <button class="b pri" id="agGen">생성</button><button class="b" id="agAgain" title="같은 설정 · 새 씨앗">다시 뽑기</button><span class="small" id="agMsg"></span></div><div id="agBar"></div>
   <div class="row"><label class="f">지도 모양<select id="agShape"><option value="">무작위</option><option>곧은길</option><option>꺾인길</option><option>구불길</option></select></label>
    <label class="f">갈림길<select id="agBranch"><option value="">2~3 (기본)</option><option value="0">없음 (한 줄)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
    <label class="f">곁방<input type="number" id="agSide" min="0" max="3" placeholder="0~1" style="width:80px"></label>
@@ -401,22 +426,22 @@ td.n,th.n,.mono{font-variant-numeric:tabular-nums}
  <div class="card" id="agOut" hidden></div>
 </section>
 <section id="t-pt" hidden>
- <div class="card" id="ptBar"><div class="row"><b>일행</b><span id="ptSel" class="row" style="gap:4px"></span><span class="sp"></span><button class="b sm" id="ptClear">비우기</button><button class="b sm pri" id="ptAwk" title="트레이너마다 넣어 둔 각성체 그림(없으면 제작기 각성체 포켓몬 그림) · 코멘트를 그림 한 장 + 글 하나로 묶어요 — 그림에 어울리는 원전을 찾아 받아요 — 감우와 대화에 그대로 붙여 넣으면 한 번에 읽어요">📦 각성체 묶음 (감우에게)</button></div>
+ <div class="card" id="ptBar"><div class="row"><b>일행</b><span id="ptSel" class="row" style="gap:4px"></span><span class="sp"></span><span id="ptGroups" class="row"></span><button class="b sm" id="ptClear">비우기</button><button class="b sm pri" id="ptAwk" title="트레이너마다 넣어 둔 각성체 그림(없으면 제작기 각성체 포켓몬 그림) · 코멘트를 그림 한 장 + 글 하나로 묶어요 — 그림에 어울리는 원전을 찾아 받아요 — 감우와 대화에 그대로 붙여 넣으면 한 번에 읽어요">📦 각성체 묶음 (감우에게)</button></div>
   <div class="row" id="ptImg" style="margin-top:6px"></div>
   <div class="row" style="margin-top:8px"><input class="inp" id="ptQ" placeholder="이름 · 포켓몬 · 폴더 검색" style="min-width:200px"><span id="ptFolders" class="row" style="gap:2px"></span><span class="sp"></span><label class="f" style="flex-direction:row;align-items:center;gap:4px">정렬<select id="ptSort" class="inp"><option value="folder">폴더</option><option value="name">이름</option><option value="지시">지시 랭크</option><option value="육성">육성 랭크</option><option value="통솔">통솔 랭크</option><option value="능력">능력 랭크</option><option value="n">포켓몬 수</option></select></label></div></div>
  <div id="ptList"></div>
  <div class="ovl" id="ptModal" hidden><div class="dlg"><div class="dh"><b id="ptMTitle"></b><span class="sp"></span><button class="b sm" data-ptsel></button><button class="b sm" data-close>닫기</button></div><div class="db" id="ptMBody"></div></div></div>
 </section>
 <section id="t-dg" hidden>
- <div class="dg-top"><label class="f">던전<select id="dgEdSel" style="min-width:200px"></select></label><button class="b" id="dgNew">＋ 새 던전</button><button class="b" id="dgDup">복제</button><button class="b danger" id="dgDel">삭제</button><span class="sp"></span><button class="b" id="dgPr">몬스터 프롬프트 뽑기</button><button class="b pri" id="dgSave">저장</button><span class="small" id="dgMsg"></span></div>
+ <div class="dg-top"><label class="f">던전<select id="dgEdSel" style="min-width:200px"></select></label><button class="b" id="dgNew">＋ 새 던전</button><button class="b" id="dgDup">복제</button><button class="b danger" id="dgDel">삭제</button><span class="sp"></span><button class="b" id="dgPr">몬스터 프롬프트 뽑기</button><button class="b" id="dgToRun" title="저장된 이 던전을 「돌리기」 탭에서">이 던전 돌리기</button><button class="b pri" id="dgSave" title="Ctrl + S">저장</button><span class="small" id="dgMsg"></span></div>
  <div class="card"><div class="dg-meta"><label class="f">id (파일 이름)<input id="dgId"></label><label class="f">이름<input id="dgName"></label><label class="f">동행 포켓몬 수<select id="dgWn"><option value="1">1체</option><option value="2">2체</option><option value="3">3체</option></select></label><label class="f" style="grid-column:span 2">메모<input id="dgNote" placeholder="테마 · 의도 · 가이드라인 근거"></label><label class="chk" title="캠페인 던전 · 비공개 트레이너를 쓰는 던전은 git 에 안 올라가게 *.private.json 으로 저장"><input type="checkbox" id="dgPriv"> 비공개 (git 에 안 올림)</label></div>
   <div class="dg-grid"><div><div id="dgMap"></div><p class="dg-help" id="dgHelp" style="margin-top:6px">방은 입구부터 화살표 순서로 지나가요. 방을 누르면 오른쪽에서 고치고, 「＋ 뒤에 방」으로 이어 붙여요. 한 방에 체크 → 조우 → 휴식 순으로 함께 둘 수 있어요.</p></div><div class="dg-side" id="dgSide"></div></div></div>
  <div class="card"><details><summary class="small">JSON 으로 보기 · 붙여넣기</summary><textarea id="dgJson" rows="14"></textarea><div class="row" style="margin-top:6px"><button class="b sm" id="dgFromJson">JSON → 편집기</button></div></details></div>
 </section>
 <section id="t-wild" hidden>
- <div class="row" style="margin-bottom:8px"><span class="small">『와일드』 ×1.25 는 무리 전체에, 보스 ×1.5 는 체마다. 레벨은 무리의 육성 랭크(+보정). 바뀐 것은 「야생 저장」 한 번으로 DB · 무리가 다 저장돼요.</span><span class="sp"></span><button class="b pri" id="wildSave">야생 저장</button><span class="small" id="wildMsg"></span></div>
+ <div class="row" style="margin-bottom:8px"><span class="small">『와일드』 ×1.25 는 무리 전체에, 보스 ×1.5 는 체마다. 레벨은 무리의 육성 랭크(+보정). 바뀐 것은 「야생 저장」 한 번으로 DB · 무리가 다 저장돼요.</span><span class="sp"></span><button class="b pri" id="wildSave" title="Ctrl + S">야생 저장</button><span class="small" id="wildMsg"></span></div>
  <div class="gsub" id="wSub"><button data-w="pack" class="on">무리</button><button data-w="db">야생 DB</button></div>
- <div class="card" id="wpkCard"><h3>야생 무리 <span class="small">던전 조우에 배치하는 묶음 · 칸을 누르면 고치고, 「＋」로 DB 에서 검색해 넣어요</span><span class="sp"></span><button class="b sm" id="pkNew">＋ 무리</button></h3><div id="packs" class="packgrid"></div></div>
+ <div class="card" id="wpkCard"><h3>야생 무리 <span class="small">던전 조우에 배치하는 묶음 · 칸을 누르면 고치고, 「＋」로 DB 에서 검색해 넣어요</span><span class="sp"></span><span class="small" id="pkCount"></span><input class="inp" id="pkQ" placeholder="무리 · 포켓몬 찾기" style="width:170px;font-weight:400"><button class="b sm" id="pkNew">＋ 무리</button></h3><div id="packs" class="packgrid"></div></div>
  <div class="card" id="wdbCard"><h3>야생 DB <span class="small" id="wdbInfo"></span><span class="sp"></span><button class="b sm" id="wdbAdd">＋ 한 체 만들기</button><button class="b sm" id="wdbGen" title="씨앗을 바꿔 200체를 통째로 다시 만들어요">전체 다시 생성</button></h3>
   <div class="row" id="wdbFilter" style="margin-bottom:6px"></div>
   <details id="wdbDist" style="margin-bottom:8px"><summary class="small" style="font-weight:700">타입 분포 <span style="font-weight:400">— 지금 보이는 항목 기준 · 제작기 도감 비율과 비교 (제작기 「타입 배분」 탭 참고)</span></summary><div id="wdbDistBody" style="margin-top:6px"></div></details>
@@ -428,22 +453,29 @@ td.n,th.n,.mono{font-variant-numeric:tabular-nums}
  <div class="card" id="jrCard"><h3>실험 일지 <span class="small">무엇을 돌렸고 · 무엇을 알았고 · 무엇을 고칠지 · 무엇을 정했는지</span><span class="sp"></span><button class="b sm pri" id="jrNew">＋ 새 항목</button></h3>
   <div class="row" id="jrFilter" style="margin-bottom:6px"></div>
   <div id="jrForm" hidden></div>
-  <div id="jrList"></div></div>
+  <div id="jrList" class="scroll"></div></div>
  <div class="row" style="margin-bottom:8px"><button class="b" id="recReport">리포트 다시 만들기</button><a class="b" href="/report/index.html" target="_blank">새 창으로 열기</a><span class="small">기록은 sim/records/ 에 남아요. 판별 기록(jsonl)은 git 에 올라가지 않고, 집계(summary)만 올라가요.</span></div>
- <div class="card wrap" id="recTable"></div>
+ <div class="card"><div class="row"><input class="inp" id="recQ" placeholder="기록 찾기 — 던전 · 일행 · 조정" style="min-width:220px"><select class="inp" id="recSort" aria-label="차례"><option value="new">최근 것부터</option><option value="wipe">전멸 많은 것부터</option><option value="dungeon">던전 이름</option></select><span class="small" id="recCount"></span><span class="sp"></span><span class="small" id="cpInfo"></span><button class="b xs" id="cpClear" hidden>고른 것 비우기</button></div><div class="wrap scroll tall" id="recTable" style="margin-top:8px"></div></div>
+ <div class="card" id="cpOut" hidden></div>
  <div id="comboBox"></div>
  <div class="card"><h3>리포트 <span class="small">report/index.html</span></h3><div class="row" style="margin-bottom:6px"><span class="chip on" data-rp="index">공개 리포트</span><span class="chip" data-rp="private">비공개 포함</span></div><iframe id="repFrame" src="/report/index.html" title="리포트"></iframe><div class="small" style="margin-top:4px">비공개 기록이 있으면 <a href="/report/private.html" target="_blank">private.html</a> 에 전부 모여 있어요(git 에 안 올라가요).</div></div>
 </section>
 <section id="t-fb" hidden>
- <div class="card"><div class="row"><b>records/feedback.md</b><span class="small">결정 · 발견 · 다음 할 일. 다른 세션이 이어받을 때 README 다음에 읽는 파일이에요.</span><span class="sp"></span><button class="b pri" id="fbSave">저장</button><span class="small" id="fbMsg"></span></div><textarea id="fbText" rows="28" style="margin-top:8px"></textarea></div>
+ <div class="card"><div class="row"><b>records/feedback.md</b><span class="small">결정 · 발견 · 다음 할 일. 다른 세션이 이어받을 때 README 다음에 읽는 파일이에요.</span><span class="sp"></span><button class="b pri" id="fbSave" title="Ctrl + S">저장</button><span class="small" id="fbMsg"></span></div><textarea id="fbText" rows="28" style="margin-top:8px"></textarea></div>
 </section>
-<section id="t-cards" hidden><div class="row" style="margin-bottom:6px"><span class="small">은열쇠 공통 카드 후보 300장 → 확정 카드풀. 끌어 넣기 · 「고치기」로 코스트 · 아이콘 · 효과를 바꾸면 records/silverkey_pool.json 에 저장돼요.</span><span class="sp"></span><a class="b sm" href="/cards.html" target="_blank" rel="noopener">새 창으로</a></div><iframe id="cardsFrame" title="은열쇠 카드풀" style="width:100%;height:calc(100vh - 170px);min-height:480px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"></iframe></section>
+<section id="t-cards" hidden><div class="row" style="margin-bottom:6px"><span class="small">은열쇠 공통 카드 후보 → 확정 카드풀. 끌어 넣기 · 「고치기」로 이름 · 아이콘 · 효과를 바꾸면 records/silverkey_pool.json 에 저장돼요.</span><span class="sp"></span><a class="b sm" href="/cards.html" target="_blank" rel="noopener">새 창으로</a></div><iframe id="cardsFrame" title="은열쇠 카드풀" style="width:100%;height:calc(100vh - 170px);min-height:480px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"></iframe></section>
 <section id="t-doc" hidden><div class="row" style="margin-bottom:6px"><span class="small">스킬 체크 · 특성 · 야생 · 던전 생성 방식과 테스트 결과 (docs/생성_설계도.html). 생성 로직이 바뀌면 같이 고쳐요.</span><span class="sp"></span><a class="b sm" href="/docs/생성_설계도.html" target="_blank" rel="noopener">새 창으로</a></div><iframe id="docFrame" title="생성 설계도" style="width:100%;height:calc(100vh - 170px);min-height:480px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"></iframe></section>
 <section id="t-sdb" hidden><div class="gsub" id="sdbSub"><button data-s="abil" class="on">특성 DB</button><button data-s="chk">체크 DB</button><span class="sp"></span><input id="sdbQ" class="inp" placeholder="이름 · 효과 · 장면 찾기" style="max-width:220px"></div><div id="sdbOut"></div></section>
-<section id="t-tbl" hidden><div class="card wrap" id="tbl"></div></section>
+<section id="t-tbl" hidden><div id="tbl"></div></section>
 </main>
 <div id="toast"></div>
 <script src="/lib/artprompt.js"></script>
+<script src="/jobs.js"></script>
+<script src="/party_box.js"></script>
+<script src="/edits.js"></script>
+<script src="/duel.js"></script>
+<script src="/compare.js"></script>
+<script src="/keys.js"></script>
 <script>
 const $ = (s, r) => (r || document).querySelector(s),
   $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -542,7 +574,6 @@ const tcol = k => (S && S.types && S.types[k]) || { bg: '#2d3244', fg: '#fff' };
 const tchip = k => (k && k !== '-' ? `<span class="tc" style="background:${tcol(k).bg};color:${tcol(k).fg}">${esc(k)}</span>` : '');
 const rk = (k, v) => `<span class="rk">${esc(k)}<b class="g-${esc(v || '-')}">${esc(v || '-')}</b></span>`;
 const ranksHtml = (r, short) => STATS.map((s, i) => rk(short ? STK[i] : s, (r || {})[s])).join('');
-const gradeCol = v => SRC_[SRK(v)]; /* 10-28: 제작기 등급 표로 (아래 GRADE_T) */
 const ratioCol = r => (r >= 0.9 ? 'var(--g-aa)' : r >= 0.75 ? 'var(--g-a)' : r >= 0.6 ? 'var(--g-b)' : r >= 0.45 ? 'var(--g-c)' : 'var(--g-d)');
 const HUE = ['#C8362B', '#2B5FB4', '#1E8A62', '#B07A00', '#7A4FB4', '#C4651A', '#2A8C9C'];
 const hcol = s => {
@@ -628,13 +659,26 @@ function showTab(t) {
   if (t === 'gen') setTimeout(() => window.genInit && genInit(), 0);
   if (t === 'sdb') setTimeout(sdbOut, 0);
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  /* 휴대폰은 탭 줄이 옆으로 넘어간다 → 고른 탭이 보이게 (세로로는 움직이지 않는다) */
+  const on = $('#nav button.on');
+  $('#nav').scrollTo({ left: on.offsetLeft - ($('#nav').clientWidth - on.offsetWidth) / 2 });
   $$('main>section').forEach(s => (s.hidden = s.id !== 't-' + t));
   try {
     localStorage.setItem('sim_tab', t);
   } catch (e) {}
 }
+/* 전부 다시 읽어 그린다. 저장 안 한 던전 · 야생 · 피드백 편집은 그대로 둔다 (edits.js) */
 async function loadState() {
+  const first = !S;
+  const keepWild = WILD && Edits.dirty('wild');
+  const keepFb = !first && Edits.dirty('fb');
   S = await api('state');
+  if (first) sel = new Set(Keep.read('sim_sel', []));
+  sel = new Set([...sel].filter(trById));
+  if (!keepWild) {
+    WILD = null;
+    WDB = null;
+  }
   $('#snapInfo').textContent =
     (S.snapshot.sample
       ? '시험용 파티 (제작기 스냅샷 없음 — 「제작기에서 받기」)'
@@ -648,25 +692,46 @@ async function loadState() {
     S.trainers.length;
   renderTrainers();
   renderPt();
-  renderDgSel();
+  renderGroups();
+  /* 던전 지도의 적 이름은 야생 DB 에서 찾는다 → 야생 먼저 (전엔 처음 열 때 이름 대신 w213 이 보였다) */
   renderPacks();
   renderWdb();
+  renderDgSel();
   renderRecords();
   renderCombos();
   renderJournal();
-  $('#fbText').value = S.feedback;
+  if (!keepFb) {
+    $('#fbText').value = S.feedback;
+    Edits.mark('fb');
+  }
   renderTable();
-  $('#bPack').innerHTML = Object.values(S.wild.packs)
-    .map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${p.mons.length}체)</option>`)
-    .join('');
+  if (first) KeepFields.bind('sim_run', RUN_FIELDS, paintRunPace);
+  if (first) renderTrainers();
+  refreshDuel();
+  upStrip();
+  paintRunPace();
 }
 /* ---- 일행 ---- */
 const trById = id => S.trainers.find(t => t.id === id);
+/* 고른 일행이 바뀐 뒤 — 두 탭 · 묶음 줄을 다시 그리고 새로고침 뒤에도 남긴다 */
+function redrawParty() {
+  Keep.write('sim_sel', [...sel]);
+  renderTrainers();
+  renderPt();
+  renderGroups();
+}
 function toggleSel(id) {
   if (sel.has(id)) sel.delete(id);
   else sel.add(id);
-  renderTrainers();
-  renderPt();
+  redrawParty();
+}
+function renderGroups() {
+  const take = g => {
+    sel = new Set(g.ids.filter(trById));
+    if (g.wn) $('#wn').value = g.wn;
+    redrawParty();
+  };
+  for (const box of ['#trGroups', '#ptGroups']) PartyBox.draw($(box), [...sel], take, renderGroups);
 }
 let TRQ = '',
   TRF = '';
@@ -720,11 +785,17 @@ function renderTrainers() {
       )
       .join('') || '<div class="small">없어요.</div>';
   $$('#trList .trc').forEach(c => (c.onclick = () => toggleSel(c.dataset.id)));
-  const picked = [...sel].map(id => trById(id)).filter(Boolean);
-  $('#trSum').innerHTML = picked.length
-    ? `<b>${picked.length}명 · 동행 ${picked.reduce((a, t) => a + Math.min(wn, (t.mons || []).length), 0)}체</b> — ` +
-      picked.map(t => `${esc(t.name)} (${goMons(t, wn).map(esc).join(' · ') || '없음'})`).join(' / ')
-    : '아직 아무도 없어요.';
+  const picked = [...sel].map(trById).filter(Boolean);
+  $('#trPicked').innerHTML = picked.length
+    ? `<span class="small">${picked.length}명 · 동행 ${picked.reduce((a, t) => a + Math.min(wn, (t.mons || []).length), 0)}체</span>` +
+      picked
+        .map(
+          t =>
+            `<span class="chip on" data-unsel="${esc(t.id)}" title="빼기">${esc(t.name)} <span class="rks">${goMons(t, wn).map(esc).join(' · ') || '포켓몬 없음'}</span> ✕</span>`
+        )
+        .join('')
+    : '<span class="small">아직 아무도 없어요 — 아래 카드를 눌러 넣어요.</span>';
+  $$('#trPicked [data-unsel]').forEach(c => (c.onclick = () => toggleSel(c.dataset.unsel)));
 }
 $('#trQ').oninput = e => {
   TRQ = e.target.value;
@@ -739,7 +810,6 @@ $('#wn').onchange = () => {
   if (typeof renderPt === 'function') renderPt();
 };
 const partySel = () => [...sel].map(id => 'id:' + id);
-let ptOpen = new Set();
 let PTQ = '',
   PTF = '',
   PTS = 'folder';
@@ -947,25 +1017,6 @@ function awkSec(t) {
    <textarea data-akn="${n}" placeholder="예: 그림의 소품(거울 · 부채) · 분위기, 바라는 지역 · 시대, 피하고 싶은 인물">${esc(x.note)}</textarea></div><input type="file" accept="image/*" data-akf="${n}" hidden></div>`;
     })
     .join('')}</div>`;
-}
-function shrinkImg(file, max) {
-  return new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onload = () => {
-      const im = new Image();
-      im.onload = () => {
-        const s = Math.min(1, max / Math.max(im.width, im.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(im.width * s);
-        c.height = Math.round(im.height * s);
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        res(c.toDataURL('image/jpeg', 0.88));
-      };
-      im.onerror = () => rej(new Error('그림을 못 읽었어요'));
-      im.src = fr.result;
-    };
-    fr.readAsDataURL(file);
-  });
 }
 function awkBind(t) {
   const R = $('#ptMBody');
@@ -1202,8 +1253,7 @@ $('#ptSort').onchange = e => {
 };
 $('#ptClear').onclick = () => {
   sel.clear();
-  renderTrainers();
-  renderPt();
+  redrawParty();
 };
 /* ---- 돌리기 ---- */
 function dgStrip(d) {
@@ -1228,7 +1278,7 @@ function renderDgSel() {
   if (cur && S.dungeons[cur]) $('#dgSel').value = cur;
   if (cur2 && S.dungeons[cur2]) $('#dgEdSel').value = cur2;
   upStrip();
-  loadDgEditor();
+  if (!Edits.dirty('dg')) loadDgEditor();
 }
 function upStrip() {
   const d = S.dungeons[$('#dgSel').value];
@@ -1248,70 +1298,148 @@ const adjust = () => ({
   raidMode: $('#aRaidMode').value,
   fieldMax: +$('#aField').value || 1
 });
-const policy = () => ({ who: $('#pWho').value, cover: $('#pCover').value, partner: $('#pPartner').value, inou: $('#pInou').value });
-$('#btnRun').onclick = async () => {
+/* 커버 「규칙대로」 는 값을 보내지 않는다 → 던전 쪽이 은열쇠가 있으면 안 받치고 없으면 받친다 */
+const policy = () => ({
+  who: $('#pWho').value,
+  ...($('#pCover').value ? { cover: $('#pCover').value } : {}),
+  partner: $('#pPartner').value,
+  inou: $('#pInou').value
+});
+const RUN_FIELDS = [
+  'wn',
+  'dgSel',
+  'n',
+  'seed',
+  'save',
+  'aTarget',
+  'aPen',
+  'aEvery',
+  'aStep',
+  'aWildLv',
+  'aWildExtra',
+  'aBossN',
+  'aRaidX',
+  'aRaidMode'
+].concat(['aField', 'pWho', 'pCover', 'pPartner', 'pInou', 'pCards']);
+/* 던전마다 한 판 길이가 달라 걸리는 시간도 던전마다 기억한다 */
+const runPaceKind = () => 'run:' + $('#dgSel').value + ':' + $('#wn').value + ':' + sel.size;
+function paintRunPace() {
+  $('#runPace').textContent = paceKo(runPaceKind(), Math.max(1, +$('#n').value || 1));
+}
+$('#n').oninput = paintRunPace;
+$('#runReset').onclick = () => {
+  fillFields(ADJ_FIELDS, {});
+  fillFields(POLICY_FIELDS, {});
+  $('#pCards').value = '';
+  KeepFields.store('sim_run', RUN_FIELDS);
+  toast('조정 · 정책을 처음 값으로 돌렸어요');
+};
+/* 지금 결과 칸에 나온 실행이 무엇이었나 (도는 동안 고른 것을 바꿔도 제목이 바뀌지 않게) */
+let RUN_OF = null;
+function runBody() {
+  return {
+    dungeon: $('#dgSel').value,
+    party: partySel(),
+    n: +$('#n').value,
+    seed: +$('#seed').value || 1,
+    wn: +$('#wn').value,
+    adjust: adjust(),
+    policy: policy(),
+    cards: $('#pCards').value || null,
+    save: $('#save').checked,
+    id: $('#recId').value.trim()
+  };
+}
+async function runDungeon() {
   if (!sel.size) return toast('일행을 먼저 고르세요');
-  $('#runMsg').textContent = '돌리는 중…';
+  if ($('#btnRun').disabled) return;
+  const body = runBody();
+  const stale = DG && DG.id === body.dungeon && Edits.dirty('dg');
+  RUN_OF = { title: (S.dungeons[body.dungeon] || {}).name, who: [...sel].map(id => trById(id).name), seed: body.seed };
+  $('#runMsg').textContent = stale ? '던전 탭의 저장 안 한 편집은 빼고 돌려요.' : '';
   $('#btnRun').disabled = true;
+  let shown = false;
+  const paint = (r, job) => {
+    renderRun(r, job);
+    if (!shown) $('#runOut').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    shown = true;
+  };
   try {
-    const r = await api('run', {
-      dungeon: $('#dgSel').value,
-      party: partySel(),
-      n: +$('#n').value,
-      seed: +$('#seed').value,
-      wn: +$('#wn').value,
-      adjust: adjust(),
-      policy: policy(),
-      save: $('#save').checked,
-      id: $('#recId').value.trim()
-    });
-    renderRun(r);
-    $('#runMsg').textContent = `${r.ms}ms${r.saved ? ' · 기록에 남겼어요' : ''}`;
-    if (r.saved) {
-      S = await api('state');
-      renderRecords();
-      $('#repFrame').src = '/report/index.html?' + Date.now();
-    }
+    const job = await runJob('run', body, { bar: $('#runBar'), kind: runPaceKind(), onPartial: paint });
+    if (job.result) paint(job.result, job);
+    $('#runMsg').textContent = runDoneKo(job);
+    if (job.result && job.result.saved) await refreshRec();
   } catch (e) {
     toast('오류: ' + e.message);
     $('#runMsg').textContent = '';
   }
   $('#btnRun').disabled = false;
+  paintRunPace();
+}
+function runDoneKo(job) {
+  if (!job.result) return '한 판도 끝나기 전에 멈췄어요.';
+  const took = `${job.result.agg.n}판 · ${spanKo(job.ms)}`;
+  if (job.stopped) return took + ' 에서 멈췄어요 (멈춘 것은 기록에 남기지 않아요)';
+  return took + (job.result.saved ? ' · 기록에 남겼어요' : '');
+}
+$('#btnRun').onclick = runDungeon;
+$('#toDuel').onclick = () => {
+  Object.assign(Duel, { mode: 'vs', aim: 'right', left: { party: [...sel], pack: '' } });
+  renderDuel();
+  showTab('duel');
 };
 function stack(a) {
-  return `<span class="stk"><i class="o" style="width:${a.ok * 100}%"></i><i class="c" style="width:${a.cost * 100}%"></i><i class="f" style="width:${a.fail * 100}%"></i></span> <span class="mono">${pct(a.ok)} · ${pct(a.cost)} · ${pct(a.fail)}</span>`;
+  /* 「대가」 는 옛 v3 기록에만 있다 → 있을 때만 가운데에 */
+  const parts = [pct(a.ok), a.cost ? '대가 ' + pct(a.cost) : '', pct(a.fail)].filter(Boolean);
+  return `<span class="stk"><i class="o" style="width:${a.ok * 100}%"></i><i class="c" style="width:${a.cost * 100}%"></i><i class="f" style="width:${a.fail * 100}%"></i></span> <span class="mono">${parts.join(' · ')}</span>`;
 }
-function renderRun(r) {
+/* 큰 줄기 다섯은 크게, 나머지는 작게 (전엔 열다섯 칸이 같은 크기라 무엇을 볼지 안 보였다) */
+function runKpiHtml(a) {
+  const cell = ([v, k, bad]) => `<div><b class="${bad ? 'bad' : ''}">${v}</b><span>${k}</span></div>`;
+  const boss = a.bossReach
+    ? [
+        [
+          pct(a.bossWin),
+          `보스전 승률 (${errKo(a.bossWin, a.bossReach * a.n)} · ${a.bossFoes}체${a.bossRaid ? ' · 레이드 ' + a.bossRaid : ''})`,
+          a.bossWin < 0.8
+        ]
+      ]
+    : [];
+  const main = [
+    [pct(a.wipe), `전멸 (${errKo(a.wipe, a.n)})`, a.wipe > 0.1],
+    [pct(a.boss), `보스 격파 (${errKo(a.boss, a.n)})`],
+    ...boss,
+    [pct(a.endHp), '끝 HP'],
+    [pct(a.injAny), `부상자 있는 판 (중상 ${pct(a.injSevere)})`, a.injAny > 0.6]
+  ];
+  const more = [
+    [f2(a.fainted) + ' / ' + a.monsTotal, '끝 빈사'],
+    [f2(a.checks), '체크 / 판'],
+    [f2(a.covers), '커버 / 판'],
+    [pct(a.alone), '혼자 비율'],
+    [f2(a.battles), '배틀 / 판'],
+    [f2(a.bturns), '턴 / 배틀'],
+    [f2(a.bkos), '아군 빈사 / 판'],
+    [f2(a.orders), '4식 / 판'],
+    [f2(a.commands), '6령 / 판'],
+    [f2(a.penDmg), '패널티 HP / 판'],
+    ...(a.bossReach
+      ? [
+          [f2(a.bossTurns), '보스전 턴'],
+          [f2(a.bossKos), '보스전 아군 빈사'],
+          [f2(a.bossPhases), '페이즈 체인지 / 보스전']
+        ]
+      : [])
+  ];
+  return `<div class="kpi">${main.map(cell).join('')}</div><div class="kpi sub">${more.map(cell).join('')}</div>`;
+}
+function renderRun(r, job) {
   const a = r.agg;
   const out = $('#runOut');
   out.hidden = false;
-  out.innerHTML = `<h3>결과 <span class="small">${a.n}판 · ${esc($('#dgSel').selectedOptions[0].textContent.split(' — ')[0])} · ${[...sel].map(id => (trById(id) || {}).name).join('·')}</span></h3><div class="kpi">${[
-    [pct(a.wipe), '전멸', a.wipe > 0.1],
-    [pct(a.boss), '보스 격파'],
-    [pct(a.endHp), '끝 HP'],
-    [f2(a.fainted) + '/' + a.monsTotal, '끝 빈사'],
-    [f2(a.checks), '체크/판'],
-    [pct(a.injAny), `부상자 있는 판 (중상 ${pct(a.injSevere)})`, a.injAny > 0.6],
-    [f2(a.covers), '커버/판'],
-    [pct(a.alone), '혼자 비율'],
-    [f2(a.battles) + ' · ' + f2(a.bturns) + '턴', '배틀/판 · 턴/배틀'],
-    [f2(a.bkos), '아군 빈사/판'],
-    [f2(a.orders) + ' / ' + f2(a.commands), '4식 / 6령 사용/판'],
-    [f2(a.penDmg), '패널티 HP/판']
-  ]
-    .concat(
-      a.bossReach
-        ? [
-            [pct(a.bossWin), `보스전 승률 (${a.bossFoes}체${a.bossRaid ? ' · 레이드 ' + a.bossRaid : ''})`, a.bossWin < 0.8],
-            [f2(a.bossTurns) + '턴 · ' + f2(a.bossKos), '보스전 턴 · 아군 빈사'],
-            [f2(a.bossPhases), '페이즈 체인지/보스전']
-          ]
-        : []
-    )
-    .map(([v, k, bad]) => `<div><b class="${bad ? 'bad' : ''}">${v}</b><span>${k}</span></div>`)
-    .join('')}</div>
+  out.innerHTML = `<h3>결과 <span class="small">${a.n}판${partKo(job)} · ${esc(RUN_OF.title)} · ${esc(RUN_OF.who.join(' · '))}</span></h3>${runKpiHtml(a)}
  <div style="margin:10px 0 4px"><b>체크 결과</b> ${stack(a)} <span class="small">(성공 · 실패 / 대성공 ${pct(a.crit)})</span></div>
- <div class="wrap"><table><thead><tr><th>체크 (목표)</th><th class="n">판</th><th>성공 · 대가 · 실패</th><th class="n">혼자</th><th class="n">초상</th><th class="n">커버</th><th>누가</th></tr></thead><tbody>${Object.entries(
+ <div class="wrap"><table><thead><tr><th>체크 (목표)</th><th class="n">판</th><th>성공 · 실패</th><th class="n">혼자</th><th class="n">초상</th><th class="n">커버</th><th>누가</th></tr></thead><tbody>${Object.entries(
    a.perCheck || {}
  )
    .map(
@@ -1324,7 +1452,7 @@ function renderRun(r) {
        )}</td></tr>`
    )
    .join('')}</tbody></table></div>
- <details style="margin-top:10px"><summary><b>첫 판 상세</b> <span class="small">(씨앗 ${$('#seed').value})</span></summary><div style="margin-top:6px">${r.sample.map(evHtml).join('')}</div></details>`;
+ <details style="margin-top:10px"><summary><b>첫 판 상세</b> <span class="small">(씨앗 ${RUN_OF.seed})</span></summary><div style="margin-top:6px">${r.sample.map(evHtml).join('')}</div></details>`;
 }
 function evHtml(e) {
   if (e.k === 'room') {
@@ -1342,18 +1470,6 @@ function evHtml(e) {
   if (e.k === 'care') return `<div class="ev">${esc(e.who)} 돌봄 → ${esc(e.for)}의 지친 포켓몬 회복</div>`;
   return '';
 }
-$('#btnBattle').onclick = async () => {
-  if (!sel.size) return toast('일행을 먼저 고르세요');
-  $('#bMsg').textContent = '…';
-  try {
-    const r = await api('battle', { party: partySel(), pack: $('#bPack').value, n: +$('#bN').value, wn: +$('#wn').value, seed: +$('#seed').value });
-    $('#bMsg').textContent = `승률 ${pct(r.win)} · 평균 ${r.turns.toFixed(1)}턴 · 남은 HP ${pct(r.hp)} (${r.n}판)`;
-    $('#bLog').hidden = false;
-    $('#bLog').textContent = r.log.join('\n');
-  } catch (e) {
-    toast('오류: ' + e.message);
-  }
-};
 /* ---- 던전 편집 (지도 + 옆 패널, 웹툴 dg-ed 꼴) ---- */
 let DG = null,
   DGSEL = '';
@@ -1373,6 +1489,7 @@ function loadDgEditor() {
     DGSEL = (DG.path && DG.path[0]) || (DG.rooms[0] ? DG.rooms[0].id : '');
   }
   renderDg();
+  Edits.mark('dg');
 }
 function dgFlatten() {
   if (!dgGraph()) return;
@@ -1383,7 +1500,22 @@ function dgFlatten() {
   delete DG.map;
   renderDg();
 }
-$('#dgEdSel').onchange = loadDgEditor;
+let dgShown = '';
+$('#dgEdSel').onfocus = e => (dgShown = e.target.value);
+$('#dgEdSel').onchange = e => {
+  if (!Edits.okToDrop('dg')) return void (e.target.value = dgShown);
+  dgShown = e.target.value;
+  loadDgEditor();
+};
+$('#dgToRun').onclick = () => {
+  if (!DG || !S.dungeons[DG.id]) return toast('먼저 저장해 주세요');
+  if (Edits.dirty('dg')) toast('저장된 모양으로 돌려요 — 고친 것은 저장한 뒤에 들어가요');
+  $('#dgSel').value = DG.id;
+  KeepFields.store('sim_run', RUN_FIELDS);
+  upStrip();
+  paintRunPace();
+  showTab('run');
+};
 let rsT;
 addEventListener('resize', () => {
   clearTimeout(rsT);
@@ -2119,6 +2251,7 @@ function penHTML(c, k) {
  <label class="f" style="margin-top:4px">메모 (서술만)<input data-f="check.pen.${k}.memo" value="${esc(p.memo || '')}" placeholder="예: 시간 지체 · 흔적을 남김"></label></div>`;
 }
 $('#dgNew').onclick = () => {
+  if (!Edits.okToDrop('dg')) return;
   DG = {
     id: 'new_' + Date.now().toString(36).slice(-4),
     name: '새 던전',
@@ -2145,6 +2278,7 @@ $('#dgDel').onclick = async () => {
   toast('지웠어요');
   S = await api('state');
   renderDgSel();
+  loadDgEditor();
 };
 $('#dgPr').onclick = () => {
   if (DG) {
@@ -2157,6 +2291,8 @@ $('#dgSave').onclick = async () => {
   syncMeta();
   const ids = DG.rooms.map(r => r.id);
   if (new Set(ids).size !== ids.length) return toast('방 id 가 겹쳐요');
+  const other = DG.id !== $('#dgEdSel').value;
+  if (other && S.dungeons[DG.id] && !confirm(`「${DG.id}」 는 이미 있는 던전이에요 (${S.dungeons[DG.id].name}). 덮어쓸까요?`)) return;
   try {
     await api('saveDungeon', { id: DG.id, data: DG });
     toast('저장했어요: data/dungeons/' + DG.id + '.json');
@@ -2255,8 +2391,6 @@ const SRK = v => {
 };
 const SRC_ = { AA: 'var(--g-aa)', A: 'var(--g-a)', B: 'var(--g-b)', C: 'var(--g-c)', D: 'var(--g-d)' };
 const KS6 = ['HP', '공', '방', '특공', '특방', '스'];
-const statCells = b =>
-  `<span class="stc">${(b || []).map((v, i) => `<span style="background:${SRC_[SRK(v)]}" title="${KS6[i]} ${v} (${SG(v)})">${v}<small>${KS6[i]} ${SG(v)}</small></span>`).join('')}</span>`;
 const dbById = id => (WDB || []).find(e => e.id === id || e.name === id);
 const movesOf = e =>
   e.moves && e.moves.length
@@ -2300,6 +2434,7 @@ function wildInit() {
   if (!WILD) {
     WILD = JSON.parse(JSON.stringify({ packs: S.wild.packs }));
     WDB = JSON.parse(JSON.stringify((S.wild.db || {}).entries || []));
+    Edits.mark('wild');
   }
 }
 function monInfo(m) {
@@ -2370,12 +2505,33 @@ function packSummary(p) {
       .join(' ') || '-'
   } · 평균 종족치 ${avg} · 타입 ${ty.length}${w.weak.length ? ' · 공통 약점 ' + w.weak.join('/') : ''}${w.hole.length && w.hole.length <= 6 ? ' · 못 막는 타입 ' + w.hole.join('/') : ''}`;
 }
+/* 무리 찾기: 이름 · id · 들어 있는 포켓몬. 입력 칸을 다시 그리지 않게 숨기기만 한다 */
+function filterPacks() {
+  const words = $('#pkQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const el of $$('#packs .pk2')) {
+    const p = WILD.packs[el.dataset.pk];
+    const text = [p.id, p.name, ...(p.mons || []).map(m => m.name || monInfo(m).name)].join(' ').toLowerCase();
+    el.hidden = !words.every(w => text.includes(w));
+    if (!el.hidden) shown++;
+  }
+  $('#pkCount').textContent = words.length ? `${shown}개` : '';
+}
+$('#pkQ').oninput = filterPacks;
+function packToDuel(id) {
+  if (!S.wild.packs[id]) return toast('새 무리는 「야생 저장」 뒤에 붙여 볼 수 있어요');
+  Object.assign(Duel, { mode: 'vs', aim: 'left', right: { party: [], pack: id } });
+  if (!Duel.left.party.length) Duel.left.party = [...sel];
+  renderDuel();
+  showTab('duel');
+  if (Edits.dirty('wild')) toast('저장된 모양의 무리와 붙어요 — 고친 것은 저장한 뒤에 들어가요');
+}
 function renderPacks() {
   wildInit();
   $('#packs').innerHTML =
     Object.values(WILD.packs)
       .map(
-        p => `<div class="pk2" data-pk="${esc(p.id)}"><div class="ph"><input class="pnm" data-pf="name" value="${esc(p.name || '')}" title="무리 이름"><span class="rk">육성<select data-pf="lv" class="inp">${['D', 'C', 'B', 'A', 'AA'].map(r => `<option ${(p.lv || {}).육성 === r ? 'selected' : ''}>${r}</option>`).join('')}</select></span><label class="small" style="display:inline-flex;align-items:center;gap:3px">Lv+<input type="number" data-pf="lvAdd" value="${p.lvAdd || ''}" style="width:48px" class="inp"></label><span class="sp"></span><span class="small mono" title="id (파일 이름)">${esc(p.id)}</span><button class="b xs danger" data-pa="del" title="무리 삭제">✕</button></div>
+        p => `<div class="pk2" data-pk="${esc(p.id)}"><div class="ph"><input class="pnm" data-pf="name" value="${esc(p.name || '')}" title="무리 이름"><span class="rk">육성<select data-pf="lv" class="inp">${['D', 'C', 'B', 'A', 'AA'].map(r => `<option ${(p.lv || {}).육성 === r ? 'selected' : ''}>${r}</option>`).join('')}</select></span><label class="small" style="display:inline-flex;align-items:center;gap:3px">Lv+<input type="number" data-pf="lvAdd" value="${p.lvAdd || ''}" style="width:48px" class="inp"></label><span class="sp"></span><span class="small mono" title="id (파일 이름)">${esc(p.id)}</span><button class="b xs" data-pa="duel" title="이 무리와 모의전">붙여 보기</button><button class="b xs danger" data-pa="del" title="무리 삭제">✕</button></div>
   <div class="pb">${(p.mons || [])
     .map((m, j) => {
       const x = monInfo(m);
@@ -2384,6 +2540,7 @@ function renderPacks() {
     .join('')}<button class="b xs" data-pa="add" title="DB 에서 검색해 넣기">＋</button></div><div class="sum">${esc(packSummary(p))}</div></div>`
       )
       .join('') || '<div class="small">무리가 없어요. 「＋ 무리」로 만들어요.</div>';
+  filterPacks();
   $$('#packs .pk2').forEach(el => {
     const id = el.dataset.pk;
     const p = WILD.packs[id];
@@ -2412,6 +2569,7 @@ function renderPacks() {
       b =>
         (b.onclick = () => {
           const a = b.dataset.pa;
+          if (a === 'duel') return packToDuel(id);
           if (a === 'add') return openPicker(b, p);
           if (a === 'del') {
             if (!confirm('무리 「' + p.name + '」 를 지울까요?')) return;
@@ -2986,7 +3144,7 @@ function imgPrompt(e) {
   return { ko, en };
 }
 /* 넣은 그림은 긴 변 512px webp 로 줄여서 저장 (git 에 올라가니 작게) */
-function shrinkImg(file) {
+function shrinkImg(file, max) {
   return new Promise((res, rej) => {
     if (!/^image\//.test(file.type)) return rej(new Error('이미지 파일이 아니에요'));
     const fr = new FileReader();
@@ -2995,7 +3153,7 @@ function shrinkImg(file) {
       const im = new Image();
       im.onerror = () => rej(new Error('그림을 못 읽었어요'));
       im.onload = () => {
-        const k = Math.min(1, 512 / Math.max(im.width, im.height));
+        const k = Math.min(1, max / Math.max(im.width, im.height));
         const c = document.createElement('canvas');
         c.width = Math.round(im.width * k);
         c.height = Math.round(im.height * k);
@@ -3011,7 +3169,7 @@ function shrinkImg(file) {
 }
 async function putWildImg(e, file) {
   try {
-    const data = await shrinkImg(file);
+    const data = await shrinkImg(file, 512);
     const r = await api('wildImg', { id: e.id, data });
     e.img = r.img;
     e.imgAt = r.imgAt;
@@ -3475,6 +3633,7 @@ $('#wdbGen').onclick = async () => {
     String(D.seed || 31)
   );
   if (seed == null) return;
+  if (!Edits.okToDrop('wild')) return;
   toast('만드는 중… 30초쯤 걸려요');
   const r = await api('genWildDb', { seed: +seed, n: +n, mix: +mix });
   if (
@@ -3682,21 +3841,23 @@ function bindCmt(root) {
   );
 }
 /* ---- 기록 ---- */
+const whenKo = at =>
+  String(at || '')
+    .slice(5, 16)
+    .replace('T', ' ');
+function recordRow(s) {
+  const a = s.agg;
+  const buttons = `<button class="cmtb" data-rrun="${esc(s.id)}" title="이 기록의 던전 · 일행 · 조정을 「돌리기」 탭에 옮겨요">다시 돌리기</button> <button class="cmtb del" data-rdel="${esc(s.id)}" data-rn="${esc(s.name)}">지우기</button>`;
+  return `<tr data-rec="${esc(s.id)}"><td><input type="checkbox" data-cpick="${esc(s.id)}" aria-label="견주기에 넣기"></td><td class="rec-name"><div class="rname">${esc(s.name)}${s.private ? ' <span class="tag">비공개</span>' : ''}</div><div class="rid">${s.name !== s.id ? esc(s.id) + ' · ' : ''}${esc(whenKo(s.at))}</div>${cmtHtml(s.id, s.comment)} ${buttons}</td><td class="small">${esc(s.dungeonName)}<br>${esc((s.partyKo || []).join(' · '))}</td><td class="small" style="white-space:normal;min-width:120px">${esc(s.desc)}</td><td class="n">${a.n}</td><td class="n ${a.wipe > 0.1 ? 'bad' : ''}">${pct(a.wipe)}</td><td class="n">${pct(a.endHp)}</td><td>${stack(a)}</td><td class="n">${pct(a.alone)}</td><td class="n">${f2(a.covers)}</td><td class="n">${pct(a.injAny)}</td><td class="n">${f2(a.bkos)}</td></tr>`;
+}
 function renderRecords() {
-  const L = S.records;
+  const L = S.records.filter(recordHit).sort(RECORD_SORT[$('#recSort').value]);
+  $('#recCount').textContent = `${L.length}${L.length < S.records.length ? ' / ' + S.records.length : ''}개`;
   $('#recTable').innerHTML = L.length
-    ? `<table><thead><tr><th>기록</th><th>던전 · 일행</th><th>조정 · 정책</th><th class="n">판</th><th class="n">전멸</th><th class="n">끝 HP</th><th>성공 · 대가 · 실패</th><th class="n">혼자</th><th class="n">커버/판</th><th class="n">부상자 판</th><th class="n">아군 빈사/판</th><th>때</th><th></th></tr></thead><tbody>${L.map(
-        s => {
-          const a = s.agg;
-          return `<tr data-rec="${esc(s.id)}"><td style="white-space:normal;min-width:220px"><div class="rname">${esc(s.name)}${s.private ? ' <span class="tag">비공개</span>' : ''}</div>${s.name !== s.id ? `<div class="rid">${esc(s.id)}</div>` : ''}${cmtHtml(s.id, s.comment)}</td><td class="small">${esc(s.dungeonName)}<br>${esc((s.partyKo || []).join(' · '))}</td><td class="small">${esc(s.desc)}</td><td class="n">${a.n}</td><td class="n ${a.wipe > 0.1 ? 'bad' : ''}">${pct(a.wipe)}</td><td class="n">${pct(a.endHp)}</td><td>${stack(a)}</td><td class="n">${pct(a.alone)}</td><td class="n">${f2(a.covers)}</td><td class="n">${pct(a.injAny)}</td><td class="n">${f2(a.bkos)}</td><td class="small">${esc(
-            String(s.at || '')
-              .slice(5, 16)
-              .replace('T', ' ')
-          )}</td><td><button class="b xs danger" data-rdel="${esc(s.id)}" data-rn="${esc(s.name)}">✕</button></td></tr>`;
-        }
-      ).join('')}</tbody></table>`
-    : '<div class="small">아직 기록이 없어요. 「돌리기」에서 「기록에 남기기」를 켜고 돌리면 여기 쌓여요.</div>';
+    ? `<table><thead><tr><th title="견줄 기록 고르기">견주기</th><th>기록</th><th>던전 · 일행</th><th>조정 · 정책</th><th class="n">판</th><th class="n">전멸</th><th class="n">끝 HP</th><th>성공 · 실패</th><th class="n">혼자</th><th class="n">커버/판</th><th class="n">부상자 판</th><th class="n">아군 빈사/판</th></tr></thead><tbody>${L.map(recordRow).join('')}</tbody></table>`
+    : `<div class="small">${S.records.length ? '맞는 기록이 없어요.' : '아직 기록이 없어요. 「돌리기」에서 「기록에 남기기」를 켜고 돌리면 여기 쌓여요.'}</div>`;
   bindCmt($('#recTable'));
+  renderCompare();
   $$('[data-rdel]').forEach(
     b =>
       (b.onclick = async () => {
@@ -3739,10 +3900,14 @@ $('#recReport').onclick = async () => {
 $('#fbSave').onclick = async () => {
   await api('saveFeedback', { text: $('#fbText').value });
   $('#fbMsg').textContent = '저장 ' + new Date().toLocaleTimeString();
+  Edits.mark('fb');
   toast('feedback.md 저장');
 };
+/* 성공률이 높을수록 진한 초록 — 숫자를 다 읽지 않아도 어디가 알맞은지 보이게 */
+function oddsCell(s) {
+  return `<td class="n odds" style="background:color-mix(in srgb,var(--ok) ${Math.round(s.ok * 0.45)}%,transparent)"><b>${s.ok}%</b> <span class="small">대성공 ${s.crit}%</span></td>`;
+}
 function renderTable() {
-  const T = [8, 10, 12, 15];
   const names = {
     alone: '혼자 (2d6 + 자질)',
     monC: 'C 포켓몬과 (종족값 60~89, +1)',
@@ -3751,21 +3916,14 @@ function renderTable() {
     monAA: 'AA 포켓몬과 (140 이상, +4)',
     super: '초상 능력 (2d6 + 자질 × 2)'
   };
+  const head = TGT.map(([, ko]) => `<th class="n">${ko}</th>`).join('');
+  const table = ([kind, rows]) =>
+    `<div class="card"><h3>${names[kind]}</h3><div class="wrap"><table><thead><tr><th>자질</th>${head}</tr></thead><tbody>${Object.entries(rows)
+      .map(([rank, cells]) => `<tr><td>${rk('', rank)}</td>${cells.map(oddsCell).join('')}</tr>`)
+      .join('')}</tbody></table></div></div>`;
   $('#tbl').innerHTML =
-    Object.entries(S.checkTable)
-      .map(
-        ([pt, rows]) =>
-          `<h3 style="font:16px var(--display);margin:6px 0">${names[pt]}</h3><table style="margin-bottom:14px"><thead><tr><th>자질</th>${T.map(t => `<th class="n">목표 ${t}</th>`).join('')}</tr></thead><tbody>${Object.entries(
-            rows
-          )
-            .map(
-              ([r, L]) =>
-                `<tr><td>${rk('', r)}</td>${L.map(s => `<td class="n"><b>${s.ok}%</b> <span class="small">/ 대성공 ${s.crit}%</span></td>`).join('')}</tr>`
-            )
-            .join('')}</tbody></table>`
-      )
-      .join('') +
-    '<div class="small">룰북 「스킬 체크」 장(v4)과 같은 식이에요. 적합 · 보정 없음 기준, 성공 = 대성공 포함. 적합이 하나 맞을 때마다 한 줄 아래 포켓몬 랭크와 비슷해져요.</div>';
+    '<p class="small">룰북 「스킬 체크」 장(v4)과 같은 식이에요. 적합 · 보정 없음 기준, 성공 = 대성공 포함. 적합이 하나 맞을 때마다 포켓몬이 한 랭크 오른 표와 비슷해져요.</p>' +
+    `<div class="grid odds-grid">${Object.entries(S.checkTable).map(table).join('')}</div>`;
 }
 $('#btnReload').onclick = () => loadState().then(() => toast('새로고침'));
 $('#btnFetch').onclick = async () => {
@@ -3774,13 +3932,16 @@ $('#btnFetch').onclick = async () => {
   try {
     const r = await api('fetch', {});
     toast(`받았어요: 트레이너 ${r.trainers} · 포켓몬 ${r.pokemon}`);
-    sel.clear();
     await loadState();
   } catch (e) {
     toast('오류: ' + e.message + ' (이 컴퓨터에서 Supabase 에 닿아야 해요)');
   }
   $('#btnFetch').disabled = false;
 };
+initDuel();
+initCompare();
+initKeys();
+Edits.init();
 loadState()
   .then(() => autoFetch())
   .catch(e => toast('불러오기 오류: ' + e.message));
@@ -3834,9 +3995,10 @@ function agKnobs() {
 async function agGen(newSeed) {
   if (newSeed) $('#agSeed').value = '';
   if ($('#agFit').checked && !sel.size) return toast('체크 목표를 맞출 일행을 「돌리기」 탭에서 먼저 고르세요');
-  $('#agMsg').textContent = $('#agVer').checked ? '검증 루프 도는 중… (수십 초)' : '…';
+  if ($('#agGen').disabled) return;
+  $('#agGen').disabled = $('#agAgain').disabled = true;
   try {
-    const r = await api('genDungeon', {
+    const body = {
       tier: $('#agTier').value,
       theme: $('#agTheme').value,
       seed: $('#agSeed').value === '' ? undefined : +$('#agSeed').value,
@@ -3847,15 +4009,16 @@ async function agGen(newSeed) {
       verify: $('#agVer').checked,
       fitParty: $('#agFit').checked,
       party: [...sel]
-    });
-    AG = r;
-    $('#agSeed').value = r.dungeon.gen.seed;
-    $('#agMsg').textContent = '';
+    };
+    const job = await runJob('genDungeon', body, { bar: $('#agBar') });
+    AG = job.result;
+    $('#agSeed').value = AG.dungeon.gen.seed;
+    $('#agMsg').textContent = job.stopped ? '검증을 멈춰서, 거기까지 가운데 가장 가까운 던전이에요' : '';
     agRender();
   } catch (e) {
-    $('#agMsg').textContent = '';
     toast('오류: ' + e.message);
   }
+  $('#agGen').disabled = $('#agAgain').disabled = false;
 }
 $('#agGen').onclick = () => agGen(false);
 $('#agAgain').onclick = () => agGen(true);
@@ -3967,6 +4130,43 @@ function agRoom() {
       redo();
     };
 }
+/* 방을 고쳐 다시 그려도 시험 결과는 남는다 (고친 뒤면 「고치기 전」 이라고 적는다) */
+function agTestHtml({ r, job, was }) {
+  const a = r.agg;
+  const old = was !== JSON.stringify(AG.dungeon) ? ' · 던전을 고치기 전 결과예요' : '';
+  const kpi = [
+    [pct(1 - a.wipe), `승률 (${errKo(a.wipe, a.n)})`, a.wipe > 0.5],
+    [pct(a.bossWin), '보스전 승'],
+    [pct(a.endHp), '끝 HP'],
+    [f2(r.alert.avg), '경계도 평균'],
+    [pct(r.alert.over30), '경계도 30↑'],
+    [pct(r.alert.over70), '경계도 70↑'],
+    [pct(r.alert.lock), '퇴출 (100)']
+  ];
+  return `<div class="small" style="margin:8px 0 4px">${a.n}판${partKo(job)}${old}</div><div class="kpi">${kpi
+    .map(([v, k, bad]) => `<div><b class="${bad ? 'bad' : ''}">${v}</b><span>${k}</span></div>`)
+    .join('')}</div><div style="margin:8px 0 4px"><b>체크 결과</b> ${stack(a)}</div><details><summary class="small">첫 판 상세</summary>${r.sample
+    .map(evHtml)
+    .join('')}</details>`;
+}
+async function agRunTest() {
+  if (!sel.size) return toast('「돌리기」 탭에서 일행을 먼저 고르세요');
+  const now = AG;
+  const was = JSON.stringify(now.dungeon);
+  const paint = (r, job) => {
+    now.test = { r, job, was };
+    if (AG === now) $('#agTestOut').innerHTML = agTestHtml(now.test);
+  };
+  $('#agTest').disabled = true;
+  try {
+    const body = { dungeon: now.dungeon, party: partySel(), n: +$('#agN').value };
+    const job = await runJob('autoTest', body, { bar: $('#agTestBar'), onPartial: paint });
+    if (job.result) paint(job.result, job);
+  } catch (e) {
+    toast('오류: ' + e.message);
+  }
+  $('#agTest').disabled = false;
+}
 function agRender() {
   const d = AG.dungeon,
     out = $('#agOut');
@@ -4025,9 +4225,9 @@ function agRender() {
   <div class="small" style="margin:-4px 0 8px">경계도: 실패 +${k.alFail} · 곁방 체크 +${k.alCost} · 일반 조우 +${R.alBattle} · 30 → Lv +${R.al30} · 70 → Lv +${R.al70} · 100 → 자동 실패 · 휴식 ${+R.restV === 2 ? '2안 (짧은 휴식이 빈사를 HP 1/4 로)' : '1안'}</div>
   <div class="ag-lay"><div>${map}<div class="small" style="margin-top:4px">방을 누르면 ${innerWidth < 1000 ? '아래' : '오른쪽'}에 무엇이 있는지 나오고, 그 자리에서 고칠 수 있어요.</div></div><div id="agRoom"></div></div>
   <div class="wrap" style="margin-top:8px"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:30%"><col></colgroup><thead><tr><th>방</th><th>내용</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <div class="row" style="margin-top:10px"><label class="f">시험 판 수<input type="number" id="agN" value="200" style="width:90px"></label><button class="b" id="agTest" title="「돌리기」 탭에서 고른 일행으로">일행으로 시험</button><span class="small" id="agTestMsg">${sel.size ? '일행: ' + [...sel].map(id => (trById(id) || {}).name).join('·') : '「돌리기」 탭에서 일행을 먼저 고르세요'}</span></div>
-  <div id="agTestOut"></div>
-  <div class="row" style="margin-top:10px"><label class="f">id<input id="agId" value="${esc(d.id)}" style="width:200px"></label><button class="b pri" id="agSave">시뮬 던전으로 저장</button><button class="b" id="agSaveW">웹툴용 JSON 저장</button><button class="b" id="agCopy">웹툴용 JSON 복사</button><button class="b" id="agPr">몬스터 프롬프트 뽑기</button><span class="small" id="agSaveMsg"></span></div>
+  <div class="row" style="margin-top:10px"><label class="f">시험 판 수<input type="number" id="agN" value="${AG.n || 60}" min="1" max="2000" style="width:90px"></label><button class="b" id="agTest" title="「돌리기」 탭에서 고른 일행으로">일행으로 시험</button><span class="small" id="agTestMsg">${sel.size ? '일행: ' + [...sel].map(id => (trById(id) || {}).name).join('·') : '「돌리기」 탭에서 일행을 먼저 고르세요'}</span></div>
+  <div id="agTestBar"></div><div id="agTestOut">${AG.test ? agTestHtml(AG.test) : ''}</div>
+  <div class="row" style="margin-top:10px"><label class="f">id<input id="agId" value="${esc(AG.id ?? d.id)}" style="width:200px"></label><button class="b pri" id="agSave">시뮬 던전으로 저장</button><button class="b" id="agSaveW">웹툴용 JSON 저장</button><button class="b" id="agCopy">웹툴용 JSON 복사</button><button class="b" id="agPr">몬스터 프롬프트 뽑기</button><span class="small" id="agSaveMsg"></span></div>
   <details style="margin-top:8px"><summary class="small">웹툴 던전 탭 꼴 미리 보기 (state.dg.list[id])</summary><textarea rows="12" readonly>${esc(JSON.stringify(AG.webtool, null, 1))}</textarea></details>`;
   agRoom();
   $$('#agOut .dg-node').forEach(
@@ -4038,33 +4238,12 @@ function agRender() {
         if (innerWidth < 1000) $('#agRoom').scrollIntoView({ behavior: 'smooth', block: 'start' });
       })
   );
-  $('#agTest').onclick = async () => {
-    if (!sel.size) return toast('「돌리기」 탭에서 일행을 먼저 고르세요');
-    $('#agTestMsg').textContent = '돌리는 중…';
-    try {
-      const r = await api('autoTest', { dungeon: AG.dungeon, party: partySel(), n: +$('#agN').value });
-      const a = r.agg;
-      $('#agTestMsg').textContent = `${a.n}판 · ${(r.ms / 1000).toFixed(1)}초`;
-      $('#agTestOut').innerHTML = `<div class="kpi">${[
-        [pct(1 - a.wipe), '승률', a.wipe > 0.5],
-        [pct(a.bossWin), '보스전 승'],
-        [pct(a.endHp), '끝 HP'],
-        [f2(r.alert.avg), '경계도 평균'],
-        [pct(r.alert.over30), '경계도 30↑'],
-        [pct(r.alert.over70), '경계도 70↑'],
-        [pct(r.alert.lock), '퇴출 (100)']
-      ]
-        .map(([v, k, bad]) => `<div><b class="${bad ? 'bad' : ''}">${v}</b><span>${k}</span></div>`)
-        .join(
-          ''
-        )}</div><div style="margin:8px 0 4px"><b>체크 결과</b> ${stack(a)}</div><details><summary class="small">첫 판 상세</summary>${r.sample.map(evHtml).join('')}</details>`;
-    } catch (e) {
-      $('#agTestMsg').textContent = '';
-      toast('오류: ' + e.message);
-    }
-  };
+  $('#agTest').onclick = agRunTest;
+  $('#agN').onchange = e => (AG.n = +e.target.value);
+  $('#agId').onchange = e => (AG.id = e.target.value.trim());
   const doSave = async w => {
     const dg = Object.assign({}, AG.dungeon, { id: $('#agId').value.trim() });
+    if (!w && S.dungeons[dg.id] && !confirm(`「${dg.id}」 는 이미 있는 던전이에요. 덮어쓸까요?`)) return;
     try {
       const r = await api('autoSave', { dungeon: dg, webtool: w, sim: !w });
       $('#agSaveMsg').textContent = '저장: ' + (r.sim || r.webtool);
@@ -4383,7 +4562,8 @@ function gOut() {
        return `<div class="gcard"><h4>${x.boss ? '♛ ' : ''}${esc(m.name)} ${rk('', m.pride)}</h4><div class="row" style="gap:4px">${m.types.map(tchip).join('')}<span class="small">${esc(m.kind)}</span></div>${monSum(m)}</div>`;
      })
      .join('')}</div>
-   ${T ? `<div class="row" style="margin-top:10px;gap:16px"><span class="gwin ${T.win < 0.5 ? 'bad' : 'ok'}">${pct(T.win)}</span><span class="small">일행 승률 · ${T.n}판 · 평균 ${T.turns.toFixed(1)}턴 · 남은 HP ${pct(T.hp)}</span></div><details><summary class="small">첫 판 기록</summary><div class="small mono" style="white-space:pre-wrap;max-height:260px;overflow:auto">${esc((T.log || []).join('\n'))}</div></details>` : ''}
+   <div id="gTestBar"></div>
+   ${T ? `<div class="row" style="margin-top:10px;gap:16px"><span class="gwin ${T.win < 0.5 ? 'bad' : 'ok'}">${pct(T.win)}</span><span class="small">일행 승률 (${errKo(T.win, T.n)}) · ${T.n}판 · 평균 ${T.turns.toFixed(1)}턴 · 남은 HP ${pct(T.hp)}</span></div><details><summary class="small">첫 판 기록</summary><div class="small mono" style="white-space:pre-wrap;max-height:260px;overflow:auto">${esc((T.log || []).join('\n'))}</div></details>` : ''}
    <div class="row" style="margin-top:10px"><label class="f">무리 id<input id="gPkId" class="inp" placeholder="예: forest_try1"></label><label class="f">이름<input id="gPkName" class="inp" value="${esc(pk.name)}"></label><button class="b" id="gPkSave" style="align-self:end">야생 DB + 무리로 저장</button></div><div class="small">저장하면 이 포켓몬들이 야생 DB 에 들어가고, 야생 탭 무리 목록에도 생겨요. 안 누르면 아무 데도 안 남아요.</div></div>`;
   } else if (t === 'chk')
     h = `<div class="card wrap"><table><tr><th></th><th>자질</th><th class="n">목표</th><th>동료 조건</th><th>장면</th><th>누가 굴리나</th><th class="n">성공</th><th class="n">실패</th><th>실패 · 대성공</th></tr>${r.list.map((c, i) => `<tr><td><input type="checkbox" class="gck" style="position:static" data-gp="${i}" ${P.has(i) ? 'checked' : ''}></td><td>${esc(c.stat)}</td><td class="n"><b>${c.target}</b></td><td>${c.hint === 'any' ? '아무 포켓몬' : tchip(c.hint.replace('type:', ''))}</td><td style="white-space:normal">${esc(c.label)}</td><td>${esc(c.odds.who)} <span class="small">${c.odds.die} · ${c.odds.partner === 'alone' ? '혼자' : esc(c.odds.partner)}</span></td><td class="n ${c.odds.inBand ? 'ok' : 'bad'}">${pct(c.odds.okPlus)}</td><td class="n">${pct(c.odds.fail)}</td><td class="small" style="white-space:normal"><b>실패</b> 상태 한 단계 · ${esc(PENKO(c.pen.fail))}${c.gainCrit ? '<br><b>대성공</b> ' + esc(PENKO(c.gainCrit)) : ''}</td></tr>`).join('')}</table></div>`;
@@ -4420,6 +4600,7 @@ function gOut() {
       return gOut();
     }
     if (e.target.closest('#gSend')) {
+      if (t === 'mon' && !wildReady()) return;
       const L = [...P].sort((a, b) => a - b).map(i => r.list[i]);
       try {
         const x = await api(canDb[1], { list: L, theme: GN.c.chk.theme, tier: GN.c.chk.tier });
@@ -4464,7 +4645,8 @@ function gOut() {
       b.disabled = true;
       b.textContent = '붙이는 중…';
       try {
-        r.test = await api('packTest', { pack: r.pack, party: [...sel], n: GN.c.pack.tn });
+        const body = { left: { party: partySel(), wn: +$('#wn').value }, right: { pack: r.pack }, n: GN.c.pack.tn };
+        r.test = (await runJob('battle', body, { bar: $('#gTestBar'), kind: 'battleFew' })).result;
         gOut();
       } catch (er) {
         toast('오류: ' + er.message);
@@ -4473,8 +4655,11 @@ function gOut() {
       return;
     }
     if (e.target.closest('#gPkSave')) {
+      if (!wildReady()) return;
+      const pid = $('#gPkId').value.trim();
+      if (S.wild.packs[pid] && !confirm(`「${pid}」 는 이미 있는 무리예요. 덮어쓸까요?`)) return;
       try {
-        const x = await api('packSave', { pack: r.pack, id: $('#gPkId').value.trim(), name: $('#gPkName').value.trim(), hab: GN.c.pack.hab });
+        const x = await api('packSave', { pack: r.pack, id: pid, name: $('#gPkName').value.trim(), hab: GN.c.pack.hab });
         toast(`저장했어요 — 무리 「${x.pack.name}」 · 야생 DB ${x.added.length}체`);
         loadState();
       } catch (er) {

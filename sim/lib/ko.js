@@ -18,15 +18,19 @@ const ADJ = {
   al30: v => '경계 30 → Lv +' + v,
   al70: v => '경계 70 → Lv +' + v,
   alBattle: v => '배틀마다 경계도 +' + v,
-  alScale: v => '경계도 ×' + v
+  alScale: v => '경계도 ×' + v,
+  fieldMax: v => '필드 포켓몬 ' + v + '체'
 };
+/* 그대로 두면 이름에 적지 않는 값 (여기 없으면 0) */
+const ADJ_DEF = { penScale: 1, checkEvery: 1, fieldMax: 1 };
+const DECK = { base: '은열쇠 기본 덱', slot24: '은열쇠 시작 카드 24장' };
 const POL = {
   who: { best: '주사위 큰 사람', round: '돌아가며' },
   cover: { fail: '실패 받침', never: '커버 없음', always: '대가도 받침' },
   partner: { match: '조건 맞는 포켓몬', any: '아무 포켓몬', none: '늘 혼자' },
-  inou: { yes: '이능 씀', no: '이능 안 씀' }
+  inou: { yes: '초상 능력 씀', no: '초상 능력 안 씀' }
 };
-const POLK = { who: '누가', cover: '커버', partner: '동료', inou: '이능' };
+const POLK = { who: '누가', cover: '커버', partner: '동료', inou: '초상 능력' };
 const DEF = { who: 'best', cover: 'fail', partner: 'match', inou: 'yes' };
 function adjustKo(a, all) {
   a = a || {};
@@ -36,7 +40,7 @@ function adjustKo(a, all) {
         v != null &&
         v !== '' &&
         !(k === 'raidMode' && v !== 'cap' && !all) &&
-        (all || k === 'raidX' || (k === 'raidMode' && v === 'cap') || !(k === 'penScale' ? +v === 1 : k === 'checkEvery' ? +v <= 1 : +v === 0))
+        (all || k === 'raidX' || (k === 'raidMode' && v === 'cap') || +v !== (ADJ_DEF[k] || 0))
     )
     .map(([k, v]) => (ADJ[k] ? ADJ[k](k === 'raidMode' ? v : +v) : k + ' ' + v));
 }
@@ -46,8 +50,9 @@ function policyKo(p, all) {
     .filter(([k, v]) => all || DEF[k] !== v)
     .map(([k, v]) => (POL[k] || {})[v] || (POLK[k] || k) + ' ' + v);
 }
-function describe(a, p, all) {
+function describe(a, p, all, cards) {
   const L = adjustKo(a, all).concat(policyKo(p, all));
+  if (cards) L.push(DECK[cards] || '은열쇠 덱 ' + cards);
   return L.length ? L.join(' · ') : '기본값';
 }
 let DGN = null;

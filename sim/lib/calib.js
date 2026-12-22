@@ -161,6 +161,16 @@ async function quickWin(W, built, wf, dg, trios, n, seed0, cards) {
     }
   return k ? w / k : 0;
 }
+/* 조합 하나에 몇 판 — 시험 일행이 적어 조합이 모자라면 조합마다 더 돌려 모두 total 판쯤 되게(그래도 조합마다 3판은) */
+const runsPerTrio = (trios, total) => Math.max(3, Math.ceil(total / Math.max(1, trios.length)));
+/* 12-22 같은 판들(같은 씨앗)을 여러 줄로 나눠 — play(tasks) = runner.map 이나 jobs 의 job.play. 결과는 quickWin 과 같다 */
+const quickWinBy = play => async (dungeon, trios, n, seed0, cards) => {
+  const tasks = trios.flatMap((party, k) =>
+    Array.from({ length: n }, (_, i) => ({ kind: 'dungeon', dungeon, party, opt: { cards: cards || null }, seed: seed0 + k * n + i + 1 }))
+  );
+  const rows = await play(tasks);
+  return rows.length ? rows.filter(r => !r.wipe).length / rows.length : 0;
+};
 async function verified(W, built, wf, tier, o) {
   const AG = require('./autogen.js');
   const tg = o.target != null ? +o.target : TGT[tier];
@@ -171,10 +181,14 @@ async function verified(W, built, wf, tier, o) {
     const dg = AG.generate(
       Object.assign({ tier, seed, knobs: o.knobs, theme: o.theme, grades: o.grades }, o.extra || {})
     ); /* 11-01: o.extra = {name, id, avoidNames} (명령 auto --name · --id) */
-    const wr = await quickWin(W, built, wf, dg, o.trios, o.n || 8, 777000 + t * 1000, o.cards);
+    /* 12-22: o.quickWin = 여러 줄로 나눠 재는 길(work.js · 명령줄) · o.stopped = 사람이 멈췄나 */
+    const wr = o.quickWin
+      ? await o.quickWin(dg, o.trios, o.n || 8, 777000 + t * 1000, o.cards || null)
+      : await quickWin(W, built, wf, dg, o.trios, o.n || 8, 777000 + t * 1000, o.cards);
+    if (best && o.stopped && o.stopped()) break;
     const d = Math.abs(wr - tg);
     if (!best || d < best.d) best = { dg, wr, d, tries: t + 1 };
-    if (d <= band) break;
+    if (d <= band || (o.stopped && o.stopped())) break;
   }
   best.dg.gen.verify = {
     wr: +best.wr.toFixed(2),
@@ -253,4 +267,4 @@ async function evalAuto(W, built, wf, tier, o) {
     perD
   };
 }
-module.exports = { evalCfg, evalAuto, grid, trios, verified, quickWin, TGT };
+module.exports = { evalCfg, evalAuto, grid, trios, verified, quickWin, quickWinBy, runsPerTrio, TGT };

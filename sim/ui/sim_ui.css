@@ -1,0 +1,570 @@
+/* 12-22 점검 때 더한 꾸밈 — 진행 막대 · 모의전 탭 · 기록 견주기 · 저장 안 함 표시 · 휴대폰. 색 · 글꼴 변수는 index.html 의 :root 와 「종이 판」 절을 그대로 쓴다 */
+
+/* label.f 처럼 display 를 정해 둔 것도 숨는다 */
+[hidden] {
+  display: none !important;
+}
+
+/* 긴 목록은 칸 안에서 굴린다 (전에는 일행 목록이 5천 픽셀이라 결과가 그 아래에 나왔다) */
+.scroll {
+  max-height: 430px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 4px 2px 2px;
+}
+.scroll.tall {
+  max-height: 560px;
+}
+.scroll.tall thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #e2d7bd;
+}
+.row.picked {
+  gap: 4px;
+  min-height: 30px;
+}
+#trGroups,
+#duGroups {
+  gap: 4px;
+  margin: 2px 0 6px;
+}
+#ptGroups {
+  gap: 4px;
+}
+.chip-x {
+  padding: 2px 4px;
+  margin-right: -6px;
+  opacity: 0.6;
+}
+.chip-x:hover {
+  opacity: 1;
+}
+
+/* 결과: 큰 줄기 아래 작은 칸들 */
+.kpi.sub {
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.kpi.sub div {
+  border: 1px solid #c9b994;
+  box-shadow: none;
+  padding: 6px 10px;
+}
+.kpi.sub b {
+  font-size: 16px;
+}
+
+/* 진행 막대 */
+.jobbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0 4px;
+}
+.jb-track {
+  flex: 1 1 180px;
+  height: 12px;
+  background: var(--sunk2);
+  border: 1px solid var(--gold2);
+  overflow: hidden;
+}
+.jb-track i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--crim), var(--crim3));
+  transition: width 0.35s linear;
+}
+.jb-text {
+  font: 600 12.5px var(--body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 저장 안 한 편집이 있는 탭 */
+nav button.unsaved::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--crim3);
+  box-shadow: 0 0 0 2px #efe6d2;
+}
+
+/* 모의전 */
+.du-sides {
+  --left: #1f4f86;
+  --right: #a3182a;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  margin-bottom: 10px;
+}
+.du-side {
+  --side: var(--left);
+  border: 1px solid #c9b994;
+  border-top: 4px solid var(--side);
+  background: #f7f1e3;
+  padding: 8px 10px;
+  cursor: pointer;
+  min-width: 0;
+}
+.du-side.right {
+  --side: var(--right);
+}
+.du-side:only-child {
+  grid-column: 1/-1;
+}
+.du-side.aim {
+  box-shadow: 0 0 0 2px var(--side);
+}
+.du-side select {
+  max-width: 220px;
+}
+.du-tag {
+  font: 900 14px var(--display);
+  color: var(--side);
+}
+.du-chips {
+  gap: 4px;
+  margin-top: 6px;
+  min-height: 30px;
+}
+.du-side .chip.on {
+  background: var(--side);
+  border-color: var(--side);
+}
+.du-swap {
+  align-self: center;
+}
+.du-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px;
+  max-height: 300px;
+}
+.du-folder {
+  grid-column: 1/-1;
+  font: 900 13px var(--display);
+  letter-spacing: 0.06em;
+  color: #6e1019;
+  border-bottom: 1px dashed #c9b994;
+}
+.du-pick {
+  text-align: left;
+  border: 1px solid #c9b994;
+  border-left: 4px solid var(--tc);
+  background: #f7f1e3;
+  color: var(--ink);
+  padding: 5px 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+.du-pick:hover {
+  background: #fbf7ee;
+}
+.du-pick b,
+.du-pick span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.du-pick b {
+  font: 900 13px var(--display);
+}
+.du-pick span {
+  font: 11.5px var(--body);
+  color: var(--muted);
+}
+.du-pick.on {
+  background: #f3e2c4;
+  outline: 2px solid var(--crim2);
+  outline-offset: -1px;
+}
+#duOut {
+  --left: #1f4f86;
+  --right: #a3182a;
+}
+.du-names {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.du-names b {
+  font: 900 15px var(--display);
+  min-width: 0;
+}
+.du-names b:first-child {
+  color: var(--left);
+}
+.du-names b:last-child {
+  color: var(--right);
+  text-align: right;
+}
+.du-names .mono {
+  font-size: 18px;
+  font-weight: 700;
+}
+.du-names small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.du-bar {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+  margin: 4px 0;
+  background: #efe6d2;
+}
+.du-bar i {
+  height: 100%;
+  min-width: 2px;
+}
+.du-bar .left,
+.du-games .left {
+  background: var(--left);
+}
+.du-bar .right,
+.du-games .right {
+  background: var(--right);
+}
+.du-bar .draw,
+.du-games .draw {
+  background: #a8936a;
+}
+.du-games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.du-games button {
+  width: 16px;
+  height: 20px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.du-games button:hover {
+  outline: 2px solid var(--ink);
+}
+.du-monwrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+.du-monh,
+.du-mon summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 62px 46px;
+  gap: 8px;
+  align-items: center;
+}
+.du-monh {
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 0 8px 3px;
+  border-bottom: 1px solid var(--gold2);
+}
+.du-monh span:nth-child(n + 3),
+.du-mon summary .mono {
+  text-align: right;
+}
+.du-mons.left .du-monh b {
+  color: var(--left);
+}
+.du-mons.right .du-monh b {
+  color: var(--right);
+}
+.du-mon {
+  border-bottom: 1px solid rgba(168, 147, 106, 0.45);
+}
+.du-mon summary {
+  list-style: none;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.du-mon summary::-webkit-details-marker {
+  display: none;
+}
+.du-mon summary:hover,
+.du-mon[open] summary {
+  background: rgba(143, 26, 38, 0.06);
+}
+.du-mon summary b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.du-mon .wrap {
+  padding: 0 8px 8px;
+}
+.du-dmg {
+  position: relative;
+  height: 18px;
+  background: #e6dbc2;
+}
+.du-dmg i {
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, var(--side, #8f7b52) 45%, #efe6d2);
+}
+.du-mons.left {
+  --side: var(--left);
+}
+.du-mons.right {
+  --side: var(--right);
+}
+.du-dmg em {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  font: 600 12px/18px var(--mono);
+}
+.du-league {
+  width: auto;
+}
+.du-league td {
+  vertical-align: middle;
+}
+.du-league th:nth-child(n + 5),
+.du-league td:nth-child(n + 5) {
+  min-width: 52px;
+  text-align: center;
+}
+.du-league td.du-self {
+  background: #d6c8aa;
+}
+.du-cell {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+.du-cell:hover {
+  text-decoration: underline;
+}
+#duLog {
+  max-height: 560px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.du-turn {
+  border: 1px solid #c9b994;
+  background: #f7f1e3;
+  margin-bottom: 6px;
+}
+.du-turn > summary {
+  position: sticky;
+  top: 0;
+  background: #e6dbc2;
+  padding: 4px 10px;
+  font: 900 13.5px var(--display);
+}
+.du-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12.5px/1.55 var(--body);
+  padding: 2px 10px;
+  border-left: 3px solid transparent;
+}
+.du-line.atk {
+  border-left-color: #a8936a;
+  font-weight: 600;
+}
+.du-line.down {
+  border-left-color: var(--crim3);
+  color: var(--crim2);
+  font-weight: 700;
+}
+.du-line.fx {
+  color: var(--muted);
+}
+
+/* 체크 확률표 */
+.odds-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr));
+}
+.odds-grid .card {
+  margin: 0;
+}
+
+/* 야생 무리: 이름을 한 줄 다 쓰게 (전엔 육성 칸에 밀려 「동굴 보스 A + C :」 처럼 잘렸다) */
+.pk2 .ph input.pnm {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+/* 기록 표 */
+.rec-name {
+  white-space: normal;
+  min-width: 230px;
+}
+.rid {
+  margin: 1px 0 3px;
+}
+.cmtb.del {
+  color: var(--warn);
+}
+
+/* 기록 견주기 */
+.cp-table th.cp-head div {
+  white-space: normal;
+  min-width: 130px;
+  max-width: 240px;
+  margin-left: auto;
+}
+.cp-table td:first-child {
+  color: var(--muted);
+}
+.cp-gap {
+  display: inline-block;
+  min-width: 70px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cp-gap.ok {
+  color: var(--ok);
+}
+.cp-gap.bad {
+  color: var(--warn);
+}
+.cp-set {
+  white-space: normal;
+  text-align: right;
+  font-size: 12px;
+}
+.cp-set.diff {
+  background: var(--accent-soft);
+}
+
+@media (max-width: 760px) {
+  /* 머리말은 한 줄로 — 휴대폰에서 화면의 4분의 1 을 차지했다 */
+  header {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    gap: 6px 10px;
+  }
+  header .ttl {
+    flex: 1 1 auto;
+  }
+  header .ttl .en,
+  header h1 small {
+    display: none;
+  }
+  header .crest {
+    display: none;
+  }
+  header h1 {
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+  header .sp {
+    display: none;
+  }
+  header #snapInfo {
+    order: 9;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+  }
+  .card {
+    scroll-margin-top: 56px;
+  }
+  main {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .card {
+    padding: 12px 12px;
+  }
+  .scroll {
+    max-height: 340px;
+  }
+  /* 손가락으로 누를 만한 크기 · 칸에 들어갈 때 화면이 커지지 않게(16px) */
+  button.b.xs,
+  .chip {
+    min-height: 30px;
+  }
+  .inp,
+  label.f > input,
+  label.f > select {
+    font-size: 16px;
+  }
+  .odds-grid th {
+    white-space: normal;
+  }
+  .odds-grid td,
+  .odds-grid th {
+    padding: 5px 4px;
+  }
+  .odds .small {
+    display: block;
+    font-size: 10.5px;
+    letter-spacing: -0.03em;
+  }
+  .pk2 .ph .mono {
+    display: none;
+  }
+  .cmtb {
+    min-height: 28px;
+  }
+  /* 옆으로 굴려도 무슨 줄인지 보이게 첫 칸을 붙여 둔다 */
+  .cp-table td:first-child,
+  .cp-table th:first-child,
+  .du-league td:nth-child(2),
+  .du-league th:nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #e6dbc2;
+  }
+  .cp-gap {
+    display: block;
+  }
+  .cp-table th.cp-head div {
+    min-width: 96px;
+  }
+  .rec-name {
+    min-width: 190px;
+  }
+  .du-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .du-swap {
+    justify-self: center;
+  }
+  .du-monwrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .du-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .du-games button {
+    width: 24px;
+    height: 28px;
+  }
+}
+/* 돌리기 일행 카드: 이름 · 「비공개」 표가 글자 중간에서 꺾이지 않게 통째로 다음 줄로 */
+.trc .nm {
+  flex-wrap: wrap;
+}
+.trc .nm .tag {
+  white-space: nowrap;
+}

@@ -10,8 +10,13 @@ function makerRoot() {
   return process.env.MK_ROOT || path.resolve(ROOT, '..', 'mangketmon-maker');
 }
 /* 시뮬 속도용 바꿔 끼우기 (10-27 밤): 효과 엔진의 레디메이드 표를 부를 때마다 새로 합치던 것(rmAll)을 한 번만 — 시뮬엔 방 덮어쓰기(dbx.rm)가 없다 */
+/* 12-22 같은 글이면 답이 늘 같은 함수(상태 이름 찾기 · 머리 태그 읽기)는 한 번만 센다 — 배틀 한 판에 수만 번 불려 시간의 1/4 을 먹었다.
+   `function 이름(인자) {` 바로 뒤에 끼우면 원래 몸은 `이름0` 이 되고, `이름` 은 적어 둔 답을 먼저 본다 (webtool.js 도 쓴다) */
+const memoHead = (name, arg) =>
+  `const C=${name}.C||(${name}.C=new Map()),k=String(${arg}||'');if(C.has(k))return C.get(k);const r=${name}0(k);C.set(k,r);return r;}function ${name}0(${arg}){`;
 const SRC_PATCH = {
   'fx.js': [
+    [/function stEn\(kor\)\s*\{/, m => m + memoHead('stEn', 'kor')],
     [/function rmAll\(\)\s*\{/, 'let __RMC=null;function rmAll(){if(__RMC)return __RMC;return (__RMC=rmAll0())}function rmAll0(){'],
     /* 11-15 05시 망령 「시뮬에서 구현이 안 되는 게 있다면 만들면서」: 시트 구문 · 레디메이드가 없는 포텐셜은 제작기 구문 추천기(potlint)가 낸 구문으로 — 시뮬에서만 (웹툴은 GM 이 손으로 · 추천기는 시트 작성용) · 기본 끔(LINT=1 로 켬) */
     [
@@ -178,7 +183,10 @@ function load(opts) {
     }
     try {
       let src = fs.readFileSync(p, 'utf8');
-      for (const [re, to] of SRC_PATCH[path.basename(p)] || []) src = src.replace(re, to);
+      for (const [re, to] of SRC_PATCH[path.basename(p)] || []) {
+        if (!re.test(src)) console.warn(`[시뮬] ${path.basename(p)} 가 바뀌어 바꿔 끼울 자리를 못 찾았다: ${re.source.slice(0, 60)}`);
+        src = src.replace(re, to);
+      }
       vm.runInContext(src, ctx, { filename: p });
       loaded.push(p);
     } catch (e) {
@@ -304,4 +312,4 @@ function load(opts) {
   if (!win.OM_BATTLE || !win.OM_STATS || !win.OM_IMPORT) throw new Error('엔진을 못 읽었다: ' + JSON.stringify(failed));
   return { win, loaded, failed, ROOT, MK };
 }
-module.exports = { load, ROOT, makerRoot };
+module.exports = { load, ROOT, makerRoot, memoHead };
