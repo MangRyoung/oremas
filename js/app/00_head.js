@@ -47,16 +47,7 @@
       } catch (e) {}
     }
   };
-  /* 12-09 망령 「방도 슬슬 숨기기 설정 있긴 해야겠다」 — 고른 것: 「내 목록에서만 접기」 · 켜는 곳은 「로비 방 목록, 방 설정 안」.
-     안 쓰는 방(시험 방 등)을 내 로비의 「접어 둔 방」으로 내려 둔다. 남에게는 그대로 보이고 방도 그대로다. 이 기기의 이 계정에만 기억한다(localStorage om_fold_<uid>) */
-  const FOLD = {
-    list: uid => LS.get('om_fold_' + uid, []),
-    has: (uid, id) => FOLD.list(uid).includes(id),
-    set(uid, id, on) {
-      const rest = FOLD.list(uid).filter(x => x !== id);
-      LS.set('om_fold_' + uid, on ? rest.concat(id) : rest);
-    }
-  };
+  const FOLD = window.OM_ROOMLIST.fold; /* 접어 둔 방 — 규칙은 js/roomlist.js */
   /* 계정 로그인 (2026-10-23): 로그인 표(token)는 「로그인 유지」면 localStorage, 아니면 sessionStorage(창을 닫으면 로그아웃). 방에서는 비밀값 자리에 'u:'+token */
   const ACCT = {
     get() {

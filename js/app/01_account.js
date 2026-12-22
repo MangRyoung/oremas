@@ -76,9 +76,7 @@
     };
     draw();
   }
-  /* 12-14 망령 「시험: 방 다섯개는 시험방 탭을 따로 만들어서 숨겨둬」: 이름이 「시험:」으로 시작하는 방은 로비 「내 방」에서 빼고 「시험방」 탭에만 보인다 (이름만 본다 — 저장하는 것 없음) */
-  const TEST_ROOM_RE = /^\s*시험\s*[:：]/;
-  const isTestRoom = r => TEST_ROOM_RE.test(String((r && r.name) || ''));
+  const isTestRoom = window.OM_ROOMLIST.isTest; /* 「시험방」 탭으로 가는 방 — 규칙은 js/roomlist.js */
   let lobbyTab = 'main';
   function lobbyTabsHtml(nMain, nTest) {
     if (!nTest) return `<h2>내 방 <small>${nMain}</small></h2>`;
