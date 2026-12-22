@@ -120,9 +120,10 @@
     const bands = ((DB().bgm || {}).bands || ['장면', '배틀', '분위기']).concat(['']);
     const row = (g, sn, withGroup) => {
       const on = now.title === sn && now.group === g;
-      const bad = BGMBAD[bgmUrl(g, sn)];
-      const ck = BGCK.res[bgmUrl(g, sn)];
-      return `<div class="song ${on ? 'cur' : ''} ${bad ? 'bad' : ''}"><button class="pv ${PV.g === g && PV.s === sn ? 'on' : ''}" data-bq="pv" data-g="${esc(g)}" data-s="${esc(sn)}" title="나만 미리듣기">▶</button><span class="sn" data-bq="play" data-g="${esc(g)}" data-s="${esc(sn)}">${bad ? `<i class="bgmbad" title="재생 실패: ${esc(bad.m)}">⚠</i>` : ck === 'ok' ? '<i class="bgmok" title="링크 확인됨">✓</i>' : ck === '?' ? '<i class="bgmbad dim" title="응답이 없다 (시간 초과)">?</i>' : ''}<b>${esc(sn)}</b>${cueTag(bgmUrl(g, sn))}${withGroup ? `<small class="dim"> ${esc(gshort(g))}</small>` : ''}${on ? '<em class="nowtag">재생 중</em>' : ''}</span><span class="sp"></span><button class="btn xs pri" data-bq="play" data-g="${esc(g)}" data-s="${esc(sn)}">모두에게 재생</button>${withGroup ? '' : `<button class="btn xs ghost" data-bq="sedit" data-g="${esc(g)}" data-s="${esc(sn)}" title="곡 수정">✎</button><button class="btn xs ghost danger" data-bq="sdel" data-g="${esc(g)}" data-s="${esc(sn)}" title="곡 삭제">✕</button>`}</div>`;
+      const url = bgmFull((G[g] || {})[sn]);
+      const bad = BGMBAD[url];
+      const ck = BGCK.res[url];
+      return `<div class="song ${on ? 'cur' : ''} ${bad ? 'bad' : ''}"><button class="pv ${PV.g === g && PV.s === sn ? 'on' : ''}" data-bq="pv" data-g="${esc(g)}" data-s="${esc(sn)}" title="나만 미리듣기">▶</button><span class="sn" data-bq="play" data-g="${esc(g)}" data-s="${esc(sn)}">${bad ? `<i class="bgmbad" title="재생 실패: ${esc(bad.m)}">⚠</i>` : ck === 'ok' ? '<i class="bgmok" title="링크 확인됨">✓</i>' : ck === '?' ? '<i class="bgmbad dim" title="응답이 없다 (시간 초과)">?</i>' : ''}<b>${esc(sn)}</b>${cueTag(url)}${withGroup ? `<small class="dim"> ${esc(gshort(g))}</small>` : ''}${on ? '<em class="nowtag">재생 중</em>' : ''}</span><span class="sp"></span><button class="btn xs pri" data-bq="play" data-g="${esc(g)}" data-s="${esc(sn)}">모두에게 재생</button>${withGroup ? '' : `<button class="btn xs ghost" data-bq="sedit" data-g="${esc(g)}" data-s="${esc(sn)}" title="곡 수정">✎</button><button class="btn xs ghost danger" data-bq="sdel" data-g="${esc(g)}" data-s="${esc(sn)}" title="곡 삭제">✕</button>`}</div>`;
     };
     let head = '',
       list = '';
@@ -318,7 +319,7 @@
         X.add[g][t] = direct(u);
         delete X.del[g + '\u0001' + t];
       }
-      cueKeep(X, direct(u), E.cue);
+      cueKeep(X, direct(u), E);
       BG.ed = more ? { g, sn0: '', t: '', u: '' } : null;
       await saveBgmX(X);
       syncBgm();
@@ -621,11 +622,14 @@
         E.cue = m;
       }
     });
+    /* 업로더에서 「파일 교체」한 곡은 주소가 같아 옛 크기가 남는다 — 고치기를 열 때 다시 잰 값도 저장할 때 같이 */
+    const got = await window.OM_LOUD.read(direct(E.u)).catch(() => null);
+    if (got && got.l != null && got.l !== now.l) E.loud = got.l;
   }
-  function cueKeep(X, url, cue) {
-    if (!cue) return;
+  function cueKeep(X, url, E) {
+    if (!E.cue && E.loud == null) return;
     const k = window.OM_BGMLIST.songKey(url);
-    const m = Object.assign({}, (X.meta || {})[k], cue);
+    const m = Object.assign({}, (X.meta || {})[k], E.cue, E.loud == null ? {} : { l: E.loud });
     for (const f in m) if (m[f] == null) delete m[f];
     X.meta = Object.assign({}, X.meta, { [k]: m });
   }

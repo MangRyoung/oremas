@@ -325,7 +325,12 @@
       showDone(room, group, plan, play);
       tell({ t: 'added', urls: batch.map(x => x.url), room: room.name || room.id, group });
       const n = `${plan.put.length}${se ? '개' : '곡'}`;
-      say(plan.put.length ? `${n} 넣었어요. 열려 있는 방에도 바로 보여요.` : `이미 ${se ? '이 방' : '그 그룹'}에 있는 소리예요.`, 'ok');
+      say(
+        plan.put.length
+          ? `${n} 넣었어요. 열려 있는 방에도 바로 보여요.`
+          : `이미 ${se ? '이 방' : '그 그룹'}에 있는 소리예요.${batch.some(x => x.cue) && !se ? ' 앞뒤와 반복 구간만 고쳤어요.' : ''}`,
+        'ok'
+      );
       done = true;
     } catch (e) {
       say('넣지 못했어요 — ' + ((e && e.message) || e), 'err');

@@ -82,9 +82,11 @@ window.OM_LOUD = (() => {
     return out;
   }
   async function measure(url) {
-    const r = await fetch(url);
+    const stop = new AbortController();
+    const r = await fetch(url, { signal: stop.signal });
     if (!r.ok) throw new Error('곡을 받지 못했어요 (' + r.status + ')');
-    if (+r.headers.get('content-length') > MAX_BYTES) throw new Error('곡이 너무 커서 재지 않았어요');
+    if (+r.headers.get('content-length') > MAX_BYTES) stop.abort(); /* 다 받고 나서 버리지 않게 */
+    if (stop.signal.aborted) throw new Error('곡이 너무 커서 재지 않았어요');
     const bytes = await r.arrayBuffer();
     if (bytes.byteLength > MAX_BYTES) throw new Error('곡이 너무 커서 재지 않았어요');
     const buf = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);

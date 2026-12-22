@@ -431,6 +431,15 @@
       }
     };
   }
+  /* 12-22: 곡이 하나뿐인 그룹을 이어 재생하면 다음 곡도 같은 주소다 — 끝나서 멈춰 있던 화면(플레이어 쪽)이 그대로 조용해지지 않게 처음부터 다시 */
+  let lastBgmAt = 0;
+  function replayIfEnded(a, b) {
+    const again = !!b.at && b.at !== lastBgmAt;
+    lastBgmAt = b.at;
+    if (!again || !a.paused) return;
+    a.currentTime = window.OM_BGMLIST.metaOf(R().bgmX, b.src).a || 0;
+    a.play().catch(() => {});
+  }
   function syncBgm(force) {
     const b = R().bgm;
     const src = (b && b.src) || '';
@@ -458,6 +467,7 @@
         if (!silent && !audio._fading) audio.volume = volOf(audio);
       }
       bgmHook(audio, b);
+      replayIfEnded(audio, b);
       return;
     }
     if (src !== lastBgm || force) {
@@ -469,6 +479,7 @@
       bgmHook(a, b);
       audio = a;
       lastBgm = src;
+      lastBgmAt = b.at;
       a.play().catch(e => {
         if (audio === a && !/NotAllowed|NotSupported|Abort/.test(String(e && e.name))) console.warn('[오레마스] BGM', e);
       });
