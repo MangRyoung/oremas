@@ -8283,6 +8283,7 @@ window.OM_BATTLE_UI = (() => {
     return L;
   }
   /* 10-22 망령: 나가는 포켓몬이 다른 포켓몬에게 걸어 둔 포텐셜·특성 효과(옵저버 같은 아군 배율)도 같이 꺼진다. 기술로 건 효과는 남긴다 */
+  /* 12-22: 한 번만 세느라 칩에 안 보이는 트레이너 고유까지 걷도록 전부 훑는다 (chips 의 둘째 인자) */
   function auraOff(nb, m) {
     const L = [],
       ids = [];
@@ -8302,7 +8303,7 @@ window.OM_BATTLE_UI = (() => {
     for (const x of Object.values(nb.mons || {})) {
       if (!x || x.id === m.id) continue;
       const off = FX()
-        .chips(x)
+        .chips(x, true)
         .filter(
           c =>
             /^(mods|noind|prio|immune|nodrop|mults|chance):/.test(c.id) &&
