@@ -318,6 +318,15 @@ window.OM_STORE = (() => {
     } catch (e) {}
   }
 
+  /* 12-22 망령 「목표는 무료로 운용하기」: 세션 노트는 방 채널에 붙지 않고 제 채널('omn:'+방)에서 듣는다(방의 상태 · 입력 중 신호까지 받지 않게) —
+     노트에 알릴 신호(게시판 새 글)는 채널에 붙지 않고 보내는 주소로 한 번 건넨다. 못 보내도 조용히 넘어간다 */
+  function signalNotes(room, payload) {
+    if (!room) return;
+    const head = { apikey: cfg().supabaseKey, 'Content-Type': 'application/json' };
+    const body = JSON.stringify({ messages: [{ topic: 'omn:' + room, event: 'ev', payload }] });
+    fetch(cfg().supabaseUrl + '/realtime/v1/api/broadcast', { method: 'POST', headers: head, body }).catch(() => {});
+  }
+
   /* ----- 제작기 시트 (읽기) ----- */
   async function makerDocs(kind) {
     const out = [];
@@ -703,6 +712,7 @@ window.OM_STORE = (() => {
     logClear,
     logClearRange,
     broadcast,
+    signalNotes,
     presTrack,
     uploadImage,
     createRoom,

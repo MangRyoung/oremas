@@ -130,7 +130,9 @@ window.OM_BBS_UI = (() => {
       toast: t => A().toast(t),
       notify: () => {
         try {
-          DBS().broadcast({ t: 'bbs', room: ST().room, at: Date.now() });
+          const sig = { t: 'bbs', room: ST().room, at: Date.now() };
+          DBS().broadcast(sig);
+          if (DBS().signalNotes) DBS().signalNotes(ST().room, sig);
         } catch (e) {}
       },
       authors: omAuthors,
@@ -1327,7 +1329,7 @@ window.OM_BBS_UI = (() => {
     }, 0);
   });
   return {
-    V: 14,
+    V: 15,
     dcMount,
     openBoard,
     mount,
