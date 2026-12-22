@@ -8,7 +8,7 @@
      PC 의 드롭박스 업로더 화면(localhost:5078)이 이 장을 작은 창으로 열고 곡 · 그림을 넘긴다. 하는 일은 js/inbox_page.js 머리글에. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/inbox.css?v=202612221800in">
+<link rel="stylesheet" href="css/inbox.css?v=202612222000ui">
 </head>
 <body>
 <main>
@@ -21,40 +21,54 @@
     <p><b>웹툴에 로그인돼 있지 않아요.</b> 웹툴에서 「이 기기에서 로그인 유지」를 켜고 로그인하면 이 창이 바로 알아채요. 받은 것은 사흘 동안 남아 있어요.</p>
     <a class="btn pri" href="./" target="_blank">웹툴 열어 로그인</a>
   </section>
-  <section class="dest" id="dest" hidden>
-    <label><span>방</span><select id="room"></select></label>
-  </section>
-  <section class="part" id="songPart" hidden>
-    <div class="dest">
-      <div class="line"><span>넣을 곳</span><div class="seg" id="kind"><button type="button" data-v="bgm">BGM 목록</button><button type="button" data-v="se">방 효과음</button></div></div>
-      <label id="groupWrap"><span>그룹</span><select id="group"></select></label>
-      <label id="newWrap" hidden><span>새 그룹</span><input type="text" id="newGroup" placeholder="예: 20. 무진 · 항구" autocomplete="off"></label>
-    </div>
+  <section class="ifsong" aria-label="받은 곡">
     <ul id="songs"></ul>
-    <div class="acts">
-      <button type="button" class="btn pri" id="put">방에 넣기</button>
-      <button type="button" class="btn" id="putPlay">넣고 모두에게 재생</button>
-      <label class="chk" id="autoWrap"><input type="checkbox" id="auto"> 다음부터 묻지 않고 이 방 · 이 그룹에 바로 넣기</label>
-    </div>
   </section>
-  <section class="part" id="picPart" hidden>
-    <div class="dest"><label><span>인물</span><select id="person"></select></label></div>
+  <section class="ifpic" aria-label="받은 그림">
     <ul id="pics"></ul>
-    <div class="acts"><button type="button" class="btn pri" id="putPics">그림 넣기</button></div>
     <p class="hint">「나중에」로 둔 그림은 웹툴의 그림 칸마다 「받은 그림」으로 떠 있어요. 사흘 동안 남아요.</p>
   </section>
+  <section class="ifroom" aria-labelledby="roomH">
+    <h2 id="roomH">방</h2>
+    <button type="button" id="roomNow" aria-expanded="false" aria-controls="rooms"><span><b id="roomName"></b><small id="roomMeta"></small></span><em>방 바꾸기</em></button>
+    <div id="rooms" hidden><div id="roomGrid" role="radiogroup" aria-label="방"></div><p class="hint" id="roomHid"></p></div>
+  </section>
+  <section class="ifroom ifsong" aria-labelledby="kindH">
+    <h2 id="kindH">넣을 곳</h2>
+    <div class="seg" id="kind"><button type="button" data-v="bgm">BGM 목록</button><button type="button" data-v="se">방 효과음</button></div>
+    <div id="groupWrap">
+      <div id="groups" role="radiogroup" aria-label="그룹"></div>
+      <label id="newWrap" hidden><span>새 그룹 이름</span><input type="text" id="newGroup" placeholder="예: 20. 무진 · 항구" autocomplete="off"></label>
+      <p class="hint" id="groupTip"></p>
+    </div>
+  </section>
+  <section class="ifroom ifpic" aria-labelledby="personH">
+    <h2 id="personH">인물</h2>
+    <div class="who"><img id="face" alt="" hidden><select id="person" aria-label="인물"></select></div>
+  </section>
   <ul id="done"></ul>
+  <footer class="ifroom ifany">
+    <div class="acts ifsong">
+      <button type="button" class="btn pri" id="put"><b>방에 넣기</b><small id="where"></small></button>
+      <button type="button" class="btn" id="putPlay">넣고 모두에게 재생</button>
+    </div>
+    <label class="chk ifsong" id="autoWrap"><input type="checkbox" id="auto"> 다음부터 묻지 않고 이 방 · 이 그룹에 바로 넣기</label>
+    <div class="acts ifpic"><button type="button" class="btn pri" id="putPics">그림 넣기</button></div>
+  </footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="js/roomlist.js?v=202612222000ui"></script>
 <script src="js/config.js?v=202612060100nl"></script>
 <script src="js/store.js?v=202612221800in"></script>
 <script src="data/bgm.js?v=202610202310"></script>
 <script src="data/se.js?v=202611062040"></script>
-<script src="js/bgmlist.js?v=202612221800in"></script>
+<script src="js/bgmlist.js?v=202612222000ui"></script>
 <script src="js/loud.js?v=202612221900rv"></script>
 <script src="js/bgmcue.js?v=202612221800in"></script>
 <script src="js/inbox.js?v=202611281300ib"></script>
-<script src="js/inbox_pics.js?v=202612221800in"></script>
-<script src="js/inbox_page.js?v=202612221900rv"></script>
+<script src="js/inbox_dest.js?v=202612222000ui"></script>
+<script src="js/inbox_wave.js?v=202612222000ui"></script>
+<script src="js/inbox_pics.js?v=202612222000ui"></script>
+<script src="js/inbox_page.js?v=202612222000ui"></script>
 </body>
 </html>

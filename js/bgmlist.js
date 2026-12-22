@@ -32,6 +32,9 @@ window.OM_BGMLIST = (() => {
     return 'https://dl.dropboxusercontent.com/' + m[1] + (q === '?' ? '' : q);
   }
 
+  /* 그룹 이름에서 차례를 정하는 앞 번호를 뺀 것: 「01. 일상 · 마을」 → 「일상 · 마을」 */
+  const short = g => String(g).replace(/^[0-9.]+\s*/, '');
+
   /* 같은 제목의 다른 곡이 있으면 「제목 (2)」 · 「제목 (3)」 … — 있던 곡을 덮지 않는다 */
   function freeTitle(songs, title) {
     let t = title;
@@ -158,6 +161,7 @@ window.OM_BGMLIST = (() => {
 
   return {
     groups,
+    short,
     direct,
     addOps,
     playValue,

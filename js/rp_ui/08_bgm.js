@@ -6,7 +6,7 @@
     ed: null,
     pull: null
   }; /* ed = 곡 추가 · 수정 입력 칸 {g, sn0(고치는 곡 · 새 곡이면 ''), t, u} — 11-25 망령 「제목 넣고 링크 긁으러 유튜브 열면 창이 꺼진다」: prompt 두 번 대신 창 안의 칸. 다른 탭에 다녀와도 남는다 */
-  const gshort = g => String(g).replace(/^[0-9.]+\s*/, '');
+  const gshort = g => window.OM_BGMLIST.short(g);
   function bgmMeta(g) {
     const M = (DB().bgm || {}).meta || {};
     return M[g] || { b: '', d: '' };

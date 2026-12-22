@@ -1,7 +1,7 @@
 /* 12-22 망령 「1 · 2묶음 함께」(자른 그림을 웹툴로 보내 자리의 초상이나 스탠딩에 바로 넣기): inbox.html 의 그림 칸.
    인물 = 자리의 트레이너(roster.trainers — 초상 image) + 관계도 인물(graph.nodes — 초상 img). 스탠딩은 둘 다 stands[{label, src, point}].
    이름이 같은 스탠딩이 있으면 그림만 바꾼다(웹툴 「표정 · 스탠딩」 창과 같은 규칙). 시노비 닌자는 스탠딩을 세션 노트에서 받으므로 목록에 없다.
-   OM_INBOX_PICS.make({ room(), say, done, write }) → { load, loadCast, count } */
+   OM_INBOX_PICS.make({ room(), say, done, write, changed }) → { load, loadCast, count } */
 window.OM_INBOX_PICS = (() => {
   const STORE = window.OM_STORE;
   const INBOX = window.OM_INBOX;
@@ -73,6 +73,16 @@ window.OM_INBOX_PICS = (() => {
       const parts = [group('자리의 트레이너', 'pc', cast.trainers, x => !x.sg), group('관계도 인물', 'npc', cast.nodes, () => true)];
       $('person').replaceChildren(...parts.filter(g => g.children.length));
       if ([...$('person').options].some(o => o.value === now)) $('person').value = now;
+      paintFace();
+    }
+
+    /* 고른 인물의 지금 초상 — 엉뚱한 사람에게 넣지 않게 */
+    function paintFace() {
+      const [kind, id] = $('person').value.split(/:(.*)/);
+      const who = ((kind === 'pc' ? cast.trainers : cast.nodes) || {})[id] || {};
+      const src = String((kind === 'pc' ? who.image : who.img) || '');
+      $('face').hidden = !/^https?:/.test(src);
+      if (!$('face').hidden) $('face').src = src;
     }
 
     function row(x) {
@@ -98,7 +108,9 @@ window.OM_INBOX_PICS = (() => {
       const drop = document.createElement('button');
       drop.type = 'button';
       drop.textContent = '✕';
+      drop.className = 'drop';
       drop.title = '이 그림은 빼기';
+      drop.setAttribute('aria-label', drop.title);
       drop.onclick = async () => {
         await INBOX.remove(x.id);
         await load();
@@ -109,9 +121,9 @@ window.OM_INBOX_PICS = (() => {
     const chosen = () => pics.filter(x => x.place);
     function paint() {
       const n = chosen().length;
-      $('picPart').hidden = !pics.length || !env.room();
       $('putPics').disabled = busy || !n || !$('person').value;
       $('putPics').textContent = n > 1 ? `그림 ${n}장 넣기` : '그림 넣기';
+      env.changed();
     }
 
     /* 올린 주소들 → 그 인물에게 쓸 칸. who = 방금 다시 읽은 인물 */
@@ -159,7 +171,11 @@ window.OM_INBOX_PICS = (() => {
       await load();
     }
     $('putPics').onclick = put;
-    $('person').onchange = paint;
+    $('person').onchange = () => {
+      paintFace();
+      paint();
+    };
+    $('face').onerror = () => ($('face').hidden = true);
     return { load, loadCast, count: () => pics.length };
   }
   return { make };

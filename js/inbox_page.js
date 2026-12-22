@@ -1,13 +1,12 @@
 /* inbox.html 이 하는 일 (12-22 망령 「업로더에서 웹툴쪽에 BGM 바로 보내는 기능」):
    ① PC 의 드롭박스 업로더 화면(SENDERS)이 보낸 곡 · 그림을 받아 「받은 것」 보관함(OM_INBOX)에 담는다. 그 밖의 창이 보낸 것은 버린다.
-   ② 이 브라우저의 웹툴 로그인으로 GM 인 방 · 그룹을 골라 받은 곡을 그 방의 브금 목록이나 방 효과음에 바로 넣는다(원하면 모두에게 재생까지).
+   ② 이 브라우저의 웹툴 로그인으로 GM 인 방 · 그룹을 골라(고르는 칸은 js/inbox_dest.js) 받은 곡을 그 방의 브금 목록이나 방 효과음에 바로 넣는다(원하면 모두에게 재생까지).
       넣기 전에 곡의 크기를 재 두고(js/loud.js), 앞뒤와 반복 구간도 고를 수 있다(js/bgmcue.js). 그림은 js/inbox_pics.js 가 맡는다.
    로그인 표는 이 창 밖으로 나가지 않는다 — 업로더에는 무엇을 어디에 넣었는지만 알려 준다.
    업로더와 주고받는 말: 이쪽 → {src:'om-inbox', t:'ready' | 'saved' | 'added'} · 저쪽 → {src:'om-uploader', items:[…], more: 아직 올라가는 곡 수, group: 폴더째 보낼 때 권할 그룹 이름, se: 효과음 폴더에서 왔는지} */
 (() => {
   const SENDERS = ['http://localhost:5078', 'http://127.0.0.1:5078'];
   const TO_KEY = 'om_inbox_to';
-  const NEW_GROUP = '\u0001new';
   const CLOSE_MS = 2500;
   const MEASURE_MAX = 10; /* 이보다 많으면 재지 않고 넣는다 — 웹툴 GM 화면이 처음 틀 때 잰다 */
   const MEASURE_MS = 20000;
@@ -74,9 +73,10 @@
     if (good.some(x => x.kind === 'image')) {
       say('그림을 받았어요. 누구의 어디에 넣을지 골라 주세요.');
       await PICS.loadCast();
-    } else if (good.length) say(`${songs.length}곡을 받았어요. 제목 · 방 · 그룹을 보고 넣어 주세요.`);
+    } else if (good.length) say(songsMsg());
     await autoPut();
   }
+  const songsMsg = () => `${songs.length}곡을 받았어요. 제목과 넣을 곳을 확인해 주세요.`;
   /* 업로더가 곁들인 귀띔: 폴더 이름과 같은 그룹이 있으면 그 그룹, 없으면 그 이름의 새 그룹 */
   let hinted = ''; /* 같은 귀띔이 곡마다 다시 와도 한 번만 — 그사이 손으로 바꾼 것을 되돌리지 않게 */
   function takeHints(d) {
@@ -87,22 +87,18 @@
     hint = String(d.group || '').slice(0, 80);
     useHint();
   }
-  const bare = g => g.replace(/^[0-9.\s]+/, '').trim();
   function useHint() {
     if (!hint || !roomRp) return;
-    const found = [...$('group').options].find(o => o.value !== NEW_GROUP && (o.value === hint || bare(o.value) === bare(hint)));
-    $('group').value = found ? found.value : NEW_GROUP;
-    if (!found) $('newGroup').value = hint;
-    $('newWrap').hidden = !!found;
+    DEST.hint(hint);
     paint();
   }
   /* 「묻지 않고 바로 넣기」 — 기억해 둔 방 · 그룹이 그대로 골라져 있을 때만(그 그룹이 없어졌으면 손으로 고르게 둔다) */
   async function autoPut() {
-    if (dest.auto && kind === 'bgm' && !hint && canPut() && $('room').value === dest.room && groupNow() === dest.group) await put(false);
+    if (dest.auto && kind === 'bgm' && !hint && canPut() && DEST.room().id === dest.room && DEST.group() === dest.group) await put(false);
   }
 
   /* ----- 방 고르기 ----- */
-  /* 이 브라우저의 로그인(「로그인 유지」)으로 GM 인 방 + 예전 GM 비밀구로 들어가 본 방. 최근에 들어간 방이 앞 */
+  /* 이 브라우저의 로그인(「로그인 유지」)으로 GM 인 방 + 예전 GM 비밀구로 들어가 본 방. 최근에 들어간 방이 앞 · 접어 둔 방과 시험방은 뺀다 */
   async function loadRooms() {
     const acct = readLs('om_acct', null);
     const recent = readLs('om_rooms', []);
@@ -114,35 +110,29 @@
       const i = recent.findIndex(x => x.id === id);
       return i < 0 ? recent.length : i;
     };
-    rooms = mine.concat(old).sort((a, b) => rank(a.id) - rank(b.id));
-    $('login').hidden = !!rooms.length || !!me;
-    $('dest').hidden = !rooms.length;
-    fillSelect(
-      $('room'),
-      rooms.map(x => [x.id, x.name || x.id]),
-      dest.room
-    );
-    if (rooms.length) await loadRoom();
-    if (me && !rooms.length) say('이 계정이 GM 인 방이 없어요. 받은 것은 웹툴의 「＋ 곡 추가」와 그림 칸에서 꺼내 쓸 수 있어요.', 'err');
+    const all = mine.concat(old);
+    rooms = window.OM_ROOMLIST.shown(me ? me.uid : '', all).sort((a, b) => rank(a.id) - rank(b.id));
+    const hidden = all.length - rooms.length;
+    $('login').hidden = !!all.length || !!me;
+    const looks = DEST.setRooms(rooms, (DEST.room() || {}).id || dest.room, hidden);
+    paint();
+    if (rooms.length) await Promise.all([looks, loadRoom()]);
+    if (me && !rooms.length)
+      say(
+        `${hidden ? 'GM 인 방이 모두 접어 둔 방이나 시험방이에요. 웹툴 로비에서 「펼치기」하면 여기에 나와요.' : '이 계정이 GM 인 방이 없어요.'} 받은 것은 웹툴의 「＋ 곡 추가」와 그림 칸에서 꺼내 쓸 수 있어요.`,
+        'err'
+      );
   }
-  function fillSelect(sel, rows, now) {
-    sel.replaceChildren(...rows.map(([value, text]) => new Option(text, value)));
-    if (rows.some(([value]) => value === now)) sel.value = now;
-  }
-  const groupNow = () => ($('group').value === NEW_GROUP ? $('newGroup').value.trim() : $('group').value);
 
   const loadRoom = () => Promise.all([loadGroups(), PICS.loadCast()]);
   async function loadGroups() {
-    const id = $('room').value;
+    const { id } = DEST.room();
     roomRp = null;
     paint();
     const rp = (await STORE.roomBgm(id)) || {};
-    if ($('room').value !== id) return;
+    if (DEST.room().id !== id) return;
     roomRp = rp;
-    const all = LIST.groups(BASE, rp.bgmX);
-    const names = Object.keys(all).sort();
-    fillSelect($('group'), [...names.map(g => [g, `${g} (${Object.keys(all[g]).length}곡)`]), [NEW_GROUP, '＋ 새 그룹 만들기…']], dest.group);
-    $('newWrap').hidden = $('group').value !== NEW_GROUP;
+    DEST.setGroups(LIST.groups(BASE, rp.bgmX), dest.group);
     useHint();
     paint();
   }
@@ -155,10 +145,20 @@
   /* ----- 받은 곡 ----- */
   async function loadSongs() {
     const old = new Map(songs.map(x => [x.id, x]));
-    songs = (await INBOX.list('song')).map(x => old.get(x.id) || { id: x.id, url: x.url, title: x.title, cue: null });
+    songs = (await INBOX.list('song')).map(x => old.get(x.id) || { id: x.id, url: x.url, title: x.title, cue: null, wave: null });
     if (cueOpen && !songs.some(x => x.id === cueOpen.id)) closeCue();
     renderSongs();
     paint();
+    loadWaves();
+  }
+  /* 파형은 넣을 때 크기를 재는 곡 수까지만, 하나씩 차례로 */
+  let waving = Promise.resolve();
+  function loadWaves() {
+    if (songs.length > MEASURE_MAX) return;
+    for (const x of songs.filter(s => !s.waved)) {
+      x.waved = true;
+      waving = waving.then(() => songs.includes(x) && x.wave.load());
+    }
   }
   function button(text, title, onclick) {
     const b = document.createElement('button');
@@ -179,14 +179,17 @@
       x.title = name.value;
     };
     const play = button('▶', '나만 미리듣기', () => preview(x, play));
+    play.className = 'play';
+    x.wave = x.wave || window.OM_INBOX_WAVE.make({ url: LIST.direct(x.url), seek: at => preview(x, play, at) });
     const drop = button('✕', '이 곡은 빼기', async () => {
       await INBOX.remove(x.id);
       await loadSongs();
     });
-    const cut = button('✂', '앞뒤 자르기 · 반복 구간', () => (cueOpen && cueOpen.id === x.id ? closeCue() : openCue(x, li)));
+    const cut = button('✂ 앞뒤', '앞뒤 자르기 · 반복 구간', () => (cueOpen && cueOpen.id === x.id ? closeCue() : openCue(x, li)));
     cut.className = 'cut';
     cut.classList.toggle('set', !!window.OM_BGMCUE.label(x.cue));
-    li.append(play, name, cut, drop);
+    drop.className = 'drop';
+    li.append(play, name, x.wave.el, cut, drop);
     if (cueOpen && cueOpen.id === x.id) li.append(cueOpen.box);
     return li;
   }
@@ -215,31 +218,45 @@
   }
   function stopPreview() {
     audio.pause();
+    audio.ontimeupdate = null;
     audio.removeAttribute('src');
+    songs.forEach(x => x.wave && x.wave.at(0));
     document.querySelectorAll('#songs .on').forEach(b => b.classList.remove('on'));
   }
-  function preview(x, btn) {
+  /* at = 파형에서 누른 자리(0~1). 없으면 틀기 ↔ 멈추기 */
+  function preview(x, btn, at) {
     const was = btn.classList.contains('on');
+    if (was && at != null && audio.duration) return void (audio.currentTime = at * audio.duration);
     stopPreview();
     if (was) return;
     btn.classList.add('on');
     audio.src = LIST.direct(x.url);
+    audio.onloadedmetadata = () => {
+      if (at) audio.currentTime = at * audio.duration;
+    };
+    audio.ontimeupdate = () => x.wave.at(audio.currentTime);
+    audio.onended = stopPreview;
     audio.play().catch(() => say('이 곡은 재생하지 못했어요. 주소를 확인해 주세요.', 'err'));
   }
 
   /* ----- 넣기 ----- */
-  const canPut = () => !busy && !!roomRp && songs.length > 0 && (kind === 'se' || !!groupNow());
+  const canPut = () => !busy && !!roomRp && songs.length > 0 && (kind === 'se' || !!DEST.group());
   function paint() {
     const se = kind === 'se';
-    $('songPart').hidden = !songs.length;
+    const room = DEST.room();
+    const show = document.querySelector('main').classList;
+    show.toggle('has-song', !!songs.length);
+    show.toggle('has-pic', !!PICS.count());
+    show.toggle('has-room', !!room);
     document.querySelectorAll('#kind button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === kind));
     $('songs').classList.toggle('se', se);
+    $('songs').classList.toggle('many', songs.length > 3);
     $('groupWrap').hidden = $('autoWrap').hidden = se;
-    $('newWrap').hidden = se || $('group').value !== NEW_GROUP;
-    $('songPart').classList.toggle('noroom', !rooms.length);
     $('putPlay').textContent = se ? '넣고 모두에게 울리기' : '넣고 모두에게 재생';
     $('put').disabled = $('putPlay').disabled = !canPut();
-    $('put').textContent = songs.length > 1 ? `방에 ${songs.length}${se ? '개' : '곡'} 넣기` : '방에 넣기';
+    $('put').firstElementChild.textContent = songs.length > 1 ? `방에 ${songs.length}${se ? '개' : '곡'} 넣기` : '방에 넣기';
+    $('where').textContent =
+      se || DEST.group() ? `${room ? room.name || room.id : ''} › ${se ? '방 효과음' : LIST.short(DEST.group())}` : '그룹을 골라 주세요';
     $('putPlay').hidden = songs.length !== 1;
     $('auto').checked = !!dest.auto;
   }
@@ -306,9 +323,9 @@
     $('done').prepend(li);
   }
   async function put(play) {
-    const room = rooms.find(x => x.id === $('room').value);
+    const room = DEST.room();
     const se = kind === 'se';
-    const group = se ? '방 효과음' : groupNow();
+    const group = se ? '방 효과음' : DEST.group();
     const batch = songs.map(x => ({ id: x.id, url: x.url, title: x.title.trim() || '이름 없는 곡', cue: x.cue }));
     if (!room || !canPut()) return;
     let done = false;
@@ -342,14 +359,23 @@
     if (songs.length) await autoPut();
     else if (!dest.auto) closeSoon();
   }
+  const DEST = window.OM_INBOX_DEST.make({
+    base: BASE,
+    onRoom: () => loadRoom().catch(fail),
+    onGroup() {
+      hint = '';
+      paint();
+    }
+  });
   const PICS = window.OM_INBOX_PICS.make({
-    room: () => rooms.find(x => x.id === $('room').value) || null,
+    room: () => DEST.room(),
     say,
     write,
+    changed: () => paint(),
     done(what, where) {
       doneLine(what, where);
       say('그림을 넣었어요. 열려 있는 방에도 바로 보여요.', 'ok');
-      Object.assign(dest, { room: $('room').value });
+      Object.assign(dest, { room: DEST.room().id });
       saveDest();
     }
   });
@@ -360,23 +386,16 @@
 
   /* ----- 시작 ----- */
   function bind() {
-    $('room').onchange = () => loadRoom().catch(fail);
     document.querySelectorAll('#kind button').forEach(b => (b.onclick = () => setKind(b.dataset.v)));
-    $('group').onchange = () => {
-      hint = '';
-      paint();
-      if (!$('newWrap').hidden) $('newGroup').focus();
-    };
-    $('newGroup').oninput = paint;
     $('put').onclick = () => put(false);
     $('putPlay').onclick = () => put(true);
     $('auto').onchange = () => {
-      Object.assign(dest, { auto: $('auto').checked, room: $('room').value, group: groupNow() });
+      Object.assign(dest, { auto: $('auto').checked, room: DEST.room().id, group: DEST.group() });
       saveDest();
     };
     addEventListener('pointerdown', () => clearTimeout(closing));
     addEventListener('storage', e => {
-      if (e.key === 'om_acct') loadRooms().catch(fail);
+      if (e.key === 'om_acct' || String(e.key).startsWith(window.OM_ROOMLIST.fold.KEY)) loadRooms().catch(fail);
     });
     addEventListener('message', e => {
       if (!SENDERS.includes(e.origin) || !e.data || e.data.src !== 'om-uploader') return;
@@ -394,6 +413,7 @@
     await PICS.load();
     if (!window.opener && !songs.length && !PICS.count())
       say('이 장은 드롭박스 업로더의 「웹툴로」 단추가 여는 창이에요. 직접 열면 받을 것이 없어요.');
+    else if (songs.length) say(songsMsg());
     tell({ t: 'ready' });
     try {
       await loadRooms();
