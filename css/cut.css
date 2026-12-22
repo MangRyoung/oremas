@@ -1,0 +1,74 @@
+/* 포트레이트 따기 한 벌의 모양 (js/cut_core.js 와 짝). 빛깔 · 단추 기본 모양은 쓰는 쪽(cutter/index.html · 업로더 화면.html)에 있다. 고칠 때는 이 파일만 고치고 tools/uploader_sync.js.
+   왼쪽 = 이미지 띠 + 자르기 판 / 오른쪽 = 설정·미리보기·올리기 */
+.cut-side select{width:100%}
+.dirrow{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13px}
+.dirrow b{font-family:var(--mono);font-weight:500;overflow-wrap:anywhere}
+.cut{display:grid;grid-template-columns:minmax(0,1fr) 520px;gap:18px;min-width:0}
+.cut-main{display:grid;gap:10px;min-width:0;align-content:start}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;min-width:0}
+.strip .th{position:relative;flex:none;width:64px;display:grid;gap:2px;justify-items:center;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.strip .th.on{border-color:var(--accent);background:var(--accent-soft)}
+.strip .th canvas{width:54px;height:54px;border-radius:5px;display:block}
+.strip .th span{font-size:11px;color:var(--muted);max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip .th .x{position:absolute;top:-6px;right:-6px;width:20px;height:20px;padding:0;border-radius:50%;font-size:12px;line-height:1;background:var(--surface);color:var(--muted);border:1px solid var(--line)}
+.strip .add{flex:none;width:64px;min-height:78px;border:1.5px dashed var(--line);border-radius:8px;background:transparent;color:var(--muted);font-size:12px;white-space:normal;padding:4px}
+.strip .add:hover,.cut.over .strip .add{border-color:var(--accent);color:var(--accent)}
+#cutStage{width:100%;height:calc(100vh - 260px);min-height:420px;display:block;border-radius:10px;background:var(--bg);touch-action:none;cursor:grab;border:1px solid var(--line)}
+#cutStage.drag{cursor:grabbing}
+.cut.over #cutStage{outline:1.5px dashed var(--accent);outline-offset:-2px}
+.keys{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+.keys kbd{font:11px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--ink);background:var(--bg)}
+.cut-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;align-items:start;min-width:0}
+.cut-side .col{display:grid;gap:16px;align-content:start;min-width:0}
+.cut-side .grp{display:grid;gap:8px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.seg button{padding:6px 2px;font-size:12.5px;background:transparent;color:var(--ink);border-color:var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cut-side .row{flex-wrap:wrap}
+.cut-side input[type=number]{width:84px;font:13px var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.cut-side input[type=range]{width:100%;accent-color:var(--accent)}
+.cut-side input[type=color]{width:32px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+.cut-side .chk{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.cut-side .chk input{accent-color:var(--accent)}
+.cut-side .num{font:12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums;margin-left:auto}
+.cut-side button.quiet{padding:6px 10px;font-size:13px}
+.cut-side .wide-btn{width:100%}
+.pv{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.pv figure{margin:0;display:grid;gap:4px;justify-items:center}
+.pv figcaption{font-size:11px;color:var(--muted)}
+.checker{background-color:var(--check-a);background-image:linear-gradient(45deg,var(--check-b) 25%,transparent 25%,transparent 75%,var(--check-b) 75%),linear-gradient(45deg,var(--check-b) 25%,transparent 25%,transparent 75%,var(--check-b) 75%);background-size:12px 12px;background-position:0 0,6px 6px}
+#pvBig{max-width:120px;max-height:160px;width:auto;height:auto;display:block;border-radius:4px}
+#pvBig:not([src]),#pvTok:not([src]){visibility:hidden}
+.grid50{width:120px;height:100px;position:relative;border-radius:4px;background-color:var(--bg);border:1px solid var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:50px 50px;background-position:-1px -1px}
+#pvTok{position:absolute;left:49px;top:24px;width:50px;height:auto}
+@media (max-width:1000px){.cut{grid-template-columns:minmax(0,1fr) 280px}.cut-side{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:820px){.cut{grid-template-columns:minmax(0,1fr)}#cutStage{height:70vh;min-height:360px}}
+#bgProg{width:100%;height:6px;accent-color:var(--accent)}
+#shapeSeg{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+.stg{font-size:12px;color:var(--muted);margin:8px 0 4px} .stg:first-child{margin-top:0}
+.sts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.sts button{display:grid;gap:2px;justify-items:center;padding:4px 2px;font-size:11px;line-height:1.25;background:transparent;color:var(--ink);border-color:var(--line);white-space:normal}
+.sts button canvas{width:100%;height:auto;display:block}
+.sts button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.sthint{display:grid;gap:8px;font-size:12.5px;border-radius:8px;padding:9px 10px;background:var(--accent-soft)}
+details.bgbox{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+details.bgbox summary{cursor:pointer;font-size:13px;color:var(--muted)}
+details.bgbox[open] summary{margin-bottom:8px}
+.strip .th .bgd{position:absolute;left:3px;top:3px;font-size:10px;line-height:1;padding:2px 4px;border-radius:4px;background:var(--accent);color:var(--accent-ink)}
+/* 12-22 되돌리기 줄 · 자주 쓰는 설정 · 붓 */
+#shapeSeg{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cutbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cutbar .sp{flex:1}
+#presetList{display:grid;gap:4px}
+.preset{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.preset input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.preset button.quiet{display:flex;gap:4px 8px;align-items:baseline;justify-content:space-between;text-align:left;white-space:normal}
+.preset button b{font-weight:500}
+.preset button small{font-size:12px;color:var(--muted)}
+.preset button.tiny{border-color:transparent;color:var(--muted);padding:3px 7px}
+#brushOpt{display:grid;gap:6px}
+#brushOpt kbd{font:11px var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+#cutStage.brush{cursor:crosshair}
+.cut-side button:disabled{opacity:.5;cursor:default}
+/* 설정이 길어 내려가도 자르기 판은 보이게(붓 · 구도를 만지며 바로 본다) */
+@media (min-width:821px){.cut-main{position:sticky;top:12px}#cutStage{height:calc(100vh - 220px)}}
