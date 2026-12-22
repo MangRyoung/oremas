@@ -6232,3 +6232,12 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .oerow.done .oename{opacity:.5}
 .oerow.now{box-shadow:0 0 0 2px var(--yel2,var(--yel))}
 .pic.dragghost{background-color:#222;background-size:cover;background-position:center;border:2px solid var(--yel2,var(--yel));border-radius:6px}
+
+/* 12-22 휴대폰 GM 콘솔 「음악」: 지금 재생 · 그룹 머리의 제목이 단추에 밀려 한 글자씩 세로로 서던 것 → 제목이 한 줄을 다 쓰고 단추는 아랫줄로 */
+@media (max-width:600px){
+.np,.sec.gh{flex-wrap:wrap}
+.np>div:nth-child(2){flex:1 1 calc(100% - 60px)!important}
+.sec.gh>div{flex:1 1 100%!important}
+.song .sp{display:none}
+.song .sn b{overflow-wrap:anywhere}
+}
