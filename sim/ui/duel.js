@@ -14,7 +14,7 @@ const Duel = {
   result: null,
   log: { lines: [], seed: 0, only: 'all', who: '' }
 };
-const duelFieldIds = ['duWn', 'duTwo', 'duFormat', 'duN', 'duLeagueN', 'duSeed', 'duMax'];
+const duelFieldIds = ['duWn', 'duTwo', 'duTwoR', 'duFormat', 'duN', 'duLeagueN', 'duSeed', 'duMax'];
 const duelKey = id => SubPick.keyOf(id);
 const duelName = id => (trById(id) || { name: '(없는 사람)' }).name;
 
@@ -108,13 +108,14 @@ function paintDuelPace() {
 }
 
 /* ---- 돌리기 ---- */
-const duelTwo = () => ({ sheet: undefined, all: false, two: true, three: 3 })[$('#duTwo').value];
+/* 12-22: 오른쪽만 다른 기준으로도 — 「2+2+2 대 3+3」 (비우면 왼쪽과 같게) */
+const duelTwo = s => ({ sheet: undefined, all: false, two: true, three: 3 })[(s === 'right' && $('#duTwoR').value) || $('#duTwo').value];
 function duelBody() {
-  const rule = { wn: +$('#duWn').value, two: duelTwo() };
+  const rule = s => ({ wn: +$('#duWn').value, two: duelTwo(s) });
   const seed = +$('#duSeed').value || 1;
   const format = +$('#duFormat').value || 0;
-  if (Duel.mode === 'league') return { party: Duel.league.map(duelKey), n: +$('#duLeagueN').value, format, seed, ...rule };
-  const side = s => (Duel[s].pack ? { pack: Duel[s].pack } : { party: Duel[s].party.map(duelKey), ...rule });
+  if (Duel.mode === 'league') return { party: Duel.league.map(duelKey), n: +$('#duLeagueN').value, format, seed, ...rule('left') };
+  const side = s => (Duel[s].pack ? { pack: Duel[s].pack } : { party: Duel[s].party.map(duelKey), ...rule(s) });
   return { left: side('left'), right: side('right'), n: +$('#duN').value, format, seed, maxTurns: +$('#duMax').value || 30 };
 }
 function duelLack() {
