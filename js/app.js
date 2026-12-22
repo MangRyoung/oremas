@@ -4326,7 +4326,7 @@
   /* 12-22 망령 「목표는 무료로 운용하기 · 기능적 하자가 심각해지면 안 돼」(Supabase 실시간 메시지): 25초마다 서로 보내던 인사(창 수의 제곱만큼 메시지)를
     실시간의 접속 표시(presence)로 바꿨다 — 들어올 때 · 나갈 때 · 이름이나 자리가 바뀔 때만 신호가 간다. 12-02 의 「가려 둔 창은 느린 인사」는 필요 없어져 걷음.
     끊긴 사람은 PRES_GRACE_MS 동안 접속으로 본다(소켓이 잠깐 다시 붙는 사이 「접속 아님」으로 보고 배틀이 묻는 자리를 건너뛰지 않게) */
-  const PRES = { who: {}, t: null, last: 0, tracked: '' };
+  const PRES = { who: {}, t: null, last: 0, tracked: '', seen: '' };
   const PRES_GRACE_MS = 30000;
   const HELLO_GAP_MS = 20000;
   const HELLO_TTL_MS = 70000;
@@ -4371,6 +4371,7 @@
     const now = Date.now();
     const here = new Set();
     const keys = new Set(list.map(p => p && p.key));
+    PRES.seen = list.map(p => (p && p.id) || '').join('|');
     for (const p of list) {
       if (!p || !p.id || p.id === myId()) continue;
       const id = String(p.id).slice(0, 40);
@@ -4448,8 +4449,9 @@
   function startPresence() {
     presTrack(true);
     clearInterval(PRES.t);
+    /* 내 이름표가 목록에 안 보이면(보낸 것이 안 닿았으면) 다시 올린다 */
     PRES.t = setInterval(() => {
-      presTrack();
+      presTrack(!PRES.seen.split('|').includes(myId()));
       drawPresence();
     }, 25000);
   }
