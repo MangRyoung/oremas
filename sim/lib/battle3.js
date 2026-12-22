@@ -234,6 +234,17 @@ async function runBattle(W, opt) {
   };
   /* 12-22 망령 「파멸의 소원은 지연 공격일텐데?」: 예고 공격(미래예지 · 파멸의소원 …)은 거는 턴에 대미지가 없다 — 이번 턴 위협으로 세지 않고, 이미 예고가 걸린 상대에게는 실패 */
   const isDelayed = mv => !!(FX && FX.FUTURE && FX.stEn && FX.FUTURE.includes(FX.stEn(mv.name)));
+  /* 12-22 망령 「파멸의 소원은 지연 공격일텐데?」: 걸린 예고가 이번 턴 끝에 떨어질 때의 대미지 어림(웹툴 futureFire 와 같은 셈) — 교대하면 사라지므로 수읽기가 교대와 견준다 */
+  const delayedDue = m => {
+    const r = m.futRsv;
+    if (!r || +(m.states || {})[r.st] !== 1) return 0;
+    const defKey = r.akey === 'attack' ? 'defense' : 'specialdefense';
+    const def = Math.max(1, B.statValue(m, defKey).value);
+    const lvK = Math.floor(((+r.lv || 50) * 2) / 5) + 2;
+    const base = Math.floor(Math.floor((lvK * (+r.pw || 0) * (+r.A || 1)) / 50) / def) + 2;
+    const eff = r.typeEn ? B.effectiveness([r.typeEn], m, { atkTypes: r.atkTypes || [] }) : { value: 1, stab: false };
+    return B.hpDamage(m, Math.floor(base * 0.92), eff.value, { stab: eff.stab }).final;
+  };
   /* 12-22 배리어(웹툴 raidFloor): 이번 턴 이 아래로는 못 깎는다. 배리어 바로 위라도 깨는 것 자체가 진도라 한 구간의 절반은 쳐 준다 · 이미 깨진 턴이면 0 */
   const raidFloorOf = def => (FN.raidFloor ? +FN.raidFloor(def) || 0 : 0);
   const raidRoom = def => {
@@ -623,6 +634,8 @@ async function runBattle(W, opt) {
     };
     const ms = (x, opp) => opp.reduce((a, f) => a + (bestVs(x, f).v / Math.max(1, f.hp.cur) - threatVs(P0, f, x).v / Math.max(1, x.hp.cur)), 0);
     const moves = (m, mine) => (mine ? dmgMoves(m) : knownMoves(P0, m));
+    const dueOf = new Map([...me, ...fs].map(x => [x.id, delayedDue(x)]));
+    const due = x => dueOf.get(x.id) || 0;
     /* 후보: 공격(상위 6) · 방어 · 안전한 교대(상위 2) */
     const cands = (m, mine, opp, side) => {
       const L = [];
@@ -651,7 +664,8 @@ async function runBattle(W, opt) {
           .find(mv => mv && FN.protMove(mv) && !mv.virt);
         if (pm && (mine || (seen.get(m.id) || new Set()).has(pm.name) || P0 !== 'C')) L2.push({ mv: pm, tg: m, d: {}, pen: 0, prot: 1 });
       }
-      if (!ENVS('NOJSW', side) && !(st.Bind || st.MeanLook || st.Block || m.charge) && !(T0 > 1 && +m.inT >= T0 - 1)) {
+      const dodges = due(m) >= m.hp.cur * 0.3;
+      if (!ENVS('NOJSW', side) && !(st.Bind || st.MeanLook || st.Block || m.charge) && (dodges || !(T0 > 1 && +m.inT >= T0 - 1))) {
         const m0 = ms(m, opp);
         const mates = active(side).filter(y => y !== m);
         bench(side)
@@ -664,7 +678,7 @@ async function runBattle(W, opt) {
               const t = threatVs(P0, f, m);
               return acc + (t.mv ? ex(f, t.mv, o.x, false) : 0);
             }, 0);
-            if (o.s > m0 && worst < o.x.hp.cur * knob(sd, 'switchSafe'))
+            if ((o.s > m0 || dodges) && worst < o.x.hp.cur * knob(sd, 'switchSafe'))
               L2.push({ sw: o.x, tg: m, d: {}, pen: 0, lt: knob(sd, 'switchGain') * (o.s - m0) + 0.15 * a1Score(o.x, mates, null) });
           });
       }
@@ -776,6 +790,12 @@ async function runBattle(W, opt) {
             }
           } else v -= knob(sd, 'taken') * fr;
         }
+      }
+      for (const x of all) {
+        if (!due(x) || hp[x.id] <= 0 || swOf(x.id)) continue;
+        const b0 = hp[x.id];
+        hp[x.id] = Math.max(0, b0 - due(x));
+        if (isA.has(x.id)) v -= (knob(sd, 'taken') * (b0 - hp[x.id])) / Math.max(1, x.hp.cur);
       }
       for (const f of B) {
         const y = pb[f.id] && pb[f.id].sw;
