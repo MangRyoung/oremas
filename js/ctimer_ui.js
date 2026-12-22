@@ -224,7 +224,18 @@ window.OM_CTIMER = (() => {
       return rp;
     }
   }
-  const plOwn = () => plFree() && !!curScene();
+  /* 장면 타이머가 켜진 방에서 GM 없이 연 개인플 씬 — 로그 구역만 있고 T.run 은 없음 · 이름 끝 「(개인플)」 */
+  const FREE_SCENE_RE = /\(개인플\)$/;
+  function freeSceneOf(T) {
+    const cur = plOk(T) && !T.run ? curScene() : null;
+    return cur && FREE_SCENE_RE.test(cur.n || '') ? cur : null;
+  }
+  /* 12-22 제보 「캠퍼스 1에서 PL 이 씬을 열어도 배경 버튼이 안 나온다」: 타이머가 켜진 방의 개인플 씬도 앉은 PL 이 배경 · BGM · 지도를 바꾼다 */
+  const plOwn = () => {
+    const ST = A().ST;
+    if (plFree()) return !!curScene();
+    return ST.role === 'seat' && !!ST.seat && !!freeSceneOf(T0());
+  };
   function setIn(o, p, v) {
     if (!p.length) return v;
     const r = o && typeof o === 'object' ? (Array.isArray(o) ? o.slice() : Object.assign({}, o)) : {};
@@ -450,11 +461,10 @@ window.OM_CTIMER = (() => {
     return `<span class="ctl">⏱</span>${L.map(s => chip(T, s, now, G)).join('')}`;
   }
   /* ② 내 줄: GM = 지금 씬 주인 + 조작 / PL = 내 시간 (+ 내 씬이면 종료) */
-  /* 장면 타이머가 켜진 방에서 GM 없이 연 개인플 씬(로그 구역만 있고 T.run 은 없음 · 이름 끝 「(개인플)」)을 닫는 단추 — 열려 있는 동안은 이것만 */
-  const FREE_SCENE_RE = /\(개인플\)$/;
+  /* GM 없이 연 개인플 씬을 닫는 단추 — 열려 있는 동안은 이것만 */
   function freeSceneEndBtn(T) {
-    const cur = !T.run && curScene();
-    if (!cur || !FREE_SCENE_RE.test(cur.n || '')) return '';
+    const cur = freeSceneOf(T);
+    if (!cur) return '';
     return `<button class="ctb endb" data-ct="psendfree" title="「${esc(cur.n || '씬')}」을 닫는다 — [씬 종료] 공지 · 로그 구역 끝">■ 씬 종료</button>`;
   }
   function barHtml(T, now) {
