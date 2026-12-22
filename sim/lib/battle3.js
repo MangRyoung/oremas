@@ -1389,14 +1389,14 @@ async function runBattle(W, opt) {
   const berrySeen = new Set();
   const uniqWith = (tid, re) =>
     (isWildT(tid) ? [] : H.get('uniqList')(T(tid))).find(q => re.test(String(q.p.eff || '')) && (q.left === null || q.left > 0));
-  const fireUniqAt = async (tid, m, name, how = 'free') => {
+  const fireUniqAt = async (tid, m, name) => {
     H.pickHint = m.id;
-    await H.get('fireSpecial')(tid, m.id, 'uq', name, how);
+    await H.get('fireSpecial')(tid, m.id, 'uq', name, 'free');
     await flush(1);
     H.pickHint = null;
   };
   const ateBerry = m => !!m.itemUsed && /열매$/.test(String(m.itemUsed.name || '').trim());
-  /* 12-22 망령 「배소림 1고유는 지원 (상위) 붙어서 자기 포켓몬 없어도 발동 가능」 — 시트 글에 태그가 아직 없으면 웹툴이 막으므로 그때는 「강제」로 누른다 */
+  /* 12-22 망령 「배소림 1고유는 지원 (상위) 붙어서 자기 포켓몬 없어도 발동 가능」: 배소림의 포켓몬이 벤치에 있어도 아군이 열매를 쓰면 비축한다 */
   const stockBerries = async () => {
     for (const tid of Object.keys(C().trainers)) {
       const gain = uniqWith(tid, BERRY_GAIN);
@@ -1405,7 +1405,7 @@ async function runBattle(W, opt) {
         const key = [tid, m.id, (m.itemUsed || {}).turn, (m.itemUsed || {}).name].join('|');
         if (!ateBerry(m) || berrySeen.has(key)) continue;
         berrySeen.add(key);
-        await fireUniqAt(tid, m, gain.p.name, H.get('uqAbsentWhy')(C(), tid, gain.p) ? 'force' : 'free');
+        await fireUniqAt(tid, m, gain.p.name);
       }
     }
   };
@@ -1504,6 +1504,8 @@ async function runBattle(W, opt) {
       }
     }
     /* 지키는 4식: 이번 턴 쓰러질 아이 (위협 ≥ 남은 HP) — 필중이면 버텨라 · 물리면 물러나 · 특수면 피해라 */
+    /* 12-22 재검토: 위협은 명중률을 곱한 어림이라, 전위가 4배 약점(어림 288 / HP 331)에 첫 턴마다 쓰러져도 4식을 안 냈다 — 어림이 남은 HP 의 7할이면 낸다 */
+    const GUARD_AT = 0.7;
     for (const m of mine.slice().sort((a, c) => a.hp.cur / a.hp.max - c.hp.cur / c.hp.max)) {
       if (acts.some(a => a.m === m && (a.sw || guards(a)))) continue;
       const th = topThreat(P2, m);
@@ -1517,7 +1519,7 @@ async function runBattle(W, opt) {
         return tw > 0 || (tr > 0 && av(fs0) < av(mine)) ? 1 : 0;
       })();
       /* 11-15 상대 순풍 · 유리한 트릭룸 중이면 4식으로 턴을 흘린다 */ const need =
-        pol === 'D' ? m.hp.cur < m.hp.max * 0.35 : th.mv && th.v >= m.hp.cur * ((pol === 'C' ? 0.85 : 1) * (stall ? 0.65 : 1));
+        pol === 'D' ? m.hp.cur < m.hp.max * 0.35 : th.mv && th.v >= m.hp.cur * ((pol === 'C' ? 0.85 : GUARD_AT) * (stall ? 0.65 : 1));
       if (!need) continue;
       const sure = isSure(th.mv);
       const cat = th.mv ? th.mv.cat : '';
