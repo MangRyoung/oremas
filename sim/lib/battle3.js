@@ -1753,8 +1753,16 @@ async function runBattle(W, opt) {
     for (const m of Object.values(C().mons)) o[m.id] = m.hp.cur;
     return o;
   };
+  /* 12-22 【동조】: 웹툴은 화면을 그릴 때마다 대치를 보고 발동할지 묻는다(syncWatch) — 시뮬은 화면이 없으니 자리가 바뀔 만한 때에 부르고 「예」로 답한다.
+     방에서 가져온 던전(opt.sync)만 켠다 — 다른 시험의 예전 결과가 흔들리지 않게 */
+  const syncLook = async () => {
+    if (!opt.sync) return;
+    await FN.syncWatch(FN.ctx(), C());
+    await flush();
+  };
   /* ---- 선발 → 시합 개시 ---- */
   /* 11-15 05시: 선발은 양쪽이 동시에 · 서로 모르고 고른다 — 예전엔 오른쪽이 왼쪽 선발을 보고 맞춤 선발을 골라 같은 팀끼리도 오른쪽이 65% 이겼다 */
+  const fought = new Set();
   const LS = { left: pickIn('left', fmt), right: pickIn('right', fmt) };
   for (const sd of ['left', 'right']) {
     const L = LS[sd];
@@ -1780,8 +1788,15 @@ async function runBattle(W, opt) {
     }
     for (let i = 0; i < L.length; i++) await FN.enterMon(L[i].id, AREAS[i], { sys: true, noAuto: true });
   }
+  if (opt.stage) {
+    /* 12-22 던전 필드 효과(방에서 가져온 던전): 웹툴 encounter 처럼 야생 쪽 필드로 깔고 전개 구문을 돌린다 */
+    const foe = C().trainers[C().sides.right.trainers[0]];
+    await W.OM_APP.set(['battle', 'field', 'stage'], require('./room_dungeon.js').stageOf(opt.stage, foe.id, foe.name));
+    await FN.fieldAuto('deploy');
+  }
   await FN.startBattle();
   await flush();
+  await syncLook();
   if (!process.env.NOPVP && !Object.keys(C().trainers || {}).some(isWildT)) await W.OM_APP.set(['battle', 'pvp'], true);
   /* 11-15 05시: 학생끼리 = PVP (유대 버티기 시합 중 한 번 — 웹툴 bondBand) */ if (FN.faintWatch) await FN.faintWatch();
   let turn = 0;
@@ -1791,6 +1806,8 @@ async function runBattle(W, opt) {
     await flush();
     turn = +C().turn || turn + 1;
     const hp0 = hpMap();
+    await syncLook();
+    for (const m of active('left').concat(active('right'))) fought.add(m.id);
     /* 11-02 「상비약」: 턴 개시 때 아군 1체의 상태 이상 하나를 치유 (주된 상태 이상이 있는 가장 앞 포켓몬) */
     if (H.cards) {
       const MJ = ['Sleep', 'Paralysis', 'Freeze', 'Burn', 'Toxic', 'Poison'];
@@ -2076,6 +2093,7 @@ async function runBattle(W, opt) {
         await FN.exitMon(m.id, { sys: true, noAsk: true });
         await FN.enterMon(a.sw.id, area, { sys: true, how: '통상 교대' });
         await flush();
+        await syncLook();
         continue;
       }
       /* 대상이 쓰러졌으면 남은 상대 (3-3) */
@@ -2223,6 +2241,7 @@ async function runBattle(W, opt) {
     item: m.item || '',
     itemUsed: m.itemUsed || null,
     potUses: m.potUses || null,
+    fought: fought.has(m.id),
     dealt: 0,
     taken: 0
   });

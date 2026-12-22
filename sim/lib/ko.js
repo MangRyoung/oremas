@@ -19,7 +19,8 @@ const ADJ = {
   al70: v => '경계 70 → Lv +' + v,
   alBattle: v => '배틀마다 경계도 +' + v,
   alScale: v => '경계도 ×' + v,
-  fieldMax: v => '필드 포켓몬 ' + v + '체'
+  fieldMax: v => '필드 포켓몬 ' + v + '체',
+  side: () => '곁방도 들름'
 };
 /* 그대로 두면 이름에 적지 않는 값 (여기 없으면 0) */
 const ADJ_DEF = { penScale: 1, checkEvery: 1, fieldMax: 1 };

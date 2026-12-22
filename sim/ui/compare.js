@@ -98,7 +98,8 @@ const ADJ_FIELDS = {
   bossN: ['aBossN', 0],
   raidX: ['aRaidX', ''],
   raidMode: ['aRaidMode', 'barrier'],
-  fieldMax: ['aField', 1]
+  fieldMax: ['aField', 1],
+  side: ['aSide', '']
 };
 const POLICY_FIELDS = { who: ['pWho', 'best'], cover: ['pCover', ''], partner: ['pPartner', 'match'], inou: ['pInou', 'yes'] };
 function fillFields(fields, values) {

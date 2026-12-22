@@ -41,7 +41,9 @@ function start(opt) {
     R = require('./report.js'),
     SK = require('./skill.js'),
     KO = require('./ko.js'),
-    J = require('./journal.js');
+    J = require('./journal.js'),
+    G = require('./groups.js'),
+    RD = require('./room_dungeon.js');
   const TYPES = [
     '노말',
     '불꽃',
@@ -149,6 +151,7 @@ function start(opt) {
     snapshot: { file: path.basename(snapFile()), at: snap().at, sample: path.basename(snapFile()) === 'sample_snapshot.json' },
     trainers: P.list(snap()).map(t => Object.assign(t, trainerDetail(t))),
     types: typeColors(),
+    groups: G.read(),
     dungeons: (() => {
       const o = D.dungeons();
       for (const k in o) {
@@ -423,6 +426,15 @@ function start(opt) {
       const other = path.join(dir, b.id + (priv ? '.json' : '.private.json'));
       if (fs.existsSync(other)) fs.unlinkSync(other);
       return { ok: 1 };
+    },
+    groupSave: b => G.save(b),
+    groupDrop: b => G.drop(String(b.name)),
+    /* 웹툴 방에 등록된 던전을 모두 받아 비공개 던전 파일로 (있던 것은 지금 방 모양으로 갈아 끼운다) */
+    roomDungeons: async b => {
+      const room = RD.roomIdOf(b.room);
+      const list = RD.convertAll(await RD.fetchState(room));
+      for (const d of list) api.saveDungeon({ id: d.id, data: Object.assign({ private: true }, d) });
+      return { room, dungeons: list.map(d => ({ id: d.id, name: d.name })) };
     },
     deleteDungeon: b => {
       for (const ext of ['.json', '.private.json']) {

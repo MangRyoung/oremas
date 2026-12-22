@@ -1,5 +1,5 @@
 /* 일행 묶음 — 자주 쓰는 일행을 이름 붙여 두고 한 번에 부른다. 고른 일행 · 설정 칸이 새로고침 뒤에도 남게 하는 것도 여기.
-   이 브라우저(localStorage)에만 남는다 */
+   묶음은 시뮬 폴더의 파일(lib/groups.js)에, 고른 일행 · 설정 칸은 이 브라우저(localStorage)에 남는다 */
 'use strict';
 const Keep = {
   read(key, base) {
@@ -16,16 +16,18 @@ const Keep = {
   }
 };
 const PartyBox = {
-  list: () => Keep.read('sim_groups', []),
-  save(name, ids, wn) {
-    const rest = this.list().filter(g => g.name !== name);
-    Keep.write('sim_groups', rest.concat({ name, ids, wn }));
+  list: () => S.groups || [],
+  async save(name, ids, wn) {
+    S.groups = await api('groupSave', { name, ids, wn });
   },
-  drop(name) {
-    Keep.write(
-      'sim_groups',
-      this.list().filter(g => g.name !== name)
-    );
+  async drop(name) {
+    S.groups = await api('groupDrop', { name });
+  },
+  /* 전에 이 브라우저에만 남겨 둔 묶음을 파일로 옮긴다 (같은 이름이 이미 있으면 파일 쪽을 둔다) */
+  async moveOld() {
+    const old = Keep.read('sim_groups', []);
+    for (const g of old) if (!this.list().some(x => x.name === g.name)) await this.save(g.name, g.ids, g.wn);
+    if (old.length) localStorage.removeItem('sim_groups');
   },
   html(ids) {
     const same = g => g.ids.length === ids.length && g.ids.every(id => ids.includes(id));
@@ -38,19 +40,19 @@ const PartyBox = {
   /* 묶음 줄을 그린다. ids = 지금 고른 사람, take(묶음) = 묶음을 눌렀을 때, redraw = 묶음이 바뀌었을 때 */
   draw(box, ids, take, redraw) {
     box.innerHTML = this.html(ids);
-    box.onclick = e => {
+    box.onclick = async e => {
       const del = e.target.closest('[data-grpdel]');
       const chip = e.target.closest('[data-grp]');
       if (del) {
         if (!confirm(`묶음 「${del.dataset.grpdel}」 을 지울까요? (트레이너는 그대로예요)`)) return;
-        this.drop(del.dataset.grpdel);
+        await this.drop(del.dataset.grpdel);
         return redraw();
       }
       if (chip) return take(this.list().find(g => g.name === chip.dataset.grp));
       if (e.target.closest('[data-grpadd]')) {
         const name = (prompt('묶음 이름', ids.map(id => (trById(id) || {}).name).join(' · ')) || '').trim();
         if (!name) return;
-        this.save(name, ids, +$('#wn').value);
+        await this.save(name, ids, +$('#wn').value);
         redraw();
       }
     };

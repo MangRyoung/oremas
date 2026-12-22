@@ -34,6 +34,24 @@ function summaries() {
   }
   return out;
 }
+/* 배틀 방마다: 판 · 승 · 턴 · 아군 빈사 · 끝 HP · 나선 포켓몬 · 누가 쓰러뜨렸나 (12-22 뒤의 기록에만 있다) */
+function perBattle(rows) {
+  const out = {};
+  const count = (box, names) => names.forEach(name => (box[name] = (box[name] || 0) + 1));
+  for (const r of rows)
+    for (const b of r.battleRows || []) {
+      const x = (out[b.l] = out[b.l] || { n: 0, win: 0, turns: 0, kos: 0, hp: 0, fought: {}, ko: {}, koAll: 0 });
+      x.n++;
+      x.win += b.win;
+      x.turns += b.t;
+      x.kos += b.kos;
+      x.hp += b.hp.reduce((sum, v) => sum + v, 0) / Math.max(1, b.hp.length);
+      count(x.fought, b.out);
+      count(x.ko, b.by);
+      x.koAll += b.by.length;
+    }
+  return out;
+}
 function aggregate(rows) {
   const n = rows.length;
   const S = (k, fn) => rows.reduce((a, r) => a + fn(r), 0);
@@ -75,6 +93,7 @@ function aggregate(rows) {
         }
       return o;
     })(),
+    perBattle: perBattle(rows),
     bossReach: S('r', r => (r.bossBattle ? 1 : 0)) / n,
     bossWin:
       S('r', r => (r.bossBattle && r.bossBattle.win ? 1 : 0)) /

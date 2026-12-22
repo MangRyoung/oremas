@@ -369,7 +369,7 @@ td.n,th.n,.mono{font-variant-numeric:tabular-nums}
    <label class="f">던전<select id="dgSel"></select></label><div class="dg-strip small" id="dgStrip"></div><details class="dgprev" id="dgPrevBox"><summary class="small">지도 미리 보기</summary><div id="dgPrev"></div></details>
    <div class="row"><label class="f">판 수<input type="number" id="n" value="100" min="1" max="5000"></label><label class="f" title="같은 씨앗이면 같은 결과가 나와요">씨앗<input type="number" id="seed" value="1"></label><label class="f" style="flex:1;min-width:160px">기록 이름<input id="recId" placeholder="비우면 「던전 · 조정」 으로"></label></div><div class="small" id="runPace"></div>
    <fieldset><legend>조정 (룰 값을 흔들어 본다)</legend><div class="row"><label class="f">목표치 가감<input type="number" id="aTarget" value="0" step="1"></label><label class="f">패널티 배율<input type="number" id="aPen" value="1" step="0.5"></label><label class="f">체크 간격<select id="aEvery"><option value="1">모두</option><option value="2">하나 걸러</option><option value="3">셋에 하나</option></select></label><label class="f">단계 보정(전체)<input type="number" id="aStep" value="0" step="1"></label><label class="f">야생 레벨 +<input type="number" id="aWildLv" value="0" step="5"></label><label class="f">야생 추가 체<input type="number" id="aWildExtra" value="0" step="1" min="0" max="3"></label><label class="f" title="mix 로 만든 보스 방의 적 수 (비우면 던전 파일 값)">보스방 적 수<select id="aBossN"><option value="0">던전 값</option><option value="4">4체</option><option value="6">6체</option><option value="3">3체</option><option value="5">5체</option></select></label><label class="f" title="보스의 「레이드 배틀 : X」 (비우면 던전 파일 값, 0 = 레이드 없음)">레이드 X<input type="number" id="aRaidX" value="" min="0" step="1" placeholder="던전 값"></label><label class="f" title="배리어식 = 웹툴 · 맵툴 처리 / 턴당 상한식 = 포텐셜 글 「턴 중 HP 1/X 초과 피해를 받지 않는다」">레이드 방식<select id="aRaidMode"><option value="barrier">배리어식</option><option value="cap">턴당 상한식</option></select></label></div></fieldset>
-   <fieldset><legend>정책 (탁자에서 사람이 하는 선택)</legend><div class="row"><label class="f">누가 굴리나<select id="pWho"><option value="best">보정 합 큰 사람</option><option value="round">돌아가며</option></select></label><label class="f" title="은열쇠 덱이 있으면 커버를 쓰지 않는 규칙이에요">커버<select id="pCover"><option value="">규칙대로</option><option value="fail">실패를 받침</option><option value="never">안 받침</option></select></label><label class="f">동료<select id="pPartner"><option value="match">조건 맞는 포켓몬</option><option value="any">아무 포켓몬</option><option value="none">늘 혼자</option></select></label><label class="f">초상 능력<select id="pInou"><option value="yes">씀</option><option value="no">안 씀</option></select></label><label class="f">필드 포켓몬<select id="aField" title="판정 · 커버에 쓰는 트레이너당 포켓몬 수 (웹툴 스킬 체크 설정 「필드 포켓몬 수」)"><option value="1">1체 (웹툴 기본)</option><option value="2">2체 (동행 전부)</option></select></label><label class="f" title="일행이 들고 가는 은열쇠">은열쇠<select id="pCards"><option value="">없음</option><option value="base">기본 덱</option><option value="slot24">시작 카드 24장</option></select></label></div></fieldset>
+   <fieldset><legend>정책 (탁자에서 사람이 하는 선택)</legend><div class="row"><label class="f">누가 굴리나<select id="pWho"><option value="best">보정 합 큰 사람</option><option value="round">돌아가며</option></select></label><label class="f" title="은열쇠 덱이 있으면 커버를 쓰지 않는 규칙이에요">커버<select id="pCover"><option value="">규칙대로</option><option value="fail">실패를 받침</option><option value="never">안 받침</option></select></label><label class="f">동료<select id="pPartner"><option value="match">조건 맞는 포켓몬</option><option value="any">아무 포켓몬</option><option value="none">늘 혼자</option></select></label><label class="f">초상 능력<select id="pInou"><option value="yes">씀</option><option value="no">안 씀</option></select></label><label class="f">필드 포켓몬<select id="aField" title="판정 · 커버에 쓰는 트레이너당 포켓몬 수 (웹툴 스킬 체크 설정 「필드 포켓몬 수」)"><option value="1">1체 (웹툴 기본)</option><option value="2">2체 (동행 전부)</option></select></label><label class="f" title="길에 붙은 곁방(보물방 등)도 들른다 — 새 방이라 경계도가 올라요">곁방<select id="aSide"><option value="">지나친다</option><option value="1">들른다</option></select></label><label class="f" title="일행이 들고 가는 은열쇠">은열쇠<select id="pCards"><option value="">없음</option><option value="base">기본 덱</option><option value="slot24">시작 카드 24장</option></select></label></div></fieldset>
    <div class="row"><button class="b pri" id="btnRun" title="Ctrl + Enter">돌리기</button><label class="chk"><input type="checkbox" id="save" checked> 기록에 남기기</label><span class="sp"></span><button class="b sm" id="runReset" title="조정 · 정책 칸을 처음 값으로">설정 처음대로</button></div>
    <div id="runBar"></div><div class="small" id="runMsg"></div>
   </div>
@@ -433,7 +433,7 @@ td.n,th.n,.mono{font-variant-numeric:tabular-nums}
  <div class="ovl" id="ptModal" hidden><div class="dlg"><div class="dh"><b id="ptMTitle"></b><span class="sp"></span><button class="b sm" data-ptsel></button><button class="b sm" data-close>닫기</button></div><div class="db" id="ptMBody"></div></div></div>
 </section>
 <section id="t-dg" hidden>
- <div class="dg-top"><label class="f">던전<select id="dgEdSel" style="min-width:200px"></select></label><button class="b" id="dgNew">＋ 새 던전</button><button class="b" id="dgDup">복제</button><button class="b danger" id="dgDel">삭제</button><span class="sp"></span><button class="b" id="dgPr">몬스터 프롬프트 뽑기</button><button class="b" id="dgToRun" title="저장된 이 던전을 「돌리기」 탭에서">이 던전 돌리기</button><button class="b pri" id="dgSave" title="Ctrl + S">저장</button><span class="small" id="dgMsg"></span></div>
+ <div class="dg-top"><label class="f">던전<select id="dgEdSel" style="min-width:200px"></select></label><button class="b" id="dgNew">＋ 새 던전</button><button class="b" id="dgDup">복제</button><button class="b" id="dgFromRoom" title="웹툴 방에 등록된 던전을 야생 시트 · 미궁 포텐셜 · 필드 효과째로 받아요 (방은 읽기만)">웹툴 방에서 받기</button><button class="b danger" id="dgDel">삭제</button><span class="sp"></span><button class="b" id="dgPr">몬스터 프롬프트 뽑기</button><button class="b" id="dgToRun" title="저장된 이 던전을 「돌리기」 탭에서">이 던전 돌리기</button><button class="b pri" id="dgSave" title="Ctrl + S">저장</button><span class="small" id="dgMsg"></span></div>
  <div class="card"><div class="dg-meta"><label class="f">id (파일 이름)<input id="dgId"></label><label class="f">이름<input id="dgName"></label><label class="f">동행 포켓몬 수<select id="dgWn"><option value="1">1체</option><option value="2">2체</option><option value="3">3체</option></select></label><label class="f" style="grid-column:span 2">메모<input id="dgNote" placeholder="테마 · 의도 · 가이드라인 근거"></label><label class="chk" title="캠페인 던전 · 비공개 트레이너를 쓰는 던전은 git 에 안 올라가게 *.private.json 으로 저장"><input type="checkbox" id="dgPriv"> 비공개 (git 에 안 올림)</label></div>
   <div class="dg-grid"><div><div id="dgMap"></div><p class="dg-help" id="dgHelp" style="margin-top:6px">방은 입구부터 화살표 순서로 지나가요. 방을 누르면 오른쪽에서 고치고, 「＋ 뒤에 방」으로 이어 붙여요. 한 방에 체크 → 조우 → 휴식 순으로 함께 둘 수 있어요.</p></div><div class="dg-side" id="dgSide"></div></div></div>
  <div class="card"><details><summary class="small">JSON 으로 보기 · 붙여넣기</summary><textarea id="dgJson" rows="14"></textarea><div class="row" style="margin-top:6px"><button class="b sm" id="dgFromJson">JSON → 편집기</button></div></details></div>
@@ -476,6 +476,7 @@ td.n,th.n,.mono{font-variant-numeric:tabular-nums}
 <script src="/duel.js"></script>
 <script src="/compare.js"></script>
 <script src="/keys.js"></script>
+<script src="/room_dungeon.js"></script>
 <script>
 const $ = (s, r) => (r || document).querySelector(s),
   $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -679,6 +680,7 @@ async function loadState() {
     WILD = null;
     WDB = null;
   }
+  if (first) await PartyBox.moveOld();
   $('#snapInfo').textContent =
     (S.snapshot.sample
       ? '시험용 파티 (제작기 스냅샷 없음 — 「제작기에서 받기」)'
@@ -1296,7 +1298,8 @@ const adjust = () => ({
   bossN: +$('#aBossN').value || 0,
   raidX: $('#aRaidX').value === '' ? null : +$('#aRaidX').value,
   raidMode: $('#aRaidMode').value,
-  fieldMax: +$('#aField').value || 1
+  fieldMax: +$('#aField').value || 1,
+  ...($('#aSide').value ? { side: 1 } : {})
 });
 /* 커버 「규칙대로」 는 값을 보내지 않는다 → 던전 쪽이 은열쇠가 있으면 안 받치고 없으면 받친다 */
 const policy = () => ({
@@ -1320,7 +1323,7 @@ const RUN_FIELDS = [
   'aBossN',
   'aRaidX',
   'aRaidMode'
-].concat(['aField', 'pWho', 'pCover', 'pPartner', 'pInou', 'pCards']);
+].concat(['aField', 'aSide', 'pWho', 'pCover', 'pPartner', 'pInou', 'pCards']);
 /* 던전마다 한 판 길이가 달라 걸리는 시간도 던전마다 기억한다 */
 const runPaceKind = () => 'run:' + $('#dgSel').value + ':' + $('#wn').value + ':' + sel.size;
 function paintRunPace() {
@@ -1452,6 +1455,7 @@ function renderRun(r, job) {
        )}</td></tr>`
    )
    .join('')}</tbody></table></div>
+ ${battleTableHtml(a.perBattle)}
  <details style="margin-top:10px"><summary><b>첫 판 상세</b> <span class="small">(씨앗 ${RUN_OF.seed})</span></summary><div style="margin-top:6px">${r.sample.map(evHtml).join('')}</div></details>`;
 }
 function evHtml(e) {
@@ -1751,6 +1755,7 @@ const RESTKO = r => ({ breath: '숨돌리기', short: '짧은 휴식', mid: '중
 function encMons(enc) {
   const L = [];
   if (!enc) return L;
+  if (enc.room) return roomWildCards(enc);
   if (enc.mix)
     for (const src of enc.mix) {
       if (src.db) L.push({ e: dbById(src.db) || { name: src.db, types: [] } });
@@ -2149,7 +2154,7 @@ function sideHTML() {
  <label class="f">종류<select data-f="t">${Object.entries(TY)
    .map(([v, x]) => `<option value="${v}" ${r.t === v ? 'selected' : ''}>${x.ic} ${x.k}</option>`)
    .join('')}</select></label>
- ${dgGraph() ? `<div class="row"><span class="small">${r.side ? '곁방' : r.alt ? '갈림길 다른 길' : '본길'} · 생성 지도 그대로예요. 순서 · 갈림길은 「던전 생성」 탭에서 다시 뽑거나</span><button class="b sm" data-act="flat">한 줄로 펴기</button><span class="sp"></span>${r.side ? '<button class="b sm danger" data-act="del">곁방 삭제</button>' : ''}</div>` : `<div class="row"><button class="b sm" data-act="left" ${i === 0 ? 'disabled' : ''}>← 앞으로</button><button class="b sm" data-act="right" ${i === DG.rooms.length - 1 ? 'disabled' : ''}>뒤로 →</button><button class="b sm pri" data-act="add">＋ 뒤에 방</button><span class="sp"></span><button class="b sm danger" data-act="del">방 삭제</button></div>`}
+ ${dgGraph() ? `<div class="row"><span class="small">${/^room_/.test(DG.id) ? esc(roomRouteKo(r, DG) || '본길') + ' · 방에 있는 지도 그대로예요.' : (r.side ? '곁방' : r.alt ? '갈림길 다른 길' : '본길') + ' · 생성 지도 그대로예요. 순서 · 갈림길은 「던전 생성」 탭에서 다시 뽑거나'}</span><button class="b sm" data-act="flat">한 줄로 펴기</button><span class="sp"></span>${r.side ? '<button class="b sm danger" data-act="del">곁방 삭제</button>' : ''}</div>` : `<div class="row"><button class="b sm" data-act="left" ${i === 0 ? 'disabled' : ''}>← 앞으로</button><button class="b sm" data-act="right" ${i === DG.rooms.length - 1 ? 'disabled' : ''}>뒤로 →</button><button class="b sm pri" data-act="add">＋ 뒤에 방</button><span class="sp"></span><button class="b sm danger" data-act="del">방 삭제</button></div>`}
  <div class="dg-ev"><div class="row"><b>🎲 스킬 체크</b><span class="sp"></span>${c ? '<button class="b xs ghost" data-act="chk-">체크 빼기</button>' : '<button class="b xs" data-act="chk+">＋ 체크</button>'}</div>
  ${
    c
@@ -2180,42 +2185,48 @@ function sideHTML() {
  }</div>
  <div class="dg-ev"><div class="row"><b>⚔ 야생 조우</b><span class="sp"></span>${r.enc ? '<button class="b xs ghost" data-act="enc-">조우 빼기</button>' : '<button class="b xs" data-act="enc+">＋ 조우</button><button class="b xs" data-act="encT+" title="제작기 트레이너(예: 캠페인 야생 무리)를 그대로 야생으로">＋ 제작기 야생</button>'}</div>
  ${
-   r.enc && r.enc.mix
-     ? (() => {
-         const ms = [];
-         for (const src of r.enc.mix) {
-           const t = trById(String(src.trainer).replace(/^id:/, ''));
-           if (!t) continue;
-           for (const i of src.pick && src.pick.length ? src.pick : t.mons.map((_, k) => k)) if (t.mons[i]) ms.push({ m: t.mons[i], from: t.name });
-         }
-         const N = +r.enc.n || ms.length;
-         const bi = r.enc.boss ? +r.enc.bossAt || 0 : -1;
-         return `<div class="small">여러 트레이너를 섞은 야생 무리 (mix) — 앞에서 ${N}체${r.enc.boss ? ` · ♛ 보스 = ${bi + 1}번째${+r.enc.raid ? ` · 「레이드 배틀 : ${+r.enc.raid}」` : ''}` : ''}. 「돌리기」의 보스방 적 수 · 레이드 X 로 바꿔 볼 수 있어요. 구성은 던전 JSON 에서 고쳐요.</div><div class="dg-strip">${ms.map((x, i) => `<span class="tag" style="background:${tcol((x.m.types || [])[0]).bg};color:${tcol((x.m.types || [])[0]).fg};${i >= N ? 'opacity:.45' : ''}" title="${esc(x.from)}">${i === bi ? '♛ ' : ''}${esc(x.m.name)}</span>`).join('')}</div>`;
-       })()
-     : r.enc && r.enc.trainer
+   r.enc && r.enc.room
+     ? `<div class="small">웹툴 방에서 가져온 야생 ${r.enc.room.mons.length}체 — 시트 · 고유 · 미궁 포텐셜을 그대로 써요. 방에서 고쳤으면 「웹툴 방에서 받기」를 다시 눌러 주세요.</div><div class="dg-strip">${encMons(
+         r.enc
+       )
+         .map(x => `<span class="tag">${x.boss ? '♛ ' : ''}${esc(x.e.name)} ${esc(x.tr)}</span>`)
+         .join('')}</div>`
+     : r.enc && r.enc.mix
        ? (() => {
-           const tid = String(r.enc.trainer).replace(/^id:/, '');
-           const t = trById(tid);
-           return `<label class="f">제작기 트레이너를 야생으로<select data-f="enc.trainer">${S.trainers.map(x => `<option value="id:${esc(x.id)}" ${x.id === tid ? 'selected' : ''}>${esc((x.folder ? x.folder + '/' : '') + x.name)} (${x.n}체)</option>`).join('')}</select></label><label class="f">고를 포켓몬 순번 (쉼표, 비우면 전부 · 0부터)<input data-f="enc.pickTxt" value="${esc((r.enc.pick || []).join(','))}"></label><div class="dg-strip">${
-             t
-               ? (r.enc.pick && r.enc.pick.length ? r.enc.pick : t.mons.map((_, i) => i))
-                   .map(i => t.mons[i])
-                   .filter(Boolean)
-                   .map(
-                     m =>
-                       `<span class="tag" style="background:${tcol((m.types || [])[0]).bg};color:${tcol((m.types || [])[0]).fg}">${m.partner ? '★ ' : ''}${esc(m.name)}</span>`
-                   )
-                   .join('')
-               : '<span class="small bad">스냅샷에 없는 트레이너</span>'
-           }</div><label class="chk"><input type="checkbox" data-f="enc.boss" ${r.enc.boss ? 'checked' : ''}> 보스 방 (첫째 · 파트너가 『와일드 보스』)</label>`;
+           const ms = [];
+           for (const src of r.enc.mix) {
+             const t = trById(String(src.trainer).replace(/^id:/, ''));
+             if (!t) continue;
+             for (const i of src.pick && src.pick.length ? src.pick : t.mons.map((_, k) => k)) if (t.mons[i]) ms.push({ m: t.mons[i], from: t.name });
+           }
+           const N = +r.enc.n || ms.length;
+           const bi = r.enc.boss ? +r.enc.bossAt || 0 : -1;
+           return `<div class="small">여러 트레이너를 섞은 야생 무리 (mix) — 앞에서 ${N}체${r.enc.boss ? ` · ♛ 보스 = ${bi + 1}번째${+r.enc.raid ? ` · 「레이드 배틀 : ${+r.enc.raid}」` : ''}` : ''}. 「돌리기」의 보스방 적 수 · 레이드 X 로 바꿔 볼 수 있어요. 구성은 던전 JSON 에서 고쳐요.</div><div class="dg-strip">${ms.map((x, i) => `<span class="tag" style="background:${tcol((x.m.types || [])[0]).bg};color:${tcol((x.m.types || [])[0]).fg};${i >= N ? 'opacity:.45' : ''}" title="${esc(x.from)}">${i === bi ? '♛ ' : ''}${esc(x.m.name)}</span>`).join('')}</div>`;
          })()
-       : r.enc
-         ? `<label class="f">야생 무리<select data-f="enc.pack">${Object.values(S.wild.packs)
-             .map(p => `<option value="${esc(p.id)}" ${r.enc.pack === p.id ? 'selected' : ''}>${esc(p.name)} (${p.mons.length}체)</option>`)
-             .join(
-               ''
-             )}</select></label><div class="dg-strip">${packChips(r.enc.pack)}</div><label class="chk"><input type="checkbox" data-f="enc.boss" ${r.enc.boss ? 'checked' : ''}> 보스 방으로 센다 (격파율에 들어감)</label>`
-         : '<p class="dg-help">「야생」 탭의 무리를 이 방에 배치해요.</p>'
+       : r.enc && r.enc.trainer
+         ? (() => {
+             const tid = String(r.enc.trainer).replace(/^id:/, '');
+             const t = trById(tid);
+             return `<label class="f">제작기 트레이너를 야생으로<select data-f="enc.trainer">${S.trainers.map(x => `<option value="id:${esc(x.id)}" ${x.id === tid ? 'selected' : ''}>${esc((x.folder ? x.folder + '/' : '') + x.name)} (${x.n}체)</option>`).join('')}</select></label><label class="f">고를 포켓몬 순번 (쉼표, 비우면 전부 · 0부터)<input data-f="enc.pickTxt" value="${esc((r.enc.pick || []).join(','))}"></label><div class="dg-strip">${
+               t
+                 ? (r.enc.pick && r.enc.pick.length ? r.enc.pick : t.mons.map((_, i) => i))
+                     .map(i => t.mons[i])
+                     .filter(Boolean)
+                     .map(
+                       m =>
+                         `<span class="tag" style="background:${tcol((m.types || [])[0]).bg};color:${tcol((m.types || [])[0]).fg}">${m.partner ? '★ ' : ''}${esc(m.name)}</span>`
+                     )
+                     .join('')
+                 : '<span class="small bad">스냅샷에 없는 트레이너</span>'
+             }</div><label class="chk"><input type="checkbox" data-f="enc.boss" ${r.enc.boss ? 'checked' : ''}> 보스 방 (첫째 · 파트너가 『와일드 보스』)</label>`;
+           })()
+         : r.enc
+           ? `<label class="f">야생 무리<select data-f="enc.pack">${Object.values(S.wild.packs)
+               .map(p => `<option value="${esc(p.id)}" ${r.enc.pack === p.id ? 'selected' : ''}>${esc(p.name)} (${p.mons.length}체)</option>`)
+               .join(
+                 ''
+               )}</select></label><div class="dg-strip">${packChips(r.enc.pack)}</div><label class="chk"><input type="checkbox" data-f="enc.boss" ${r.enc.boss ? 'checked' : ''}> 보스 방으로 센다 (격파율에 들어감)</label>`
+           : '<p class="dg-help">「야생」 탭의 무리를 이 방에 배치해요.</p>'
  }</div>
  <div class="dg-ev"><div class="row"><b>☗ 휴식</b><span class="sp"></span>${r.rest ? '<button class="b xs ghost" data-act="rest-">휴식 빼기</button>' : '<button class="b xs" data-act="rest+">＋ 휴식</button>'}</div>
  ${
@@ -2271,6 +2282,7 @@ $('#dgDup').onclick = () => {
   DG.name += ' (복제)';
   renderDg();
 };
+$('#dgFromRoom').onclick = importRoomDungeons;
 $('#dgDel').onclick = async () => {
   if (!DG) return;
   if (!confirm(`던전 「${DG.name}」 파일을 지울까요?`)) return;
@@ -2947,7 +2959,7 @@ function renderBulk() {
 }
 /* ---- 이미지 (10-28 망령 「야생 쪽엔 이미지 생성용 프롬프트 · 만든 녀석을 넣어둘 수 있는 기능」) ----
    야생 = data/wild/img/<id> (/wimg/) · 일행 = PC 캐시에 받아 둔 것만 (/pimg/, 서버가 있을 때만 주소를 줌) */
-const imgSrc = e => (!e || !e.img ? '' : e.img[0] === '/' ? e.img : '/wimg/' + encodeURIComponent(e.img) + '?' + (e.imgAt || ''));
+const imgSrc = e => (!e || !e.img ? '' : /^(\/|https?:)/.test(e.img) ? e.img : '/wimg/' + encodeURIComponent(e.img) + '?' + (e.imgAt || ''));
 function mimg(e, px, ty) {
   const s = imgSrc(e);
   const t = ty || ((e && e.types) || [])[0];

@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'),
   path = require('path');
-const CFG = () => {
+const config = () => {
   const s = fs.readFileSync(path.resolve(__dirname, '..', '..', 'js', 'config.js'), 'utf8');
   const u = s.match(/supabaseUrl:"([^"]+)"/)[1],
     k = s.match(/supabaseKey:"([^"]+)"/)[1],
@@ -11,7 +11,7 @@ const CFG = () => {
   return { url: u, key: k, table: t };
 };
 async function docs(kind) {
-  const c = CFG();
+  const c = config();
   const out = [];
   let from = 0;
   const PAGE = 1000;
@@ -30,7 +30,7 @@ async function docs(kind) {
 /* 11-02 망령 「시뮬레이팅 대상을 미사그 캠퍼스의 객원으로」: 세션 노트(nt_camp · nt_docs, 공개 시트만)에서 「미사그」 캠페인의 시트 분류(cls)를 읽는다.
    시트 id = 제작기 트레이너 id. cls 가 'guest' 면 객원. 실패해도 스냅샷은 그대로 받는다(notes 없음 → 예전 시험 일행) */
 async function notesCls() {
-  const c = CFG();
+  const c = config();
   const h = { apikey: c.key, Authorization: 'Bearer ' + c.key };
   const camps = await (await fetch(`${c.url}/rest/v1/nt_camp?select=id,name`, { headers: h })).json();
   const camp = (camps || []).find(x => /미사그/.test(x.name || ''));
@@ -67,4 +67,4 @@ async function fetchAll(outFile) {
     file: outFile
   };
 }
-module.exports = { fetchAll, docs, notesCls };
+module.exports = { config, fetchAll, docs, notesCls };

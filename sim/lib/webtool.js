@@ -256,6 +256,7 @@ function load(W) {
     'fieldHOk',
     'faHoldOps',
     'fieldAuto',
+    'syncWatch',
     'semiOf',
     'stKoU',
     'chargeVanish',

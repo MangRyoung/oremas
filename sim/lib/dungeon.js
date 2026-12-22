@@ -11,7 +11,8 @@ const fs = require('fs'),
   path = require('path');
 const SK = require('./skill.js'),
   BT = require('./battle.js'),
-  WD = require('./wild.js');
+  WD = require('./wild.js'),
+  RD = require('./room_dungeon.js');
 const DIR = path.resolve(__dirname, '..', 'data', 'dungeons');
 const REST = {
   long: { hp: 'full', revive: 1, cure: 1, tired: 1, care: 1, inou: 1, inj: 2 },
@@ -328,6 +329,7 @@ async function run(W, dg, parties, opt) {
   const rng = opt.rng || BT.mkRng(opt.seed || 1);
   const pol = Object.assign(
     { who: 'best', cover: opt.cards && !(opt.adjust && +opt.adjust.coverOn) ? 'never' : 'fail', partner: 'match', inou: 'yes' },
+    dg.policy || {},
     opt.policy || {}
   ); /* 11-01 23:56 망령: 은열쇠 덱이 있으면 커버 없음 (adj.coverOn 1 이면 켬) */
   const adj = Object.assign(
@@ -1158,6 +1160,10 @@ async function run(W, dg, parties, opt) {
       m.states[sub.st] = +sub.cnt > 0 ? +sub.cnt : sub.st === 'Sleep' ? 2 : sub.st === 'Confusion' ? 3 : 1000;
       L.push(`${m.name} 「${sub.st}」`);
     }
+    if (sub.fut) {
+      pend.fut = (m || ms[0] || {}).id || '';
+      L.push('다음 배틀에 「미래예지」 예고');
+    }
     if (sub.rk) {
       for (const k in sub.rk) P.debt.rk[k] = (P.debt.rk[k] || 0) + (+sub.rk[k] || 0);
       L.push('랭크 ' + JSON.stringify(sub.rk));
@@ -1223,7 +1229,11 @@ async function run(W, dg, parties, opt) {
   /* 조우 */
   const doBattle = async (room, enc) => {
     let wild;
-    if (enc.mix) {
+    if (enc.room) {
+      /* 12-22 웹툴 방에서 가져온 야생 (room_dungeon.js) — 시트 그대로, 경계도 · 조정으로 오른 레벨만 더한다 */
+      wild = RD.wildOf(W, enc.room, (+adj.wildLv || 0) + pend.foeLv + alLv() + (enc.boss ? pend.bossLv + alBoss() : 0));
+      pend.foeLv = 0;
+    } else if (enc.mix) {
       /* 여러 트레이너의 포켓몬을 섞은 야생 무리: mix:[{trainer,pick}], 순서대로 이어 붙여 앞에서 n 체(보스 방은 adjust.bossN 이 우선). bossAt 번째가 『와일드 보스』(×1.5), raid:X 면 「레이드 배틀 : X」 */
       if (!opt.wildFrom && enc.mix.some(m => !m.sp && !m.db)) throw new Error('스냅샷 야생을 쓸 수 없음 (wildFrom 없음)');
       const lvAdd = (+enc.lvAdd || 0) + (+adj.wildLv || 0) + (enc._extra ? 0 : pend.foeLv) + (enc.boss ? pend.bossLv + alBoss() : 0) + alLv();
@@ -1330,12 +1340,14 @@ async function run(W, dg, parties, opt) {
           .map(m => {
             const x = clone(m);
             x.rank = Object.assign({}, P.debt.rk);
+            if (pend.fut === m.id) RD.pendFuture(x, wild.mons[0]);
             return x;
           });
         P.debt.rk = {};
         return { trainer: t, mons };
       })
       .filter(p => p.mons.length);
+    pend.fut = '';
     if (!parties.length) return null;
     /* 11-04 망령 「던전 야생전은 보스방까지 늘 2:2」 — 웹툴 encounter 와 같게: 에리어 = min(2, 야생 수 · 우리 수), adj.fmt 로만 바꾼다 */ const fmt =
       +adj.fmt ||
@@ -1394,7 +1406,9 @@ async function run(W, dg, parties, opt) {
       pool: adj.ordScope === 'dungeon' ? pool : null,
       poolBoss: !!enc.boss,
       poolInit: pool0,
-      cards
+      cards,
+      stage: dg.field,
+      sync: !!enc.room
     });
     if (cards) for (const c of cards.list) if (c.used) cUse(c.P, c.k, false);
     /* 결과를 시트로 */ for (const P of party)
@@ -1459,7 +1473,9 @@ async function run(W, dg, parties, opt) {
       kos: r.kos.filter(k => k.side === 'left').length,
       wildKos: r.kos.filter(k => k.side === 'right').length,
       used,
-      hpAfter: party.map(P => P.mons.map(m => +(m.hp.cur / m.hp.max).toFixed(2)))
+      hpAfter: party.map(P => P.mons.map(m => +(m.hp.cur / m.hp.max).toFixed(2))),
+      fought: r.left.filter(x => x.fought).map(x => x.name),
+      koBy: r.kos.filter(k => k.side === 'right' && k.by).map(k => k.by)
     };
     say(rec);
     return rec;
@@ -1915,7 +1931,9 @@ async function run(W, dg, parties, opt) {
       ci++;
       /* checkEvery 2 = 체크를 하나 걸러 하나만 (제시 횟수를 줄이는 실험) */ if (adj.checkEvery <= 1 || ci % adj.checkEvery === 1) {
         care();
-        doCheck(room, room.check);
+        const rolled = doCheck(room, room.check);
+        /* 12-22 방에서 가져온 던전: 이 체크를 성공하면 열리는 길(room.opens)에 바로 다녀온다 */
+        if (rolled && rolled.ri >= 3 && room.opens) route.splice(route.indexOf(rid) + 1, 0, ...room.opens);
         alWatch(room);
       }
       if (pend.al >= 100) {
@@ -2044,6 +2062,15 @@ async function run(W, dg, parties, opt) {
     faintedEnd: party.reduce((a, P) => a + P.mons.filter(m => m.hp.cur <= 0).length, 0),
     monsTotal: party.reduce((a, P) => a + P.mons.length, 0),
     checkRows: checks.map(c => ({ l: c.label, t: c.target, ri: c.ri, ri0: c.ri0, w: c.who, p: c.partner, m: c.mode, cv: c.cover ? 1 : 0 })),
+    battleRows: battles.map(b => ({
+      l: (dg.rooms.find(r => r.id === b.room) || {}).name || b.room,
+      win: b.win ? 1 : 0,
+      t: b.turns,
+      kos: b.kos,
+      hp: b.hpAfter.flat(),
+      out: b.fought,
+      by: b.koBy
+    })),
     party: party.map(P => ({ name: P.trainer.name, ranks: P.trainer.ranks, stats: P.stats })),
     events: opt.events ? ev : undefined
   };
