@@ -308,7 +308,7 @@
         if (im && !im.complete) im.addEventListener('load', pos, { once: true });
       }
     }
-    /* 10-26 망령: 말풍선이 말하는 쪽 얼굴을 가렸다(사진 액자 · 세로가 짧은 카드 그림 모두). ① 말풍선을 맨 아래로 ② 액자 · 카드는 말풍선 위에 세움(위 버튼 줄 밑까지, 모자라면 조금 줄여서) ③ 무대가 낮아 위에 설 자리가 없으면 그림은 바닥에, 말풍선은 그 옆에 */ {
+    /* 10-26 망령: 말풍선이 말하는 쪽 얼굴을 가렸다(사진 액자 · 세로가 짧은 카드 그림 모두). ① 말풍선을 맨 아래로 ② 그래도 가리면 그 옆에. 그림은 크기 · 자리를 건드리지 않는다(12-23: 초상도 바닥까지 닿는 칸이라 스탠딩과 같게) */ {
       const adj = () => {
         const stg = $('#rpstage', el),
           sb = $('#stands', el);
@@ -322,66 +322,22 @@
           }
           dlg.removeAttribute('data-adj');
         }
-        sb.querySelectorAll('.stand[data-adj-b]').forEach(x => {
-          x.style.bottom = '';
-          x.removeAttribute('data-adj-b');
-        });
-        sb.querySelectorAll('.stand img[data-adj-h]').forEach(x => {
-          x.style.maxHeight = '';
-          x.removeAttribute('data-adj-h');
-        });
         const sp = sb.querySelector('.stand.on.portrait') || sb.querySelector('.stand.on');
         if (!sp || !dlgHtml || dlg.style.display === 'none' || !dlg.classList.contains('skin') || !dlg.offsetWidth) return;
         const im = sp.querySelector('img');
         if (!im) return;
         const S = stg.getBoundingClientRect();
         let D = dlg.getBoundingClientRect();
-        let P = im.getBoundingClientRect();
+        const P = im.getBoundingClientRect();
         if (!P.height) return;
-        /* 스탠딩은 크기를 절대 건드리지 않는다(832×1216 같은 전신 그림이 비율만 보고 카드로 몰려 줄어들었다) — 줄이고 올리는 건 사진 액자만 */ const short =
-          sp.classList.contains('portrait');
-        const h0 = P.height;
-        const cur = parseFloat(getComputedStyle(sp).bottom) || 0;
-        const T0 = (() => {
-          let t = S.top;
-          for (const e of stg.querySelectorAll(':scope>#rpbtns,:scope>.rpbtns,:scope>.stagetags')) {
-            const q = e.getBoundingClientRect();
-            if (q.height && q.left < P.right && q.right > P.left) t = Math.max(t, q.bottom);
-          }
-          return t;
-        })();
-        const setH = h => {
-          h = Math.round(h);
-          if (h < h0 - 1) {
-            im.style.maxHeight = h + 'px';
-            im.setAttribute('data-adj-h', '1');
-          }
-          P = im.getBoundingClientRect();
-        };
-        const putBottom = y => {
-          sp.style.bottom = Math.round(cur + (P.bottom - y)) + 'px';
-          sp.setAttribute('data-adj-b', '1');
-          P = im.getBoundingClientRect();
-        };
-        const face = () => P.top + P.height * (short ? 0.62 : 0.32);
+        const face = () => P.top + P.height * (sp.classList.contains('portrait') ? 0.55 : 0.32);
         const hit = () => D.left < P.right - 6 && D.right > P.left + 6 && D.top < face() && D.bottom > P.top + 4;
-        const under = () => short && P.top < T0 - 2;
-        if (!hit() && !under()) return;
+        if (!hit()) return;
         dlg.style.top = 'auto';
         dlg.style.bottom = '4px';
         dlg.setAttribute('data-adj', 'b');
         D = dlg.getBoundingClientRect();
-        if (!hit() && !under()) return;
-        if (short) {
-          const roomV = D.top - 6 - T0;
-          if (roomV >= Math.min(h0, 96)) {
-            setH(Math.min(h0, roomV));
-            putBottom(D.top - 6);
-            return;
-          }
-          setH(Math.min(h0, S.bottom - 4 - T0));
-          putBottom(S.bottom - 4);
-        }
+        if (!hit()) return;
         const w = D.width,
           W = S.width,
           pl = P.left - S.left,
@@ -663,7 +619,10 @@
     requestAnimationFrame(() => standFit(img));
   }
   function standPut(img, k) {
-    img.style.transform = (img.dataset.fl === '1' ? 'scaleX(-1) ' : '') + (k !== 1 ? `scale(${k})` : '');
+    /* 초상 칸은 그림이 아니라 칸째로 키운다 (--ptk, css 의 .stand.portrait) */
+    const card = img.closest('.stand.portrait');
+    if (card) card.style.setProperty('--ptk', k);
+    img.style.transform = (img.dataset.fl === '1' ? 'scaleX(-1) ' : '') + (k !== 1 && !card ? `scale(${k})` : '');
   }
   /* 10-23 망령: 키운 스탠딩(인물 크기 × 내 설정 스탠딩 크기)이 무대 위로 넘치면 넘치지 않을 만큼만 키운다 (발밑 기준이라 머리가 잘리던 것) */
   function standFit(img) {
@@ -683,6 +642,14 @@
     clearTimeout(standFit.t);
     standFit.t = setTimeout(() => document.querySelectorAll('#stands .stand img').forEach(standFit), 120);
   });
+  /* 초상(테 두른 컷인 칸)으로 설지, 전신 스탠딩으로 설지 — 등록할 때 정한 종류(kind)가 먼저, 없으면 그림의 가로세로 비로.
+     12-23: 초상 칸은 같은 그림을 흐리게 깐 바탕(.ptbg)을 쓴다 */
+  function standShape(ch, img, kind) {
+    if (!kind && !(img.complete && img.naturalWidth)) return;
+    const portrait = kind ? kind === 'portrait' : img.naturalHeight / img.naturalWidth < 1.45;
+    ch.classList.toggle('portrait', portrait);
+    ch.querySelector('.ptbg').style.backgroundImage = portrait ? `url('${cssu(img.src)}')` : '';
+  }
   function syncStands(box, slots, manual) {
     const want = {};
     const pr = dqRow(),
@@ -721,21 +688,19 @@
         ch.dataset.slot = s;
         ch.dataset.key = w.key;
         ch.className = `stand ${s} in`;
-        ch.innerHTML = `<img alt=""><div class="stname"></div>`;
+        ch.innerHTML = `<div class="ptbg"><b><i></i></b></div><img alt=""><div class="stname"></div>`;
         box.appendChild(ch);
       }
       const img = ch.querySelector('img');
       if (img.getAttribute('src') !== w.src) {
         img.src = w.src;
-        ch.classList.remove('portrait');
         img.onload = () => {
-          const k = ch.dataset.kind || (img.naturalHeight / Math.max(1, img.naturalWidth) < 1.45 ? 'portrait' : 'stand');
-          ch.classList.toggle('portrait', k === 'portrait');
+          standShape(ch, img, ch.dataset.kind);
+          standPut(img, +img.dataset.k || 1);
         };
       }
       ch.dataset.kind = w.kind || '';
-      if (w.kind) ch.classList.toggle('portrait', w.kind === 'portrait');
-      else if (img.complete && img.naturalWidth) ch.classList.toggle('portrait', img.naturalHeight / img.naturalWidth < 1.45);
+      standShape(ch, img, w.kind);
       {
         const bu = !!w.waist && !ch.classList.contains('portrait');
         ch.classList.toggle('bust', bu);
