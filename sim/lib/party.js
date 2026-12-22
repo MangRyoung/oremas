@@ -31,10 +31,10 @@ function folderChain(snap, fid) {
 function list(snap) {
   return (snap.trainers || []).map(t => {
     const d = dOf(t);
-    const n = (snap.pokemon || []).filter(p => {
+    const own = (snap.pokemon || []).filter(p => {
       const pd = dOf(p);
       return (d.pids || []).includes(p.id) || pd.tid === t.id || (p.data && p.data.tid === t.id);
-    }).length;
+    });
     const ch = folderChain(snap, d.folder);
     return {
       id: t.id,
@@ -47,20 +47,37 @@ function list(snap) {
       kind: d.kind || 'pc',
       solo: d.solo || false,
       priv: !!d.priv,
-      n
+      n: own.length,
+      subs: own.filter(p => dOf(p).sub && !dOf(p).awaken).map(p => ({ id: p.id, name: dOf(p).name || '' }))
     };
   });
 }
-/* 이름 · id · 폴더로 고른다. sel: 'id:xxx' | '폴더/이름' | '이름' | '폴더/*' */
-function pick(win, snap, sel) {
+/* 일행 한 사람을 가리키는 글: 'id:트레이너' 뒤에 '+포켓몬 id' 를 붙이면 그 포켓몬(서브)을 서브 각성체 대신 데려간다 */
+const splitKey = key => {
+  const [who, sub] = String(key).split('+');
+  return { who, sub: sub || '' };
+};
+/* 이름 · id · 폴더로 고른다. sel: 'id:xxx' | 'id:xxx+서브 id' | '폴더/이름' | '이름' | '폴더/*' */
+function pick(win, snap, key) {
   const L = list(snap);
+  const { who: sel, sub } = splitKey(key);
   let hits;
   if (/^id:/.test(sel)) hits = L.filter(x => x.id === sel.slice(3));
   else if (sel.includes('/')) {
     const [fo, nm] = sel.split('/');
     hits = L.filter(x => x.folder === fo && (nm === '*' || x.name === nm));
   } else hits = L.filter(x => x.name === sel);
-  return hits.map(h => build(win, snap, h.id));
+  return hits.map(h => build(win, snap, h.id, { sub }));
+}
+/* 12-22 망령 「서브 교체도 테스트 해보고」: 서브를 데려가면 서브 각성체(각성 (보조) = 'c' · 없으면 뒤쪽) 자리에 서브가 들어간다 — 늘 2체 (웹툴 07_battle_link twoPids 와 같게) */
+const twoOut = aw => (aw.length > 1 ? aw.find(m => m.awaken === 'c') || aw[aw.length - 1] : null);
+function twoMons(mons, subId) {
+  const aw = mons.filter(m => m.awaken).slice(0, 2);
+  if (!subId) return aw;
+  const sub = mons.find(m => m.id === subId && m.sub && !m.awaken);
+  if (!sub) throw new Error('서브로 체크된 포켓몬이 아님: ' + subId);
+  const out = twoOut(aw);
+  return [...aw.filter(m => m !== out), sub];
 }
 /* opt.lvAdd: 포켓몬 문서의 dist(레벨 보정)에 더한다 — 야생으로 쓸 때 레벨 가감용 */
 function build(win, snap, tid, opt) {
@@ -82,9 +99,8 @@ function build(win, snap, tid, opt) {
   const td = dOf(tdoc);
   const isMisag = !!td.misag || folderChain(snap, td.folder).some(x => x.rule === 'misag');
   if (isMisag && opt.two !== false) {
-    const aw = r.mons.filter(m => m.awaken);
-    if (aw.length) {
-      r.mons = aw.slice(0, 2);
+    if (r.mons.some(m => m.awaken)) {
+      r.mons = twoMons(r.mons, opt.sub);
       for (const m of r.mons) m.partner = false;
       r.trainer.two = true;
     } else r.trainer.twoMissing = true;
@@ -345,4 +361,4 @@ function testPool(snap, o) {
     .sort()
     .map(id => 'id:' + id);
 }
-module.exports = { readSnap, list, pick, build, wild, wildFrom, isPrivate, orders, autoPick, SNAP, testPool, guestIds, OLD_POOL };
+module.exports = { readSnap, list, splitKey, twoOut, pick, build, wild, wildFrom, isPrivate, orders, autoPick, SNAP, testPool, guestIds, OLD_POOL };

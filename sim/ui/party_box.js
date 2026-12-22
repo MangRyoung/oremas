@@ -18,7 +18,7 @@ const Keep = {
 const PartyBox = {
   list: () => S.groups || [],
   async save(name, ids, wn) {
-    S.groups = await api('groupSave', { name, ids, wn });
+    S.groups = await api('groupSave', { name, ids, wn, subs: SubPick.pickedOf(ids) });
   },
   async drop(name) {
     S.groups = await api('groupDrop', { name });
@@ -30,7 +30,8 @@ const PartyBox = {
     if (old.length) localStorage.removeItem('sim_groups');
   },
   html(ids) {
-    const same = g => g.ids.length === ids.length && g.ids.every(id => ids.includes(id));
+    const subs = SubPick.pickedOf(ids);
+    const same = g => g.ids.length === ids.length && g.ids.every(id => ids.includes(id) && (subs[id] || '') === ((g.subs || {})[id] || ''));
     const chips = this.list().map(
       g =>
         `<span class="chip ${same(g) ? 'on' : ''}" data-grp="${esc(g.name)}" title="${esc(g.ids.map(id => (trById(id) || { name: '(없는 사람)' }).name).join(' · '))}">${esc(g.name)} <span class="rks">${g.ids.length}명</span> <span data-grpdel="${esc(g.name)}" role="button" aria-label="묶음 지우기" class="chip-x">✕</span></span>`

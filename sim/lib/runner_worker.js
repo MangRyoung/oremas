@@ -31,7 +31,8 @@ async function dungeonRun(task) {
 function battleSide(side, tag) {
   if (side.pack) return WD.build(W, side.pack);
   const parties = side.party.map(key => {
-    const src = side.two == null ? pickOne(key)[0] : P.build(W, snap, key.replace(/^id:/, ''), { two: !!side.two });
+    const { who, sub } = P.splitKey(key);
+    const src = side.two == null ? pickOne(key)[0] : P.build(W, snap, who.replace(/^id:/, ''), { two: !!side.two, sub });
     const trainer = Object.assign({}, src.trainer);
     P.orders(W, trainer, { mons: src.mons });
     if (tag) trainer.id += tag;

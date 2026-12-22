@@ -104,6 +104,7 @@ function start(opt) {
         return d.tid === t.id || (dOf(td).pids || []).includes(p.id);
       });
       const r = P.build(W, S, t.id);
+      const out = r.trainer.two ? P.twoOut(r.mons) : null;
       return {
         img: pimg(imgOf(dOf(td))),
         aw: pks
@@ -118,6 +119,7 @@ function start(opt) {
         mons: r.mons.map(m => ({
           img: pimg(imgOf(dOf(pks.find(p => p.id === m.id || p.id === m.pid || dOf(p).name === m.name)))),
           name: m.name,
+          out: m === out,
           lv: m.lv,
           types: (m.typesKo || []).filter(x => x && x !== '-'),
           stats: m.stats,

@@ -48,6 +48,8 @@ node bin/sim.js report                                   records/*.summary.json 
 | 피드백 · 확률표 · 설계도 · 은열쇠 카드풀 | 문서와 표 |
 
 - 「묶음」: 지금 고른 일행을 이름 붙여 두었다가 돌리기 · 모의전에서 다시 부른다. 묶음은 `data/party_groups.private.json`(git 제외)에 남아 어느 브라우저에서나 같고, 돌리기 설정은 이 브라우저에만 남는다(localStorage).
+- 「○○ 서브」 단추: 미사그 2체에서 서브 각성체 대신 제작기의 「서브」 포켓몬을 데려간다(누를 때마다 안 바꿈 → 서브 ① → 서브 ②). 묶음에 같이 남고, 명령줄에서는 `--party "id:트레이너+서브 id,…"`.
+- 4식 · 6령은 저마다 「2체 기준」에서 고른 것을 던전 단위로 합쳐 쓴다(종류마다 고른 횟수만).
 - 던전 탭 「웹툴 방에서 받기」: 방 링크나 방 id 를 넣으면 그 방에 등록된 던전을 모두 `room_<던전 id>.private.json` 으로 받는다(방은 읽기만). 다시 누르면 지금 방 모양으로 갈아 끼운다. 돌린 결과에는 「배틀마다」 표(승률 · 턴 · 빈사 · 나선 포켓몬 · 쓰러뜨린 몫)가 나온다.
 - 단축키: Ctrl+Enter 돌리기/붙이기 · Ctrl+S 그 탭 저장 · Esc 창 닫기.
 - 「흔들림 ±n%p」 는 그 판 수에서 승률이 우연히 흔들리는 폭(95%)이다. 이보다 작은 차이는 다르다고 읽지 않는다.
@@ -64,7 +66,7 @@ node bin/sim.js report                                   records/*.summary.json 
 | `lib/runner.js` · `lib/runner_worker.js` | 여러 판을 일꾼(worker_threads)에 나눠 주고 차례대로 모은다. 자료 파일이 바뀌면 일꾼을 새로 띄운다 |
 | `lib/battle_stats.js` | 모의전 여러 판 → 승률 · 턴 · 포켓몬마다 준 대미지/쓰러뜨림 |
 | `ui/index.html` · `ui/sim_ui.css` | 화면 본체. 새 기능은 여기에 보태지 말고 `ui/*.js` 로 |
-| `ui/jobs.js` · `party_box.js` · `edits.js` · `duel.js` · `compare.js` · `keys.js` · `room_dungeon.js` | 진행 막대 · 묶음과 설정 기억 · 저장 안 한 편집 지키기 · 모의전 탭 · 기록 견주기 · 단축키 · 웹툴 방 던전 받기와 「배틀마다」 표. **본 스크립트보다 먼저 읽히므로 맨 위층에서는 함수만 정의한다**(`$` · `pct` 는 아직 없다) |
+| `ui/jobs.js` · `party_box.js` · `subs.js` · `edits.js` · `duel.js` · `compare.js` · `keys.js` · `room_dungeon.js` | 진행 막대 · 묶음과 설정 기억 · 서브 고르기 · 저장 안 한 편집 지키기 · 모의전 탭 · 기록 견주기 · 단축키 · 웹툴 방 던전 받기와 「배틀마다」 표. **본 스크립트보다 먼저 읽히므로 맨 위층에서는 함수만 정의한다**(`$` · `pct` 는 아직 없다) |
 | `lib/env.js` | 웹툴 `data/*.js` · `js/engine/*.js` · 제작기 `js/fx/*.js` 를 브라우저 없이 읽는다 (index.html 과 같은 순서) |
 | `lib/fetch.js` | Supabase REST 로 제작기 문서를 받아 스냅샷으로 |
 | `lib/party.js` | 스냅샷 → 배틀용 파티 (웹툴 `import.js` 의 `party()` 그대로) |
@@ -76,6 +78,7 @@ node bin/sim.js report                                   records/*.summary.json 
 | `lib/dungeon.js` | 던전 진행기 — 방 순서대로 체크 · 조우 · 휴식, 일행 상태(HP · 상태 · 지침 · 부상 · 이능 · 묘수 · 돌봄 · 4식6령 차감) 추적 |
 | `lib/report.js` | 기록 집계 → HTML · Markdown |
 | `lib/gen.js` | 던전 무작위 생성기 — 난이도(쉬움 · 보통 · 어려움) + 손잡이(사전 배틀 · 야생 수 · 레벨 · 휴식 · 체크 수 · 목표치 · 패널티 표 · 경계도). 가이드라인은 `records/feedback.md` 「던전 랜덤 생성 가이드라인」 |
+| `lib/ordpool.js` | 던전 단위 4식 · 6령 (고른 것 그대로 합치기 · 패널티 · 휴식) |
 | `lib/room_dungeon.js` · `lib/groups.js` | 웹툴 방에 등록된 던전 → 시뮬 던전(야생 · 길 · 필드 효과) · 일행 묶음 파일 |
 | `lib/autogen.js` | **던전 자동 생성** — 난이도 하나로 가이드라인대로(generate) · 웹툴 던전 탭 꼴로(toWebtool). 화면 「자동 생성」 탭. 규칙 문서 `docs/던전_자동생성.md` |
 | `lib/calib.js` | 생성기 맞추기 — 손잡이 격자마다 던전 g개 × 3인 조합 t개 × n판 → 승률 · 경계도 단계별 승률 |

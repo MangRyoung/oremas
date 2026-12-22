@@ -15,7 +15,7 @@ const Duel = {
   log: { lines: [], seed: 0, only: 'all', who: '' }
 };
 const duelFieldIds = ['duWn', 'duTwo', 'duFormat', 'duN', 'duLeagueN', 'duSeed', 'duMax'];
-const duelKey = id => 'id:' + id;
+const duelKey = id => SubPick.keyOf(id);
 const duelName = id => (trById(id) || { name: '(없는 사람)' }).name;
 
 /* ---- 고르기 ---- */
@@ -35,7 +35,7 @@ function toggleDuel(id) {
   renderDuel();
 }
 const duelChip = (id, where) =>
-  `<span class="chip on" data-duout="${esc(id)}" data-from="${where}" title="빼기">${esc(duelName(id))} <span class="rks">${STATS.map(s => ((trById(id) || {}).ranks || {})[s] || '-').join('/')}</span> ✕</span>`;
+  `<span class="chip on" data-duout="${esc(id)}" data-from="${where}" title="빼기">${esc(duelName(id))} <span class="rks">${STATS.map(s => ((trById(id) || {}).ranks || {})[s] || '-').join('/')}</span> ✕</span>${SubPick.button(trById(id))}`;
 function duelSideHtml(side) {
   const { party, pack } = Duel[side];
   const packs = Object.values(S.wild.packs).map(
@@ -85,6 +85,7 @@ function renderDuel() {
     $('#duGroups'),
     duelPicked(),
     g => {
+      SubPick.put(g.ids, g.subs);
       setDuelPicked(g.ids.filter(id => trById(id)));
       renderDuel();
     },
@@ -146,7 +147,9 @@ const partKo = job => (job && job.stopped ? ' · 멈춘 데까지' : job && !('r
 
 /* ---- 결과: 한 짝 ---- */
 const sideTitle = side =>
-  Duel.body[side].pack ? S.wild.packs[Duel.body[side].pack].name : Duel.body[side].party.map(key => duelName(key.slice(3))).join(' · ');
+  Duel.body[side].pack
+    ? S.wild.packs[Duel.body[side].pack].name
+    : Duel.body[side].party.map(key => SubPick.nameOf(key.slice(3).split('+')[0])).join(' · ');
 function winBarHtml(r) {
   const part = (cls, share) => (share ? `<i class="${cls}" style="width:${share * 100}%"></i>` : '');
   /* 반올림한 셋이 늘 100% 가 되게 오른쪽은 나머지로 */

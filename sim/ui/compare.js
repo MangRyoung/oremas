@@ -112,10 +112,11 @@ function replayRecord(id) {
   const lost = [];
   if (S.dungeons[r.dungeon]) $('#dgSel').value = r.dungeon;
   else lost.push('던전');
-  const byKey = key => S.trainers.find(t => t.id === key.replace(/^id:/, '') || t.name === key);
-  const people = (r.party || []).map(byKey);
+  const parts = (r.party || []).map(key => key.replace(/^id:/, '').split('+'));
+  const people = parts.map(([who]) => S.trainers.find(t => t.id === who || t.name === who));
   if (people.some(t => !t)) lost.push('일행 일부');
   sel = new Set(people.filter(Boolean).map(t => t.id));
+  people.forEach((t, i) => t && SubPick.put([t.id], { [t.id]: parts[i][1] }));
   fillFields(ADJ_FIELDS, r.adjust);
   fillFields(POLICY_FIELDS, r.policy);
   KeepFields.put($('#pCards'), r.cards || '');

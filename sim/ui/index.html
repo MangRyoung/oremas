@@ -472,6 +472,7 @@ td.n,th.n,.mono{font-variant-numeric:tabular-nums}
 <script src="/lib/artprompt.js"></script>
 <script src="/jobs.js"></script>
 <script src="/party_box.js"></script>
+<script src="/subs.js"></script>
 <script src="/edits.js"></script>
 <script src="/duel.js"></script>
 <script src="/compare.js"></script>
@@ -730,6 +731,7 @@ function toggleSel(id) {
 function renderGroups() {
   const take = g => {
     sel = new Set(g.ids.filter(trById));
+    SubPick.put(g.ids, g.subs);
     if (g.wn) $('#wn').value = g.wn;
     redrawParty();
   };
@@ -752,8 +754,7 @@ const saveHidf = () => {
 let SHOWHID = false;
 const visT = () => S.trainers.filter(t => !HIDF.has(fgOf(t)) || sel.has(t.id));
 const goMons = (t, wn) =>
-  (t.mons || [])
-    .slice()
+  SubPick.mons(t)
     .sort((a, b) => (b.partner ? 1 : 0) - (a.partner ? 1 : 0))
     .slice(0, wn)
     .map(m => m.name);
@@ -793,7 +794,7 @@ function renderTrainers() {
       picked
         .map(
           t =>
-            `<span class="chip on" data-unsel="${esc(t.id)}" title="빼기">${esc(t.name)} <span class="rks">${goMons(t, wn).map(esc).join(' · ') || '포켓몬 없음'}</span> ✕</span>`
+            `<span class="chip on" data-unsel="${esc(t.id)}" title="빼기">${esc(t.name)} <span class="rks">${goMons(t, wn).map(esc).join(' · ') || '포켓몬 없음'}</span> ✕</span>${SubPick.button(t)}`
         )
         .join('')
     : '<span class="small">아직 아무도 없어요 — 아래 카드를 눌러 넣어요.</span>';
@@ -811,7 +812,7 @@ $('#wn').onchange = () => {
   renderTrainers();
   if (typeof renderPt === 'function') renderPt();
 };
-const partySel = () => [...sel].map(id => 'id:' + id);
+const partySel = () => [...sel].map(id => SubPick.keyOf(id));
 let PTQ = '',
   PTF = '',
   PTS = 'folder';
@@ -883,7 +884,7 @@ function renderPt() {
       .filter(Boolean)
       .map(
         t =>
-          `<span class="chip on" data-unsel="${esc(t.id)}" title="빼기">${esc(t.name)} <span class="rks">${STATS.map(s => t.ranks[s] || '-').join('/')}</span> ✕</span>`
+          `<span class="chip on" data-unsel="${esc(t.id)}" title="빼기">${esc(t.name)} <span class="rks">${STATS.map(s => t.ranks[s] || '-').join('/')}</span> ✕</span>${SubPick.button(t)}`
       )
       .join('') +
     (sel.size
@@ -1358,7 +1359,7 @@ async function runDungeon() {
   if ($('#btnRun').disabled) return;
   const body = runBody();
   const stale = DG && DG.id === body.dungeon && Edits.dirty('dg');
-  RUN_OF = { title: (S.dungeons[body.dungeon] || {}).name, who: [...sel].map(id => trById(id).name), seed: body.seed };
+  RUN_OF = { title: (S.dungeons[body.dungeon] || {}).name, who: [...sel].map(id => SubPick.nameOf(id)), seed: body.seed };
   $('#runMsg').textContent = stale ? '던전 탭의 저장 안 한 편집은 빼고 돌려요.' : '';
   $('#btnRun').disabled = true;
   let shown = false;
@@ -3950,6 +3951,10 @@ $('#btnFetch').onclick = async () => {
   }
   $('#btnFetch').disabled = false;
 };
+SubPick.init(() => {
+  redrawParty();
+  renderDuel();
+});
 initDuel();
 initCompare();
 initKeys();

@@ -74,7 +74,10 @@ function dungeonName(id) {
 }
 function partyKo(party, trainers) {
   const by = {};
-  for (const t of trainers || []) by[t.id] = t.name;
+  for (const t of trainers || []) {
+    by[t.id] = t.name;
+    for (const s of t.subs || []) by[t.id + '+' + s.id] = `${t.name}(서브 ${s.name})`;
+  }
   return (party || []).map(s => {
     s = String(s);
     if (s.startsWith('id:')) return by[s.slice(3)] || s.slice(3).slice(0, 6) + '…';
