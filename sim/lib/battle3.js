@@ -496,6 +496,16 @@ async function runBattle(W, opt) {
     const own = pickIn(self.side, 1, self.tid).filter(x => x.tid === self.tid)[0] || pickIn(self.side, 1)[0];
     return (own && list.find(x => x.id === own.id)) || null;
   };
+  /* 12-22 특성 『멀티태스킹』(히에다노 아큐)이 「기술머신의 기술」을 물을 때: 지금 상대에게 기대 대미지가 가장 큰 것 — 전에는 고르다 멈춰 추가 행동이 통째로 빠졌다 */
+  H.movePick = (list, self) => {
+    const known = FN.MVS(self);
+    const worth = name => {
+      const mv = known.find(x => x && x.name === name);
+      if (!mv || mv.cat === '변화' || !(+mv.pow > 0)) return 0;
+      return Math.max(0, ...foes(self.side).map(f => expect(self, mv, f) / Math.max(1, f.hp.cur)));
+    };
+    return list.slice().sort((x, y) => worth(y.name) - worth(x.name))[0];
+  };
   /* ---- 행동 고르기 (2-9 · 2-11) ---- */
   const statusPlan = (sd, m, pol, fs, best, J) =>
     FG.statusPick(H, W, {

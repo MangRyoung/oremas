@@ -576,6 +576,8 @@ function load(W) {
         const h = H.switchPick(list, self);
         if (h) return h;
       }
+      /* 12-22 포켓몬이 아니라 기술을 고르는 물음(기술머신의 기술) */
+      if (!list[0].stats) return (H.movePick && self && H.movePick(list, self)) || list[0];
       /* 11-15: 지시 로직이 정해 둔 대상 (찰나의 모작) */ const foe = self && list.every(x => x.side !== self.side);
       if (foe) return list.slice().sort((a, c) => Math.max(c.stats[1], c.stats[3]) - Math.max(a.stats[1], a.stats[3]))[0];
       return list.slice().sort((a, c) => a.hp.cur / a.hp.max - c.hp.cur / c.hp.max)[0];
