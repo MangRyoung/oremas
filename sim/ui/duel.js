@@ -149,7 +149,9 @@ const sideTitle = side =>
   Duel.body[side].pack ? S.wild.packs[Duel.body[side].pack].name : Duel.body[side].party.map(key => duelName(key.slice(3))).join(' · ');
 function winBarHtml(r) {
   const part = (cls, share) => (share ? `<i class="${cls}" style="width:${share * 100}%"></i>` : '');
-  return `<div class="du-win"><div class="du-names"><b>${esc(sideTitle('left'))}</b><b>${esc(sideTitle('right'))}</b></div><div class="du-bar" role="img" aria-label="왼쪽 ${pct(r.win)}, 무승부 ${pct(r.draw)}, 오른쪽 ${pct(r.lose)}">${part('left', r.win)}${part('draw', r.draw)}${part('right', r.lose)}</div><div class="du-names"><span class="mono">${pct(r.win)} <small>${errKo(r.win, r.n)}</small></span><span class="small">${r.draw ? '무승부 ' + pct(r.draw) : ''}</span><span class="mono">${pct(r.lose)}</span></div></div>`;
+  /* 반올림한 셋이 늘 100% 가 되게 오른쪽은 나머지로 */
+  const lose = 100 - Math.round(r.win * 100) - Math.round(r.draw * 100) + '%';
+  return `<div class="du-win"><div class="du-names"><b>${esc(sideTitle('left'))}</b><b>${esc(sideTitle('right'))}</b></div><div class="du-bar" role="img" aria-label="왼쪽 ${pct(r.win)}, 무승부 ${pct(r.draw)}, 오른쪽 ${lose}">${part('left', r.win)}${part('draw', r.draw)}${part('right', r.lose)}</div><div class="du-names"><span class="mono">${pct(r.win)} <small>${errKo(r.win, r.n)}</small></span><span class="small">${r.draw ? '무승부 ' + pct(r.draw) : ''}</span><span class="mono">${lose}</span></div></div>`;
 }
 function duelMonsHtml(side, mons) {
   const top = Math.max(1, ...mons.map(m => m.dmg));
