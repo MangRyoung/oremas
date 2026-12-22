@@ -381,6 +381,7 @@
     feedLog,
     onState,
     onTyping,
+    onTypingStop,
     typingPing,
     typingStop,
     drawTyping,

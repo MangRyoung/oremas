@@ -1481,8 +1481,27 @@ window.OM_RP_UI = (() => {
   }
   /* ── 조각 03_typing.js — 입력 중 표시 ── */
   /* ----- 입력 중 표시: 저장 없이 방송 ----- */
-  const TYPING = { last: 0, who: {}, t: null };
-  /* 입력 중: 내 것은 바로 화면에(브로드캐스트는 나한테 안 돌아오니까), 남에게는 2.5초에 한 번 보낸다 */
+  const TYPING = { last: 0, who: {}, t: null, idle: null, sent: null };
+  /* 12-22 망령 「목표는 무료로 운용하기 · 기능적 하자가 심각해지면 안 돼」(Supabase 실시간 메시지): 치는 동안 2.5초마다 보내던 신호를
+    「치기 시작 → TYPING_GAP_MS 마다 → 멈춤(typingx)」으로 줄였다. 받는 쪽은 신호에 적힌 ttl 동안 보여 주고, 멈춤 신호가 오면 바로 지운다.
+    화면은 그대로: 손을 떼고 TYPING_SHOW_MS 뒤(또는 보내자마자) 사라진다 */
+  const TYPING_SHOW_MS = 4000;
+  const TYPING_GAP_MS = 8000;
+  const TYPING_TTL_MS = 10500;
+  function typingRedrawIn(ms) {
+    clearTimeout(TYPING.t);
+    TYPING.t = setTimeout(drawTyping, ms + 200);
+  }
+  /* 남에게 「멈췄다」 — 보낸 적이 있을 때만 */
+  function typingSendStop() {
+    clearTimeout(TYPING.idle);
+    const sent = TYPING.sent;
+    if (!sent) return;
+    TYPING.sent = null;
+    TYPING.last = 0;
+    DBS().broadcast({ t: 'typingx', who: sent.who, from: sent.from, ooc: sent.ooc });
+  }
+  /* 입력 중: 내 것은 바로 화면에(브로드캐스트는 나한테 안 돌아오니까), 남에게는 TYPING_GAP_MS 에 한 번 보낸다 */
   /* ooc: 잡담 탭에서 치는 중 — 위쪽 표시에만 나오고 무대에는 안 나온다 */
   function typingPing(ooc) {
     ooc = ooc === true;
@@ -1493,27 +1512,40 @@ window.OM_RP_UI = (() => {
     if (!me) return;
     TYPING.who[me + '|' + who + (ooc ? '|o' : '')] = { who, at: now, me: true, from: me, ooc };
     drawTyping();
-    clearTimeout(TYPING.t);
-    TYPING.t = setTimeout(drawTyping, 4200);
-    if (now - TYPING.last < 2500) return;
+    typingRedrawIn(TYPING_SHOW_MS);
+    const sent = TYPING.sent;
+    const same = sent && sent.who === who && sent.from === me && sent.ooc === ooc;
+    if (sent && !same) typingSendStop();
+    clearTimeout(TYPING.idle);
+    TYPING.idle = setTimeout(typingSendStop, TYPING_SHOW_MS);
+    if (same && now - TYPING.last < TYPING_GAP_MS) return;
     TYPING.last = now;
-    DBS().broadcast({ t: 'typing', who, from: me, at: now, ooc });
+    TYPING.sent = { who, from: me, ooc };
+    DBS().broadcast({ t: 'typing', who, from: me, at: now, ooc, ttl: TYPING_TTL_MS });
   }
   function typingStop() {
     for (const k in TYPING.who) if (TYPING.who[k].me) delete TYPING.who[k];
-    TYPING.last = 0;
+    typingSendStop();
     drawTyping();
   }
-  /* 남의 입력 중: 같은 사람이 창 두 개나 다른 인물로 치면 따로 보인다 (from|who 로 키) */
+  const typingKey = p => p.from + '|' + (p.who || '') + (p.ooc ? '|o' : '');
+  /* 남의 입력 중: 같은 사람이 창 두 개나 다른 인물로 치면 따로 보인다 (from|who 로 키). ttl 이 없는 신호는 옛 판 창의 것(2.5초마다 온다) */
   function onTyping(p) {
     if (!p || !p.from) return;
     const me = A().ST.role === 'gm' ? 'gm' : A().ST.seat;
-    const key = p.from + '|' + (p.who || '') + (p.ooc ? '|o' : '');
+    const key = typingKey(p);
     if (p.from === me && TYPING.who[key] && TYPING.who[key].me) return;
-    TYPING.who[key] = { who: p.who, at: Date.now(), from: p.from, ooc: !!p.ooc };
+    const ttl = Math.min(+p.ttl || TYPING_SHOW_MS, 30000);
+    TYPING.who[key] = { who: p.who, at: Date.now(), from: p.from, ooc: !!p.ooc, ttl };
     drawTyping();
-    clearTimeout(TYPING.t);
-    TYPING.t = setTimeout(drawTyping, 4200);
+    typingRedrawIn(ttl);
+  }
+  function onTypingStop(p) {
+    if (!p || !p.from) return;
+    const cur = TYPING.who[typingKey(p)];
+    if (!cur || cur.me) return;
+    delete TYPING.who[typingKey(p)];
+    drawTyping();
   }
   /* 입력 중 표시 자리: 배틀 화면은 턴 바 가운데(#typingBat), RP 무대는 버튼 줄 왼쪽(#typingRp), 그 밖의 화면은 위 바 아래(#typingTop) — 모두 떠 있어서 화면을 밀지 않는다 */
   let TYPING_HTML = '';
@@ -1525,7 +1557,7 @@ window.OM_RP_UI = (() => {
     const on = !A().alarm || A().alarm().typing;
     const live = on
       ? Object.values(TYPING.who)
-          .filter(x => now - x.at < 4000)
+          .filter(x => now - x.at < (x.ttl || TYPING_SHOW_MS))
           .sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0))
       : [];
     {
@@ -11098,6 +11130,7 @@ window.OM_RP_UI = (() => {
     feedLog,
     onState,
     onTyping,
+    onTypingStop,
     typingPing,
     typingStop,
     drawTyping,

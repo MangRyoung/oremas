@@ -284,10 +284,12 @@
     }, 2500); /* 11-03: 휴대폰 · 게시판 · 둘러보기 · 전당(배틀 비우기 때 저장 제안)은 방이 뜬 뒤 한숨 돌리고 */
     ST.subH = {
       onPatch,
+      onPresence,
       onEvent: p => {
         PATCH.last = Date.now();
         if (p && p.t === 'hello') onHello(p);
         if (window.OM_RP_UI && p && p.t === 'typing') window.OM_RP_UI.onTyping(p);
+        if (window.OM_RP_UI && p && p.t === 'typingx') window.OM_RP_UI.onTypingStop(p);
         if (p && p.t === 'wh' && ST.role) pollWhispers();
         if (window.OM_CUTIN && p && p.t === 'cutin') window.OM_CUTIN.onEvent(p);
         if (window.OM_EMO && p && p.t === 'emo' && VIEW === 'rp') window.OM_EMO.onEvent(p);
@@ -343,6 +345,7 @@
         }
       }
     };
+    PRES.who = {};
     ST.unsub = DBS().subscribe(id, ST.subH);
     if (ST.role) {
       pollWhispers();

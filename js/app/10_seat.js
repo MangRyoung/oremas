@@ -12,7 +12,7 @@
         ST.gmNick = n;
         LS.set('om_gmnick_' + ST.room, n);
         closeModal();
-        sayHello(true);
+        presTrack();
         drawPresence();
         return toast(n ? `이제 「GM · ${n}」로 보인다` : 'GM 닉을 비웠다');
       }
@@ -34,7 +34,7 @@
         }
       }
       closeModal();
-      sayHello(true);
+      presTrack();
       drawPresence();
       renderRoom();
       toast(`이제 「${n}」로 보인다`);

@@ -1319,10 +1319,12 @@
     }, 2500); /* 11-03: 휴대폰 · 게시판 · 둘러보기 · 전당(배틀 비우기 때 저장 제안)은 방이 뜬 뒤 한숨 돌리고 */
     ST.subH = {
       onPatch,
+      onPresence,
       onEvent: p => {
         PATCH.last = Date.now();
         if (p && p.t === 'hello') onHello(p);
         if (window.OM_RP_UI && p && p.t === 'typing') window.OM_RP_UI.onTyping(p);
+        if (window.OM_RP_UI && p && p.t === 'typingx') window.OM_RP_UI.onTypingStop(p);
         if (p && p.t === 'wh' && ST.role) pollWhispers();
         if (window.OM_CUTIN && p && p.t === 'cutin') window.OM_CUTIN.onEvent(p);
         if (window.OM_EMO && p && p.t === 'emo' && VIEW === 'rp') window.OM_EMO.onEvent(p);
@@ -1378,6 +1380,7 @@
         }
       }
     };
+    PRES.who = {};
     ST.unsub = DBS().subscribe(id, ST.subH);
     if (ST.role) {
       pollWhispers();
@@ -4319,23 +4322,15 @@
   ];
   /* 12-01 15:53 망령 「제보랑 튜토리얼은 일단 지워버려」: 위 띠 탭에서 뺀다 — 화면은 그대로 있어, 다시 넣으려면 이 목록에서 빼면 된다 */
   const VIEWS_OFF = ['report', 'guide'];
-  /* ---------- 접속 중인 사람 (브로드캐스트 인사: 25초마다 · 새로 온 사람에게 답인사) ---------- */
-  const PRES = { who: {}, t: null, last: 0, hid: 0 };
-  /* 12-02 망령 「계속 계속 해봐」(Supabase 실시간 메시지 — 일주일 신호 75만 건의 대부분이 켜 둔 채 가려 둔 창들의 인사): 5분 넘게 가려 둔 창은 인사를 1분에 한 번으로 늦추고(slow),
-    받는 쪽은 그 사람만 2분 30초까지 접속으로 본다. 보이는 창은 그대로 25초 · 70초 */
+  /* ---------- 접속 중인 사람 ---------- */
+  /* 12-22 망령 「목표는 무료로 운용하기 · 기능적 하자가 심각해지면 안 돼」(Supabase 실시간 메시지): 25초마다 서로 보내던 인사(창 수의 제곱만큼 메시지)를
+    실시간의 접속 표시(presence)로 바꿨다 — 들어올 때 · 나갈 때 · 이름이나 자리가 바뀔 때만 신호가 간다. 12-02 의 「가려 둔 창은 느린 인사」는 필요 없어져 걷음.
+    끊긴 사람은 PRES_GRACE_MS 동안 접속으로 본다(소켓이 잠깐 다시 붙는 사이 「접속 아님」으로 보고 배틀이 묻는 자리를 건너뛰지 않게) */
+  const PRES = { who: {}, t: null, last: 0, tracked: '' };
+  const PRES_GRACE_MS = 30000;
   const HELLO_GAP_MS = 20000;
-  const HELLO_SLOW_GAP_MS = 55000;
   const HELLO_TTL_MS = 70000;
-  const HELLO_SLOW_TTL_MS = 150000;
-  const HELLO_IDLE_MS = 300000;
-  const helloSlow = now => !!PRES.hid && now - PRES.hid >= HELLO_IDLE_MS;
-  const presAlive = (v, now) => now - v.at < (v.slow ? HELLO_SLOW_TTL_MS : HELLO_TTL_MS);
-  document.addEventListener('visibilitychange', () => {
-    const back = document.visibilityState === 'visible';
-    const wasSlow = helloSlow(Date.now());
-    PRES.hid = back ? 0 : Date.now();
-    if (back && wasSlow && ST.room) sayHello(true);
-  });
+  const presAlive = (v, now) => !!v.live || now - v.at < (v.old ? HELLO_TTL_MS : PRES_GRACE_MS);
   function myId() {
     return ST.role === 'gm'
       ? 'gm:' + (ST.vid || (ST.vid = Math.random().toString(36).slice(2, 8)))
@@ -4343,35 +4338,67 @@
         ? 's:' + ST.seat
         : 'v:' + (ST.vid || (ST.vid = Math.random().toString(36).slice(2, 8)));
   }
-  function sayHello(force) {
-    const now = Date.now();
-    const slow = helloSlow(now);
-    if (!force && now - PRES.last < (slow ? HELLO_SLOW_GAP_MS : HELLO_GAP_MS)) return;
-    PRES.last = now;
-    try {
-      DBS().broadcast({
-        t: 'hello',
-        id: myId(),
-        name: ST.role === 'gm' ? ST.gmNick || '' : ST.name || '관전',
-        role: ST.role || 'view',
-        seat: ST.seat || '',
-        slow: slow ? 1 : 0,
-        at: now
-      });
-    } catch (e) {}
+  function presMine() {
+    return {
+      id: myId(),
+      name: ST.role === 'gm' ? ST.gmNick || '' : ST.name || '관전',
+      role: ST.role || 'view',
+      seat: ST.seat || ''
+    };
   }
+  function presEntry(p, extra) {
+    return Object.assign(
+      {
+        name: String(p.name || '').slice(0, 30),
+        role: ['gm', 'seat', 'view'].includes(p.role) ? p.role : 'view',
+        seat: String(p.seat || '').slice(0, 40),
+        at: Date.now()
+      },
+      extra
+    );
+  }
+  /* 내 접속 표시를 올린다 — 이름 · 자리 · 권한이 바뀌었을 때만 다시(같은 값이면 보내지 않는다). again = 다시 붙은 뒤라 같은 값이어도 */
+  function presTrack(again) {
+    const mine = presMine();
+    const sig = JSON.stringify(mine);
+    if (!again && sig === PRES.tracked) return;
+    PRES.tracked = sig;
+    DBS().presTrack(mine);
+  }
+  /* 접속 표시 목록이 바뀔 때마다 — 지금 있는 사람은 live, 방금 빠진 사람은 그때부터 PRES_GRACE_MS 만 더 본다.
+    같은 창(key)이 이름표만 바꾼 것(관전 → 자리)이면 옛 이름표는 바로 지운다 */
+  function onPresence(list) {
+    const now = Date.now();
+    const here = new Set();
+    const keys = new Set(list.map(p => p && p.key));
+    for (const p of list) {
+      if (!p || !p.id || p.id === myId()) continue;
+      const id = String(p.id).slice(0, 40);
+      here.add(id);
+      PRES.who[id] = presEntry(p, { live: true, key: p.key });
+    }
+    let left = false;
+    for (const [id, v] of Object.entries(PRES.who)) {
+      if (!v.live || here.has(id)) continue;
+      if (keys.has(v.key)) delete PRES.who[id];
+      else PRES.who[id] = Object.assign({}, v, { live: false, at: now });
+      left = true;
+    }
+    drawPresence();
+    if (left) setTimeout(drawPresence, PRES_GRACE_MS + 500);
+  }
+  /* 옛 판 창(12-22 전에 열어 둔 채 새로 고치지 않은 창)은 아직 인사를 보내고 인사로만 남을 본다 — 그 인사가 올 때만 답인사를 해서 서로 보이게 한다(옛 창이 사라지면 저절로 안 보낸다) */
   function onHello(p) {
     if (!p || !p.id || p.id === myId()) return;
-    const isNew = !PRES.who[p.id];
-    PRES.who[String(p.id).slice(0, 40)] = {
-      name: String(p.name || '').slice(0, 40),
-      role: ['gm', 'seat', 'view'].includes(p.role) ? p.role : 'view',
-      seat: String(p.seat || '').slice(0, 40),
-      slow: p.slow ? 1 : 0,
-      at: Date.now()
-    };
+    const id = String(p.id).slice(0, 40);
+    if (!(PRES.who[id] || {}).live) PRES.who[id] = presEntry(p, { old: true });
     drawPresence();
-    if (isNew) setTimeout(() => sayHello(true), 300 + Math.random() * 700);
+    const now = Date.now();
+    if (now - PRES.last < HELLO_GAP_MS) return;
+    PRES.last = now;
+    try {
+      DBS().broadcast(Object.assign({ t: 'hello', at: now }, presMine()));
+    } catch (e) {}
   }
   function presList() {
     const now = Date.now();
@@ -4419,10 +4446,10 @@
     el.innerHTML = `<span class="pcount" title="${esc(list.map(x => (x.role === 'gm' ? 'GM' + (x.name ? ' ' + x.name : '') : x.name)).join(', '))}">● ${list.length}</span>${list.map(x => `<span class="pwho ${x.role} ${x.me ? 'me' : ''}">${nm(x)}</span>`).join('')}`;
   }
   function startPresence() {
-    sayHello(true);
+    presTrack(true);
     clearInterval(PRES.t);
     PRES.t = setInterval(() => {
-      sayHello(false);
+      presTrack();
       drawPresence();
     }, 25000);
   }
@@ -6558,7 +6585,7 @@
         ST.gmNick = n;
         LS.set('om_gmnick_' + ST.room, n);
         closeModal();
-        sayHello(true);
+        presTrack();
         drawPresence();
         return toast(n ? `이제 「GM · ${n}」로 보인다` : 'GM 닉을 비웠다');
       }
@@ -6580,7 +6607,7 @@
         }
       }
       closeModal();
-      sayHello(true);
+      presTrack();
       drawPresence();
       renderRoom();
       toast(`이제 「${n}」로 보인다`);

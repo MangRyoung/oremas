@@ -262,9 +262,17 @@ window.OM_STORE = (() => {
 
   /* ----- 실시간 ----- */
   let CH = null;
-  function subscribe(room, { onState, onPatch, onLog, onStatus, onEvent }) {
+  /* 12-22 망령 「목표는 무료로 운용하기」: 접속자는 주기 인사(broadcast) 대신 같은 채널의 접속 표시(presence)로 — 창마다 열쇠 하나, 올린 값은 presTrack 이 */
+  const PRES_KEY = 'w' + Math.random().toString(36).slice(2, 10);
+  function presenceList(ch) {
+    return Object.entries(ch.presenceState()).map(([key, metas]) => Object.assign({}, metas[metas.length - 1], { key }));
+  }
+  function subscribe(room, { onState, onPatch, onLog, onStatus, onEvent, onPresence }) {
     const ch = sb()
-      .channel('om:' + room)
+      .channel('om:' + room, { config: { presence: { key: PRES_KEY } } })
+      .on('presence', { event: 'sync' }, () => {
+        if (CH === ch && onPresence) onPresence(presenceList(ch));
+      })
       /* 10-23 이그레스: om_state 는 실시간 목록에서 빠졌다 — 없는 표를 구독하면 채널 전체(채팅 포함)가 실패하므로 구독하지 않는다. 상태는 아래 'st' 신호로 */
       .on('broadcast', { event: 'st' }, p => {
         if (onPatch && p.payload) onPatch(p.payload);
@@ -293,6 +301,13 @@ window.OM_STORE = (() => {
     try {
       const rt = sb().realtime;
       if (rt && rt.disconnect) rt.disconnect();
+    } catch (e) {}
+  }
+  /* 내 접속 표시(이름 · 권한 · 자리)를 올린다 — 채널이 붙어 있을 때만 */
+  function presTrack(info) {
+    if (!CH) return;
+    try {
+      Promise.resolve(CH.track(info)).catch(() => {});
     } catch (e) {}
   }
   /* 저장하지 않는 신호 (입력 중 표시 등): 같은 방의 모두에게 바로 */
@@ -688,6 +703,7 @@ window.OM_STORE = (() => {
     logClear,
     logClearRange,
     broadcast,
+    presTrack,
     uploadImage,
     createRoom,
     getRoom,
