@@ -12,7 +12,8 @@ const fs = require('fs'),
 const SK = require('./skill.js'),
   BT = require('./battle.js'),
   WD = require('./wild.js'),
-  RD = require('./room_dungeon.js');
+  RD = require('./room_dungeon.js'),
+  OP = require('./ordpool.js');
 const DIR = path.resolve(__dirname, '..', 'data', 'dungeons');
 const REST = {
   long: { hp: 'full', revive: 1, cure: 1, tired: 1, care: 1, inou: 1, inj: 2 },
@@ -339,8 +340,6 @@ async function run(W, dg, parties, opt) {
       fieldMax: 1,
       coverBall: 0,
       ordScope: 'dungeon',
-      ordPer: 1,
-      cmdPer: 2,
       target: 0,
       penScale: 1,
       checkEvery: 1,
@@ -1127,8 +1126,7 @@ async function run(W, dg, parties, opt) {
           : null;
     if (cut && cut[1]) {
       if (adj.ordScope === 'dungeon') {
-        const miss = Math.max(0, cut[1] - pool[cut[0]]);
-        pool[cut[0]] = Math.max(0, pool[cut[0]] - cut[1]);
+        const miss = OP.take(party, cut[0], cut[1]);
         /* 11-04: 모자라면 소지 1체 1/2 */ for (let i = 0; i < miss; i++) {
           const a = aliveMons(P);
           const h = a[Math.floor(rng() * a.length)];
@@ -1169,10 +1167,8 @@ async function run(W, dg, parties, opt) {
       L.push('랭크 ' + JSON.stringify(sub.rk));
     }
     if (adj.ordScope === 'dungeon') {
-      /* 10-28: 던전 공용 풀에서 바로 뺀다 · 11-04 망령: 낼 4식 · 6령이 모자라면 모자란 수만큼 소지 1체가 최대 HP 1/2 피해 (웹툴 skill_ui halfHit) */ const miss =
-        Math.max(0, (+sub.oo || 0) - pool.order) + Math.max(0, (+sub.oc || 0) - pool.command);
-      if (+sub.oo) pool.order = Math.max(0, pool.order - +sub.oo);
-      if (+sub.oc) pool.command = Math.max(0, pool.command - +sub.oc);
+      /* 10-28: 던전 공용 풀에서 바로 뺀다 · 11-04 망령: 낼 4식 · 6령이 모자라면 모자란 수만큼 소지 1체가 최대 HP 1/2 피해 (웹툴 skill_ui halfHit) */
+      const miss = OP.take(party, 'order', sub.oo) + OP.take(party, 'command', sub.oc);
       for (let i = 0; i < miss; i++) {
         const a = aliveMons(P);
         const h = m && m.hp.cur > 0 ? m : a[Math.floor(rng() * a.length)];
@@ -1182,7 +1178,8 @@ async function run(W, dg, parties, opt) {
         P.stats.penDmg += loss;
         L.push(`낼 것 없음 → ${h.name} HP −${loss} (1/2)`);
       }
-      if (+sub.oo || +sub.oc) L.push(`4식 −${+sub.oo || 0} · 6령 −${+sub.oc || 0} (던전 공용 남은 4식 ${pool.order} · 6령 ${pool.command})`);
+      if (+sub.oo || +sub.oc)
+        L.push(`4식 −${+sub.oo || 0} · 6령 −${+sub.oc || 0} (던전 공용 남은 4식 ${OP.left(party, 'order')} · 6령 ${OP.left(party, 'command')})`);
     } else {
       if (+sub.oo) P.debt.oo += +sub.oo;
       if (+sub.oc) P.debt.oc += +sub.oc;
@@ -1214,8 +1211,12 @@ async function run(W, dg, parties, opt) {
     if (sub.memo) L.push(sub.memo);
     rec.pen.push(`[${why}] ` + L.join(' · '));
   };
-  const pool0 = { order: party.length * (+adj.ordPer || 0), command: party.length * (+adj.cmdPer || 0) };
-  const pool = Object.assign({}, pool0); /* 던전 공용 4식 · 6령 (10-28) */
+  const ordersFor = P => {
+    const t = clone(P.trainer);
+    require('./party.js').orders(W, t, { mons: P.mons, autoPick: adj.autoPick !== 0 && adj.autoPick !== '0' });
+    return t;
+  };
+  OP.open(party, P => ordersFor(P).orderCount); /* 던전 공용 4식 · 6령 (10-28 · ordpool.js) */
   const pend = { fights: [], restDown: 0, foeLv: 0, bossLv: 0, al: +adj.al0 || 0 };
   const alTrack = { n: 0, lo: 0, mid: 0, hi: 0, boss: null, max: 0 };
   /* 경계도 (웹툴 던전 탭과 같은 단계): 30 이상 → 야생 Lv +al30, 70 이상 → +al70, 100 → 자동 실패 */
@@ -1300,27 +1301,12 @@ async function run(W, dg, parties, opt) {
       wild = WD.build(W, pk2);
     }
     /* 10-29 빈사 트레이너는 그 장면(방)에 참가하지 못한다 — 같은 방 배틀에 그 트레이너 포켓몬도 안 나간다 (adj.dyingFight 1 이면 옛 방식) */
-    /* 11-04 망령 「나」: 일행 몫은 남이 고른 종류도 빌려 쓴다 — 일행 누구든 고른(>0) 종류를 모두 쓸 수 있게(지시 체계가 달라도 · 각성체 대가 종류도 빌린다) */ const OKS =
-      new Set();
-    if (adj.ordScope === 'dungeon' && adj.ordLend !== 0 && adj.ordLend !== '0')
-      for (const P of party) {
-        const t0 = clone(P.trainer);
-        require('./party.js').orders(W, t0, { mons: P.mons, autoPick: adj.autoPick !== 0 && adj.autoPick !== '0' });
-        for (const [k, v] of Object.entries(t0.orderCount || {})) if (v > 0 && !k.includes('@')) OKS.add(k);
-      }
     const parties = party
       .filter(P => P.inj < 3 || +adj.dyingFight)
       .map(P => {
-        const t = clone(P.trainer);
-        require('./party.js').orders(W, t, { mons: P.mons, autoPick: adj.autoPick !== 0 && adj.autoPick !== '0' });
+        const t = ordersFor(P);
+        if (adj.ordScope === 'dungeon') t.orderCount = Object.assign({}, P.ord);
         const oc = t.orderCount || {};
-        if (adj.ordScope === 'dungeon') {
-          /* 10-28 망령: 4식 · 6령은 던전 단위 — 1인 4식 1 · 6령 2 를 셋이 합친 공용 풀(pool). 종류마다 칸은 넉넉히 두고 풀이 한도 */ for (const k of Object.keys(
-            oc
-          ))
-            if (oc[k] > 0) oc[k] = 9;
-          /* 11-04 망령 「시뮬레이터 개선해」: 지시 체계가 달라도 빌린다 — 이름은 웹툴 pName 이 빌려 준 사람 것으로 */ for (const k of OKS) oc[k] = 9;
-        }
         /* 체크 패널티의 4식 · 6령 차감 */ let oo = P.debt.oo,
           oc2 = P.debt.oc;
         for (const k of Object.keys(oc).sort()) {
@@ -1403,9 +1389,8 @@ async function run(W, dg, parties, opt) {
       rng,
       format: fmt,
       maxTurns: 30,
-      pool: adj.ordScope === 'dungeon' ? pool : null,
+      pool: adj.ordScope === 'dungeon' ? OP.totals(party, OP.full) : null,
       poolBoss: !!enc.boss,
-      poolInit: pool0,
       cards,
       stage: dg.field,
       sync: !!enc.room
@@ -1431,6 +1416,8 @@ async function run(W, dg, parties, opt) {
           }
         }
       }
+    if (adj.ordScope === 'dungeon')
+      for (const P of party) if (r.trainers.left[P.trainer.id]) P.ord = Object.assign({}, r.trainers.left[P.trainer.id].oc);
     const used = { order: 0, command: 0 };
     for (const t of Object.values(r.trainers.left)) {
       used.order += t.used.order;
@@ -1564,16 +1551,15 @@ async function run(W, dg, parties, opt) {
     /* 10-28 22시 망령: 짧은 휴식은 전원 HP 1/4 (restShort:'all'), 숨돌리기 = 가장 다친 1체 HP 1/4 + 6령 1 (restBreath:'one' · restBC) */
     const BN = kind === 'breath' && adj.restBreath === 'one';
     if (kind === 'mid' && adj.ordScope === 'dungeon') {
-      pool.order = Math.min(pool0.order, pool.order + Math.ceil(pool0.order / 2));
-      pool.command = Math.min(pool0.command, pool.command + Math.ceil(pool0.command / 2));
+      for (const k of OP.KINDS) OP.give(party, k, Math.ceil(OP.full(party, k) / 2));
     }
     if (SN) {
       const al = party.flatMap(P => P.mons.filter(m => m.hp.cur > 0 && m.hp.cur < m.hp.max));
       al.sort((a, b) => a.hp.cur / a.hp.max - b.hp.cur / b.hp.max);
       for (const m of SN === 'all' ? al : al.slice(0, 1)) m.hp.cur = Math.min(m.hp.max, m.hp.cur + frac(m.hp.max, adj.restOneHp || '1/4'));
       if (adj.ordScope === 'dungeon') {
-        pool.order = Math.min(pool0.order, pool.order + (+adj.restPO || 0));
-        pool.command = Math.min(pool0.command, pool.command + (+adj.restPC || 0));
+        OP.give(party, 'order', adj.restPO);
+        OP.give(party, 'command', adj.restPC);
       }
     }
     if (BN) {
@@ -1584,7 +1570,7 @@ async function run(W, dg, parties, opt) {
         if (al[0]) al[0].hp.cur = Math.min(al[0].hp.max, al[0].hp.cur + frac(al[0].hp.max, '1/4'));
       }
       /* 11-05 03:16 망령: 숨돌리기 = 6령 없음 · 빈사는 HP 1 (adj.breathOld 1 이면 옛 방식 — 6령 restBC) */ if (+adj.breathOld) {
-        if (adj.ordScope === 'dungeon') pool.command = Math.min(pool0.command, pool.command + (adj.restBC == null ? 1 : +adj.restBC || 0));
+        if (adj.ordScope === 'dungeon') OP.give(party, 'command', adj.restBC == null ? 1 : adj.restBC);
       } else for (const P of party) for (const m of P.mons) if (m.hp.cur <= 0) m.hp.cur = 1;
       for (const P of party) if (R.tired) P.tired.clear();
       say({ k: 'rest', room: room.id, kind });
@@ -1622,11 +1608,9 @@ async function run(W, dg, parties, opt) {
     }
     /* 10-28: 휴식이 던전 공용 4식 · 6령을 일부 돌려준다(adj.restO · restC = 1인당, 짧은 휴식 이상) — 웹툴 휴식 설정 「4식 6령 회복」 칸과 같은 뜻 */
     if (adj.ordScope === 'dungeon' && kind !== 'breath' && kind !== 'none') {
-      const o0 = pool.order,
-        c0 = pool.command;
-      pool.order = Math.min(pool0.order, pool.order + party.length * (+adj.restO || 0));
-      pool.command = Math.min(pool0.command, pool.command + party.length * (+adj.restC || 0));
-      if (pool.order > o0 || pool.command > c0) say({ k: 'restOrd', room: room.id, order: pool.order - o0, command: pool.command - c0 });
+      const order = OP.give(party, 'order', party.length * (+adj.restO || 0));
+      const command = OP.give(party, 'command', party.length * (+adj.restC || 0));
+      if (order || command) say({ k: 'restOrd', room: room.id, order, command });
     }
     say({ k: 'rest', room: room.id, kind });
   };
@@ -2038,7 +2022,7 @@ async function run(W, dg, parties, opt) {
     extraFights: battles.filter(b => b.extra).length,
     restDowns: ev.filter(e => e.k === 'restDown').length,
     bossLvDebt: pend.bossLv,
-    poolLeft: Object.assign({}, pool),
+    poolLeft: OP.totals(party, OP.left),
     bossBattle: (() => {
       const b = battles.find(x => x.boss);
       return b
