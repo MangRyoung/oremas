@@ -291,8 +291,7 @@
         if (!r) return toast('주사위 식을 모르겠다 (예: 1d100, 2d6+3)');
         selfLog(`🎲 비밀 굴림 ${m[1]} → ${r.text} = ${r.total}`, { gr: { e: m[1], x: r.text, n: r.total } });
         toast('비밀 굴림 — 나만 보인다. 줄의 「공개」로 모두에게');
-      } /* 11-03: GM 비밀 굴림 */
-      else if ((m = t.match(/^\/w\s+(\S+)\s+(.+)$/))) {
+      } /* 11-03: GM 비밀 굴림 */ else if ((m = t.match(/^\/w\s+(\S+)\s+(.+)$/))) {
         const to = resolveSeat(m[1]);
         if (!to) return toast('그런 자리가 없다: ' + m[1]);
         await DBS().addLog(ST.room, ST.secret, 'whisper', ST.name, { t: m[2], to, toName: m[1] });
@@ -334,8 +333,7 @@
       const c = R && R.charOf ? R.charOf(ST.chatAs) : null;
       const nm = c ? c.name : ST.chatAs.replace(/^(npc|as|pm):/, '');
       return DBS().addLog(ST.room, ST.secret, 'chat', nm, Object.assign({ t, as: nm, k: ST.chatAs }, ch, nf, PX));
-    } /* GM 이 고른 인물로 · 11-09 망령 「채팅 설정 왜 적용 안 돼?」: 여기만 ch(내 말 색 sty)가 빠져 있었다 */
-    else if (
+    } /* GM 이 고른 인물로 · 11-09 망령 「채팅 설정 왜 적용 안 돼?」: 여기만 ch(내 말 색 sty)가 빠져 있었다 */ else if (
       ST.role === 'seat' &&
       CHAN.cur !== 'o' &&
       ST.chatAs &&
@@ -344,8 +342,7 @@
     ) {
       const m = ST.state.roster.mons[ST.chatAs.slice(3)];
       return DBS().addLog(ST.room, ST.secret, 'chat', m.name, Object.assign({ t, as: m.name, k: ST.chatAs }, ch, nf, PX));
-    } /* 10-25: 좌석이 내 포켓몬으로 */
-    else {
+    } /* 10-25: 좌석이 내 포켓몬으로 */ else {
       const tr =
         (CHAN.cur !== 'o' || ST.asPlGm) && ST.role === 'seat'
           ? ((ST.state.roster || {}).trainers || {})[ST.seat] || (B().trainers || {})[ST.seat]
@@ -638,8 +635,32 @@
     if (/^\[배틀 종료\]/.test(t)) return { k: 'battle', op: 'close' };
     return null;
   }
+  /* 12-23: 들어올 때 받는 최근 로그에 씬 줄이 없으면(씬을 연 뒤 말이 많이 쌓인 방) 그 앞의 마지막 씬 줄 하나를 ST.sceneMark 로 읽어 둔다 —
+     새로고침해도 「씬 종료」 · 배경 단추와 PL 이 바꾼 배경(rpOv)이 남게. 채팅 창에는 그리지 않는다 */
+  const isSceneMark = r => (secMark(r) || {}).k === 'scene';
+  async function sceneMarkLoad(room) {
+    ST.sceneMark = null;
+    if (!ST.log.length || ST.log.some(isSceneMark)) return;
+    try {
+      const mark = (await DBS().getSceneMarks(room, ST.log[0].id)).find(isSceneMark);
+      if (!mark || ST.room !== room) return;
+      ST.sceneMark = mark;
+      renderScene();
+    } catch (e) {
+      console.warn('[오레마스] 앞의 씬 줄을 읽지 못했다', e);
+    }
+  }
+  /* 로그를 서버에서 지웠을 때(from ~ to) 따로 들고 있던 씬 줄도 버린다 */
+  function sceneMarkDrop(from, to) {
+    if (ST.sceneMark && ST.sceneMark.id >= from && ST.sceneMark.id <= to) ST.sceneMark = null;
+  }
+  function logWithMark() {
+    const L = ST.log || [];
+    const mark = ST.sceneMark;
+    return mark && !L.some(r => r.id === mark.id) ? [mark, ...L] : L;
+  }
   function logSecs(rows) {
-    const L = (rows || ST.log || []).slice().sort((a, b) => a.id - b.id);
+    const L = (rows || logWithMark()).slice().sort((a, b) => a.id - b.id);
     const out = [],
       cur = { scene: null, battle: null };
     for (const r of L) {

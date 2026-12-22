@@ -13,6 +13,7 @@
     seat: '',
     name: '',
     log: [],
+    sceneMark: null,
     lastLogId: 0,
     unsub: null,
     wtimer: null,
@@ -1261,6 +1262,7 @@
     logOlderReset();
     ST.log = logEditsIn(await DBS().getLogTail(id, 200));
     ST.lastLogId = ST.log.length ? ST.log[ST.log.length - 1].id : 0;
+    sceneMarkLoad(id);
     /* 새로고침해도 「PL 로 보기」 유지 (이 탭에서만) */
     /* 11-07 망령 「GM 이어도 PL 로 자리 한번 앉으면 다음부턴 기본적으론 그 자리 PL 로」: 이 탭 기록(sessionStorage)이 없으면 이 브라우저에 남긴 자리(om_aspl_keep_<방>)로 — 그 자리가 아직 방에 있을 때만. 「GM 으로」를 누르면 잊는다 */
     if (ST.role === 'gm') {
@@ -3495,8 +3497,7 @@
         if (!r) return toast('주사위 식을 모르겠다 (예: 1d100, 2d6+3)');
         selfLog(`🎲 비밀 굴림 ${m[1]} → ${r.text} = ${r.total}`, { gr: { e: m[1], x: r.text, n: r.total } });
         toast('비밀 굴림 — 나만 보인다. 줄의 「공개」로 모두에게');
-      } /* 11-03: GM 비밀 굴림 */
-      else if ((m = t.match(/^\/w\s+(\S+)\s+(.+)$/))) {
+      } /* 11-03: GM 비밀 굴림 */ else if ((m = t.match(/^\/w\s+(\S+)\s+(.+)$/))) {
         const to = resolveSeat(m[1]);
         if (!to) return toast('그런 자리가 없다: ' + m[1]);
         await DBS().addLog(ST.room, ST.secret, 'whisper', ST.name, { t: m[2], to, toName: m[1] });
@@ -3538,8 +3539,7 @@
       const c = R && R.charOf ? R.charOf(ST.chatAs) : null;
       const nm = c ? c.name : ST.chatAs.replace(/^(npc|as|pm):/, '');
       return DBS().addLog(ST.room, ST.secret, 'chat', nm, Object.assign({ t, as: nm, k: ST.chatAs }, ch, nf, PX));
-    } /* GM 이 고른 인물로 · 11-09 망령 「채팅 설정 왜 적용 안 돼?」: 여기만 ch(내 말 색 sty)가 빠져 있었다 */
-    else if (
+    } /* GM 이 고른 인물로 · 11-09 망령 「채팅 설정 왜 적용 안 돼?」: 여기만 ch(내 말 색 sty)가 빠져 있었다 */ else if (
       ST.role === 'seat' &&
       CHAN.cur !== 'o' &&
       ST.chatAs &&
@@ -3548,8 +3548,7 @@
     ) {
       const m = ST.state.roster.mons[ST.chatAs.slice(3)];
       return DBS().addLog(ST.room, ST.secret, 'chat', m.name, Object.assign({ t, as: m.name, k: ST.chatAs }, ch, nf, PX));
-    } /* 10-25: 좌석이 내 포켓몬으로 */
-    else {
+    } /* 10-25: 좌석이 내 포켓몬으로 */ else {
       const tr =
         (CHAN.cur !== 'o' || ST.asPlGm) && ST.role === 'seat'
           ? ((ST.state.roster || {}).trainers || {})[ST.seat] || (B().trainers || {})[ST.seat]
@@ -3842,8 +3841,32 @@
     if (/^\[배틀 종료\]/.test(t)) return { k: 'battle', op: 'close' };
     return null;
   }
+  /* 12-23: 들어올 때 받는 최근 로그에 씬 줄이 없으면(씬을 연 뒤 말이 많이 쌓인 방) 그 앞의 마지막 씬 줄 하나를 ST.sceneMark 로 읽어 둔다 —
+     새로고침해도 「씬 종료」 · 배경 단추와 PL 이 바꾼 배경(rpOv)이 남게. 채팅 창에는 그리지 않는다 */
+  const isSceneMark = r => (secMark(r) || {}).k === 'scene';
+  async function sceneMarkLoad(room) {
+    ST.sceneMark = null;
+    if (!ST.log.length || ST.log.some(isSceneMark)) return;
+    try {
+      const mark = (await DBS().getSceneMarks(room, ST.log[0].id)).find(isSceneMark);
+      if (!mark || ST.room !== room) return;
+      ST.sceneMark = mark;
+      renderScene();
+    } catch (e) {
+      console.warn('[오레마스] 앞의 씬 줄을 읽지 못했다', e);
+    }
+  }
+  /* 로그를 서버에서 지웠을 때(from ~ to) 따로 들고 있던 씬 줄도 버린다 */
+  function sceneMarkDrop(from, to) {
+    if (ST.sceneMark && ST.sceneMark.id >= from && ST.sceneMark.id <= to) ST.sceneMark = null;
+  }
+  function logWithMark() {
+    const L = ST.log || [];
+    const mark = ST.sceneMark;
+    return mark && !L.some(r => r.id === mark.id) ? [mark, ...L] : L;
+  }
   function logSecs(rows) {
-    const L = (rows || ST.log || []).slice().sort((a, b) => a.id - b.id);
+    const L = (rows || logWithMark()).slice().sort((a, b) => a.id - b.id);
     const out = [],
       cur = { scene: null, battle: null };
     for (const r of L) {
@@ -4901,7 +4924,7 @@
     const MKD = await loadMaker(true);
     const fd = makerFd;
     const under = new Set([sup]);
-    for (let g = 1; g;) {
+    for (let g = 1; g; ) {
       g = 0;
       for (const f of MKD.folders) {
         const p = fd(f).parent;
@@ -5104,7 +5127,11 @@
           .sort((x, y) => (x.slot || 0) - (y.slot || 0));
         const U = [...(h.unique || []), ...(g.unique || [])].filter(u => u && u.name);
         m.querySelector('#mgPrev').innerHTML =
-          `<div class="mghead"><b>${esc([h.name0 || h.name, ...(h.mates || []).map(x => x.name), g.name].join(' & '))}</b><span class="small dim">자질 ${esc(Object.entries(bestRanks(h.ranks, gT.ranks)).map(([k, v]) => k + ' ' + v).join(' · '))} (높은 쪽) · </span><span class="small dim">포켓몬 ${hm.length} + ${mons.length} = ${hm.length + mons.length}체 · 고유 ${U.length}개</span></div>
+          `<div class="mghead"><b>${esc([h.name0 || h.name, ...(h.mates || []).map(x => x.name), g.name].join(' & '))}</b><span class="small dim">자질 ${esc(
+            Object.entries(bestRanks(h.ranks, gT.ranks))
+              .map(([k, v]) => k + ' ' + v)
+              .join(' · ')
+          )} (높은 쪽) · </span><span class="small dim">포켓몬 ${hm.length} + ${mons.length} = ${hm.length + mons.length}체 · 고유 ${U.length}개</span></div>
    <div class="mgmons">${[...hm, ...mons].map(x => `<span class="mgm ${hm.includes(x) ? '' : 'g'}" title="${esc(hm.includes(x) ? h.name0 || h.name : g.name)}">${esc(x.name)}</span>`).join('')}</div>
    ${U.length ? `<div class="mgmons">${U.map(u => `<span class="mgm u">고유 · ${esc(u.name)}</span>`).join('')}</div>` : ''}${OD.chips(r)}${mergeWarnHtml(h, gT, mode)}`;
       };
@@ -5221,7 +5248,8 @@
       }
     } else if (gSeat && !rt) coNote = ' · (시트에 없는 트레이너라 손님 좌석 권한은 GM 이 「함께 지시」로 준다)';
     const OL = { host: (H.name0 || '') + ' 것으로 통일', guest: g.name + ' 것으로 통일', both: '모두 합침' };
-    if (!H.teamPor) mergePor(hostId, [H.image0 || H.image || '', ...H.mates.map(x => x.image || '')]); /* 10-25 망령: 초상도 합친다 (뒤에서 · 실패하면 그대로) */
+    if (!H.teamPor)
+      mergePor(hostId, [H.image0 || H.image || '', ...H.mates.map(x => x.image || '')]); /* 10-25 망령: 초상도 합친다 (뒤에서 · 실패하면 그대로) */
     toast(`${H.name} — ${mons.length}체 합류`);
     sysLog(
       `【함께 지시하기】 ${H.name} (${H.side === 'left' ? '좌측' : '우측'}) — ${g.name} 의 파티 ${mons.length}체 합류 · 4식 6령: ${OL[ord] || ord}${ordCuts.length ? ` (같은 것은 2개까지: ${window.OM_ORDERS.cutsText(ordCuts)})` : ''}${coNote}`,
@@ -5334,7 +5362,8 @@
     const m = openModal(teamPorHtml(t));
     m.classList.add('pkmodal');
     const inp = m.querySelector('#tp_u');
-    const prev = () => (m.querySelector('#tp_prev').style.backgroundImage = inp.value.trim() ? `url('${inp.value.trim().replace(/'/g, '%27')}')` : '');
+    const prev = () =>
+      (m.querySelector('#tp_prev').style.backgroundImage = inp.value.trim() ? `url('${inp.value.trim().replace(/'/g, '%27')}')` : '');
     inp.oninput = prev;
     m.querySelector('#tp_f').onchange = async ev => {
       const f = ev.target.files[0];
@@ -7377,6 +7406,7 @@
             try {
               const keep = !$('#lc_smsdel', m).checked;
               const n = await DBS().logClearRange(ST.room, ST.secret, a, z, keep);
+              sceneMarkDrop(a, z || Infinity);
               ST.log = ST.log.filter(r => r.id < a || r.id > z || (keep && r.kind === 'chat' && r.data && r.data.sms));
               await set(['rp', 'logHide', String(a)], null);
               toast(`로그 ${n || 0}줄을 지웠다`);
@@ -7431,6 +7461,7 @@
       try {
         const keep = !$('#lc_smsdel', m).checked;
         const n = await DBS().logClear(ST.room, ST.secret, keep);
+        sceneMarkDrop(0, before);
         ST.log = ST.log.filter(r => r.id > before || (keep && r.kind === 'chat' && r.data && r.data.sms));
         await set(['rp', 'logClearAt'], 0);
         closeModal();

@@ -12,6 +12,7 @@
     seat: '',
     name: '',
     log: [],
+    sceneMark: null,
     lastLogId: 0,
     unsub: null,
     wtimer: null,

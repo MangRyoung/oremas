@@ -227,6 +227,19 @@ window.OM_STORE = (() => {
     if (r.error) throw err(r.error);
     return (r.data || []).reverse();
   }
+  /* before 보다 앞의 씬 구역 줄(열기 · 닫기) 몇 개만 — 새것부터. 글은 app 의 secMark 가 판정한다 */
+  async function getSceneMarks(room, before) {
+    const r = await sb()
+      .from('om_log')
+      .select('*')
+      .eq('room', room)
+      .lt('id', before)
+      .or('data->sec->>k.eq.scene,data->>t.like."[씬 *"')
+      .order('id', { ascending: false })
+      .limit(5);
+    if (r.error) throw err(r.error);
+    return r.data || [];
+  }
   /* 11-03: 대화 기록 창 — 뒤에서부터 한 쪽씩 (before 보다 작은 id, 오래된 순으로 돌려준다) */
   async function getLogBefore(room, before, limit) {
     let q = sb()
@@ -744,6 +757,7 @@ window.OM_STORE = (() => {
     setState,
     getLog,
     getLogTail,
+    getSceneMarks,
     getLogBefore,
     addLog,
     whispers,

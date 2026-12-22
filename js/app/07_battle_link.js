@@ -161,7 +161,7 @@
     const MKD = await loadMaker(true);
     const fd = makerFd;
     const under = new Set([sup]);
-    for (let g = 1; g;) {
+    for (let g = 1; g; ) {
       g = 0;
       for (const f of MKD.folders) {
         const p = fd(f).parent;
@@ -364,7 +364,11 @@
           .sort((x, y) => (x.slot || 0) - (y.slot || 0));
         const U = [...(h.unique || []), ...(g.unique || [])].filter(u => u && u.name);
         m.querySelector('#mgPrev').innerHTML =
-          `<div class="mghead"><b>${esc([h.name0 || h.name, ...(h.mates || []).map(x => x.name), g.name].join(' & '))}</b><span class="small dim">자질 ${esc(Object.entries(bestRanks(h.ranks, gT.ranks)).map(([k, v]) => k + ' ' + v).join(' · '))} (높은 쪽) · </span><span class="small dim">포켓몬 ${hm.length} + ${mons.length} = ${hm.length + mons.length}체 · 고유 ${U.length}개</span></div>
+          `<div class="mghead"><b>${esc([h.name0 || h.name, ...(h.mates || []).map(x => x.name), g.name].join(' & '))}</b><span class="small dim">자질 ${esc(
+            Object.entries(bestRanks(h.ranks, gT.ranks))
+              .map(([k, v]) => k + ' ' + v)
+              .join(' · ')
+          )} (높은 쪽) · </span><span class="small dim">포켓몬 ${hm.length} + ${mons.length} = ${hm.length + mons.length}체 · 고유 ${U.length}개</span></div>
    <div class="mgmons">${[...hm, ...mons].map(x => `<span class="mgm ${hm.includes(x) ? '' : 'g'}" title="${esc(hm.includes(x) ? h.name0 || h.name : g.name)}">${esc(x.name)}</span>`).join('')}</div>
    ${U.length ? `<div class="mgmons">${U.map(u => `<span class="mgm u">고유 · ${esc(u.name)}</span>`).join('')}</div>` : ''}${OD.chips(r)}${mergeWarnHtml(h, gT, mode)}`;
       };
@@ -481,7 +485,8 @@
       }
     } else if (gSeat && !rt) coNote = ' · (시트에 없는 트레이너라 손님 좌석 권한은 GM 이 「함께 지시」로 준다)';
     const OL = { host: (H.name0 || '') + ' 것으로 통일', guest: g.name + ' 것으로 통일', both: '모두 합침' };
-    if (!H.teamPor) mergePor(hostId, [H.image0 || H.image || '', ...H.mates.map(x => x.image || '')]); /* 10-25 망령: 초상도 합친다 (뒤에서 · 실패하면 그대로) */
+    if (!H.teamPor)
+      mergePor(hostId, [H.image0 || H.image || '', ...H.mates.map(x => x.image || '')]); /* 10-25 망령: 초상도 합친다 (뒤에서 · 실패하면 그대로) */
     toast(`${H.name} — ${mons.length}체 합류`);
     sysLog(
       `【함께 지시하기】 ${H.name} (${H.side === 'left' ? '좌측' : '우측'}) — ${g.name} 의 파티 ${mons.length}체 합류 · 4식 6령: ${OL[ord] || ord}${ordCuts.length ? ` (같은 것은 2개까지: ${window.OM_ORDERS.cutsText(ordCuts)})` : ''}${coNote}`,
@@ -594,7 +599,8 @@
     const m = openModal(teamPorHtml(t));
     m.classList.add('pkmodal');
     const inp = m.querySelector('#tp_u');
-    const prev = () => (m.querySelector('#tp_prev').style.backgroundImage = inp.value.trim() ? `url('${inp.value.trim().replace(/'/g, '%27')}')` : '');
+    const prev = () =>
+      (m.querySelector('#tp_prev').style.backgroundImage = inp.value.trim() ? `url('${inp.value.trim().replace(/'/g, '%27')}')` : '');
     inp.oninput = prev;
     m.querySelector('#tp_f').onchange = async ev => {
       const f = ev.target.files[0];

@@ -811,6 +811,7 @@
             try {
               const keep = !$('#lc_smsdel', m).checked;
               const n = await DBS().logClearRange(ST.room, ST.secret, a, z, keep);
+              sceneMarkDrop(a, z || Infinity);
               ST.log = ST.log.filter(r => r.id < a || r.id > z || (keep && r.kind === 'chat' && r.data && r.data.sms));
               await set(['rp', 'logHide', String(a)], null);
               toast(`로그 ${n || 0}줄을 지웠다`);
@@ -865,6 +866,7 @@
       try {
         const keep = !$('#lc_smsdel', m).checked;
         const n = await DBS().logClear(ST.room, ST.secret, keep);
+        sceneMarkDrop(0, before);
         ST.log = ST.log.filter(r => r.id > before || (keep && r.kind === 'chat' && r.data && r.data.sms));
         await set(['rp', 'logClearAt'], 0);
         closeModal();

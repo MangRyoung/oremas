@@ -235,6 +235,7 @@
     logOlderReset();
     ST.log = logEditsIn(await DBS().getLogTail(id, 200));
     ST.lastLogId = ST.log.length ? ST.log[ST.log.length - 1].id : 0;
+    sceneMarkLoad(id);
     /* 새로고침해도 「PL 로 보기」 유지 (이 탭에서만) */
     /* 11-07 망령 「GM 이어도 PL 로 자리 한번 앉으면 다음부턴 기본적으론 그 자리 PL 로」: 이 탭 기록(sessionStorage)이 없으면 이 브라우저에 남긴 자리(om_aspl_keep_<방>)로 — 그 자리가 아직 방에 있을 때만. 「GM 으로」를 누르면 잊는다 */
     if (ST.role === 'gm') {

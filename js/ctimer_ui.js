@@ -184,7 +184,7 @@ window.OM_CTIMER = (() => {
   const SM = { k: '', v: null };
   function lastScene() {
     const L = A().ST.log || [];
-    const k = L.length + ':' + (L.length ? L[L.length - 1].id : 0);
+    const k = [L.length, L.length ? L[L.length - 1].id : 0, (A().ST.sceneMark || {}).id].join(':');
     if (SM.k !== k) {
       SM.k = k;
       const S = (A().logSecs ? A().logSecs() : []).filter(x => x.k === 'scene');
