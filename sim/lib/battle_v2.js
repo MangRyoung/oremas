@@ -37,6 +37,7 @@ function mkRng(seed) {
 }
 const clone = o => JSON.parse(JSON.stringify(o));
 /* 레이드 배틀 (웹툴 battle_ui.js raidFloor · raidPhase 와 같은 꼴): 최대 HP × k/X 자리마다 배리어. 닿으면 깨지고(그 피해는 배리어에서 멈춤) 회복해도 안 살아남.
+   12-22 망령 「배리어는 한 턴에 여러개 안벗겨지는데?」: 깨진 턴에는 그 자리(raid.at) 아래로 더 안 깎인다.
    깨진 턴의 턴 종료 이후 「트리거 : 페이즈 체인지」 — 자신의 부정적인 상태 · 능력치 하락 초기화, 적진(나와 있는) 능력치 상승 초기화. m.raid={segments:X} */
 const NEGST = [
   'Poison',
@@ -55,12 +56,20 @@ const NEGST = [
   'Yawn',
   'Bind'
 ];
+function raidBreak(m, fl) {
+  if (m.raid.brk) return false;
+  m.raid.broken = (+m.raid.broken || 0) + 1;
+  m.raid.brk = 1;
+  if (m.raid.mode !== 'cap') m.raid.at = fl;
+  return true;
+}
 function raidFloor(m) {
   if (!m || !m.raid || !(+m.raid.segments > 0)) return 0;
   if (m.raid.mode === 'cap') {
     /* 포텐셜 글 그대로: 턴 중 「HP : 1/X」 초과 피해를 받지 않는다 */ const v = (+m.raid.t0 || m.hp.cur) - Math.floor(m.hp.max / +m.raid.segments);
     return v > 0 ? Math.min(v, m.hp.cur) : 0;
   }
+  if (m.raid.brk && +m.raid.at > 0) return Math.min(+m.raid.at, m.hp.cur);
   const X = +m.raid.segments,
     br = +m.raid.broken || 0;
   for (let k = X - 1 - br; k >= 1; k--) {
@@ -132,10 +141,7 @@ function runBattle(W, opt) {
   const floorLoss = (m, v) => {
     const fl = raidFloor(m);
     if (!fl || m.hp.cur - v > fl) return v;
-    if (v > 0) {
-      m.raid.broken = (+m.raid.broken || 0) + 1;
-      m.raid.brk = 1;
-    }
+    if (v > 0) raidBreak(m, fl);
     return Math.max(0, m.hp.cur - fl);
   };
   const raidLog = [];
@@ -651,9 +657,7 @@ function runBattle(W, opt) {
         tg.hp.cur = hd.after;
         if (fl && tg.hp.cur <= fl && hd.final > 0) {
           tg.hp.cur = Math.max(tg.hp.cur, fl);
-          tg.raid.broken = (+tg.raid.broken || 0) + 1;
-          tg.raid.brk = 1;
-          lines.push(`◆ ${tg.name} 배리어(${fl}) 깨짐`);
+          if (raidBreak(tg, fl)) lines.push(`◆ ${tg.name} 배리어(${fl}) 깨짐`);
         }
         m.dealt += hd.final;
         tg.taken += hd.final;
@@ -734,6 +738,7 @@ function runBattle(W, opt) {
       for (const m of sides[sd].mons) {
         if (!m.raid || !m.raid.brk) continue;
         delete m.raid.brk;
+        delete m.raid.at;
         if (!alive(m)) continue;
         m.raid.phase = (+m.raid.phase || 1) + 1;
         for (const k of Object.keys(m.states)) if (NEGST.includes(k)) delete m.states[k];

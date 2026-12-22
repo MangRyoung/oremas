@@ -159,6 +159,7 @@
   /* 12-01 「공격 방어」: 방어 표시(protect · protectAtk)는 건 턴에만 보이고, 공격 방어면 「기술 방어」 딱지 대신 「공격 방어」 */
   function flagShown(m, k) {
     const turn = +ctx().b.turn || 0;
+    if (k === 'dodgeOnce') return !m.flags.dodgeUsed;
     if (k === 'protectAtk') return m.flags[k] === turn;
     if (k === 'protect') return m.flags[k] === turn && m.flags.protectAtk !== turn;
     return true;

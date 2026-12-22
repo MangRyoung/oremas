@@ -250,6 +250,12 @@ window.OM_ORDERS = (() => {
     const tc = presetTc(preset, ordRank(t));
     return make(t, isNaN(tc) ? 0 : tc, nn == null ? t.orderBase || 1 : nn, { preset, reset: true });
   }
+  /* 12-22 망령 「야생, 미궁, 칙령 호령 등은?」: 던전 야생 시트는 횟수 칸이 빈 채 배틀에 들어와 『주인의 칙령』 · 『주인의 호령』을 한 번도 못 썼다 —
+     지시 종류가 「야생」인데 횟수가 비어 있으면 기준 횟수로 채운 값 (아니면 null) */
+  function wildFill(t) {
+    if (!t || !t.wild || t.orderPreset !== 'wild' || Object.keys(t.orderCount || {}).length) return null;
+    return fill(t, t.orderBase || 1);
+  }
   /* 지시 랭크가 바뀌었을 때: 자동 종류면 세부 계열을 다시 고르고, 달라졌으면 다시 채운다. 바뀐 게 없으면 null */
   function resync(t) {
     const p = t.orderPreset;
@@ -513,6 +519,7 @@ window.OM_ORDERS = (() => {
     orderStyles,
     zeros,
     fill,
+    wildFill,
     make,
     auto,
     resync,

@@ -212,6 +212,19 @@ function load(W) {
     this.type = type;
   };
   W.clearInterval = () => {};
+  /* 12-22: 창 이벤트로 이어지는 계기(「데이터를 해석했을 때」 om:dexdone · 「데이터가 공개되었을 때」 om:dexreveal)가 시뮬에선 조용히 빠졌다 — 배틀마다 새로 읽는 판이라 듣는 쪽도 새로 모은다 */
+  const heard = {};
+  W.addEventListener = (type, fn) => {
+    (heard[type] = heard[type] || []).push(fn);
+  };
+  W.CustomEvent = function (type, init) {
+    this.type = type;
+    this.detail = (init || {}).detail;
+  };
+  W.dispatchEvent = e => {
+    if (/^om:/.test(e.type)) for (const fn of heard[e.type] || []) fn(e);
+    return true;
+  };
   W.requestAnimationFrame = f => W.setTimeout(f);
   const M = Object.create(Math);
   M.random = Math.random;
@@ -307,6 +320,8 @@ function load(W) {
     'protMove',
     'protBypass',
     'raidFloor',
+    'horyeongRule',
+    'standingChg',
     'raidPhase',
     'spMulOf',
     'grd',

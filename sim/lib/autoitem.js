@@ -6,6 +6,8 @@
 'use strict';
 const BAN = new Set(['구애스카프', '생명의구슬', '구애머리띠', '구애안경', '흉내허브']);
 const SOCK2 = { D: 2.5, C: 3, B: 3.5, A: 4, AA: 4.5 };
+/* 12-22 미사그 3체(각성체 2 + 서브 1) = 룰북 「1인 기준 (3체)」: 6체 소켓의 절반(올림) */
+const SOCK3 = { D: 4, C: 5, B: 5, A: 6, AA: 6 };
 const BOOST = {
   노말: null,
   불꽃: '목탄',
@@ -115,6 +117,7 @@ function choices(m, role, DBI, win) {
 function sockCap(win, r) {
   const t = r.trainer;
   const rk = rankKey((t.ranks || {})['지시']);
+  if (t.two === 3) return SOCK3[rk] || 5;
   if (t.two || r.mons.length <= 2) return SOCK2[rk] || 3;
   const L = (((win.OM_DB || {}).const || {}).campaign || {}).limit_item_socket || {};
   let cap = +L[rk] || { D: 8, C: 9, B: 10, A: 11, AA: 12 }[rk] || 9;
@@ -184,7 +187,8 @@ function equip(win, r) {
 function pool(win, parties) {
   const DBI = (win.OM_DB || {}).items || {};
   const sk = n => (n && DBI[n] ? +DBI[n].sock || 0 : 0);
-  const cap = parties.reduce((a, p) => a + (SOCK2[rankKey(((p.trainer || {}).ranks || {})['지시'])] || 3), 0);
+  const share = t => (t.two === 3 ? SOCK3 : SOCK2)[rankKey((t.ranks || {})['지시'])] || 3;
+  const cap = parties.reduce((sum, p) => sum + share(p.trainer || {}), 0);
   const used = new Set();
   const log = [];
   let spent = 0;

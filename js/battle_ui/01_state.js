@@ -173,6 +173,8 @@
     19:20 망령 「방/특방 +1은 기술로 낼 때만 — 카운터 자체로는 안 오른다」: 늘려도 랭크는 그대로, 줄이면 기술로 올린 몫(stockUp) 안에서만 내린다 (fx stockRank) */
   /* 11-27 20:09 망령 「버텨라!는 턴 종료 시까지 반감이 아니라 다음 공격 1회만 반감」: ② 반감은 ③(빈사 안 됨)과 같이 첫 공격에 쓰이면 끝 (flags.endureUsed) — ① 회피율 0 은 턴 종료까지 그대로 */
   const endHalf = m => !!(m && m.flags && m.flags.endure && !m.flags.endureUsed);
+  /* 12-22 『주인의 칙령』: 이번 턴 상대의 공격(물리 · 특수기)을 아직 한 번도 안 피했다 */
+  const edictUp = m => !!(m && m.flags && m.flags.dodgeOnce && !m.flags.dodgeUsed);
   const cntSt = (k, d) => !!(FX() && FX().isCountSt && FX().isCountSt(k, d)); /* 턴으로 줄지 않는 카운터 상태 */
   /* 12-19 망령 「혼란을 손으로 걸 때 무작위 턴(-1)」: 지속 턴이 범위(혼란 1~4 …)인 상태 — 랭크·상태 창에서 턴 칸을 비우거나 0 이하(-1)면 범위에서 굴린다 */
   const stRanged = (k, d) => !cntSt(k, d) && +d.min >= 1 && +d.max > +d.min && +d.max < 1000;

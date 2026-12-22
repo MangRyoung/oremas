@@ -306,6 +306,10 @@ function load(opts) {
         `【해석】 ${vt.name || viewer} → ${m.name}${open ? ' — 데이터 해석' : ' — ' + why}${o.free ? ' (효과)' : ' (도감 ' + d.used + '회째)'}`,
         'battle'
       );
+      if (open && win.CustomEvent) {
+        const parts = ['move', 'type', 'trait'];
+        win.dispatchEvent(new win.CustomEvent('om:dexdone', { detail: { viewer, mid, parts, full: true, via: o.via || '', by: o.by || '' } }));
+      }
       return open;
     }
   };

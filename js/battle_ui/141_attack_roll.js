@@ -705,6 +705,8 @@
     /* 10-26 망령 판정: 「필중기」는 『피해라!』『물러나!』로 피할 수 없다 */ const autoMiss =
       (!RF && ((phys && DF.dodgePhys) || (spec && DF.dodgeSpec)) && !sureMv) ||
       AF.acc0; /* 11-23 반사 공격에는 『물러나!』『피해라!』 타이밍이 없다 */
+    /* 12-22 『주인의 칙령』도 4식 회피처럼 「필중기」 · 반사 공격은 못 피한다 */
+    const edictMiss = !RF && (phys || spec) && !sameT(def, atk) && edictUp(def) && !sureMv;
     /* 사이코필드: 땅 위의 포켓몬은 상대의 선공 기술(우선도 +1 이상)을 받지 않는다 */
     const psyBlock =
       f.terrain.type === '사이코필드' &&
@@ -980,29 +982,31 @@
                                     }
                                   : autoMiss
                                     ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: '지령으로 회피/명중 0' }
-                                    : B().accuracy(
-                                        atk,
-                                        def,
-                                        {
-                                          acc:
-                                            (md.dataset.wacc ? +md.dataset.wacc : ACCX(def)) &&
-                                            (md.dataset.wacc ? +md.dataset.wacc : +ACCX(def)) + (MCL ? 20 : 0)
-                                        },
-                                        {
-                                          accMult: n('aacc') * ACM.v * (FCL ? 1.2 : 1),
-                                          sureHit: sure,
-                                          starry: f.weather.type === '별하늘',
-                                          fog: f.weather.type === '짙은안개',
-                                          fogImmune: tysOf(atk).some(
-                                            t => t === 'Poison' || t === 'Fairy'
-                                          ) /* 11-01 망령: 독 · 페어리 「타입」 포켓몬만 면제 (맵툴 캠페인 calculate_attack) */,
-                                          gravity: (f.etc || {})['중력'] > 0,
-                                          wideLens: HAS(atk, '광각렌즈'),
-                                          ignoreAcc: IG.acc,
-                                          ignoreEva: EVA0 ? 7 : IG.eva,
-                                          evaMult: EVA0 ? 1 : EVM.v
-                                        }
-                                      );
+                                    : edictMiss
+                                      ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, edict: 1, note: '『주인의 칙령』으로 회피' }
+                                      : B().accuracy(
+                                          atk,
+                                          def,
+                                          {
+                                            acc:
+                                              (md.dataset.wacc ? +md.dataset.wacc : ACCX(def)) &&
+                                              (md.dataset.wacc ? +md.dataset.wacc : +ACCX(def)) + (MCL ? 20 : 0)
+                                          },
+                                          {
+                                            accMult: n('aacc') * ACM.v * (FCL ? 1.2 : 1),
+                                            sureHit: sure,
+                                            starry: f.weather.type === '별하늘',
+                                            fog: f.weather.type === '짙은안개',
+                                            fogImmune: tysOf(atk).some(
+                                              t => t === 'Poison' || t === 'Fairy'
+                                            ) /* 11-01 망령: 독 · 페어리 「타입」 포켓몬만 면제 (맵툴 캠페인 calculate_attack) */,
+                                            gravity: (f.etc || {})['중력'] > 0,
+                                            wideLens: HAS(atk, '광각렌즈'),
+                                            ignoreAcc: IG.acc,
+                                            ignoreEva: EVA0 ? 7 : IG.eva,
+                                            evaMult: EVA0 ? 1 : EVM.v
+                                          }
+                                        );
     /* 11-03 「회피 N할」: 맞은 쪽의 회피 효과 — 필중이 아니면 한 번 더 굴린다 */ const accRoll = () => {
       let r = accRoll0();
       if (ENDSURE && r && !r.sure && +r.acc > 0 && !r.hit) r = Object.assign({}, r, { hit: true, target: 10000, end100: 1 });

@@ -154,7 +154,8 @@ window.OM_FIELD = (() => {
     /* 11-25 kind: burn · poison = 「비례무시 화상 / 독」 */ const floor = Math.max(noind(m, 'noko') ? 1 : 0, rf);
     const d = Math.max(0, Math.min(m.hp.cur - floor, v));
     if (d <= 0) {
-      if (floor) lines.push(`${m.name} ${why} — 비례 대미지로는 빈사가 되지 않는다`);
+      if (rf) lines.push(`${m.name} ${why} — 이번 턴에 배리어가 깨져서 HP ${rf} 아래로는 깎이지 않는다`);
+      else if (floor) lines.push(`${m.name} ${why} — 비례 대미지로는 빈사가 되지 않는다`);
       return 0;
     }
     m.hp.cur -= d;

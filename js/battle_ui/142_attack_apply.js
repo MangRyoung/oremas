@@ -633,6 +633,10 @@
     if (!def) return dealtAny;
     if (!r.acc.hit) {
       sumL.push(`${def.name} ${r.acc.prot ? '막힘' : r.acc.refl ? '반사' : r.acc.nul ? '무효' : '빗나감'}`);
+      if (r.acc.edict) {
+        def.flags = Object.assign({}, def.flags || {}, { dodgeUsed: 1 });
+        lines.push(`${def.name} — 『주인의 칙령』으로 공격을 회피했다 (이번 턴 1번)`);
+      }
       /* 11-18 망령 「맥 콘 글린 『환상을 먹다』 【보급】/「페어리」 공격을 받으면 무효화한다」: 횟수가 있는 무효(완화 ×0 … N회)는 막을 때마다 하나 깎는다 · 【보급】 포텐셜이면 이번 등장에 썼다고 적는다 */
       if (r.acc.nul) {
         try {

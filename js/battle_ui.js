@@ -651,6 +651,8 @@ window.OM_BATTLE_UI = (() => {
     19:20 망령 「방/특방 +1은 기술로 낼 때만 — 카운터 자체로는 안 오른다」: 늘려도 랭크는 그대로, 줄이면 기술로 올린 몫(stockUp) 안에서만 내린다 (fx stockRank) */
   /* 11-27 20:09 망령 「버텨라!는 턴 종료 시까지 반감이 아니라 다음 공격 1회만 반감」: ② 반감은 ③(빈사 안 됨)과 같이 첫 공격에 쓰이면 끝 (flags.endureUsed) — ① 회피율 0 은 턴 종료까지 그대로 */
   const endHalf = m => !!(m && m.flags && m.flags.endure && !m.flags.endureUsed);
+  /* 12-22 『주인의 칙령』: 이번 턴 상대의 공격(물리 · 특수기)을 아직 한 번도 안 피했다 */
+  const edictUp = m => !!(m && m.flags && m.flags.dodgeOnce && !m.flags.dodgeUsed);
   const cntSt = (k, d) => !!(FX() && FX().isCountSt && FX().isCountSt(k, d)); /* 턴으로 줄지 않는 카운터 상태 */
   /* 12-19 망령 「혼란을 손으로 걸 때 무작위 턴(-1)」: 지속 턴이 범위(혼란 1~4 …)인 상태 — 랭크·상태 창에서 턴 칸을 비우거나 0 이하(-1)면 범위에서 굴린다 */
   const stRanged = (k, d) => !cntSt(k, d) && +d.min >= 1 && +d.max > +d.min && +d.max < 1000;
@@ -2741,6 +2743,7 @@ window.OM_BATTLE_UI = (() => {
   /* 12-01 「공격 방어」: 방어 표시(protect · protectAtk)는 건 턴에만 보이고, 공격 방어면 「기술 방어」 딱지 대신 「공격 방어」 */
   function flagShown(m, k) {
     const turn = +ctx().b.turn || 0;
+    if (k === 'dodgeOnce') return !m.flags.dodgeUsed;
     if (k === 'protectAtk') return m.flags[k] === turn;
     if (k === 'protect') return m.flags[k] === turn && m.flags.protectAtk !== turn;
     return true;
@@ -8159,6 +8162,15 @@ window.OM_BATTLE_UI = (() => {
     await A().setMany(ops);
     A().sysLog(`『4식』 · 『지령』 횟수를 가득 채웠다 — ${names.join(' · ')}`, 'battle');
   }
+  /* 12-22 망령 「야생, 미궁, 칙령 호령 등은?」: 던전 야생은 배틀마다 새로 나온 무리라 던전 단위로 아끼지 않는다 — 비어 있던 『주인의 칙령』 · 『주인의 호령』 횟수를 채운다 */
+  async function fillWildAtStart(b) {
+    const ops = [];
+    for (const [tid, t] of Object.entries(b.trainers || {})) {
+      const full = window.OM_ORDERS && window.OM_ORDERS.wildFill ? window.OM_ORDERS.wildFill(t) : null;
+      if (full) ops.push([['battle', 'trainers', tid, 'orderCount'], full]);
+    }
+    if (ops.length) await A().setMany(ops);
+  }
   async function startBattle() {
     const c = ctx();
     if (!c.mgr) return;
@@ -8174,7 +8186,8 @@ window.OM_BATTLE_UI = (() => {
     for (const tid of Object.keys(b.trainers || {})) if ((b.trainers[tid] || {}).time) await A().set(['battle', 'trainers', tid, 'time'], null);
     for (const x of Object.values(b.mons || {})) if (x && x.tstop) await A().set(['battle', 'mons', x.id, 'tstop'], null);
     await A().set(['battle', 'exitPend'], null); /* 11-09 감우 56: 지난 배틀의 미뤄 둔 퇴장 줄 */
-    await fillOrdersAtStart(b);
+    await fillWildAtStart(b);
+    await fillOrdersAtStart(ctx().b);
     await A().set(['battle', 'started'], true);
     if (b.done) await A().set(['battle', 'done'], null); /* 10-31: 던전으로 돌아온(done) 배틀을 다시 열면 살아 있는 배틀 */
     if (!(+b.turn || 0)) await A().set(['battle', 'turn'], 1);
@@ -9614,7 +9627,15 @@ window.OM_BATTLE_UI = (() => {
     【동조】 구문 대상 「동조아군」 = 동조된 아군, 【동조 (상대)】 「동조상대」 = 동조된 상대 (fx syncPairs). 【동조 (아군)】(기술 대상이 같은 역할일 때 단발)은 여기서 묻지 않는다.
     상태 m.syncOn = 이 포켓몬 기준 대치가 이미 성립해 물어봤다 (새로고침 · 다른 창에서 또 묻지 않게) */
   /* 12-01 망령 「개선할거 개선」(풍요의 약사 전용 『중생풍요 일법계』 「필드에 있을 때 『주인의 호령 : 회복』을 아군 전체를 대상으로 만든다」): 그 글을 가진 아군이 필드에 있으면 회복 지령이 아군 전체에게 */
-  const HORYEONG_ALL_RE = /『주인의\s*호령\s*[:：]\s*회복』을\s*아군\s*전체를\s*대상/;
+  const HORYEONG_ALL_RE = /『주인의\s*호령\s*[:：]\s*회복』\s*(?:을\s*아군\s*전체를\s*대상|의\s*대상을\s*「\s*아군\s*전체\s*」)/;
+  /* 12-22: 그 글이 「…의 대상을 「아군 전체」로 변경한다」로 바뀌고 【지원 (상위)】가 붙어 못 읽고 있었다 — 볼 안의 【지원】 몫까지 본다.
+     같은 포텐셜 ② 「『주인의 호령 : 강화』를 발동할 수 없다」면 noPower. wide · noPower = 그 포켓몬 (없으면 null) */
+  const HORYEONG_NOPOWER_RE = /『주인의\s*호령\s*[:：]\s*(?:강화|능력)』[을를]\s*발동할\s*수\s*없다/;
+  function horyeongRule(mons, t) {
+    const own = Object.values(mons || {}).filter(m => m && sameT(m, t) && m.hp && m.hp.cur > 0);
+    const holder = re => own.find(m => potSrc(m).some(p => p && (m.entry || supKind(p.eff)) && re.test(String(p.eff || '')))) || null;
+    return { wide: holder(HORYEONG_ALL_RE), noPower: holder(HORYEONG_NOPOWER_RE) };
+  }
   /* 「주인의 호령 : 회복」 한 명 몫: HP 1/3 회복(반전 · 회복 막힘 · 회복봉인 반영) + 상태 이상 치유 */
   /* 12-14 망령 「맥 콘 글린의 환상이 아군만 막고 상대는 못 막는다」: 『회복지령』 · 『치유의 법계』가 회복 막기(noHeal) · 「회복봉인」 · 「회복반전」을 안 보고 HP 를 올렸다
      (안달루시아 『회복지령』 +70). 지령 · 법계 · 호령의 회복은 모두 이 한 곳에서 잰다 — 돌려줌: 실제로 바뀌는 HP(반전이면 음수) */
@@ -10438,6 +10459,10 @@ window.OM_BATTLE_UI = (() => {
             `⚠ ${m.name} — 교대하는 포켓몬이라 ${KN}을 선행 발동할 수 없다 (숙달 지령 ② 의 【임의】는 그때 필드의 포켓몬에게 · 꼭 써야 하면 「강제」로)`
           );
       } /* 11-15 14:16 망령 */ /* 10-26 망령: 행동불능(반동) · 난동 · 반무적 · 올드 타입은 발동 때도 막는다 (지시 창 경고만으로는 선행 발동이 그대로 나갔다) */
+      if (how !== 'force' && /^주인의 호령\s*[:：]\s*능력$/.test(name)) {
+        const by = horyeongRule(b.mons, t).noPower;
+        if (by) return A().toast(`⚠ 『${name}』 — ${by.name}의 포텐셜 때문에 발동할 수 없다 (꼭 써야 하면 「강제」로)`);
+      }
       {
         const dup = how === 'force' ? '' : uniqGroupBlock(b, t.side, name);
         if (dup) return A().toast(`⚠ 『${name}』 — 【유일】: 『${dup}』이(가) 전개되어 있는 동안은 쓸 수 없다 (꼭 써야 하면 「강제」로)`);
@@ -10929,6 +10954,33 @@ window.OM_BATTLE_UI = (() => {
     const all = (OO() && OO().allCommandNames ? OO().allCommandNames() : []).filter(Boolean);
     return [...own, ...all.filter(n => !own.includes(n))];
   }
+  /* 12-22 모의전에서 찾음: 태그도 「이번 턴」도 없이 「『지령』의 효과를 【…】로 변경한다」인 트레이너 고유(아야메 『마녀를 지목하다.』)는 늘 걸려 있는 변경 —
+     발동한 턴의 표(cmdChg)만 봐서 그냥 능력 지령으로 나갔다. 「이미 ①의 효과를 받은 상대는 받지 않는다」는 battle.trainers[tid].chgHit 에 적어 둔다 */
+  const CHG_ONCE_RE = /이미\s*①의\s*효과를\s*받은\s*상대는\s*이\s*효과를\s*받지\s*않는다/;
+  const standingChg = t =>
+    ((t && t.unique) || []).find(u => {
+      const e = String((u && u.eff) || '');
+      return CHG_RE.test(e) && !/이번\s*턴/.test(e) && !/로\s*변경할\s*수\s*있다/.test(e) && !/^\s*[①]?\s*【[^】]*】\s*\//.test(e);
+    }) || null;
+  /* 받는 쪽 자리에 맞춘 구문: 글이 「정면」이면 정면에게, 「턴 종료 시까지」면 그 턴만 */
+  const standingOps = (ops, X) =>
+    ops.map(o => {
+      const front = /「\s*정면\s*」/.test(X) && o.tgt === 'enemy1' ? { tgt: 'front' } : {};
+      const turn = /턴\s*종료\s*시\s*까지/.test(X) && o.k === 'type' && !o.turns ? { turns: 1 } : {};
+      return Object.assign({}, o, front, turn);
+    });
+  /* x 의 정면(같은 에리어의 상대)이 이 변경을 이미 받았나 — 받았으면 그 이름, 처음이면 적어 두고 '' */
+  async function standingOnce(b, t, x, p) {
+    if (!CHG_ONCE_RE.test(String(p.eff || ''))) return '';
+    const foe = Object.values(b.mons || {}).find(q => q && q.side !== x.side && q.entry === x.entry && q.hp && q.hp.cur > 0);
+    if (!foe) return '';
+    const hit = ((ctx().b.trainers || {})[t.id] || {}).chgHit || [];
+    if (hit.includes(foe.id)) return foe.name;
+    const next = [...hit, foe.id];
+    t.chgHit = next;
+    await A().set(['battle', 'trainers', t.id, 'chgHit'], next);
+    return '';
+  }
   async function cmdChange(b, t, mid, name) {
     const out = { to: '', chg: [], lines: [], all: false };
     const nm = s => String(s || '').replace(/[『』\s]/g, '');
@@ -11010,6 +11062,10 @@ window.OM_BATTLE_UI = (() => {
         hit = { p, own, tid: r.tid, sk: r.sk, X: m[1] };
         break;
       }
+      if (!hit) {
+        const p = standingChg(t);
+        if (p) hit = { p, own: null, tid: t.id, sk: 'uq', X: String(p.eff).match(CHG_RE)[1], standing: true };
+      }
       if (!hit)
         for (const p of potSrc(x)) {
           const e = String(p.eff || '');
@@ -11024,8 +11080,14 @@ window.OM_BATTLE_UI = (() => {
         }
       if (!hit) continue;
       out.chg.push(x.id);
-      const ops = chgOps(hit);
+      const ops0 = chgOps(hit);
+      const ops = ops0 && hit.standing ? standingOps(ops0, hit.X) : ops0;
       const head = `${x.name} — 『${name}』의 효과 대신 【${hit.X}】 (『${pn(hit.p)}』)`;
+      const had = hit.standing ? await standingOnce(b, t, x, hit.p) : '';
+      if (had) {
+        out.lines.push(head, `  ${had} — 시합 중 이미 이 효과를 받아 걸리지 않는다`);
+        continue;
+      }
       if (ops && FX()) {
         let rr = null;
         try {
@@ -11161,7 +11223,7 @@ window.OM_BATTLE_UI = (() => {
       return out;
     }
     if (/^주인의 호령\s*[:：]\s*회복$/.test(n)) {
-      const wide = allies.find(a => a && a.hp && a.hp.cur > 0 && potSrc(a, true).some(q => HORYEONG_ALL_RE.test(String((q && q.eff) || ''))));
+      const wide = horyeongRule(mons, t).wide;
       const list = wide ? allies.filter(a => a && a.hp && a.hp.cur > 0) : tgt ? [tgt] : [];
       if (!list.length) {
         out.push('「주인의 호령 : 회복」 (대상 없음)');
@@ -11171,6 +11233,12 @@ window.OM_BATTLE_UI = (() => {
       for (const one of list) horyeongHeal(one, out);
       return out;
     } /* 「능력」(강화 1.5배)은 레디메이드 「주인의 호령 / 능력」이 돈다 */
+    /* 12-22 『주인의 칙령』 「이번 턴 아군 전체가 상대의 공격을 1번만 회피한다」: 고른 하나가 아니라 필드 위 아군 모두에게 — 피하면 dodgeUsed (공격 창 autoMiss 가 본다) */
+    if (n === '주인의 칙령') {
+      for (const a of allies) a.flags = Object.assign({}, a.flags || {}, { dodgeOnce: 1, dodgeUsed: 0 });
+      out.push(allies.length ? `${allies.map(a => a.name).join(' · ')} — 이번 턴 상대의 공격을 1번 회피한다` : `「${n}」 (대상 없음)`);
+      return out;
+    }
     /* 4식: 플래그 */
     const FLAG = {
       '버텨라!': 'endure',
@@ -11183,7 +11251,6 @@ window.OM_BATTLE_UI = (() => {
       '피할 수 없다!': 'hitSpec',
       '버틸 수 없다!': 'noEndure',
       '맞출 수 없다!': 'acc0',
-      '주인의 칙령': 'dodgeOnce',
       '파계': 'nullify',
       '윤회의 법계': 'rebirth'
     };
@@ -12065,14 +12132,16 @@ window.OM_BATTLE_UI = (() => {
   }
   /* 턴 종료 단계 후보(포텐셜 · 특성) 하나를 구문으로 건다 — 확인 단추와 저절로 걸기(endAuto)가 같이 쓴다. 구문이 없거나 손으로 하는 것이면 false.
      11-07 망령 「턴 종료 시 HP 회복은 중첩 안 돼 — 가장 높은 것만」: 턴 종료 단계에서 회복이 두 번 들어오면 큰 쪽만 남기고, 몫을 m.teHeal 에 적어 소지품 · 상태 회복(turnEnd)과도 견준다 */
-  async function endFire(x, step) {
+  /* 12-22 시뮬이 찾음: 『공주님』은 등장 때 건 ①이 남아 있어 ②를 저절로 걸 때마다 「이미 걸려 있다 — 해제 / 중첩」 창이 떴다 —
+     저절로 거는 것과 이 단계 줄만 추린 것은 묻지 않고 건다 (restack) */
+  async function endFire(x, step, autoRun) {
     const fk2 = x.kind === 'trait' ? 'trait' : 'pot';
     const a0 = FX() && FX().autoOf(x.m, fk2, x.name);
     const a = endPick(a0, step);
     if (!(a && a.ops && a.ops.length && !a.manual)) return false;
     const mid = x.m.id;
     const h0 = +(((ctx().b.mons || {})[mid] || {}).hp || {}).cur || 0;
-    await fireAuto(mid, fk2, x.name, a !== a0 ? { auto: a } : undefined);
+    await fireAuto(mid, fk2, x.name, Object.assign({ restack: autoRun || a !== a0 ? 1 : 0 }, a !== a0 ? { auto: a } : {}));
     if (step !== 'end') return true;
     const m1 = (ctx().b.mons || {})[mid];
     const got = (+((m1 || {}).hp || {}).cur || 0) - h0;
@@ -12097,7 +12166,7 @@ window.OM_BATTLE_UI = (() => {
     if (!a || !realOps(a) || a.manual || a.ops.some(o => o && o.k === 'choice')) return;
     EAUTO[key] = 1;
     try {
-      await endFire(x, step);
+      await endFire(x, step, true);
     } catch (e) {
       console.warn('endAutoTrait', e);
     }
@@ -12686,7 +12755,7 @@ window.OM_BATTLE_UI = (() => {
         raidL.push(...raidPhase(b, m, '턴 종료 이후'));
         pcMids.push(mid);
       }
-      delete R.brk;
+      raidTurnClear(m);
     }
     for (const mid in b.mons) {
       delete b.mons[mid].flags;
@@ -22071,7 +22140,7 @@ window.OM_BATTLE_UI = (() => {
     if (!was) {
       R.broken = 0;
       R.phase = +R.phase || 1;
-      delete R.brk;
+      raidTurnClear(m);
     }
     const X = R.segments,
       cap = Math.max(1, Math.floor(m.hp.max / X));
@@ -22183,7 +22252,7 @@ window.OM_BATTLE_UI = (() => {
     const m = b.mons[mid];
     if (!m || !m.raid) return;
     const L = raidPhase(b, m, why || '수동 발동');
-    delete m.raid.brk;
+    raidTurnClear(m);
     if (!(await saveBattle(b0, b))) return;
     A().sysLog(`【레이드】 ${L.join('\n')}`, 'battle', { mid, img: m.image || '' });
     await phaseReact([mid]);
@@ -22203,15 +22272,25 @@ window.OM_BATTLE_UI = (() => {
         });
     }
   }
-  /* 배리어가 깨졌다 — 기술 대미지(HP 창) · 턴 종료 비례 대미지(field.js opt.floor)가 같이 쓴다. 페이즈 체인지는 깨진 턴이 끝난 뒤 */
+  /* 배리어가 깨졌다 — 기술 대미지(HP 창) · 턴 종료 비례 대미지(field.js opt.floor)가 같이 쓴다. 페이즈 체인지는 깨진 턴이 끝난 뒤.
+    12-22 망령 「배리어는 한 턴에 여러개 안벗겨지는데?」: 깨진 자리를 raid.at 에 적어 두고, 그 턴이 끝날 때까지 그 아래로는 깎이지 않는다 */
   function raidBreak(m, fl) {
+    if (raidHeld(m)) return `◆ ${m.name}의 배리어 — 이번 턴에 이미 하나 깨졌다. 턴 종료까지 HP ${fl} 아래로는 깎이지 않는다`;
     m.raid.broken = (+m.raid.broken || 0) + 1;
     m.raid.brk = 1;
+    m.raid.at = fl;
     return `◆ ${m.name}의 배리어(${fl})가 깨졌다! — 턴 종료 이후 「트리거 : 페이즈 체인지」`;
+  }
+  /* 이번 턴에 배리어가 이미 깨졌다 */
+  const raidHeld = m => !!(m && m.raid && m.raid.brk && +m.raid.at > 0);
+  function raidTurnClear(m) {
+    delete m.raid.brk;
+    delete m.raid.at;
   }
   const RAID_FLOOR = { of: m => raidFloor(m), hit: (m, fl, lines) => lines.push(raidBreak(m, fl)) };
   function raidFloor(m) {
     if (!m || !m.raid || !(+m.raid.segments > 0)) return 0;
+    if (raidHeld(m)) return +m.raid.at;
     const X = +m.raid.segments,
       br = +m.raid.broken || 0;
     let fl = 0;
@@ -23075,6 +23154,8 @@ window.OM_BATTLE_UI = (() => {
     /* 10-26 망령 판정: 「필중기」는 『피해라!』『물러나!』로 피할 수 없다 */ const autoMiss =
       (!RF && ((phys && DF.dodgePhys) || (spec && DF.dodgeSpec)) && !sureMv) ||
       AF.acc0; /* 11-23 반사 공격에는 『물러나!』『피해라!』 타이밍이 없다 */
+    /* 12-22 『주인의 칙령』도 4식 회피처럼 「필중기」 · 반사 공격은 못 피한다 */
+    const edictMiss = !RF && (phys || spec) && !sameT(def, atk) && edictUp(def) && !sureMv;
     /* 사이코필드: 땅 위의 포켓몬은 상대의 선공 기술(우선도 +1 이상)을 받지 않는다 */
     const psyBlock =
       f.terrain.type === '사이코필드' &&
@@ -23350,29 +23431,31 @@ window.OM_BATTLE_UI = (() => {
                                     }
                                   : autoMiss
                                     ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, note: '지령으로 회피/명중 0' }
-                                    : B().accuracy(
-                                        atk,
-                                        def,
-                                        {
-                                          acc:
-                                            (md.dataset.wacc ? +md.dataset.wacc : ACCX(def)) &&
-                                            (md.dataset.wacc ? +md.dataset.wacc : +ACCX(def)) + (MCL ? 20 : 0)
-                                        },
-                                        {
-                                          accMult: n('aacc') * ACM.v * (FCL ? 1.2 : 1),
-                                          sureHit: sure,
-                                          starry: f.weather.type === '별하늘',
-                                          fog: f.weather.type === '짙은안개',
-                                          fogImmune: tysOf(atk).some(
-                                            t => t === 'Poison' || t === 'Fairy'
-                                          ) /* 11-01 망령: 독 · 페어리 「타입」 포켓몬만 면제 (맵툴 캠페인 calculate_attack) */,
-                                          gravity: (f.etc || {})['중력'] > 0,
-                                          wideLens: HAS(atk, '광각렌즈'),
-                                          ignoreAcc: IG.acc,
-                                          ignoreEva: EVA0 ? 7 : IG.eva,
-                                          evaMult: EVA0 ? 1 : EVM.v
-                                        }
-                                      );
+                                    : edictMiss
+                                      ? { sure: false, hit: false, target: 0, roll: 0, acc: 0, eva: 0, edict: 1, note: '『주인의 칙령』으로 회피' }
+                                      : B().accuracy(
+                                          atk,
+                                          def,
+                                          {
+                                            acc:
+                                              (md.dataset.wacc ? +md.dataset.wacc : ACCX(def)) &&
+                                              (md.dataset.wacc ? +md.dataset.wacc : +ACCX(def)) + (MCL ? 20 : 0)
+                                          },
+                                          {
+                                            accMult: n('aacc') * ACM.v * (FCL ? 1.2 : 1),
+                                            sureHit: sure,
+                                            starry: f.weather.type === '별하늘',
+                                            fog: f.weather.type === '짙은안개',
+                                            fogImmune: tysOf(atk).some(
+                                              t => t === 'Poison' || t === 'Fairy'
+                                            ) /* 11-01 망령: 독 · 페어리 「타입」 포켓몬만 면제 (맵툴 캠페인 calculate_attack) */,
+                                            gravity: (f.etc || {})['중력'] > 0,
+                                            wideLens: HAS(atk, '광각렌즈'),
+                                            ignoreAcc: IG.acc,
+                                            ignoreEva: EVA0 ? 7 : IG.eva,
+                                            evaMult: EVA0 ? 1 : EVM.v
+                                          }
+                                        );
     /* 11-03 「회피 N할」: 맞은 쪽의 회피 효과 — 필중이 아니면 한 번 더 굴린다 */ const accRoll = () => {
       let r = accRoll0();
       if (ENDSURE && r && !r.sure && +r.acc > 0 && !r.hit) r = Object.assign({}, r, { hit: true, target: 10000, end100: 1 });
@@ -24624,6 +24707,10 @@ ${(() => {
     if (!def) return dealtAny;
     if (!r.acc.hit) {
       sumL.push(`${def.name} ${r.acc.prot ? '막힘' : r.acc.refl ? '반사' : r.acc.nul ? '무효' : '빗나감'}`);
+      if (r.acc.edict) {
+        def.flags = Object.assign({}, def.flags || {}, { dodgeUsed: 1 });
+        lines.push(`${def.name} — 『주인의 칙령』으로 공격을 회피했다 (이번 턴 1번)`);
+      }
       /* 11-18 망령 「맥 콘 글린 『환상을 먹다』 【보급】/「페어리」 공격을 받으면 무효화한다」: 횟수가 있는 무효(완화 ×0 … N회)는 막을 때마다 하나 깎는다 · 【보급】 포텐셜이면 이번 등장에 썼다고 적는다 */
       if (r.acc.nul) {
         try {

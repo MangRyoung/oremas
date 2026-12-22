@@ -97,7 +97,7 @@ function renderDuel() {
   paintDuelPace();
 }
 const leaguePairs = () => (Duel.league.length * (Duel.league.length - 1)) / 2;
-const duelPaceKind = () => 'battle' + ($('#duWn').value === '0' && $('#duTwo').value !== 'two' ? 'All' : 'Few');
+const duelPaceKind = () => 'battle' + ($('#duWn').value === '0' && !['two', 'three'].includes($('#duTwo').value) ? 'All' : 'Few');
 function paintDuelPace() {
   const league = Duel.mode === 'league';
   const each = Math.max(1, +(league ? $('#duLeagueN') : $('#duN')).value || 1);
@@ -108,7 +108,7 @@ function paintDuelPace() {
 }
 
 /* ---- 돌리기 ---- */
-const duelTwo = () => ({ sheet: undefined, all: false, two: true })[$('#duTwo').value];
+const duelTwo = () => ({ sheet: undefined, all: false, two: true, three: 3 })[$('#duTwo').value];
 function duelBody() {
   const rule = { wn: +$('#duWn').value, two: duelTwo() };
   const seed = +$('#duSeed').value || 1;

@@ -7,6 +7,7 @@ const P = require('./party.js'),
   D = require('./dungeon.js'),
   WD = require('./wild.js'),
   BT = require('./battle.js'),
+  AUTOITEM = require('./autoitem.js'),
   { battleStats } = require('./battle_stats.js');
 const snap = P.readSnap(workerData.snapFile);
 const wildFrom = P.wildFrom(W, snap);
@@ -27,17 +28,20 @@ async function dungeonRun(task) {
   return D.run(W, task.dungeon, pickAll(task.party), Object.assign({ wildFrom }, task.opt, { seed: task.seed, events: !!task.events }));
 }
 
-/* 배틀 한쪽 — {pack: 야생 무리} 또는 {party: [트레이너], wn: 한 사람이 데려가는 수, two: 미사그 2체 기준} */
+/* 12-22 망령 「얘넨 3체씩 합쳐서 6체」: 미사그 2체 · 3체 기준 트레이너가 한쪽에 여럿이면 한 파티로 합친다 — 4식 · 6령은 서로 빌려 쓰고, 소지품은 소켓을 더하되 같은 것은 하나만 */
+const joined = parties => (parties || []).length > 1 && parties.every(p => p.trainer.two);
+/* 배틀 한쪽 — {pack: 야생 무리} 또는 {party: [트레이너], wn: 한 사람이 데려가는 수, two: 미사그 2체 기준 · 3 이면 3체(각성체 2 + 서브 1)} */
 function battleSide(side, tag) {
   if (side.pack) return WD.build(W, side.pack);
   const parties = side.party.map(key => {
     const { who, sub } = P.splitKey(key);
-    const src = side.two == null ? pickOne(key)[0] : P.build(W, snap, who.replace(/^id:/, ''), { two: !!side.two, sub });
+    const src = side.two == null ? pickOne(key)[0] : P.build(W, snap, who.replace(/^id:/, ''), { two: +side.two === 3 ? 3 : !!side.two, sub });
     const trainer = Object.assign({}, src.trainer);
     P.orders(W, trainer, { mons: src.mons });
     if (tag) trainer.id += tag;
-    return { trainer, mons: side.wn ? src.mons.slice(0, side.wn) : src.mons };
+    return { trainer, mons: structuredClone(side.wn ? src.mons.slice(0, side.wn) : src.mons) };
   });
+  if (joined(parties)) AUTOITEM.pool(W, parties);
   return { parties };
 }
 const monNames = side => Object.fromEntries((side.parties || [side]).flatMap(p => p.mons.map(m => [m.id, m.name])));
@@ -50,6 +54,8 @@ async function battleRun(task) {
     seed: task.seed,
     format: task.format,
     maxTurns: task.maxTurns || 30,
+    pool: joined(left.parties) || joined(right.parties) ? { order: 0, command: 0 } : null,
+    poolBoss: true /* 한 판뿐이라 아껴 둘 몫이 없다 */,
     log: true
   });
   return {

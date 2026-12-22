@@ -2825,6 +2825,15 @@
     await A().setMany(ops);
     A().sysLog(`『4식』 · 『지령』 횟수를 가득 채웠다 — ${names.join(' · ')}`, 'battle');
   }
+  /* 12-22 망령 「야생, 미궁, 칙령 호령 등은?」: 던전 야생은 배틀마다 새로 나온 무리라 던전 단위로 아끼지 않는다 — 비어 있던 『주인의 칙령』 · 『주인의 호령』 횟수를 채운다 */
+  async function fillWildAtStart(b) {
+    const ops = [];
+    for (const [tid, t] of Object.entries(b.trainers || {})) {
+      const full = window.OM_ORDERS && window.OM_ORDERS.wildFill ? window.OM_ORDERS.wildFill(t) : null;
+      if (full) ops.push([['battle', 'trainers', tid, 'orderCount'], full]);
+    }
+    if (ops.length) await A().setMany(ops);
+  }
   async function startBattle() {
     const c = ctx();
     if (!c.mgr) return;
@@ -2840,7 +2849,8 @@
     for (const tid of Object.keys(b.trainers || {})) if ((b.trainers[tid] || {}).time) await A().set(['battle', 'trainers', tid, 'time'], null);
     for (const x of Object.values(b.mons || {})) if (x && x.tstop) await A().set(['battle', 'mons', x.id, 'tstop'], null);
     await A().set(['battle', 'exitPend'], null); /* 11-09 감우 56: 지난 배틀의 미뤄 둔 퇴장 줄 */
-    await fillOrdersAtStart(b);
+    await fillWildAtStart(b);
+    await fillOrdersAtStart(ctx().b);
     await A().set(['battle', 'started'], true);
     if (b.done) await A().set(['battle', 'done'], null); /* 10-31: 던전으로 돌아온(done) 배틀을 다시 열면 살아 있는 배틀 */
     if (!(+b.turn || 0)) await A().set(['battle', 'turn'], 1);

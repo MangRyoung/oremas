@@ -79,6 +79,20 @@ function twoMons(mons, subId) {
   const out = twoOut(aw);
   return [...aw.filter(m => m !== out), sub];
 }
+/* 12-22 망령 「얘넨 3체씩 합쳐서 6체」: 미사그 3체 = 각성체 2체 + 서브(소지) 1체. 서브가 여럿이면 subId 로 고르고, 안 고르면 앞의 것 */
+function threeMons(mons, subId) {
+  const aw = mons.filter(m => m.awaken).slice(0, 2);
+  const rest = mons.filter(m => !m.awaken);
+  const third = subId ? rest.find(m => m.id === subId) : rest[0];
+  if (subId && !third) throw new Error('서브로 데려갈 포켓몬이 아님: ' + subId);
+  return third ? [...aw, third] : aw;
+}
+/* 제작기 「3체 기준 (서브)」에서 고른 4식 · 6령(pick3) — 3체로 나설 때 2체 몫에 더한다 */
+function pick3Of(td) {
+  const src = (td.orders || {}).pick3 || {};
+  const keys = list => (Array.isArray(list) ? list : []).filter(k => /^[a-z]+$/.test(k));
+  return { o: keys(src.o), c: keys(src.c) };
+}
 /* opt.lvAdd: 포켓몬 문서의 dist(레벨 보정)에 더한다 — 야생으로 쓸 때 레벨 가감용 */
 function build(win, snap, tid, opt) {
   opt = opt || {};
@@ -100,9 +114,11 @@ function build(win, snap, tid, opt) {
   const isMisag = !!td.misag || folderChain(snap, td.folder).some(x => x.rule === 'misag');
   if (isMisag && opt.two !== false) {
     if (r.mons.some(m => m.awaken)) {
-      r.mons = twoMons(r.mons, opt.sub);
+      const three = +opt.two === 3;
+      r.mons = three ? threeMons(r.mons, opt.sub) : twoMons(r.mons, opt.sub);
       for (const m of r.mons) m.partner = false;
-      r.trainer.two = true;
+      r.trainer.two = three ? 3 : true;
+      if (three) r.trainer.pick3 = pick3Of(td);
     } else r.trainer.twoMissing = true;
   }
   /* 기술이 비어 있으면 시험용 표준 기술 (lib/automove.js) */ const A = require('./automove.js');
@@ -323,6 +339,7 @@ function ordersTwo(win, t, opt) {
   }
   const off = mo.off || { o: [], c: [] };
   const oc = Object.assign({}, t.orderCount || {});
+  if (t.two === 3 && pk) pk = pickThree(t, pk, off, oc, opt);
   for (const k of Object.keys(oc)) {
     const m = k.match(/^(order|command)_([a-z]+)$/);
     if (!m) continue;
@@ -332,6 +349,26 @@ function ordersTwo(win, t, opt) {
   t.orderCount = oc;
   t.twoPick = pk || null;
   return t;
+}
+/* 3체 몫 = 2체 몫 + 제작기에서 고른 추가(pick3). 개수는 1인 기준 (3체) 4식 2 · 6령 3(지시 A 부터 4) — 덜 골랐으면 시뮬이 자주 쓰는 것부터 채우고 t.pick3Auto 에 적어 둔다 */
+const FILL3 = { o: ['retreat', 'endure', 'dodge'], c: ['heal', 'attack', 'specialattack', 'defense', 'speed'] };
+function pickThree(t, pk, off, oc, opt) {
+  const need = { o: 2, c: /^(AA|A|S)/.test(String((t.ranks || {})['지시'] || '')) ? 4 : 3 };
+  const word = { o: 'order_', c: 'command_' };
+  const added = [];
+  const out = {};
+  for (const w of ['o', 'c']) {
+    const list = [...new Set([...(pk[w] || []), ...((t.pick3 || {})[w] || [])])];
+    const usable = k => !list.includes(k) && !(off[w] || []).includes(k) && +oc[word[w] + k] > 0;
+    if (opt.autoPick !== false)
+      for (const k of FILL3[w].filter(usable).slice(0, Math.max(0, need[w] - list.length))) {
+        list.push(k);
+        added.push(word[w] + k);
+      }
+    out[w] = list;
+  }
+  if (added.length) t.pick3Auto = added;
+  return out;
 }
 /* 시험 일행 (검증 루프 · recheck · autocheck · calib 의 기본 풀)
    11-02 망령 「시뮬레이팅 대상을 미사그 캠퍼스의 객원으로 변경해」: 세션 노트 「미사그 대학」 캠페인에서 시트 분류가 객원(cls = guest)인 트레이너 — 미사그 2체(각성체) 기준.

@@ -30,7 +30,7 @@
     if (!was) {
       R.broken = 0;
       R.phase = +R.phase || 1;
-      delete R.brk;
+      raidTurnClear(m);
     }
     const X = R.segments,
       cap = Math.max(1, Math.floor(m.hp.max / X));
@@ -142,7 +142,7 @@
     const m = b.mons[mid];
     if (!m || !m.raid) return;
     const L = raidPhase(b, m, why || '수동 발동');
-    delete m.raid.brk;
+    raidTurnClear(m);
     if (!(await saveBattle(b0, b))) return;
     A().sysLog(`【레이드】 ${L.join('\n')}`, 'battle', { mid, img: m.image || '' });
     await phaseReact([mid]);
@@ -162,15 +162,25 @@
         });
     }
   }
-  /* 배리어가 깨졌다 — 기술 대미지(HP 창) · 턴 종료 비례 대미지(field.js opt.floor)가 같이 쓴다. 페이즈 체인지는 깨진 턴이 끝난 뒤 */
+  /* 배리어가 깨졌다 — 기술 대미지(HP 창) · 턴 종료 비례 대미지(field.js opt.floor)가 같이 쓴다. 페이즈 체인지는 깨진 턴이 끝난 뒤.
+    12-22 망령 「배리어는 한 턴에 여러개 안벗겨지는데?」: 깨진 자리를 raid.at 에 적어 두고, 그 턴이 끝날 때까지 그 아래로는 깎이지 않는다 */
   function raidBreak(m, fl) {
+    if (raidHeld(m)) return `◆ ${m.name}의 배리어 — 이번 턴에 이미 하나 깨졌다. 턴 종료까지 HP ${fl} 아래로는 깎이지 않는다`;
     m.raid.broken = (+m.raid.broken || 0) + 1;
     m.raid.brk = 1;
+    m.raid.at = fl;
     return `◆ ${m.name}의 배리어(${fl})가 깨졌다! — 턴 종료 이후 「트리거 : 페이즈 체인지」`;
+  }
+  /* 이번 턴에 배리어가 이미 깨졌다 */
+  const raidHeld = m => !!(m && m.raid && m.raid.brk && +m.raid.at > 0);
+  function raidTurnClear(m) {
+    delete m.raid.brk;
+    delete m.raid.at;
   }
   const RAID_FLOOR = { of: m => raidFloor(m), hit: (m, fl, lines) => lines.push(raidBreak(m, fl)) };
   function raidFloor(m) {
     if (!m || !m.raid || !(+m.raid.segments > 0)) return 0;
+    if (raidHeld(m)) return +m.raid.at;
     const X = +m.raid.segments,
       br = +m.raid.broken || 0;
     let fl = 0;
