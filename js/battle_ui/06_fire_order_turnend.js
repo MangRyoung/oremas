@@ -490,6 +490,7 @@
       .filter(m => (foeT ? m.side !== t.side && m.tid !== tid : m.tid === tid) && m.entry && m.hp.cur > 0)
       .sort((p, q) => p.entry.localeCompare(q.entry));
     const ph = +b.phase || 0;
+    const absent = uqAbsentWhy(b, tid, x.p);
     /* 11-02 망령 「트레이너 고유 때도 누가 기준일지 고를 수 있게」: 이 트레이너의 나와 있는 포켓몬 중 기준(구문의 「자신」)을 고른다. 대상이 내 포켓몬이면 대상을 고를 때 기준도 같이 따라간다 */
     const own = Object.values(b.mons || {})
       .filter(m => m.tid === tid && m.entry && m.hp.cur > 0)
@@ -498,10 +499,11 @@
       .openModal(`<div class="mhead"><h2><span class="tag uqt">고유</span> 『${esc(name)}』</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
    <div class="small" style="margin-bottom:8px;white-space:pre-wrap">${esc(String(x.p.eff || '').replace(/<br\s*\/?>/g, '\n'))}</div>
    <div class="small dim">${esc(t.name)} · ${x.max != null ? pipsL(x) : '횟수 없음'}</div>
+   ${absent ? `<div class="small" style="color:var(--yel2);margin-top:4px">⚠ ${esc(absent)}</div>` : ''}
    <div class="sec">대상${foeT ? ' <span class="dim small">— 상대 1체</span>' : ''}</div><div class="pool">${mons.map((m, i) => `<div class="oc ${i === 0 ? 'mine' : ''}" data-ut="${m.id}"><b>${esc(m.name)}</b><small>${foeT ? '상대 · ' : ''}에리어 ${m.entry.toUpperCase()}</small></div>`).join('')}<div class="oc ${mons.length ? '' : 'mine'}" data-ut=""><b>대상 없음</b><small>${foeT ? '발동할 때 고른다' : '트레이너만'}</small></div></div>
    ${own.length > 1 || (foeT && own.length) ? `<div class="sec">기준 <span class="dim small">— 구문의 「자신」 · 예고 공격 등의 능력치는 이 포켓몬</span></div><div class="pool" id="ubase">${own.map((m, i) => `<div class="oc ${i === 0 ? 'mine' : ''}" data-ub="${m.id}"><b>${esc(m.name)}</b><small>에리어 ${m.entry.toUpperCase()}</small></div>`).join('')}</div>` : ''}
    <div class="small dim" id="upre" style="margin-top:6px">선행 입력 확인 중…</div>
-   <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn pri" data-uf="pre" hidden>선행 발동</button><button class="btn" data-uf="free" ${x.left === null || x.left > 0 ? '' : 'disabled'}>임의 발동</button>${c.gm ? '<button class="btn ghost" data-uf="force">강제</button>' : ''}</div>`);
+   <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn pri" data-uf="pre" hidden>선행 발동</button><button class="btn" data-uf="free" ${!absent && (x.left === null || x.left > 0) ? '' : 'disabled'}>임의 발동</button>${c.gm ? '<button class="btn ghost" data-uf="force">강제</button>' : ''}</div>`);
     let tgt = mons[0] ? mons[0].id : '',
       base = own[0] ? own[0].id : '';
     const markB = () => md.querySelectorAll('[data-ub]').forEach(o => o.classList.toggle('mine', o.dataset.ub === base));
@@ -562,6 +564,12 @@
         'battle',
         { mid: m.id }
       );
+      return;
+    }
+    const absent = sk === 'uq' && how !== 'force' ? uqAbsentWhy(b, tid, x.p) : '';
+    if (absent) {
+      A().toast(absent);
+      if (how === 'pre') A().sysLog(`【고유】 ${absent}`, 'battle', { gmPriv: 1 });
       return;
     }
     const TWO = twoStage(x.p.eff);
@@ -1937,7 +1945,7 @@
         for (const t of Object.values(b.trainers || {})) {
           for (const q of uniqList(t)) {
             const mm = String(q.p.eff || '').match(XACT_UQ_RE);
-            if (!mm || T3 % +mm[1] || (q.left !== null && q.left <= 0)) continue;
+            if (!mm || T3 % +mm[1] || (q.left !== null && q.left <= 0) || uqAbsentWhy(b, t.id, q.p)) continue;
             const nm = String(q.p.name || '').replace(/[『』]/g, '');
             if (order.some(o => o.xact === nm)) continue;
             const ty = (() => {
@@ -2396,6 +2404,8 @@
       return END_T[step].test(t);
     };
     const TN = +b.turn || 0;
+    /* 12-22: 【지연 (N턴)】이 아직 안 풀린 포텐셜은 턴 마무리 후보가 아니다. 「턴 종료 이후」 단계는 턴 수가 이미 넘어간 뒤라 방금 끝난 턴으로 센다 */
+    const DT = step === 'after' ? TN - 1 : TN;
     const tmOk = t => {
       const sg = segsOf(t).filter(x => END_T[step].test(x));
       return sg.length
@@ -2406,7 +2416,7 @@
     for (const m of Object.values(b.mons || {})) {
       if (!m.entry || m.hp.cur <= 0) continue;
       for (const p of potSrc(m))
-        if (!engineOwned(p) && ok(p.eff, m) && !spent(p, m.potUses, m.potTurn))
+        if (!engineOwned(p) && ok(p.eff, m) && dlyOpen(m, p.eff, DT) && !spent(p, m.potUses, m.potTurn))
           out.push({ m, kind: 'pot', name: p.name, eff: p.eff, tag: isExcl(m, p) ? '전용' : '포텐셜' });
       /* 11-07 망령 「가속 특성 턴 종료 시에 왜 확인 문구 안 뜨냐」: 후보를 포텐셜 · 고유에서만 찾아서 특성은 빠져 있었다 — 특성 글(시트 → 특성 DB)에 그 타이밍이 적혀 있으면 같이 묻는다. 소지품 턴 종료(먹다남은음식 등)는 items.js 가 저절로 하므로 넣지 않는다 */
       /* 11-07 23:37 망령 「가속은 교대로 나온 턴 종료 시에는 발동 안 해」 */

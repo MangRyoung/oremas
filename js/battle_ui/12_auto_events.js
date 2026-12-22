@@ -2383,9 +2383,11 @@
     }
     for (const t of Object.values(b.trainers || {})) {
       const om = o.mid && mons.find(m => m.id === o.mid && m.tid === t.id);
-      const rep = om || mons.find(m => m.tid === t.id);
+      /* 12-22: 【지원 (상위)】 고유는 자기 포켓몬이 필드에 없어도 — 그때는 벤치의 자기 포켓몬을 기준으로 */
+      const rep = om || mons.find(m => m.tid === t.id) || Object.values(b.mons || {}).find(m => m && m.tid === t.id);
       if (!rep) continue;
       for (const q of uniqList(t)) {
+        if (uqAbsentWhy(b, t.id, q.p)) continue;
         const tx = String(q.p.eff || '').replace(/<br\s*\/?>/gi, '\n');
         const r = EVM[ev](tx, rep, o, b, q.p.name);
         if (!r || !gate(rep, r, q.p.name) || (q.left !== null && q.left <= 0 && !r.follow)) continue;

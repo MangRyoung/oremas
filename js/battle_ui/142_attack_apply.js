@@ -597,6 +597,12 @@
     lines.push(`${hit.m.name} 「${hit.e.name}」 — ${nb.mons[mid].name}의 「유턴」 효과를 무효화했다 (교대하지 않는다)`);
     return '';
   }
+  /* 11-03 망령 「악인: 기본 1턴 — 기술을 내보내면 즉시 해제, 아니면 1턴이 지나면 해제」(송전 · 침수도 같은 「다음 기술」 상태): 창을 열 때 이미 걸려 있던 것을 푼다 (12-22 빠져 있던 것) */
+  function clearTypeStates(a, atk) {
+    const off = ['Electrify', 'Flooding', 'Knave'].filter(k => a.states[k] && (atk.states || {})[k]);
+    for (const k of off) delete a.states[k];
+    return off.map(stKoU);
+  }
   /* 11-08 51-2: 기술을 내보내면 「유리구두」「자세잡기」 · 행동하면 「대검돌격」(창을 열 때 이미 걸려 있던 것) 해제 · 맞은 쪽 「록온」「마음의눈」 해제 · 「미클열매」 소모 */
   /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
   function atkApplyClearOnUse({ nb, mid, ALIVE, RF, atk, lines }) {
@@ -612,6 +618,7 @@
           delete a.states[k];
           off.push(stKoU(k));
         }
+      off.push(...clearTypeStates(a, atk));
       if (off.length) lines.push(`${a.name} 「${off.join('」「')}」 해제 — 기술을 내보냈다`);
     }
     if (!ALIVE.RESULT.check)

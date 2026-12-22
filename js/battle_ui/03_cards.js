@@ -1067,7 +1067,7 @@
       if (!t || t.side !== rc.side) continue;
       for (const q of uniqList(t)) {
         const cl = clause(q.p.eff);
-        if (!cl) continue;
+        if (!cl || uqAbsentWhy(b, t.id, q.p)) continue;
         if (q.left !== null && q.left <= 0) continue;
         C.push({ who: t.name, own: null, tid: t.id, p: q.p, cl, kind: 'uq', a: FX().autoOf({ tid: t.id }, 'pot', q.p.name) });
       }
@@ -1151,7 +1151,7 @@
       if (!t || !sameT(t.id, team, b)) continue;
       for (const q of uniqList(t)) {
         const cl = clause(q.p.eff);
-        if (!cl || !keep(null, cl)) continue;
+        if (!cl || !keep(null, cl) || uqAbsentWhy(b, t.id, q.p)) continue;
         if (q.left !== null && q.left <= 0) continue;
         C.push({ who: t.name, own: null, tid: t.id, p: q.p, cl, kind: 'uq', a: FX().autoOf({ tid: t.id }, 'pot', q.p.name) });
       }
@@ -1293,6 +1293,18 @@
         const L = limOf(u, t.uUses || {}, t.uTurn || {});
         return { p: u, kind: '고유', max: L.max, left: L.left, mmax: L.mmax, ml: L.ml, per: L.per };
       });
+  }
+  /* 12-22 망령 「【지원 (상위)】가 붙은 고유는 자기 포켓몬이 없어도 발동 가능, 그 외엔 자기 포켓몬이 없으면 고유 발동 불가능」:
+    고유 u 를 지금 못 쓰는 까닭(쓸 수 있으면 ''). 함께 지시로 합친 트레이너는 그 고유 주인(u.from)이 데려온 포켓몬(otid)만 「자기 포켓몬」이다 */
+  function uqAbsentWhy(b, tid, u) {
+    const t = ((b || {}).trainers || {})[tid];
+    if (!t || !u || !b.started || supKind(u.eff)) return '';
+    const mates = t.mates || [];
+    const mate = mates.find(x => x && x.name === u.from);
+    const owner = mate ? mate.id : '';
+    const mine = m => m && m.tid === tid && (!mates.length || (m.otid || '') === owner);
+    if (Object.values(b.mons || {}).some(m => mine(m) && m.entry && m.hp && m.hp.cur > 0)) return '';
+    return `필드 위에 ${mate ? mate.name : t.name0 || t.name}의 포켓몬이 없어 고유 『${u.name}』을(를) 쓸 수 없다 (【지원 (상위)】만 된다)`;
   }
   function potList(m) {
     const out = [];
