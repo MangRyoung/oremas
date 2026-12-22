@@ -3231,6 +3231,29 @@
       })
       .flatMap(o => o.ops || []);
   }
+  /* 줄 고르기(선택:) 효과에서 계기 말이 없는 번호 줄 = 나와 있는 동안 늘 켜져 있어야 할 줄 (하이 블로커 ① 방호수세 …) */
+  function heldChoiceLines(a) {
+    return (a.ops[0].opts || []).filter(
+      o =>
+        o &&
+        o.label &&
+        /^[\s-]*[①②③④⑤]/.test(o.label) &&
+        !/조건|등장|턴 종료|함성|보급|선행|사전|교대|빈사|받았을|했을|되었을|됐을|\d할/.test(o.label) &&
+        passiveOps(o.ops, '')
+    );
+  }
+  /* 12-22 망령 「킬링 에이스 3번 효과로 단일기가 급소에 맞기 쉬워진다(C+1)」: 【등장】 줄이 있는 선택 포텐셜(① 등장 · ② 함성 · ③ 늘)도 ③ 같은 줄은 묻지 않고 걸어 둔다.
+    걸어 둔 줄을 뺀 나머지 구문을 돌려준다(등장 때 물을 몫). 「…일 때」 줄은 조건을 봐야 하니 그대로 둔다 */
+  async function holdEntryLines(mid, kind, name, a, gmPriv) {
+    if (kind !== 'pot' || a.ops.length !== 1 || a.ops[0].k !== 'choice') return a;
+    const held = heldChoiceLines(a).filter(o => !/일 때/.test(o.label));
+    if (!held.length) return a;
+    const done = () => (ctx().b.mons[mid] || {}).fxDone || {};
+    const auto = { ops: held.flatMap(o => o.ops), text: a.text };
+    if (!done()[name] && (await fireAuto(mid, kind, name, { quiet: true, noRoll: true, gmPriv, auto })))
+      await A().set(['battle', 'mons', mid, 'fxDone'], Object.assign({}, done(), { [name]: 1 }));
+    return Object.assign({}, a, { ops: [Object.assign({}, a.ops[0], { opts: a.ops[0].opts.filter(o => !held.includes(o)) })] });
+  }
   async function autoOnEntry(mid, o2) {
     o2 = o2 || {};
     const c = ctx();
@@ -3303,14 +3326,7 @@
       }
       /* 줄마다 고르는 효과(선택:)에서 늘 켜져 있어야 할 줄만 (하이 블로커 ① 방호수세 …): 계기 말이 없는 지속형 줄을 등장 때 건다 */
       if (!tm.entry && a.ops.length === 1 && a.ops[0].k === 'choice') {
-        const po = (a.ops[0].opts || []).filter(
-          o =>
-            o &&
-            o.label &&
-            /^[\s-]*[①②③④⑤]/.test(o.label) &&
-            !/조건|등장|턴 종료|함성|보급|선행|사전|교대|빈사|받았을|했을|되었을|됐을|\d할/.test(o.label) &&
-            passiveOps(o.ops, '')
-        );
+        const po = heldChoiceLines(a);
         if (po.length) {
           const cur = ctx().b.mons[mid];
           if (cur && (cur.fxDone || {})[name]) continue;
@@ -3425,9 +3441,11 @@
         }
       }
       if (tm.entry) {
+        const asked = await holdEntryLines(mid, kind, name, a, GP);
         if (o2.how === '강제 교대') {
           if (!o2.passiveOnly && !FENT.includes(name)) FENT.push(name);
-        } else if (!o2.passiveOnly) await fireAuto(mid, kind, name, Object.assign({ quiet: true }, kind === 'item' ? { auto: a } : {}));
+        } else if (!o2.passiveOnly)
+          await fireAuto(mid, kind, name, Object.assign({ quiet: true }, kind === 'item' || asked !== a ? { auto: asked } : {}));
       } else if (tm.passive || (!tm.turnEnd && passiveOps(a.ops, etx2))) {
         if (!condNow(ctx().b, ctx().b.mons[mid], a.ops)) continue;
         const cur = ctx().b.mons[mid];
