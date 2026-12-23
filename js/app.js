@@ -1842,6 +1842,7 @@
     ['gothica1', 'Gothic A1'],
     ['gowun', '고운돋움'],
     ['myeongjo', '나눔명조'],
+    ['notoserif', 'Noto Serif KR (명조)'],
     ['system', '시스템 기본']
   ];
   const UI_HEADS = [
@@ -1860,6 +1861,7 @@
     gowun: "'Gowun Dodum',system-ui,sans-serif",
     pretendard: "Pretendard,'Pretendard Variable',system-ui,sans-serif",
     myeongjo: "'Nanum Myeongjo','나눔명조',serif",
+    notoserif: "'Noto Serif KR','Nanum Myeongjo',serif",
     system: "system-ui,'Malgun Gothic','Apple SD Gothic Neo',sans-serif"
   };
   /* 12-23 망령 「웹툴도 폰트가 영 안어울려」: 한 화면에 한글 글꼴이 다섯이던 것을 Pretendard 한 가족 + 굵기로.
@@ -1873,6 +1875,7 @@
     gothica1: 'Gothic+A1:wght@400;500;700',
     gowun: 'Gowun+Dodum',
     myeongjo: 'Nanum+Myeongjo:wght@400;700',
+    notoserif: 'Noto+Serif+KR:wght@400;500;600;900',
     jua: 'Jua',
     gugi: 'Gugi'
   };
