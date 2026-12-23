@@ -89,6 +89,7 @@ window.OM_DG_UI = (() => {
     edMode: 'move',
     edTab: 'map',
     goArm: null,
+    gmAl: false,
     edFrom: '',
     drag: null,
     mapSig: '',
@@ -825,7 +826,31 @@ window.OM_DG_UI = (() => {
       );
     }
     const evH = ev.length ? `<div class="dgrp-ev">${ev.join('')}</div>` : '';
-    return hudHTML(d, false) + enc + evH + exitsHTML(d, isGm);
+    return hudHTML(d, false) + enc + evH + exitsHTML(d, isGm) + (isGm && r ? gmRowHTML(d, r, !!e) : '');
+  }
+  /* 12-23 망령 「진행 좀 편해진거야? — 그것도 보고 개선할거 해둬」: GM 이 방을 처리하려고 던전 탭을 오가지 않게 —
+     무대 HUD 맨 아래에 GM 줄(방 메모 · 클리어 · 주변 밝히기 · 배틀 무대로 · 경계도). 경계도 단추들은 「경계 ▾」 를 눌러야 펴진다(줄이 길어지지 않게). PL 화면에는 없다 */
+  const MEMO_CUT = 34;
+  const AL_BTNS = [
+    ['enc', 'spot', '', '들켰다 +10'],
+    ['al', '20', '발각', '발각 +20'],
+    ['al', '-10', '몰래 통과', '몰래 −10'],
+    ['al', '5', '', '+5'],
+    ['al', '-5', '', '−5']
+  ];
+  function gmRowHTML(d, r, hasEnc) {
+    const memo = String(r.m || '').trim();
+    const B = (a, v, w, txt, cls) =>
+      `<button type="button" data-rpdg="act" data-a="${a}" data-v="${H(v)}" data-w="${H(w)}" class="${cls || ''}">${txt}</button>`;
+    const L = [
+      memo ? `<span class="dgev-m" title="${H(memo)}">✎ ${H(memo.length > MEMO_CUT ? memo.slice(0, MEMO_CUT) + '…' : memo)}</span>` : '',
+      B('clear', d.at, '', r.c ? '✓ 클리어함 (취소)' : '✓ 클리어', r.c ? 'on' : ''),
+      nbrs(d, d.at).some(id => !R(d)[id].s) ? B('nav', '', '', '📡 주변 밝히기') : '',
+      hasEnc ? '' : B('enc', 'battle', '', '⚔ 배틀 무대로'),
+      alOn(d) ? `<button type="button" data-rpdg="altog" class="${DG.gmAl ? 'on' : ''}">⚠ 경계 ${DG.gmAl ? '▾' : '▸'}</button>` : ''
+    ];
+    const al = alOn(d) && DG.gmAl ? AL_BTNS.map(x => B(x[0], x[1], x[2], x[3], 'al')).join('') : '';
+    return `<div class="dgrp-ev dgrp-gm"><small>GM</small>${L.join('')}${al}</div>`;
   }
   /* 12-23 망령 「던전 진행 ui · 조작」: 무대에서 바로 이동 — 지금 방에서 이어진 길을 줄로 보여 준다.
      GM 은 눌러서 일행을 옮긴다(잘못 누르지 않게 두 번: 한 번 누르면 「한 번 더」, 3초 안에 다시 누르면 이동). PL 에게는 어디로 이어지는지만, 안개 속 방은 「？」 */
@@ -996,6 +1021,11 @@ window.OM_DG_UI = (() => {
         return;
       }
       if (b.dataset.rpdg === 'go') return exitGo(b, stage);
+      if (b.dataset.rpdg === 'act') return act(b.dataset.a, b);
+      if (b.dataset.rpdg === 'altog') {
+        DG.gmAl = !DG.gmAl;
+        return rpSync(stage);
+      }
       if (b.dataset.rpdg === 'enc') {
         const dd = cur();
         if (dd) startEnc(dd);

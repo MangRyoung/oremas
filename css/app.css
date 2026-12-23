@@ -6337,3 +6337,13 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .rpstage .dgrp-ex .dgex-t{cursor:default}.rpstage .dgrp-ex .fog{border-style:dashed;color:#aab3c5}
 .rpstage .dgrp-ex button.arm{background:var(--dg-acc,#f0c84a);color:#000;border-color:#fff}
 .dg-exits{align-items:center}.dg-exits>small{margin-right:2px}
+/* 12-23 던전 진행: 무대 HUD 의 GM 줄 (방 메모 · 클리어 · 주변 밝히기 · 경계도) — PL 화면에는 없다 */
+.rpstage .dgrp-gm{align-items:center}.rpstage .dgrp-gm>small{font-size:11px;font-weight:700;color:var(--dg-acc,#f0c84a);text-shadow:0 1px 2px #000;letter-spacing:.06em}
+.rpstage .dgrp-gm button{border-style:dashed;border-color:var(--dg-acc,#f0c84a)}.rpstage .dgrp-gm button.on{background:var(--dg-acc,#f0c84a);color:#000;border-style:solid}
+.rpstage .dgrp-gm button.al{border-color:#ff8f7d;color:#ffd0c8}
+.rpstage .dgrp-gm .dgev-m{font-size:12px;line-height:1.2;padding:5px 9px;background:rgba(6,8,14,.8);color:#e6dcb4;border-left:3px solid var(--dg-acc,#f0c84a);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 12-23 은열쇠 카드 창 「카드 작게」: 사람을 두 줄로 · 카드 글은 누르면 크게 */
+.s3size{margin:0 0 6px}
+.s3sm .s3rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.s3sm .s3row{margin-top:0;padding:8px}
+.s3sm .s3cells{gap:6px}.s3sm .s3c{padding:4px;gap:3px}.s3sm .s3b .btn{font-size:11px;padding:3px 2px}
+@media(max-width:760px){.s3sm .s3rows{grid-template-columns:1fr}.s3sm .s3cells{grid-template-columns:repeat(4,minmax(0,1fr))}}

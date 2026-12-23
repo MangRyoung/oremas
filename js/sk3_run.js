@@ -375,8 +375,26 @@ window.OM_SK3R = (() => {
     <li><b>부상</b>: 상태 단계가 한 단계 나빠질 때마다 카드 1장 버림(본인이 고름). 판정 −1 · 불리는 그대로.</li>
     <li><b>휴식</b>: <b>중간 휴식 이상</b>일 때 빈 체크 · 던전 · 배틀 칸을 예비 덱의 같은 종류 카드로 채운다 (짧은 휴식 · 숨돌리기는 보충 없음).</li></ul></details>`;
     const log = (s.log || []).slice(0, 8);
-    return `${top}${rule}${ids.length ? ids.map(rowHTML).join('') : `<p class="dim" style="margin:14px 0">${G ? '아직 참가자가 없다 — 「시트대로 채우기」를 누르면 던전 일행(없으면 네 칸이 있는 PL 시트)을 시트의 네 칸대로 채운다.' : 'GM 이 아직 카드를 나눠 주지 않았다.'}</p>`}
+    const view = ids.length
+      ? `<button class="btn sm ghost s3size" data-s3="size" title="카드를 누르면 크게 볼 수 있다">${small() ? '▣ 카드 크게' : '▦ 카드 작게 (한 화면에 여럿)'}</button>`
+      : '';
+    return `${top}${view}${rule}<div class="s3rows">${ids.length ? ids.map(rowHTML).join('') : `<p class="dim" style="margin:14px 0">${G ? '아직 참가자가 없다 — 「시트대로 채우기」를 누르면 던전 일행(없으면 네 칸이 있는 PL 시트)을 시트의 네 칸대로 채운다.' : 'GM 이 아직 카드를 나눠 주지 않았다.'}</p>`}</div>
    ${ids.length ? res : ''}${log.length ? `<div class="s3log"><b class="small">기록</b>${log.map(x => `<div class="small"><span class="dim">${new Date(x.at).toTimeString().slice(0, 5)}</span> ${esc(x.t)}</div>`).join('')}</div>` : ''}`;
+  }
+  /* 12-23 망령 「진행 좀 편해진거야? — 그것도 보고 개선할거 해둬」: 카드가 커서 한 화면에 한 사람만 보였다 —
+     「카드 작게」 로 두면 사람을 두 줄로, 카드를 작게 놓아 일행이 한 화면에 들어온다(이 브라우저에 기억). 카드를 누르면 전처럼 크게 뜬다 */
+  const SIZE_KEY = 'om_s3_sm';
+  function small() {
+    try {
+      return localStorage.getItem(SIZE_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+  function setSmall(on) {
+    try {
+      localStorage.setItem(SIZE_KEY, on ? '1' : '0');
+    } catch (e) {}
   }
   function draw() {
     if (!V.open) return;
@@ -388,6 +406,7 @@ window.OM_SK3R = (() => {
     const b = m.querySelector('.s3body');
     if (!b) return;
     const sc = b.scrollTop;
+    b.classList.toggle('s3sm', small());
     b.innerHTML = bodyHTML();
     b.scrollTop = sc;
     bind(m);
@@ -410,6 +429,10 @@ window.OM_SK3R = (() => {
           const k = b.dataset.s3,
             tid = b.dataset.t,
             sk = b.dataset.k;
+          if (k === 'size') {
+            setSmall(!small());
+            return draw();
+          }
           if (k === 'fill') {
             const ids = members().length ? members() : defaultParty();
             if (!ids.length) return A().toast('채울 사람이 없다 — 「＋ 참가자」로 넣어 줘');
