@@ -135,8 +135,9 @@
   const WORD_END = /[가-힣A-Za-z0-9]$/;
   const WORD_START = /^[가-힣A-Za-z0-9]/;
   /* 12-23 망령 「웹툴쪽은 변환이나 사용이 더 쉬웠으면 · ' ' 로 치면 생각 말풍선」: 지문 뒤, 줄 맨 끝에 띄어 쓴 '…' 도 따로 나눈다.
-    문장 가운데의 '…' 는 강조로 자주 쓰여서 그대로 둔다 */
-  const END_THOUGHT = /^(.*\S)\s+(['‘][^'‘’\n]+['’])$/s;
+    문장 가운데의 '…' 는 강조로 자주 쓰여서 그대로 둔다.
+    같은 날 망령 「이건 개선해둬」: 「이름은 '카렌'」처럼 낱말로 끝나는 지문까지 나뉘었다 → 지문이 문장 끝 부호(. ! ? … ~)로 끝났을 때만 나눈다 */
+  const END_THOUGHT = /^(.*[.!?…~。！？])\s+(['‘][^'‘’\n]+['’])$/s;
   function splitMixed(t, mode = SPK.mode) {
     if (mode !== 'auto' || /^\*.+\*$/s.test(t) || isSaid(t)) return [t];
     const m = t.match(END_THOUGHT);
