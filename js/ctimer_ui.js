@@ -200,6 +200,18 @@ window.OM_CTIMER = (() => {
     모두의 화면이 rp 위에 덮어 본다(rp_ui R()) — 가장 새 덮개 하나, 그 씬(마지막 씬 구역)이 그대로이고 GM 이 그 뒤로 rp.bg · bgm · map 을 안 바꿨을 때만(rp.ovAt).
     PL 이 씬 종료를 누르면 그 씬 덮개의 bgm 을 끈다(배경은 남김). 새 씬이 열리거나 GM 이 배경 · BGM 을 고르면 덮개는 저절로 물러난다. */
   const OVK = ['bg', 'bgm', 'map', 'recentBg', 'recentBgm'];
+  /* 12-24 망령 「미사그 2 브금이 눌러도 채팅창에만 뜨고 재생이 안 돼요」: 닫힌 씬의 덮개(bgm: null)가 남아, 그 뒤 좌석이 방(rp)에 건 곡까지 가렸다.
+    덮개보다 나중에 방에 건 배경 · BGM 이 있으면 그 칸은(최근 목록도) 덮지 않는다 */
+  const OV_RECENT = { bg: 'recentBg', bgm: 'recentBgm' };
+  function ovLive(o, rp) {
+    const v = Object.assign({}, o.v);
+    for (const k in OV_RECENT) {
+      if (!rp[k] || !(+rp[k].at > +o.at)) continue;
+      delete v[k];
+      delete v[OV_RECENT[k]];
+    }
+    return Object.assign({}, o, { v });
+  }
   function ovCur() {
     const st = A().ST.state;
     const rp = st.rp || {},
@@ -211,7 +223,7 @@ window.OM_CTIMER = (() => {
       const o = pub[k] && pub[k].rpOv;
       if (o && o.v && +o.a === +sc.a && +o.at > +(rp.ovAt || 0) && (!best || +o.at > +best.at)) best = o;
     }
-    return best;
+    return best && ovLive(best, rp);
   }
   function ovRp(rp) {
     try {
