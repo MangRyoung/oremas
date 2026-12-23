@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" preserveAspectRatio="none">
+<!-- 만들어지는 파일: tools/bubble_tone.js -->
+<polygon points="248,112 876,92 818,296 292,310 214,344 147,305 92,335 33,308 102,302 152,266 231,286" fill="#000" fill-opacity=".66" stroke="#fff" stroke-width="4" stroke-dasharray="15 10" stroke-linejoin="round"><animate attributeName="points" dur="0.8s" repeatCount="indefinite" calcMode="discrete" values="248,112 876,92 818,296 292,310 214,344 147,305 92,335 33,308 102,302 152,266 231,286;248,112 876,92 818,296 292,310 219,339 138,315 99,334 30,304 107,297 143,276 231,286;248,112 876,92 818,296 292,310 210,349 145,314 96,330 35,299 98,307 150,275 231,286;248,112 876,92 818,296 292,310 217,348 142,310 101,325 26,309 105,306 147,271 231,286"/></polygon>
+</svg>

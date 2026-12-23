@@ -160,8 +160,9 @@
       }
     }
     const bub = r.bubble || {};
+    const tone = !cap.text && dlgHtml && lastChat && !LF(lastChat.data || {}).narr ? toneOf(lastChat.data) : '';
     let skin = null;
-    if (bub.on && dlgHtml) {
+    if ((bub.on || tone) && dlgHtml) {
       const narr = !!cap.text || !lastChat || LF(lastChat.data || {}).narr;
       const DEF = bubbleDefault;
       if (narr) {
@@ -197,7 +198,9 @@
         if (!dsOn && skin.v !== 'c' && skin.v !== 'm' && sl !== 'left' && sl !== 'right') skin.mid = 1;
       }
     }
+    skin = toneSkin(skin, tone);
     const dlg = $('#dlg', el);
+    toneMark(dlg, tone);
     if (dlgHtml) {
       if (dlg.dataset.k !== dlgKey) {
         dlg.innerHTML = dlgHtml;
@@ -420,7 +423,7 @@
     }`;
     const MD = MODES[SPK.mode] || MODES.auto;
     const inH = speakers.length
-      ? `<div class="rpinput"><button type="button" class="spkpbtn" id="rpspk" title="누구로 말할지 — 눌러서 고르기 (찾기 · 배틀 중 · 최근 · 폴더)"></button><span id="rpexpbox" class="rpexpbox"></span>${window.OM_EMO ? window.OM_EMO.btnHtml() : ''}<button type="button" class="btn rpmode m-${SPK.mode}" id="rpmode" title="${esc(MD.tip)} — 누르면 자동 → 대사 → 지문">${MD.lb}</button><input type="text" id="rpline" placeholder="${esc(MD.ph)}" autocomplete="off"><button class="btn pri" id="rpsend">보내기</button></div><div class="small dim rphint">${gm() ? '그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 고른 인물로 말하면 그 인물의 스탠딩이 선다 · 「@웃음 "대사"」처럼 @등록명으로 표정을 바꾸며 말한다' : '그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 스탠딩 그림이 아직 없으면 시트 그림(초상)으로 선다 — 「표정」에서 전신 그림을 넣고, 「@웃음 "대사"」로 표정을 바꾸며 말한다'}</div>`
+      ? `<div class="rpinput"><button type="button" class="spkpbtn" id="rpspk" title="누구로 말할지 — 눌러서 고르기 (찾기 · 배틀 중 · 최근 · 폴더)"></button><span id="rpexpbox" class="rpexpbox"></span>${window.OM_EMO ? window.OM_EMO.btnHtml() : ''}<button type="button" class="btn rpmode m-${SPK.mode}" id="rpmode" title="${esc(MD.tip)} — 누르면 자동 → 대사 → 지문">${MD.lb}</button>${toneBtnHtml()}<input type="text" id="rpline" placeholder="${esc(MD.ph)}" autocomplete="off"><button class="btn pri" id="rpsend">보내기</button></div><div class="small dim rphint">${gm() ? '그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 고른 인물로 말하면 그 인물의 스탠딩이 선다 · 「@웃음 "대사"」처럼 @등록명으로 표정을 바꾸며 말한다' : '그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 스탠딩 그림이 아직 없으면 시트 그림(초상)으로 선다 — 「표정」에서 전신 그림을 넣고, 「@웃음 "대사"」로 표정을 바꾸며 말한다'}</div>`
       : '<div class="small dim rphint">자리에 앉으면 여기서 대사를 칠 수 있다</div>';
     const under = $('#rpunder', el);
     if (!$('#rpu_in', under)) {
@@ -558,6 +561,7 @@
         };
     }
     refreshExp(el);
+    toneBind($('#rptone', el));
     if (window.OM_EMO) window.OM_EMO.bind($('#rpemo', el), emoNow);
     el.querySelectorAll('.spk[data-fold]').forEach(
       b =>

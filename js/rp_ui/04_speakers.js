@@ -1011,11 +1011,14 @@
         const SY = A().chatSty ? A().chatSty() : {};
         if (Object.keys(SY).length) SX.sty = SY;
       } /* 11-09 망령 「채팅 설정 왜 적용 안 돼?」: RP 무대 입력줄로 보낸 줄에도 내 말 색(글자 · 닉네임 · 말풍선) */
+      const tone = toneTake();
       const parts = splitMixed(t);
       for (let i = 0; i < parts.length; i++) {
         const SXi = Object.assign({}, SX);
         if (i) delete SXi.em;
-        await postLine(ST, modeText(parts[i]), SXi);
+        const said = parts.length > 1 ? parts[i] : toneText(modeText(parts[i]), tone);
+        if (tone && QUOTED.test(said)) SXi.tone = tone;
+        await postLine(ST, said, SXi);
       }
     } catch (e) /* 좌석이 자기 캐릭터로 말하면 캐릭터 이름으로 남긴다 (플레이어 닉 X) */ {
       A().toast('보내지 못했다: ' + e.message);

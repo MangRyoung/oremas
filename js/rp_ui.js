@@ -877,8 +877,9 @@ window.OM_RP_UI = (() => {
       }
     }
     const bub = r.bubble || {};
+    const tone = !cap.text && dlgHtml && lastChat && !LF(lastChat.data || {}).narr ? toneOf(lastChat.data) : '';
     let skin = null;
-    if (bub.on && dlgHtml) {
+    if ((bub.on || tone) && dlgHtml) {
       const narr = !!cap.text || !lastChat || LF(lastChat.data || {}).narr;
       const DEF = bubbleDefault;
       if (narr) {
@@ -914,7 +915,9 @@ window.OM_RP_UI = (() => {
         if (!dsOn && skin.v !== 'c' && skin.v !== 'm' && sl !== 'left' && sl !== 'right') skin.mid = 1;
       }
     }
+    skin = toneSkin(skin, tone);
     const dlg = $('#dlg', el);
+    toneMark(dlg, tone);
     if (dlgHtml) {
       if (dlg.dataset.k !== dlgKey) {
         dlg.innerHTML = dlgHtml;
@@ -1137,7 +1140,7 @@ window.OM_RP_UI = (() => {
     }`;
     const MD = MODES[SPK.mode] || MODES.auto;
     const inH = speakers.length
-      ? `<div class="rpinput"><button type="button" class="spkpbtn" id="rpspk" title="누구로 말할지 — 눌러서 고르기 (찾기 · 배틀 중 · 최근 · 폴더)"></button><span id="rpexpbox" class="rpexpbox"></span>${window.OM_EMO ? window.OM_EMO.btnHtml() : ''}<button type="button" class="btn rpmode m-${SPK.mode}" id="rpmode" title="${esc(MD.tip)} — 누르면 자동 → 대사 → 지문">${MD.lb}</button><input type="text" id="rpline" placeholder="${esc(MD.ph)}" autocomplete="off"><button class="btn pri" id="rpsend">보내기</button></div><div class="small dim rphint">${gm() ? '그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 고른 인물로 말하면 그 인물의 스탠딩이 선다 · 「@웃음 "대사"」처럼 @등록명으로 표정을 바꾸며 말한다' : '그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 스탠딩 그림이 아직 없으면 시트 그림(초상)으로 선다 — 「표정」에서 전신 그림을 넣고, 「@웃음 "대사"」로 표정을 바꾸며 말한다'}</div>`
+      ? `<div class="rpinput"><button type="button" class="spkpbtn" id="rpspk" title="누구로 말할지 — 눌러서 고르기 (찾기 · 배틀 중 · 최근 · 폴더)"></button><span id="rpexpbox" class="rpexpbox"></span>${window.OM_EMO ? window.OM_EMO.btnHtml() : ''}<button type="button" class="btn rpmode m-${SPK.mode}" id="rpmode" title="${esc(MD.tip)} — 누르면 자동 → 대사 → 지문">${MD.lb}</button>${toneBtnHtml()}<input type="text" id="rpline" placeholder="${esc(MD.ph)}" autocomplete="off"><button class="btn pri" id="rpsend">보내기</button></div><div class="small dim rphint">${gm() ? '그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 고른 인물로 말하면 그 인물의 스탠딩이 선다 · 「@웃음 "대사"」처럼 @등록명으로 표정을 바꾸며 말한다' : '그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 스탠딩 그림이 아직 없으면 시트 그림(초상)으로 선다 — 「표정」에서 전신 그림을 넣고, 「@웃음 "대사"」로 표정을 바꾸며 말한다'}</div>`
       : '<div class="small dim rphint">자리에 앉으면 여기서 대사를 칠 수 있다</div>';
     const under = $('#rpunder', el);
     if (!$('#rpu_in', under)) {
@@ -1275,6 +1278,7 @@ window.OM_RP_UI = (() => {
         };
     }
     refreshExp(el);
+    toneBind($('#rptone', el));
     if (window.OM_EMO) window.OM_EMO.bind($('#rpemo', el), emoNow);
     el.querySelectorAll('.spk[data-fold]').forEach(
       b =>
@@ -1430,6 +1434,102 @@ window.OM_RP_UI = (() => {
       ch.classList.toggle('on', w.on);
       ch.classList.toggle('off', !w.on);
     }
+  }
+  /* ── 조각 02_tone.js — 말풍선 모양 (보통 · 외침 · 속삭임 · 생각) ── */
+  /* 12-23 망령(일행 의견) 「말풍선 택해서 내보내기 · 소리지르면 삐죽빼죽한 형태로」 「이 말풍선은 웹툴에도 넣어보자」: 대사마다 모양을 고른다. 맵툴 코코챗(tone)과 같은 이름 · 같은 규칙.
+    줄에는 data.tone 으로 남는다. 고르지 않아도 느낌표 둘 이상으로 끝나면 외침. 그림은 img/bubble/<모양>_<l|m>.svg (tools/bubble_tone.js 가 만든다) */
+  const TONES = {
+    '': { lb: '보통', tip: '느낌표 둘 이상으로 끝나면 저절로 외침' },
+    shout: { lb: '외침', tip: '성게처럼 뾰족한 판 · 큰 글자' },
+    soft: { lb: '속삭임', tip: '점선 테 · 비치는 판 · 작은 글자' },
+    think: { lb: '생각', tip: '둥근 판 · 화자에게 이어지는 방울' }
+  };
+  const SHOUT_END = /[!！]{2,}["'”’」』)\s]*$/;
+  let tonePick = '';
+  function toneOf(d) {
+    if (!d) return '';
+    if (d.tone && TONES[d.tone]) return d.tone;
+    return SHOUT_END.test(d.t || '') ? 'shout' : '';
+  }
+  function toneSrc(tone, tail) {
+    return new URL(`img/bubble/${tone}_${tail}.svg?v=1`, location.href).href;
+  }
+  /* 고른 모양의 그림으로 바꿔 끼운다. 자리(왼쪽 · 가운데 · 오른쪽)는 그대로 */
+  function toneSkin(skin, tone) {
+    if (!skin || !tone || skin.v === 'c') return skin;
+    return Object.assign({}, skin, { src: toneSrc(tone, skin.v === 'm' ? 'm' : 'l'), flip: skin.v === 'r' ? 1 : 0 });
+  }
+  function toneMark(dlg, tone) {
+    for (const k of Object.keys(TONES)) if (k) dlg.classList.toggle('tone-' + k, k === tone);
+  }
+  /* 모양을 골랐으면 말로 본다: 자동 모드에서 따옴표 없이 쳐도 대사로 나간다 (지문 모드 · *지문* 은 그대로 지문) */
+  function toneText(t, tone) {
+    if (!tone || SPK.mode === 'narr' || QUOTED.test(t) || /^\*.+\*$/s.test(t)) return t;
+    return '"' + t + '"';
+  }
+  /* 한 번 보내면 보통으로 돌아온다 */
+  function toneTake() {
+    const tone = tonePick;
+    tonePick = '';
+    tonePaint();
+    return tone;
+  }
+  function toneIcon(tone) {
+    const src = tone ? toneSrc(tone, 'm') : bubbleDefault('m');
+    return `<i class="tone-ic" style="background-image:url('${cssu(src)}')"></i>`;
+  }
+  function toneBtnHtml() {
+    return '<button type="button" class="btn rptone" id="rptone"></button>';
+  }
+  function tonePaint() {
+    const b = $('#rptone');
+    if (!b) return;
+    const lb = TONES[tonePick].lb;
+    b.classList.toggle('on', !!tonePick);
+    b.innerHTML = `${toneIcon(tonePick)}<span>${lb}</span>`;
+    b.title = `말풍선 모양: ${lb} — 눌러서 고르기 (다음 대사 한 번)`;
+  }
+  function toneBind(btn) {
+    if (!btn || btn._tone) return;
+    btn._tone = 1;
+    tonePaint();
+    btn.onclick = () => toneOpen(btn);
+  }
+  function toneOpen(btn) {
+    const old = $('#tonepop');
+    if (old) return old.remove();
+    const pop = document.createElement('div');
+    pop.id = 'tonepop';
+    pop.className = 'emopop tonepop';
+    pop.innerHTML = `<div class="emopop-h"><b>말풍선 모양</b><span>다음 대사 한 번</span></div><div class="tonegrid">${Object.entries(TONES)
+      .map(
+        ([k, x]) =>
+          `<button type="button" class="tonec ${k === tonePick ? 'on' : ''}" data-tone="${k}">${toneIcon(k)}<b>${x.lb}</b><small>${x.tip}</small></button>`
+      )
+      .join('')}</div>`;
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect();
+    const w = Math.min(380, innerWidth - 16);
+    pop.style.width = w + 'px';
+    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    pop.style.bottom = innerHeight - r.top + 8 + 'px';
+    const close = () => {
+      pop.remove();
+      document.removeEventListener('pointerdown', outside, true);
+    };
+    const outside = e => {
+      if (!pop.contains(e.target) && !btn.contains(e.target)) close();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    pop.querySelectorAll('[data-tone]').forEach(b => {
+      b.onclick = () => {
+        tonePick = b.dataset.tone;
+        close();
+        tonePaint();
+        const inp = $('#rpline');
+        if (inp) inp.focus();
+      };
+    });
   }
   /* ── 조각 03_typing.js — 입력 중 표시 ── */
   /* ----- 입력 중 표시: 저장 없이 방송 ----- */
@@ -2930,11 +3030,14 @@ window.OM_RP_UI = (() => {
         const SY = A().chatSty ? A().chatSty() : {};
         if (Object.keys(SY).length) SX.sty = SY;
       } /* 11-09 망령 「채팅 설정 왜 적용 안 돼?」: RP 무대 입력줄로 보낸 줄에도 내 말 색(글자 · 닉네임 · 말풍선) */
+      const tone = toneTake();
       const parts = splitMixed(t);
       for (let i = 0; i < parts.length; i++) {
         const SXi = Object.assign({}, SX);
         if (i) delete SXi.em;
-        await postLine(ST, modeText(parts[i]), SXi);
+        const said = parts.length > 1 ? parts[i] : toneText(modeText(parts[i]), tone);
+        if (tone && QUOTED.test(said)) SXi.tone = tone;
+        await postLine(ST, said, SXi);
       }
     } catch (e) /* 좌석이 자기 캐릭터로 말하면 캐릭터 이름으로 남긴다 (플레이어 닉 X) */ {
       A().toast('보내지 못했다: ' + e.message);
