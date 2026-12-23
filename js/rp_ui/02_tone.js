@@ -17,9 +17,23 @@
   function toneOf(d) {
     if (!d) return '';
     if (d.tone && TONES[d.tone]) return d.tone;
+    if (toneSignOff()) return '';
     const t = String(d.t || '').trim();
     const hit = TONE_SIGNS.find(([, test]) => test(t));
     return hit ? hit[0] : '';
+  }
+  /* 12-23 망령 「여기도 자동 말풍선 끌 수 있게 해둬 혹시 모르니까」: 방 설정 rp.bubble.signOff — 켜 두면 기호로는 안 바뀌고 단추로 고른 줄만 모양이 난다.
+    GM 콘솔 「무대」 탭의 「대사 상자 모양」 아래 줄 */
+  function toneSignOff() {
+    return !!(R().bubble || {}).signOff;
+  }
+  function toneSignRowHtml() {
+    const off = toneSignOff();
+    const btn = (v, label) => `<button class="btn sm ${!!v === off ? 'pri' : 'ghost'}" data-gc="tonesign" data-v="${v}">${label}</button>`;
+    return `<div class="row gbm">${btn('', '기호로 말풍선 바꾸기 켬')}${btn('1', '끔')}<span class="small dim">'생각' · "외침!!" · "(속삭임)" — 꺼도 입력줄 단추로 고른 대사는 모양이 난다</span></div>`;
+  }
+  async function toneSignSet(off) {
+    await A().set(['rp', 'bubble', 'signOff'], off ? true : null);
   }
   function toneSrc(tone, tail) {
     return new URL(`img/bubble/${tone}_${tail}.svg?v=1`, location.href).href;
@@ -87,12 +101,13 @@
     const pop = document.createElement('div');
     pop.id = 'tonepop';
     pop.className = 'emopop tonepop';
-    pop.innerHTML = `<div class="emopop-h"><b>말풍선 모양</b><span>누르면 다음 대사 한 번 · 기호로 쳐도 된다</span></div><div class="tonegrid">${Object.entries(
+    const signOff = toneSignOff();
+    pop.innerHTML = `<div class="emopop-h"><b>말풍선 모양</b><span>누르면 다음 대사 한 번${signOff ? '' : ' · 기호로 쳐도 된다'}</span></div><div class="tonegrid">${Object.entries(
       TONES
     )
       .map(
         ([k, x]) =>
-          `<button type="button" class="tonec ${k === tonePick ? 'on' : ''}" data-tone="${k}">${toneIcon(k)}<b>${x.lb}</b><code>${esc(x.key)}</code><small>${x.tip}</small></button>`
+          `<button type="button" class="tonec ${k === tonePick ? 'on' : ''}" data-tone="${k}">${toneIcon(k)}<b>${x.lb}</b>${signOff ? '' : `<code>${esc(x.key)}</code><small>${x.tip}</small>`}</button>`
       )
       .join('')}</div>`;
     document.body.appendChild(pop);

@@ -1455,9 +1455,23 @@ window.OM_RP_UI = (() => {
   function toneOf(d) {
     if (!d) return '';
     if (d.tone && TONES[d.tone]) return d.tone;
+    if (toneSignOff()) return '';
     const t = String(d.t || '').trim();
     const hit = TONE_SIGNS.find(([, test]) => test(t));
     return hit ? hit[0] : '';
+  }
+  /* 12-23 망령 「여기도 자동 말풍선 끌 수 있게 해둬 혹시 모르니까」: 방 설정 rp.bubble.signOff — 켜 두면 기호로는 안 바뀌고 단추로 고른 줄만 모양이 난다.
+    GM 콘솔 「무대」 탭의 「대사 상자 모양」 아래 줄 */
+  function toneSignOff() {
+    return !!(R().bubble || {}).signOff;
+  }
+  function toneSignRowHtml() {
+    const off = toneSignOff();
+    const btn = (v, label) => `<button class="btn sm ${!!v === off ? 'pri' : 'ghost'}" data-gc="tonesign" data-v="${v}">${label}</button>`;
+    return `<div class="row gbm">${btn('', '기호로 말풍선 바꾸기 켬')}${btn('1', '끔')}<span class="small dim">'생각' · "외침!!" · "(속삭임)" — 꺼도 입력줄 단추로 고른 대사는 모양이 난다</span></div>`;
+  }
+  async function toneSignSet(off) {
+    await A().set(['rp', 'bubble', 'signOff'], off ? true : null);
   }
   function toneSrc(tone, tail) {
     return new URL(`img/bubble/${tone}_${tail}.svg?v=1`, location.href).href;
@@ -1525,12 +1539,13 @@ window.OM_RP_UI = (() => {
     const pop = document.createElement('div');
     pop.id = 'tonepop';
     pop.className = 'emopop tonepop';
-    pop.innerHTML = `<div class="emopop-h"><b>말풍선 모양</b><span>누르면 다음 대사 한 번 · 기호로 쳐도 된다</span></div><div class="tonegrid">${Object.entries(
+    const signOff = toneSignOff();
+    pop.innerHTML = `<div class="emopop-h"><b>말풍선 모양</b><span>누르면 다음 대사 한 번${signOff ? '' : ' · 기호로 쳐도 된다'}</span></div><div class="tonegrid">${Object.entries(
       TONES
     )
       .map(
         ([k, x]) =>
-          `<button type="button" class="tonec ${k === tonePick ? 'on' : ''}" data-tone="${k}">${toneIcon(k)}<b>${x.lb}</b><code>${esc(x.key)}</code><small>${x.tip}</small></button>`
+          `<button type="button" class="tonec ${k === tonePick ? 'on' : ''}" data-tone="${k}">${toneIcon(k)}<b>${x.lb}</b>${signOff ? '' : `<code>${esc(x.key)}</code><small>${x.tip}</small>`}</button>`
       )
       .join('')}</div>`;
     document.body.appendChild(pop);
@@ -6110,7 +6125,7 @@ window.OM_RP_UI = (() => {
       body = `${sec('자리 고정', '고르면 바로 무대에 반영 · 비우면 말하는 사람이 자동으로 선다')}<div class="gslots">${SLOTS.map(slotCard).join('')}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm ghost" data-gc="stageclear" title="자리 고정을 풀고 서 있는 스탠딩도 내린다">무대 비우기</button><span class="sp"></span><select id="gsc">${chars.map(c => `<option value="${esc(c.key)}">${esc(c.name)}</option>`).join('')}</select><button class="btn sm" data-gc="stands">표정·스탠딩 편집</button></div>
     ${sec('고정 자막', (r.caption || {}).fixed ? '<b style="color:var(--ok)">고정 중</b>' : '비우면 채팅이 그대로 자막')}<div class="row"><input type="text" id="gcn" value="${esc((r.caption || {}).name || '')}" placeholder="이름" style="width:130px"><input type="text" id="gct" value="${esc((r.caption || {}).fixed ? r.caption.text || '' : '')}" placeholder="무대에 계속 띄워 둘 대사" style="flex:1"><button class="btn sm" data-gc="cap">고정</button>${(r.caption || {}).fixed ? '<button class="btn sm ghost" data-gc="capx">풀기</button>' : ''}</div>
-    ${sec('대사 상자 모양', '그림 말풍선은 대사에만 — 꼬리는 말하는 사람 자리 쪽, 지문은 꼬리 없는 나레이션')}<div class="row gbm"><button class="btn sm ${bb.on ? 'ghost' : 'pri'}" data-gc="bubon" data-v="">기본 (검은 띠)</button><button class="btn sm ${bb.on ? 'pri' : 'ghost'}" data-gc="bubon" data-v="1">그림 말풍선</button></div>
+    ${sec('대사 상자 모양', '그림 말풍선은 대사에만 — 꼬리는 말하는 사람 자리 쪽, 지문은 꼬리 없는 나레이션')}<div class="row gbm"><button class="btn sm ${bb.on ? 'ghost' : 'pri'}" data-gc="bubon" data-v="">기본 (검은 띠)</button><button class="btn sm ${bb.on ? 'pri' : 'ghost'}" data-gc="bubon" data-v="1">그림 말풍선</button></div>${toneSignRowHtml()}
     <div class="gbslots">${bslot('c', '꼬리 없음 · 지문·자막')}${bslot('l', '꼬리 왼쪽 · 왼쪽 화자')}${bslot('m', '꼬리 가운데 · 가운데 화자')}${bslot('r', '꼬리 오른쪽 · 오른쪽 화자')}</div><div class="small dim">900×400 가로 말풍선 기준 (움직이는 APNG 그대로). 한쪽 꼬리만 있으면 반대쪽은 뒤집어 쓴다. 비운 칸은 오레마스 기본 그림(검은 상자 · 흰 테두리)을 쓴다. 그림은 이 방 저장소에만.</div>
     ${(() => {
       const st = stOf(bb.st);
@@ -6462,6 +6477,10 @@ window.OM_RP_UI = (() => {
         }
         if (k === 'bubon') {
           await A().set(['rp', 'bubble', 'on'], b.dataset.v ? true : null);
+          return re();
+        }
+        if (k === 'tonesign') {
+          await toneSignSet(!!b.dataset.v);
           return re();
         }
         if (k === 'bubx') {
