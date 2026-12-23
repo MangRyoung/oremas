@@ -954,6 +954,8 @@ html[data-vt="sg"] .stand.portrait{--ptac:#b3261e}
 .bgmw input[type=range]{width:80px;margin:0}
 .firerow{cursor:pointer}.firerow:hover{border-color:var(--yel2)}.firerow.dis{opacity:.45;cursor:not-allowed}.firerow b{min-width:110px;display:inline-block}
 .mon.big .nm{display:flex;align-items:center;gap:6px;overflow:visible;text-overflow:clip}.mon.big .nm>span.lv{flex:none}.mon.big .nm .dexb{font-size:11px;padding:0 7px;opacity:.8;flex:none}.mon.big .nm .nmt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mon.big .nm .nmb{margin-left:auto;display:flex;gap:6px;flex:none}.mon.big .nm .nmb:empty{display:none}
+/* 12-23 디자인 재검토: 필드 카드가 좁으면(더블 · 가운데 칸) 이름이 「리」 한 글자로 잘렸다 → 이름에 서너 글자 폭을 먼저 주고 Lv · 도감 · 에리어 단추가 아랫줄로 내려간다 */
+.mon.big .nm{flex-wrap:wrap;row-gap:2px}.mon.big .nm .nmt{flex:1 1 3.5em}
 
 /* ---------- 도감 보기 ---------- */
 .dxhead{display:flex;gap:14px;align-items:flex-start;background:#111216;border:1px solid var(--line2);padding:10px}
