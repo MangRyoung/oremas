@@ -1306,6 +1306,7 @@ window.OM_RP_UI = (() => {
       inp.value = SPK.draft || '';
       inp.oninput = () => {
         SPK.draft = inp.value;
+        tonePaint();
         typingPing();
       };
       inp.onkeydown = e => {
@@ -1437,19 +1438,26 @@ window.OM_RP_UI = (() => {
   }
   /* ── 조각 02_tone.js — 말풍선 모양 (보통 · 외침 · 속삭임 · 생각) ── */
   /* 12-23 망령(일행 의견) 「말풍선 택해서 내보내기 · 소리지르면 삐죽빼죽한 형태로」 「이 말풍선은 웹툴에도 넣어보자」: 대사마다 모양을 고른다. 맵툴 코코챗(tone)과 같은 이름 · 같은 규칙.
-    줄에는 data.tone 으로 남는다. 고르지 않아도 느낌표 둘 이상으로 끝나면 외침. 그림은 img/bubble/<모양>_<l|m>.svg (tools/bubble_tone.js 가 만든다) */
+    고른 줄에는 data.tone 이 남는다. 그림은 img/bubble/<모양>_<l|m>.svg (tools/bubble_tone.js 가 만든다) */
   const TONES = {
-    '': { lb: '보통', tip: '느낌표 둘 이상으로 끝나면 저절로 외침' },
-    shout: { lb: '외침', tip: '성게처럼 뾰족한 판 · 큰 글자' },
-    soft: { lb: '속삭임', tip: '점선 테 · 비치는 판 · 작은 글자' },
-    think: { lb: '생각', tip: '둥근 판 · 화자에게 이어지는 방울' }
+    '': { lb: '보통', tip: '아래 기호로 치면 저절로 바뀐다', key: '"대사"' },
+    shout: { lb: '외침', tip: '느낌표 둘 이상이 들어가면', key: '"대사!!"' },
+    soft: { lb: '속삭임', tip: '따옴표 안을 괄호로 감싸면', key: '"(대사)"' },
+    think: { lb: '생각', tip: '작은따옴표로 감싸면', key: "'대사'" }
   };
-  const SHOUT_END = /[!！]{2,}["'”’」』)\s]*$/;
+  /* 12-23 망령 「' ' 로 치면 생각 말풍선이 된다던가 · !! 가 포함되면 뾰족 말풍선이 된다던가」: 친 글만 보고 모양을 정하는 표. 위에서부터 먼저 맞는 것 */
+  const TONE_SIGNS = [
+    ['think', t => window.OM_THOUGHT.test(t)],
+    ['soft', t => /^["“「『]\s*[(（].+[)）]\s*["”」』]$/s.test(t)],
+    ['shout', t => /[!！]{2,}/.test(t)]
+  ];
   let tonePick = '';
   function toneOf(d) {
     if (!d) return '';
     if (d.tone && TONES[d.tone]) return d.tone;
-    return SHOUT_END.test(d.t || '') ? 'shout' : '';
+    const t = String(d.t || '').trim();
+    const hit = TONE_SIGNS.find(([, test]) => test(t));
+    return hit ? hit[0] : '';
   }
   function toneSrc(tone, tail) {
     return new URL(`img/bubble/${tone}_${tail}.svg?v=1`, location.href).href;
@@ -1464,7 +1472,7 @@ window.OM_RP_UI = (() => {
   }
   /* 모양을 골랐으면 말로 본다: 자동 모드에서 따옴표 없이 쳐도 대사로 나간다 (지문 모드 · *지문* 은 그대로 지문) */
   function toneText(t, tone) {
-    if (!tone || SPK.mode === 'narr' || QUOTED.test(t) || /^\*.+\*$/s.test(t)) return t;
+    if (!tone || SPK.mode === 'narr' || isSaid(t) || /^\*.+\*$/s.test(t)) return t;
     return '"' + t + '"';
   }
   /* 한 번 보내면 보통으로 돌아온다 */
@@ -1481,12 +1489,23 @@ window.OM_RP_UI = (() => {
   function toneBtnHtml() {
     return '<button type="button" class="btn rptone" id="rptone"></button>';
   }
+  /* 지금 입력줄 글이 나갈 모양 — 치는 동안 단추에 미리 보여 준다 */
+  function toneAhead() {
+    if (tonePick) return tonePick;
+    const said = splitMixed((SPK.draft || '').trim())
+      .map(modeText)
+      .filter(t => t && !window.OM_LINE({ t, nf: 1 }).narr);
+    return said.map(t => toneOf({ t })).find(Boolean) || '';
+  }
   function tonePaint() {
     const b = $('#rptone');
     if (!b) return;
-    const lb = TONES[tonePick].lb;
-    b.classList.toggle('on', !!tonePick);
-    b.innerHTML = `${toneIcon(tonePick)}<span>${lb}</span>`;
+    const tone = toneAhead();
+    if (b.dataset.tone === tone) return;
+    b.dataset.tone = tone;
+    const lb = TONES[tone].lb;
+    b.classList.toggle('on', !!tone);
+    b.innerHTML = `${toneIcon(tone)}<span>${lb}</span>`;
     b.title = `말풍선 모양: ${lb} — 눌러서 고르기 (다음 대사 한 번)`;
   }
   function toneBind(btn) {
@@ -1501,10 +1520,12 @@ window.OM_RP_UI = (() => {
     const pop = document.createElement('div');
     pop.id = 'tonepop';
     pop.className = 'emopop tonepop';
-    pop.innerHTML = `<div class="emopop-h"><b>말풍선 모양</b><span>다음 대사 한 번</span></div><div class="tonegrid">${Object.entries(TONES)
+    pop.innerHTML = `<div class="emopop-h"><b>말풍선 모양</b><span>누르면 다음 대사 한 번 · 기호로 쳐도 된다</span></div><div class="tonegrid">${Object.entries(
+      TONES
+    )
       .map(
         ([k, x]) =>
-          `<button type="button" class="tonec ${k === tonePick ? 'on' : ''}" data-tone="${k}">${toneIcon(k)}<b>${x.lb}</b><small>${x.tip}</small></button>`
+          `<button type="button" class="tonec ${k === tonePick ? 'on' : ''}" data-tone="${k}">${toneIcon(k)}<b>${x.lb}</b><code>${esc(x.key)}</code><small>${x.tip}</small></button>`
       )
       .join('')}</div>`;
     document.body.appendChild(pop);
@@ -1652,19 +1673,30 @@ window.OM_RP_UI = (() => {
     auto: {
       lb: '자동',
       tip: '자동: 그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 지문 뒤에 "대사" 를 이어 쓰면 두 줄로 나눠 보낸다',
-      ph: '그냥 치면 지문 · "대사" 는 따옴표로 · @표정 "대사"'
+      ph: '그냥 치면 지문 · "대사" · \'생각\' · "외침!!" · @표정 "대사"'
     },
     say: { lb: '💬 대사', tip: '대사: 따옴표 없이 쳐도 대사로 나간다', ph: '대사로 보낸다 — 따옴표 없이 그냥 쳐도 돼' },
     narr: { lb: '✎ 지문', tip: '지문: 따옴표가 있어도 지문(행동·묘사)으로 나간다', ph: '지문으로 보낸다 — 행동 · 표정 · 상황 묘사' }
   };
+  /* 감싼 꼴만으로 대사(말 · 생각)인 줄 */
+  function isSaid(t) {
+    return QUOTED.test(t) || window.OM_THOUGHT.test(t);
+  }
   const QUOTED = /^["“「『].*["”」』]$/s;
   /* 12-07 망령 「앞에 나레이션 치고 뒤에 말하는 거 생각보다 자주 있다 — 복합으로 치면 자동으로 분리」: 자동 모드에서 지문과 "대사" 를 한 줄에 쓰면
     지문 줄 · 대사 줄로 차례대로 나눠 보낸다(오른쪽 세션 탭 입력줄도 — app.js sendChat). "…" “…” 만 대사로 본다(「…」 는 용어에도 쓰여서). 따옴표가 글자에 바로 붙으면(…"라고 말했다) 인용으로 보고 안 나눈다 */
   const SPLIT_Q = /("[^"\n]+"|“[^”\n]+”)/;
   const WORD_END = /[가-힣A-Za-z0-9]$/;
   const WORD_START = /^[가-힣A-Za-z0-9]/;
+  /* 12-23 망령 「웹툴쪽은 변환이나 사용이 더 쉬웠으면 · ' ' 로 치면 생각 말풍선」: 지문 뒤, 줄 맨 끝에 띄어 쓴 '…' 도 따로 나눈다.
+    문장 가운데의 '…' 는 강조로 자주 쓰여서 그대로 둔다 */
+  const END_THOUGHT = /^(.*\S)\s+(['‘][^'‘’\n]+['’])$/s;
   function splitMixed(t, mode = SPK.mode) {
-    if (mode !== 'auto' || /^\*.+\*$/s.test(t)) return [t];
+    if (mode !== 'auto' || /^\*.+\*$/s.test(t) || isSaid(t)) return [t];
+    const m = t.match(END_THOUGHT);
+    return m ? [...splitSaid(m[1]), m[2]] : splitSaid(t);
+  }
+  function splitSaid(t) {
     const seg = t.split(SPLIT_Q);
     if (seg.length < 3 || (seg.length === 3 && !seg[0].trim() && !seg[2].trim())) return [t];
     const out = [];
@@ -1693,8 +1725,8 @@ window.OM_RP_UI = (() => {
     return DBS().addLog(ST.room, ST.secret, 'chat', nm, Object.assign(c ? { t, as: nm, k: ST.seat, nf: 1 } : { t, nf: 1 }, SX));
   }
   function modeText(t) {
-    if (SPK.mode === 'say' && !QUOTED.test(t) && !/^\*.+\*$/s.test(t)) return '"' + t + '"';
-    if (SPK.mode === 'narr' && QUOTED.test(t)) return '*' + t + '*';
+    if (SPK.mode === 'say' && !isSaid(t) && !/^\*.+\*$/s.test(t)) return '"' + t + '"';
+    if (SPK.mode === 'narr' && isSaid(t)) return '*' + t + '*';
     return t;
   }
   /* 표정 고르기: 지금 화자의 표정(스탠딩)이 둘 이상이면 입력줄 옆에 뜬다. 고르면 「@표정」 과 같이 무대 그림이 바로 바뀐다 */
@@ -3036,7 +3068,7 @@ window.OM_RP_UI = (() => {
         const SXi = Object.assign({}, SX);
         if (i) delete SXi.em;
         const said = parts.length > 1 ? parts[i] : toneText(modeText(parts[i]), tone);
-        if (tone && QUOTED.test(said)) SXi.tone = tone;
+        if (tone && isSaid(said)) SXi.tone = tone;
         await postLine(ST, said, SXi);
       }
     } catch (e) /* 좌석이 자기 캐릭터로 말하면 캐릭터 이름으로 남긴다 (플레이어 닉 X) */ {

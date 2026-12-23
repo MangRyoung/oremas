@@ -6294,6 +6294,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .tonec{display:grid;justify-items:center;gap:2px;padding:8px 6px;background:#4a5058;border:2px solid transparent;color:#fff;cursor:pointer;font:inherit}
 .tonec .tone-ic{width:130px;height:54px}
 .tonec b{font-size:14px}
+.tonec code{padding:1px 8px;background:#1c1f26;color:#ffe08a;font-size:13px}
 .tonec small{font-size:11px;color:#d5d8de;line-height:1.35;word-break:keep-all}
 .tonec:hover{background:#5b626c}
 .tonec.on{border-color:var(--yel2,#ffd23f)}

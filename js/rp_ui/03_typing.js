@@ -119,19 +119,30 @@
     auto: {
       lb: '자동',
       tip: '자동: 그냥 치면 지문, "…" 「…」 로 감싸면 대사 · 지문 뒤에 "대사" 를 이어 쓰면 두 줄로 나눠 보낸다',
-      ph: '그냥 치면 지문 · "대사" 는 따옴표로 · @표정 "대사"'
+      ph: '그냥 치면 지문 · "대사" · \'생각\' · "외침!!" · @표정 "대사"'
     },
     say: { lb: '💬 대사', tip: '대사: 따옴표 없이 쳐도 대사로 나간다', ph: '대사로 보낸다 — 따옴표 없이 그냥 쳐도 돼' },
     narr: { lb: '✎ 지문', tip: '지문: 따옴표가 있어도 지문(행동·묘사)으로 나간다', ph: '지문으로 보낸다 — 행동 · 표정 · 상황 묘사' }
   };
+  /* 감싼 꼴만으로 대사(말 · 생각)인 줄 */
+  function isSaid(t) {
+    return QUOTED.test(t) || window.OM_THOUGHT.test(t);
+  }
   const QUOTED = /^["“「『].*["”」』]$/s;
   /* 12-07 망령 「앞에 나레이션 치고 뒤에 말하는 거 생각보다 자주 있다 — 복합으로 치면 자동으로 분리」: 자동 모드에서 지문과 "대사" 를 한 줄에 쓰면
     지문 줄 · 대사 줄로 차례대로 나눠 보낸다(오른쪽 세션 탭 입력줄도 — app.js sendChat). "…" “…” 만 대사로 본다(「…」 는 용어에도 쓰여서). 따옴표가 글자에 바로 붙으면(…"라고 말했다) 인용으로 보고 안 나눈다 */
   const SPLIT_Q = /("[^"\n]+"|“[^”\n]+”)/;
   const WORD_END = /[가-힣A-Za-z0-9]$/;
   const WORD_START = /^[가-힣A-Za-z0-9]/;
+  /* 12-23 망령 「웹툴쪽은 변환이나 사용이 더 쉬웠으면 · ' ' 로 치면 생각 말풍선」: 지문 뒤, 줄 맨 끝에 띄어 쓴 '…' 도 따로 나눈다.
+    문장 가운데의 '…' 는 강조로 자주 쓰여서 그대로 둔다 */
+  const END_THOUGHT = /^(.*\S)\s+(['‘][^'‘’\n]+['’])$/s;
   function splitMixed(t, mode = SPK.mode) {
-    if (mode !== 'auto' || /^\*.+\*$/s.test(t)) return [t];
+    if (mode !== 'auto' || /^\*.+\*$/s.test(t) || isSaid(t)) return [t];
+    const m = t.match(END_THOUGHT);
+    return m ? [...splitSaid(m[1]), m[2]] : splitSaid(t);
+  }
+  function splitSaid(t) {
     const seg = t.split(SPLIT_Q);
     if (seg.length < 3 || (seg.length === 3 && !seg[0].trim() && !seg[2].trim())) return [t];
     const out = [];
@@ -160,8 +171,8 @@
     return DBS().addLog(ST.room, ST.secret, 'chat', nm, Object.assign(c ? { t, as: nm, k: ST.seat, nf: 1 } : { t, nf: 1 }, SX));
   }
   function modeText(t) {
-    if (SPK.mode === 'say' && !QUOTED.test(t) && !/^\*.+\*$/s.test(t)) return '"' + t + '"';
-    if (SPK.mode === 'narr' && QUOTED.test(t)) return '*' + t + '*';
+    if (SPK.mode === 'say' && !isSaid(t) && !/^\*.+\*$/s.test(t)) return '"' + t + '"';
+    if (SPK.mode === 'narr' && isSaid(t)) return '*' + t + '*';
     return t;
   }
   /* 표정 고르기: 지금 화자의 표정(스탠딩)이 둘 이상이면 입력줄 옆에 뜬다. 고르면 「@표정」 과 같이 무대 그림이 바로 바뀐다 */

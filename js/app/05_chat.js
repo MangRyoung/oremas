@@ -1,18 +1,21 @@
   /* ── 조각 05_chat.js — 대사 · 지문 판정 · 채팅 · 기록 ── */
   /* ---------- 대사 / 지문 판정 ----------
    새 규칙(nf:1 이 붙은 줄): 그냥 치면 지문, "…" “…” 「…」 『…』 로 감싸면 대사. *…* 도 여전히 지문.
+   12-23 망령 「' ' 로 치면 생각 말풍선」: '…' ‘…’ 로 감싸도 대사(생각 말풍선 — 모양은 rp_ui 02_tone). 안에 든 don't 같은 글자 사이 ' 는 괜찮다
    옛 줄(nf 없음): 예전처럼 *…* 만 지문, 나머지는 대사 (따옴표가 없으면 무대에서 붙여 준다) */
+  const THOUGHT = /^['‘](?:[^'‘’\n]|(?<=[A-Za-z])['’](?=[A-Za-z]))+['’]$/;
   function lineFmt(d) {
     d = d || {};
     const raw = String(d.t || '');
     const t = raw.trim();
     const m = t.match(/^\*(.+)\*$/s);
     if (m) return { narr: true, text: m[1] };
-    if (/^["“「『].*["”」』]$/s.test(t)) return { narr: false, text: t, q: true };
+    if (/^["“「『].*["”」』]$/s.test(t) || THOUGHT.test(t)) return { narr: false, text: t, q: true };
     if (d.nf) return { narr: true, text: raw };
     return { narr: false, text: raw, q: false };
   }
   window.OM_LINE = lineFmt;
+  window.OM_THOUGHT = THOUGHT;
   /* 12-07 망령(PL 의견) 「지문 중간에 따옴표 넣은 부분만 진하고 똑바로」: 지문으로 보이는 줄 안의 "…" “…” 는 굵게 · 똑바로(.nq).
     새로 보내는 줄은 rp_ui splitMixed 가 지문 · 대사로 나누고, 나뉘지 않은 줄(예전 줄 · 「"…"라고 말했다」)은 여기서 눈에 띄게 */
   const NARR_Q = /("[^"\n]+"|“[^”\n]+”)/;

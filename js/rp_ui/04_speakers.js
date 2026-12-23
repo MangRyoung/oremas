@@ -1017,7 +1017,7 @@
         const SXi = Object.assign({}, SX);
         if (i) delete SXi.em;
         const said = parts.length > 1 ? parts[i] : toneText(modeText(parts[i]), tone);
-        if (tone && QUOTED.test(said)) SXi.tone = tone;
+        if (tone && isSaid(said)) SXi.tone = tone;
         await postLine(ST, said, SXi);
       }
     } catch (e) /* 좌석이 자기 캐릭터로 말하면 캐릭터 이름으로 남긴다 (플레이어 닉 X) */ {

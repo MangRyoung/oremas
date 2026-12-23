@@ -589,6 +589,7 @@
       inp.value = SPK.draft || '';
       inp.oninput = () => {
         SPK.draft = inp.value;
+        tonePaint();
         typingPing();
       };
       inp.onkeydown = e => {
