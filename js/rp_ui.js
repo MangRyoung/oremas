@@ -1442,7 +1442,7 @@ window.OM_RP_UI = (() => {
   const TONES = {
     '': { lb: '보통', tip: '아래 기호로 치면 저절로 바뀐다', key: '"대사"' },
     shout: { lb: '외침', tip: '느낌표 둘 이상이 들어가면', key: '"대사!!"' },
-    soft: { lb: '속삭임', tip: '따옴표 안을 괄호로 감싸면', key: '"(대사)"' },
+    soft: { lb: '속삭임', tip: '따옴표 안을 괄호로 · 모두에게 보인다(귓속말은 /w)', key: '"(대사)"' },
     think: { lb: '생각', tip: '작은따옴표로 감싸면', key: "'대사'" }
   };
   /* 12-23 망령 「' ' 로 치면 생각 말풍선이 된다던가 · !! 가 포함되면 뾰족 말풍선이 된다던가」: 친 글만 보고 모양을 정하는 표. 위에서부터 먼저 맞는 것 */
@@ -1467,13 +1467,18 @@ window.OM_RP_UI = (() => {
     if (!skin || !tone || skin.v === 'c') return skin;
     return Object.assign({}, skin, { src: toneSrc(tone, skin.v === 'm' ? 'm' : 'l'), flip: skin.v === 'r' ? 1 : 0 });
   }
+  /* 배틀 탭 대사창(battleSay)에 붙일 모양 이름표 — 지문에는 없다 */
+  function toneClass(d, narr) {
+    const tone = narr ? '' : toneOf(d);
+    return tone ? ' tone-' + tone : '';
+  }
   function toneMark(dlg, tone) {
     for (const k of Object.keys(TONES)) if (k) dlg.classList.toggle('tone-' + k, k === tone);
   }
-  /* 모양을 골랐으면 말로 본다: 자동 모드에서 따옴표 없이 쳐도 대사로 나간다 (지문 모드 · *지문* 은 그대로 지문) */
+  /* 모양을 골랐으면 말로 본다: 자동 모드에서 따옴표 없이 쳐도 대사로 나간다 (지문 모드 · *지문* 은 그대로 지문). 생각은 작은따옴표로 감싼다 */
   function toneText(t, tone) {
     if (!tone || SPK.mode === 'narr' || isSaid(t) || /^\*.+\*$/s.test(t)) return t;
-    return '"' + t + '"';
+    return tone === 'think' && !/['‘’]/.test(t) ? "'" + t + "'" : '"' + t + '"';
   }
   /* 한 번 보내면 보통으로 돌아온다 */
   function toneTake() {
@@ -1542,6 +1547,13 @@ window.OM_RP_UI = (() => {
       if (!pop.contains(e.target) && !btn.contains(e.target)) close();
     };
     document.addEventListener('pointerdown', outside, true);
+    pop.tabIndex = -1;
+    pop.onkeydown = e => {
+      if (e.key !== 'Escape') return;
+      close();
+      btn.focus();
+    };
+    pop.focus({ preventScroll: true });
     pop.querySelectorAll('[data-tone]').forEach(b => {
       b.onclick = () => {
         tonePick = b.dataset.tone;
@@ -10212,6 +10224,7 @@ window.OM_RP_UI = (() => {
       const c = key && key !== 'gm' ? SXo(charOf(key)) : null;
       const name = c ? c.name : d.as || (d.from === 'gm' ? d.gmn || 'GM' : row.who || '');
       const narr = window.OM_LINE ? !!window.OM_LINE(d).narr : false;
+      const toneCls = toneClass(d, narr);
       const side = key === 'gm' || !key ? 'center' : (sayFrame() || {}).slots ? bsayDuoSide(key, sayFrame().slots) : bsaySide(key, name);
       const img = key === 'gm' ? standSrc(gc) : c ? standSrc(c) || c.img : '';
       if (!BSAY.el) {
@@ -10247,7 +10260,7 @@ window.OM_RP_UI = (() => {
           .replace(/\n/g, '<br>');
         const chipOf = o => {
           const it = document.createElement('div');
-          it.className = `bsm ${o.side}${o.narr ? ' narr' : ''}${o.top ? ' top' : ''}`;
+          it.className = `bsm ${o.side}${o.narr ? ' narr' : ''}${o.top ? ' top' : ''}${o.tone || ''}`;
           it.innerHTML = `${o.top ? '' : `<i class="bsm-av${o.av ? '' : ' noimg'}" style="${o.av ? `background-image:url('${cssu(o.av)}')` : ''}">${o.av ? '' : esc([...o.name].slice(0, 2).join(''))}</i>`}<div class="bsm-bub"><b>${esc(o.name)}</b><p>${o.body}</p></div>`;
           const kill = () => {
             it.classList.add('out');
@@ -10266,7 +10279,7 @@ window.OM_RP_UI = (() => {
         };
         const ms = Math.min(12000, 4000 + txt0.length * 80);
         if (top) {
-          const it = chipOf({ side, narr, top: true, av: '', name, body: bodyH, ms });
+          const it = chipOf({ side, narr, top: true, av: '', name, body: bodyH, ms, tone: toneCls });
           const firstNon = [...st.children].find(x => !x.classList.contains('top'));
           st.insertBefore(it, firstNon || null);
           return;
@@ -10284,8 +10297,8 @@ window.OM_RP_UI = (() => {
         const vimg = key === 'gm' ? standSrc(gc) : c ? standSrc(c) || c.img : '';
         const vs = side.startsWith('right') ? 'right' : 'left';
         const vn = document.createElement('div');
-        vn.className = `bsvn ${vs}${vimg ? ' hasimg' : ''}${narr ? ' narr' : ''}`;
-        vn._o = { side, narr, top: false, av, name, body: bodyH, end: Date.now() + ms };
+        vn.className = `bsvn ${vs}${vimg ? ' hasimg' : ''}${narr ? ' narr' : ''}${toneCls}`;
+        vn._o = { side, narr, top: false, av, name, body: bodyH, end: Date.now() + ms, tone: toneCls };
         vn.innerHTML = `<div class="bsvn-band"></div>${vimg ? `<i class="bsvn-st" style="background-image:url('${cssu(vimg)}')"></i>` : ''}<div class="bsvn-bub"><b>${esc(name)}</b><p>${bodyH}</p></div>`;
         vn.querySelector('.bsvn-bub').onclick = () => {
           vn.classList.add('out');
@@ -10315,9 +10328,9 @@ window.OM_RP_UI = (() => {
         .replace(/\n/g, '<br>');
       const showImg = !!img && !(key === 'gm' && narr);
       const el = document.createElement('div');
-      el.className = `bsay ${side}${narr ? ' narr' : ''}${showImg ? ' hasimg' : ''}${c && c.foe ? ' foe' : ''}`;
+      el.className = `bsay ${side}${narr ? ' narr' : ''}${showImg ? ' hasimg' : ''}${c && c.foe ? ' foe' : ''}${toneCls}`;
       const tall = !!(sayFrame() || {}).tall;
-      const bubHtml = tall ? sayBubbleHtml(name, body, narr) : `<div class="bsay-bub"><b>${esc(name)}</b><p>${body}</p></div>`;
+      const bubHtml = tall ? sayBubbleHtml(name, body, narr, narr ? '' : toneOf(d)) : `<div class="bsay-bub"><b>${esc(name)}</b><p>${body}</p></div>`;
       el.innerHTML = `${showImg ? `<i class="bsay-st" style="background-image:url('${cssu(img)}')"></i>` : ''}${bubHtml}`;
       if (tall) bubStyle(el.querySelector('.bsay-bub'), stOf(((A().ST.state.rp || {}).bubble || {}).st));
       if (tall && showImg) fitStandBox(el.querySelector('.bsay-st'), img);
@@ -10338,10 +10351,10 @@ window.OM_RP_UI = (() => {
   }
   /* 12-09 망령 「대사칸은 우리 RP 에서 쓰는 대사칸 있잖아. 그걸 캐릭터 위에 배치해서 말풍선처럼 해야지」: 아컴호러 탁자(세로 대사창 — sayFrame 의 tall)의 대사칸은
      RP 무대의 그림 말풍선 그대로 — 방에 정해 둔 말풍선 그림(rp.bubble, 없으면 기본 그림) + 이름표(.dname) + 글(.dtext). 대사는 꼬리 가운데 그림이 스탠딩 머리 위에, 지문은 꼬리 없는 그림 */
-  function sayBubbleHtml(name, body, narr) {
+  function sayBubbleHtml(name, body, narr, tone) {
     const bub = (A().ST.state.rp || {}).bubble || {};
     const kind = narr ? 'c' : 'm';
-    const src = (bub.on && bub[kind]) || bubbleDefault(kind);
+    const src = tone ? toneSrc(tone, 'm') : (bub.on && bub[kind]) || bubbleDefault(kind);
     return `<div class="bsay-bub rpb" style="--bub:url('${cssu(src)}')"><div class="dname"><span>${esc(name)}</span></div><div class="dtext${narr ? ' narr' : ''}">${body}</div></div>`;
   }
   /* 12-09 망령 「말풍선은 위치가 …」: 스탠딩 그림이 칸보다 작게 들어가면 말풍선과 머리 사이가 뜬다 — 그림의 가로세로 비를 칸에 알려 칸이 그림에 꼭 맞게 한다(css 의 .bsayL.tall .bsay-st 는 높이만 정한다) */
@@ -11347,6 +11360,7 @@ window.OM_RP_UI = (() => {
     acCharOf,
     linePrep,
     splitMixed,
+    toneOf,
     psClear,
     bgmSlot,
     onClueEv,

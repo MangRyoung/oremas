@@ -347,6 +347,7 @@
     acCharOf,
     linePrep,
     splitMixed,
+    toneOf,
     psClear,
     bgmSlot,
     onClueEv,

@@ -6287,6 +6287,14 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .dlg.skin.tone-think .dtext{color:#cfd6ee}
 .dlg.tone-shout.pop{animation:toneshout .28s ease-out}
 @keyframes toneshout{0%{opacity:0;transform:scale(.72)}55%{opacity:1;transform:scale(1.08)}100%{transform:none}}
+/* 옆 채팅 줄 · 배틀 탭 대사창: 판 모양은 그대로 두고 글자만 */
+.msg.tone-shout .bub{font-weight:800;font-size:calc(var(--chatfs) * 1.12)}
+.msg.tone-soft .bub{font-size:calc(var(--chatfs) * .9);opacity:.78}
+.msg:is(.tone-soft,.tone-think) .who::after{content:' · 속삭임';font-weight:400;opacity:.7}
+.msg.tone-think .who::after{content:' · 생각'}
+:is(.bsay,.bsvn,.bsm).tone-shout :is(p,.dtext){font-size:1.2em;font-weight:900}
+:is(.bsay,.bsvn,.bsm).tone-soft :is(p,.dtext){font-size:.9em;opacity:.72}
+:is(.bsay,.bsvn,.bsm).tone-think :is(p,.dtext){font-style:italic}
 .rptone{display:inline-flex;align-items:center;gap:6px;padding:0 10px!important;font-size:13px!important;white-space:nowrap}
 #rptone.on{background:#2e86de!important;color:#fff!important}
 .tone-ic{display:block;flex:none;width:40px;height:18px;background:center/100% 100% no-repeat}

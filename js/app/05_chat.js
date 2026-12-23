@@ -16,6 +16,12 @@
   }
   window.OM_LINE = lineFmt;
   window.OM_THOUGHT = THOUGHT;
+  /* 12-23 말풍선 모양(rp_ui 02_tone): 옆 채팅 줄에도 같은 모양 이름표를 붙인다 */
+  function toneClassOf(d) {
+    const R = window.OM_RP_UI;
+    const tone = R && R.toneOf ? R.toneOf(d) : '';
+    return tone ? ' tone-' + tone : '';
+  }
   /* 12-07 망령(PL 의견) 「지문 중간에 따옴표 넣은 부분만 진하고 똑바로」: 지문으로 보이는 줄 안의 "…" “…” 는 굵게 · 똑바로(.nq).
     새로 보내는 줄은 rp_ui splitMixed 가 지문 · 대사로 나누고, 나뉘지 않은 줄(예전 줄 · 「"…"라고 말했다」)은 여기서 눈에 띄게 */
   const NARR_Q = /("[^"\n]+"|“[^”\n]+”)/;
@@ -906,7 +912,7 @@
       const sa = styAttr(d);
       const ed = d.edited ? '<span class="ledited" title="고친 메시지">(수정됨)</span>' : '';
       const eb = logEditable(r) ? `<button type="button" class="ledit" data-ledit="${r.id}" title="고치기 · 지우기">✎</button>` : '';
-      return `<div class="msg ${k} ${mine ? 'me' : ''} ${lf.narr ? 'narr' : ''}"><div class="av" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub" style="${sa.bub}"><span class="who" style="${sa.who}">${who}</span>${d.img ? `<a href="${esc(d.img)}" target="_blank" rel="noopener"><img class="cimg${k === 'whisper' ? ' wsm' : ''}" src="${esc(d.img)}" alt=""></a>` : ''}${lf.narr ? narrQ(lf.text) : esc(lf.text)}${ed}</div><span class="time">${t}</span>${eb}</div>`;
+      return `<div class="msg ${k} ${mine ? 'me' : ''} ${lf.narr ? 'narr' : ''}${k === 'chat' && !isOoc(r) && !lf.narr ? toneClassOf(d) : ''}"><div class="av" style="${av ? `background-image:url('${cssu(av)}')` : ''}"></div><div class="bub" style="${sa.bub}"><span class="who" style="${sa.who}">${who}</span>${d.img ? `<a href="${esc(d.img)}" target="_blank" rel="noopener"><img class="cimg${k === 'whisper' ? ' wsm' : ''}" src="${esc(d.img)}" alt=""></a>` : ''}${lf.narr ? narrQ(lf.text) : esc(lf.text)}${ed}</div><span class="time">${t}</span>${eb}</div>`;
     }
     if (app) {
       if (HTML) {

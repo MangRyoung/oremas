@@ -4,7 +4,7 @@
   const TONES = {
     '': { lb: '보통', tip: '아래 기호로 치면 저절로 바뀐다', key: '"대사"' },
     shout: { lb: '외침', tip: '느낌표 둘 이상이 들어가면', key: '"대사!!"' },
-    soft: { lb: '속삭임', tip: '따옴표 안을 괄호로 감싸면', key: '"(대사)"' },
+    soft: { lb: '속삭임', tip: '따옴표 안을 괄호로 · 모두에게 보인다(귓속말은 /w)', key: '"(대사)"' },
     think: { lb: '생각', tip: '작은따옴표로 감싸면', key: "'대사'" }
   };
   /* 12-23 망령 「' ' 로 치면 생각 말풍선이 된다던가 · !! 가 포함되면 뾰족 말풍선이 된다던가」: 친 글만 보고 모양을 정하는 표. 위에서부터 먼저 맞는 것 */
@@ -29,13 +29,18 @@
     if (!skin || !tone || skin.v === 'c') return skin;
     return Object.assign({}, skin, { src: toneSrc(tone, skin.v === 'm' ? 'm' : 'l'), flip: skin.v === 'r' ? 1 : 0 });
   }
+  /* 배틀 탭 대사창(battleSay)에 붙일 모양 이름표 — 지문에는 없다 */
+  function toneClass(d, narr) {
+    const tone = narr ? '' : toneOf(d);
+    return tone ? ' tone-' + tone : '';
+  }
   function toneMark(dlg, tone) {
     for (const k of Object.keys(TONES)) if (k) dlg.classList.toggle('tone-' + k, k === tone);
   }
-  /* 모양을 골랐으면 말로 본다: 자동 모드에서 따옴표 없이 쳐도 대사로 나간다 (지문 모드 · *지문* 은 그대로 지문) */
+  /* 모양을 골랐으면 말로 본다: 자동 모드에서 따옴표 없이 쳐도 대사로 나간다 (지문 모드 · *지문* 은 그대로 지문). 생각은 작은따옴표로 감싼다 */
   function toneText(t, tone) {
     if (!tone || SPK.mode === 'narr' || isSaid(t) || /^\*.+\*$/s.test(t)) return t;
-    return '"' + t + '"';
+    return tone === 'think' && !/['‘’]/.test(t) ? "'" + t + "'" : '"' + t + '"';
   }
   /* 한 번 보내면 보통으로 돌아온다 */
   function toneTake() {
@@ -104,6 +109,13 @@
       if (!pop.contains(e.target) && !btn.contains(e.target)) close();
     };
     document.addEventListener('pointerdown', outside, true);
+    pop.tabIndex = -1;
+    pop.onkeydown = e => {
+      if (e.key !== 'Escape') return;
+      close();
+      btn.focus();
+    };
+    pop.focus({ preventScroll: true });
     pop.querySelectorAll('[data-tone]').forEach(b => {
       b.onclick = () => {
         tonePick = b.dataset.tone;

@@ -116,6 +116,7 @@
       const c = key && key !== 'gm' ? SXo(charOf(key)) : null;
       const name = c ? c.name : d.as || (d.from === 'gm' ? d.gmn || 'GM' : row.who || '');
       const narr = window.OM_LINE ? !!window.OM_LINE(d).narr : false;
+      const toneCls = toneClass(d, narr);
       const side = key === 'gm' || !key ? 'center' : (sayFrame() || {}).slots ? bsayDuoSide(key, sayFrame().slots) : bsaySide(key, name);
       const img = key === 'gm' ? standSrc(gc) : c ? standSrc(c) || c.img : '';
       if (!BSAY.el) {
@@ -151,7 +152,7 @@
           .replace(/\n/g, '<br>');
         const chipOf = o => {
           const it = document.createElement('div');
-          it.className = `bsm ${o.side}${o.narr ? ' narr' : ''}${o.top ? ' top' : ''}`;
+          it.className = `bsm ${o.side}${o.narr ? ' narr' : ''}${o.top ? ' top' : ''}${o.tone || ''}`;
           it.innerHTML = `${o.top ? '' : `<i class="bsm-av${o.av ? '' : ' noimg'}" style="${o.av ? `background-image:url('${cssu(o.av)}')` : ''}">${o.av ? '' : esc([...o.name].slice(0, 2).join(''))}</i>`}<div class="bsm-bub"><b>${esc(o.name)}</b><p>${o.body}</p></div>`;
           const kill = () => {
             it.classList.add('out');
@@ -170,7 +171,7 @@
         };
         const ms = Math.min(12000, 4000 + txt0.length * 80);
         if (top) {
-          const it = chipOf({ side, narr, top: true, av: '', name, body: bodyH, ms });
+          const it = chipOf({ side, narr, top: true, av: '', name, body: bodyH, ms, tone: toneCls });
           const firstNon = [...st.children].find(x => !x.classList.contains('top'));
           st.insertBefore(it, firstNon || null);
           return;
@@ -188,8 +189,8 @@
         const vimg = key === 'gm' ? standSrc(gc) : c ? standSrc(c) || c.img : '';
         const vs = side.startsWith('right') ? 'right' : 'left';
         const vn = document.createElement('div');
-        vn.className = `bsvn ${vs}${vimg ? ' hasimg' : ''}${narr ? ' narr' : ''}`;
-        vn._o = { side, narr, top: false, av, name, body: bodyH, end: Date.now() + ms };
+        vn.className = `bsvn ${vs}${vimg ? ' hasimg' : ''}${narr ? ' narr' : ''}${toneCls}`;
+        vn._o = { side, narr, top: false, av, name, body: bodyH, end: Date.now() + ms, tone: toneCls };
         vn.innerHTML = `<div class="bsvn-band"></div>${vimg ? `<i class="bsvn-st" style="background-image:url('${cssu(vimg)}')"></i>` : ''}<div class="bsvn-bub"><b>${esc(name)}</b><p>${bodyH}</p></div>`;
         vn.querySelector('.bsvn-bub').onclick = () => {
           vn.classList.add('out');
@@ -219,9 +220,9 @@
         .replace(/\n/g, '<br>');
       const showImg = !!img && !(key === 'gm' && narr);
       const el = document.createElement('div');
-      el.className = `bsay ${side}${narr ? ' narr' : ''}${showImg ? ' hasimg' : ''}${c && c.foe ? ' foe' : ''}`;
+      el.className = `bsay ${side}${narr ? ' narr' : ''}${showImg ? ' hasimg' : ''}${c && c.foe ? ' foe' : ''}${toneCls}`;
       const tall = !!(sayFrame() || {}).tall;
-      const bubHtml = tall ? sayBubbleHtml(name, body, narr) : `<div class="bsay-bub"><b>${esc(name)}</b><p>${body}</p></div>`;
+      const bubHtml = tall ? sayBubbleHtml(name, body, narr, narr ? '' : toneOf(d)) : `<div class="bsay-bub"><b>${esc(name)}</b><p>${body}</p></div>`;
       el.innerHTML = `${showImg ? `<i class="bsay-st" style="background-image:url('${cssu(img)}')"></i>` : ''}${bubHtml}`;
       if (tall) bubStyle(el.querySelector('.bsay-bub'), stOf(((A().ST.state.rp || {}).bubble || {}).st));
       if (tall && showImg) fitStandBox(el.querySelector('.bsay-st'), img);
@@ -242,10 +243,10 @@
   }
   /* 12-09 망령 「대사칸은 우리 RP 에서 쓰는 대사칸 있잖아. 그걸 캐릭터 위에 배치해서 말풍선처럼 해야지」: 아컴호러 탁자(세로 대사창 — sayFrame 의 tall)의 대사칸은
      RP 무대의 그림 말풍선 그대로 — 방에 정해 둔 말풍선 그림(rp.bubble, 없으면 기본 그림) + 이름표(.dname) + 글(.dtext). 대사는 꼬리 가운데 그림이 스탠딩 머리 위에, 지문은 꼬리 없는 그림 */
-  function sayBubbleHtml(name, body, narr) {
+  function sayBubbleHtml(name, body, narr, tone) {
     const bub = (A().ST.state.rp || {}).bubble || {};
     const kind = narr ? 'c' : 'm';
-    const src = (bub.on && bub[kind]) || bubbleDefault(kind);
+    const src = tone ? toneSrc(tone, 'm') : (bub.on && bub[kind]) || bubbleDefault(kind);
     return `<div class="bsay-bub rpb" style="--bub:url('${cssu(src)}')"><div class="dname"><span>${esc(name)}</span></div><div class="dtext${narr ? ' narr' : ''}">${body}</div></div>`;
   }
   /* 12-09 망령 「말풍선은 위치가 …」: 스탠딩 그림이 칸보다 작게 들어가면 말풍선과 머리 사이가 뜬다 — 그림의 가로세로 비를 칸에 알려 칸이 그림에 꼭 맞게 한다(css 의 .bsayL.tall .bsay-st 는 높이만 정한다) */
