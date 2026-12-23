@@ -1835,17 +1835,18 @@
   /* ── 조각 03_view.js — 보기 설정(글씨 · 폰트) · 화면 손질 ── */
   /* ---------- 보기 설정: 글씨 크기·채팅/대사 글씨·폰트 (브라우저마다) ---------- */
   const UI_FONTS = [
-    ['plex', 'IBM Plex Sans KR (기본)'],
+    ['pretendard', 'Pretendard (기본)'],
+    ['plex', 'IBM Plex Sans KR'],
     ['noto', 'Noto Sans KR'],
     ['nanum', '나눔고딕'],
     ['gothica1', 'Gothic A1'],
     ['gowun', '고운돋움'],
-    ['pretendard', 'Pretendard'],
     ['myeongjo', '나눔명조'],
     ['system', '시스템 기본']
   ];
   const UI_HEADS = [
-    ['bhs', 'Black Han Sans (기본)'],
+    ['pt', 'Pretendard 굵게 (기본)'],
+    ['bhs', 'Black Han Sans'],
     ['dohyeon', 'Do Hyeon'],
     ['jua', '주아'],
     ['gugi', '구기'],
@@ -1861,7 +1862,11 @@
     myeongjo: "'Nanum Myeongjo','나눔명조',serif",
     system: "system-ui,'Malgun Gothic','Apple SD Gothic Neo',sans-serif"
   };
-  const UI_HEAD_CSS = { bhs: "'Black Han Sans','Do Hyeon'", dohyeon: "'Do Hyeon'", jua: "'Jua'", gugi: "'Gugi'" };
+  /* 12-23 망령 「웹툴도 폰트가 영 안어울려」: 한 화면에 한글 글꼴이 다섯이던 것을 Pretendard 한 가족 + 굵기로.
+   * 제목 = 'OM Head'(Pretendard Black) · 단추 이름표 = 'OM Lab'(Pretendard Bold) — css/omfont.css. 옛 글꼴은 설정에서 고를 수 있다 */
+  const UI_HEAD_CSS = { pt: "'OM Head'", bhs: "'Black Han Sans','Do Hyeon'", dohyeon: "'Do Hyeon'", jua: "'Jua'", gugi: "'Gugi'" };
+  const UI_LAB_CSS = { pt: "'OM Lab',var(--font)", same: 'var(--font)' };
+  const UI_LAB_OLD = "'Do Hyeon',var(--font)";
   const UI_GFONT = {
     noto: 'Noto+Sans+KR:wght@400;500;700',
     nanum: 'Nanum+Gothic:wght@400;700',
@@ -1871,26 +1876,29 @@
     jua: 'Jua',
     gugi: 'Gugi'
   };
-  const UI_DEF = { scale: 100, chat: 13, dlg: 22, av: 40, font: 'plex', head: 'bhs' };
-  const UI = Object.assign(
-    {},
-    UI_DEF,
-    (() => {
-      try {
-        return JSON.parse(localStorage.getItem('om_ui') || '{}');
-      } catch (e) {
-        return {};
-      }
-    })()
-  );
+  const UI_DEF = { scale: 100, chat: 13, dlg: 22, av: 40, font: 'pretendard', head: 'pt' };
+  const UI_FONT_VER = 2;
+  /* 저장해 둔 보기 설정. 글꼴 기본값이 바뀌기 전(fv 없음)에 저장된 옛 기본값(plex · bhs)은 고른 것이 아니라 그때의 기본값이므로 새 기본값을 따르게 한다 */
+  function uiStored() {
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem('om_ui') || '{}');
+    } catch (e) {
+      return {};
+    }
+    if (!saved.fv) {
+      if (saved.font === 'plex') delete saved.font;
+      if (saved.head === 'bhs') delete saved.head;
+    }
+    saved.fv = UI_FONT_VER;
+    return saved;
+  }
+  const UI = Object.assign({}, UI_DEF, uiStored());
   function loadFont(key) {
     const g = UI_GFONT[key];
     if (!g) return;
     const id = 'gf_' + key;
     if (document.getElementById(id)) return;
-    if (key === 'pretendard') {
-      return;
-    }
     const l = document.createElement('link');
     l.id = id;
     l.rel = 'stylesheet';
@@ -1902,13 +1910,6 @@
     if (!k) return '';
     if (UI_FONT_CSS[k]) {
       loadFont(k);
-      if (k === 'pretendard' && !document.getElementById('gf_pretendard')) {
-        const l = document.createElement('link');
-        l.id = 'gf_pretendard';
-        l.rel = 'stylesheet';
-        l.href = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css';
-        document.head.appendChild(l);
-      }
       return UI_FONT_CSS[k];
     }
     if (UI_HEAD_CSS[k]) {
@@ -1921,17 +1922,10 @@
     const r = document.documentElement.style;
     loadFont(UI.font);
     loadFont(UI.head);
-    if (UI.font === 'pretendard' && !document.getElementById('gf_pretendard')) {
-      const l = document.createElement('link');
-      l.id = 'gf_pretendard';
-      l.rel = 'stylesheet';
-      l.href = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css';
-      document.head.appendChild(l);
-    }
-    r.setProperty('--font', UI_FONT_CSS[UI.font] || UI_FONT_CSS.plex);
-    const h = UI.head === 'same' ? 'var(--font)' : (UI_HEAD_CSS[UI.head] || UI_HEAD_CSS.bhs) + ',var(--font)';
+    r.setProperty('--font', UI_FONT_CSS[UI.font] || UI_FONT_CSS[UI_DEF.font]);
+    const h = UI.head === 'same' ? 'var(--font)' : (UI_HEAD_CSS[UI.head] || UI_HEAD_CSS[UI_DEF.head]) + ',var(--font)';
     r.setProperty('--head', h);
-    r.setProperty('--lab', UI.head === 'same' ? 'var(--font)' : "'Do Hyeon',var(--font)");
+    r.setProperty('--lab', UI_LAB_CSS[UI.head] || UI_LAB_OLD);
     r.setProperty('--chatfs', UI.chat + 'px');
     r.setProperty('--chatav', (UI.av || 40) + 'px');
     r.setProperty('--dlgfs', UI.dlg + 'px');

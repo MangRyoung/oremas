@@ -1829,7 +1829,8 @@
   /* 무대 기본값 — 방에 저장된 st 는 이것과 다른 값만 담는다 (10-23 망령: 그랜드 오더 방 설정을 기본값으로) */
   /* PC 보정 (10-23 망령: 같은 설정이면 폰은 딱 맞고 PC 는 조금 크다) — PC 무대에서 상자 폭 · 글자에 곱한다. 글자 쪽은 css 의 --bubpc */
   const BUB_PC = 0.88;
-  const BUB_DEF = { font: 'nanum', fs: 105, w: 47, wt: '500', dx: 0, dy: 0, lx: 0, ly: 0, rx: 0, ry: 0, nx: 0, ny: 0 };
+  /* 12-23 망령 「폰트가 영 안어울려」: 대사 기본 글꼴 나눔고딕 보통 → Pretendard 굵게(검은 대사창에서 가늘어 보였다) */
+  const BUB_DEF = { font: 'pretendard', fs: 105, w: 47, wt: '700', dx: 0, dy: 0, lx: 0, ly: 0, rx: 0, ry: 0, nx: 0, ny: 0 };
   const BUB_POS = ['dx', 'dy', 'lx', 'ly', 'rx', 'ry', 'nx', 'ny'];
   /* 예시 무대의 상자들: 무대(PC)의 기본 자리와 같게 — 가운데 50-w/2 · 왼쪽 21% · 오른쪽 79%-w · 바닥 9%(지문 1%) */
   const GBP = [
