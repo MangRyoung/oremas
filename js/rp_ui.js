@@ -6135,9 +6135,10 @@ window.OM_RP_UI = (() => {
      <label>글자 크기 <input type="range" id="gbs" min="60" max="170" step="5" value="${st.fs}"><b id="gbs_v">${st.fs}%</b></label>
      <label>상자 크기 <input type="range" id="gbw" min="30" max="85" step="1" value="${st.w}"><b id="gbw_v">${st.w}%</b></label>
      <label>굵기 <select id="gbb">${[
-       ['', '굵게 (기본)'],
        ['400', '보통'],
        ['500', '중간'],
+       ['600', '조금 굵게'],
+       ['', '굵게'],
        ['900', '아주 굵게']
      ]
        .map(([v, l]) => `<option value="${v}" ${String(st.wt || '') === v ? 'selected' : ''}>${l}</option>`)
@@ -6688,7 +6689,7 @@ window.OM_RP_UI = (() => {
         fs: dif('fs', +$('#gbs', md).value),
         w: dif('w', +$('#gbw', md).value),
         ...Object.fromEntries(BUB_POS.map(k => [k, dif(k, POS[k])])),
-        wt: dif('wt', $('#gbb', md).value)
+        wt: $('#gbb', md).value === wtBase($('#gbf', md).value) ? null : $('#gbb', md).value
       });
       const live = () => {
         const v = stOf(rd());
@@ -7745,9 +7746,16 @@ window.OM_RP_UI = (() => {
   function bubbleDefault(kind) {
     return new URL('img/bubble/' + { c: 'plain', l: 'left', m: 'mid' }[kind] + '.svg?v=3', location.href).href;
   }
+  /* 12-23 망령 「폰트가 다소 굵어진듯 · 글씨가 좀 번지는 감」: 기본 굵기를 600 으로 올리자, 글꼴만 따로 고르고 굵기는 안 고른 방(Do Hyeon 처럼 굵기가 하나뿐인 글꼴)이
+   * 600 을 물려받아 브라우저가 획을 억지로 불려 그렸다. 기본 굵기 600 은 기본 글꼴(명조)의 것이고, 방이 고른 다른 글꼴은 예전 기본 500 그대로 */
+  const BUB_WT_OTHER = '500';
+  function wtBase(font) {
+    return font == null || font === BUB_DEF.font ? BUB_DEF.wt : BUB_WT_OTHER;
+  }
   function stOf(st) {
     const o = Object.assign({}, BUB_DEF);
     if (st) for (const k in BUB_DEF) if (st[k] != null) o[k] = st[k];
+    if (!st || st.wt == null) o.wt = wtBase(st && st.font);
     return o;
   }
   function bubStyle(el, st) {
