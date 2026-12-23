@@ -547,3 +547,7 @@ html[data-lt] .area .alab.right{color:#fff!important}
 html[data-lt] :is(.bcol.left .sname,.ahead.left,.alab.left){box-shadow:inset 5px 0 0 #4aa3ff!important}
 html[data-lt] .mon{background:#e3e5e9!important}
 html[data-lt] .pportrait{background:#dfe2e7!important}
+/* 12-23 밝기 뒤집는 테마(화이트 · 시노비)의 은열쇠 카드: 그림만 되돌려져 흰 카드 이름이 검게 그림에 묻혔다 —
+   카드 한 장을 통째로 되돌리고(그림 위의 이름 · 문양 · 종이 색이 원래대로), 그 안에서는 다시 뒤집지 않는다 */
+html[data-lt] .skc{filter:invert(1) hue-rotate(180deg)}
+html[data-lt] .skc :is(img,[style*="url("],[style*="background"]){filter:none!important}
