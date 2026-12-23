@@ -1439,12 +1439,17 @@ window.OM_RP_UI = (() => {
   /* ── 조각 02_tone.js — 말풍선 모양 (보통 · 외침 · 속삭임 · 생각) ── */
   /* 12-23 망령(일행 의견) 「말풍선 택해서 내보내기 · 소리지르면 삐죽빼죽한 형태로」 「이 말풍선은 웹툴에도 넣어보자」: 대사마다 모양을 고른다. 맵툴 코코챗(tone)과 같은 이름 · 같은 규칙.
     고른 줄에는 data.tone 이 남는다. 그림은 img/bubble/<모양>_<l|m>.svg (tools/bubble_tone.js 가 만든다) */
+  /* 12-23 망령 「말풍선 쪽에 자동 항목을 하나 넣으면 되지. 웹툴도 그렇고」: 기호로 바꾸기를 켜고 끄는 것은 따로 두지 않고 고르는 창의 「자동」 · 「보통」 으로.
+    자동 · 보통은 고르면 머물고(이 브라우저에 기억), 외침 · 속삭임 · 생각은 한 번 보내면 머물던 쪽으로 돌아온다. 보통으로 보낸 줄에는 tone 'none' 이 남아 받는 쪽도 기호를 안 본다 */
   const TONES = {
-    '': { lb: '보통', tip: '아래 기호로 치면 저절로 바뀐다', key: '"대사"' },
+    auto: { lb: '자동', tip: '이 기호로 치면 저절로 바뀐다', key: '\'생각\' · "외침!!" · "(속삭임)"' },
+    none: { lb: '보통', tip: '기호가 있어도 보통 말풍선으로', key: '"대사"' },
     shout: { lb: '외침', tip: '느낌표 둘 이상이 들어가면', key: '"대사!!"' },
     soft: { lb: '속삭임', tip: '따옴표 안을 괄호로 · 모두에게 보인다(귓속말은 /w)', key: '"(대사)"' },
     think: { lb: '생각', tip: '작은따옴표로 · 지문 뒤에는 마침표 찍고', key: "'대사'" }
   };
+  const TONE_SHAPES = ['shout', 'soft', 'think'];
+  const TONE_BASE_KEY = 'om_tone_base';
   /* 12-23 망령 「' ' 로 치면 생각 말풍선이 된다던가 · !! 가 포함되면 뾰족 말풍선이 된다던가」: 친 글만 보고 모양을 정하는 표. 위에서부터 먼저 맞는 것 */
   const TONE_SIGNS = [
     ['think', t => window.OM_THOUGHT.test(t)],
@@ -1452,26 +1457,21 @@ window.OM_RP_UI = (() => {
     ['shout', t => /[!！]{2,}/.test(t)]
   ];
   let tonePick = '';
+  function toneBase() {
+    return localStorage.getItem(TONE_BASE_KEY) === 'none' ? 'none' : 'auto';
+  }
+  function toneBaseSet(base) {
+    if (base === 'none') localStorage.setItem(TONE_BASE_KEY, 'none');
+    else localStorage.removeItem(TONE_BASE_KEY);
+  }
+  /* 줄의 모양 이름('' = 보통). 고른 모양이 먼저, 'none' 은 기호를 안 본다 */
   function toneOf(d) {
     if (!d) return '';
-    if (d.tone && TONES[d.tone]) return d.tone;
-    if (toneSignOff()) return '';
+    if (TONE_SHAPES.includes(d.tone)) return d.tone;
+    if (d.tone === 'none') return '';
     const t = String(d.t || '').trim();
     const hit = TONE_SIGNS.find(([, test]) => test(t));
     return hit ? hit[0] : '';
-  }
-  /* 12-23 망령 「여기도 자동 말풍선 끌 수 있게 해둬 혹시 모르니까」: 방 설정 rp.bubble.signOff — 켜 두면 기호로는 안 바뀌고 단추로 고른 줄만 모양이 난다.
-    GM 콘솔 「무대」 탭의 「대사 상자 모양」 아래 줄 */
-  function toneSignOff() {
-    return !!(R().bubble || {}).signOff;
-  }
-  function toneSignRowHtml() {
-    const off = toneSignOff();
-    const btn = (v, label) => `<button class="btn sm ${!!v === off ? 'pri' : 'ghost'}" data-gc="tonesign" data-v="${v}">${label}</button>`;
-    return `<div class="row gbm">${btn('', '기호로 말풍선 바꾸기 켬')}${btn('1', '끔')}<span class="small dim">'생각' · "외침!!" · "(속삭임)" — 꺼도 입력줄 단추로 고른 대사는 모양이 난다</span></div>`;
-  }
-  async function toneSignSet(off) {
-    await A().set(['rp', 'bubble', 'signOff'], off ? true : null);
   }
   function toneSrc(tone, tail) {
     return new URL(`img/bubble/${tone}_${tail}.svg?v=1`, location.href).href;
@@ -1487,34 +1487,35 @@ window.OM_RP_UI = (() => {
     return tone ? ' tone-' + tone : '';
   }
   function toneMark(dlg, tone) {
-    for (const k of Object.keys(TONES)) if (k) dlg.classList.toggle('tone-' + k, k === tone);
+    for (const k of TONE_SHAPES) dlg.classList.toggle('tone-' + k, k === tone);
   }
   /* 모양을 골랐으면 말로 본다: 자동 모드에서 따옴표 없이 쳐도 대사로 나간다 (지문 모드 · *지문* 은 그대로 지문). 생각은 작은따옴표로 감싼다 */
   function toneText(t, tone) {
-    if (!tone || SPK.mode === 'narr' || isSaid(t) || /^\*.+\*$/s.test(t)) return t;
+    if (!TONE_SHAPES.includes(tone) || SPK.mode === 'narr' || isSaid(t) || /^\*.+\*$/s.test(t)) return t;
     return tone === 'think' && !/['‘’]/.test(t) ? "'" + t + "'" : '"' + t + '"';
   }
-  /* 한 번 보내면 보통으로 돌아온다 */
+  /* 보낼 줄에 남길 모양: 고른 모양 · 보통으로 머무는 중이면 'none' · 자동이면 ''. 고른 모양은 한 번 쓰면 풀린다 */
   function toneTake() {
-    const tone = tonePick;
+    const tone = tonePick || (toneBase() === 'none' ? 'none' : '');
     tonePick = '';
     tonePaint();
     return tone;
   }
   function toneIcon(tone) {
-    const src = tone ? toneSrc(tone, 'm') : bubbleDefault('m');
+    const src = TONE_SHAPES.includes(tone) ? toneSrc(tone, 'm') : bubbleDefault('m');
     return `<i class="tone-ic" style="background-image:url('${cssu(src)}')"></i>`;
   }
   function toneBtnHtml() {
     return '<button type="button" class="btn rptone" id="rptone"></button>';
   }
-  /* 지금 입력줄 글이 나갈 모양 — 치는 동안 단추에 미리 보여 준다 */
+  /* 지금 입력줄 글이 나갈 모양 — 치는 동안 단추에 미리 보여 준다(기호가 없으면 머무는 쪽 이름) */
   function toneAhead() {
     if (tonePick) return tonePick;
+    if (toneBase() === 'none') return 'none';
     const said = splitMixed((SPK.draft || '').trim())
       .map(modeText)
       .filter(t => t && !window.OM_LINE({ t, nf: 1 }).narr);
-    return said.map(t => toneOf({ t })).find(Boolean) || '';
+    return said.map(t => toneOf({ t })).find(Boolean) || 'auto';
   }
   function tonePaint() {
     const b = $('#rptone');
@@ -1523,9 +1524,9 @@ window.OM_RP_UI = (() => {
     if (b.dataset.tone === tone) return;
     b.dataset.tone = tone;
     const lb = TONES[tone].lb;
-    b.classList.toggle('on', !!tone);
+    b.classList.toggle('on', TONE_SHAPES.includes(tone));
     b.innerHTML = `${toneIcon(tone)}<span>${lb}</span>`;
-    b.title = `말풍선 모양: ${lb} — 눌러서 고르기 (다음 대사 한 번)`;
+    b.title = `말풍선 모양: ${lb} — 눌러서 고르기`;
   }
   function toneBind(btn) {
     if (!btn || btn._tone) return;
@@ -1533,21 +1534,22 @@ window.OM_RP_UI = (() => {
     tonePaint();
     btn.onclick = () => toneOpen(btn);
   }
+  /* 고르는 창에서 누른 것: 자동 · 보통은 머무는 쪽을 바꾸고, 모양은 다음 대사 한 번 */
+  function tonePickSet(key) {
+    const shape = TONE_SHAPES.includes(key);
+    if (!shape) toneBaseSet(key);
+    tonePick = shape ? key : '';
+  }
   function toneOpen(btn) {
     const old = $('#tonepop');
     if (old) return old.remove();
     const pop = document.createElement('div');
     pop.id = 'tonepop';
     pop.className = 'emopop tonepop';
-    const signOff = toneSignOff();
-    pop.innerHTML = `<div class="emopop-h"><b>말풍선 모양</b><span>누르면 다음 대사 한 번${signOff ? '' : ' · 기호로 쳐도 된다'}</span></div><div class="tonegrid">${Object.entries(
-      TONES
-    )
-      .map(
-        ([k, x]) =>
-          `<button type="button" class="tonec ${k === tonePick ? 'on' : ''}" data-tone="${k}">${toneIcon(k)}<b>${x.lb}</b>${signOff ? '' : `<code>${esc(x.key)}</code><small>${x.tip}</small>`}</button>`
-      )
-      .join('')}</div>`;
+    const picked = tonePick || toneBase();
+    const card = ([k, x]) =>
+      `<button type="button" class="tonec ${k === picked ? 'on' : ''}" data-tone="${k}">${toneIcon(k)}<b>${x.lb}</b><code>${esc(x.key)}</code><small>${x.tip}</small></button>`;
+    pop.innerHTML = `<div class="emopop-h"><b>말풍선 모양</b><span>자동 · 보통은 머문다 · 나머지는 다음 대사 한 번</span></div><div class="tonegrid">${Object.entries(TONES).map(card).join('')}</div>`;
     document.body.appendChild(pop);
     const r = btn.getBoundingClientRect();
     const w = Math.min(380, innerWidth - 16);
@@ -1571,7 +1573,7 @@ window.OM_RP_UI = (() => {
     pop.focus({ preventScroll: true });
     pop.querySelectorAll('[data-tone]').forEach(b => {
       b.onclick = () => {
-        tonePick = b.dataset.tone;
+        tonePickSet(b.dataset.tone);
         close();
         tonePaint();
         const inp = $('#rpline');
@@ -6125,7 +6127,7 @@ window.OM_RP_UI = (() => {
       body = `${sec('자리 고정', '고르면 바로 무대에 반영 · 비우면 말하는 사람이 자동으로 선다')}<div class="gslots">${SLOTS.map(slotCard).join('')}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm ghost" data-gc="stageclear" title="자리 고정을 풀고 서 있는 스탠딩도 내린다">무대 비우기</button><span class="sp"></span><select id="gsc">${chars.map(c => `<option value="${esc(c.key)}">${esc(c.name)}</option>`).join('')}</select><button class="btn sm" data-gc="stands">표정·스탠딩 편집</button></div>
     ${sec('고정 자막', (r.caption || {}).fixed ? '<b style="color:var(--ok)">고정 중</b>' : '비우면 채팅이 그대로 자막')}<div class="row"><input type="text" id="gcn" value="${esc((r.caption || {}).name || '')}" placeholder="이름" style="width:130px"><input type="text" id="gct" value="${esc((r.caption || {}).fixed ? r.caption.text || '' : '')}" placeholder="무대에 계속 띄워 둘 대사" style="flex:1"><button class="btn sm" data-gc="cap">고정</button>${(r.caption || {}).fixed ? '<button class="btn sm ghost" data-gc="capx">풀기</button>' : ''}</div>
-    ${sec('대사 상자 모양', '그림 말풍선은 대사에만 — 꼬리는 말하는 사람 자리 쪽, 지문은 꼬리 없는 나레이션')}<div class="row gbm"><button class="btn sm ${bb.on ? 'ghost' : 'pri'}" data-gc="bubon" data-v="">기본 (검은 띠)</button><button class="btn sm ${bb.on ? 'pri' : 'ghost'}" data-gc="bubon" data-v="1">그림 말풍선</button></div>${toneSignRowHtml()}
+    ${sec('대사 상자 모양', '그림 말풍선은 대사에만 — 꼬리는 말하는 사람 자리 쪽, 지문은 꼬리 없는 나레이션')}<div class="row gbm"><button class="btn sm ${bb.on ? 'ghost' : 'pri'}" data-gc="bubon" data-v="">기본 (검은 띠)</button><button class="btn sm ${bb.on ? 'pri' : 'ghost'}" data-gc="bubon" data-v="1">그림 말풍선</button></div>
     <div class="gbslots">${bslot('c', '꼬리 없음 · 지문·자막')}${bslot('l', '꼬리 왼쪽 · 왼쪽 화자')}${bslot('m', '꼬리 가운데 · 가운데 화자')}${bslot('r', '꼬리 오른쪽 · 오른쪽 화자')}</div><div class="small dim">900×400 가로 말풍선 기준 (움직이는 APNG 그대로). 한쪽 꼬리만 있으면 반대쪽은 뒤집어 쓴다. 비운 칸은 오레마스 기본 그림(검은 상자 · 흰 테두리)을 쓴다. 그림은 이 방 저장소에만.</div>
     ${(() => {
       const st = stOf(bb.st);
@@ -6477,10 +6479,6 @@ window.OM_RP_UI = (() => {
         }
         if (k === 'bubon') {
           await A().set(['rp', 'bubble', 'on'], b.dataset.v ? true : null);
-          return re();
-        }
-        if (k === 'tonesign') {
-          await toneSignSet(!!b.dataset.v);
           return re();
         }
         if (k === 'bubx') {
