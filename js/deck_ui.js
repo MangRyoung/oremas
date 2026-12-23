@@ -106,8 +106,10 @@ window.OM_DECK_UI = (() => {
     if (!h) return '';
     if (String(h).startsWith('npc:')) return h.slice(4);
     const t = T()[h];
-    return t ? t.name : h;
+    return t ? t.name : h === 'gm' ? 'GM' : `없는 시트 (${h})`;
   };
+  /* 12-23 망령 「덱 ui나 구조, 조작 더 개선」: 시트에서 사라진 주인은 손패가 남아 있을 때만 목록에 보인다 (id 만 덩그러니 뜨던 것) */
+  const holderLive = (dk, h) => h === 'gm' || String(h).startsWith('npc:') || !!T()[h] || ((dk.hands || {})[h] || []).length > 0;
   const num = v => {
     const n = parseFloat(v);
     return isNaN(n) ? null : n;
@@ -1178,7 +1180,7 @@ window.OM_DECK_UI = (() => {
   const backHtml = n => (window.SKCARD ? window.SKCARD.flatBack(n) : `<div class="dc back"><span>🃏</span>${n != null ? `<em>${n}</em>` : ''}</div>`);
 
   /* ---------- 휴대폰 「덱」 앱 ---------- */
-  const PV = { deck: '', tab: 'hand', sel: [], q: '', zsel: {}, zone: 'disc', peek: null, adj: 0, give: '', n: 1, arm: '', armT: 0 };
+  const PV = { deck: '', holder: '', tab: 'hand', sel: [], q: '', zsel: {}, zone: 'disc', peek: null, adj: 0, give: '', n: 1, arm: '', armT: 0 };
   try {
     PV.deck = localStorage.getItem('om_deck_cur') || '';
   } catch (e) {}
@@ -1197,11 +1199,14 @@ window.OM_DECK_UI = (() => {
       .map(([id, d]) => [id, fixDeck(clone(d))])
       .filter(([, d]) => canSee(d, me(), gm()));
   }
-  function curDeck() {
+  /* 12-23 같은 말: 손패 주인(H)이 바뀌면 그 사람의 덱부터 — 자기 덱(mk_<id>) → 주인으로 든 덱 → 기본 덱. 같은 주인 안에서는 고른 덱을 지킨다 */
+  function curDeck(H) {
     const L = visDecks();
     if (!L.length) return null;
-    let x = L.find(([id]) => id === PV.deck);
-    if (!x) x = L.find(([id]) => id === (DB() || {}).cur) || L[0];
+    const own = H ? L.find(([id]) => id === 'mk_' + H) || L.find(([, d]) => (d.holders || []).includes(H)) : null;
+    let x = !own || PV.holder === H ? L.find(([id]) => id === PV.deck) : null;
+    if (!x) x = own || L.find(([id]) => id === (DB() || {}).cur) || L[0];
+    if (H) PV.holder = H;
     PV.deck = x[0];
     try {
       localStorage.setItem('om_deck_cur', PV.deck);
@@ -1216,7 +1221,7 @@ window.OM_DECK_UI = (() => {
     onAck();
     if (!DB())
       return `<div class="ph-head deck"><button class="ph-back" data-ph="home">‹</button><div><b>덱</b><small>카드 · 손패 · 자원</small></div></div><div class="ph-empty">아직 덱이 없다.${gm() ? '<br><br><button class="btn sm pri" data-pd="mkdeck">📥 제작기 덱 가져오기</button><br><br><button class="btn sm" data-pd="seed">예시 덱 만들기 (은열쇠 · 광기)</button>' : '<br>GM 이 덱을 만들면 여기 나온다.'}</div>`;
-    const cd = curDeck();
+    const cd = curDeck(holderOf(t));
     if (!cd)
       return `<div class="ph-head deck"><button class="ph-back" data-ph="home">‹</button><div><b>덱</b></div></div><div class="ph-empty">볼 수 있는 덱이 없다${me() && !gm() ? '<br><br><button class="btn sm" data-pd="newdeck">＋ 내 덱 만들기</button>' : ''}</div>`;
     const [did, dk] = cd;
@@ -1273,7 +1278,7 @@ window.OM_DECK_UI = (() => {
       if (v != null) cost += v;
     }
     const costAdj = Math.max(0, cost + (+PV.adj || 0));
-    const others = dk.holders.filter(h => h !== H);
+    const others = dk.holders.filter(h => h !== H && holderLive(dk, h));
     const bar =
       mine && sel.length
         ? `<div class="pdact"><div class="pdact1"><b>${sel.length}장 고름</b>${cr ? `<span class="pdcost">비용 ${cr} <button class="btn xs ghost" data-pd="adj" data-dv="-1">−</button><b>${costAdj}</b><button class="btn xs ghost" data-pd="adj" data-dv="1">＋</button>${PV.adj ? `<small>(${PV.adj > 0 ? '+' : ''}${PV.adj})</small>` : ''}</span>` : ''}<span class="sp"></span><button class="btn xs ghost" data-pd="unsel">고르기 취소</button></div>

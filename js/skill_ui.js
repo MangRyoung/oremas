@@ -724,7 +724,8 @@ window.OM_SKILL_UI = (() => {
   }
   const pct = p => Math.round(p * 100) + '%';
   /* 결과 칸 (실패 · 성공 · 대성공). now = 합계가 있으면 그 칸에 표시 */
-  function ladder(target, now) {
+  /* nowRi = 나온 결과 칸 (6·6 대성공 · 1·1 실패처럼 합계만으로는 칸이 안 정해질 때) */
+  function ladder(target, now, nowRi) {
     if (!(+target > 0)) return '';
     const t = +target,
       c = +cfg().crit;
@@ -735,7 +736,8 @@ window.OM_SKILL_UI = (() => {
     ];
     return `<div class="sklad" style="grid-template-columns:repeat(3,1fr)">${seg
       .map(([ri, rg, lo, hi]) => {
-        const on = now != null && (lo == null || now >= lo) && (hi == null || now <= hi);
+        const on =
+          nowRi != null ? (nowRi <= 1 ? 1 : nowRi >= 4 ? 4 : 3) === ri : now != null && (lo == null || now >= lo) && (hi == null || now <= hi);
         return `<span class="${on ? 'on' : ''}" style="--c:${COL[ri]}"><b>${RES[ri]}</b><small>${rg}</small></span>`;
       })
       .join('')}</div>`;
@@ -1718,6 +1720,47 @@ ${penFields('fail', X)}</div></div>
       return null;
     }
   }
+  /* 12-23 망령 「스킬체크 ui나 구조, 조작 더 개선」: 제시 창 아래에 늘 붙어 있는 줄 — 지금 폼을 한 줄로 (내려가지 않고 바로 제시) */
+  function offerFoot(md, o, mods) {
+    const el = $('#so_sum', md);
+    if (!el) return;
+    const n = md.querySelectorAll('[data-so-id]:checked').length;
+    const what = o.scene === 'solo' ? `${o.stat} · 트레이너만` : `${o.stat} + ${BASE[o.base] ?? '?'}`;
+    const goal = o.npc ? `대결 ${o.npc} 2d6${sgn(+o.npcMod || 0)}` : `목표 ${o.target}`;
+    const who = n > 1 ? WHO_KO[whoN(segVal(md, 'who'))] || '다같이' : '';
+    el.innerHTML = `<b>${esc(what)}</b> · ${esc(goal)} · ${n ? `대상 ${n}명${who ? ' (' + esc(who) + ')' : ''}` : '<span class="warn">대상을 골라 줘</span>'}${mods.length ? ' · ' + esc(mods.join(' · ')) : ''}`;
+  }
+  /* 12-23 같은 말: 최근 판정은 한 줄씩 — 눌러야 굴림 내역이 펴진다 */
+  function histRowHtml(h) {
+    const L = String(h.text || '').split('\n');
+    return `<details style="border-left-color:${COL[h.ri] || '#555'}"><summary><span class="skres" style="background:${COL[h.ri] || '#555'}">${esc(RES[h.ri] || '?')}</span> ${esc(L[0])}</summary><div>${esc(L.slice(1).join('\n'))}</div></details>`;
+  }
+  /* 12-23 같은 말: 굴릴 때 가장 성공률 높은 짝을 미리 골라 둔다 (횟수를 쓰는 초상 능력은 빼고 · 하나뿐이면 그것) */
+  function preselectBest(sel) {
+    if (!sel || sel.querySelector('.skopt.on')) return;
+    let best = null;
+    sel.querySelectorAll('.skopt:not(.off)').forEach(el => {
+      if (el.dataset.how === 'super') return;
+      if (!best || +el.dataset.ok > +best.dataset.ok) best = el;
+    });
+    if (best) best.classList.add('on');
+  }
+  /* 12-23 같은 말: 상태 탭 — 체크 목록에서 숨긴 트레이너는 아래에 접어 둔다 (보이는 사람이 위에 모인다) */
+  function statusSplit(list, rowHtml) {
+    const shown = list.filter(t => !skHidden(t.id)).map(rowHtml);
+    const hid = list.filter(t => skHidden(t.id)).map(rowHtml);
+    return (
+      shown.join('') +
+      (hid.length ? `<details class="skhidbox"><summary>체크 목록에서 숨긴 트레이너 ${hid.length}명</summary>${hid.join('')}</details>` : '')
+    );
+  }
+  /* 12-23 같은 말: 제시된 체크 머리 — 몇 명이 굴렸는지 (대표 · 랜덤 체크는 한 명이면 끝) */
+  function offerProgress(O, R) {
+    const ids = O.ids || [];
+    const need = isRep(O) ? Math.min(1, ids.length) : ids.length;
+    const got = isRep(O) ? (repRoller(O, R) ? 1 : 0) : ids.filter(id => R[id] && R[id].offerId === O.id && !R[id].pend).length;
+    return { need, got, done: need > 0 && got >= need };
+  }
   /* ----- GM 창 ----- */
   function openGm(tab) {
     tab = tab || 'offer';
@@ -1736,7 +1779,7 @@ ${penFields('fail', X)}</div></div>
     };
     const offerTab = `${
       O
-        ? `<div class="skcard hit"><div class="sec">지금 제시된 체크 <span class="note">${esc(O.label || '')}</span><span class="sp"></span><button class="btn xs ghost" data-sk="close">마감 (제시 거두기)</button></div><div class="small">${offerSummary(O)}</div>${penLine(O.pen)}
+        ? `<div class="skcard hit"><div class="sec">지금 제시된 체크 <span class="note">${esc(O.label || '')}</span><span class="tag ${offerProgress(O, R).done ? 'ok' : ''}">${offerProgress(O, R).got} / ${offerProgress(O, R).need} 굴림</span><span class="sp"></span><button class="btn xs ${offerProgress(O, R).done ? 'pri' : 'ghost'}" data-sk="close">마감 (제시 거두기)</button></div><div class="small">${offerSummary(O)}</div>${penLine(O.pen)}
      ${isRep(O) && (O.ids || []).length > 1 ? `<div class="skwho2 rep"><b>${WHO_KO[O.who]}</b> — ${repRoller(O, R) ? `대표 ${esc((trs()[repRoller(O, R)] || {}).name || '')} 가 굴렸다` : O.who === 'rand' ? `${esc(pickN(O))} 이(가) 뽑혔다 · 그 사람만 굴린다 (GM 은 「대신 굴리기」)` : '아직 아무도 안 굴림 · 먼저 굴린 한 명이 대표 (GM 은 「대신 굴리기」로 골라 굴릴 수 있다)'}</div>` : ''}
      <div class="sklist" style="margin-top:6px">${(O.ids || [])
        .map(id => {
@@ -1808,7 +1851,7 @@ ${penFields('fail', X)}</div></div>
         F.npcDef
       )}</div>
       <div id="so_lad"></div></div>
-     <div class="skstep"><div class="skh"><i>4</i>적합 <small>맞으면 하나마다 +1 · 최대 +3</small></div>
+     <details class="skstep skmod" ${fitTxt(F) ? 'open' : ''}><summary class="skh"><i>4</i>적합 <small id="so_fitsum"></small></summary>
       <div class="fr skmonly" style="align-items:flex-start"><span class="lbl">타입</span><span class="chips sktys">${TYPES.map(ty => {
         const c = tyCol(ty);
         return `<span class="chip skty ${F.fit.types.includes(ty) ? 'on' : ''}" data-fty="${ty}" style="--tb:${c.bg};--tf:${c.fg}">${ty}</span>`;
@@ -1816,7 +1859,7 @@ ${penFields('fail', X)}</div></div>
       <div class="fr skmonly"><span class="lbl">기술</span><input type="text" id="so_fmv" value="${esc(F.fit.moves.join(', '))}" placeholder="예) 사이코키네시스, 고속이동 (쉼표로)" style="flex:1;min-width:0"></div>
       <div class="fr skmonly"><span class="lbl">기술 위력</span><input type="number" class="n xs" id="so_fpow" min="0" step="10" value="${+F.fit.pow || ''}" placeholder="0"><span class="small dim">이상</span><select id="so_fpt"><option value="">아무 타입 기술</option>${TYPES.map(ty => `<option ${F.fit.powType === ty ? 'selected' : ''}>${ty}</option>`).join('')}</select><span class="small dim">기술 이름 · 위력 · 특성 중 하나만 맞아도 +1</span></div>
       <div class="fr skmonly"><span class="lbl">특성</span><input type="text" id="so_fab" value="${esc(F.fit.abil.join(', '))}" placeholder="예) 위협" style="flex:1;min-width:0"></div>
-      <div class="fr"><span class="lbl">기타</span><input type="text" id="so_fetc" value="${esc(F.fit.etc)}" placeholder="예) 물에 뜰 수 있는 포켓몬 — 굴릴 때 고르면 +1" style="flex:1;min-width:0"></div></div>
+      <div class="fr"><span class="lbl">기타</span><input type="text" id="so_fetc" value="${esc(F.fit.etc)}" placeholder="예) 물에 뜰 수 있는 포켓몬 — 굴릴 때 고르면 +1" style="flex:1;min-width:0"></div></details>
      <details class="skstep skmod" ${F.pm || F.twice ? 'open' : ''}><summary class="skh"><i>5</i>상황 보정 <small id="so_modsum"></small></summary>
       <div class="fr"><span class="lbl">± 보정</span>${seg(
         'pm',
@@ -1847,22 +1890,17 @@ ${penFields('fail', X)}</div></div>
        (F.noStep == null ? noStepDef() : F.noStep) ? 1 : 0
      )}</div>${penBox(F.pen)}</div>
      <div class="skprev"><div class="skh">미리보기 <small>이대로 제시하면</small></div><div id="so_prev"></div></div>
-     <div class="row skgo"><span class="small dim">제시하면 로그에 카드가 나가고, 대상은 상단 「스킬 체크」에서 굴린다</span><span class="sp"></span><button class="btn pri big" data-sk="offer">제시 (모두에게)</button></div></div>
+     <div class="row skgo"><span class="small" id="so_sum"></span><span class="sp"></span><button class="btn pri big" data-sk="offer" title="제시하면 로그에 카드가 나가고, 대상은 상단 「스킬 체크」에서 굴린다">제시 (모두에게)</button></div></div>
     <div class="skcard"><div class="sec">최근 판정 <span class="note">${(K.hist || []).length}</span></div><div class="skhist">${
-      (K.hist || [])
-        .slice(-12)
-        .reverse()
-        .map(h => `<div style="border-left-color:${COL[h.ri] || '#555'}">${esc(h.text)}</div>`)
-        .join('') || '<span class="dim small">없음</span>'
+      (K.hist || []).slice(-12).reverse().map(histRowHtml).join('') || '<span class="dim small">없음</span>'
     }</div></div>`;
     const statusTab = `<div class="skcard"><div class="sec">트레이너 상태 <span class="note">상태 단계 · 묘수 · 초상 능력 · 동행</span></div>
      <div class="sklist">${
-       Object.values(T)
-         .map(t => {
-           const k = tsk(t.id);
-           const mm = myosuMax(t),
-             sm = supMax(t);
-           return `<div class="skrow wrap ${k.hide ? 'skhid' : ''}">${av(t.image, t.name, 'big')}<div class="skwho"><b>${esc(t.name)}</b>${k.hide ? ' <span class="tag">체크 목록에서 숨김</span>' : ''}<small>${SK.map(s => s + ' ' + esc(rankOf(t, s) || '-')).join(' · ')}</small></div>
+       statusSplit(Object.values(T), t => {
+         const k = tsk(t.id);
+         const mm = myosuMax(t),
+           sm = supMax(t);
+         return `<div class="skrow wrap ${k.hide ? 'skhid' : ''}">${av(t.image, t.name, 'big')}<div class="skwho"><b>${esc(t.name)}</b>${k.hide ? ' <span class="tag">체크 목록에서 숨김</span>' : ''}<small>${SK.map(s => s + ' ' + esc(rankOf(t, s) || '-')).join(' · ')}</small></div>
        <span class="skstat"><small>상태</small>${seg(
          'inj_' + t.id,
          STEP.map((n, i) => [i, n]),
@@ -1875,8 +1913,7 @@ ${penFields('fail', X)}</div></div>
            .map(id => `${av(mons()[id].image, mons()[id].name)}<b style="font-size:12px">${esc(mons()[id].name)}</b>`)
            .join('') || '<b>—</b>'
        }</span></span><span class="sp"></span>${statusRowBtns(t, k)}</div>`;
-         })
-         .join('') || '<div class="dim small">로스터에 트레이너가 없다</div>'
+       }) || '<div class="dim small">로스터에 트레이너가 없다</div>'
      }</div>
      <div class="row" style="margin-top:10px;gap:6px"><button class="btn pri" data-sk="healall" title="상태 단계가 있는 트레이너 모두 한 단계씩 회복 (빈사 → 중상 → 부상 → 건강)">모두 한 단계 회복</button><button class="btn" data-sk="keybase" title="은열쇠 덱 손패를 각자 저장한 「기본 손패」로 · 코스트를 처음 값으로 (기본 손패가 없는 사람은 손패 그대로)">은열쇠 시작 상태로</button><button class="btn" data-sk="scene" title="빈사인 트레이너를 중상으로 되돌린다">장면 끝 (빈사 → 중상)</button><button class="btn ghost" data-sk="session" title="묘수 · 초상 능력 · 상태 단계 모두 초기화">세션 시작 (전부 초기화)</button><span class="sp"></span><span class="small dim">휴식은 「휴식」 탭에서 단계별로</span></div></div>`;
     const restTab = (() => {
@@ -2052,12 +2089,15 @@ ${penFields('fail', X)}</div></div>
         ].filter(Boolean);
         const sm = $('#so_modsum', md);
         if (sm) sm.textContent = ms.length ? ms.join(' · ') : '없음 — 눌러서 열기';
+        offerFoot(md, o, ms);
         const L = $('#so_lad', md);
         if (L)
           L.innerHTML = npc
             ? `<div class="small dim skinfo">목표 = 굴릴 때 상대가 2d6${sgn(o.npcMod)} 를 굴린 값${o.npcDef === 'pc' ? ' (같으면 우리가 이긴다)' : ' 보다 높아야 이긴다'}</div>`
             : ladder(o.target);
         o.fit.etc = (($('#so_fetc', md) || {}).value || '').trim();
+        const fs = $('#so_fitsum', md);
+        if (fs) fs.textContent = fitTxt(o) || '없음 — 눌러서 열기 (맞으면 하나마다 +1 · 최대 +3)';
         md.querySelectorAll('.skmonly').forEach(
           el => (el.style.display = o.scene === 'solo' ? 'none' : '')
         ); /* 트레이너만: 종족값 · 포켓몬 적합 칸을 숨긴다 */
@@ -2671,7 +2711,7 @@ ${penFields('fail', X)}</div></div>
    ${compCard}
    ${s3on() ? ekHtml(tid, O, free, mine, repR) : bkHtml(tid, O, free, mine, repR)}
    ${`
-   <div class="skcard ${free ? '' : 'hit'}"><div class="skoffer">${free ? freeHead(tid, O, O0, mine) : `<div class="skot">${esc(O.label || '스킬 체크')}</div><div class="skos">${offerSummary(O)}</div>${penLine(O.pen)}${isRep(O) && (O.ids || []).length > 1 ? `<div class="skwho2 rep"><b>${WHO_KO[O.who]}</b> ${rr ? `— 대표 ${esc(rn)} 가 굴렸다` : O.who === 'rand' ? `— ${esc(pickN(O))} 이(가) 뽑혔다 · 그 사람만 굴리고 결과가 모두의 결과` : '— 대상 중 먼저 굴린 한 명의 결과가 모두의 결과 · 실패 대가도 그 사람에게 한 번'}</div>` : (O.ids || []).length > 1 ? '<div class="skwho2"><b>다같이</b> — 대상 모두가 한 번씩 굴린다</div>' : ''}`}${O.npc ? '' : ladder(free && mine ? mine.target : O.target, mine ? mine.total : repR && !repR.pend ? repR.total : null)}</div>
+   <div class="skcard ${free ? '' : 'hit'}"><div class="skoffer">${free ? freeHead(tid, O, O0, mine) : `<div class="skot">${esc(O.label || '스킬 체크')}</div><div class="skos">${offerSummary(O)}</div>${penLine(O.pen)}${isRep(O) && (O.ids || []).length > 1 ? `<div class="skwho2 rep"><b>${WHO_KO[O.who]}</b> ${rr ? `— 대표 ${esc(rn)} 가 굴렸다` : O.who === 'rand' ? `— ${esc(pickN(O))} 이(가) 뽑혔다 · 그 사람만 굴리고 결과가 모두의 결과` : '— 대상 중 먼저 굴린 한 명의 결과가 모두의 결과 · 실패 대가도 그 사람에게 한 번'}</div>` : (O.ids || []).length > 1 ? '<div class="skwho2"><b>다같이</b> — 대상 모두가 한 번씩 굴린다</div>' : ''}`}${O.npc ? '' : ladder(free && mine ? mine.target : O.target, mine ? mine.total : repR && !repR.pend ? repR.total : null, mine ? mine.ri : repR && !repR.pend ? repR.ri : null)}</div>
     ${
       mine
         ? resultHtml(mine, t, k) +
@@ -2700,7 +2740,7 @@ ${penFields('fail', X)}</div></div>
               : scene === 'solo'
                 ? '2d6 + 자질'
                 : '포켓몬 없이 · 종족값 · 적합 없음';
-        return `<div class="skopt ${x.how === 'alone' ? 'alone' : x.how === 'super' ? 'inou' : ''} ${off ? 'off' : ''}" data-how="${x.how}" ${x.mid ? `data-mid="${x.mid}"` : ''}>${x.how === 'mon' ? picOf(m) : x.how === 'alone' && scene === 'solo' ? picOf(t) : `<div class="pic">${x.how === 'super' ? '超' : '—'}</div>`}<div><b>${esc(x.name)}</b><small>${esc(sub)}</small></div><em>${sgn(x.c.mod)}</em></div>`;
+        return `<div class="skopt ${x.how === 'alone' ? 'alone' : x.how === 'super' ? 'inou' : ''} ${off ? 'off' : ''}" data-how="${x.how}" data-ok="${x.o.ok}" ${x.mid ? `data-mid="${x.mid}"` : ''}>${x.how === 'mon' ? picOf(m) : x.how === 'alone' && scene === 'solo' ? picOf(t) : `<div class="pic">${x.how === 'super' ? '超' : '—'}</div>`}<div><b>${esc(x.name)}</b><small>${esc(sub)}</small></div><em>${sgn(x.c.mod)}</em></div>`;
       })
       .join('')}</div>
     ${!cp.ids.length && scene !== 'solo' ? `<div class="small dim">${SCN[scene]} 포켓몬을 위에서 지정하면 함께 굴릴 수 있다</div>` : ''}
@@ -2754,6 +2794,7 @@ ${penFields('fail', X)}</div></div>
       const ei = $('#sk_etc', md);
       if (ei) ei.addEventListener('change', formula);
     }
+    preselectBest(sel);
     formula();
     const rb = $('#sk_roll', md);
     if (rb)
@@ -2848,6 +2889,7 @@ ${penFields('fail', X)}</div></div>
     const DK = window.OM_DECK_UI;
     if (!DK || !DK.handInfo || !O) return '';
     const h = DK.handInfo(tid);
+    if (!h) return '';
     const T = trs();
     const rep = isRep(O) && !free;
     const myBk = tsk(tid).bk && tsk(tid).bk.oid === O.id ? tsk(tid).bk : null;
@@ -2867,7 +2909,6 @@ ${penFields('fail', X)}</div></div>
     let act = '';
     if (myBk) act = `<span class="small">바침: 『${esc(myBk.n)}』 → ${esc(nm(myBk.to))} (이 체크에 한 장만)</span>`;
     else if (done) act = '<span class="small dim">이미 굴렸다</span>';
-    else if (!h) act = '<span class="small dim">덱이 없다</span>';
     else if (!fit.length) act = `<span class="small dim">손패에 ${esc(O.stat)} · ★ 아이콘 카드가 없다</span>`;
     else {
       const sel =

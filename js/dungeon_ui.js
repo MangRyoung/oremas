@@ -80,7 +80,21 @@ window.OM_DG_UI = (() => {
   ];
   const lvOf = a => LV.reduce((r, l, i) => (a >= l[0] ? i : r), 0);
   const LVC = ['#3ee0a1', '#ffd84a', '#ffb02e', '#ff7a2f', '#ff2a3d'];
-  const DG = { prev: null, sel: '', frame: '', ed: '', edSel: '', edMode: 'move', edFrom: '', drag: null, mapSig: '', tiltRaf: 0, edOpen: false };
+  const DG = {
+    prev: null,
+    sel: '',
+    frame: '',
+    ed: '',
+    edSel: '',
+    edMode: 'move',
+    edTab: 'map',
+    goArm: null,
+    edFrom: '',
+    drag: null,
+    mapSig: '',
+    tiltRaf: 0,
+    edOpen: false
+  };
   const ST = () => A().ST;
   const gm = () => ST().role === 'gm';
   const ty = t => TY[t] || TY.room;
@@ -469,6 +483,19 @@ window.OM_DG_UI = (() => {
       nv = (du / L) * w;
     return [P(a[0] + nu, a[1] + nv, z), P(b[0] + nu, b[1] + nv, z), P(b[0] - nu, b[1] - nv, z), P(a[0] - nu, a[1] - nv, z)];
   }
+  /* 12-23 망령 「던전 진행 ui」: 지도의 방 이름이 서로 덮여 못 읽던 것 — 「(안개)」 머리말을 떼고(흐린 글씨가 곧 안개) 긴 이름은 두 줄로 */
+  const LABEL_LINE = 7;
+  function labelSVG(name, x, y, fog) {
+    const n = String(name || '');
+    let L = [n];
+    if (n.length > LABEL_LINE) {
+      const mid = Math.ceil(n.length / 2);
+      const sp = [...n].map((c, i) => (c === ' ' ? i : -1)).filter(i => i > 0);
+      const cut = sp.length ? sp.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a)) : mid;
+      L = [n.slice(0, cut).trim(), n.slice(cut).trim()];
+    }
+    return `<text class="nm${fog ? ' fogged' : ''}" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${L.map((t, i) => `<tspan x="${x.toFixed(1)}" dy="${i ? '1.15em' : 0}">${H(t)}</tspan>`).join('')}</text>`;
+  }
   function mapBuild(d, isGm) {
     const rs = R(d),
       at = d.at,
@@ -530,7 +557,7 @@ window.OM_DG_UI = (() => {
         [...pr.base, ...pr.top].forEach(add);
         holes.push([pr.f0[0], pr.f0[1] - h / 2, here ? 150 : 120]);
         const sh = prism(u + 10, v + 8, 0).base;
-        lab += `<text class="nm${fog ? ' fogged' : ''}" x="${pr.c[0].toFixed(1)}" y="${(pr.f0[1] + RW * 0.9).toFixed(1)}">${H(fog ? '(안개) ' + (r.n || t.k) : r.n || t.k)}</text>`;
+        lab += labelSVG(r.n || t.k, pr.c[0], pr.f0[1] + RW * 0.9, fog);
         body += `${here ? `<ellipse class="dg-pulse" cx="${pr.f0[0].toFixed(1)}" cy="${pr.f0[1].toFixed(1)}" rx="${RW * 1.9}" ry="${RW * 1.1}"/>` : ''}<g class="dg-node${id === DG.sel ? ' sel' : ''}${fog ? ' fogged' : ''}" data-a="pick" data-v="${H(id)}"><polygon points="${pts(sh)}" fill="#000" opacity=".4"/><polygon points="${pts(pr.left)}" fill="${shade(t.c, -0.48)}"/><polygon points="${pts(pr.right)}" fill="${shade(t.c, -0.68)}"/><polygon class="tp" points="${pts(pr.top)}" fill="url(#dgT_${tk})"/><polygon points="${pts(pr.inset)}" fill="none" stroke="rgba(255,255,255,.38)" stroke-width="1.2"/>${r.c ? `<polygon points="${pts(pr.top)}" fill="#000" opacity=".38"/>` : ''}<text class="ic" x="${pr.c[0].toFixed(1)}" y="${pr.c[1].toFixed(1)}">${r.c ? '✓' : t.ic}</text></g>`;
         if (encLive(r, isGm))
           body += `<text class="dg-enc${r.eh ? ' hid' : ''}" x="${pr.c[0].toFixed(1)}" y="${(pr.c[1] - RW * 0.62).toFixed(1)}">!</text>`;
@@ -798,7 +825,39 @@ window.OM_DG_UI = (() => {
       );
     }
     const evH = ev.length ? `<div class="dgrp-ev">${ev.join('')}</div>` : '';
-    return hudHTML(d, false) + enc + evH;
+    return hudHTML(d, false) + enc + evH + exitsHTML(d, isGm);
+  }
+  /* 12-23 망령 「던전 진행 ui · 조작」: 무대에서 바로 이동 — 지금 방에서 이어진 길을 줄로 보여 준다.
+     GM 은 눌러서 일행을 옮긴다(잘못 누르지 않게 두 번: 한 번 누르면 「한 번 더」, 3초 안에 다시 누르면 이동). PL 에게는 어디로 이어지는지만, 안개 속 방은 「？」 */
+  const GO_ARM_MS = 3000;
+  const goArmed = id => DG.goArm && DG.goArm.id === id && Date.now() - DG.goArm.t < GO_ARM_MS;
+  function exitsHTML(d, isGm) {
+    const rs = R(d);
+    const L = nbrs(d, d.at).map(id => {
+      const r = rs[id],
+        t = ty(r.t),
+        known = isGm || !!r.s;
+      const txt = `${known ? t.ic : '？'} ${H(known ? r.n || t.k : '아직 모르는 곳')}${r.c ? ' ✓' : ''}`;
+      if (!isGm) return `<span class="dgex-t${known ? '' : ' fog'}" style="--c:${known ? t.c : '#7d8698'}">${txt}</span>`;
+      return `<button type="button" data-rpdg="go" data-v="${H(id)}" class="${r.s ? '' : 'fog'}${goArmed(id) ? ' arm' : ''}" style="--c:${t.c}" title="${H(t.k)}${r.s ? '' : ' · 안개 속 (처음 가는 방)'} — 두 번 누르면 일행 이동">${goArmed(id) ? '▶ 한 번 더 누르면 이동' : txt}</button>`;
+    });
+    return L.length ? `<div class="dgrp-ev dgrp-ex"><small>이어진 길</small>${L.join('')}</div>` : '';
+  }
+  async function exitGo(b, stage) {
+    const id = b.dataset.v;
+    if (!goArmed(id)) {
+      DG.goArm = { id, t: Date.now() };
+      rpSync(stage);
+      setTimeout(() => {
+        if (DG.goArm && DG.goArm.id === id && !goArmed(id)) {
+          DG.goArm = null;
+          rpSync(stage);
+        }
+      }, GO_ARM_MS + 50);
+      return;
+    }
+    DG.goArm = null;
+    await act('move', b);
   }
   /* 10-26 망령: PT 칸이 왼쪽 위에서 왼쪽 스탠딩 · 대사창과 겹쳤다 — 오른쪽 지도 아래로 옮긴다 (지도를 접으면 위로 올라간다) */
   function rpPtHTML(d) {
@@ -820,7 +879,7 @@ window.OM_DG_UI = (() => {
       const w = m.box[2],
         tl = iso.parentElement;
       const k = mini ? 1.5 : 1;
-      tl.style.setProperty('--nm', (Math.max(15, w * 0.026) * k).toFixed(0) + 'px');
+      tl.style.setProperty('--nm', (Math.max(13, w * 0.02) * k).toFixed(0) + 'px');
       tl.style.setProperty('--ic', (Math.max(24, w * 0.034) * k).toFixed(0) + 'px');
       iso.setAttribute('viewBox', m.vb);
       fog.setAttribute('viewBox', m.vb);
@@ -936,6 +995,7 @@ window.OM_DG_UI = (() => {
         rpSync(stage);
         return;
       }
+      if (b.dataset.rpdg === 'go') return exitGo(b, stage);
       if (b.dataset.rpdg === 'enc') {
         const dd = cur();
         if (dd) startEnc(dd);
@@ -1253,7 +1313,7 @@ window.OM_DG_UI = (() => {
       ? `<div class="dg-card" style="--c:${t.c}"><h4><span class="dg-ico">${t.ic}</span>${H(r.n || t.k)} <small>${t.en}</small></h4><span class="dg-chip on">${H(t.k)}</span>${here ? '<span class="dg-chip on">◆ 일행 위치</span>' : ''}${r.c ? '<span class="dg-chip">✓ 클리어</span>' : ''}${isGm && !r.s && !here ? '<span class="dg-chip">안개 속 (플레이어에게 안 보임)</span>' : ''}<p>${t.r}</p>${isGm && r.m ? `<p class="dg-memo">GM 메모 · ${H(r.m)}</p>` : ''}${encH}${evB}${evA ? `<div class="dg-acts">${evA}</div>` : ''}
    ${
      isGm
-       ? `<div class="dg-acts">${here ? '' : `<button class="btn sm pri" data-a="move" data-v="${H(id)}">▶ 일행 이동</button>`}<button class="btn sm" data-a="seen" data-v="${H(id)}">${r.s ? '안개로 숨기기' : '👁 공개'}</button><button class="btn sm" data-a="clear" data-v="${H(id)}">${r.c ? '클리어 취소' : '✓ 클리어'}</button>${here ? '<button class="btn sm" data-a="nav">📡 주변 방 밝히기</button>' : ''}</div>
+       ? `<div class="dg-acts">${here ? '' : `<button class="btn sm pri" data-a="move" data-v="${H(id)}">▶ 일행 이동</button>`}<button class="btn sm" data-a="seen" data-v="${H(id)}">${r.s ? '안개로 숨기기' : '👁 공개'}</button><button class="btn sm" data-a="clear" data-v="${H(id)}">${r.c ? '클리어 취소' : '✓ 클리어'}</button>${here ? '<button class="btn sm" data-a="nav">📡 주변 방 밝히기</button>' : ''}</div>${here ? sideExitsHTML(d) : ''}
    ${here && window.OM_DG_GIM && OM_DG_GIM.logOf(d.id).length ? `<div class="dg-acts" style="margin-bottom:4px"><button class="btn sm ghost" data-a="gundo" title="가장 최근 던전 기믹이 바꾼 것을 전 값으로">↶ 기믹 되돌리기 <small class="dim">${H((OM_DG_GIM.logOf(d.id).slice(-1)[0].names || []).join(', '))}</small></button></div>` : ''}${here ? `<div class="dg-acts">${e && e.t ? '<button class="btn sm pri" data-a="enc" data-v="wild">⚔ 야생 조우 — 배틀 시작</button>' : ''}<button class="btn sm ${e && e.t ? '' : 'pri'}" data-a="enc" data-v="battle">${e && e.t ? '배틀 무대로만' : '⚔ 조우 — 배틀 무대로'}</button>${alOn(d) ? '<button class="btn sm danger" data-a="enc" data-v="spot">⚠ 들켰다 (경계도 +10)</button>' : ''}</div>` : ''}`
        : ''
    }</div>`
@@ -1262,6 +1322,15 @@ window.OM_DG_UI = (() => {
       ? `<div class="dg-acts"><button class="btn sm" data-a="exit">🏠 던전에서 나가기</button><button class="btn sm" data-a="manage">🛠 던전 관리</button></div><p class="dg-help">지도에서 방을 눌러 고르고 이동 · 공개 · 조우를 처리한다. 플레이어에게는 공개한 방과 지나온 방만 보인다.</p>`
       : '<p class="dg-help">지도에서 방을 누르면 정보를 볼 수 있다. 안개 너머는 아직 아무도 모른다.</p>';
     return meta + card + ptc + foot;
+  }
+  /* 12-23: 던전 탭에서도 지금 방 카드에 이어진 길 — 지도에서 방을 고르지 않고 바로 이동 */
+  function sideExitsHTML(d) {
+    const rs = R(d);
+    const L = nbrs(d, d.at).map(
+      id =>
+        `<button class="btn sm" data-a="move" data-v="${H(id)}" title="${H(ty(rs[id].t).k)}${rs[id].s ? '' : ' · 안개 속'}">▶ ${ty(rs[id].t).ic} ${H(rs[id].n || ty(rs[id].t).k)}${rs[id].c ? ' ✓' : ''}</button>`
+    );
+    return L.length ? `<div class="dg-acts dg-exits"><small class="dim">이어진 길</small>${L.join('')}</div>` : '';
   }
   function tiltBind(el) {
     const m = $('#dgMap', el);
@@ -1519,6 +1588,8 @@ window.OM_DG_UI = (() => {
     const d = all()[DG.ed];
     return d ? Object.assign({}, d, { id: DG.ed }) : null;
   };
+  /* 12-23: 휴대폰 폭에서는 편집 지도의 방 이름이 서로 덮인다 — 고른 방은 옆 칸에 온 이름이 나오니 지도에서는 줄여 쓴다 */
+  const edLabel = n => (isNarrow() && n.length > 6 ? n.slice(0, 5) + '…' : n);
   function edSVG(d) {
     const rs = R(d);
     const ln = links(d)
@@ -1530,7 +1601,7 @@ window.OM_DG_UI = (() => {
     const nd = Object.entries(rs)
       .map(([id, r]) => {
         const t = ty(r.t);
-        return `<g class="dg-ed-node${id === DG.edSel ? ' on' : ''}${id === DG.edFrom ? ' lf' : ''}${r.s ? '' : ' hid'}" data-r="${H(id)}" transform="translate(${+r.x || 0} ${+r.y || 0})"><circle r="28" fill="${t.c}"/><text>${t.ic}</text><text class="nm" y="46">${H(r.n || t.k)}</text>${id === d.st ? '<text class="st" y="-40">START</text>' : ''}</g>`;
+        return `<g class="dg-ed-node${id === DG.edSel ? ' on' : ''}${id === DG.edFrom ? ' lf' : ''}${r.s ? '' : ' hid'}" data-r="${H(id)}" transform="translate(${+r.x || 0} ${+r.y || 0})"><circle r="28" fill="${t.c}"/><text>${t.ic}</text><text class="nm" y="46">${H(edLabel(r.n || t.k))}</text>${id === d.st ? '<text class="st" y="-40">START</text>' : ''}</g>`;
       })
       .join('');
     let grid = '';
@@ -2240,7 +2311,7 @@ window.OM_DG_UI = (() => {
    <textarea id="dgExpTxt" rows="12" readonly spellcheck="false" style="width:100%;font-family:ui-monospace,monospace;font-size:12px">${H(JSON.stringify(dgOut(d), null, 1))}</textarea>
    <div class="dg-acts"><span class="sp"></span><button class="btn sm ghost" data-e="exp">닫기</button><button class="btn sm pri" data-e="expcopy">복사</button></div></div>`
       );
-    const meta = `<div class="dg-ed-meta"><label>이름<input data-dgm="n" value="${H(d.n || '')}"></label><label>주인 (던전을 만든 인물 · 보스)<input data-dgm="o" value="${H(d.o || '')}"></label><label>테마<input data-dgm="a" value="${H(d.a || '')}" placeholder="예: 안개 · 폐허"></label><label>기한<input data-dgm="d" value="${H(d.d || '')}" placeholder="예: 7세션까지"></label><label>동행 포켓몬 수 (트레이너마다)<select data-dgx="wn">${[1, 2, 3].map(n => `<option value="${n}" ${WN(d) === n ? 'selected' : ''}>${n}체</option>`).join('')}</select></label><label class="dg-chk"><input type="checkbox" data-dgx="al" ${alOn(d) ? 'checked' : ''}> 경계도 쓰기 <small>(들어설 때 30 · 새 방 +5 · 휴식 −10 · 끄면 숨김)</small></label>${feEdHTML(d)}<div class="dg-gimbox"><button class="btn sm" data-dggo>⛰ 던전 기믹 · 미궁 포텐셜 편집</button><small class="dim">${(d.gim || []).length ? (d.gim || []).map(g => '『' + H(g.n) + '』').join(' ') : '기믹 없음'} · ${(d.mq || []).length ? '미궁 ' + (d.mq || []).map(p => '『' + H(p.name) + '』').join(' ') : '미궁 포텐셜 없음'}${Object.keys(d.fl || {}).length ? ' · 표식 ' + Object.keys(d.fl).map(H).join(', ') : ''}</small></div></div>`;
+    const info = `<div class="dg-ed-meta"><label>이름<input data-dgm="n" value="${H(d.n || '')}"></label><label>주인 (던전을 만든 인물 · 보스)<input data-dgm="o" value="${H(d.o || '')}"></label><label>테마<input data-dgm="a" value="${H(d.a || '')}" placeholder="예: 안개 · 폐허"></label><label>기한<input data-dgm="d" value="${H(d.d || '')}" placeholder="예: 7세션까지"></label><label>동행 포켓몬 수 (트레이너마다)<select data-dgx="wn">${[1, 2, 3].map(n => `<option value="${n}" ${WN(d) === n ? 'selected' : ''}>${n}체</option>`).join('')}</select></label><label class="dg-chk"><input type="checkbox" data-dgx="al" ${alOn(d) ? 'checked' : ''}> 경계도 쓰기 <small>(들어설 때 30 · 새 방 +5 · 휴식 −10 · 끄면 숨김)</small></label></div>`;
     const tool = `<div class="dg-acts" style="margin:0 0 8px"><button class="btn sm ${DG.edMode === 'move' ? 'pri' : ''}" data-e="mode" data-v="move">✥ 배치 · 이동</button><button class="btn sm ${DG.edMode === 'link' ? 'pri' : ''}" data-e="mode" data-v="link">⟷ 통로 연결</button></div>`;
     const sideHTML = r
       ? `<div class="dg-ed-side"><b style="font-size:15px">${t.ic} 방 편집</b><label>이름<input data-dgr="n" value="${H(r.n || '')}"></label><label>종류<select data-dgr="t">${TORDER.map(k => `<option value="${k}" ${k === (r.t in TY ? r.t : 'room') ? 'selected' : ''}>${TY[k].ic} ${TY[k].k}</option>`).join('')}</select></label><p class="dg-help" style="margin:0">${t.r}</p><label>GM 메모 (GM 화면에만)<textarea data-dgr="m" rows="3">${H(r.m || '')}</textarea></label>
@@ -2297,9 +2368,51 @@ window.OM_DG_UI = (() => {
    <div class="dg-ed-ev"><b>✦ 보상 표식</b> <small class="dim">(이 방을 떠날 때 얻는다 — 던전 기믹의 「이 표식이면 꺼짐」 · 「표식이 있을 때」에 쓴다)</small><div class="dg-ed-row"><label>표식<input data-dgw="flag" value="${H((r.rw || {}).flag || '')}" placeholder="예: 냉각 장치" maxlength="20"></label><label>보상 글<input data-dgw="memo" value="${H((r.rw || {}).memo || '')}" placeholder="예: 고장 난 냉각기를 고쳤다 · 인질을 구했다" maxlength="200"></label></div></div>
    ${r.t === 'safe' ? `<div class="dg-ed-ev"><b>☗ 휴식처</b><label>휴식 단계<select data-dgs="rk">${RKO.map(x => `<option value="${x[0]}" ${x[0] === rkOf(r)[0] ? 'selected' : ''}>${x[1]} (${x[2]})</option>`).join('')}</select></label><label class="dg-chk"><input type="checkbox" data-dgs="rmany" ${r.rmany ? 'checked' : ''}> 여러 번 쉴 수 있다 (끄면 한 번만)</label><p class="dg-help" style="margin:0">단계마다 회복하는 것은 스킬 체크 창 「휴식」 탭 설정 그대로(HP · 부활 · 상태 · 지침 · 돌봄 · 이능 · 부상). 플레이 중 고를 때 다른 단계로 바꿀 수도 있다.</p></div>` : ''}
    <label>배경 그림 주소<input data-dgr="b" value="${H(r.b || '')}" placeholder="https://… (비우면 종류에 맞는 입체 공간)"></label>
-   <div class="dg-acts"><label class="btn sm">그림 올리기<input type="file" accept="image/*" data-e="img" hidden></label>${r.b ? '<button class="btn sm" data-e="imgdel">배경 빼기</button>' : ''}<button class="btn sm" data-e="start" ${d.st === DG.edSel ? 'disabled' : ''}>시작 방으로</button><button class="btn sm" data-e="seen">${r.s ? '안개로 숨기기' : '미리 공개'}</button><button class="btn sm danger" data-e="rdel">방 삭제</button></div></div>`
+   <div class="dg-acts"><label class="btn sm">그림 올리기<input type="file" accept="image/*" data-e="img" hidden></label>${r.b ? '<button class="btn sm" data-e="imgdel">배경 빼기</button>' : ''}<button class="btn sm" data-e="start" ${d.st === DG.edSel ? 'disabled' : ''}>시작 방으로</button><button class="btn sm" data-e="seen">${r.s ? '안개로 숨기기' : '미리 공개'}</button><button class="btn sm" data-e="rdup" title="이 방과 같은 방을 옆에 하나 더 (야생 배치 · 단서는 빼고)">방 복제</button><button class="btn sm danger" data-e="rdel">방 삭제</button></div></div>`
       : `<div class="dg-ed-side"><b>사용법</b><p class="dg-help" style="margin:0">• <b>배치 · 이동</b>: 빈 곳을 누르면 방 추가(고른 방에 통로로 이어 붙는다), 방을 끌어 옮기기, 누르면 편집.<br>• <b>통로 연결</b>: 방 두 개를 차례로 누르면 통로가 생기고, 다시 누르면 끊긴다.<br>• START 표시가 있는 방이 입구.<br>• 흐린 방은 안개 속(플레이어에게 안 보임). 일행이 들어가면 저절로 공개된다.<br>• 플레이 화면에서는 이 배치가 입체 지도로 보인다.</p></div>`;
-    return head + top + meta + tool + `<div class="dg-ed-grid"><div>${edSVG(d)}</div>${sideHTML}</div>`;
+    if (DG.edTab === 'info') return head + top + edTabsHTML(d) + info;
+    if (DG.edTab === 'fe') return head + top + edTabsHTML(d) + feEdHTML(d);
+    return head + top + edTabsHTML(d) + edCheckHTML(d) + tool + `<div class="dg-ed-grid"><div>${edSVG(d)}</div>${sideHTML}</div>`;
+  }
+  /* 12-23 망령 「던전도 지금 제작부터 진행까지 ui나 조작이 좀 별로던데 싹 개선해」: 던전 관리 창을 탭으로 — 지도 · 방이 먼저 보이고(예전엔 정보 · 필드 효과를 지나 내려가야 지도), 기믹 창은 탭 줄에서 연다 */
+  const ED_TABS = [
+    ['map', '🗺 지도 · 방'],
+    ['info', '📋 던전 정보'],
+    ['fe', '⛰ 필드 효과']
+  ];
+  function edTabsHTML(d) {
+    const fe = feNorm(d.fe);
+    const mark = { fe: fe && fe.name ? ' ●' : '' };
+    const gimSum = `${(d.gim || []).length ? (d.gim || []).map(g => '『' + H(g.n) + '』').join(' ') : '기믹 없음'} · ${(d.mq || []).length ? '미궁 ' + (d.mq || []).map(p => '『' + H(p.name) + '』').join(' ') : '미궁 포텐셜 없음'}${Object.keys(d.fl || {}).length ? ' · 표식 ' + Object.keys(d.fl).map(H).join(', ') : ''}`;
+    return `<div class="dg-ed-tabs">${ED_TABS.map(([k, n]) => `<button class="tab2 ${DG.edTab === k ? 'on' : ''}" data-e="tab" data-v="${k}">${n}${mark[k] || ''}</button>`).join('')}<button class="tab2" data-dggo title="${gimSum}">⛰ 기믹 · 미궁 포텐셜 <small>${(d.gim || []).length} · ${(d.mq || []).length}</small></button></div>`;
+  }
+  /* 12-23 같은 말: 빠진 것 검사 — 시작 방 · 입구에서 못 가는 방 · 야생이 없는 조우 방 · 단계가 없는 휴식처. 칩을 누르면 그 방을 고른다 */
+  function edIssues(d) {
+    const rs = R(d),
+      ids = Object.keys(rs),
+      out = [];
+    if (!ids.length) return out;
+    if (!d.st || !rs[d.st]) out.push({ t: '시작 방이 없다 — 방을 고르고 「시작 방으로」' });
+    else {
+      const seen = new Set([d.st]),
+        q = [d.st];
+      while (q.length) for (const n of nbrs(d, q.shift())) if (!seen.has(n)) (seen.add(n), q.push(n));
+      ids.filter(id => !seen.has(id)).forEach(id => out.push({ id, t: `「${rs[id].n || ty(rs[id].t).k}」 — 입구에서 갈 길이 없다` }));
+    }
+    ids.forEach(id => {
+      const r = rs[id];
+      if ((r.t === 'battle' || r.t === 'boss') && !r.e && !r.w) out.push({ id, t: `「${r.n || ty(r.t).k}」 — 야생 배치가 없다` });
+    });
+    if (!ids.some(id => rs[id].t === 'boss')) out.push({ t: '심층부(보스) 방이 없다', soft: 1 });
+    return out;
+  }
+  function edCheckHTML(d) {
+    const L = edIssues(d),
+      rs = R(d),
+      n = Object.keys(rs).length;
+    const count = k => Object.values(rs).filter(r => r.t === k).length;
+    const sum = `방 ${n} · 통로 ${links(d).length} · 조우 ${count('battle') + count('boss')} · 체크 ${Object.values(rs).filter(r => r.sk).length} · 휴식처 ${Object.values(rs).filter(isSafe).length}`;
+    return `<div class="dg-ed-chk"><span class="dg-ed-sum">${sum}</span>${L.length ? L.map(x => `<button type="button" class="dg-ed-warn${x.soft ? ' soft' : ''}" ${x.id ? `data-e="selroom" data-v="${H(x.id)}"` : 'disabled'}>⚠ ${H(x.t)}</button>`).join('') : n ? '<span class="dg-ed-ok">✓ 빠진 것 없음</span>' : ''}</div>`;
   }
   function openEd() {
     const m = A().openModal(`<div class="dg-ed" id="dgEd">${edHTML()}</div>`);
@@ -2528,6 +2641,24 @@ window.OM_DG_UI = (() => {
     await upd(o);
     edDraw();
   }
+  /* 12-23 같은 말: 방 복제 — 고른 방의 종류 · 메모 · 체크 · 배경을 그대로 옆에 하나 더 (야생 배치 · 단서 · 플레이 기록은 빼고), 원래 방에 통로로 잇는다 */
+  async function edDup() {
+    const d = edD(),
+      r = d && R(d)[DG.edSel];
+    if (!r) return;
+    const id = rid(d),
+      p = P0(d.id);
+    const cp = JSON.parse(JSON.stringify(r));
+    ['e', 'eh', 'w', 'cl', 'cs', 's', 'c', 'ru'].forEach(k => delete cp[k]);
+    cp.n = (r.n || ty(r.t).k) + ' 2';
+    cp.x = clamp((+r.x || 0) + 110, 40, 960);
+    cp.y = clamp((+r.y || 0) + 60, 40, 600);
+    if (cp.t === 'entry') cp.t = 'room';
+    if (await upd({ [p + 'r/' + id]: cp, [p + 'l/' + lk(DG.edSel, id)]: 1 })) {
+      DG.edSel = id;
+      edDraw();
+    }
+  }
   async function edLink(id) {
     const d = edD();
     if (!d) return;
@@ -2618,6 +2749,15 @@ window.OM_DG_UI = (() => {
       DG.edOpen = false;
       return A().renderScene();
     }
+    if (k === 'tab') {
+      DG.edTab = b.dataset.v;
+      return edDraw();
+    }
+    if (k === 'selroom') {
+      DG.edSel = b.dataset.v;
+      return edDraw();
+    }
+    if (k === 'rdup') return edDup();
     if (k === 'mode') {
       DG.edMode = b.dataset.v;
       DG.edFrom = '';

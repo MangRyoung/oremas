@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Nanum+Pen+Script&family=Gowun+Batang:wght@400;700&family=Special+Elite&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css"><!-- 12-23 본문 · 대사 글꼴 -->
 <link rel="stylesheet" href="css/omfont.css?v=202612230910ft"><!-- 12-23 제목(OM Head) · 이름표(OM Lab) 글꼴 — tools/omfont.js 가 만든다 -->
-<link rel="stylesheet" href="css/app.css?v=202612231310au">
+<link rel="stylesheet" href="css/app.css?v=202612231340dx">
 <link rel="stylesheet" href="css/phone2.css?v=1"><!-- 10-30 휴대폰 연락처 건네기 · 파티 초대 -->
 <link rel="stylesheet" href="css/map2.css?v=202611040530"><!-- 10-30 지도 인물 놓기 · 상태 말풍선 -->
 <link rel="stylesheet" href="css/board.css?v=202612152300cq">
@@ -26,7 +26,7 @@
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>/* 11-03 첫 로딩 줄이기: 창을 열 때만 쓰는 모듈은 app.js 의 ensure(이름) 이 그때 불러온다 (버전은 여기서 올린다). 튜토리얼 · 관계도 · 던전(GM · 탐색 중) · 전당 · 휴대폰 · 게시판 · 둘러보기 · 그림 줄이기 */
-window.OM_LAZY={guide:"js/guide_ui.js?v=202612231310au",graph:"js/graph_ui.js?v=202612141730cl",dungeon:"js/dungeon_ui.js?v=202612212305sw",hall:"js/hall_ui.js?v=202612012300hl",bbs:"js/bbs_ui.js?v=202612221100nt",phone:"js/phone_ui.js?v=202612212350ow",loud:"js/loud.js?v=202612221900rv",bgmcue:"js/bgmcue.js?v=202612221800in",slim:"js/slim_ui.js?v=202611261230c4",tour:"js/tour.js?v=202612141520sg",bbs_css:"css/bbs.css?v=11",sg:"js/sg_room.js?v=202612230800ux",sg_css:"css/sg.css?v=202612230800ux",sgdb:"/mangketmon-notes/js/sg_db.js?v=24",mkh:"js/mkh_link.js?v=202612211640sp"};</script>
+window.OM_LAZY={guide:"js/guide_ui.js?v=202612231310au",graph:"js/graph_ui.js?v=202612141730cl",dungeon:"js/dungeon_ui.js?v=202612231340dx",hall:"js/hall_ui.js?v=202612012300hl",bbs:"js/bbs_ui.js?v=202612221100nt",phone:"js/phone_ui.js?v=202612212350ow",loud:"js/loud.js?v=202612221900rv",bgmcue:"js/bgmcue.js?v=202612221800in",slim:"js/slim_ui.js?v=202611261230c4",tour:"js/tour.js?v=202612141520sg",bbs_css:"css/bbs.css?v=11",sg:"js/sg_room.js?v=202612230800ux",sg_css:"css/sg.css?v=202612230800ux",sgdb:"/mangketmon-notes/js/sg_db.js?v=24",mkh:"js/mkh_link.js?v=202612211640sp"};</script>
 <script src="js/config.js?v=202612060100nl"></script>
 <script src="js/store.js?v=202612230100sm"></script>
 <script src="js/report_ui.js?v=202611261230c4"></script><!-- 건의 · 제보 탭 — 오류를 일찍부터 모으려고 앞쪽에 둔다 -->
@@ -70,7 +70,7 @@ window.OM_LAZY={guide:"js/guide_ui.js?v=202612231310au",graph:"js/graph_ui.js?v=
 <script src="js/ai_ui.js?v=202611261230c4"></script><!-- 10-31 🤖 AI 에게 맡기기 (배틀 조작판 단추 · 지침 ai/ · 복사) -->
 <script src="js/notes_link.js?v=202612181110sn"></script>
 <script src="js/calendar_ui.js?v=202611261230c4"></script>
-<script src="js/skill_ui.js?v=202612212305sw"></script>
+<script src="js/skill_ui.js?v=202612231340dx"></script>
 <script src="js/prefs_ui.js?v=202612212215sp"></script>
 <script src="js/emote.js?v=202611261230c4"></script><!-- 스탠딩 감정 연출 (!놀람 · 😮 버튼) -->
 <script src="js/rpmon.js?v=202612021545ic"></script><!-- RP 포켓몬 상세 (무대 바) -->
@@ -80,7 +80,7 @@ window.OM_LAZY={guide:"js/guide_ui.js?v=202612231310au",graph:"js/graph_ui.js?v=
 <script src="js/mobstage.js?v=202611261230c4"></script>
 <script src="js/cutin.js?v=202612220230tm"></script>
 <script src="https://mangryoung.github.io/mangketmon-maker/js/skcard.js?v=202611261230c4"></script><!-- 11-02 은열쇠 카드 한 장 그리기 (제작기와 같은 모양) -->
-<script src="js/deck_ui.js?v=202612141730cl"></script>
+<script src="js/deck_ui.js?v=202612231340dx"></script>
 <script src="js/dg_gim.js?v=202612141730cl"></script>
 <script src="js/sk3_ui.js?v=202611261230c4"></script><script src="js/sk3_run.js?v=202611261230c4"></script><script src="js/sk3_fx.js?v=202611261230c4"></script><!-- 11-04 은열쇠 네 칸 · 카드 보관소 · GM 카드 건네주기 --><!-- 11-04 던전 기믹 · 미궁 포텐셜 (편집 창 · 되돌리기) -->
 <script src="js/db_ui.js?v=202612141840sb"></script>

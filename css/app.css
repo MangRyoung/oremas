@@ -6308,3 +6308,32 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .tonec:hover{background:#5b626c}
 .tonec.on{border-color:var(--yel2,#ffd23f)}
 @media (max-width:760px){.rptone{padding:0 10px!important}.rptone .tone-ic{display:none}.rpinput .spkpbtn{flex-basis:140px;flex-grow:1}}
+/* 12-23 망령 「스킬체크 ui나 구조, 조작 더 개선」: 제시 줄을 창 아래에 붙임 · 최근 판정 한 줄 · 숨긴 트레이너 묶음 */
+.sknew .skgo{position:sticky;bottom:-16px;z-index:3;margin:12px -12px -10px;padding:8px 12px;background:var(--panel);border-top:2px solid var(--yel2);box-shadow:0 -8px 14px rgba(0,0,0,.45)}
+.sknew .skgo #so_sum{flex:1;min-width:0;line-height:1.5}.sknew .skgo #so_sum b{font-family:var(--lab);color:#fff}
+.skhist>details{border-left:3px solid #555;padding:2px 8px;margin:3px 0;font-size:12px}
+.skhist>details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}.skhist>details>summary::-webkit-details-marker{display:none}
+.skhist>details>div{white-space:pre-wrap;color:var(--mute);padding:3px 0 4px}
+.skhidbox{margin-top:6px}.skhidbox>summary{cursor:pointer;font-size:12.5px;color:var(--mute);padding:4px 2px}.skhidbox[open]>summary{margin-bottom:4px}.skhidbox>.skrow{margin-bottom:4px;opacity:.75}
+.skwrap .tag.ok{background:#1f7a4a;color:#fff;border-color:#1f7a4a}
+@media (max-width:760px){.sknew .skgo{flex-wrap:wrap}.sknew .skgo .btn.big{width:100%}}
+/* 12-23 망령 「던전도 제작부터 진행까지 싹 개선」: 던전 관리 창 탭 · 빠진 것 검사 줄 · 방 편집 칸은 지도 높이 안에서 따로 스크롤 */
+.dg-ed-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px;border-bottom:1px solid var(--line2)}
+.dg-ed-tabs .tab2{flex:0 1 auto;padding:6px 14px}.dg-ed-tabs .tab2 small{font-family:var(--mono);color:var(--mute);margin-left:4px}
+.dg-ed-chk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;font-size:12px}
+.dg-ed-sum{color:var(--mute);margin-right:4px}.dg-ed-ok{color:#3ee0a1}
+.dg-ed-warn{background:#2e1c10;border:1px solid #c7792a;color:#ffc27a;font:inherit;font-size:12px;padding:2px 8px;cursor:pointer;text-align:left}
+.dg-ed-warn.soft{background:transparent;border-style:dashed;color:var(--mute);border-color:var(--line2)}.dg-ed-warn:disabled{cursor:default}
+@media(min-width:761px){.dg-ed-grid{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.dg-ed-grid>.dg-ed-side{max-height:min(70vh,calc((min(1120px,96vw) - 360px) * .64 + 40px));overflow:auto;padding-right:4px}}
+/* 12-23: 던전 관리 창의 입력 칸(type 이 없는 것)이 흰 바탕에 회색 글씨로 나오던 것 · 방 편집 칸이 오른쪽으로 넘치던 것 */
+.dg-ed input:not([type]),.dg-gimw input:not([type]){background:#000;border:1px solid var(--line2);border-radius:0;padding:5px 9px;min-width:0;color:var(--fg)}
+.dg-ed-grid{grid-template-columns:minmax(0,1fr)}.dg-ed-grid>*{min-width:0}
+.dg-ed-side input,.dg-ed-side select,.dg-ed-side textarea,.dg-ed-meta input,.dg-ed-meta select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.dg-ed-side .dg-ed-row{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
+@media(min-width:761px){.dg-ed-grid{grid-template-columns:minmax(0,1fr) 300px}}
+/* 12-23: 던전 무대의 「이어진 길」 줄 (GM = 눌러 이동 · PL = 보기만) */
+.rpstage .dgrp-ex{align-items:center}.rpstage .dgrp-ex>small{font-size:11px;font-weight:700;color:#cfd6e4;text-shadow:0 1px 2px #000;letter-spacing:.06em}
+.rpstage .dgrp-ex button,.rpstage .dgrp-ex .dgex-t{font-weight:700;font-size:12px;line-height:1;padding:6px 10px;background:rgba(6,8,14,.86);color:#eef2fa;border:1px solid var(--c,rgba(255,255,255,.28));border-left-width:4px;box-shadow:2px 2px 0 #000;transform:skewX(-6deg)}
+.rpstage .dgrp-ex .dgex-t{cursor:default}.rpstage .dgrp-ex .fog{border-style:dashed;color:#aab3c5}
+.rpstage .dgrp-ex button.arm{background:var(--dg-acc,#f0c84a);color:#000;border-color:#fff}
+.dg-exits{align-items:center}.dg-exits>small{margin-right:2px}
