@@ -1793,6 +1793,14 @@ self.onmessage = async ({ data: m }) => {
         }
         return out;
       }
+      /* 12-25 망령 「스탠디도 넣어둔거지? 프레임」: 도구에 한 번에 돌려줄 때 스탠디 모양을 보고 있으면, 「토큰」은 설정의 동그라미 대신 지금 화면의 스탠디 그대로 */
+      async function toolFiles(it) {
+        const out = await files(it, true);
+        if (!isStand()) return out;
+        const name = outName(it, '토큰').replace(/\.\w+$/, '.png');
+        const tok = { name, blob: await toBlob(makeCanvas(it, 'png'), 'image/png') };
+        return [tok, ...out.filter(f => f.name !== name)];
+      }
       $('presetAdd').onclick = () => {
         const name = $('presetName').value.trim();
         if (!name) return $('presetName').focus();
@@ -1813,7 +1821,7 @@ self.onmessage = async ({ data: m }) => {
         const it = imgs[ci];
         if (it) saveFiles(await files(it), safeName(it.name || it.orig));
       };
-      return { render, sync, files };
+      return { render, sync, files, toolFiles };
     })();
 
     // ----- 웹툴로 보내기: 늘 PNG 로 (투명 유지 · 웹툴이 올릴 때 작게 바꾼다)
@@ -2182,7 +2190,7 @@ self.onmessage = async ({ data: m }) => {
       all: () => imgs,
       msg: cutMsg,
       // 12-25 망령 「4판 제작기, 세션 노트에 업로더에 있는 기능들 이식」: 자주 쓰는 설정에서 고른 것(토큰 · 초상 · 스탠딩)을 한 번에 — 도구 안에 띄운 자르기 창이 돌려준다
-      setFiles: it => PRESET.files(it, true),
+      setFiles: it => PRESET.toolFiles(it),
       // 부르는 쪽이 모양을 정해 준 때는 그 모양을 다음을 위해 기억하지 않는다
       setShape(v) {
         setKey = '';

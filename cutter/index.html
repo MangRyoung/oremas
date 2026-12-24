@@ -62,13 +62,13 @@ body.embed header{display:none}
     <b id="useLbl">자른 그림을 돌려줘요</b>
     <button type="button" class="primary" id="useOne">이 그림 쓰기</button>
     <button type="button" id="useAll" hidden>전부 쓰기</button>
-    <button type="button" id="useSet" hidden title="오른쪽 「자주 쓰는 설정」에서 체크한 것을 한 번에 잘라 돌려줘요">토큰 · 초상 · 스탠딩 한 번에 쓰기</button>
+    <button type="button" id="useSet" hidden title="오른쪽 「자주 쓰는 설정」에서 체크한 것을 한 번에 잘라 돌려줘요. 모양이 스탠디면 토큰은 지금 보이는 스탠디 프레임 그대로 들어가요">토큰 · 초상 · 스탠딩 한 번에 쓰기</button>
     <button type="button" id="useX">닫기</button>
   </div>
   <section class="panel" id="cutter"></section>
 </main>
 <script src="../js/standee.js?v=202612161100st"></script>
-<script src="../js/cut_core.js?v=202612250500st"></script>
+<script src="../js/cut_core.js?v=202612250530st"></script>
 <script src="../js/inbox.js?v=202611281300ib"></script>
 <script>
 (() => {
@@ -108,6 +108,7 @@ if (EMBED){
       $('useLbl').textContent = (e.data.label ? '「' + e.data.label + '」에 쓸 그림' : '자른 그림을 돌려줘요') + ' — 붙여넣기(Ctrl+V) · 끌어 놓기 · 「+ 이미지 불러오기」';
       $('useAll').hidden = !e.data.multi;
       $('useSet').hidden = !e.data.set;
+      if (e.data.set && e.data.shape === 'stand') $('useLbl').textContent += ' · 토큰은 지금 보이는 스탠디 프레임 그대로 들어가요(동그란 토큰은 모양을 「원형」 으로)';
       if (e.data.shape) CUT.setShape(e.data.shape);   // 부르는 쪽이 모양을 정해 두면 그 모양으로 시작(4판 제작기 토큰 → 스탠디)
       if (e.data.files && e.data.files.length) CUT.addFiles(e.data.files);
     }
