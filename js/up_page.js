@@ -1,7 +1,7 @@
 /* 12-25 망령 「탭 만들어서 그냥 포트 따고 bgm 올리고 할 수 있는 곳도 있어야 할거 아냐」:
    업로더 장(cutter/index.html)의 「BGM · 파일 올리기」 · 「받은 것」 칸. 세션 노트 · 4판 제작기가 이 장을 「업로더」 탭 안에 그대로 띄운다(?tool=…).
    올리기는 이 브라우저에 드롭박스를 연결해 뒀으면 바로(OM_DBXWEB · 12-25 망령 「도우미 안켜도 … 자체적으로」), 아니면 PC 의 도우미(OM_DBXHELP)가 한다.
-   유튜브 주소는 도우미만 받는다. 여기는 부르고, 올린 것의 링크를 이 브라우저에 적어 둘 뿐이다.
+   유튜브 주소는 도우미만 받는다(12-25 망령 「도우미를 제작기/세션 노트 쪽에서 다운 받을 수 있게」 — 묶음은 dl/dropbox-uploader.zip, 업로더를 고치면 이 묶음도 새로 만든다). 여기는 부르고, 올린 것의 링크를 이 브라우저에 적어 둘 뿐이다.
    OM_UP.mount({ ls, tool }) → { showBox }   ls = 장의 저장 도구 · tool = 'notes' | 'd4e' | ''(그냥 연 장) */
 window.OM_UP = (() => {
   const $ = id => document.getElementById(id);
@@ -15,7 +15,8 @@ window.OM_UP = (() => {
   };
   const HTML = `
     <div class="uphead"><h2>BGM · 파일 올리기</h2><span class="msg" id="upHelp"></span><button type="button" class="tiny" id="upHelpRe">다시 확인</button></div>
-    <p class="small muted">음악 · 그림 파일은 끌어다 놓으면 드롭박스에 올라가고 링크가 나와요. 아래에서 드롭박스를 한 번 연결해 두면 도우미 없이도 돼요. 유튜브 주소만은 PC 의 드롭박스 업로더가 켜져 있어야 받아요.</p>
+    <p class="small muted">음악 · 그림 파일은 끌어다 놓으면 드롭박스에 올라가고 링크가 나와요. 아래에서 드롭박스를 한 번 연결해 두면 도우미 없이도 돼요. 유튜브 주소만은 PC 의 드롭박스 업로더(도우미)가 켜져 있어야 받아요.</p>
+    <p class="small"><a id="upHelpGet" href="../dl/dropbox-uploader.zip" download="드롭박스 업로더.zip">도우미 내려받기 (Windows)</a> <span class="muted">— 압축을 풀고 「드롭박스 업로더.bat」 을 켜요. 설치는 없어요.</span></p>
     <details class="updbx" id="upDbx"><summary id="upDbxSum"></summary><div id="upDbxBody"></div></details>
     <div class="row"><input type="text" id="upUrl" placeholder="유튜브 주소 (https://youtu.be/…)" aria-label="유튜브 주소"><button type="button" id="upUrlGo">받아서 올리기</button></div>
     <div class="updrop" id="upDrop" tabindex="0" role="button">파일을 여기에 끌어다 놓거나 눌러서 고르기<small>여러 개도 돼요</small></div>
