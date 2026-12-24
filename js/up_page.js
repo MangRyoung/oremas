@@ -16,7 +16,7 @@ window.OM_UP = (() => {
   const HTML = `
     <div class="uphead"><h2>BGM · 파일 올리기</h2><span class="msg" id="upHelp"></span><button type="button" class="tiny" id="upHelpRe">다시 확인</button></div>
     <p class="small muted">음악 · 그림 파일은 끌어다 놓으면 드롭박스에 올라가고 링크가 나와요. 아래에서 드롭박스를 한 번 연결해 두면 도우미 없이도 돼요. 유튜브 주소만은 PC 의 드롭박스 업로더(도우미)가 켜져 있어야 받아요.</p>
-    <p class="small"><a id="upHelpGet" href="../dl/dropbox-uploader.zip" download="드롭박스 업로더.zip">도우미 내려받기 (Windows)</a> <span class="muted">— 압축을 풀고 「드롭박스 업로더.bat」 을 켜요. 설치는 없어요.</span></p>
+    <p class="small"><a id="upHelpGet" href="../dl/dropbox-uploader.zip" download>도우미 내려받기 (Windows)</a> <span class="muted">— 압축을 풀고 「드롭박스 업로더.bat」 을 켜요. 설치는 없어요.</span></p>
     <details class="updbx" id="upDbx"><summary id="upDbxSum"></summary><div id="upDbxBody"></div></details>
     <div class="row"><input type="text" id="upUrl" placeholder="유튜브 주소 (https://youtu.be/…)" aria-label="유튜브 주소"><button type="button" id="upUrlGo">받아서 올리기</button></div>
     <div class="updrop" id="upDrop" tabindex="0" role="button">파일을 여기에 끌어다 놓거나 눌러서 고르기<small>여러 개도 돼요</small></div>
