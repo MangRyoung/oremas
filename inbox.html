@@ -8,7 +8,7 @@
      PC 의 드롭박스 업로더 화면(localhost:5078)이 이 장을 작은 창으로 열고 곡 · 그림을 넘긴다. 하는 일은 js/inbox_page.js 머리글에. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/inbox.css?v=202612222000ui">
+<link rel="stylesheet" href="css/inbox.css?v=202612250500st">
 </head>
 <body>
 <main>
@@ -26,7 +26,9 @@
   </section>
   <section class="ifpic" aria-label="받은 그림">
     <ul id="pics"></ul>
-    <p class="hint">「나중에」로 둔 그림은 웹툴의 그림 칸마다 「받은 그림」으로 떠 있어요. 사흘 동안 남아요.</p>
+    <p class="hint">「나중에」로 둔 그림은 웹툴 · 세션 노트 · 4판 제작기의 그림 칸마다 「받은 그림」으로 떠 있어요. 사흘 동안 남아요.</p>
+    <!-- 12-25 망령 「4판 제작기, 세션 노트에 업로더에 있는 기능들 이식」: 웹툴 방 말고 다른 도구의 인물에게 넣으러 가기 — 넣는 창은 그 도구가 띄운다(?inbox=1) -->
+    <p class="else"><span>다른 도구의 인물에게 넣기</span><a class="btn" href="/mangketmon-notes/?inbox=1" target="_blank">세션 노트</a><a class="btn" href="/MangRyoung-DnD-4E/?inbox=1" target="_blank">4판 제작기</a></p>
   </section>
   <section class="ifroom" aria-labelledby="roomH">
     <h2 id="roomH">방</h2>

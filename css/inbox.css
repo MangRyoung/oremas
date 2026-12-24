@@ -117,3 +117,6 @@ footer{position:sticky;bottom:0;z-index:5;display:grid;gap:8px;margin:auto -18px
   .grs{grid-template-columns:1fr 1fr}
   .btn{padding-inline:14px}
 }
+.else{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}
+.else span{font-size:13px;color:var(--mute);margin-right:4px}
+.else .btn{font-size:14px;padding:5px 18px}

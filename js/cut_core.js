@@ -1,7 +1,7 @@
 /* 포트레이트 따기 한 벌 — 화면(HTML)과 동작. 쓰는 곳: oremas/cutter/index.html, 그리고 망령 PC 의 「업로더 화면.html」(통째로 들어 있다).
    고칠 때는 이 파일 · css/cut.css · js/standee.js 만 고치고 `node tools/uploader_sync.js "<업로더 화면.html>"` 로 업로더 화면에 옮긴다.
    12-22 망령 「업로더 ui/기능/조작 … bgm도 포트레이트도 양쪽 다」: 두 벌이던 코드를 하나로 모으고 되돌리기 · 기억하기 · 자주 쓰는 설정 · 붓을 더함.
-   OM_CUT.mount(box, env) → { addFiles, makeBlob, outName, cur, all, msg, setShape }
+   OM_CUT.mount(box, env) → { addFiles, makeBlob, outName, cur, all, msg, setFiles, setShape }
      env = { ls: {get,set}, open(): 이 화면을 앞으로, isOpen(), dropTarget(node, {files}), send(files)|null: 웹툴로 보내기, keep: 그림을 이 브라우저에 기억할지 } */
 'use strict';
 window.OM_CUT = (() => {
@@ -2181,6 +2181,8 @@ self.onmessage = async ({ data: m }) => {
       cur: () => imgs[ci],
       all: () => imgs,
       msg: cutMsg,
+      // 12-25 망령 「4판 제작기, 세션 노트에 업로더에 있는 기능들 이식」: 자주 쓰는 설정에서 고른 것(토큰 · 초상 · 스탠딩)을 한 번에 — 도구 안에 띄운 자르기 창이 돌려준다
+      setFiles: it => PRESET.files(it, true),
       // 부르는 쪽이 모양을 정해 준 때는 그 모양을 다음을 위해 기억하지 않는다
       setShape(v) {
         setKey = '';
