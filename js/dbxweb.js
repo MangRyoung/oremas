@@ -8,6 +8,8 @@ window.OM_DBXWEB = (() => {
   const CONTENT = 'https://content.dropboxapi.com';
   const AUTH = 'https://www.dropbox.com/oauth2/authorize';
   const SCOPE = 'account_info.read files.content.write files.content.read sharing.write sharing.read';
+  /* 12-25 망령 「해둬 내 개인용 사이트니까」: 망령의 드롭박스 앱 App key 를 사이트에 넣어 둔다(붙여넣기 없이 로그인만). 비밀 값이 아니다 — 로그인 토큰은 여전히 브라우저에만 */
+  const APP_KEY = 'w8unbsh1mw4f90g';
   const KEY = 'om.dbxweb';
   const PKCE = 'om.dbxweb.pkce';
   const MAX = 140 * 1024 * 1024;
@@ -15,7 +17,7 @@ window.OM_DBXWEB = (() => {
   const ERR_KO = [
     [/code.*(expired|doesn't exist|invalid)/i, '로그인 코드가 틀렸거나 시간이 지났어요 — 「로그인 창 열기」부터 다시 해 주세요'],
     [/invalid_grant|invalid_access_token|expired_access_token/, '드롭박스 로그인이 풀렸어요 — 「연결 끊기」 뒤 다시 연결해 주세요'],
-    [/invalid_client|unknown.*client|Invalid client_id/i, 'App key 가 맞지 않아요 — 업로더 화면의 「연결됨」 칸에 적힌 키를 그대로 붙여 주세요'],
+    [/invalid_client|unknown.*client|Invalid client_id/i, '드롭박스 앱(App key)을 찾지 못했어요 — 앱이 지워졌거나 키가 바뀌었어요'],
     [/missing_scope|required scope/, '드롭박스 앱 권한이 모자라요 — 앱의 Permissions 에서 files · sharing 항목을 켜고 다시 연결해 주세요'],
     [/insufficient_space/, '드롭박스 용량이 모자라요']
   ];
@@ -54,9 +56,8 @@ window.OM_DBXWEB = (() => {
       .replace(/\//g, '_')
       .replace(/=+$/, '');
   /* 로그인 창 주소를 만든다. 드롭박스가 보여 주는 코드를 finish 에 넘긴다 */
-  async function start(appKey) {
-    const key = String(appKey || '').trim();
-    if (!key) throw new Error('App key 를 먼저 붙여 주세요');
+  async function start() {
+    const key = APP_KEY;
     const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
     const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     sessionStorage.setItem(PKCE, JSON.stringify({ appKey: key, verifier }));

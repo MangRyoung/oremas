@@ -34,8 +34,8 @@ window.OM_UP = (() => {
 
   /* 12-25 망령 「도우미 안켜도 저기서 자체적으로 드롭박스 세팅해두고 쓸 수 있게」: 이 브라우저에 드롭박스를 연결하는 칸. 연결 전 · 후 두 모양 */
   const LINK_OFF = `
-    <p class="small muted">PC 의 업로더 화면 「연결됨」 칸에 적힌 App key 를 붙이고, 드롭박스가 보여 주는 코드를 넣으면 끝이에요. 이 브라우저에만 적어 두고, 웹툴 · 세션 노트 · 4판 제작기가 같이 써요.</p>
-    <div class="row"><input type="text" id="upKey" placeholder="App key" aria-label="App key" autocomplete="off" spellcheck="false"><button type="button" id="upKeyGo">로그인 창 열기</button></div>
+    <p class="small muted">「로그인 창 열기」를 눌러 허용하고, 드롭박스가 보여 주는 코드를 아래에 붙이면 끝이에요. 이 브라우저에만 적어 두고, 웹툴 · 세션 노트 · 4판 제작기가 같이 써요.</p>
+    <div class="row"><button type="button" id="upKeyGo">드롭박스 로그인 창 열기</button></div>
     <div class="row"><input type="text" id="upCode" placeholder="드롭박스가 보여 준 코드" aria-label="로그인 코드" autocomplete="off" spellcheck="false"><button type="button" id="upCodeGo">연결</button></div>
     <p class="msg" id="upDbxMsg" role="status"></p>`;
   const LINK_ON = `
@@ -43,7 +43,7 @@ window.OM_UP = (() => {
     <p class="small muted">연결 끊기는 이 브라우저에서만 지워요. 드롭박스의 파일과 PC 업로더는 그대로예요.</p>`;
   const LINK_ACT = {
     async upKeyGo(msg) {
-      const url = await window.OM_DBXWEB.start($('upKey').value);
+      const url = await window.OM_DBXWEB.start();
       window.open(url, '_blank', 'noopener');
       msg('새 창에서 허용을 누르고, 나온 코드를 아래 칸에 붙여 주세요.', 'ok');
     },
