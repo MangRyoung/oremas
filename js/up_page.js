@@ -1,6 +1,7 @@
 /* 12-25 망령 「탭 만들어서 그냥 포트 따고 bgm 올리고 할 수 있는 곳도 있어야 할거 아냐」:
    업로더 장(cutter/index.html)의 「BGM · 파일 올리기」 · 「받은 것」 칸. 세션 노트 · 4판 제작기가 이 장을 「업로더」 탭 안에 그대로 띄운다(?tool=…).
-   올리기는 PC 의 드롭박스 업로더 도우미(OM_DBXHELP)가 한다 — 여기는 부르고, 올린 것의 링크를 이 브라우저에 적어 둘 뿐이다(드롭박스 연결 정보는 도우미 밖으로 나오지 않는다).
+   올리기는 이 브라우저에 드롭박스를 연결해 뒀으면 바로(OM_DBXWEB · 12-25 망령 「도우미 안켜도 … 자체적으로」), 아니면 PC 의 도우미(OM_DBXHELP)가 한다.
+   유튜브 주소는 도우미만 받는다. 여기는 부르고, 올린 것의 링크를 이 브라우저에 적어 둘 뿐이다.
    OM_UP.mount({ ls, tool }) → { showBox }   ls = 장의 저장 도구 · tool = 'notes' | 'd4e' | ''(그냥 연 장) */
 window.OM_UP = (() => {
   const $ = id => document.getElementById(id);
@@ -14,7 +15,8 @@ window.OM_UP = (() => {
   };
   const HTML = `
     <div class="uphead"><h2>BGM · 파일 올리기</h2><span class="msg" id="upHelp"></span><button type="button" class="tiny" id="upHelpRe">다시 확인</button></div>
-    <p class="small muted">유튜브 주소를 넣으면 PC 의 드롭박스 업로더가 소리만 받아 드롭박스에 올리고, 링크를 돌려줘요. 음악 · 그림 파일은 끌어다 놓으면 그대로 올라가요.</p>
+    <p class="small muted">음악 · 그림 파일은 끌어다 놓으면 드롭박스에 올라가고 링크가 나와요. 아래에서 드롭박스를 한 번 연결해 두면 도우미 없이도 돼요. 유튜브 주소만은 PC 의 드롭박스 업로더가 켜져 있어야 받아요.</p>
+    <details class="updbx" id="upDbx"><summary id="upDbxSum"></summary><div id="upDbxBody"></div></details>
     <div class="row"><input type="text" id="upUrl" placeholder="유튜브 주소 (https://youtu.be/…)" aria-label="유튜브 주소"><button type="button" id="upUrlGo">받아서 올리기</button></div>
     <div class="updrop" id="upDrop" tabindex="0" role="button">파일을 여기에 끌어다 놓거나 눌러서 고르기<small>여러 개도 돼요</small></div>
     <input type="file" id="upFile" multiple hidden>
@@ -29,6 +31,66 @@ window.OM_UP = (() => {
     <div class="label">받은 곡</div>
     <div class="uplist" id="upSongs"></div>
     <p class="small"><a id="upRoom" href="../inbox.html" target="_blank" rel="noopener">웹툴 방에 넣기 창 열기</a></p>`;
+
+  /* 12-25 망령 「도우미 안켜도 저기서 자체적으로 드롭박스 세팅해두고 쓸 수 있게」: 이 브라우저에 드롭박스를 연결하는 칸. 연결 전 · 후 두 모양 */
+  const LINK_OFF = `
+    <p class="small muted">PC 의 업로더 화면 「연결됨」 칸에 적힌 App key 를 붙이고, 드롭박스가 보여 주는 코드를 넣으면 끝이에요. 이 브라우저에만 적어 두고, 웹툴 · 세션 노트 · 4판 제작기가 같이 써요.</p>
+    <div class="row"><input type="text" id="upKey" placeholder="App key" aria-label="App key" autocomplete="off" spellcheck="false"><button type="button" id="upKeyGo">로그인 창 열기</button></div>
+    <div class="row"><input type="text" id="upCode" placeholder="드롭박스가 보여 준 코드" aria-label="로그인 코드" autocomplete="off" spellcheck="false"><button type="button" id="upCodeGo">연결</button></div>
+    <p class="msg" id="upDbxMsg" role="status"></p>`;
+  const LINK_ON = `
+    <div class="row"><label class="small" for="upFolder">올릴 폴더</label><input type="text" id="upFolder" placeholder="비우면 맨 위" autocomplete="off" spellcheck="false"><button type="button" class="tiny" id="upUnlink">연결 끊기</button></div>
+    <p class="small muted">연결 끊기는 이 브라우저에서만 지워요. 드롭박스의 파일과 PC 업로더는 그대로예요.</p>`;
+  const LINK_ACT = {
+    async upKeyGo(msg) {
+      const url = await window.OM_DBXWEB.start($('upKey').value);
+      window.open(url, '_blank', 'noopener');
+      msg('새 창에서 허용을 누르고, 나온 코드를 아래 칸에 붙여 주세요.', 'ok');
+    },
+    async upCodeGo(msg, redraw) {
+      msg('연결하는 중…');
+      await window.OM_DBXWEB.finish($('upCode').value);
+      redraw();
+    },
+    upUnlink(msg, redraw) {
+      window.OM_DBXWEB.unlink();
+      redraw();
+    }
+  };
+  function linkBox(onChange) {
+    const msg = (text, kind) => {
+      const el = $('upDbxMsg');
+      if (!el) return;
+      el.textContent = text || '';
+      el.className = 'msg ' + (kind || '');
+    };
+    function draw() {
+      const on = window.OM_DBXWEB.linked(),
+        who = window.OM_DBXWEB.account();
+      $('upDbxSum').textContent = on
+        ? '드롭박스 연결됨' + (who ? ' · ' + who : '') + ' — 도우미 없이 바로 올려요'
+        : '드롭박스 바로 연결 (도우미 없이 쓰기)';
+      $('upDbxBody').innerHTML = on ? LINK_ON : LINK_OFF;
+      if (on) $('upFolder').value = window.OM_DBXWEB.folder();
+      onChange();
+    }
+    $('upDbxBody').onclick = e => {
+      const act = LINK_ACT[e.target.id];
+      if (act) Promise.resolve(act(msg, draw)).catch(err => msg('✕ ' + ((err && err.message) || err), 'err'));
+    };
+    $('upDbxBody').onchange = e => {
+      if (e.target.id === 'upFolder') window.OM_DBXWEB.setFolder(e.target.value);
+    };
+    draw();
+  }
+
+  /* 위 한 줄 상태 글 — 도우미(i) · 브라우저 연결(web) 에 따라 */
+  function helpText(i, web) {
+    if (i && i.connected) return web ? '드롭박스 연결됨 · 도우미 켜짐' : '도우미 켜짐 · 드롭박스 연결됨';
+    if (web) return '드롭박스 연결됨 — 파일은 바로 올려요(유튜브는 도우미를 켜야 해요)';
+    if (i) return '도우미는 켜졌지만 드롭박스에 연결돼 있지 않아요';
+    return '도우미가 꺼져 있어요 — 아래에서 드롭박스를 연결하거나 PC 에서 「드롭박스 업로더.bat」 을 켜 주세요';
+  }
 
   function mount(env) {
     const ls = env.ls;
@@ -47,12 +109,9 @@ window.OM_UP = (() => {
       $('upHelp').textContent = '도우미 확인 중…';
       $('upHelp').className = 'msg';
       const i = await window.OM_DBXHELP.info();
-      $('upHelp').textContent = !i
-        ? '도우미가 꺼져 있어요 — PC 에서 「드롭박스 업로더.bat」 을 켜 주세요'
-        : i.connected
-          ? '도우미 켜짐 · 드롭박스 연결됨'
-          : '도우미는 켜졌지만 드롭박스에 연결돼 있지 않아요';
-      $('upHelp').className = 'msg ' + (i && i.connected ? 'ok' : 'err');
+      const web = window.OM_DBXWEB.linked();
+      $('upHelp').textContent = helpText(i, web);
+      $('upHelp').className = 'msg ' + (web || (i && i.connected) ? 'ok' : 'err');
     }
     function keep(r) {
       done = [
@@ -89,7 +148,8 @@ window.OM_UP = (() => {
     function sendFiles(files) {
       if (!files.length) return;
       run(files.length + '개', async () => {
-        for (const f of files) keep(await window.OM_DBXHELP.fromFile(f, t => say('「' + f.name + '」 ' + t)));
+        const via = window.OM_DBXWEB.linked() ? window.OM_DBXWEB : window.OM_DBXHELP;
+        for (const f of files) keep(await via.fromFile(f, t => say('「' + f.name + '」 ' + t)));
       });
     }
     function rowHtml(x) {
@@ -185,6 +245,7 @@ window.OM_UP = (() => {
     env.dropTarget($('upDrop'), { files: sendFiles });
     drawDone();
     showBox();
+    linkBox(help);
     return { showBox, help };
   }
   return { mount };
