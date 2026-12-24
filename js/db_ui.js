@@ -884,7 +884,7 @@ window.OM_DB_UI = (() => {
     LASTP = 0;
   /* 11-07 망령 「캠퍼스 2 는 늘 캠퍼스 1 이랑 같은 상태가 되도록 연동」 → (고른 범위) DB · 설정만.
     따라가는 방의 GM 화면이 들어올 때 · 2분마다 · 창으로 돌아올 때 주 방의 DB(dbx — 레디메이드 · 특성 · 포텐셜 · 소지품 · 기술 · 상태 수정)와
-    방 규칙(rp 의 plBattle · seatOwn · gmHands · gmReadyEdit · dexName · bondMode · pct · standCrop)을 그대로 받는다. 배틀 · 채팅 · 자리 · 시트(로스터) · 무대는 각 방 따로.
+    방 규칙(rp 의 plBattle · seatOwn · gmHands · gmReadyEdit · dexName · bondMode · pct · standCrop) · BGM 목록(12-24 · 아래 FOLLOW_LISTS)을 그대로 받는다. 배틀 · 채팅 · 자리 · 시트(로스터) · 무대는 각 방 따로.
     주 방 = rp.follow (방 id · 빈 글이면 끔) → 없으면 세션 노트 캠페인이 이 방을 여러 방(om.rooms)으로 잇고 주 방(om.room)이 다른 방일 때 그 방.
     주 방 GM 이 안 들어와 있어도 같아지게, 받은 DB 위에 제작기 DB 변경(dbedit)을 섞는다 — 같은 행을 같은 규칙으로 섞으니 두 방 결과가 같다 */
   const FOLLOW_RULES = ['plBattle', 'seatOwn', 'gmHands', 'gmReadyEdit', 'dexName', 'slotFree', 'noLead', 'bondMode', 'pct', 'standCrop'];
@@ -940,6 +940,14 @@ window.OM_DB_UI = (() => {
       if (!(api.noFn && api.noFn(e))) console.warn('게시판 따라가기', e && e.message);
     }
   }
+  /* 12-24 망령 「이것들 알아서 연동되게 해」(미사그 캠퍼스 2 · 3 의 브금 목록): 따라가는 방은 주 방의 곡 목록(rp.bgmX — 더한 곡 · 지운 것 · 곡 손질)과
+    방 효과음(rp.seX)도 그대로 받는다. 지금 트는 곡 · 최근 곡 · 재생 방식은 각 방 따로. 바뀐 그룹 · 곡 칸만 쓴다 */
+  const FOLLOW_LISTS = ['bgmX', 'seX'];
+  function listFollowOps(rp0, rp1) {
+    const ops = [];
+    for (const k of FOLLOW_LISTS) A().diffOps(['rp', k], rp0[k] ?? null, rp1[k] ?? null, 3, ops);
+    return ops;
+  }
   async function syncFrom(par) {
     hookFollow(par);
     const S = window.OM_STORE;
@@ -987,6 +995,8 @@ window.OM_DB_UI = (() => {
         chg.push(k);
       }
     }
+    const listOps = listFollowOps(rp0, rp1);
+    ops.push(...listOps);
     if (!ops.length) return true;
     await A().setMany(ops);
     MKX = null;
@@ -1011,7 +1021,7 @@ window.OM_DB_UI = (() => {
       standCrop: '스탠딩 자르기'
     };
     A().sysLog(
-      `【방 따라가기】 「${pn}」의 ${[dbN ? `DB ${dbN}칸` : ops.some(o => o[0][0] === 'dbx') ? 'DB' : '', chg.length ? '방 설정 ' + chg.map(k => RK[k] || k).join(' · ') : ''].filter(Boolean).join(' · ')}을(를) 맞췄다`,
+      `【방 따라가기】 「${pn}」의 ${[dbN ? `DB ${dbN}칸` : ops.some(o => o[0][0] === 'dbx') ? 'DB' : '', chg.length ? '방 설정 ' + chg.map(k => RK[k] || k).join(' · ') : '', listOps.length ? `BGM 목록 ${listOps.length}칸` : ''].filter(Boolean).join(' · ')}을(를) 맞췄다`,
       'sys'
     );
     return true;
