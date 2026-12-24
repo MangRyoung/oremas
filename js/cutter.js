@@ -5,7 +5,7 @@
    src(그림 주소)를 주면 그 그림을 받아 처음부터 띄운다 — 칸에 이미 있는 그림을 다시 자를 때. OM_CUTTER.srcIn(칸) 이 칸 안의 그림 주소를 찾아 준다.
    세션 노트 · 제작기 · 로그 정리기도 이 파일을 그대로 불러 쓴다 (경로는 CUTTER_URL 하나). */
 window.OM_CUTTER = (() => {
-  const CUTTER_URL = '/oremas/cutter/?embed=1&v=202612250640st';
+  const CUTTER_URL = '/oremas/cutter/?embed=1&v=202612250730up';
   const CSS =
     '.omcut{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:2vh 2vw}' +
     '.omcut iframe{width:min(1600px,100%);height:100%;border:0;border-radius:12px;background:#fff}' +
