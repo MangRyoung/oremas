@@ -52,8 +52,18 @@ window.OM_CUT = (() => {
           </div>
           <div class="grp" id="standBox" hidden>
             <div class="row"><span class="label">스탠디 프레임</span><span class="num" id="stName"></span></div>
+            <div class="stbar"><input type="search" id="stFind" placeholder="프레임 찾기" aria-label="프레임 찾기"><button type="button" class="quiet" id="stEdit" aria-pressed="false" title="폴더를 만들고, 프레임을 옮기고, 차례를 바꿔요">폴더 정리</button></div>
+            <div class="sted" id="stEdBox" hidden>
+              <span class="small muted">고른 프레임을 옮길 폴더</span>
+              <div class="stbar"><select id="stMove" aria-label="옮길 폴더"></select><button type="button" class="quiet" id="stMoveGo">옮기기</button></div>
+              <div class="stbar"><input type="text" id="stFolderName" placeholder="새 폴더 이름" maxlength="20"><button type="button" class="quiet" id="stFolderAdd">폴더 만들기</button></div>
+              <div class="stbar"><button type="button" class="quiet" id="stMineDel" hidden>이 내 프레임 지우기</button><button type="button" class="quiet" id="stReset" title="옮긴 것 · 폴더 차례 · 접은 것을 처음대로. 내 프레임은 남아요">폴더 처음대로</button></div>
+            </div>
             <div id="stList"></div>
             <label class="chk" id="stColRow" hidden>프레임 빛깔 <input type="color" id="stCol" value="#2a6fd0"></label>
+            <div class="row" id="stHueRow"><label for="stHue" class="small muted">빛깔 돌리기</label><span class="num" id="stHueV"></span></div>
+            <input type="range" id="stHue" min="0" max="345" step="15" value="0">
+            <div class="stbar" id="stMineRow" hidden><input type="text" id="stMineName" placeholder="이 빛깔에 붙일 이름" maxlength="20"><button type="button" class="quiet" id="stMineAdd">내 프레임으로 저장</button></div>
             <span class="small muted">인물이 액자 밖으로</span>
             <div class="seg" id="stPop">
               <button type="button" data-v="all" aria-pressed="true">전부</button>
@@ -189,7 +199,11 @@ window.OM_CUT = (() => {
       bgAuto: ls.get('bgAuto') === '1'
     };
     // 스탠디(12-16 망령 「대경기장 스탠디 … 토큰툴 따는거 스탠디 프레임도」): 그리기는 js/standee.js, 여기는 고른 값과 화면만
-    const ST = Object.assign({ theme: 'worldtree', color: '#2a6fd0', pop: 'all', back: 'photo', backCol: '#2b3440', rim: 3 }, ls.get('stand') || {});
+    // theme = 그리는 프레임(standee.js 의 것) · hue = 빛깔 돌리기 · pick = 목록에서 고른 줄(내 프레임이면 그 id)
+    const ST = Object.assign(
+      { theme: 'worldtree', color: '#2a6fd0', hue: 0, pick: '', pop: 'all', back: 'photo', backCol: '#2b3440', rim: 3 },
+      ls.get('stand') || {}
+    );
     const isStand = () => co.shape === 'stand';
     const imgs = [];
     let ci = -1;
@@ -516,6 +530,7 @@ window.OM_CUT = (() => {
         w,
         theme: ST.theme,
         color: ST.color,
+        hue: ST.hue,
         back: cut ? ST.back : 'theme',
         backCol: ST.backCol,
         pop: cut ? ST.pop : 'none',
@@ -1333,25 +1348,193 @@ self.onmessage = async ({ data: m }) => {
 
     // ----- 스탠디 설정
     const press = (box, v) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v ? 'true' : 'false'));
-    let stDrawn = '';
-    function drawStandList() {
-      if (stDrawn === ST.color) return; // 본보기는 처음 열 때 한 번, 단색은 빛깔이 바뀔 때만 다시
-      stDrawn = ST.color;
-      const box = $('stList'),
-        groups = {};
-      box.textContent = '';
-      OM_STANDEE.list().forEach(t => {
-        if (!groups[t.group]) {
-          box.append(el('div', 'stg', t.group));
-          groups[t.group] = el('div', 'sts');
-          box.append(groups[t.group]);
-        }
-        const b = el('button');
+    /* 12-25 망령 「스탠디 프레임은 종류가 더 여러개, 그리고 그것도 폴더 관리할 수 있는게 좋겠는데」: 프레임 폴더.
+       기본 폴더는 standee.js 의 g. 여기는 바꾼 것만 든다 — at 옮긴 프레임 · order 폴더 차례 · shut 접은 폴더 · mine 내 프레임(바탕 + 빛깔 돌리기) */
+    const STF = (() => {
+      const MINE = '내 프레임';
+      const F = Object.assign({ at: {}, order: [], shut: [], mine: [] }, ls.get('standFolders') || {});
+      let rev = 0;
+      const save = () => {
+        rev++;
+        ls.set('standFolders', F);
+      };
+      const all = () =>
+        OM_STANDEE.list().concat(F.mine.map(m => ({ id: m.id, name: m.n, group: MINE, sub: '', base: m.base, hue: m.hue, color: m.color })));
+      const folderOf = t => F.at[t.id] || t.group;
+      function folders() {
+        const names = F.order.slice();
+        all().forEach(t => names.includes(folderOf(t)) || names.push(folderOf(t)));
+        return names;
+      }
+      const inside = name => all().filter(t => folderOf(t) === name);
+      function toggle(name) {
+        F.shut = F.shut.includes(name) ? F.shut.filter(n => n !== name) : F.shut.concat(name);
+        save();
+      }
+      function addFolder(name) {
+        if (!name || folders().includes(name)) return false;
+        F.order = folders().concat(name);
+        save();
+        return true;
+      }
+      function move(id, name) {
+        const t = all().find(x => x.id === id);
+        if (!t) return;
+        if (name === t.group) delete F.at[id];
+        else F.at[id] = name;
+        F.shut = F.shut.filter(n => n !== name);
+        save();
+      }
+      function rename(old, name) {
+        if (!name || name === old || folders().includes(name)) return false;
+        const order = folders().map(n => (n === old ? name : n));
+        inside(old).forEach(t => (F.at[t.id] = name));
+        F.order = order;
+        F.shut = F.shut.map(n => (n === old ? name : n));
+        save();
+        return true;
+      }
+      /* 폴더 지우기: 옮겨 온 프레임은 제 폴더로 돌아간다. 원래 그 폴더의 것이 남으면 폴더도 남는다 */
+      function drop(name) {
+        inside(name).forEach(t => delete F.at[t.id]);
+        F.order = F.order.filter(n => n !== name);
+        save();
+      }
+      function shift(name, d) {
+        const order = folders(),
+          i = order.indexOf(name),
+          j = i + d;
+        if (i < 0 || j < 0 || j >= order.length) return;
+        [order[i], order[j]] = [order[j], order[i]];
+        F.order = order;
+        save();
+      }
+      function addMine(name, look) {
+        const id = 'u' + newId();
+        F.mine.push({ id, n: name, base: look.theme, hue: look.hue || 0, ...(look.theme === 'plain' ? { color: look.color } : {}) });
+        save();
+        return id;
+      }
+      function delMine(id) {
+        F.mine = F.mine.filter(m => m.id !== id);
+        delete F.at[id];
+        save();
+      }
+      function reset() {
+        F.at = {};
+        F.order = [];
+        F.shut = [];
+        save();
+      }
+      return {
+        all,
+        folderOf,
+        folders,
+        inside,
+        toggle,
+        addFolder,
+        move,
+        rename,
+        drop,
+        shift,
+        addMine,
+        delMine,
+        reset,
+        shut: n => F.shut.includes(n),
+        rev: () => rev
+      };
+    })();
+    const stPicked = () => STF.all().find(t => t.id === (ST.pick || ST.theme)) || STF.all().find(t => t.id === ST.theme);
+    let stDrawn = '',
+      stEditing = false;
+    function standButton(t) {
+      const b = el('button');
+      b.type = 'button';
+      b.dataset.v = t.id;
+      b.append(OM_STANDEE.sample(t.base || t.id, 120, t.color || ST.color, t.hue), el('span', null, t.name));
+      if (t.sub) b.append(el('small', null, t.sub));
+      return b;
+    }
+    function folderHead(name, n, open, at, last) {
+      const head = el('div', 'stg'),
+        fold = el('button', 'stfold', (open ? '▾ ' : '▸ ') + name);
+      fold.type = 'button';
+      fold.dataset.fold = name;
+      fold.setAttribute('aria-expanded', open ? 'true' : 'false');
+      fold.append(el('small', null, String(n)));
+      head.append(fold);
+      if (!stEditing) return head;
+      [
+        ['up', '↑', '위로', at === 0],
+        ['down', '↓', '아래로', at === last],
+        ['ren', '이름', '폴더 이름 바꾸기', false],
+        ['del', '×', '폴더 지우기 — 옮겨 온 프레임은 제 폴더로 돌아가요', false]
+      ].forEach(([act, text, title, off]) => {
+        const b = el('button', 'tiny', text);
         b.type = 'button';
-        b.dataset.v = t.id;
-        b.append(OM_STANDEE.sample(t.id, 120, ST.color), el('span', null, t.name));
-        groups[t.group].append(b);
+        b.dataset.fact = act;
+        b.dataset.folder = name;
+        b.title = title;
+        b.setAttribute('aria-label', name + ' ' + title);
+        b.disabled = off;
+        head.append(b);
       });
+      return head;
+    }
+    // 본보기는 목록이 달라질 때만 다시 그린다(빛깔 · 폴더 · 찾는 글 · 정리 모드). 접힌 폴더의 본보기는 그리지 않는다
+    function drawStandList() {
+      const find = $('stFind').value.trim().toLowerCase(),
+        key = [ST.color, STF.rev(), find, stEditing].join('|');
+      if (stDrawn === key) return;
+      stDrawn = key;
+      const box = $('stList'),
+        names = STF.folders();
+      box.textContent = '';
+      names.forEach((name, i) => {
+        const list = STF.inside(name).filter(t => !find || (t.name + ' ' + t.sub + ' ' + name).toLowerCase().includes(find));
+        if (find && !list.length) return;
+        const open = !!find || !STF.shut(name);
+        box.append(folderHead(name, list.length, open, i, names.length - 1));
+        if (!open) return;
+        const grid = el('div', 'sts');
+        grid.append(...list.map(standButton));
+        if (!list.length) grid.append(el('span', 'small muted', '비어 있어요 — 프레임을 고르고 「옮기기」'));
+        box.append(grid);
+      });
+      if (!box.children.length) box.append(el('span', 'small muted', '찾는 프레임이 없어요'));
+      $('stMove').replaceChildren(...names.map(n => new Option(n, n)));
+    }
+    function renameFolder(name) {
+      const head = [...$('stList').querySelectorAll('[data-fold]')].find(b => b.dataset.fold === name),
+        box = el('input');
+      box.type = 'text';
+      box.value = name;
+      box.maxLength = 20;
+      box.setAttribute('aria-label', name + ' 폴더의 새 이름');
+      let closed = false;
+      const done = ok => {
+        if (closed) return;
+        closed = true;
+        if (ok && !STF.rename(name, box.value.trim()) && box.value.trim() !== name) cutMsg('같은 이름의 폴더가 있거나 이름이 비었어요.', 'err');
+        stDrawn = '';
+        syncStand();
+      };
+      box.onkeydown = e => {
+        if (e.key === 'Enter') done(true);
+        if (e.key === 'Escape') done(false);
+      };
+      box.onblur = () => done(true);
+      head.replaceWith(box);
+      box.focus();
+      box.select();
+    }
+    const FOLDER_ACT = { up: n => STF.shift(n, -1), down: n => STF.shift(n, 1), ren: renameFolder, del: n => STF.drop(n) };
+    function pickStand(id) {
+      const t = STF.all().find(x => x.id === id);
+      if (!t) return;
+      Object.assign(ST, { theme: t.base || t.id, hue: t.hue || 0, pick: t.id }, t.color ? { color: t.color } : {});
+      $('stCol').value = ST.color;
+      setStand('pick', t.id);
     }
     function syncStand() {
       const on = isStand(),
@@ -1359,12 +1542,21 @@ self.onmessage = async ({ data: m }) => {
       $('standBox').hidden = !on;
       $('ringBox').hidden = on;
       if (!on) return;
+      const picked = stPicked();
       drawStandList();
-      press($('stList'), ST.theme);
+      press($('stList'), picked ? picked.id : '');
       press($('stPop'), ST.pop);
       press($('stBack'), ST.back);
-      $('stName').textContent = (OM_STANDEE.list().find(t => t.id === ST.theme) || {}).name || '';
+      $('stName').textContent = picked ? picked.name + (ST.hue && !picked.base ? ' · 빛깔 ' + ST.hue + '°' : '') : '';
       $('stColRow').hidden = ST.theme !== 'plain';
+      $('stHueRow').hidden = $('stHue').hidden = ST.theme === 'plain';
+      $('stHue').value = ST.hue || 0;
+      $('stHueV').textContent = ST.hue ? ST.hue + '°' : '그대로';
+      $('stMineRow').hidden = !(ST.hue || ST.theme === 'plain') || !!(picked && picked.base);
+      $('stEdit').setAttribute('aria-pressed', stEditing ? 'true' : 'false');
+      $('stEdBox').hidden = !stEditing;
+      $('stMineDel').hidden = !(picked && picked.base);
+      if (picked) $('stMove').value = STF.folderOf(picked);
       $('stBackColRow').hidden = ST.back !== 'color';
       $('stRimV').textContent = ST.rim ? String(ST.rim) : '없음';
       $('stHint').hidden = !it || !!it.mask || it.srcAlpha;
@@ -1377,7 +1569,47 @@ self.onmessage = async ({ data: m }) => {
     }
     $('stList').onclick = e => {
       const b = e.target.closest('button');
-      if (b) setStand('theme', b.dataset.v);
+      if (!b) return;
+      if (b.dataset.v) return pickStand(b.dataset.v);
+      if (b.dataset.fold) STF.toggle(b.dataset.fold);
+      else FOLDER_ACT[b.dataset.fact](b.dataset.folder);
+      if (b.dataset.fact !== 'ren') syncStand();
+    };
+    $('stFind').oninput = syncStand;
+    $('stEdit').onclick = () => {
+      stEditing = !stEditing;
+      syncStand();
+    };
+    $('stMoveGo').onclick = () => {
+      const t = stPicked();
+      if (t) STF.move(t.id, $('stMove').value);
+      syncStand();
+    };
+    $('stFolderAdd').onclick = () => {
+      const name = $('stFolderName').value.trim();
+      if (!STF.addFolder(name)) return cutMsg(name ? '같은 이름의 폴더가 있어요.' : '폴더 이름을 적어 주세요.', 'err');
+      $('stFolderName').value = '';
+      syncStand();
+    };
+    $('stReset').onclick = () => {
+      STF.reset();
+      syncStand();
+    };
+    $('stMineDel').onclick = () => {
+      const t = stPicked();
+      if (!t || !t.base) return;
+      STF.delMine(t.id);
+      setStand('pick', t.base);
+    };
+    $('stHue').oninput = e => {
+      ST.pick = ST.theme;
+      setStand('hue', +e.target.value);
+    };
+    $('stMineAdd').onclick = () => {
+      const name = $('stMineName').value.trim();
+      if (!name) return $('stMineName').focus();
+      $('stMineName').value = '';
+      setStand('pick', STF.addMine(name, ST));
     };
     $('stPop').onclick = e => {
       const b = e.target.closest('button');
@@ -1754,7 +1986,7 @@ self.onmessage = async ({ data: m }) => {
       function apply(p) {
         setShape(p.set.shape);
         Object.assign(co, p.set);
-        if (p.stand) Object.assign(ST, p.stand);
+        if (p.stand) Object.assign(ST, { hue: 0, pick: '' }, p.stand);
         const it = imgs[ci];
         if (it && it.auto && pose(it) === it.auto) setAuto(it, kindFor(p));
         syncSet();
@@ -1771,7 +2003,7 @@ self.onmessage = async ({ data: m }) => {
           old = aspect(it);
         try {
           Object.assign(co, p.set);
-          if (p.stand) Object.assign(ST, p.stand);
+          if (p.stand) Object.assign(ST, { hue: 0, pick: '' }, p.stand);
           if (byHand) it.cw *= Math.sqrt(aspect(it) / old);
           else {
             setAuto(it, kindFor(p));

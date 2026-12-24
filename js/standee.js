@@ -1,7 +1,7 @@
 /* 스탠디 프레임 — 아치 액자와 받침을 그리고, 인물만 액자 밖으로 나오게 한 장으로 합친다.
    12-16 망령 「대경기장 스탠디 좋던데 우리 토큰툴 따는거 스탠디 프레임도 지원하게 하자」 · 「아마존 플에 쓰일법한 스탠디 프레임도 미리 여러개」
    쓰는 곳: cutter/index.html(포트레이트 따기). PC 의 업로더 화면.html 에도 이 파일이 통째로 들어 있다 — 고칠 때는 같이.
-   OM_STANDEE.render({ w, theme, color, back, backCol, pop, rim, figure(ctx), photo(ctx) }) → 정사각 캔버스
+   OM_STANDEE.render({ w, theme, color, hue, back, backCol, pop, rim, figure(ctx), photo(ctx) }) → 정사각 캔버스
      figure = 배경을 지운 인물을 그리는 함수, photo = 배경이 있는 원본을 그리는 함수(없으면 null). 둘 다 한 변이 w 인 판에 그린다
    자리는 전부 한 변을 1 로 본 비율이다. 새 프레임은 THEMES 에 한 줄(재료 · 무늬 함수)을 더하면 된다 */
 'use strict';
@@ -237,6 +237,123 @@ window.OM_STANDEE = (() => {
     });
   };
 
+  /* 12-25 망령 「스탠디 프레임은 종류가 더 여러개」: 새 프레임들이 쓰는 조각. 전부 +x 가 바깥쪽 */
+  const flame = (outer, inner) => ctx => {
+    const lick = (k, fill) => {
+      ctx.beginPath();
+      ctx.moveTo(0, -0.5 * k);
+      ctx.quadraticCurveTo(1.1 * k, -0.6 * k, 2 * k, 0.12 * k);
+      ctx.quadraticCurveTo(0.9 * k, 0.2 * k, 0, 0.5 * k);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    };
+    lick(1, outer);
+    lick(0.55, inner);
+  };
+  const star =
+    (fill, n = 4, deep = 0.38) =>
+    ctx => {
+      const pts = [];
+      for (let i = 0; i < n * 2; i++) {
+        const r = i % 2 ? deep : 1;
+        const a = (i / (n * 2)) * TAU - Math.PI / 2;
+        pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+      }
+      shape(ctx, pts, fill);
+    };
+  const wave = (fill, foam) => ctx => {
+    ctx.beginPath();
+    ctx.moveTo(-1, 0.4);
+    ctx.quadraticCurveTo(-0.2, -1.2, 0.8, -0.2);
+    ctx.quadraticCurveTo(0.2, -0.3, 0.1, 0.4);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    dot(ctx, 0.75, -0.25, 0.2, foam);
+  };
+  const scale = (fill, line) => ctx => {
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, -Math.PI / 2, Math.PI / 2);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 0.14;
+    ctx.stroke();
+  };
+  const block = (fill, line) => ctx =>
+    shape(
+      ctx,
+      [
+        [-0.8, -1],
+        [0.8, -1],
+        [0.8, 1],
+        [-0.8, 1]
+      ],
+      fill,
+      line,
+      0.14
+    );
+  const bolt = fill => ctx =>
+    shape(
+      ctx,
+      [
+        [0, -0.3],
+        [0.9, -0.5],
+        [0.7, -0.05],
+        [1.9, -0.2],
+        [0.6, 0.55],
+        [0.8, 0.1],
+        [0, 0.3]
+      ],
+      fill
+    );
+  const moon = fill => ctx => {
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, Math.PI / 2, Math.PI * 1.5);
+    ctx.quadraticCurveTo(-0.9, 0, 0, 1);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  const cross = fill => ctx => {
+    ctx.fillStyle = fill;
+    ctx.fillRect(-0.2, -1, 0.4, 2);
+    ctx.fillRect(-0.68, -0.48, 1.36, 0.4);
+  };
+  const butterfly = (wing, body) => ctx => {
+    [-1, 1].forEach(s => {
+      ctx.fillStyle = wing;
+      ctx.beginPath();
+      ctx.ellipse(s * 0.55, -0.3, 0.56, 0.42, s * 0.5, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(s * 0.4, 0.36, 0.36, 0.28, -s * 0.4, 0, TAU);
+      ctx.fill();
+    });
+    ctx.fillStyle = body;
+    ctx.fillRect(-0.07, -0.5, 0.14, 1);
+  };
+  const crown = (fill, line) => ctx => {
+    shape(
+      ctx,
+      [
+        [-1, 0.5],
+        [-1, -0.4],
+        [-0.5, 0.05],
+        [0, -0.7],
+        [0.5, 0.05],
+        [1, -0.4],
+        [1, 0.5]
+      ],
+      fill,
+      line,
+      0.1
+    );
+    [-1, 0, 1].forEach(x => dot(ctx, x, x ? -0.46 : -0.76, 0.15, fill));
+  };
+
   /* ----- 바탕: 아치 띠 · 받침 ----- */
   function strokeArch(ctx, inset, lw, style) {
     archPath(ctx, inset);
@@ -320,6 +437,7 @@ window.OM_STANDEE = (() => {
     });
   }
   const baseMid = G.baseTop + G.baseH / 2;
+  const archTop = G.spring - G.hw;
   /* 받침 가운데를 비우고 좌우로 고르게 n 쌍 */
   function basePairs(n, from, to, fn) {
     for (let i = 0; i < n; i++) {
@@ -337,11 +455,12 @@ window.OM_STANDEE = (() => {
   }
 
   /* ----- 프레임 표 -----
-     g 묶음 · n 이름 · m 재료 빛깔 · sky 창 안 빛깔(위 → 아래) · foot 받침 꼴 · arch(아치 무늬 — 인물 뒤) · plinth(받침 무늬 — 인물 앞) */
+     g 묶음(폴더) · n 이름 · s 주인(있으면) · m 재료 빛깔 · sky 창 안 빛깔(위 → 아래) · foot 받침 꼴 · arch(아치 무늬 — 인물 뒤) · plinth(받침 무늬 — 인물 앞) */
   const THEMES = {
     night: {
       g: '대경기장',
       n: '밤의 성채',
+      s: '골리아스',
       m: { edge: '#0b0b12', mid: '#1d1e2b', light: '#3b3d52', dark: '#101019', inner: '#9c2430' },
       sky: ['#5f6b8d', '#1a1d33'],
       foot: 'point',
@@ -361,6 +480,7 @@ window.OM_STANDEE = (() => {
     meadow: {
       g: '대경기장',
       n: '들꽃 나무',
+      s: '민나',
       m: { edge: '#3a2415', mid: '#7a5233', light: '#b48a5d', dark: '#4e321d' },
       sky: ['#dff0c8', '#7fa871'],
       foot: 'board',
@@ -381,6 +501,7 @@ window.OM_STANDEE = (() => {
     bramble: {
       g: '대경기장',
       n: '보라 가시',
+      s: '라크리마',
       m: { edge: '#190b24', mid: '#3d2053', light: '#7c4a9e', dark: '#26123a', inner: '#b04be0' },
       sky: ['#b99ec6', '#3a2447'],
       foot: 'board',
@@ -404,6 +525,7 @@ window.OM_STANDEE = (() => {
     temple: {
       g: '대경기장',
       n: '백색 신전',
+      s: '아우렐',
       m: { edge: '#a58b55', mid: '#efe7d2', light: '#fffdf4', dark: '#cdbf9a', inner: '#cfa549' },
       sky: ['#a9d6f2', '#e7f3ef'],
       foot: 'board',
@@ -695,6 +817,360 @@ window.OM_STANDEE = (() => {
         at(c, G.cx, baseMid, -2.39, 0.0165, leaf('#8cc46a', '#2e5a2b'));
       }
     },
+    arena: {
+      g: '대경기장',
+      n: '검투 모래',
+      m: { edge: '#2a1a0c', mid: '#a8763a', light: '#e8c88a', dark: '#6a4520', inner: '#c0282e' },
+      sky: ['#f6e2b8', '#c98a4a'],
+      foot: 'board',
+      arch(c) {
+        along(26).forEach(p => at(c, p.x, p.y, 0, 0.0056, rivet('#f3dca8', '#5a3a18')));
+        along(44, G.band * 0.5).forEach(p => {
+          const d = Math.abs(p.i - 21.5);
+          if (d > 9 || d < 1) return;
+          at(c, p.x, p.y, p.a + (p.i < 21.5 ? -1 : 1) * 0.95, 0.0125, leaf(p.i % 2 ? '#c9a23a' : '#e6c55a', '#6a4520'));
+        });
+        at(c, G.cx, archTop, 0, 0.02, diamond('#c0282e', '#f3dca8'));
+      },
+      plinth(c) {
+        c.fillStyle = '#c0282e';
+        c.fillRect(G.cx - G.baseHw, baseMid + G.baseH * 0.28, G.baseHw * 2, 0.003);
+        basePairs(6, 0.06, 0.29, x => at(c, x, baseMid, 0, 0.0075, rivet('#f3dca8', '#5a3a18')));
+        at(c, G.cx, baseMid, 0, 0.021, diamond('#c0282e', '#f3dca8'));
+      }
+    },
+    ember: {
+      g: '원소',
+      n: '불꽃',
+      m: { edge: '#1c0906', mid: '#5a1f10', light: '#c2552a', dark: '#34110a', inner: '#ffb13b' },
+      sky: ['#ffd9a0', '#7a1c0c'],
+      foot: 'rough',
+      arch(c) {
+        glow(c, '#ff7a1e', 0.025, () =>
+          along(30, G.band * 0.3).forEach(p =>
+            at(c, p.x, p.y, p.a + (p.i % 2 ? 0.35 : -0.35), 0.011 + ((p.i * 5) % 3) * 0.004, flame(p.i % 2 ? '#ff7a1e' : '#e8421a', '#ffe38a'))
+          )
+        );
+        glow(c, '#ffb13b', 0.02, () => motes(c, 41, 16, '#ffd27a', 0.0035));
+      },
+      plinth(c) {
+        grain(c, 0, 'rough', 'rgba(20,5,0,.6)', 30);
+        glow(c, '#ff7a1e', 0.02, () =>
+          basePairs(5, 0.075, 0.285, (x, s, i) =>
+            at(c, x, G.baseTop + G.baseH * 0.78, -Math.PI / 2 + s * 0.18, 0.0125 - (i % 2) * 0.003, flame('#ff7a1e', '#ffe38a'))
+          )
+        );
+        glow(c, '#ffb13b', 0.03, () => at(c, G.cx, baseMid, 0, 0.021, diamond('#ffb13b', '#fff1c0')));
+      }
+    },
+    frost: {
+      g: '원소',
+      n: '서리',
+      m: { edge: '#0e2233', mid: '#3f6f8f', light: '#c9eefc', dark: '#1f445c', inner: '#e8fbff' },
+      sky: ['#f2fbff', '#6fa9cf'],
+      foot: 'point',
+      arch(c) {
+        glow(c, '#bfeaff', 0.018, () =>
+          along(26, G.band * 0.2).forEach(p =>
+            at(
+              c,
+              p.x,
+              p.y,
+              p.a + ((p.i * 3) % 5) * 0.2 - 0.4,
+              0.009 + ((p.i * 7) % 4) * 0.0034,
+              crystal('#ffffff', p.i % 2 ? '#a8e0f5' : '#7cc4e6', '#3f86ad')
+            )
+          )
+        );
+        along(7).forEach(p => at(c, p.x, p.y, 0, 0.012, star('#ffffff', 6, 0.42)));
+        motes(c, 23, 18, 'rgba(255,255,255,.9)', 0.003);
+      },
+      plinth(c) {
+        basePairs(5, 0.07, 0.285, (x, s, i) => at(c, x, baseMid, 0, i % 2 ? 0.008 : 0.012, star('#e8fbff', 6, 0.42)));
+        glow(c, '#bfeaff', 0.03, () => at(c, G.cx, baseMid, 0, 0.022, diamond('#e8fbff', '#3f86ad')));
+      }
+    },
+    storm: {
+      g: '원소',
+      n: '번개',
+      m: { edge: '#0c0f1f', mid: '#2b3358', light: '#7f8fd0', dark: '#171b36', inner: '#ffe45c' },
+      sky: ['#8fa0d8', '#1a1d3d'],
+      foot: 'point',
+      arch(c) {
+        along(40).forEach(p => at(c, p.x, p.y, 0, 0.0042, rivet('#aab6ee', '#171b36')));
+        glow(c, '#ffe45c', 0.025, () =>
+          along(14, G.band * 0.5).forEach(p => at(c, p.x, p.y, p.a + (p.i % 2 ? 0.4 : -0.4), 0.013 + (p.i % 3) * 0.004, bolt('#fff3a0')))
+        );
+      },
+      plinth(c) {
+        glow(c, '#ffe45c', 0.02, () => basePairs(4, 0.09, 0.27, (x, s) => at(c, x, baseMid, s > 0 ? 0 : Math.PI, 0.013, bolt('#fff3a0'))));
+        glow(c, '#ffe45c', 0.03, () => at(c, G.cx, baseMid, 0, 0.021, diamond('#ffe45c', '#ffffff')));
+      }
+    },
+    tide: {
+      g: '원소',
+      n: '파도',
+      m: { edge: '#07263a', mid: '#1b6a8c', light: '#7fd6e8', dark: '#0f4560', inner: '#e2fbff' },
+      sky: ['#d5fbff', '#1f7aa8'],
+      foot: 'round',
+      arch(c) {
+        along(26, G.band * 0.35).forEach(p => at(c, p.x, p.y, p.a + Math.PI / 2, 0.0135, wave(p.i % 2 ? '#3fb0d0' : '#2a8fb8', '#ffffff')));
+        glow(c, '#c8f6ff', 0.02, () => along(9).forEach(p => dot(c, p.x, p.y, 0.006, '#f4feff')));
+        motes(c, 57, 12, 'rgba(210,248,255,.85)', 0.004);
+      },
+      plinth(c) {
+        basePairs(6, 0.06, 0.28, (x, s, i) => at(c, x, baseMid + 0.006, 0, 0.012, wave(i % 2 ? '#7fd6e8' : '#3fb0d0', '#ffffff')));
+        glow(c, '#c8f6ff', 0.03, () => dot(c, G.cx, baseMid, 0.014, '#f4feff'));
+      }
+    },
+    stone: {
+      g: '원소',
+      n: '바위',
+      m: { edge: '#1e1b17', mid: '#6b6257', light: '#aaa091', dark: '#3f3931' },
+      sky: ['#d9d2c4', '#6b6257'],
+      foot: 'rough',
+      arch(c) {
+        along(24).forEach(p => at(c, p.x, p.y, p.a, 0.0155, block(p.i % 2 ? '#7b7164' : '#5d554b', '#1e1b17')));
+        along(11, 0.006).forEach(p => at(c, p.x, p.y, p.a + (p.i % 2 ? 0.9 : -0.9), 0.009, leaf('#6f8f4a', 'rgba(25,45,15,.7)')));
+      },
+      plinth(c) {
+        grain(c, 0, 'rough', 'rgba(20,16,10,.55)', 36);
+        basePairs(4, 0.09, 0.28, x => at(c, x, baseMid, 0, 0.011, diamond('#8f8576', '#1e1b17')));
+        ring(c, G.cx, baseMid, 0.016, '#d9d2c4', 0.003);
+        dot(c, G.cx, baseMid, 0.006, '#d9d2c4');
+      }
+    },
+    gale: {
+      g: '원소',
+      n: '바람',
+      m: { edge: '#2c4a44', mid: '#7fb9a8', light: '#e2fff4', dark: '#4c8274', inner: '#ffffff' },
+      sky: ['#f3fff8', '#8fd0c0'],
+      foot: 'round',
+      arch(c) {
+        along(26, 0.004).forEach(p =>
+          at(c, p.x, p.y, p.a + (p.i % 2 ? 1 : -1) * 1.05, 0.013 + (p.i % 3) * 0.002, leaf(p.i % 2 ? '#ffffff' : '#c8f0e2', 'rgba(60,110,100,.6)'))
+        );
+        crest(c, [-0.9, -0.45, 0, 0.45, 0.9], 0.024, leaf('#ffffff', 'rgba(60,110,100,.7)'));
+        motes(c, 91, 14, 'rgba(255,255,255,.9)', 0.003);
+      },
+      plinth(c) {
+        basePairs(5, 0.06, 0.26, (x, s, i) =>
+          at(c, x, baseMid, (s > 0 ? 0 : Math.PI) + (i % 2 ? 0.4 : -0.4), 0.011, leaf('#e2fff4', 'rgba(60,110,100,.7)'))
+        );
+        glow(c, '#ffffff', 0.03, () => dot(c, G.cx, baseMid, 0.012, '#ffffff'));
+      }
+    },
+    holy: {
+      g: '신앙 · 마법',
+      n: '성광',
+      m: { edge: '#8a6a1f', mid: '#f3d98a', light: '#fff8d8', dark: '#c9a548', inner: '#ffffff' },
+      sky: ['#fffbe0', '#f0c96a'],
+      foot: 'board',
+      arch(c) {
+        glow(c, '#fff2a8', 0.03, () => crest(c, [-1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2], 0.034, thorn('#fff2a8')));
+        along(40).forEach(p => dot(c, p.x, p.y, p.i % 2 ? 0.0028 : 0.0042, '#ffffff'));
+        glow(c, '#ffffff', 0.03, () => at(c, G.cx, archTop - 0.004, 0, 0.022, cross('#ffffff')));
+      },
+      plinth(c) {
+        basePairs(5, 0.07, 0.285, (x, s, i) => at(c, x, baseMid, 0, i % 2 ? 0.007 : 0.011, star('#ffffff', 4)));
+        at(c, G.cx, baseMid, 0, 0.022, cross('#8a6a1f'));
+        at(c, G.cx, baseMid, 0, 0.018, cross('#ffffff'));
+      }
+    },
+    shadow: {
+      g: '신앙 · 마법',
+      n: '그림자',
+      m: { edge: '#050508', mid: '#1b1a26', light: '#4a4763', dark: '#0c0c13', inner: '#7d5cff' },
+      sky: ['#6e6a8c', '#0d0c18'],
+      foot: 'point',
+      arch(c) {
+        along(32, G.band * 0.3).forEach(p =>
+          at(c, p.x, p.y, p.a + (p.i % 2 ? 0.55 : -0.55), 0.016 + (p.i % 3) * 0.005, thorn(p.i % 2 ? '#1b1a26' : '#2a2840'))
+        );
+        glow(c, '#7d5cff', 0.03, () => at(c, G.cx, archTop - 0.006, 0.5, 0.024, moon('#cfc4ff')));
+        glow(c, '#7d5cff', 0.02, () => motes(c, 13, 14, '#b9a8ff', 0.0032));
+      },
+      plinth(c) {
+        basePairs(5, 0.07, 0.28, (x, s, i) => at(c, x, baseMid, 0, i % 2 ? 0.006 : 0.01, diamond(i % 2 ? '#4a4763' : '#7d5cff')));
+        glow(c, '#7d5cff', 0.03, () => at(c, G.cx, baseMid, 0.5, 0.02, moon('#cfc4ff')));
+      }
+    },
+    arcane: {
+      g: '신앙 · 마법',
+      n: '비전',
+      m: { edge: '#10143a', mid: '#2f3f9a', light: '#8fa6ff', dark: '#1a2260', inner: '#7df0ff' },
+      sky: ['#c9d6ff', '#1d2a78'],
+      foot: 'board',
+      arch(c) {
+        along(48).forEach(p => dot(c, p.x, p.y, p.i % 2 ? 0.0024 : 0.004, p.i % 2 ? '#8fa6ff' : '#e6faff'));
+        glow(c, '#7df0ff', 0.025, () => {
+          along(11, G.band * 0.9).forEach(p => at(c, p.x, p.y, p.i * 0.4, 0.0115, star('#e6faff', 4)));
+          ring(c, G.cx, archTop, 0.03, '#7df0ff', 0.003);
+          at(c, G.cx, archTop, 0, 0.02, star('#ffffff', 4));
+          motes(c, 71, 14, '#aef6ff', 0.003);
+        });
+      },
+      plinth(c) {
+        c.strokeStyle = '#7df0ff';
+        c.lineWidth = 0.0022;
+        c.strokeRect(G.cx - G.baseHw + 0.012, G.baseTop + 0.013, G.baseHw * 2 - 0.024, G.baseH - 0.026);
+        basePairs(4, 0.09, 0.27, (x, s, i) => at(c, x, baseMid, 0, i % 2 ? 0.007 : 0.01, star('#e6faff', 4)));
+        glow(c, '#7df0ff', 0.03, () => {
+          ring(c, G.cx, baseMid, 0.018, '#7df0ff', 0.003);
+          at(c, G.cx, baseMid, 0, 0.013, star('#ffffff', 4));
+        });
+      }
+    },
+    fey: {
+      g: '신앙 · 마법',
+      n: '요정',
+      m: { edge: '#4a2347', mid: '#b56bb0', light: '#ffd3f5', dark: '#7a3f77', inner: '#fff2a8' },
+      sky: ['#ffe9fb', '#c79be8'],
+      foot: 'round',
+      arch(c) {
+        along(40).forEach(p => at(c, p.x, p.y, p.a + (p.i % 2 ? 0.9 : -0.9), 0.0078, leaf(p.i % 3 ? '#9ad08a' : '#d6f0a8', 'rgba(40,80,40,.55)')));
+        along(9).forEach(p => at(c, p.x, p.y, p.a + Math.PI / 2, 0.0125, flower('#ffb3e6', '#fff2a8')));
+        [-1, 1].forEach(s => at(c, G.cx + s * 0.335, 0.24, s * 0.4, 0.02, butterfly('#ffe08a', '#7a3f77')));
+        glow(c, '#fff2a8', 0.02, () => motes(c, 37, 14, '#fff7c8', 0.003));
+      },
+      plinth(c) {
+        basePairs(5, 0.07, 0.27, (x, s, i) =>
+          i % 2
+            ? at(c, x, baseMid, 0, 0.011, flower('#ffb3e6', '#fff2a8'))
+            : at(c, x, baseMid, s > 0 ? -0.5 : Math.PI + 0.5, 0.01, leaf('#9ad08a', 'rgba(40,80,40,.7)'))
+        );
+        at(c, G.cx, baseMid, 0, 0.022, butterfly('#ffe08a', '#7a3f77'));
+      }
+    },
+    infernal: {
+      g: '신앙 · 마법',
+      n: '지옥불',
+      m: { edge: '#120305', mid: '#4a0e14', light: '#a8323a', dark: '#28070b', inner: '#ff5a2a' },
+      sky: ['#ff9a6a', '#3a0508'],
+      foot: 'point',
+      arch(c) {
+        along(28, G.band * 0.4).forEach(p => at(c, p.x, p.y, p.a + (p.i % 2 ? 0.3 : -0.3), 0.017, thorn(p.i % 2 ? '#28070b' : '#4a0e14')));
+        glow(c, '#ff5a2a', 0.025, () => along(7).forEach(p => at(c, p.x, p.y, p.a + Math.PI / 2, 0.012, diamond('#ff8a3a', '#28070b'))));
+        [-1, 1].forEach(s => horn(c, s, '#28070b', '#a8323a'));
+      },
+      plinth(c) {
+        basePairs(5, 0.07, 0.275, (x, s) => at(c, x, baseMid, s > 0 ? 0 : Math.PI, 0.0115, thorn('#a8323a')));
+        glow(c, '#ff5a2a', 0.03, () => at(c, G.cx, baseMid, 0, 0.022, diamond('#ff8a3a', '#ffe0b0')));
+      }
+    },
+    dragon: {
+      g: '신앙 · 마법',
+      n: '용 비늘',
+      m: { edge: '#0c2418', mid: '#1f6a45', light: '#6fd09a', dark: '#124030', inner: '#ffd76a' },
+      sky: ['#d8ffe6', '#145038'],
+      foot: 'point',
+      arch(c) {
+        along(36).forEach(p => at(c, p.x, p.y, p.a, 0.0165, scale(p.i % 2 ? '#2a8a5a' : '#1f6a45', '#0c2418')));
+        glow(c, '#ffd76a', 0.02, () => along(7).forEach(p => dot(c, p.x, p.y, 0.0055, '#ffe9a0')));
+        [-1, 1].forEach(s => at(c, G.cx + s * 0.075, archTop - 0.004, -Math.PI / 2 + s * 0.55, 0.017, tusk('#f3e6c0', '#6b5a2a')));
+      },
+      plinth(c) {
+        basePairs(7, 0.05, 0.29, (x, s, i) =>
+          at(c, x, G.baseTop + G.baseH * 0.86, -Math.PI / 2, 0.015, scale(i % 2 ? '#2a8a5a' : '#6fd09a', '#0c2418'))
+        );
+        glow(c, '#ffd76a', 0.03, () => at(c, G.cx, baseMid, 0, 0.022, diamond('#ffd76a', '#fff6d0')));
+      }
+    },
+    dungeon: {
+      g: '모험',
+      n: '던전',
+      m: { edge: '#14161a', mid: '#4a4f58', light: '#8b93a0', dark: '#2a2e35', inner: '#ff9d3a' },
+      sky: ['#7d848f', '#20232a'],
+      foot: 'board',
+      arch(c) {
+        along(26).forEach(p => at(c, p.x, p.y, p.a, 0.0148, block(p.i % 2 ? '#5a606b' : '#444a54', '#14161a')));
+        [-1, 1].forEach(s => {
+          const x = G.cx + s * (G.hw + 0.034);
+          c.fillStyle = '#2a2e35';
+          c.fillRect(x - 0.006, 0.5, 0.012, 0.05);
+          glow(c, '#ff9d3a', 0.035, () => at(c, x, 0.5, -Math.PI / 2, 0.02, flame('#ff8a2a', '#ffe38a')));
+        });
+      },
+      plinth(c) {
+        c.fillStyle = 'rgba(10,12,15,.55)';
+        c.fillRect(G.cx - G.baseHw, baseMid - 0.001, G.baseHw * 2, 0.0022);
+        basePairs(5, 0.07, 0.295, x => at(c, x, baseMid, 0, 0.008, rivet('#aab1bd', '#20232a')));
+        ring(c, G.cx, baseMid, 0.016, '#ff9d3a', 0.003);
+        dot(c, G.cx, baseMid, 0.006, '#ff9d3a');
+      }
+    },
+    tavern: {
+      g: '모험',
+      n: '여관',
+      m: { edge: '#2a1608', mid: '#8a5a2c', light: '#d09a5a', dark: '#5a3718', inner: '#ffd27a' },
+      sky: ['#ffe6b0', '#a8642a'],
+      foot: 'board',
+      arch(c) {
+        grain(c, 0, 'board', 'rgba(40,20,5,.5)', 50);
+        along(12).forEach(p => at(c, p.x, p.y, 0, 0.0066, rivet('#ffe0a0', '#6a4a18')));
+        c.fillStyle = '#2a1608';
+        c.fillRect(G.cx - 0.002, archTop, 0.004, 0.03);
+        glow(c, '#ffd27a', 0.04, () => at(c, G.cx, archTop + 0.04, 0, 0.014, hex('#ffe9a8', '#6a4a18')));
+      },
+      plinth(c) {
+        c.fillStyle = 'rgba(40,20,5,.45)';
+        c.fillRect(G.cx - G.baseHw, baseMid - 0.001, G.baseHw * 2, 0.0022);
+        basePairs(3, 0.12, 0.3, x => [-0.015, 0.015].forEach(d => at(c, x, baseMid + d, 0, 0.0055, rivet('#ffe0a0', '#6a4a18'))));
+        at(c, G.cx, baseMid, 0, 0.021, hex('#ffd27a', '#2a1608'));
+      }
+    },
+    royal: {
+      g: '모험',
+      n: '왕궁',
+      m: { edge: '#3a2a08', mid: '#d4a72c', light: '#fff0a8', dark: '#8f6c14', inner: '#b3202e' },
+      sky: ['#fbe9ef', '#8f1f3a'],
+      foot: 'board',
+      arch(c) {
+        along(44).forEach(p => dot(c, p.x, p.y, 0.003, '#fff6cf'));
+        along(11).forEach(p => at(c, p.x, p.y, p.a + Math.PI / 2, 0.0125, diamond(p.i % 2 ? '#2f6fd8' : '#d0283a', '#fff0a8')));
+        at(c, G.cx, archTop - 0.02, 0, 0.032, crown('#ffd84a', '#8f6c14'));
+        dot(c, G.cx, archTop - 0.016, 0.006, '#d0283a');
+      },
+      plinth(c) {
+        c.strokeStyle = '#8f6c14';
+        c.lineWidth = 0.0025;
+        c.strokeRect(G.cx - G.baseHw + 0.012, G.baseTop + 0.013, G.baseHw * 2 - 0.024, G.baseH - 0.026);
+        basePairs(4, 0.09, 0.27, (x, s, i) => at(c, x, baseMid, 0, 0.011, diamond(i % 2 ? '#2f6fd8' : '#d0283a', '#fff0a8')));
+        at(c, G.cx, baseMid + 0.002, 0, 0.024, crown('#fff0a8', '#3a2a08'));
+      }
+    },
+    grave: {
+      g: '모험',
+      n: '묘지',
+      m: { edge: '#0f1512', mid: '#44524a', light: '#8fa397', dark: '#25302a', inner: '#9dffb0' },
+      sky: ['#b7c9bd', '#1d2a24'],
+      foot: 'rough',
+      arch(c) {
+        grain(c, 0, 'rough', 'rgba(8,14,10,.6)', 48);
+        along(12, G.band * 0.5).forEach(p => at(c, p.x, p.y, p.a + (p.i % 2 ? 0.5 : -0.5), 0.012, thorn('#25302a')));
+        at(c, G.cx, archTop - 0.008, 0, 0.024, skull('#e6ead9', '#1d2a24'));
+        glow(c, '#9dffb0', 0.03, () => motes(c, 5, 12, '#c9ffd4', 0.0036));
+      },
+      plinth(c) {
+        basePairs(3, 0.11, 0.28, x => at(c, x, baseMid - 0.002, 0, 0.012, skull('#cfd6c4', '#1d2a24')));
+        at(c, G.cx, baseMid, 0, 0.022, cross('#e6ead9'));
+      }
+    },
+    desert: {
+      g: '모험',
+      n: '사막',
+      m: { edge: '#4a2c10', mid: '#d9a45a', light: '#ffe3a8', dark: '#a06a2c', inner: '#2fb8b0' },
+      sky: ['#fff0c2', '#f0a04a'],
+      foot: 'board',
+      arch(c) {
+        along(38).forEach(p => at(c, p.x, p.y, p.a + Math.PI / 2, p.i % 2 ? 0.0056 : 0.0082, diamond(p.i % 2 ? '#c2502a' : '#2fb8b0', '#4a2c10')));
+        sun(c, G.cx, archTop, 0.024);
+      },
+      plinth(c) {
+        basePairs(7, 0.055, 0.29, (x, s, i) => at(c, x, baseMid, 0, 0.0095, diamond(i % 2 ? '#2fb8b0' : '#c2502a', '#4a2c10')));
+        sun(c, G.cx, baseMid, 0.017);
+      }
+    },
     plain: {
       g: '기본',
       n: '단색',
@@ -720,6 +1196,18 @@ window.OM_STANDEE = (() => {
   };
 
   /* ----- 프레임 여럿이 같이 쓰는 큰 무늬 ----- */
+  /* 액자 양옆에 떠 있는 작은 점(불티 · 눈 · 반딧불) */
+  function motes(c, seed, n, col, r) {
+    const R = seeded(seed);
+    for (let i = 0; i < n; i++) {
+      const s = i % 2 ? 1 : -1;
+      dot(c, G.cx + s * (0.31 + R() * 0.14), 0.12 + R() * 0.74, r * (0.5 + R()), col);
+    }
+  }
+  /* 아치 꼭대기에서 부채꼴로 뻗는 조각 */
+  function crest(c, angles, size, draw) {
+    angles.forEach(a => at(c, G.cx, G.spring - G.hw, -Math.PI / 2 + a, size - Math.abs(a) * size * 0.18, draw));
+  }
   function ring(c, x, y, r, col, lw) {
     c.beginPath();
     c.arc(x, y, r, 0, TAU);
@@ -864,11 +1352,55 @@ window.OM_STANDEE = (() => {
   function material(T, color) {
     return T.m || { edge: tint(color, -0.65), mid: color, light: tint(color, 0.45), dark: tint(color, -0.4) };
   }
+  /* 12-25 망령 「스탠디 프레임은 종류가 더 여러개」: 빛깔 돌리기(내 프레임). 색상환을 deg 만큼 — 점마다 같은 행렬을 곱한다 */
+  function hueMatrix(deg) {
+    const a = (deg * Math.PI) / 180;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    return [
+      0.213 + c * 0.787 - s * 0.213,
+      0.715 - c * 0.715 - s * 0.715,
+      0.072 - c * 0.072 + s * 0.928,
+      0.213 - c * 0.213 + s * 0.143,
+      0.715 + c * 0.285 + s * 0.14,
+      0.072 - c * 0.072 - s * 0.283,
+      0.213 - c * 0.213 - s * 0.787,
+      0.715 - c * 0.715 + s * 0.715,
+      0.072 + c * 0.928 + s * 0.072
+    ];
+  }
+  function spinRgb(m, r, g, b) {
+    return [m[0] * r + m[1] * g + m[2] * b, m[3] * r + m[4] * g + m[5] * b, m[6] * r + m[7] * g + m[8] * b];
+  }
+  function spinHex(hex6, deg) {
+    const n = parseInt(hex6.slice(1), 16);
+    return (
+      'rgb(' +
+      spinRgb(hueMatrix(deg), n >> 16, (n >> 8) & 255, n & 255)
+        .map(v => Math.max(0, Math.min(255, Math.round(v))))
+        .join(',') +
+      ')'
+    );
+  }
+  function spinCanvas(c, deg) {
+    const ctx = c.getContext('2d');
+    const im = ctx.getImageData(0, 0, c.width, c.height);
+    const d = im.data;
+    const m = hueMatrix(deg);
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const v = spinRgb(m, d[i], d[i + 1], d[i + 2]);
+      d[i] = v[0];
+      d[i + 1] = v[1];
+      d[i + 2] = v[2];
+    }
+    ctx.putImageData(im, 0, 0);
+  }
   /* 액자(뒤) · 받침(앞)은 빛깔 · 크기가 같으면 다시 그리지 않는다 — 끌어 움직이는 동안 인물만 새로 그린다 */
   const kept = new Map();
-  function layer(id, color, w, part) {
+  function layer(id, color, w, part, hue) {
     const T = THEMES[id];
-    const key = [id, T.m ? '' : color, w, part].join('|');
+    const key = [id, T.m ? '' : color, w, part, hue || 0].join('|');
     if (kept.has(key)) return kept.get(key);
     const c = canvas(w);
     const ctx = c.getContext('2d');
@@ -892,7 +1424,8 @@ window.OM_STANDEE = (() => {
       base(ctx, m, T.foot);
       T.plinth(ctx, m);
     }
-    if (kept.size > 40) kept.clear();
+    if (hue) spinCanvas(c, hue);
+    if (kept.size > 160) kept.clear();
     kept.set(key, c);
     return c;
   }
@@ -906,8 +1439,8 @@ window.OM_STANDEE = (() => {
     if (o.back === 'color') ctx.fillStyle = o.backCol;
     else {
       const g = ctx.createLinearGradient(0, w * (G.spring - G.hw), 0, w * G.floor);
-      g.addColorStop(0, T.sky[0]);
-      g.addColorStop(1, T.sky[1]);
+      g.addColorStop(0, o.hue ? spinHex(T.sky[0], o.hue) : T.sky[0]);
+      g.addColorStop(1, o.hue ? spinHex(T.sky[1], o.hue) : T.sky[1]);
       ctx.fillStyle = g;
     }
     ctx.fillRect(0, 0, w, w);
@@ -955,7 +1488,7 @@ window.OM_STANDEE = (() => {
       ctx.drawImage(fig, 0, 0);
       ctx.restore();
     }
-    ctx.drawImage(layer(id, o.color, w, 'arch'), 0, 0);
+    ctx.drawImage(layer(id, o.color, w, 'arch', o.hue), 0, 0);
     if (o.pop !== 'none') {
       ctx.save();
       popClip(ctx, w, o.pop);
@@ -965,13 +1498,14 @@ window.OM_STANDEE = (() => {
       ctx.drawImage(fig, 0, 0);
       ctx.restore();
     }
-    ctx.drawImage(layer(id, o.color, w, 'base'), 0, 0);
+    ctx.drawImage(layer(id, o.color, w, 'base', o.hue), 0, 0);
     return c;
   }
   /* 고르기 칸에 쓰는 작은 본보기(인물 없이) */
-  function sample(id, w, color) {
-    return render({ w, theme: id, color: color || '#2350d8', back: 'theme', pop: 'none', rim: 0, figure: () => {}, photo: null });
+  function sample(id, w, color, hue) {
+    return render({ w, theme: id, color: color || '#2350d8', hue, back: 'theme', pop: 'none', rim: 0, figure: () => {}, photo: null });
   }
-  const list = () => Object.keys(THEMES).map(id => ({ id, name: THEMES[id].n, group: THEMES[id].g }));
+  /* sub = 이름 아래 작은 글(그 프레임의 주인 — 대경기장 PC) */
+  const list = () => Object.keys(THEMES).map(id => ({ id, name: THEMES[id].n, group: THEMES[id].g, sub: THEMES[id].s || '' }));
   return { render, sample, list, G };
 })();
