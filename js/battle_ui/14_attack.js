@@ -771,6 +771,37 @@
       if (m.entry && m.hp.cur > 0) await freeSwitchUI(m.id, '바꿔라!');
     }
   }
+  /* 12-25 망령 「아우로라 쪽 자동화 전체적으로 검토」 (시스터즈 『미사카 네트워크』 「「특성 : 여장부기질」인 아군이 「단일기」로 공격받을 때 저확률로 공격의 대상을 「특성 : 동생뻘 」인 자신으로 변경할 수 있다」):
+    동생뻘의 거울 — 대상이 하나뿐인 공격이 그 특성의 아군을 노리면, 같은 편 필드에서 이 글을 가진 포켓몬이 확률을 굴려 대신 맞는다. 굴림은 이 턴 · 이 공격자 · 이 기술마다 한 번.
+    「변경할 수 있다」라 창의 대상 칸에서 되돌릴 수 있게 안내를 붙인다 */
+  const NET_COVER_RE =
+    /「\s*특성\s*:\s*([^」]+?)\s*」\s*인\s*아군이\s*「\s*단일기\s*」\s*(?:로|으로)\s*공격받을\s*때\s*(저|중|고)확률로\s*공격의\s*대상을[^.\n]*자신으로\s*변경/;
+  function netCover(T0, slots, atk, mv, mid, b, note) {
+    if (T0.length !== 1 || !/1체/.test(String(mv.range || ''))) return T0;
+    const z = slots.find(q => q.slot === T0[0]);
+    const d = z && z.mon;
+    if (!d || d.id === atk.id || sameT(d, atk, b)) return T0;
+    for (const q of slots) {
+      const c = q.mon;
+      if (!c || c.id === d.id || c.id === atk.id || !sameT(c, d, b) || !(c.hp && c.hp.cur > 0)) continue;
+      const p = potSrc(c).find(x => x && !potOffWhy(c, x.name) && NET_COVER_RE.test(String(x.eff || '')));
+      const mm = p && String(p.eff || '').match(NET_COVER_RE);
+      if (!mm || abNm(d) !== mm[1].replace(/\s/g, '')) continue;
+      const tk = 'net:' + mid + ':' + (+b.turn || 0) + ':' + c.id + ':' + (mv.name || '');
+      if (SIS_ROLL[tk] == null) SIS_ROLL[tk] = 1 + Math.floor(Math.random() * 100);
+      const pc = FX() && FX().percentOf ? Math.round(FX().percentOf(mm[2] + '확률')) : { 저: 20, 중: 50, 고: 60 }[mm[2]];
+      const nm = String(p.name || '').replace(/[『』]/g, '');
+      if (SIS_ROLL[tk] > pc) {
+        note(`<div class="small dim" style="margin:2px 0 4px">${esc(c.name)} 『${esc(nm)}』 실패 (${SIS_ROLL[tk]}/${pc})</div>`);
+        continue;
+      }
+      note(
+        `<div class="small" style="color:var(--yel2);margin:2px 0 4px">${esc(c.name)} 『${esc(nm)}』 (${SIS_ROLL[tk]}/${pc}) — 대상을 ${esc(d.name)}에서 자신으로 바꿨다 (원치 않으면 대상 칸에서 다시 고른다)</div>`
+      );
+      return [q.slot];
+    }
+    return T0;
+  }
   /* 12-10 망령 「클로이 둘 도 자동화 검토」 (라게르타 『스캴드보르그의 발키리』 「①【1/시】【지원】/『유대』를 가진 아군이 공격의 대상이 되었을 때 임의 교대하여 필드에 나올 수 있다」):
     공격 창을 열기 전, 맞을 자리의 『유대』 아군마다 같은 편 볼 안에 이 글을 가진 포켓몬이 있으면 주인에게 묻고 — 그 아군과 임의 교대해 그 자리로 나온다(자리로 노리니 이 공격을 대신 받는다) */
   const BOND_COVER_RE = /『\s*유대\s*』\s*(?:를|을)\s*가진\s*아군이\s*공격의\s*대상이\s*되었을\s*때\s*임의\s*교대하여\s*필드에\s*나올\s*수\s*있다/;
@@ -1564,7 +1595,8 @@
             lostNote += `<div class="small" style="color:var(--yel2);margin:2px 0 4px">${esc(d.name)} 「동생뻘」 (${rl}/${SP}) — 대상이 ${esc(sis.mon.name)}(「여장부기질」)로 바뀌었다</div>`;
           } else lostNote += `<div class="small dim" style="margin:2px 0 4px">${esc(d.name)} 「동생뻘」 실패 (${rl}/${SP})</div>`;
         }
-        T0 = nT;
+        /* 동생뻘이 이미 대상을 옮겼으면 거기서 끝 — 미사카 네트워크가 도로 가져오지 않는다 */
+        T0 = nT.some((s, i) => s !== T0[i]) ? nT : netCover(nT, slots, atk, mv0, mid, b, s => (lostNote += s));
       }
     }
     if (RF)

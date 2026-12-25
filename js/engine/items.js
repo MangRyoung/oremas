@@ -1189,11 +1189,30 @@ window.OM_ITEMS = (() => {
     }
     return null;
   }
-  function teHeals(m, mons) {
+  /* 12-25 (갸라도스 『불법 노점 단속』 「필드 위에 있는 한 모든 포켓몬의 「소지품 : 먹다남은음식」이 발동하지 않는다」):
+    필드 위에 살아 있는 포켓몬의 포텐셜 · 전용 글에 「모든 포켓몬의 「소지품 : X」(이|가) 발동하지 않는다」가 있으면 그 소지품의 턴 종료 회복을 건너뛴다 */
+  const ITEM_BAN_RE = /모든\s*포켓몬의\s*「소지품\s*:\s*([^」]+)」\s*(?:이|가|은|는)\s*발동하지\s*않는다/;
+  function itemBan(name, mons) {
+    const nk = x => String(x || '').replace(/[『』\s]/g, '');
+    for (const x of Object.values(mons || {})) {
+      if (!x || !x.entry || !(x.hp && x.hp.cur > 0)) continue;
+      for (const p of [...(x.pots || []), ...(x.excl ? [x.excl] : []), ...(x.exclX || [])]) {
+        const q = p && !p.ph && !(x.potOff || {})[p.name] ? String(p.eff || '').match(ITEM_BAN_RE) : null;
+        if (q && nk(q[1]) === nk(name)) return `${x.name} 『${String(p.name || '').replace(/[『』]/g, '')}』`;
+      }
+    }
+    return '';
+  }
+  function teHeals(m, mons, lines) {
     const out = [];
     for (const { r } of all(m)) {
       const t = r.te;
       if (!t) continue;
+      const ban = t.heal && !t.sludge ? itemBan(r.name, mons) : '';
+      if (ban) {
+        if (lines) lines.push(`${m.name} 「${r.name}」 — 발동하지 않는다 (${ban})`);
+        continue;
+      }
       if (t.sludge && typesOf(m).includes('Poison')) out.push({ v: frac(m.hp.max, t.heal), why: `「${r.name}」` });
       else if (!t.sludge && t.heal) {
         const sm = supMul(m, r.name, mons);

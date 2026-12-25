@@ -1659,22 +1659,55 @@
     {
       re: /『\s*주인의\s*호령\s*[:：]\s*능력\s*』\s*(?:을|를)\s*받았을\s*때\s*「\s*([^」]+?)\s*」\s*(?:에|에게)\s*「\s*따라가때리기\s*」\s*효과를\s*부여/,
       ok: m => (((m && m.fx) || {}).mults || []).some(e => e && /주인의\s*호령[^←]*능력/.test(String(e.key || e.name || '')))
+    },
+    /* 12-25 (갸라도스 『흉악룡의 체포』 「【1/시】【자동】/「아쿠아테일」이 「소지품을 파괴(소모)하는」기술을 가진 상대에게 「따라가때리기」 효과를 부여한다」):
+      대상 조건이 붙은 줄 — 필드의 상대 중 그런 기술을 가진 포켓몬이 있고 횟수가 남았을 때. 교대하는 대상이 그 포켓몬일 때만 추격이 선다 (pcond 'ibrk') */
+    {
+      re: /「\s*([^」]+?)\s*」\s*(?:이|가)\s*「\s*소지품을\s*파괴\s*(?:[(（]\s*소모\s*[)）])?\s*하는\s*」\s*기술을\s*가진\s*상대에게\s*「\s*따라가때리기\s*」\s*효과를\s*부여/,
+      ok: (m, x) =>
+        pursLeft(m, x) &&
+        Object.values(ctx().b.mons || {}).some(f => f && f.entry && f.hp && f.hp.cur > 0 && !sameT(f, m, ctx().b) && itemBreaker(f)),
+      pcond: 'ibrk'
     }
   ];
+  const ITEM_BREAK_RE = /「소지품[^」]*」(?:을|를)\s*(?:모두\s*|전부\s*)?(?:파괴|소모)/;
+  function itemBreaker(m) {
+    return MVS(m).some(v => v && ITEM_BREAK_RE.test(String(v.eff || '')));
+  }
+  function pursLeft(m, x) {
+    const L = x && x.p ? limOf(x.p, m.potUses || {}, m.potTurn || {}) : null;
+    return !(L && L.left !== null && L.left <= 0);
+  }
+  /* 조건 붙은 추격이 실제로 선 때 【N/시】 횟수를 하나 쓴다 — 안내 줄 끝에 붙일 글을 돌려준다 */
+  function pursSpend(mid, name) {
+    const m = ((ctx().b || {}).mons || {})[mid];
+    const p = m && potSrc(m).find(q => q && String(q.name || '').replace(/[『』]/g, '') === name);
+    const L = p ? limOf(p, m.potUses || {}, m.potTurn || {}) : null;
+    if (!L || L.left === null) return '';
+    A()
+      .set(['battle', 'mons', mid, 'potUses', p.name], Math.max(0, L.left - 1))
+      .catch(() => {});
+    return ` (『${name}』 사용 — 남은 ${Math.max(0, L.left - 1)}회)`;
+  }
   function pursGrant(mv, m) {
-    if (!m || !mv) return '';
+    const r = pursGrantRow(mv, m);
+    return r ? r.name : '';
+  }
+  function pursGrantRow(mv, m) {
+    if (!m || !mv) return null;
     try {
       const tags = [...(mv.tags || []), ...String(mv.tag || '').split(/[,\s]+/)].map(x => String(x).replace(/^#/, '').trim()).filter(Boolean);
       const tko = (S().typeKo ? S().typeKo(mv.typeEn) : '') || mv.type || '';
       for (const x of trigSrcs(m, ctx().b)) {
-        const g = PURS_GRANT.find(t => t.re.test(String(x.eff || '')) && t.ok(m));
+        const g = PURS_GRANT.find(t => t.re.test(String(x.eff || '')) && t.ok(m, x));
         const mm = g && String(x.eff || '').match(g.re);
         if (!mm) continue;
         const k = mm[1].replace(/\s/g, '');
-        if (tags.includes(k) || tko === k || String(mv.name || '') === k) return String(x.name || '').replace(/[『』]/g, '');
+        if (tags.includes(k) || tko === k || String(mv.name || '') === k)
+          return { name: String(x.name || '').replace(/[『』]/g, ''), pcond: g.pcond || '' };
       }
     } catch (e) {}
-    return '';
+    return null;
   }
   function isPursuit(mv, m) {
     if (!mv) return false;

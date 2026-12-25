@@ -1615,7 +1615,10 @@
       const q = String(nm || '').replace(/[『』\s]/g, '');
       for (const x of Object.values((b && b.mons) || {})) {
         if (!x || x.id === m.id || !x.entry || !x.hp || !(x.hp.cur > 0) || !x.rnull || sameT(x, m, b)) continue;
-        for (const k in x.rnull) if (String(k).replace(/[『』\s]/g, '') === q && x.rnull[k]) return { x, by: String(x.rnull[k]) };
+        /* 12-25 「정면」의 『X』 무효(fx rnullF — 오피 『방위병의 돌파』)는 같은 에리어에서 마주 선 포켓몬에게만 */
+        for (const k in x.rnull)
+          if (String(k).replace(/[『』\s]/g, '') === q && x.rnull[k] && !((x.rnullF || {})[k] && x.entry !== m.entry))
+            return { x, by: String(x.rnull[k]) };
       }
     } catch (e) {}
     return null;
@@ -2147,7 +2150,8 @@
         if (cv && cb && cb.mid === mm.id && +cb.t === +b.turn && nPV(cb.mv) === nPV(cv[1]) && def.id !== mm.id && hitKwOk(cv[2], o))
           return { why: `${def.name}(「${cb.mv}」)이(가) ${atk.name}의 「${o.mv}」을(를) 받았다`, pick: o.mid, cl: clauseAt(t, cv.index) };
       }
-      const re = /(공격|기술|접촉기|비접촉기|물리기|특수기)\s*(?:을|를|에|의\s*공격을)?\s*(?:(?:받았을|받을|맞았을)\s*때|받으면|맞으면)/g;
+      /* 12-25 (타라스크 『니들 쉘』 「「접촉기」를 받았을 때 …」가 한 번도 안 돌던 것): 낱말이 낫표 안에 든 꼴(「접촉기」를 · 「물리기」를)도 읽는다 */
+      const re = /(공격|기술|접촉기|비접촉기|물리기|특수기)\s*」?\s*(?:을|를|에|의\s*공격을)?\s*(?:(?:받았을|받을|맞았을)\s*때|받으면|맞으면)/g;
       /* 11-26 프리벤터 수송 「「요격」 상태일 때 공격받으면」도 */ let r;
       while ((r = re.exec(t))) {
         const cl0 = clauseAt(t, r.index);
@@ -3185,6 +3189,8 @@
     }
   }
   /* 11-23 (224번 남은 구멍): 오라 주인이 혼자 나왔다가 그 뒤에 아군(상대)이 처음 들어오는 경우 — 본뜰 기록(holds)도, 본뜰 다른 포켓몬도 없어 reAura 가 못 걸던 것. 필드의 다른 포켓몬이 가진 「있는 한」 · 【방호】 아군/상대 오라(특성 · 포텐셜)를 새로 들어온 포켓몬에게만 다시 건다 (이미 걸려 있으면 넘김 · 자신 몫은 뺀다) */
+  const AURA_ALLY_TGT = /^(?:ally|allyx|ally1|ally1s|adj|randally|syncally)$/;
+  const AURA_FOE_TGT = /^(?:enemy|enemy1|randenemy|front|diag|syncfoe)$/;
   async function auraLate(mid) {
     const b0 = ctx().b;
     const nm = (b0.mons || {})[mid];
@@ -3210,7 +3216,9 @@
           if (H.length && !a.ops.some(o => o && (o.k === 'cond' || o.k === 'choice')) && !tm.passive && !tm.turnEnd) au = H;
         }
         if (!au) continue;
-        const ops = au.filter(o => o && o.tgt && o.tgt !== 'self');
+        /* 12-25 아군에게만 거는 줄(커맨더 ②)이 상대가 나올 때마다 빈 「나중에 들어온 …에게」 알림을 남기던 것 — 새로 온 쪽에 닿지 않는 줄은 뺀다 */
+        const mine = sameT(x, cur, ctx().b);
+        const ops = au.filter(o => o && o.tgt && o.tgt !== 'self' && !(mine ? AURA_FOE_TGT : AURA_ALLY_TGT).test(o.tgt));
         if (!ops.length) continue;
         const nq = String(name)
           .replace(/[『』]/g, '')

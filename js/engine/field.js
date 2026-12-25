@@ -611,7 +611,7 @@ window.OM_FIELD = (() => {
           const [v, tx] = sf(m, k, n, d);
           hc(m, v, lines, `「${ko}」 ${tx}`);
         }
-      if (window.OM_ITEMS && window.OM_ITEMS.teHeals) HC.push(...window.OM_ITEMS.teHeals(m, mons));
+      if (window.OM_ITEMS && window.OM_ITEMS.teHeals) HC.push(...window.OM_ITEMS.teHeals(m, mons, lines));
       if (fld && (fld.terrain || {}).type === '그래스필드') {
         if (grounded(m)) HC.push({ v: frac(m, 1, 16), why: '「그래스필드」' });
         else lines.push(`${m.name} 땅 위가 아니라 그래스필드 회복 제외`);

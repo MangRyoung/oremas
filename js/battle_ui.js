@@ -5657,6 +5657,12 @@ window.OM_BATTLE_UI = (() => {
       o.pn = mv.name;
       o.tg = tgNow(ctx().b, x, m);
       o.psrc = isPursuit(mv, m) ? ((m.flags || {}).pursuit ? m.flags.pursuitBy || '' : '') : x.pur || '';
+      /* 12-25 대상 조건이 붙은 「따라가때리기」 부여(흉악룡의 체포) — 다른 길로 이미 추격인 기술이면 조건 없이 */
+      const pg = !(m.flags || {}).pursuit && !x.pur ? pursGrantRow(mv, m) : null;
+      if (pg && pg.pcond) {
+        o.pcond = pg.pcond;
+        o.psrc = pg.name;
+      }
     } else if (mv && mv.cat !== '변화' && illuPursBy(m)) {
       o.pn = mv.name;
       o.tg = tgNow(ctx().b, x, m);
@@ -6095,6 +6101,7 @@ window.OM_BATTLE_UI = (() => {
             const v = sw.find(z => z.slot === tg);
             if (!v) continue;
             if (k.pcond === 'dex' && !dexTeam(b, v.mon, s.mon)) continue;
+            if (k.pcond === 'ibrk' && !itemBreaker(v.mon)) continue;
             const kv = I.keyOf(v.mon) || {};
             if (kv.pimm) {
               pl.push(`${v.mon.name}의 『${kv.pimm}』 — ${s.mon.name}의 따라가때리기를 무시했다`);
@@ -6108,7 +6115,7 @@ window.OM_BATTLE_UI = (() => {
               }
             }
             pl.push(
-              `${s.mon.name}의 「${k.pn}」 — 교대하려는 ${v.mon.name}을(를) 교대 전에 먼저 때린다! (공격 창에서 처리한 뒤 교대)${k.pcond === 'dex' ? illuPursSpend(s.mon.id, k.psrc) : ''}`
+              `${s.mon.name}의 「${k.pn}」 — 교대하려는 ${v.mon.name}을(를) 교대 전에 먼저 때린다! (공격 창에서 처리한 뒤 교대)${k.pcond === 'dex' ? illuPursSpend(s.mon.id, k.psrc) : k.pcond === 'ibrk' ? pursSpend(s.mon.id, k.psrc) : ''}`
             );
             pur.push({
               slot: s.slot,
@@ -8291,7 +8298,7 @@ window.OM_BATTLE_UI = (() => {
   function volReset(m, keepAbn) {
     const st = (DB().states || {}).st || {};
     const L = [];
-    for (const k of ['fxDone', 'hitOnce', 'rnull', 'rnOff', 'treatX', 'tagHit', 'noCharge', 'hpHi', 'charge', 'thrashOn']) delete m[k];
+    for (const k of ['fxDone', 'hitOnce', 'rnull', 'rnullF', 'rnOff', 'treatX', 'tagHit', 'noCharge', 'hpHi', 'charge', 'thrashOn']) delete m[k];
     /* 11-23 257b 퀄러: 필드를 떠나면 무효화도 끝 · 11-14: 「차지」 중에 떠나면 모은 것도 풀림 · 10-26: 다시 나오면 상시 효과를 다시 건다 */
     if (m.hpTrig) {
       const k = {};
@@ -11347,22 +11354,55 @@ window.OM_BATTLE_UI = (() => {
     {
       re: /『\s*주인의\s*호령\s*[:：]\s*능력\s*』\s*(?:을|를)\s*받았을\s*때\s*「\s*([^」]+?)\s*」\s*(?:에|에게)\s*「\s*따라가때리기\s*」\s*효과를\s*부여/,
       ok: m => (((m && m.fx) || {}).mults || []).some(e => e && /주인의\s*호령[^←]*능력/.test(String(e.key || e.name || '')))
+    },
+    /* 12-25 (갸라도스 『흉악룡의 체포』 「【1/시】【자동】/「아쿠아테일」이 「소지품을 파괴(소모)하는」기술을 가진 상대에게 「따라가때리기」 효과를 부여한다」):
+      대상 조건이 붙은 줄 — 필드의 상대 중 그런 기술을 가진 포켓몬이 있고 횟수가 남았을 때. 교대하는 대상이 그 포켓몬일 때만 추격이 선다 (pcond 'ibrk') */
+    {
+      re: /「\s*([^」]+?)\s*」\s*(?:이|가)\s*「\s*소지품을\s*파괴\s*(?:[(（]\s*소모\s*[)）])?\s*하는\s*」\s*기술을\s*가진\s*상대에게\s*「\s*따라가때리기\s*」\s*효과를\s*부여/,
+      ok: (m, x) =>
+        pursLeft(m, x) &&
+        Object.values(ctx().b.mons || {}).some(f => f && f.entry && f.hp && f.hp.cur > 0 && !sameT(f, m, ctx().b) && itemBreaker(f)),
+      pcond: 'ibrk'
     }
   ];
+  const ITEM_BREAK_RE = /「소지품[^」]*」(?:을|를)\s*(?:모두\s*|전부\s*)?(?:파괴|소모)/;
+  function itemBreaker(m) {
+    return MVS(m).some(v => v && ITEM_BREAK_RE.test(String(v.eff || '')));
+  }
+  function pursLeft(m, x) {
+    const L = x && x.p ? limOf(x.p, m.potUses || {}, m.potTurn || {}) : null;
+    return !(L && L.left !== null && L.left <= 0);
+  }
+  /* 조건 붙은 추격이 실제로 선 때 【N/시】 횟수를 하나 쓴다 — 안내 줄 끝에 붙일 글을 돌려준다 */
+  function pursSpend(mid, name) {
+    const m = ((ctx().b || {}).mons || {})[mid];
+    const p = m && potSrc(m).find(q => q && String(q.name || '').replace(/[『』]/g, '') === name);
+    const L = p ? limOf(p, m.potUses || {}, m.potTurn || {}) : null;
+    if (!L || L.left === null) return '';
+    A()
+      .set(['battle', 'mons', mid, 'potUses', p.name], Math.max(0, L.left - 1))
+      .catch(() => {});
+    return ` (『${name}』 사용 — 남은 ${Math.max(0, L.left - 1)}회)`;
+  }
   function pursGrant(mv, m) {
-    if (!m || !mv) return '';
+    const r = pursGrantRow(mv, m);
+    return r ? r.name : '';
+  }
+  function pursGrantRow(mv, m) {
+    if (!m || !mv) return null;
     try {
       const tags = [...(mv.tags || []), ...String(mv.tag || '').split(/[,\s]+/)].map(x => String(x).replace(/^#/, '').trim()).filter(Boolean);
       const tko = (S().typeKo ? S().typeKo(mv.typeEn) : '') || mv.type || '';
       for (const x of trigSrcs(m, ctx().b)) {
-        const g = PURS_GRANT.find(t => t.re.test(String(x.eff || '')) && t.ok(m));
+        const g = PURS_GRANT.find(t => t.re.test(String(x.eff || '')) && t.ok(m, x));
         const mm = g && String(x.eff || '').match(g.re);
         if (!mm) continue;
         const k = mm[1].replace(/\s/g, '');
-        if (tags.includes(k) || tko === k || String(mv.name || '') === k) return String(x.name || '').replace(/[『』]/g, '');
+        if (tags.includes(k) || tko === k || String(mv.name || '') === k)
+          return { name: String(x.name || '').replace(/[『』]/g, ''), pcond: g.pcond || '' };
       }
     } catch (e) {}
-    return '';
+    return null;
   }
   function isPursuit(mv, m) {
     if (!mv) return false;
@@ -19445,7 +19485,10 @@ window.OM_BATTLE_UI = (() => {
       const q = String(nm || '').replace(/[『』\s]/g, '');
       for (const x of Object.values((b && b.mons) || {})) {
         if (!x || x.id === m.id || !x.entry || !x.hp || !(x.hp.cur > 0) || !x.rnull || sameT(x, m, b)) continue;
-        for (const k in x.rnull) if (String(k).replace(/[『』\s]/g, '') === q && x.rnull[k]) return { x, by: String(x.rnull[k]) };
+        /* 12-25 「정면」의 『X』 무효(fx rnullF — 오피 『방위병의 돌파』)는 같은 에리어에서 마주 선 포켓몬에게만 */
+        for (const k in x.rnull)
+          if (String(k).replace(/[『』\s]/g, '') === q && x.rnull[k] && !((x.rnullF || {})[k] && x.entry !== m.entry))
+            return { x, by: String(x.rnull[k]) };
       }
     } catch (e) {}
     return null;
@@ -19977,7 +20020,8 @@ window.OM_BATTLE_UI = (() => {
         if (cv && cb && cb.mid === mm.id && +cb.t === +b.turn && nPV(cb.mv) === nPV(cv[1]) && def.id !== mm.id && hitKwOk(cv[2], o))
           return { why: `${def.name}(「${cb.mv}」)이(가) ${atk.name}의 「${o.mv}」을(를) 받았다`, pick: o.mid, cl: clauseAt(t, cv.index) };
       }
-      const re = /(공격|기술|접촉기|비접촉기|물리기|특수기)\s*(?:을|를|에|의\s*공격을)?\s*(?:(?:받았을|받을|맞았을)\s*때|받으면|맞으면)/g;
+      /* 12-25 (타라스크 『니들 쉘』 「「접촉기」를 받았을 때 …」가 한 번도 안 돌던 것): 낱말이 낫표 안에 든 꼴(「접촉기」를 · 「물리기」를)도 읽는다 */
+      const re = /(공격|기술|접촉기|비접촉기|물리기|특수기)\s*」?\s*(?:을|를|에|의\s*공격을)?\s*(?:(?:받았을|받을|맞았을)\s*때|받으면|맞으면)/g;
       /* 11-26 프리벤터 수송 「「요격」 상태일 때 공격받으면」도 */ let r;
       while ((r = re.exec(t))) {
         const cl0 = clauseAt(t, r.index);
@@ -21015,6 +21059,8 @@ window.OM_BATTLE_UI = (() => {
     }
   }
   /* 11-23 (224번 남은 구멍): 오라 주인이 혼자 나왔다가 그 뒤에 아군(상대)이 처음 들어오는 경우 — 본뜰 기록(holds)도, 본뜰 다른 포켓몬도 없어 reAura 가 못 걸던 것. 필드의 다른 포켓몬이 가진 「있는 한」 · 【방호】 아군/상대 오라(특성 · 포텐셜)를 새로 들어온 포켓몬에게만 다시 건다 (이미 걸려 있으면 넘김 · 자신 몫은 뺀다) */
+  const AURA_ALLY_TGT = /^(?:ally|allyx|ally1|ally1s|adj|randally|syncally)$/;
+  const AURA_FOE_TGT = /^(?:enemy|enemy1|randenemy|front|diag|syncfoe)$/;
   async function auraLate(mid) {
     const b0 = ctx().b;
     const nm = (b0.mons || {})[mid];
@@ -21040,7 +21086,9 @@ window.OM_BATTLE_UI = (() => {
           if (H.length && !a.ops.some(o => o && (o.k === 'cond' || o.k === 'choice')) && !tm.passive && !tm.turnEnd) au = H;
         }
         if (!au) continue;
-        const ops = au.filter(o => o && o.tgt && o.tgt !== 'self');
+        /* 12-25 아군에게만 거는 줄(커맨더 ②)이 상대가 나올 때마다 빈 「나중에 들어온 …에게」 알림을 남기던 것 — 새로 온 쪽에 닿지 않는 줄은 뺀다 */
+        const mine = sameT(x, cur, ctx().b);
+        const ops = au.filter(o => o && o.tgt && o.tgt !== 'self' && !(mine ? AURA_FOE_TGT : AURA_ALLY_TGT).test(o.tgt));
         if (!ops.length) continue;
         const nq = String(name)
           .replace(/[『』]/g, '')
@@ -26455,6 +26503,37 @@ ${(() => {
       if (m.entry && m.hp.cur > 0) await freeSwitchUI(m.id, '바꿔라!');
     }
   }
+  /* 12-25 망령 「아우로라 쪽 자동화 전체적으로 검토」 (시스터즈 『미사카 네트워크』 「「특성 : 여장부기질」인 아군이 「단일기」로 공격받을 때 저확률로 공격의 대상을 「특성 : 동생뻘 」인 자신으로 변경할 수 있다」):
+    동생뻘의 거울 — 대상이 하나뿐인 공격이 그 특성의 아군을 노리면, 같은 편 필드에서 이 글을 가진 포켓몬이 확률을 굴려 대신 맞는다. 굴림은 이 턴 · 이 공격자 · 이 기술마다 한 번.
+    「변경할 수 있다」라 창의 대상 칸에서 되돌릴 수 있게 안내를 붙인다 */
+  const NET_COVER_RE =
+    /「\s*특성\s*:\s*([^」]+?)\s*」\s*인\s*아군이\s*「\s*단일기\s*」\s*(?:로|으로)\s*공격받을\s*때\s*(저|중|고)확률로\s*공격의\s*대상을[^.\n]*자신으로\s*변경/;
+  function netCover(T0, slots, atk, mv, mid, b, note) {
+    if (T0.length !== 1 || !/1체/.test(String(mv.range || ''))) return T0;
+    const z = slots.find(q => q.slot === T0[0]);
+    const d = z && z.mon;
+    if (!d || d.id === atk.id || sameT(d, atk, b)) return T0;
+    for (const q of slots) {
+      const c = q.mon;
+      if (!c || c.id === d.id || c.id === atk.id || !sameT(c, d, b) || !(c.hp && c.hp.cur > 0)) continue;
+      const p = potSrc(c).find(x => x && !potOffWhy(c, x.name) && NET_COVER_RE.test(String(x.eff || '')));
+      const mm = p && String(p.eff || '').match(NET_COVER_RE);
+      if (!mm || abNm(d) !== mm[1].replace(/\s/g, '')) continue;
+      const tk = 'net:' + mid + ':' + (+b.turn || 0) + ':' + c.id + ':' + (mv.name || '');
+      if (SIS_ROLL[tk] == null) SIS_ROLL[tk] = 1 + Math.floor(Math.random() * 100);
+      const pc = FX() && FX().percentOf ? Math.round(FX().percentOf(mm[2] + '확률')) : { 저: 20, 중: 50, 고: 60 }[mm[2]];
+      const nm = String(p.name || '').replace(/[『』]/g, '');
+      if (SIS_ROLL[tk] > pc) {
+        note(`<div class="small dim" style="margin:2px 0 4px">${esc(c.name)} 『${esc(nm)}』 실패 (${SIS_ROLL[tk]}/${pc})</div>`);
+        continue;
+      }
+      note(
+        `<div class="small" style="color:var(--yel2);margin:2px 0 4px">${esc(c.name)} 『${esc(nm)}』 (${SIS_ROLL[tk]}/${pc}) — 대상을 ${esc(d.name)}에서 자신으로 바꿨다 (원치 않으면 대상 칸에서 다시 고른다)</div>`
+      );
+      return [q.slot];
+    }
+    return T0;
+  }
   /* 12-10 망령 「클로이 둘 도 자동화 검토」 (라게르타 『스캴드보르그의 발키리』 「①【1/시】【지원】/『유대』를 가진 아군이 공격의 대상이 되었을 때 임의 교대하여 필드에 나올 수 있다」):
     공격 창을 열기 전, 맞을 자리의 『유대』 아군마다 같은 편 볼 안에 이 글을 가진 포켓몬이 있으면 주인에게 묻고 — 그 아군과 임의 교대해 그 자리로 나온다(자리로 노리니 이 공격을 대신 받는다) */
   const BOND_COVER_RE = /『\s*유대\s*』\s*(?:를|을)\s*가진\s*아군이\s*공격의\s*대상이\s*되었을\s*때\s*임의\s*교대하여\s*필드에\s*나올\s*수\s*있다/;
@@ -27248,7 +27327,8 @@ ${(() => {
             lostNote += `<div class="small" style="color:var(--yel2);margin:2px 0 4px">${esc(d.name)} 「동생뻘」 (${rl}/${SP}) — 대상이 ${esc(sis.mon.name)}(「여장부기질」)로 바뀌었다</div>`;
           } else lostNote += `<div class="small dim" style="margin:2px 0 4px">${esc(d.name)} 「동생뻘」 실패 (${rl}/${SP})</div>`;
         }
-        T0 = nT;
+        /* 동생뻘이 이미 대상을 옮겼으면 거기서 끝 — 미사카 네트워크가 도로 가져오지 않는다 */
+        T0 = nT.some((s, i) => s !== T0[i]) ? nT : netCover(nT, slots, atk, mv0, mid, b, s => (lostNote += s));
       }
     }
     if (RF)

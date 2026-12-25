@@ -258,6 +258,12 @@
       o.pn = mv.name;
       o.tg = tgNow(ctx().b, x, m);
       o.psrc = isPursuit(mv, m) ? ((m.flags || {}).pursuit ? m.flags.pursuitBy || '' : '') : x.pur || '';
+      /* 12-25 대상 조건이 붙은 「따라가때리기」 부여(흉악룡의 체포) — 다른 길로 이미 추격인 기술이면 조건 없이 */
+      const pg = !(m.flags || {}).pursuit && !x.pur ? pursGrantRow(mv, m) : null;
+      if (pg && pg.pcond) {
+        o.pcond = pg.pcond;
+        o.psrc = pg.name;
+      }
     } else if (mv && mv.cat !== '변화' && illuPursBy(m)) {
       o.pn = mv.name;
       o.tg = tgNow(ctx().b, x, m);
@@ -696,6 +702,7 @@
             const v = sw.find(z => z.slot === tg);
             if (!v) continue;
             if (k.pcond === 'dex' && !dexTeam(b, v.mon, s.mon)) continue;
+            if (k.pcond === 'ibrk' && !itemBreaker(v.mon)) continue;
             const kv = I.keyOf(v.mon) || {};
             if (kv.pimm) {
               pl.push(`${v.mon.name}의 『${kv.pimm}』 — ${s.mon.name}의 따라가때리기를 무시했다`);
@@ -709,7 +716,7 @@
               }
             }
             pl.push(
-              `${s.mon.name}의 「${k.pn}」 — 교대하려는 ${v.mon.name}을(를) 교대 전에 먼저 때린다! (공격 창에서 처리한 뒤 교대)${k.pcond === 'dex' ? illuPursSpend(s.mon.id, k.psrc) : ''}`
+              `${s.mon.name}의 「${k.pn}」 — 교대하려는 ${v.mon.name}을(를) 교대 전에 먼저 때린다! (공격 창에서 처리한 뒤 교대)${k.pcond === 'dex' ? illuPursSpend(s.mon.id, k.psrc) : k.pcond === 'ibrk' ? pursSpend(s.mon.id, k.psrc) : ''}`
             );
             pur.push({
               slot: s.slot,
@@ -2892,7 +2899,7 @@
   function volReset(m, keepAbn) {
     const st = (DB().states || {}).st || {};
     const L = [];
-    for (const k of ['fxDone', 'hitOnce', 'rnull', 'rnOff', 'treatX', 'tagHit', 'noCharge', 'hpHi', 'charge', 'thrashOn']) delete m[k];
+    for (const k of ['fxDone', 'hitOnce', 'rnull', 'rnullF', 'rnOff', 'treatX', 'tagHit', 'noCharge', 'hpHi', 'charge', 'thrashOn']) delete m[k];
     /* 11-23 257b 퀄러: 필드를 떠나면 무효화도 끝 · 11-14: 「차지」 중에 떠나면 모은 것도 풀림 · 10-26: 다시 나오면 상시 효과를 다시 건다 */
     if (m.hpTrig) {
       const k = {};
