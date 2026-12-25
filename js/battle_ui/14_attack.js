@@ -1245,7 +1245,8 @@
       for (const [k, sl] of slots) {
         const n = sl && nI(sl.item);
         if (!n) continue;
-        const row = IT[n] || {};
+        const own = OI().sheetOwn(sl, n);
+        const row = own ? { note: own.eff, eff: (own.cons ? '소모품/' : '') + own.eff } : IT[n] || {};
         if (!/기술을\s*내보낼\s*때/.test(String(row.note || '')) || !/소모/.test(String(row.eff || sl.itemEff || ''))) continue;
         if (!(am.fx.prio || []).some(e => nI(e.name) === n && (e.turn < 0 || e.turn >= tn))) continue;
         am.itemUsed = Object.assign({ name: sl.item, eff: sl.itemEff || '', turn: tn }, k ? { k } : {});
@@ -1418,7 +1419,7 @@
       const n = IT(atk);
       const IR = window.OM_ITEMRULE;
       if (!n || !IR || !IR.natGift) return null;
-      const g = IR.natGift(n, (DB().items || {})[n] || (atk.itemOwn && atk.itemOwn.name === n ? atk.itemOwn : null));
+      const g = IR.natGift(n, Object.assign({}, (DB().items || {})[n], OI().sheetOwn(atk, n)));
       return g ? { name: n, ty: S().typeEn(g.type), ko: g.type, pow: +g.pow || 0 } : null;
     })();
     const isNG = mv => !!mv && String(mv.name || '').trim() === NGN;

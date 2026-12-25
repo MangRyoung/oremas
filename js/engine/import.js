@@ -362,8 +362,8 @@ window.OM_IMPORT = (() => {
     const abil = ET.ab ? { multi: ET.ab } : abil0;
     /* 소지품: 오레마스 DB → 없으면 제작기 시트의 오리지널 소지품(itemOwn, DB 에 안 넣은 것) · 시트 사본(effTxt.it) (10-24 망령) */
     const item0 = (DB().items || {})[d.item];
-    const own = d.itemOwn && d.itemOwn.name && d.itemOwn.name === d.item ? d.itemOwn : null;
-    const item = item0 || (own ? { eff: own.eff || ET.it || '' } : ET.it ? { eff: ET.it } : {});
+    const own = sheetItem(d);
+    const item = (!(own && (own.eff || own.auto)) && item0) || (own ? { eff: own.eff || ET.it || '' } : ET.it ? { eff: ET.it } : {});
     /* 10-30 망령 「종 이름과 별개로 닉네임」: 제작기 별명(nick)이 있으면 그 이름으로 부르고, 종 이름은 species 로 남긴다 */
     return {
       ...(d.priv
@@ -471,7 +471,7 @@ window.OM_IMPORT = (() => {
         }
         return out;
       })(),
-      ...(!item0 && d.item && (own || ET.it)
+      ...(d.item && (own || (!item0 && ET.it))
         ? {
             itemOwn: {
               name: String(d.item),
@@ -513,18 +513,20 @@ window.OM_IMPORT = (() => {
     };
   }
 
+  /* 시트에만 적은 소지품 (제작기 itemOwn) — 12-25 부터 DB 에 같은 이름이 있어도 이쪽이 먼저 */
+  const sheetItem = x => (x.itemOwn && x.itemOwn.name && x.itemOwn.name === x.item ? x.itemOwn : null);
   /* 소지품 2 · 3번 칸 (제작기 items2, 10-24 망령): DB → 오리지널(itemOwn) → 시트 사본(effTxt.its2) 순으로 글을 찾는다 */
   function itemsX(d, ET) {
     return (Array.isArray(d.items2) ? d.items2 : []).slice(0, 2).map((x, k) => {
       const n = String((x && x.item) || '');
       if (!n) return { item: '', itemEff: '' };
       const r = (DB().items || {})[n];
-      const own = x.itemOwn && x.itemOwn.name === n ? x.itemOwn : null;
+      const own = sheetItem(x);
       const et = (ET.its2 || [])[k] || {};
-      const eff = brN(r ? r.eff || '' : own ? own.eff || '' : et.it || '');
+      const eff = brN((own && own.eff) || (r ? r.eff || '' : et.it || ''));
       return Object.assign(
         { item: n, itemEff: eff },
-        !r && (own || et.it)
+        own || (!r && et.it)
           ? {
               itemOwn: {
                 name: n,

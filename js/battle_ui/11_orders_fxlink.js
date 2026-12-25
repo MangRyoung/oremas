@@ -169,9 +169,8 @@
   /* 11-06 망령 「속임수주사위 자동화」: 소지품 · 특성 · 포텐셜 글 「연속으로 공격하는 기술의 최소 명중 횟수를 「4」로」 → 2~5회 같은 범위 연속기의 최소 횟수 (최대를 넘지 않는다) */
   function minHitOf(m) {
     if (!m) return null;
-    const I = DB().items || {};
     const L = [
-      ...(IOFF(m) ? [] : [[m.item, (I[m.item] || {}).eff], ...(m.items2 || []).map(x => x && [x.item, (I[x.item] || {}).eff]).filter(Boolean)]),
+      ...(IOFF(m) ? [] : [m.item, ...(m.items2 || []).map(x => x && x.item)].map((n, k) => [n, OI().itEff(m, k)])),
       [m.ability, m.abilityEff],
       ...potSrc(m).map(p => p && [p.name, p.eff])
     ];

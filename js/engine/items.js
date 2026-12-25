@@ -52,18 +52,23 @@ window.OM_ITEMS = (() => {
   function tuned(n, dsl, own) {
     const ck = n + '\u0001' + dsl + '\u0001' + (own ? own.eff : '');
     if (TCACHE[ck]) return TCACHE[ck];
-    const it = (DB().items || {})[n] || own || {};
+    const it = own || (DB().items || {})[n] || {};
     const e = String(it.eff || '').replace(/<br\s*\/?>/g, ' ');
     const IR = window.OM_ITEMRULE;
     const r = Object.assign(IR ? IR.ruleOf(n, { eff: e, auto: dsl }) : {}, { name: n, eff: e, tuned: 1 });
     r.once = !!r.once;
     return (TCACHE[ck] = r);
   }
-  /* 오리지널 소지품 (제작기 시트에만 적은 것, DB 에 없음): 시트의 구문 → 없으면 지금 들고 있는 소지품 글(itemEff)을 읽는다. 트릭 등으로 옮겨 가도 글은 따라간다 */
+  /* 12-25 망령 「오리지널 소지품은 상세 조정에 넣어서 작동」: 시트에 효과 · 구문이 적힌 소지품은 DB 에 같은 이름이 있어도 시트 것이 먼저 */
+  function sheetOwn(x, n) {
+    const o = x && x.itemOwn;
+    return o && nm(o.name) === n && (o.eff || o.auto) ? o : null;
+  }
+  /* 오리지널 소지품 (제작기 시트에만 적은 것): 시트의 구문 → 없으면 지금 들고 있는 소지품 글(itemEff)을 읽는다. 트릭 등으로 옮겨 가도 글은 따라간다 */
   const OCACHE = {};
   function ownOf(m, n) {
-    if ((DB().items || {})[n]) return null;
-    const o = m.itemOwn && nm(m.itemOwn.name) === n ? m.itemOwn : null;
+    const o = sheetOwn(m, n);
+    if (!o && (DB().items || {})[n]) return null;
     const eff = String((o && o.eff) || m.itemEff || '').replace(/<br\s*\/?>/g, ' ');
     const auto = o ? String(o.auto || '') : '';
     if (!eff && !auto) return null;
@@ -713,8 +718,8 @@ window.OM_ITEMS = (() => {
     if (!x) return '';
     const n = nm(x.item);
     const db = (DB().items || {})[n];
-    const o = x.itemOwn && nm(x.itemOwn.name) === n ? x.itemOwn : null;
-    return String((db && db.eff) || (o && o.eff) || x.itemEff || '').replace(/<br\s*\/?>/g, ' ');
+    const o = sheetOwn(x, n);
+    return String((o && o.eff) || (db && db.eff) || x.itemEff || '').replace(/<br\s*\/?>/g, ' ');
   }
   /* 못 뺏는 소지품: 효과 글 「파괴(변경)되지 않는다」(메가스톤) · 「특성 : X」이 지니면 … (플레이트 · 메모리) · 이름 「…나이트」 · 「…Z」 */
   const NOBREAK = /(?:파괴\s*\(\s*변경\s*\)|변경\s*\(\s*파괴\s*\))\s*되지\s*않는다/;
@@ -1271,6 +1276,8 @@ window.OM_ITEMS = (() => {
   }
   return {
     rule,
+    sheetOwn,
+    itEff,
     of,
     all,
     names,

@@ -1829,7 +1829,8 @@ window.OM_BATTLE_UI = (() => {
       const db = IT[nm] || {};
       const eff = String(sl.eff || db.eff || '');
       if (!/기능\s*확장/.test(eff)) continue;
-      const once = /^소모품/.test(String(db.eff || '')) || /^소모품/.test(eff);
+      const own = OI().sheetOwn(sl.k ? m.items2[sl.k - 1] : m, nm);
+      const once = own ? !!own.cons : /^소모품/.test(String(db.eff || '')) || /^소모품/.test(eff);
       for (const mm of eff.matchAll(EXT_IT_RE)) {
         const mv = mm[1].trim();
         const base = window.OM_IMPORT
@@ -16975,9 +16976,8 @@ window.OM_BATTLE_UI = (() => {
   /* 11-06 망령 「속임수주사위 자동화」: 소지품 · 특성 · 포텐셜 글 「연속으로 공격하는 기술의 최소 명중 횟수를 「4」로」 → 2~5회 같은 범위 연속기의 최소 횟수 (최대를 넘지 않는다) */
   function minHitOf(m) {
     if (!m) return null;
-    const I = DB().items || {};
     const L = [
-      ...(IOFF(m) ? [] : [[m.item, (I[m.item] || {}).eff], ...(m.items2 || []).map(x => x && [x.item, (I[x.item] || {}).eff]).filter(Boolean)]),
+      ...(IOFF(m) ? [] : [m.item, ...(m.items2 || []).map(x => x && x.item)].map((n, k) => [n, OI().itEff(m, k)])),
       [m.ability, m.abilityEff],
       ...potSrc(m).map(p => p && [p.name, p.eff])
     ];
@@ -26977,7 +26977,8 @@ ${(() => {
       for (const [k, sl] of slots) {
         const n = sl && nI(sl.item);
         if (!n) continue;
-        const row = IT[n] || {};
+        const own = OI().sheetOwn(sl, n);
+        const row = own ? { note: own.eff, eff: (own.cons ? '소모품/' : '') + own.eff } : IT[n] || {};
         if (!/기술을\s*내보낼\s*때/.test(String(row.note || '')) || !/소모/.test(String(row.eff || sl.itemEff || ''))) continue;
         if (!(am.fx.prio || []).some(e => nI(e.name) === n && (e.turn < 0 || e.turn >= tn))) continue;
         am.itemUsed = Object.assign({ name: sl.item, eff: sl.itemEff || '', turn: tn }, k ? { k } : {});
@@ -27150,7 +27151,7 @@ ${(() => {
       const n = IT(atk);
       const IR = window.OM_ITEMRULE;
       if (!n || !IR || !IR.natGift) return null;
-      const g = IR.natGift(n, (DB().items || {})[n] || (atk.itemOwn && atk.itemOwn.name === n ? atk.itemOwn : null));
+      const g = IR.natGift(n, Object.assign({}, (DB().items || {})[n], OI().sheetOwn(atk, n)));
       return g ? { name: n, ty: S().typeEn(g.type), ko: g.type, pow: +g.pow || 0 } : null;
     })();
     const isNG = mv => !!mv && String(mv.name || '').trim() === NGN;

@@ -860,7 +860,8 @@
       const db = IT[nm] || {};
       const eff = String(sl.eff || db.eff || '');
       if (!/기능\s*확장/.test(eff)) continue;
-      const once = /^소모품/.test(String(db.eff || '')) || /^소모품/.test(eff);
+      const own = OI().sheetOwn(sl.k ? m.items2[sl.k - 1] : m, nm);
+      const once = own ? !!own.cons : /^소모품/.test(String(db.eff || '')) || /^소모품/.test(eff);
       for (const mm of eff.matchAll(EXT_IT_RE)) {
         const mv = mm[1].trim();
         const base = window.OM_IMPORT
