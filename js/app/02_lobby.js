@@ -381,6 +381,7 @@
         ST.log.sort((x, y) => x.id - y.id);
         ST.lastLogId = Math.max(ST.lastLogId, ...fresh.map(r => r.id));
         renderLog(true);
+        notifyMissed(add);
       } catch (e) {}
     }, 2500);
   }
@@ -413,6 +414,7 @@
         const got = fresh.length;
         if (got) {
           renderLog(true);
+          notifyMissed(fresh);
           /* 놓친 줄은 무대 기록에만 넣고, 무대 자막·효과음은 마지막 한 줄만 (한꺼번에 울리지 않게) */
           const R = window.OM_RP_UI;
           if (R) {

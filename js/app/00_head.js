@@ -136,11 +136,12 @@
     flashTitle('양측 준비 완료');
     return true;
   }
-  function notifyLog(r) {
+  /* 알림음을 울릴 줄인가: 남이 친 채팅 글(문자 · 빈 줄 · 내 줄은 아니다) */
+  const isAlarmChat = r => !!(r && r.kind === 'chat' && r.data && !r.data.sms && r.data.t && !isMineLog(r));
+  function notifyLog(r, maxAge) {
     if (notifyReady(r)) return;
-    if (!r || r.kind !== 'chat' || !r.data || r.data.sms || !r.data.t) return;
-    if (isMineLog(r)) return;
-    if (r.at && Date.now() - new Date(r.at).getTime() > 15000) return;
+    if (!isAlarmChat(r)) return;
+    if (r.at && Date.now() - new Date(r.at).getTime() > (maxAge || 15000)) return;
     if (!alarm().chat) return;
     try {
       if (window.OM_PREFS) window.OM_PREFS.notify('chat');
@@ -148,6 +149,12 @@
     } catch (e) {}
     flashTitle('새 메시지');
   } /* 부드러운 알림음 · 화면을 보고 있으면 울리지 않는다 (내 설정) */
+  /* 12-25 망령 「딴 화면 보고 있어도 안울리고」: 실시간으로 못 받아 다시 읽어 채운 줄(logFill · resync)은 소리 없이 끼워지기만 했다 —
+     그 줄도 알린다(여러 줄이어도 마지막 한 줄로 한 번만). 창이 가려진 동안 놓친 줄은 2분 전 것까지, 보고 있을 때는 실시간과 같이 15초 */
+  function notifyMissed(rows) {
+    const r = (rows || []).findLast(isAlarmChat);
+    if (r) notifyLog(r, document.visibilityState === 'visible' ? 15000 : 120000);
+  }
   let toastT = null;
   function toast(m, ms) {
     if (window.OM_REPORT_UI) window.OM_REPORT_UI.note('toast', m);
