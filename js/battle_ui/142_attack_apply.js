@@ -516,6 +516,18 @@
       console.warn('evReact', e);
     }
     try {
+      if (!ALIVE.RESULT.check && !RF) {
+        const mv = ALIVE.RESULT.mv;
+        const tags = String(mv.tag || '')
+          .split(/[,·#]/)
+          .map(x => x.replace(/\s/g, ''))
+          .filter(Boolean);
+        await evReact('out', { mid, mv: mv.name, tags, key: mv.name + '@out@' + Date.now() });
+      }
+    } catch (e) {
+      console.warn('evReact out', e);
+    }
+    try {
       await deferFire(mid, '자신의 행동이 끝나서', 'act');
     } catch (e) {
       console.warn('defer', e);

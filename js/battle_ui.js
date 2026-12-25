@@ -19698,6 +19698,7 @@ window.OM_BATTLE_UI = (() => {
   }
   const COVER_HIT_RE =
     /「\s*([^」]+?)\s*」\s*의\s*효과를\s*받는\s*아군(?:이|가)\s*「?\s*(공격|기술|접촉기|비접촉기|물리기|특수기)\s*」?\s*(?:을|를)\s*(?:받았을|받을|맞았을)\s*때/;
+  const MV_OUT_RE = /「\s*([^」:]+?)\s*」\s*(기술)?\s*(?:을|를)\s*내보낸\s*(?:후|뒤)/g;
   const EVM = {
     /* 11-26 366 「자신의 「HP」가 회복했을 때 …」(가름 『마랑황신의 화옥』 · 『작열』 · 레밀리아 『뱀피릭』): 필드 포켓몬의 HP 가 늘면 (healWatch) — 주어 없으면 자신 · 「아군의」 · 「상대의」 */
     /* 12-05 「「HP」를 회복한 상대를 …」(풍요의 약사 『생자개화』) — 「회복한 상대 · 아군」도 같은 계기 (주어 = 회복한 쪽) */
@@ -19828,6 +19829,19 @@ window.OM_BATTLE_UI = (() => {
           if (!tysOf(d).some(x => want.includes(x))) continue;
         }
         return { why: `${mm.name} → ${d.name} 「${o.mv}」`, pick: o.tgt, cl: clauseAt(t, r.index) };
+      }
+      return null;
+    },
+    /* 12-25 망령 「전용은 내보낸 후」(유키야스 『파도는 잔잔해지고 가는 길은 평온하다』): 자신이 「태그」 기술 · 「기술 이름」을 낸 뒤 (빗나가도 낸 것이다).
+      「『전용 포텐셜』이 발동한 턴 「X」를 내보낸 뒤」는 rcvReact('excl') 의 몫이라 뺀다 */
+    out: (t, mm, o) => {
+      if (mm.id !== o.mid) return null;
+      for (const r of t.matchAll(MV_OUT_RE)) {
+        const cl = clauseAt(t, r.index);
+        const pre = t.slice(t.lastIndexOf(cl, r.index), r.index);
+        if (/(?:상대|아군|정면)(?:의|이|가)\s*$|발동한\s*턴/.test(pre)) continue;
+        const ws = r[1].split(/[,·\/]/).map(nPV);
+        if (r[2] ? ws.some(w => o.tags.includes(w)) : ws.includes(nPV(o.mv))) return { why: `${mm.name} 「${o.mv}」을(를) 내보낸 뒤`, cl };
       }
       return null;
     },
@@ -20405,6 +20419,8 @@ window.OM_BATTLE_UI = (() => {
         if (L.per) await A().set(['battle', 'mons', x.own.id, 'potTurn', x.name], +ctx().b.turn || 0);
         if (L.sup) await A().set(['battle', 'mons', x.own.id, 'potTurn', '_sup', x.name], 1);
       }
+      if (ok && ev === 'out' && x.kind === 'pot' && isExcl(x.own, x.p))
+        await rcvReact(x.own.tid, x.own.id, 'excl', x.name); /* 전용이 발동했으니 「『전용 포텐셜』이 발동한 턴」을 잇는다 */
       if (ok && x.kind === 'uq') {
         const tt = (ctx().b.trainers || {})[x.t.id] || x.t;
         if (x.q.mmax != null) {
@@ -24674,6 +24690,18 @@ ${(() => {
         await evReact('shout', { mid, mv: ALIVE.RESULT.mv.name, key: ALIVE.RESULT.mv.name + '@' + Date.now() });
     } catch (e) {
       console.warn('evReact', e);
+    }
+    try {
+      if (!ALIVE.RESULT.check && !RF) {
+        const mv = ALIVE.RESULT.mv;
+        const tags = String(mv.tag || '')
+          .split(/[,·#]/)
+          .map(x => x.replace(/\s/g, ''))
+          .filter(Boolean);
+        await evReact('out', { mid, mv: mv.name, tags, key: mv.name + '@out@' + Date.now() });
+      }
+    } catch (e) {
+      console.warn('evReact out', e);
     }
     try {
       await deferFire(mid, '자신의 행동이 끝나서', 'act');
