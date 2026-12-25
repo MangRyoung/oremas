@@ -17225,6 +17225,18 @@ window.OM_BATTLE_UI = (() => {
         })
     };
   }
+  /* 12-25 망령 「중첩류들 최대수 읽게하고」: 「이미 걸려 있다」 창의 중첩 칸 — 글에 【중첩 (N회)】 가 있으면 지금 몇 번째인지 보여 주고, 다 쌓였으면 단추를 잠근다 (멈추는 것 자체는 fx.js stackOf) */
+  function restackInfo(m, name, on) {
+    const cap = FX().stackCap ? FX().stackCap(m, name) : 0;
+    if (!cap) return { full: false, note: '', label: '중첩 (한 번 더 건다)' };
+    const now = Math.min(...on.map(x => FX().stackNow(x, name)));
+    const full = now >= cap;
+    return {
+      full,
+      note: `<br><b>중첩 ${now}/${cap}</b>${full ? ' — 최대까지 쌓였다' : ''}`,
+      label: full ? `중첩 (최대 ${cap}회)` : `중첩 (${now + 1}/${cap})`
+    };
+  }
   /* 효과 하나를 돌려서 배틀에 적용한다. kind: pot|trait|item|order. 돌려줌: 적용했으면 true */
   /* 11-26: 【공유】는 11-10 에 만든 shareWhy · shareMark (potTurn._share = {t,u,ex})가 이미 맡는다 — 06:55 에 감우가 여기 겹쳐 넣은 막기(potTurn._share = 턴 숫자)는 그 칸을 덮어써 원래 것을 망가뜨려서 뺐다 */
   async function fireAuto(mid, kind, name, opt) {
@@ -17503,6 +17515,7 @@ window.OM_BATTLE_UI = (() => {
             .some(ch => nn(ch.name) === nn(name) && mine(ch))
       );
       if (on.length) {
+        const stk = restackInfo(m0, name, on);
         const pick = await new Promise(res => {
           const md = A().openModal(
             `<div class="mhead"><h2>『${esc(nn(name))}』 — 이미 걸려 있다</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="small" style="margin-bottom:10px">${on
@@ -17518,11 +17531,11 @@ window.OM_BATTLE_UI = (() => {
               )
               .join(
                 '<br>'
-              )}</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-ch="off">해제</button><button class="btn pri" data-ch="stack">중첩 (한 번 더 건다)</button><span class="sp"></span><button class="btn ghost" data-ch="">취소</button></div>`
+              )}${stk.note}</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-ch="off">해제</button><button class="btn pri" data-ch="stack"${stk.full ? ' disabled' : ''}>${stk.label}</button><span class="sp"></span><button class="btn ghost" data-ch="">취소</button></div>`
           );
           md.addEventListener('click', e => {
             const bt = e.target.closest('[data-ch],[data-x]');
-            if (!bt) return;
+            if (!bt || bt.disabled) return;
             const v = bt.dataset.ch || '';
             A().closeModal();
             res(v);
