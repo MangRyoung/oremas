@@ -27668,7 +27668,13 @@ ${(() => {
             if (e2) e2.textContent = '【' + rn.join(' · ') + '】 ' + e2.textContent;
           }, 0);
       }
-      const dflt = OE && +mvSel.value === oeIdx && (OE.targets || []).length ? OE.targets : defaultTargets(b, mid, String(mvSel.value));
+      /* 12-25 행동 순서의 대상(OE)만 남아 있을 때 동생뻘 · 미사카 네트워크가 옮긴 대상(T0)이 지시 대상으로 도로 덮이던 것 — 처음 고른 기술이면 옮긴 대상을 쓴다 */
+      const dflt =
+        OE && +mvSel.value === oeIdx && (OE.targets || []).length
+          ? +mvSel.value === defMoveIdx && T0.length
+            ? T0
+            : OE.targets
+          : defaultTargets(b, mid, String(mvSel.value));
       /* 11-23 방 시험: 추가 공격 · 기술사용 · 반사 공격처럼 대상을 정해서 연 창(opt.targets)은 처음 한 번은 그 대상 그대로 — 예전엔 지시가 없으면 기본 대상으로 덮여, 둘이함께 「헤드샷」의 반대 에리어 대상이 원래 대상으로 돌아갔다. 기술을 손으로 바꾸면 그때부터는 기본 대상 */ if (
         T0KEEP
       ) {
