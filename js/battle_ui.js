@@ -1852,6 +1852,21 @@ window.OM_BATTLE_UI = (() => {
     for (const mm of t.matchAll(EXT_OLD_RE)) out.push(...[...mm[1].matchAll(/「([^」]+)」/g)].map(x => x[1]));
     return [...new Set(out.map(x => x.trim()).filter(Boolean))];
   }
+  /* 12-25 망령 (『항법술』 「①【1/시】/「기능 확장 : 안개제거」를 내보낸다. ②이 포텐셜은 PT의 전원이 사용할 수 있다」 — 호타루마루 · 후츠노미타마 · 낭자애검도 같은 꼴):
+    PT 누구나 기능 확장으로 고를 수 있다. 횟수는 그 포텐셜을 가진 포켓몬 것 하나를 같이 쓴다. 「♂」전원이면 그 성별만 */
+  const PT_USE_RE = /이\s*포텐셜은\s*PT의\s*(?:「([♂♀])」\s*)?전원이\s*사용할\s*수\s*있다/;
+  function ptUseNames(eff) {
+    return [...String(eff || '').matchAll(/(?:「\s*기능\s*확장\s*:\s*|기술\s*「)([^」]+?)\s*」(?:을|를)?\s*내보낸다/g)].map(x => x[1].trim());
+  }
+  function ptUseOk(m, eff) {
+    const r = String(eff || '').match(PT_USE_RE);
+    return !!r && (!r[1] || String(m.gender || '').includes(r[1]));
+  }
+  function ptLeft(s, m) {
+    const L = String(s.e || '').match(/【\s*(\d+)\s*\/\s*시\s*】/);
+    const v = ((s.own || m).potUses || {})[s.raw];
+    return !L ? null : v == null ? +L[1] : +v;
+  }
   function famFired(m, X) {
     const b = (A().ST.state || {}).battle || {};
     const t = (b.trainers || {})[m.tid];
@@ -1901,7 +1916,9 @@ window.OM_BATTLE_UI = (() => {
     ];
     src.push(...partyExtSrc(m)); /* 11-09 감우 54-F: 다른 포켓몬 · 고유의 「PT 전원이 기능 확장」 */
     for (const s of src) {
-      if (!s.n || !/기능\s*확장|기술\s*배치에/.test(String(s.e || ''))) continue;
+      const PU = PT_USE_RE.test(String(s.e || ''));
+      if (PU && !ptUseOk(m, s.e)) continue;
+      if (!s.n || !(PU || /기능\s*확장|기술\s*배치에/.test(String(s.e || '')))) continue;
       if (potOffWhy(m, s.n)) continue;
       /* 11-18 망령 「사메이마루 아야 『스펠 카드』 【1/시】/『영창』이 발동한 턴 「기능 확장 : 영창」을 내보낼 수 있다」: 「『X』이 발동한 턴」이면 같은 트레이너가 이번 턴 X(영창 · 결계 · 지령 · 4식 · 그 이름)를 냈을 때만 · 【N/시】면 포텐셜 횟수로 센다 */
       {
@@ -1910,16 +1927,21 @@ window.OM_BATTLE_UI = (() => {
       }
       const lm = s.raw ? String(s.e || '').match(/【\s*(\d+)\s*\/\s*시\s*】/) : null;
       const lim = lm ? +lm[1] : 0;
-      const lft = lim ? ((m.potUses || {})[s.raw] == null ? lim : +(m.potUses || {})[s.raw]) : null;
-      for (const mv of extNamesOf(s.e)) {
+      const uses = (s.own || m).potUses || {};
+      const lft = lim ? (uses[s.raw] == null ? lim : +uses[s.raw]) : null;
+      for (const mv of PU ? ptUseNames(s.e) : extNamesOf(s.e)) {
         if (have.has(mv) || seen.has(mv)) continue;
+        if (PU && lft === 0 && src.some(x => x !== s && x.n === s.n && ptLeft(x, m) !== 0)) continue;
         seen.add(mv);
         const base = window.OM_IMPORT
           ? window.OM_IMPORT.move(mv, false)
           : { name: mv, cat: '', pow: 0, acc: 0, range: '1체', type: '-', typeEn: '-' };
         out.push(
           Object.assign({}, base, {
-            ext: { pot: s.n, potRaw: s.raw || '', lim, used: lim ? lim - lft : 0, left: lim ? Math.max(0, lft) : null, kind: 'act', src: s.n }
+            ext: Object.assign(
+              { pot: s.n, potRaw: s.raw || '', lim, used: lim ? lim - lft : 0, left: lim ? Math.max(0, lft) : null, kind: 'act', src: s.n },
+              s.own ? { own: s.own.id } : {}
+            )
           })
         );
       }
@@ -3327,9 +3349,17 @@ window.OM_BATTLE_UI = (() => {
     return `<span class="pips" title="남은 ${left}/${max}">${'●'.repeat(Math.min(left, max))}${'○'.repeat(Math.max(0, max - left))}</span>`;
   }
   /* 10-23 망령: 4식 6령 불가 — 시트 체크(올드 타입은 기본), 「난동부리기」·반무적(공중·땅속·물속 …) 상태 */
-  function noOrdWhy(m) {
+  /* 12-25 망령 (로버트 피츠로이 『기상함장의 항로』 「②①의 효과를 발동한 턴 『4식』을 받을 수 없다」): 이번 턴에 건 「이번턴」 줄이 그 포텐셜 이름으로 남아 있으면 발동한 턴 */
+  const NO4_RE = /①의\s*효과(?:를|가)\s*발동(?:한|된)\s*턴\s*『4식』(?:을|를)\s*받을\s*수\s*없다/;
+  function noOrd4Why(m) {
+    const live = FX() ? [...FX().spOf(m), ...((m.fx || {}).mods || [])].filter(e => e.thisTurn || e.turn) : [];
+    const p = potSrc(m).find(x => x && NO4_RE.test(String(x.eff || '')) && live.some(e => e.name === x.name));
+    return p ? `『${p.name}』 ②` : '';
+  }
+  function noOrdWhy(m, kind) {
     if (!m) return '';
     const why = [];
+    if (kind === 'order' && noOrd4Why(m)) why.push(noOrd4Why(m));
     const old = (m.pots || []).some(p => p && /분류/.test(p.kind || '') && /^(올드 타입|리전 폼)$/.test(String(p.name || '').trim()));
     /* 11-15 14:16 망령 「리전 폼도 막아」 — 『리전 폼』 = 별도의 형태를 띈 『올드 타입』 */ if (m.noOrd != null ? m.noOrd : old)
       why.push(m.noOrd == null ? '올드 타입' : '시트 체크');
@@ -4945,6 +4975,8 @@ window.OM_BATTLE_UI = (() => {
     if (e.cat) {
       if (e.cat === '접촉') {
         if (String(mv.contact || '') !== 'O') return false;
+      } else if (e.cat === '공격') {
+        if (mv.cat === '변화') return false;
       } else if (e.cat !== mv.cat) return false;
     }
     /* 12-10 망령 「필중기 체크 시켜」 (애니 오클리 『정밀 사격』): 줄 끝 「필중기」 = 필중기(「필중기」 글 · 명중 0)에만 */
@@ -5024,6 +5056,14 @@ window.OM_BATTLE_UI = (() => {
       md.querySelector('[data-x]').addEventListener('click', () => res(-1));
     });
   }
+  /* 12-25 망령 「로버트 피츠로이 자동화 봐줘」: 피뢰침 · 마중물 · 화톳불 … 특성 글 「「전기」 기술의 대상을 자신으로 변경한다」 — 레디메이드에 끌어오기 줄이 없어 안 끌려오던 것을 글로 읽는다 */
+  const TRAIT_LURE_RE = /「([^」:]+)」\s*기술의\s*대상을\s*자신으로\s*변경/;
+  function traitLure(m, atk, mv) {
+    const r = m.ability && String(slotEff(m, 'trait', m.ability) || '').match(TRAIT_LURE_RE);
+    if (!r || moldOn(atk, mv, mvTysRaw(mv))) return null;
+    const tys = r[1].split(/[/·,]/).map(x => S().typeEn(x.trim()));
+    return mvTysRaw(mv).some(t => tys.includes(t)) ? { name: abNm(m) } : null;
+  }
   function redirectOf(b, atk, mv) {
     if (!mv || String(mv.range || '') !== '1체') return null;
     if (/^(굳건한신념|스크루지느러미)$/.test(abNm(atk).replace(/『|』|\s/g, ''))) return null;
@@ -5041,7 +5081,7 @@ window.OM_BATTLE_UI = (() => {
     for (const s of slots) {
       const m = s.mon;
       if (!m || m.id === atk.id || sameT(m, atk, b) || m.hp.cur <= 0) continue;
-      const e = spL(m, 'redirect').find(x => spHit(x, mv, mvTysRaw(mv)));
+      const e = spL(m, 'redirect').find(x => spHit(x, mv, mvTysRaw(mv)) && FX().dynOk(x, m, atk)) || traitLure(m, atk, mv);
       if (e) return { slot: s.slot, mon: m, e };
     }
     return null;
@@ -10529,7 +10569,7 @@ window.OM_BATTLE_UI = (() => {
         ([id, x]) => x && x[kind] && !(id === mid && x[kind] === key && how === 'pre') && fam(x[kind]) === fam(key)
       );
       {
-        const why = how === 'force' ? '' : noOrdWhy(m);
+        const why = how === 'force' ? '' : noOrdWhy(m, kind);
         if (why) return A().toast(`⚠ ${m.name} — ${KN}을 받을 수 없다 (${why}). 꼭 써야 하면 「강제」로`);
       }
       {
@@ -12250,6 +12290,8 @@ window.OM_BATTLE_UI = (() => {
      11-07 망령 「턴 종료 시 HP 회복은 중첩 안 돼 — 가장 높은 것만」: 턴 종료 단계에서 회복이 두 번 들어오면 큰 쪽만 남기고, 몫을 m.teHeal 에 적어 소지품 · 상태 회복(turnEnd)과도 견준다 */
   /* 12-22 시뮬이 찾음: 『공주님』은 등장 때 건 ①이 남아 있어 ②를 저절로 걸 때마다 「이미 걸려 있다 — 해제 / 중첩」 창이 떴다 —
      저절로 거는 것과 이 단계 줄만 추린 것은 묻지 않고 건다 (restack) */
+  /* 12-25 (청녀 『청녀의 서리』 「턴 종료 시 저확률로 「타입 : 물, 강철」이 「타입 : 얼음」이 된다」): 턴마다 다시 굴리는 타입 변경은 앞 턴에 바뀐 포켓몬이 있어도 해제 / 중첩을 묻지 않는다 */
+  const typeEachTurn = a => a.ops.some(o => o.k === 'type') && a.ops.every(o => o.k === 'type' || o.k === 'cond');
   async function endFire(x, step, autoRun) {
     const fk2 = x.kind === 'trait' ? 'trait' : 'pot';
     const a0 = FX() && FX().autoOf(x.m, fk2, x.name);
@@ -12257,7 +12299,7 @@ window.OM_BATTLE_UI = (() => {
     if (!(a && a.ops && a.ops.length && !a.manual)) return false;
     const mid = x.m.id;
     const h0 = +(((ctx().b.mons || {})[mid] || {}).hp || {}).cur || 0;
-    await fireAuto(mid, fk2, x.name, Object.assign({ restack: autoRun || a !== a0 ? 1 : 0 }, a !== a0 ? { auto: a } : {}));
+    await fireAuto(mid, fk2, x.name, Object.assign({ restack: autoRun || a !== a0 || typeEachTurn(a) ? 1 : 0 }, a !== a0 ? { auto: a } : {}));
     if (step !== 'end') return true;
     const m1 = (ctx().b.mons || {})[mid];
     const got = (+((m1 || {}).hp || {}).cur || 0) - h0;
@@ -19630,6 +19672,17 @@ window.OM_BATTLE_UI = (() => {
       if (!x || x.id === m.id || x.tid !== m.tid) continue;
       for (const p of potSrc(x)) {
         const e = String(p.eff || '');
+        if (PT_USE_RE.test(e) && !potOffWhy(x, p.name)) {
+          out.push({
+            n: String(p.name || '')
+              .replace(/[『』]/g, '')
+              .trim(),
+            raw: p.name,
+            own: x,
+            e
+          });
+          continue;
+        }
         if (/PT\s*전원|아군\s*전원|아군\s*전체|아군이\s*「?기능/.test(e) && /기능\s*확장/.test(e) && !potOffWhy(x, p.name))
           out.push({
             n: String(p.name || '')
@@ -20746,13 +20799,24 @@ window.OM_BATTLE_UI = (() => {
   }
   const EVENT_RE =
     /받았을 때|받을 때 \d할|맞았을 때|했을 때|내보낼 때|내보냈을 때|쓰러뜨렸을|빈사(?:가| 상태가)? 되었을|상태가\s*(?:되었을|됐을)\s*때|철거(?:되었을|됐을)\s*때|교대(?:했을|할) 때|등장했을 때|턴 개시|【(?:등장|턴 종료|선행|사전|퇴장|함성|보급|탈진|지연|자동)/;
+  /* 12-25 (청녀 『설요녀』 【1/시】【자동】): 등장 때 걸어 둔 「1회」 줄(fxDone)이 이번 판정에 쓰이면 그 포텐셜의 【N/시】 를 하나 깎는다 */
+  function heldSpend(nb, names) {
+    for (const n of names || []) {
+      const m = (nb.mons || {})[n.who];
+      const e = m && ((m.fx || {}).mods || []).find(x => x.key === n.key && +x.uses > 0);
+      const p = e && (m.fxDone || {})[e.name] && potSrc(m).find(x => x && x.name === e.name);
+      const L = p ? limOf(p, m.potUses || {}, {}) : {};
+      if (L.mmax != null) m.potUses = Object.assign({}, m.potUses || {}, { [p.name]: Math.max(0, L.left - 1) });
+    }
+  }
   function passiveOps(ops, text) {
     ops = (ops || []).filter(o => o && !['baseup', 'statadd', 'none'].includes(o.k));
     if (!ops.length)
       return false; /* 11-03 22:40: 시트 몫(종족치 · 실수치) · 「없음」은 빼고 본다 — 차원의 특권(종족치 + 면역 이상) 같은 것의 면역이 등장 때 걸리게 */
     /* 11-03: 특수 효과(sp — 추가공격 · 보호 · 회피 …)는 그 자체가 조건부 규칙이라 글에 「~했을 때」가 있어도 나올 때 걸어 둔다 */ if (
-      ops.every(o => o && o.k === 'sp')
+      ops.every(o => o && o.k === 'sp' && !o.thisTurn)
     )
+      /* 12-25 「이번턴」 줄은 빼고 — 【사전】【보급】 『기상함장의 항로』가 나오자마자 저절로 걸려 횟수를 헛되이 썼다 */
       return true;
     if (ops.every(o => o && o.whl))
       return true; /* 11-10 「동안」 줄(특성 · 종족치변경 · 포텐셜무효 + 조건 + 동안)은 조건 자체가 규칙 — 나올 때 걸어 두고 whileWatch 가 맞을 때만 켠다 */
@@ -20763,6 +20827,10 @@ window.OM_BATTLE_UI = (() => {
     const PCK = o => ['boost', 'guard', 'eva', 'ignoreup', 'prio', 'noind'].includes(o.k) && !o.turn && o.dur !== 'turn';
     const condL = ops.every(o => PCK(o) && (o.p || o.pl || (FX() && FX().hasCond && FX().hasCond(o))));
     if (condL) first = first.replace(/(?:를|을)?\s*(?:내보낼|내보냈을|사용할|사용했을)\s*때/g, ' ');
+    /* 12-25 청녀 『설요녀』 「「내숭떨기」로 상대의 「방어」 상태를 무시했을 때 급소에 맞기 쉬워진다」 → 위력 ×1 급소+3 기술:내숭떨기 상대상태:방어 1회: 무시한 그 판정에 걸리는 조건이다 */
+    if (condL) first = first.replace(/상태를\s*무시했을\s*때/g, ' ');
+    if (condL && ops.every(o => +o.uses > 0))
+      first = first.replace(/【\s*자동\s*】/g, ''); /* 【1/시】【자동】 + 「1회」 — 걸어 두고, 쓰인 판정에서 heldSpend 가 횟수를 센다 */
     /* 11-18 망령 「맥 콘 글린 『환상을 먹다』 【보급】/「페어리」 공격을 받으면 무효화한다」: 횟수가 붙은 완화 줄뿐이면(완화 ×0 타입:페어리 1회) 【보급】 이어도 등장 때 걸어 두고 막을 때 깎는다 */
     if (/【\s*(?:보급|탈진)\s*】/.test(first) && ops.every(o => o && (o.k === 'guard' || o.k === 'boost') && +o.uses > 0))
       first = first.replace(
@@ -20939,6 +21007,56 @@ window.OM_BATTLE_UI = (() => {
   const ANUL_RE =
     /【\s*방호\s*】[^\/\n]*\/\s*아군이\s*「([^」:]+)」\s*기술(?:\s*[(（]대미지[)）])?을\s*받으면\s*무효화하고\s*「([^」:]+?)\s*:\s*([+\-]\d+)」/;
   /* 11-23 「아군이 「타입」 기술(대미지)을 받으면 무효화하고 「능력치 : +N」」 — 맞는 쪽 트레이너의 고유 · 같은 편 필드 포켓몬의 포텐셜. 【소진】 · 【N/시】는 limOf 로 */
+  /* 12-25 망령 「로버트 피츠로이 자동화 봐줘」: 흡수 특성(피뢰침 · 저수 · 타오르는불꽃 · 전기엔진 · …의영혼)은 글로 읽는다 —
+    「【방호】/「X」 기술을 받으면(대미지를) 무효화하고 …」. 「기술을 받으면」은 변화기도(상대 것만), 「대미지」는 공격만. 레디메이드엔 뒤쪽 「특공 : +1」만 있어 무효화가 안 되던 것.
+    뒤에 이어지는 이득(같은 문장 · 「①로 상대의 기술을 무효화했을 때」)은 막았을 때 traitNulGain 이 준다 */
+  const TRAIT_NUL_RE =
+    /【\s*방호\s*】\s*\/\s*(상대의\s*)?「([^」:]+)」\s*(기술을\s*받으면|(?:기술\s*[(（]\s*대미지\s*[)）]|대미지)\s*(?:을|를))\s*무효화([^.\n]*)/;
+  const traitNulTxt = m => String((m && m.ability && slotEff(m, 'trait', m.ability)) || '').replace(/<br\s*\/?>/g, '\n');
+  function traitNul(b, atk, def, mv, types) {
+    if (!def || !atk || def.id === atk.id || !(def.hp && def.hp.cur > 0)) return '';
+    const r = traitNulTxt(def).match(TRAIT_NUL_RE);
+    if (!r) return '';
+    const foe = !sameT(def, atk, b);
+    if (r[1] && !foe) return '';
+    if (mv.cat === '변화' && (!foe || !/받으면/.test(r[3]) || fieldMove(mv))) return '';
+    const tys = r[2].split(/[/·,]/).map(x => S().typeEn(x.trim()));
+    if (!(types || []).some(t => tys.includes(t)) || moldOn(atk, mv, types)) return '';
+    return abNm(def);
+  }
+  const RANK_EN = {
+    공격: 'attack',
+    방어: 'defense',
+    특공: 'specialattack',
+    특방: 'specialdefense',
+    스피드: 'speed',
+    명중: 'accuracy',
+    회피: 'evasion'
+  };
+  /* 막은 특성(name)의 이득을 nb 사본에 주고 로그 줄을 돌려준다 */
+  function traitNulGain(atk, def, name) {
+    const t = traitNulTxt(def);
+    const r = abNm(def) === name && t.match(TRAIT_NUL_RE);
+    if (!r) return [];
+    const more = t.match(/무효화했을\s*때\s*([^.\n]*)/);
+    const gain = r[4] + ' ' + (more ? more[1] : '');
+    const out = [];
+    const up = gain.match(/「([^」:]+?)\s*:\s*([+\-]\d+)」/);
+    if (up) {
+      const who = /자신을\s*공격한\s*포켓몬에게/.test(gain) ? atk : def;
+      who.rank = who.rank || {};
+      for (const k of up[1].split('/').map(x => RANK_EN[x.trim()])) if (k) who.rank[k] = Math.max(-6, Math.min(6, (+who.rank[k] || 0) + +up[2]));
+      out.push(`${who.name} 「${up[1]} : ${up[2]}」`);
+    }
+    const hl = gain.match(/「HP」를\s*(\d+)\/(\d+)\s*(?:만큼\s*)?회복/);
+    if (hl) {
+      const no = (def.states || {}).HealBlock ? '「회복봉인」' : NOHEAL(def, 'heal');
+      const v = no ? 0 : Math.min(def.hp.max - def.hp.cur, Math.floor((def.hp.max * +hl[1]) / +hl[2]));
+      def.hp.cur += v;
+      out.push(no ? `${def.name} 회복하지 못했다 (${no})` : `${def.name} 「HP」 +${v} (${def.hp.cur}/${def.hp.max})`);
+    }
+    return [`【특성】 ${def.name} 「${name}」 — 받은 기술을 무효화${out.length ? ' · ' + out.join(' · ') : ''}`];
+  }
   const ANULPICK = {};
   const anulKey = (atk, mv) => (atk && atk.id) + '|' + (mv && mv.name) + '|' + (+(ctx().b || {}).turn || 0);
   /* 11-23 08:59 망령 「소진이 동시에 발동할 땐 어느 쪽을 작동시킬지 선택」: 한 기술이 남은 횟수보다 많은 아군에게 맞으면 판정 전에 받는 쪽 주인에게 묻고(ANULPICK), 고른 쪽만 무효 */
@@ -21346,6 +21464,8 @@ window.OM_BATTLE_UI = (() => {
         if (!condNow(ctx().b, ctx().b.mons[mid], a.ops)) continue;
         const cur = ctx().b.mons[mid];
         if (cur && (cur.fxDone || {})[name]) continue;
+        const hp = kind === 'pot' && cur && potSrc(cur).find(x => x && x.name === name);
+        if (hp && limOf(hp, cur.potUses || {}, {}).left === 0) continue; /* 【N/시】 를 다 쓴 뒤 다시 나왔다 */
         if (await fireAuto(mid, kind, name, Object.assign({ quiet: true, noRoll: true, gmPriv: GP }, kind === 'item' ? { auto: a } : {}))) {
           const d = Object.assign({}, (ctx().b.mons[mid] || {}).fxDone || {});
           d[name] = 1;
@@ -23357,6 +23477,7 @@ window.OM_BATTLE_UI = (() => {
       const t1 = (tysOf(def) || [])[0];
       if (t1 && t1 !== '-' && (moveTypes || []).includes(t1)) NUL = '룬';
     }
+    if (!NUL) NUL = traitNul(b, atk, def, mv, moveTypes);
     /* 와이드가드(「전체기 방어」): 그 진영이 받는 전체기(대상 2체 이상 · 범위가 전체인 기술)를 막는다 — 같은 편 전체기도 */ const wideBlock =
       def !== atk && +(((f.objects || {})[def.side] || {})['와이드가드'] || 0) > 0 && spreadMove(mv, multiTarget);
     /* 11-22 망령 「특성 엔진 처리」: 너럭바위 = 【방호】/아군이 「타입 : 바위」일 때 아군 전체에 대한 「전체기」를 무효화 (그 편 필드에 너럭바위 + 다른 바위 타입 아군) · 프렌드쉽 = 아군에 대한 「전체기」가 반드시 빗나간다 (같은 편끼리 맞는 전체기) */
@@ -24287,7 +24408,8 @@ ${(() => {
       if (X && X.pot && am) {
         lines.push(`【기능 확장】 ${am.name} 『${X.pot}』 → 「${ALIVE.RESULT.mv.name}」${X.lim ? ` 【${Math.max(0, (+X.left || 0) - 1)}/시】` : ''}`);
         if (X.lim && X.potRaw) {
-          am.potUses = Object.assign({}, am.potUses || {}, { [X.potRaw]: Math.max(0, (+X.left || 0) - 1) });
+          const ow = nb.mons[X.own] || am; /* 12-25 『항법술』처럼 PT 전원이 쓰는 것은 가진 포켓몬의 횟수를 깎는다 */
+          ow.potUses = Object.assign({}, ow.potUses || {}, { [X.potRaw]: Math.max(0, (+X.left || 0) - 1) });
         }
       }
     }
@@ -24915,6 +25037,7 @@ ${(() => {
           console.warn('allyNul apply', e);
         }
       }
+      if (r.acc.nul) lines.push(...traitNulGain(nb.mons[atk.id] || atk, def, r.acc.nul));
       if (r.acc.nul && FX()) {
         const e = ((def.fx || {}).mods || []).find(x => x && x.kind === 'guard' && +x.v === 0 && x.name === r.acc.nul && +x.uses > 0);
         if (e) FX().consume(nb, [{ who: def.id, key: e.key, kind: 'guard' }]);
@@ -24995,6 +25118,7 @@ ${(() => {
       ...(HAS(atk, '방호패드') && A().contactOf && A().contactOf(ALIVE.RESULT.mv) === 'O' ? { pad: 1 } : {}),
       multi: ALIVE.RESULT.targets.length > 1
     };
+    if (r.mods) heldSpend(nb, r.mods.names);
     if (FX() && r.mods) lines.push(...(FX().consume(nb, r.mods.names) || []));
     if (def.flags && def.flags.endure) def.flags.endureUsed = 1;
     sumL.push(
@@ -26605,6 +26729,14 @@ ${(() => {
     }
     if (fired.length) A().toast('선행 발동 — ' + fired.join(' · '));
   }
+  /* 12-25 피뢰침 · 날따름 …의 「대상을 끌어왔다」 줄 — 공격 창에서 기술을 바꾸면 그 기술에 맞게 숨기거나 다시 적는다 */
+  const lureTxt = rd => `${esc(rd.mon.name)} 「${esc(rd.e.name)}」 — 대상을 끌어왔다`;
+  function lureSync(md, rd) {
+    const el = md.querySelector('[data-lure]');
+    if (!el) return;
+    el.hidden = !rd;
+    if (rd) el.innerHTML = lureTxt(rd);
+  }
   /* 11-10 망령 「벌레침략(미래예지 계열) 공격에 버텨라 반감」: 예고 공격은 공격 창을 거치지 않아 선행 입력한 『버텨라!』가 안 걸렸다 —
     턴 종료 처리 전에, 이번 턴 끝에 예고 공격을 맞을 포켓몬이 『버텨라!』를 선행 입력하고 아직 안 썼으면 먼저 선행 발동한다 (물러나! · 피해라! 는 명중 판정이 없는 공격이라 안 건다) */
   async function guard4Future() {
@@ -27285,8 +27417,8 @@ ${(() => {
       const rd = redirectOf(b, atk, MVS(atk)[defMoveIdx]);
       if (rd && (!opt.targets || opt.preT) && !(T0.length === 1 && T0[0] === rd.slot)) {
         T0 = [rd.slot];
-        lostNote += `<div class="small" style="color:var(--yel2);margin:2px 0 4px">${esc(rd.mon.name)} 「${esc(rd.e.name)}」 — 대상을 끌어왔다</div>`;
-      }
+        lostNote += `<div class="small" data-lure style="color:var(--yel2);margin:2px 0 4px">${lureTxt(rd)}</div>`;
+      } else lostNote += '<div class="small" data-lure hidden style="color:var(--yel2);margin:2px 0 4px"></div>';
     }
     /* 11-22 망령 「특성 엔진 처리」 — 동생뻘: 공격을 받을 때 3할로 기술의 대상을 「특성 : 여장부기질」(같은 편 필드 위)로 바꾼다. 굴림은 이 턴 · 이 공격자 · 이 기술마다 한 번 (창을 다시 열어도 같다) */
     {
@@ -27687,6 +27819,7 @@ ${(() => {
     };
     mvSel.onchange = () => {
       APOWM = false;
+      lureSync(md, redirectOf(b, atk, MVS(atk)[+mvSel.value]));
       syncMove();
     };
     {
@@ -27903,6 +28036,7 @@ ${(() => {
                       Object.assign(moveQuery(atk, def, mv, moveTypes, eff.value, tg.length < 2), { stab: !!eff.stab })
                     )
                   : '';
+              nu = nu || traitNul(b, atk, def, mv, moveTypes);
             } catch (e) {}
             if (nu) {
               out.push(

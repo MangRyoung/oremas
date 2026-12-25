@@ -1760,6 +1760,17 @@
       if (!x || x.id === m.id || x.tid !== m.tid) continue;
       for (const p of potSrc(x)) {
         const e = String(p.eff || '');
+        if (PT_USE_RE.test(e) && !potOffWhy(x, p.name)) {
+          out.push({
+            n: String(p.name || '')
+              .replace(/[『』]/g, '')
+              .trim(),
+            raw: p.name,
+            own: x,
+            e
+          });
+          continue;
+        }
         if (/PT\s*전원|아군\s*전원|아군\s*전체|아군이\s*「?기능/.test(e) && /기능\s*확장/.test(e) && !potOffWhy(x, p.name))
           out.push({
             n: String(p.name || '')
@@ -2876,13 +2887,24 @@
   }
   const EVENT_RE =
     /받았을 때|받을 때 \d할|맞았을 때|했을 때|내보낼 때|내보냈을 때|쓰러뜨렸을|빈사(?:가| 상태가)? 되었을|상태가\s*(?:되었을|됐을)\s*때|철거(?:되었을|됐을)\s*때|교대(?:했을|할) 때|등장했을 때|턴 개시|【(?:등장|턴 종료|선행|사전|퇴장|함성|보급|탈진|지연|자동)/;
+  /* 12-25 (청녀 『설요녀』 【1/시】【자동】): 등장 때 걸어 둔 「1회」 줄(fxDone)이 이번 판정에 쓰이면 그 포텐셜의 【N/시】 를 하나 깎는다 */
+  function heldSpend(nb, names) {
+    for (const n of names || []) {
+      const m = (nb.mons || {})[n.who];
+      const e = m && ((m.fx || {}).mods || []).find(x => x.key === n.key && +x.uses > 0);
+      const p = e && (m.fxDone || {})[e.name] && potSrc(m).find(x => x && x.name === e.name);
+      const L = p ? limOf(p, m.potUses || {}, {}) : {};
+      if (L.mmax != null) m.potUses = Object.assign({}, m.potUses || {}, { [p.name]: Math.max(0, L.left - 1) });
+    }
+  }
   function passiveOps(ops, text) {
     ops = (ops || []).filter(o => o && !['baseup', 'statadd', 'none'].includes(o.k));
     if (!ops.length)
       return false; /* 11-03 22:40: 시트 몫(종족치 · 실수치) · 「없음」은 빼고 본다 — 차원의 특권(종족치 + 면역 이상) 같은 것의 면역이 등장 때 걸리게 */
     /* 11-03: 특수 효과(sp — 추가공격 · 보호 · 회피 …)는 그 자체가 조건부 규칙이라 글에 「~했을 때」가 있어도 나올 때 걸어 둔다 */ if (
-      ops.every(o => o && o.k === 'sp')
+      ops.every(o => o && o.k === 'sp' && !o.thisTurn)
     )
+      /* 12-25 「이번턴」 줄은 빼고 — 【사전】【보급】 『기상함장의 항로』가 나오자마자 저절로 걸려 횟수를 헛되이 썼다 */
       return true;
     if (ops.every(o => o && o.whl))
       return true; /* 11-10 「동안」 줄(특성 · 종족치변경 · 포텐셜무효 + 조건 + 동안)은 조건 자체가 규칙 — 나올 때 걸어 두고 whileWatch 가 맞을 때만 켠다 */
@@ -2893,6 +2915,10 @@
     const PCK = o => ['boost', 'guard', 'eva', 'ignoreup', 'prio', 'noind'].includes(o.k) && !o.turn && o.dur !== 'turn';
     const condL = ops.every(o => PCK(o) && (o.p || o.pl || (FX() && FX().hasCond && FX().hasCond(o))));
     if (condL) first = first.replace(/(?:를|을)?\s*(?:내보낼|내보냈을|사용할|사용했을)\s*때/g, ' ');
+    /* 12-25 청녀 『설요녀』 「「내숭떨기」로 상대의 「방어」 상태를 무시했을 때 급소에 맞기 쉬워진다」 → 위력 ×1 급소+3 기술:내숭떨기 상대상태:방어 1회: 무시한 그 판정에 걸리는 조건이다 */
+    if (condL) first = first.replace(/상태를\s*무시했을\s*때/g, ' ');
+    if (condL && ops.every(o => +o.uses > 0))
+      first = first.replace(/【\s*자동\s*】/g, ''); /* 【1/시】【자동】 + 「1회」 — 걸어 두고, 쓰인 판정에서 heldSpend 가 횟수를 센다 */
     /* 11-18 망령 「맥 콘 글린 『환상을 먹다』 【보급】/「페어리」 공격을 받으면 무효화한다」: 횟수가 붙은 완화 줄뿐이면(완화 ×0 타입:페어리 1회) 【보급】 이어도 등장 때 걸어 두고 막을 때 깎는다 */
     if (/【\s*(?:보급|탈진)\s*】/.test(first) && ops.every(o => o && (o.k === 'guard' || o.k === 'boost') && +o.uses > 0))
       first = first.replace(
@@ -3069,6 +3095,56 @@
   const ANUL_RE =
     /【\s*방호\s*】[^\/\n]*\/\s*아군이\s*「([^」:]+)」\s*기술(?:\s*[(（]대미지[)）])?을\s*받으면\s*무효화하고\s*「([^」:]+?)\s*:\s*([+\-]\d+)」/;
   /* 11-23 「아군이 「타입」 기술(대미지)을 받으면 무효화하고 「능력치 : +N」」 — 맞는 쪽 트레이너의 고유 · 같은 편 필드 포켓몬의 포텐셜. 【소진】 · 【N/시】는 limOf 로 */
+  /* 12-25 망령 「로버트 피츠로이 자동화 봐줘」: 흡수 특성(피뢰침 · 저수 · 타오르는불꽃 · 전기엔진 · …의영혼)은 글로 읽는다 —
+    「【방호】/「X」 기술을 받으면(대미지를) 무효화하고 …」. 「기술을 받으면」은 변화기도(상대 것만), 「대미지」는 공격만. 레디메이드엔 뒤쪽 「특공 : +1」만 있어 무효화가 안 되던 것.
+    뒤에 이어지는 이득(같은 문장 · 「①로 상대의 기술을 무효화했을 때」)은 막았을 때 traitNulGain 이 준다 */
+  const TRAIT_NUL_RE =
+    /【\s*방호\s*】\s*\/\s*(상대의\s*)?「([^」:]+)」\s*(기술을\s*받으면|(?:기술\s*[(（]\s*대미지\s*[)）]|대미지)\s*(?:을|를))\s*무효화([^.\n]*)/;
+  const traitNulTxt = m => String((m && m.ability && slotEff(m, 'trait', m.ability)) || '').replace(/<br\s*\/?>/g, '\n');
+  function traitNul(b, atk, def, mv, types) {
+    if (!def || !atk || def.id === atk.id || !(def.hp && def.hp.cur > 0)) return '';
+    const r = traitNulTxt(def).match(TRAIT_NUL_RE);
+    if (!r) return '';
+    const foe = !sameT(def, atk, b);
+    if (r[1] && !foe) return '';
+    if (mv.cat === '변화' && (!foe || !/받으면/.test(r[3]) || fieldMove(mv))) return '';
+    const tys = r[2].split(/[/·,]/).map(x => S().typeEn(x.trim()));
+    if (!(types || []).some(t => tys.includes(t)) || moldOn(atk, mv, types)) return '';
+    return abNm(def);
+  }
+  const RANK_EN = {
+    공격: 'attack',
+    방어: 'defense',
+    특공: 'specialattack',
+    특방: 'specialdefense',
+    스피드: 'speed',
+    명중: 'accuracy',
+    회피: 'evasion'
+  };
+  /* 막은 특성(name)의 이득을 nb 사본에 주고 로그 줄을 돌려준다 */
+  function traitNulGain(atk, def, name) {
+    const t = traitNulTxt(def);
+    const r = abNm(def) === name && t.match(TRAIT_NUL_RE);
+    if (!r) return [];
+    const more = t.match(/무효화했을\s*때\s*([^.\n]*)/);
+    const gain = r[4] + ' ' + (more ? more[1] : '');
+    const out = [];
+    const up = gain.match(/「([^」:]+?)\s*:\s*([+\-]\d+)」/);
+    if (up) {
+      const who = /자신을\s*공격한\s*포켓몬에게/.test(gain) ? atk : def;
+      who.rank = who.rank || {};
+      for (const k of up[1].split('/').map(x => RANK_EN[x.trim()])) if (k) who.rank[k] = Math.max(-6, Math.min(6, (+who.rank[k] || 0) + +up[2]));
+      out.push(`${who.name} 「${up[1]} : ${up[2]}」`);
+    }
+    const hl = gain.match(/「HP」를\s*(\d+)\/(\d+)\s*(?:만큼\s*)?회복/);
+    if (hl) {
+      const no = (def.states || {}).HealBlock ? '「회복봉인」' : NOHEAL(def, 'heal');
+      const v = no ? 0 : Math.min(def.hp.max - def.hp.cur, Math.floor((def.hp.max * +hl[1]) / +hl[2]));
+      def.hp.cur += v;
+      out.push(no ? `${def.name} 회복하지 못했다 (${no})` : `${def.name} 「HP」 +${v} (${def.hp.cur}/${def.hp.max})`);
+    }
+    return [`【특성】 ${def.name} 「${name}」 — 받은 기술을 무효화${out.length ? ' · ' + out.join(' · ') : ''}`];
+  }
   const ANULPICK = {};
   const anulKey = (atk, mv) => (atk && atk.id) + '|' + (mv && mv.name) + '|' + (+(ctx().b || {}).turn || 0);
   /* 11-23 08:59 망령 「소진이 동시에 발동할 땐 어느 쪽을 작동시킬지 선택」: 한 기술이 남은 횟수보다 많은 아군에게 맞으면 판정 전에 받는 쪽 주인에게 묻고(ANULPICK), 고른 쪽만 무효 */
@@ -3476,6 +3552,8 @@
         if (!condNow(ctx().b, ctx().b.mons[mid], a.ops)) continue;
         const cur = ctx().b.mons[mid];
         if (cur && (cur.fxDone || {})[name]) continue;
+        const hp = kind === 'pot' && cur && potSrc(cur).find(x => x && x.name === name);
+        if (hp && limOf(hp, cur.potUses || {}, {}).left === 0) continue; /* 【N/시】 를 다 쓴 뒤 다시 나왔다 */
         if (await fireAuto(mid, kind, name, Object.assign({ quiet: true, noRoll: true, gmPriv: GP }, kind === 'item' ? { auto: a } : {}))) {
           const d = Object.assign({}, (ctx().b.mons[mid] || {}).fxDone || {});
           d[name] = 1;

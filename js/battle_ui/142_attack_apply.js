@@ -63,7 +63,8 @@
       if (X && X.pot && am) {
         lines.push(`【기능 확장】 ${am.name} 『${X.pot}』 → 「${ALIVE.RESULT.mv.name}」${X.lim ? ` 【${Math.max(0, (+X.left || 0) - 1)}/시】` : ''}`);
         if (X.lim && X.potRaw) {
-          am.potUses = Object.assign({}, am.potUses || {}, { [X.potRaw]: Math.max(0, (+X.left || 0) - 1) });
+          const ow = nb.mons[X.own] || am; /* 12-25 『항법술』처럼 PT 전원이 쓰는 것은 가진 포켓몬의 횟수를 깎는다 */
+          ow.potUses = Object.assign({}, ow.potUses || {}, { [X.potRaw]: Math.max(0, (+X.left || 0) - 1) });
         }
       }
     }
@@ -691,6 +692,7 @@
           console.warn('allyNul apply', e);
         }
       }
+      if (r.acc.nul) lines.push(...traitNulGain(nb.mons[atk.id] || atk, def, r.acc.nul));
       if (r.acc.nul && FX()) {
         const e = ((def.fx || {}).mods || []).find(x => x && x.kind === 'guard' && +x.v === 0 && x.name === r.acc.nul && +x.uses > 0);
         if (e) FX().consume(nb, [{ who: def.id, key: e.key, kind: 'guard' }]);
@@ -771,6 +773,7 @@
       ...(HAS(atk, '방호패드') && A().contactOf && A().contactOf(ALIVE.RESULT.mv) === 'O' ? { pad: 1 } : {}),
       multi: ALIVE.RESULT.targets.length > 1
     };
+    if (r.mods) heldSpend(nb, r.mods.names);
     if (FX() && r.mods) lines.push(...(FX().consume(nb, r.mods.names) || []));
     if (def.flags && def.flags.endure) def.flags.endureUsed = 1;
     sumL.push(

@@ -692,9 +692,17 @@
     return `<span class="pips" title="남은 ${left}/${max}">${'●'.repeat(Math.min(left, max))}${'○'.repeat(Math.max(0, max - left))}</span>`;
   }
   /* 10-23 망령: 4식 6령 불가 — 시트 체크(올드 타입은 기본), 「난동부리기」·반무적(공중·땅속·물속 …) 상태 */
-  function noOrdWhy(m) {
+  /* 12-25 망령 (로버트 피츠로이 『기상함장의 항로』 「②①의 효과를 발동한 턴 『4식』을 받을 수 없다」): 이번 턴에 건 「이번턴」 줄이 그 포텐셜 이름으로 남아 있으면 발동한 턴 */
+  const NO4_RE = /①의\s*효과(?:를|가)\s*발동(?:한|된)\s*턴\s*『4식』(?:을|를)\s*받을\s*수\s*없다/;
+  function noOrd4Why(m) {
+    const live = FX() ? [...FX().spOf(m), ...((m.fx || {}).mods || [])].filter(e => e.thisTurn || e.turn) : [];
+    const p = potSrc(m).find(x => x && NO4_RE.test(String(x.eff || '')) && live.some(e => e.name === x.name));
+    return p ? `『${p.name}』 ②` : '';
+  }
+  function noOrdWhy(m, kind) {
     if (!m) return '';
     const why = [];
+    if (kind === 'order' && noOrd4Why(m)) why.push(noOrd4Why(m));
     const old = (m.pots || []).some(p => p && /분류/.test(p.kind || '') && /^(올드 타입|리전 폼)$/.test(String(p.name || '').trim()));
     /* 11-15 14:16 망령 「리전 폼도 막아」 — 『리전 폼』 = 별도의 형태를 띈 『올드 타입』 */ if (m.noOrd != null ? m.noOrd : old)
       why.push(m.noOrd == null ? '올드 타입' : '시트 체크');

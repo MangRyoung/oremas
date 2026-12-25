@@ -833,7 +833,7 @@
         ([id, x]) => x && x[kind] && !(id === mid && x[kind] === key && how === 'pre') && fam(x[kind]) === fam(key)
       );
       {
-        const why = how === 'force' ? '' : noOrdWhy(m);
+        const why = how === 'force' ? '' : noOrdWhy(m, kind);
         if (why) return A().toast(`⚠ ${m.name} — ${KN}을 받을 수 없다 (${why}). 꼭 써야 하면 「강제」로`);
       }
       {
@@ -2554,6 +2554,8 @@
      11-07 망령 「턴 종료 시 HP 회복은 중첩 안 돼 — 가장 높은 것만」: 턴 종료 단계에서 회복이 두 번 들어오면 큰 쪽만 남기고, 몫을 m.teHeal 에 적어 소지품 · 상태 회복(turnEnd)과도 견준다 */
   /* 12-22 시뮬이 찾음: 『공주님』은 등장 때 건 ①이 남아 있어 ②를 저절로 걸 때마다 「이미 걸려 있다 — 해제 / 중첩」 창이 떴다 —
      저절로 거는 것과 이 단계 줄만 추린 것은 묻지 않고 건다 (restack) */
+  /* 12-25 (청녀 『청녀의 서리』 「턴 종료 시 저확률로 「타입 : 물, 강철」이 「타입 : 얼음」이 된다」): 턴마다 다시 굴리는 타입 변경은 앞 턴에 바뀐 포켓몬이 있어도 해제 / 중첩을 묻지 않는다 */
+  const typeEachTurn = a => a.ops.some(o => o.k === 'type') && a.ops.every(o => o.k === 'type' || o.k === 'cond');
   async function endFire(x, step, autoRun) {
     const fk2 = x.kind === 'trait' ? 'trait' : 'pot';
     const a0 = FX() && FX().autoOf(x.m, fk2, x.name);
@@ -2561,7 +2563,7 @@
     if (!(a && a.ops && a.ops.length && !a.manual)) return false;
     const mid = x.m.id;
     const h0 = +(((ctx().b.mons || {})[mid] || {}).hp || {}).cur || 0;
-    await fireAuto(mid, fk2, x.name, Object.assign({ restack: autoRun || a !== a0 ? 1 : 0 }, a !== a0 ? { auto: a } : {}));
+    await fireAuto(mid, fk2, x.name, Object.assign({ restack: autoRun || a !== a0 || typeEachTurn(a) ? 1 : 0 }, a !== a0 ? { auto: a } : {}));
     if (step !== 'end') return true;
     const m1 = (ctx().b.mons || {})[mid];
     const got = (+((m1 || {}).hp || {}).cur || 0) - h0;

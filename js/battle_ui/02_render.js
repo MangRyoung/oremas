@@ -883,6 +883,21 @@
     for (const mm of t.matchAll(EXT_OLD_RE)) out.push(...[...mm[1].matchAll(/「([^」]+)」/g)].map(x => x[1]));
     return [...new Set(out.map(x => x.trim()).filter(Boolean))];
   }
+  /* 12-25 망령 (『항법술』 「①【1/시】/「기능 확장 : 안개제거」를 내보낸다. ②이 포텐셜은 PT의 전원이 사용할 수 있다」 — 호타루마루 · 후츠노미타마 · 낭자애검도 같은 꼴):
+    PT 누구나 기능 확장으로 고를 수 있다. 횟수는 그 포텐셜을 가진 포켓몬 것 하나를 같이 쓴다. 「♂」전원이면 그 성별만 */
+  const PT_USE_RE = /이\s*포텐셜은\s*PT의\s*(?:「([♂♀])」\s*)?전원이\s*사용할\s*수\s*있다/;
+  function ptUseNames(eff) {
+    return [...String(eff || '').matchAll(/(?:「\s*기능\s*확장\s*:\s*|기술\s*「)([^」]+?)\s*」(?:을|를)?\s*내보낸다/g)].map(x => x[1].trim());
+  }
+  function ptUseOk(m, eff) {
+    const r = String(eff || '').match(PT_USE_RE);
+    return !!r && (!r[1] || String(m.gender || '').includes(r[1]));
+  }
+  function ptLeft(s, m) {
+    const L = String(s.e || '').match(/【\s*(\d+)\s*\/\s*시\s*】/);
+    const v = ((s.own || m).potUses || {})[s.raw];
+    return !L ? null : v == null ? +L[1] : +v;
+  }
   function famFired(m, X) {
     const b = (A().ST.state || {}).battle || {};
     const t = (b.trainers || {})[m.tid];
@@ -932,7 +947,9 @@
     ];
     src.push(...partyExtSrc(m)); /* 11-09 감우 54-F: 다른 포켓몬 · 고유의 「PT 전원이 기능 확장」 */
     for (const s of src) {
-      if (!s.n || !/기능\s*확장|기술\s*배치에/.test(String(s.e || ''))) continue;
+      const PU = PT_USE_RE.test(String(s.e || ''));
+      if (PU && !ptUseOk(m, s.e)) continue;
+      if (!s.n || !(PU || /기능\s*확장|기술\s*배치에/.test(String(s.e || '')))) continue;
       if (potOffWhy(m, s.n)) continue;
       /* 11-18 망령 「사메이마루 아야 『스펠 카드』 【1/시】/『영창』이 발동한 턴 「기능 확장 : 영창」을 내보낼 수 있다」: 「『X』이 발동한 턴」이면 같은 트레이너가 이번 턴 X(영창 · 결계 · 지령 · 4식 · 그 이름)를 냈을 때만 · 【N/시】면 포텐셜 횟수로 센다 */
       {
@@ -941,16 +958,21 @@
       }
       const lm = s.raw ? String(s.e || '').match(/【\s*(\d+)\s*\/\s*시\s*】/) : null;
       const lim = lm ? +lm[1] : 0;
-      const lft = lim ? ((m.potUses || {})[s.raw] == null ? lim : +(m.potUses || {})[s.raw]) : null;
-      for (const mv of extNamesOf(s.e)) {
+      const uses = (s.own || m).potUses || {};
+      const lft = lim ? (uses[s.raw] == null ? lim : +uses[s.raw]) : null;
+      for (const mv of PU ? ptUseNames(s.e) : extNamesOf(s.e)) {
         if (have.has(mv) || seen.has(mv)) continue;
+        if (PU && lft === 0 && src.some(x => x !== s && x.n === s.n && ptLeft(x, m) !== 0)) continue;
         seen.add(mv);
         const base = window.OM_IMPORT
           ? window.OM_IMPORT.move(mv, false)
           : { name: mv, cat: '', pow: 0, acc: 0, range: '1체', type: '-', typeEn: '-' };
         out.push(
           Object.assign({}, base, {
-            ext: { pot: s.n, potRaw: s.raw || '', lim, used: lim ? lim - lft : 0, left: lim ? Math.max(0, lft) : null, kind: 'act', src: s.n }
+            ext: Object.assign(
+              { pot: s.n, potRaw: s.raw || '', lim, used: lim ? lim - lft : 0, left: lim ? Math.max(0, lft) : null, kind: 'act', src: s.n },
+              s.own ? { own: s.own.id } : {}
+            )
           })
         );
       }

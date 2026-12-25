@@ -873,6 +873,14 @@
     }
     if (fired.length) A().toast('선행 발동 — ' + fired.join(' · '));
   }
+  /* 12-25 피뢰침 · 날따름 …의 「대상을 끌어왔다」 줄 — 공격 창에서 기술을 바꾸면 그 기술에 맞게 숨기거나 다시 적는다 */
+  const lureTxt = rd => `${esc(rd.mon.name)} 「${esc(rd.e.name)}」 — 대상을 끌어왔다`;
+  function lureSync(md, rd) {
+    const el = md.querySelector('[data-lure]');
+    if (!el) return;
+    el.hidden = !rd;
+    if (rd) el.innerHTML = lureTxt(rd);
+  }
   /* 11-10 망령 「벌레침략(미래예지 계열) 공격에 버텨라 반감」: 예고 공격은 공격 창을 거치지 않아 선행 입력한 『버텨라!』가 안 걸렸다 —
     턴 종료 처리 전에, 이번 턴 끝에 예고 공격을 맞을 포켓몬이 『버텨라!』를 선행 입력하고 아직 안 썼으면 먼저 선행 발동한다 (물러나! · 피해라! 는 명중 판정이 없는 공격이라 안 건다) */
   async function guard4Future() {
@@ -1553,8 +1561,8 @@
       const rd = redirectOf(b, atk, MVS(atk)[defMoveIdx]);
       if (rd && (!opt.targets || opt.preT) && !(T0.length === 1 && T0[0] === rd.slot)) {
         T0 = [rd.slot];
-        lostNote += `<div class="small" style="color:var(--yel2);margin:2px 0 4px">${esc(rd.mon.name)} 「${esc(rd.e.name)}」 — 대상을 끌어왔다</div>`;
-      }
+        lostNote += `<div class="small" data-lure style="color:var(--yel2);margin:2px 0 4px">${lureTxt(rd)}</div>`;
+      } else lostNote += '<div class="small" data-lure hidden style="color:var(--yel2);margin:2px 0 4px"></div>';
     }
     /* 11-22 망령 「특성 엔진 처리」 — 동생뻘: 공격을 받을 때 3할로 기술의 대상을 「특성 : 여장부기질」(같은 편 필드 위)로 바꾼다. 굴림은 이 턴 · 이 공격자 · 이 기술마다 한 번 (창을 다시 열어도 같다) */
     {
@@ -1955,6 +1963,7 @@
     };
     mvSel.onchange = () => {
       APOWM = false;
+      lureSync(md, redirectOf(b, atk, MVS(atk)[+mvSel.value]));
       syncMove();
     };
     {
@@ -2171,6 +2180,7 @@
                       Object.assign(moveQuery(atk, def, mv, moveTypes, eff.value, tg.length < 2), { stab: !!eff.stab })
                     )
                   : '';
+              nu = nu || traitNul(b, atk, def, mv, moveTypes);
             } catch (e) {}
             if (nu) {
               out.push(

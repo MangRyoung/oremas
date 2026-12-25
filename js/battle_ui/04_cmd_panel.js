@@ -620,6 +620,8 @@
     if (e.cat) {
       if (e.cat === '접촉') {
         if (String(mv.contact || '') !== 'O') return false;
+      } else if (e.cat === '공격') {
+        if (mv.cat === '변화') return false;
       } else if (e.cat !== mv.cat) return false;
     }
     /* 12-10 망령 「필중기 체크 시켜」 (애니 오클리 『정밀 사격』): 줄 끝 「필중기」 = 필중기(「필중기」 글 · 명중 0)에만 */
@@ -699,6 +701,14 @@
       md.querySelector('[data-x]').addEventListener('click', () => res(-1));
     });
   }
+  /* 12-25 망령 「로버트 피츠로이 자동화 봐줘」: 피뢰침 · 마중물 · 화톳불 … 특성 글 「「전기」 기술의 대상을 자신으로 변경한다」 — 레디메이드에 끌어오기 줄이 없어 안 끌려오던 것을 글로 읽는다 */
+  const TRAIT_LURE_RE = /「([^」:]+)」\s*기술의\s*대상을\s*자신으로\s*변경/;
+  function traitLure(m, atk, mv) {
+    const r = m.ability && String(slotEff(m, 'trait', m.ability) || '').match(TRAIT_LURE_RE);
+    if (!r || moldOn(atk, mv, mvTysRaw(mv))) return null;
+    const tys = r[1].split(/[/·,]/).map(x => S().typeEn(x.trim()));
+    return mvTysRaw(mv).some(t => tys.includes(t)) ? { name: abNm(m) } : null;
+  }
   function redirectOf(b, atk, mv) {
     if (!mv || String(mv.range || '') !== '1체') return null;
     if (/^(굳건한신념|스크루지느러미)$/.test(abNm(atk).replace(/『|』|\s/g, ''))) return null;
@@ -716,7 +726,7 @@
     for (const s of slots) {
       const m = s.mon;
       if (!m || m.id === atk.id || sameT(m, atk, b) || m.hp.cur <= 0) continue;
-      const e = spL(m, 'redirect').find(x => spHit(x, mv, mvTysRaw(mv)));
+      const e = spL(m, 'redirect').find(x => spHit(x, mv, mvTysRaw(mv)) && FX().dynOk(x, m, atk)) || traitLure(m, atk, mv);
       if (e) return { slot: s.slot, mon: m, e };
     }
     return null;
