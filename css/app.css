@@ -6347,3 +6347,10 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .s3sm .s3rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.s3sm .s3row{margin-top:0;padding:8px}
 .s3sm .s3cells{gap:6px}.s3sm .s3c{padding:4px;gap:3px}.s3sm .s3b .btn{font-size:11px;padding:3px 2px}
 @media(max-width:760px){.s3sm .s3rows{grid-template-columns:1fr}.s3sm .s3cells{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* 12-25 【지연】 몇 턴째 · 【중첩】 몇 번째 꼬리표 (js/battle_ui/031_count_chips.js) — 글자색을 따라가서 테마마다 따로 두지 않는다 */
+.cntc{display:inline-block;flex:none;white-space:nowrap;font-size:10px;line-height:1.4;padding:0 4px;border:1px solid currentColor;border-radius:3px;opacity:.7}
+.cntc.on{opacity:1;font-weight:700}
+/* 배틀 카드의 두 칸짜리 포텐셜 줄과 벤치의 고유 줄은 좁아서, 꼬리표를 이름 · 단추 아래 한 줄로 내린다 */
+.pots.pgs .pot:has(> .cntc),.tuq .pot.sp.uq:has(> .cntc){flex-wrap:wrap}
+.pots.pgs .pot:has(> .cntc) .potn,.tuq .pot.sp.uq:has(> .cntc) .potn{flex:1 1 0}
+.pots.pgs .pot>.cntc,.tuq .pot.sp.uq>.cntc{order:9;flex:1 0 100%;box-sizing:border-box;padding:0;text-align:center;border:0;border-top:1px dashed currentColor;border-radius:0}

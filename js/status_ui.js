@@ -161,7 +161,7 @@ window.OM_STATUS_UI = (() => {
     const uqH = UL.length
       ? `<div class="stx-uq">${UL.map(
           x =>
-            `<div class="stx-uq1"><div class="stx-uqh"><b>『${esc(nmI(x.p.name))}』</b>${x.max ? `<small class="${x.left <= 0 ? 'stx-bad' : 'dim'}">남은 ${x.left} / ${x.max}</small>` : ''}</div><div class="stx-uqe">${esc(String(x.p.eff || '').replace(/<br\s*\/?>/g, '\n'))}</div></div>`
+            `<div class="stx-uq1"><div class="stx-uqh"><b>『${esc(nmI(x.p.name))}』</b>${x.max ? `<small class="${x.left <= 0 ? 'stx-bad' : 'dim'}">남은 ${x.left} / ${x.max}</small>` : ''}${window.OM_BATTLE_UI.uniqCount(TID, x.p)}</div><div class="stx-uqe">${esc(String(x.p.eff || '').replace(/<br\s*\/?>/g, '\n'))}</div></div>`
         ).join('')}</div>`
       : '';
     return `<div class="stx-tr">${rkH}${uqH}</div><div class="stx-top">${sockH}<div class="stx-tiles"><div class="stx-tile"><b>${mons.length}</b><span>포켓몬</span></div><div class="stx-tile"><b>${alive} / ${mons.length}</b><span>싸울 수 있음</span></div><div class="stx-tile"><b>${tot}${unk ? '+?' : ''}</b><span>기술 소켓 합</span></div></div></div>

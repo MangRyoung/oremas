@@ -323,7 +323,7 @@
         const left = pmax != null ? (u[p.name] == null ? pmax : +u[p.name]) : null;
         p = { ...p, max: pmax };
         const on = (x.pots || []).includes(p.name);
-        return `<div class="oc ${on ? 'mine' : ''} ${left !== null && left <= 0 ? 'dis' : ''}" data-pdecl="${esc(p.name)}" title="${esc(String(p.eff || '').replace(/<br\s*\/?>/g, ' '))}"><b>${kind ? '[' + esc(kind) + '] ' : ''}${esc(p.name)}</b>${left !== null ? `<small>${pips(left, p.max)}</small>` : '<small>횟수 없음</small>'}</div>`;
+        return `<div class="oc ${on ? 'mine' : ''} ${left !== null && left <= 0 ? 'dis' : ''}" data-pdecl="${esc(p.name)}" title="${esc(String(p.eff || '').replace(/<br\s*\/?>/g, ' '))}"><b>${kind ? '[' + esc(kind) + '] ' : ''}${esc(p.name)}</b>${left !== null ? `<small>${pips(left, p.max)}</small>` : '<small>횟수 없음</small>'}${potCount(m, 'pot', p.name, p.eff)}</div>`;
       });
     return chips.join('') || `<span class="dim small">${grp === 'sp' ? '전용 포텐셜이 없다' : '선행 입력할 포텐셜이 없다'}</span>`;
   }
@@ -1504,7 +1504,7 @@
       const spk = (potSrc(m).find(q => q.name === p.name) || {}).unique ? '고유' : isExcl(m, p) ? '전용' : '';
       rows.push([
         spk === '전용' ? 0 : spk === '고유' ? 1 : 2,
-        `<span class="pot ${left <= 0 ? 'off' : ''} ${a && a.ops && a.ops.length && !a.manual ? 'auto' : ''} ${spk ? 'sp ' + (spk === '고유' ? 'uq' : 'ex') : ''}"${spk === '전용' ? spSty(exColOf(m, p.name)) : spk === '고유' ? spSty(uqColOf((ctx().b.trainers || {})[m.tid], p.name)) : ''} title="${esc(p.name)}${a && a.ops && a.ops.length ? ' · 자동: ' + esc(FX().unparse(a.ops).join(' / ')) : ''}">${spk ? `<em>${spk}</em>` : ''}<span class="potn">${esc(p.name)}</span>${pips(left, p.max)}${full && left > 0 ? (potRest(m, p.name) ? restChip(potRest(m, p.name)) : preWrap(c, m, p.name, `<button class="btn xs" data-act="usepot" data-mid="${m.id}" data-pot="${esc(p.name)}" data-card="1">사용</button>`)) : ''}${full && left < p.max ? `<button class="btn xs ghost" data-act="restorepot" data-mid="${m.id}" data-pot="${esc(p.name)}">+</button>` : ''}</span>`
+        `<span class="pot ${left <= 0 ? 'off' : ''} ${a && a.ops && a.ops.length && !a.manual ? 'auto' : ''} ${spk ? 'sp ' + (spk === '고유' ? 'uq' : 'ex') : ''}"${spk === '전용' ? spSty(exColOf(m, p.name)) : spk === '고유' ? spSty(uqColOf((ctx().b.trainers || {})[m.tid], p.name)) : ''} title="${esc(p.name)}${a && a.ops && a.ops.length ? ' · 자동: ' + esc(FX().unparse(a.ops).join(' / ')) : ''}">${spk ? `<em>${spk}</em>` : ''}<span class="potn">${esc(p.name)}</span>${potCount(m, 'pot', p.name, slotEff(m, 'pot', p.name))}${pips(left, p.max)}${full && left > 0 ? (potRest(m, p.name) ? restChip(potRest(m, p.name)) : preWrap(c, m, p.name, `<button class="btn xs" data-act="usepot" data-mid="${m.id}" data-pot="${esc(p.name)}" data-card="1">사용</button>`)) : ''}${full && left < p.max ? `<button class="btn xs ghost" data-act="restorepot" data-mid="${m.id}" data-pot="${esc(p.name)}">+</button>` : ''}</span>`
       ]);
     }
     for (const s2 of sp)
@@ -1514,13 +1514,13 @@
           String(s2.p.eff || '')
             .replace(/<br\s*\/?>/g, ' ')
             .slice(0, 300)
-        )}"><em>${s2.kind}</em><span class="potn">${esc(s2.p.name)}</span>${s2.max != null ? pipsL(s2) : ''}${preWrap(c, m, s2.p.name, spBtn(m, s2))}</span>`
+        )}"><em>${s2.kind}</em><span class="potn">${esc(s2.p.name)}</span>${potCount(m, 'pot', s2.p.name, s2.p.eff)}${s2.max != null ? pipsL(s2) : ''}${preWrap(c, m, s2.p.name, spBtn(m, s2))}</span>`
       ]);
     for (const [k, n] of extra) {
       const a = FX().autoOf(m, k, n);
       rows.push([
         k === 'pot' ? 3 : k === 'trait' ? 4 : 5,
-        `<span class="pot auto" title="${esc(n)} · ${esc(FX().unparse(a.ops).join(' / '))}"><span class="potn">${k === 'trait' ? '특성 ' : k === 'item' ? '소지품 ' + MK_ITEMICON.html(n) : ''}${esc(n)}</span>${k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : k === 'pot' ? preWrap(c, m, n, `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}" data-card="1">발동</button>`) : `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}">발동</button>`}</span>`
+        `<span class="pot auto" title="${esc(n)} · ${esc(FX().unparse(a.ops).join(' / '))}"><span class="potn">${k === 'trait' ? '특성 ' : k === 'item' ? '소지품 ' + MK_ITEMICON.html(n) : ''}${esc(n)}</span>${potCount(m, k, n, slotEff(m, k, n))}${k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : k === 'pot' ? preWrap(c, m, n, `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}" data-card="1">발동</button>`) : `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}">발동</button>`}</span>`
       ]);
     }
     if (itemAnn) rows.push([5, itemAnn]);

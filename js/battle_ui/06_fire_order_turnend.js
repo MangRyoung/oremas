@@ -355,7 +355,7 @@
        return `<div class="firerow ${x.max == null ? '' : can ? 'has' : 'zero'} ${done ? 'done' : ''}" data-sk="${sk}" data-sn="${esc(n)}"><b class="fnm"><span class="tag ${sk === 'uq' ? 'uqt' : 'ext'}"${(() => {
          const cc = sk === 'uq' ? hexOk(x.p.color) : exColOf(m, n);
          return cc ? ` style="background:${cc};color:${fgOn(cc)};border-color:${cc}"` : '';
-       })()}>${sk === 'uq' ? '고유' : '전용'}</span> 『${esc(n)}』</b><span class="fcnt">${x.max != null ? pipsL(x) : '횟수 없음'}</span><span class="sp"></span>
+       })()}>${sk === 'uq' ? '고유' : '전용'}</span> 『${esc(n)}』</b><span class="fcnt">${x.max != null ? pipsL(x) : '횟수 없음'}</span>${sk === 'uq' ? uniqCount(tid, x.p) : potCount(m, 'pot', n, x.p.eff)}<span class="sp"></span>
       <button class="btn sm pri" data-sfire="pre" data-sk="${sk}" data-sn="${esc(n)}" hidden>선행 발동</button><button class="btn sm" data-sfire="free" data-sk="${sk}" data-sn="${esc(n)}" ${can && (ph >= 1 || /【\s*사전\s*】|「빈사」\s*상태가\s*되었을\s*때/.test(String(x.p.eff || ''))) ? '' : 'disabled'}>임의 발동</button>${c.gm ? `<button class="btn sm ghost" data-sfire="force" data-sk="${sk}" data-sn="${esc(n)}">강제</button>` : ''}</div><div class="small dim" style="padding:0 10px 6px">${esc(
         String(x.p.eff || '')
           .replace(/<br\s*\/?>/g, ' ')
@@ -2442,7 +2442,8 @@
       seen.add(m.tid);
       const t = (b.trainers || {})[m.tid];
       for (const x of uniqList(t))
-        if (ok(x.p.eff, m) && !spent(x.p, t && t.uUses, t && t.uTurn)) out.push({ m, kind: 'uq', name: x.p.name, eff: x.p.eff, tag: '고유', t });
+        if (ok(x.p.eff, m) && uniqDelayOpen(b, m.tid, x.p.eff, DT) && !spent(x.p, t && t.uUses, t && t.uTurn))
+          out.push({ m, kind: 'uq', name: x.p.name, eff: x.p.eff, tag: '고유', t });
     }
     if (step === 'end') out.push(...masterHealCands(b));
     return out;
