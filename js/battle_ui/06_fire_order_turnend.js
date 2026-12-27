@@ -2842,10 +2842,11 @@
     const endu = endHalf(m) || !!m._fe;
     delete m._fe;
     const hd = B().hpDamage(m, amt, eff.value, { stab: eff.stab, berryHalf: !!berry, guard: endu ? 0.5 : 1 });
-    m.hp.cur = Math.max(0, m.hp.cur - hd.final);
+    const hurt = barrierHurt(m, hd.final);
     const out = [
       `◆ 예고 공격 발동 — 「${r.by}」의 『${r.mv}』가 ${m.name}을(를) 덮쳤다! ${hd.final} 대미지 (기본 ${Math.floor(base * 0.85)}~${Math.floor(base)}${eff.value !== 1 ? ' · 상성 ×' + eff.value : ''}${eff.stab ? ' · 타입 일치' : ''}${wall < 1 ? ' · 벽 보정' : ''}${berry ? ' · 「' + berry + '」 반감' : ''}${endu ? ' · 『버텨라!』 ×0.5' : ''}) → HP ${m.hp.cur}/${m.hp.max}`
     ];
+    if (hurt.stop || hurt.broke) out.push(`${m.name} −${hurt.d}${hurt.stop}${hurt.broke}`);
     if (berry) {
       const o = OI()
         .all(m)

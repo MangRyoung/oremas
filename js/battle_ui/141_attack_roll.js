@@ -160,9 +160,9 @@
       if (!r.ok) {
         let self = 0;
         if (r.selfHit) {
-          self = F().confusionHit(am);
-          am.hp.cur = Math.max(0, am.hp.cur - self);
-          r.lines.push(`${am.name} 자작 대미지 −${self} → HP ${am.hp.cur}/${am.hp.max}${am.hp.cur <= 0 ? ' 빈사!' : ''}`);
+          const h = barrierHurt(am, F().confusionHit(am));
+          self = h.d;
+          r.lines.push(`${am.name} 자작 대미지 −${self}${h.stop} → HP ${am.hp.cur}/${am.hp.max}${am.hp.cur <= 0 ? ' 빈사!' : ''}${h.broke}`);
         }
         ALIVE.RESULT = { check: am, lines: r.lines, mv };
         const rT = s3tid(b, atk);

@@ -357,16 +357,16 @@
     }
     if (st.Reflect && atk && atk.id !== m.id && atk.hp.cur > 0) {
       const v = Math.max(1, Math.floor(r.final / 2));
-      atk.hp.latest = atk.hp.cur;
-      atk.hp.cur = Math.max(0, atk.hp.cur - v);
-      L.push(`${atk.name} 「요격」 반동 −${v} (받은 대미지 ${r.final}의 1/2) → ${atk.hp.cur}/${atk.hp.max}`);
+      const h = barrierHurt(atk, v);
+      L.push(`${atk.name} 「요격」 반동 −${h.d} (받은 대미지 ${r.final}의 1/2)${h.stop} → ${atk.hp.cur}/${atk.hp.max}${h.broke}`);
     }
     if (st.GulpMissile && foe && atk.hp.cur > 0) {
       const v = Math.max(1, Math.floor(atk.hp.max / 4));
-      atk.hp.latest = atk.hp.cur;
-      atk.hp.cur = Math.max(0, atk.hp.cur - v);
+      const h = barrierHurt(atk, v);
       const pika = m.gulp ? m.gulp === 'pika' : m.hp.cur * 2 < m.hp.max;
-      L.push(`${m.name} 「먹이물기」 — ${pika ? '피카츄' : '찌로꼬치'}를 뱉었다 · ${atk.name} −${v} → ${atk.hp.cur}/${atk.hp.max}`);
+      L.push(
+        `${m.name} 「먹이물기」 — ${pika ? '피카츄' : '찌로꼬치'}를 뱉었다 · ${atk.name} −${h.d}${h.stop} → ${atk.hp.cur}/${atk.hp.max}${h.broke}`
+      );
       delete m.states.GulpMissile;
       delete m.gulp;
       if (atk.hp.cur > 0)
@@ -375,10 +375,11 @@
     if (st.Boom && lh.ct && m.hp.cur > 0) {
       const fu = F() && F().hazFracUp ? F().hazFracUp('폭탄', m, Object.values(b.mons || {}), 1, 4) : [1, 4, ''];
       /* 11-26 372 「폭탄」의 비례 대미지를 강화(1/4→1/3) — field.js hazFracUp */ const v = Math.max(1, Math.floor((m.hp.max * fu[0]) / fu[1]));
-      m.hp.latest = m.hp.cur;
-      m.hp.cur = Math.max(0, m.hp.cur - v);
+      const h = barrierHurt(m, v);
       delete m.states.Boom;
-      L.push(`${m.name} 「폭탄」이 터졌다 (${fu[0]}/${fu[1]}${fu[2] ? ' — ' + fu[2] + ' 강화' : ''}) −${v} → ${m.hp.cur}/${m.hp.max}`);
+      L.push(
+        `${m.name} 「폭탄」이 터졌다 (${fu[0]}/${fu[1]}${fu[2] ? ' — ' + fu[2] + ' 강화' : ''}) −${h.d}${h.stop} → ${m.hp.cur}/${m.hp.max}${h.broke}`
+      );
     }
     if (!L.length) return;
     for (const id in b.mons) {

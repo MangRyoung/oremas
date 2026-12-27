@@ -747,10 +747,8 @@
   const HEALINV = m => (FX() && FX().healInv ? FX().healInv(m) : '');
   /* 반전된 회복(드레인 · 쓰러뜨려 회복)을 같은 양의 대미지로 깎는다 — 빈사 처리(entry 비우기)는 부르는 쪽 */
   function healInvCut(m, v, lines, why) {
-    const d = Math.min(v, m.hp.cur);
-    m.hp.latest = m.hp.cur;
-    m.hp.cur -= d;
-    lines.push(`${m.name} ${why} — ${HEALINV(m)}: 회복이 대미지로 반전 −${d} → ${m.hp.cur}/${m.hp.max}`);
+    const h = barrierHurt(m, v);
+    lines.push(`${m.name} ${why} — ${HEALINV(m)}: 회복이 대미지로 반전 −${h.d}${h.stop} → ${m.hp.cur}/${m.hp.max}${h.broke}`);
   }
   /* 지시 창의 대상 칸 위에 띄우는 안내 줄 (착란 · 난동부리기) */
   function randTgtNote(m, x) {

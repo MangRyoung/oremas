@@ -200,16 +200,14 @@ window.OM_ITEMS = (() => {
       v = hv.v;
       why += ` (「${hv.name}」 반감)`;
     }
-    const d = Math.min(v, m.hp.cur);
-    if (d <= 0) return 0;
-    m.hp.latest = m.hp.cur;
-    m.hp.cur -= d;
-    lines.push(`${m.name} ${why} −${d} (HP ${m.hp.cur}/${m.hp.max})`);
+    if (v <= 0 || m.hp.cur <= 0) return 0;
+    const h = FX().landHit(m, v);
+    lines.push(`${m.name} ${why} −${h.d}${h.stop} (HP ${m.hp.cur}/${m.hp.max})${h.broke}`);
     if (m.hp.cur <= 0) {
       m.entry = '';
       lines.push(`${m.name}은(는) 쓰러졌다!`);
     }
-    return d;
+    return h.d;
   }
 
   /* 「조건 특방 B 이하」 (마제망토): 그 능력의 종족치 등급이 기준 이하일 때만 (등급을 모르면 건다) */

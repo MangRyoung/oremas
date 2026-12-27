@@ -149,9 +149,8 @@
     const D = x.defer;
     delete x.defer;
     const v = Math.max(0, +D.v || 0);
-    x.hp.latest = x.hp.cur;
-    x.hp.cur = Math.max(0, x.hp.cur - v);
-    let line = `【미룬 대미지】 ${x.name} −${v}  ·  HP ${x.hp.latest} → ${x.hp.cur}/${x.hp.max} — ${when}\n${D.why || ''}`;
+    const h = barrierHurt(x, v);
+    let line = `【미룬 대미지】 ${x.name} −${h.d}${h.stop}  ·  HP ${x.hp.latest} → ${x.hp.cur}/${x.hp.max} — ${when}\n${D.why || ''}${h.broke}`;
     if (x.hp.cur <= 0) {
       x.entry = '';
       line += `\n${x.name}은(는) 쓰러졌다!`;

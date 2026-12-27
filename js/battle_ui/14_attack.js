@@ -328,9 +328,9 @@
     const lines = [];
     if (R.extra === 'pct8' || R.extra === 'drain8') {
       if (a.hp.cur <= 0) return;
-      const v = Math.min(a.hp.cur, Math.max(1, Math.floor(a.hp.max / 8)));
-      a.hp.cur -= v;
-      lines.push(`${a.name} −${v} (1/8) → ${a.hp.cur}/${a.hp.max}`);
+      const hurt = barrierHurt(a, Math.max(1, Math.floor(a.hp.max / 8)));
+      const v = hurt.d;
+      lines.push(`${a.name} −${v} (1/8)${hurt.stop} → ${a.hp.cur}/${a.hp.max}${hurt.broke}`);
       if (R.extra === 'drain8' && d.hp.cur > 0) {
         const [hv, hx] = HEALCUT(d, v, '드레인');
         const h = Math.min(hv, d.hp.max - d.hp.cur);

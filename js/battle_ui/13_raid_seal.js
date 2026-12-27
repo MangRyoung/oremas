@@ -177,9 +177,9 @@
     delete m.raid.brk;
     delete m.raid.at;
   }
-  const RAID_FLOOR = { of: m => raidFloor(m), hit: (m, fl, lines) => lines.push(raidBreak(m, fl)) };
+  const RAID_FLOOR = { of: m => raidFloor(m), hit: (m, fl, lines) => lines.push(raidBreak(m, fl)), hurt: (m, v) => barrierHurt(m, v) };
   if (FX() && FX().useBarrier) FX().useBarrier(RAID_FLOOR);
-  /* 12-27 망령(「배리어에 막히게」 · 「응 막히게」): 구문을 거치지 않고 글에서 읽어 바로 깎는 대미지도 레이드 배리어에서 멈춘다.
+  /* 12-27 망령(「배리어에 막히게」 · 「응 막히게」 · 「전부 막기」): 구문을 거치지 않고 바로 깎는 대미지(예고 공격 · 반격 · 반동 · 자해 …)도 레이드 배리어에서 멈춘다.
     돌려줌 { d: 실제로 깎인 양, stop: 멈췄다는 말, broke: 배리어가 깨진 줄 } — 로그 줄 뒤에 붙여 쓴다 */
   function barrierHurt(m, v) {
     const fl = raidFloor(m);

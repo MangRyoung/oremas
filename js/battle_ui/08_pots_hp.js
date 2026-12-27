@@ -909,15 +909,15 @@
             if (FX() && FX().noind(m, 'recoil')) return A().toast('반동 비례 대미지를 받지 않는다');
             const LD = ldPick(m, md);
             const a = parseAmt(v, LD.v);
-            return apply(-a, `반동 ${v} (입힌 ${LD.v}${LD.n ? ' · ' + LD.n : ''})`);
+            return apply(-a, `반동 ${v} (입힌 ${LD.v}${LD.n ? ' · ' + LD.n : ''})`, { floor: fl });
           }
           if (k === 'confuse') {
             if (!F()) return;
             const v = F().confusionHit(m);
-            return apply(-v, '혼란 자해 (위력 40 노말 물리)');
+            return apply(-v, '혼란 자해 (위력 40 노말 물리)', { floor: fl });
           }
-          if (k === 'strug') return apply(-Math.max(1, Math.floor(m.hp.max / 4)), '발버둥 반동 (최대 HP 1/4 · 무시 불가)');
-          if (k === 'cur') return apply(-Math.max(1, parseAmt(v, m.hp.cur)), `현재 HP 비례 ${v}`);
+          if (k === 'strug') return apply(-Math.max(1, Math.floor(m.hp.max / 4)), '발버둥 반동 (최대 HP 1/4 · 무시 불가)', { floor: fl });
+          if (k === 'cur') return apply(-Math.max(1, parseAmt(v, m.hp.cur)), `현재 HP 비례 ${v}`, { floor: fl });
           if (k === 'typed') {
             const ty = g('h_tt').value;
             const mul = B().effectiveness([ty], m, {}).value;
@@ -925,7 +925,7 @@
               return A().toast(`${S().typeKo(ty)} 타입은 효과가 없다`);
             }
             const base = parseAmt(g('h_tv').value, m.hp.max);
-            return apply(-Math.max(1, Math.floor(base * mul)), `타입 비례 피해 ${S().typeKo(ty)} ${g('h_tv').value} ×${mul}`);
+            return apply(-Math.max(1, Math.floor(base * mul)), `타입 비례 피해 ${S().typeKo(ty)} ${g('h_tv').value} ×${mul}`, { floor: fl });
           }
           if (k === 'heal') return apply(parseAmt(v, m.hp.max), `회복 ${v}`);
           if (k === 'healc') {

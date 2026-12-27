@@ -14,10 +14,7 @@
       x.states = am.states;
       if (am.wakeT != null) x.wakeT = am.wakeT;
       else delete x.wakeT;
-      if (self) {
-        x.hp.latest = x.hp.cur;
-        x.hp.cur = Math.max(0, x.hp.cur - self);
-      }
+      if (self) barrierHurt(x, self);
       if (x.hp.cur <= 0) x.entry = '';
       A().closeModal();
       if (await saveBattle(nb0, nb)) {
@@ -176,9 +173,8 @@
     if ($('#alife', md).checked && dealtAny && !RF) {
       const a = nb.mons[mid];
       const rec = Math.max(1, Math.floor(a.hp.max / 10));
-      a.hp.latest = a.hp.cur;
-      a.hp.cur = Math.max(0, a.hp.cur - rec);
-      lines.push(`${atk.name} 생명의구슬 반동 −${rec} → ${a.hp.cur}`);
+      const h = barrierHurt(a, rec);
+      lines.push(`${atk.name} 생명의구슬 반동 −${h.d}${h.stop} → ${a.hp.cur}${h.broke}`);
       if (a.hp.cur <= 0) {
         a.entry = '';
         lines.push(`${a.name}은(는) 쓰러졌다!`);
@@ -953,15 +949,14 @@
             const [p, q] = R2.frac.split('/').map(Number);
             const hv = FX().indHalf ? FX().indHalf(a, Math.max(1, Math.floor((base * p) / q))) : null;
             const v = hv ? hv.v : Math.max(1, Math.floor((base * p) / q));
-            a.hp.latest = a.hp.cur;
-            a.hp.cur = Math.max(0, a.hp.cur - v);
+            const h = barrierHurt(a, v);
             let ko = '';
             if (a.hp.cur <= 0 && FX().noindUse) {
               ko = FX().noindUse(a, 'recoilko', RQ);
               if (ko) a.hp.cur = 1;
             }
             lines.push(
-              `${a.name} 반동 −${v}${R2.basis === 'max' ? '' : ' (예상 대미지 ' + dealt + '의 ' + R2.frac + ')'}${hv ? ` (「${hv.name}」 반감)` : ''} → ${a.hp.cur}${ko ? ' (「' + ko + '」 반동으로는 빈사가 되지 않는다)' : ''}`
+              `${a.name} 반동 −${h.d}${h.stop}${R2.basis === 'max' ? '' : ' (예상 대미지 ' + dealt + '의 ' + R2.frac + ')'}${hv ? ` (「${hv.name}」 반감)` : ''} → ${a.hp.cur}${ko ? ' (「' + ko + '」 반동으로는 빈사가 되지 않는다)' : ''}${h.broke}`
             );
           }
         }

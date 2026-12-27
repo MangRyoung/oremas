@@ -627,9 +627,8 @@ window.OM_BATTLE_UI = (() => {
     const D = x.defer;
     delete x.defer;
     const v = Math.max(0, +D.v || 0);
-    x.hp.latest = x.hp.cur;
-    x.hp.cur = Math.max(0, x.hp.cur - v);
-    let line = `【미룬 대미지】 ${x.name} −${v}  ·  HP ${x.hp.latest} → ${x.hp.cur}/${x.hp.max} — ${when}\n${D.why || ''}`;
+    const h = barrierHurt(x, v);
+    let line = `【미룬 대미지】 ${x.name} −${h.d}${h.stop}  ·  HP ${x.hp.latest} → ${x.hp.cur}/${x.hp.max} — ${when}\n${D.why || ''}${h.broke}`;
     if (x.hp.cur <= 0) {
       x.entry = '';
       line += `\n${x.name}은(는) 쓰러졌다!`;
@@ -3403,10 +3402,8 @@ window.OM_BATTLE_UI = (() => {
   const HEALINV = m => (FX() && FX().healInv ? FX().healInv(m) : '');
   /* 반전된 회복(드레인 · 쓰러뜨려 회복)을 같은 양의 대미지로 깎는다 — 빈사 처리(entry 비우기)는 부르는 쪽 */
   function healInvCut(m, v, lines, why) {
-    const d = Math.min(v, m.hp.cur);
-    m.hp.latest = m.hp.cur;
-    m.hp.cur -= d;
-    lines.push(`${m.name} ${why} — ${HEALINV(m)}: 회복이 대미지로 반전 −${d} → ${m.hp.cur}/${m.hp.max}`);
+    const h = barrierHurt(m, v);
+    lines.push(`${m.name} ${why} — ${HEALINV(m)}: 회복이 대미지로 반전 −${h.d}${h.stop} → ${m.hp.cur}/${m.hp.max}${h.broke}`);
   }
   /* 지시 창의 대상 칸 위에 띄우는 안내 줄 (착란 · 난동부리기) */
   function randTgtNote(m, x) {
@@ -12547,10 +12544,11 @@ window.OM_BATTLE_UI = (() => {
     const endu = endHalf(m) || !!m._fe;
     delete m._fe;
     const hd = B().hpDamage(m, amt, eff.value, { stab: eff.stab, berryHalf: !!berry, guard: endu ? 0.5 : 1 });
-    m.hp.cur = Math.max(0, m.hp.cur - hd.final);
+    const hurt = barrierHurt(m, hd.final);
     const out = [
       `◆ 예고 공격 발동 — 「${r.by}」의 『${r.mv}』가 ${m.name}을(를) 덮쳤다! ${hd.final} 대미지 (기본 ${Math.floor(base * 0.85)}~${Math.floor(base)}${eff.value !== 1 ? ' · 상성 ×' + eff.value : ''}${eff.stab ? ' · 타입 일치' : ''}${wall < 1 ? ' · 벽 보정' : ''}${berry ? ' · 「' + berry + '」 반감' : ''}${endu ? ' · 『버텨라!』 ×0.5' : ''}) → HP ${m.hp.cur}/${m.hp.max}`
     ];
+    if (hurt.stop || hurt.broke) out.push(`${m.name} −${hurt.d}${hurt.stop}${hurt.broke}`);
     if (berry) {
       const o = OI()
         .all(m)
@@ -14533,15 +14531,15 @@ window.OM_BATTLE_UI = (() => {
             if (FX() && FX().noind(m, 'recoil')) return A().toast('반동 비례 대미지를 받지 않는다');
             const LD = ldPick(m, md);
             const a = parseAmt(v, LD.v);
-            return apply(-a, `반동 ${v} (입힌 ${LD.v}${LD.n ? ' · ' + LD.n : ''})`);
+            return apply(-a, `반동 ${v} (입힌 ${LD.v}${LD.n ? ' · ' + LD.n : ''})`, { floor: fl });
           }
           if (k === 'confuse') {
             if (!F()) return;
             const v = F().confusionHit(m);
-            return apply(-v, '혼란 자해 (위력 40 노말 물리)');
+            return apply(-v, '혼란 자해 (위력 40 노말 물리)', { floor: fl });
           }
-          if (k === 'strug') return apply(-Math.max(1, Math.floor(m.hp.max / 4)), '발버둥 반동 (최대 HP 1/4 · 무시 불가)');
-          if (k === 'cur') return apply(-Math.max(1, parseAmt(v, m.hp.cur)), `현재 HP 비례 ${v}`);
+          if (k === 'strug') return apply(-Math.max(1, Math.floor(m.hp.max / 4)), '발버둥 반동 (최대 HP 1/4 · 무시 불가)', { floor: fl });
+          if (k === 'cur') return apply(-Math.max(1, parseAmt(v, m.hp.cur)), `현재 HP 비례 ${v}`, { floor: fl });
           if (k === 'typed') {
             const ty = g('h_tt').value;
             const mul = B().effectiveness([ty], m, {}).value;
@@ -14549,7 +14547,7 @@ window.OM_BATTLE_UI = (() => {
               return A().toast(`${S().typeKo(ty)} 타입은 효과가 없다`);
             }
             const base = parseAmt(g('h_tv').value, m.hp.max);
-            return apply(-Math.max(1, Math.floor(base * mul)), `타입 비례 피해 ${S().typeKo(ty)} ${g('h_tv').value} ×${mul}`);
+            return apply(-Math.max(1, Math.floor(base * mul)), `타입 비례 피해 ${S().typeKo(ty)} ${g('h_tv').value} ×${mul}`, { floor: fl });
           }
           if (k === 'heal') return apply(parseAmt(v, m.hp.max), `회복 ${v}`);
           if (k === 'healc') {
@@ -14939,16 +14937,16 @@ window.OM_BATTLE_UI = (() => {
     }
     if (st.Reflect && atk && atk.id !== m.id && atk.hp.cur > 0) {
       const v = Math.max(1, Math.floor(r.final / 2));
-      atk.hp.latest = atk.hp.cur;
-      atk.hp.cur = Math.max(0, atk.hp.cur - v);
-      L.push(`${atk.name} 「요격」 반동 −${v} (받은 대미지 ${r.final}의 1/2) → ${atk.hp.cur}/${atk.hp.max}`);
+      const h = barrierHurt(atk, v);
+      L.push(`${atk.name} 「요격」 반동 −${h.d} (받은 대미지 ${r.final}의 1/2)${h.stop} → ${atk.hp.cur}/${atk.hp.max}${h.broke}`);
     }
     if (st.GulpMissile && foe && atk.hp.cur > 0) {
       const v = Math.max(1, Math.floor(atk.hp.max / 4));
-      atk.hp.latest = atk.hp.cur;
-      atk.hp.cur = Math.max(0, atk.hp.cur - v);
+      const h = barrierHurt(atk, v);
       const pika = m.gulp ? m.gulp === 'pika' : m.hp.cur * 2 < m.hp.max;
-      L.push(`${m.name} 「먹이물기」 — ${pika ? '피카츄' : '찌로꼬치'}를 뱉었다 · ${atk.name} −${v} → ${atk.hp.cur}/${atk.hp.max}`);
+      L.push(
+        `${m.name} 「먹이물기」 — ${pika ? '피카츄' : '찌로꼬치'}를 뱉었다 · ${atk.name} −${h.d}${h.stop} → ${atk.hp.cur}/${atk.hp.max}${h.broke}`
+      );
       delete m.states.GulpMissile;
       delete m.gulp;
       if (atk.hp.cur > 0)
@@ -14957,10 +14955,11 @@ window.OM_BATTLE_UI = (() => {
     if (st.Boom && lh.ct && m.hp.cur > 0) {
       const fu = F() && F().hazFracUp ? F().hazFracUp('폭탄', m, Object.values(b.mons || {}), 1, 4) : [1, 4, ''];
       /* 11-26 372 「폭탄」의 비례 대미지를 강화(1/4→1/3) — field.js hazFracUp */ const v = Math.max(1, Math.floor((m.hp.max * fu[0]) / fu[1]));
-      m.hp.latest = m.hp.cur;
-      m.hp.cur = Math.max(0, m.hp.cur - v);
+      const h = barrierHurt(m, v);
       delete m.states.Boom;
-      L.push(`${m.name} 「폭탄」이 터졌다 (${fu[0]}/${fu[1]}${fu[2] ? ' — ' + fu[2] + ' 강화' : ''}) −${v} → ${m.hp.cur}/${m.hp.max}`);
+      L.push(
+        `${m.name} 「폭탄」이 터졌다 (${fu[0]}/${fu[1]}${fu[2] ? ' — ' + fu[2] + ' 강화' : ''}) −${h.d}${h.stop} → ${m.hp.cur}/${m.hp.max}${h.broke}`
+      );
     }
     if (!L.length) return;
     for (const id in b.mons) {
@@ -22498,9 +22497,9 @@ window.OM_BATTLE_UI = (() => {
     delete m.raid.brk;
     delete m.raid.at;
   }
-  const RAID_FLOOR = { of: m => raidFloor(m), hit: (m, fl, lines) => lines.push(raidBreak(m, fl)) };
+  const RAID_FLOOR = { of: m => raidFloor(m), hit: (m, fl, lines) => lines.push(raidBreak(m, fl)), hurt: (m, v) => barrierHurt(m, v) };
   if (FX() && FX().useBarrier) FX().useBarrier(RAID_FLOOR);
-  /* 12-27 망령(「배리어에 막히게」 · 「응 막히게」): 구문을 거치지 않고 글에서 읽어 바로 깎는 대미지도 레이드 배리어에서 멈춘다.
+  /* 12-27 망령(「배리어에 막히게」 · 「응 막히게」 · 「전부 막기」): 구문을 거치지 않고 바로 깎는 대미지(예고 공격 · 반격 · 반동 · 자해 …)도 레이드 배리어에서 멈춘다.
     돌려줌 { d: 실제로 깎인 양, stop: 멈췄다는 말, broke: 배리어가 깨진 줄 } — 로그 줄 뒤에 붙여 쓴다 */
   function barrierHurt(m, v) {
     const fl = raidFloor(m);
@@ -22830,9 +22829,9 @@ window.OM_BATTLE_UI = (() => {
       if (!r.ok) {
         let self = 0;
         if (r.selfHit) {
-          self = F().confusionHit(am);
-          am.hp.cur = Math.max(0, am.hp.cur - self);
-          r.lines.push(`${am.name} 자작 대미지 −${self} → HP ${am.hp.cur}/${am.hp.max}${am.hp.cur <= 0 ? ' 빈사!' : ''}`);
+          const h = barrierHurt(am, F().confusionHit(am));
+          self = h.d;
+          r.lines.push(`${am.name} 자작 대미지 −${self}${h.stop} → HP ${am.hp.cur}/${am.hp.max}${am.hp.cur <= 0 ? ' 빈사!' : ''}${h.broke}`);
         }
         ALIVE.RESULT = { check: am, lines: r.lines, mv };
         const rT = s3tid(b, atk);
@@ -24318,10 +24317,7 @@ ${(() => {
       x.states = am.states;
       if (am.wakeT != null) x.wakeT = am.wakeT;
       else delete x.wakeT;
-      if (self) {
-        x.hp.latest = x.hp.cur;
-        x.hp.cur = Math.max(0, x.hp.cur - self);
-      }
+      if (self) barrierHurt(x, self);
       if (x.hp.cur <= 0) x.entry = '';
       A().closeModal();
       if (await saveBattle(nb0, nb)) {
@@ -24480,9 +24476,8 @@ ${(() => {
     if ($('#alife', md).checked && dealtAny && !RF) {
       const a = nb.mons[mid];
       const rec = Math.max(1, Math.floor(a.hp.max / 10));
-      a.hp.latest = a.hp.cur;
-      a.hp.cur = Math.max(0, a.hp.cur - rec);
-      lines.push(`${atk.name} 생명의구슬 반동 −${rec} → ${a.hp.cur}`);
+      const h = barrierHurt(a, rec);
+      lines.push(`${atk.name} 생명의구슬 반동 −${h.d}${h.stop} → ${a.hp.cur}${h.broke}`);
       if (a.hp.cur <= 0) {
         a.entry = '';
         lines.push(`${a.name}은(는) 쓰러졌다!`);
@@ -25257,15 +25252,14 @@ ${(() => {
             const [p, q] = R2.frac.split('/').map(Number);
             const hv = FX().indHalf ? FX().indHalf(a, Math.max(1, Math.floor((base * p) / q))) : null;
             const v = hv ? hv.v : Math.max(1, Math.floor((base * p) / q));
-            a.hp.latest = a.hp.cur;
-            a.hp.cur = Math.max(0, a.hp.cur - v);
+            const h = barrierHurt(a, v);
             let ko = '';
             if (a.hp.cur <= 0 && FX().noindUse) {
               ko = FX().noindUse(a, 'recoilko', RQ);
               if (ko) a.hp.cur = 1;
             }
             lines.push(
-              `${a.name} 반동 −${v}${R2.basis === 'max' ? '' : ' (예상 대미지 ' + dealt + '의 ' + R2.frac + ')'}${hv ? ` (「${hv.name}」 반감)` : ''} → ${a.hp.cur}${ko ? ' (「' + ko + '」 반동으로는 빈사가 되지 않는다)' : ''}`
+              `${a.name} 반동 −${h.d}${h.stop}${R2.basis === 'max' ? '' : ' (예상 대미지 ' + dealt + '의 ' + R2.frac + ')'}${hv ? ` (「${hv.name}」 반감)` : ''} → ${a.hp.cur}${ko ? ' (「' + ko + '」 반동으로는 빈사가 되지 않는다)' : ''}${h.broke}`
             );
           }
         }
@@ -26146,9 +26140,9 @@ ${(() => {
     const lines = [];
     if (R.extra === 'pct8' || R.extra === 'drain8') {
       if (a.hp.cur <= 0) return;
-      const v = Math.min(a.hp.cur, Math.max(1, Math.floor(a.hp.max / 8)));
-      a.hp.cur -= v;
-      lines.push(`${a.name} −${v} (1/8) → ${a.hp.cur}/${a.hp.max}`);
+      const hurt = barrierHurt(a, Math.max(1, Math.floor(a.hp.max / 8)));
+      const v = hurt.d;
+      lines.push(`${a.name} −${v} (1/8)${hurt.stop} → ${a.hp.cur}/${a.hp.max}${hurt.broke}`);
       if (R.extra === 'drain8' && d.hp.cur > 0) {
         const [hv, hx] = HEALCUT(d, v, '드레인');
         const h = Math.min(hv, d.hp.max - d.hp.cur);
