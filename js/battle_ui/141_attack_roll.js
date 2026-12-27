@@ -538,11 +538,23 @@
       res
         .map(
           r =>
-            `<b>${esc(V(c, r.def).name)}</b> ${r.acc.prot ? '막힘' : r.acc.refl ? '<em>반사</em>' : r.acc.sure ? '필중' : r.acc.hit ? '명중' : '<em>빗나감</em>'}${r.acc.hit && r.hits.some(h => h.v === 2) ? ' · <em>급소</em>' : ''}${r.dmg && r.acc.hit ? ` · ${r.hp ? r.hp.final : 0}<small> ×${r.eff.value}</small>` : ''}`
+            `<b>${esc(V(c, r.def).name)}</b> ${r.acc.prot ? '막힘' : r.acc.refl ? '<em>반사</em>' : r.acc.sure ? '필중' : r.acc.hit ? '명중' : '<em>빗나감</em>'}${r.acc.hit && r.hits.some(h => h.v === 2) ? ' · <em>급소</em>' : ''}${r.dmg && r.acc.hit ? ` · ${r.hp ? r.hp.final : 0}<small> ×${r.eff.value}</small>` : ''}${noEffect(r) ? ' · 효과 없음' : ''}`
         )
         .join('<span class="asep">|</span>')
     );
     aScroll(md);
+  }
+  /* 12-27 망령 「비례딜 공격기술이 상성 안 따지고 그대로 박힌다」: 위력이 없는 공격기(비례 · 고정 대미지 · 일격필살 · 되돌려주기)도 상성 ×0 이면 효과가 없다.
+    약점 · 반감 배율은 곱하지 않는다(맵툴 hp_damage 와 같게). 지연 공격은 거는 턴이라 보지 않는다 */
+  function noPowImmune(mv, auto, effPre) {
+    if (mv.cat === '변화' || (auto && auto.delay)) return null;
+    return effPre && +effPre.value === 0 ? effPre : null;
+  }
+  const noEffect = r => !!(r.acc.hit && !r.dmg && r.eff && +r.eff.value === 0);
+  /* 대미지 계산이 없는 기술의 로그 꼬리 */
+  function noDmgText(mv, r) {
+    if (noEffect(r)) return ' · 상성 ×0 — 효과가 없다';
+    return mv.cat === '변화' ? ' (변화기)' : '';
   }
   /* 12-14 attackRoll 에서 떼어 냄 — 동작 그대로 */
   function atkRollTarget(rollCtx, slot, MCLU) {
@@ -1361,7 +1373,7 @@
           vsOver: vsOf(atk, def, mv, moveTypes),
           floating: (def.states || {}).MagnetRise || (def.states || {}).Telekinesis || (FX() && FX().floating(def)) || HAS(def, '풍선')
         })
-      : null;
+      : noPowImmune(mv, MAU, effPre);
     const stab = eff ? eff.stab : false;
     if (WIG) {
       mods.names = mods.names || [];
@@ -1440,7 +1452,7 @@
       mods,
       spw,
       sec: [
-        ...(spw && acc.hit ? [{ ok: true, line: spw.note }] : []),
+        ...(spw && acc.hit && !noEffect({ acc, dmg, eff }) ? [{ ok: true, line: spw.note }] : []),
         ...(acc.hit && !(mv.cat !== '변화' && eff && +eff.value === 0)
           ? secGroups(atk, def, MAU ? MAU.groups.filter(g => g.who === 'target') : null, mv)
           : [])
@@ -1478,7 +1490,7 @@
       const mh = mu
         ? ` · ${mu.kind === 'fixed' ? mu.cnt + '회 연속기' : '연속기 ' + mu.cnt + '회'}${mu.sl ? '「스킬링크」' : ''}${mu.more.length ? ' (이후 명중 ' + mu.more.map(a => (a.hit ? a.roll + '/' + a.target : '빗나감 ' + a.roll + '/' + a.target)).join(' · ') + ')' : ''} → ${r.hits.length}번 맞았다!${r._opt && r._opt.powStep && r.hits.length > 1 ? ' (위력 ' + r.hits.map((h, k) => +r._mv.pow + r._opt.powStep * k).join('→') + ')' : ''}`
         : '';
-      return `→ ${V(c, r.def).name}: ${hit}${mh}${cr ? ' · ' + cr : ''}${r.dmg ? ` · 대미지 ${Math.floor(r.dmg.total * am)}${r.hits.length > 1 ? ' (' + r.hits.length + '회)' : ''} · 상성 ×${r.eff.value}` : ' (변화기)'}${
+      return `→ ${V(c, r.def).name}: ${hit}${mh}${cr ? ' · ' + cr : ''}${r.dmg ? ` · 대미지 ${Math.floor(r.dmg.total * am)}${r.hits.length > 1 ? ' (' + r.hits.length + '회)' : ''} · 상성 ×${r.eff.value}` : noDmgText(mv, r)}${
         r.dmg
           ? (() => {
               const P = mulParts(r, md, atk);

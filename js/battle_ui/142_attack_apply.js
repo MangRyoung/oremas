@@ -705,7 +705,7 @@
       return dealtAny;
     }
     if (!r.dmg) {
-      sumL.push(`${def.name} (변화기)`);
+      sumL.push(`${def.name}${noDmgText(ALIVE.RESULT.mv, r)}`);
       return dealtAny;
     }
     const crit = r.hits.some(h => h.v === 2);
@@ -974,6 +974,8 @@
         if (!lt || +lt.turn !== T || !h || !k || (AU.counter.cat && h.cat !== AU.counter.cat && !xcat))
           lines.push(`「${ALIVE.RESULT.mv.name}」 — 이번 턴 ${AU.counter.cat ? AU.counter.cat + '기로 ' : ''}받은 공격이 없어 실패`);
         else if (!k.entry || k.hp.cur <= 0) lines.push(`「${ALIVE.RESULT.mv.name}」 — ${k.name}이(가) 필드에 없어 실패`);
+        else if (ALIVE.RESULT.targets.some(r => r.def.id === k.id && noEffect(r)))
+          lines.push(`「${ALIVE.RESULT.mv.name}」 — ${k.name}에게는 효과가 없다 (상성 ×0)`);
         else {
           const v = Math.max(1, Math.floor(+lt.v * AU.counter.mul));
           k.hp.latest = k.hp.cur;
