@@ -601,7 +601,7 @@ window.OM_FIELD = (() => {
           hc(m, wv, lines, `「희망사항」 ${wt}`);
           clearState(m, 'Wish');
         }
-      }
+      } else delete m.wishWait; /* 12-28 다른 효과로 상태가 먼저 풀렸으면 세던 것도 지운다 — 남아 있으면 다시 건 턴에 바로 회복했다 */
       for (const [k, n, d, ko] of [
         ['AquaRing', 1, 8, '아쿠아링'],
         ['Ingrain', 1, 16, '뿌리박기'],

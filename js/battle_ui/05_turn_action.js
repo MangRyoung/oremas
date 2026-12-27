@@ -2496,7 +2496,8 @@
   function volReset(m, keepAbn) {
     const st = (DB().states || {}).st || {};
     const L = [];
-    for (const k of ['fxDone', 'hitOnce', 'rnull', 'rnullF', 'rnOff', 'treatX', 'tagHit', 'noCharge', 'hpHi', 'charge', 'thrashOn']) delete m[k];
+    for (const k of ['fxDone', 'hitOnce', 'rnull', 'rnullF', 'rnOff', 'treatX', 'tagHit', 'noCharge', 'hpHi', 'charge', 'thrashOn', 'wishWait'])
+      delete m[k];
     /* 11-23 257b 퀄러: 필드를 떠나면 무효화도 끝 · 11-14: 「차지」 중에 떠나면 모은 것도 풀림 · 10-26: 다시 나오면 상시 효과를 다시 건다 */
     if (m.hpTrig) {
       const k = {};
@@ -2553,7 +2554,7 @@
     if (opt.batton && t) {
       const states = {};
       for (const k in m.states || {}) if (m.states[k] && (st[k] || {}).bat) states[k] = m.states[k];
-      t.batton = { rank: Object.assign({}, m.rank || {}), states, critBuff: +m.critBuff || 0, from: m.name };
+      t.batton = { rank: Object.assign({}, m.rank || {}), states, critBuff: +m.critBuff || 0, wishWait: +m.wishWait || 0, from: m.name };
       L.push(`${m.name} 「배턴터치」 — 랭크·상태를 다음 포켓몬에게 넘긴다`);
     }
     /* 효과(배율 출처 포함)를 먼저 풀고 나서 랭크·배율을 비운다 — 순서가 바뀌면 배율이 역으로 나뉘어 0.75 같은 값이 남는다 */
@@ -2609,6 +2610,7 @@
     m.rank = Object.assign({}, bt.rank || {});
     m.states = Object.assign({}, m.states || {}, bt.states || {});
     if (bt.critBuff) m.critBuff = bt.critBuff;
+    if (bt.wishWait) m.wishWait = 1;
     const st = (DB().states || {}).st || {};
     const rk = Object.entries(m.rank)
       .filter(([k, v]) => +v)

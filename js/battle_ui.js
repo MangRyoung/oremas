@@ -113,7 +113,8 @@ window.OM_BATTLE_UI = (() => {
   const TERRAIN = ['', '그래스필드', '일렉트릭필드', '미스트필드', '사이코필드'];
   const ROOMS = ['트릭룸', '매직룸', '원더룸', '블랙룸'];
   const ETC = ['중력', '물놀이', '흙놀이'];
-  /* 설치기 분류 (맵툴 레디메이드 생성기의 나눔): 이름, 기본 지속, 설명 */
+  /* 설치기 분류 (맵툴 레디메이드 생성기의 나눔): 이름, 기본 지속, 설명
+    12-28 망령 「희망사항은 본인에게 거는 상태변화로 바꿨어」: 「희망사항」은 진영에 까는 것이 아니다 — 포켓몬의 상태(Wish)로만 건다 */
   const OBJ_CAT = [
     ['wall', '벽·장막', 5, '5턴', ['리플렉터', '빛의장막', '오로라베일', '신비의부적', '흰안개', '주술', '검은숲']],
     ['aid', '진영 효과', 4, '4턴', ['얼음의장벽', '신기루', '순풍', '무지개', '습원', '불바다', '돌격']],
@@ -125,7 +126,7 @@ window.OM_BATTLE_UI = (() => {
       '모든 포켓몬 · 등장 때',
       ['트램펄린', '스텔스록', '불기둥', '장미원', '가시원', '얼음꼬챙이', '전기발판', '아이스번', '저주의묘', '악의소굴', '전파탑']
     ],
-    ['etc', '기타', 2, '', ['희망사항', '이때다!']],
+    ['etc', '기타', 2, '', ['이때다!']],
     ['guard', '방어', 1, '이번 턴', ['와이드가드', '트릭가드', '에임가드']]
   ]; /* 10-25 망령: 와이드가드 = 자진 「전체기 방어」 (턴 종료까지) */
   /* 11-07 망령: 설치물 아이콘 (와이드가드 = 전체기 방어, 방패 셋) */
@@ -163,7 +164,6 @@ window.OM_BATTLE_UI = (() => {
     '저주의묘': 'img/obj/CursedGrave.webp',
     '악의소굴': 'img/obj/WickedDen.webp',
     '전파탑': 'img/obj/RadioTower.webp',
-    '희망사항': 'img/obj/Wish.webp',
     '이때다!': 'img/obj/NowOrNever.webp'
   }; /* 11-11 망령 「날씨 · 필드류는 그림이 있는데 설치기는 없지? 다 만들어서 넣자」: 감우가 그린 아이콘 (img/obj · 96px) */
   const objCat = name => OBJ_CAT.find(c => c[4].includes(name)) || OBJ_CAT[4];
@@ -8462,7 +8462,8 @@ window.OM_BATTLE_UI = (() => {
   function volReset(m, keepAbn) {
     const st = (DB().states || {}).st || {};
     const L = [];
-    for (const k of ['fxDone', 'hitOnce', 'rnull', 'rnullF', 'rnOff', 'treatX', 'tagHit', 'noCharge', 'hpHi', 'charge', 'thrashOn']) delete m[k];
+    for (const k of ['fxDone', 'hitOnce', 'rnull', 'rnullF', 'rnOff', 'treatX', 'tagHit', 'noCharge', 'hpHi', 'charge', 'thrashOn', 'wishWait'])
+      delete m[k];
     /* 11-23 257b 퀄러: 필드를 떠나면 무효화도 끝 · 11-14: 「차지」 중에 떠나면 모은 것도 풀림 · 10-26: 다시 나오면 상시 효과를 다시 건다 */
     if (m.hpTrig) {
       const k = {};
@@ -8519,7 +8520,7 @@ window.OM_BATTLE_UI = (() => {
     if (opt.batton && t) {
       const states = {};
       for (const k in m.states || {}) if (m.states[k] && (st[k] || {}).bat) states[k] = m.states[k];
-      t.batton = { rank: Object.assign({}, m.rank || {}), states, critBuff: +m.critBuff || 0, from: m.name };
+      t.batton = { rank: Object.assign({}, m.rank || {}), states, critBuff: +m.critBuff || 0, wishWait: +m.wishWait || 0, from: m.name };
       L.push(`${m.name} 「배턴터치」 — 랭크·상태를 다음 포켓몬에게 넘긴다`);
     }
     /* 효과(배율 출처 포함)를 먼저 풀고 나서 랭크·배율을 비운다 — 순서가 바뀌면 배율이 역으로 나뉘어 0.75 같은 값이 남는다 */
@@ -8575,6 +8576,7 @@ window.OM_BATTLE_UI = (() => {
     m.rank = Object.assign({}, bt.rank || {});
     m.states = Object.assign({}, m.states || {}, bt.states || {});
     if (bt.critBuff) m.critBuff = bt.critBuff;
+    if (bt.wishWait) m.wishWait = 1;
     const st = (DB().states || {}).st || {};
     const rk = Object.entries(m.rank)
       .filter(([k, v]) => +v)
@@ -16073,7 +16075,6 @@ window.OM_BATTLE_UI = (() => {
         불바다: ['턴 끝 1/8 대미지 (불꽃 타입 제외)'],
         돌격: ['「공격」 ×2'],
         신기루: ['받는 물리기 명중률 반감'],
-        희망사항: ['다음 턴 끝에 HP 1/2 회복'],
         와이드가드: ['이번 턴 전체기를 막는다']
       }[n];
       if (W) L.push(...W);
