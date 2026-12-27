@@ -782,6 +782,18 @@
 
     return dealtAny;
   }
+  /* 되돌려주기(카운터 류)의 대미지. 12-27 망령(결정 카드 「배리어에 막히게」): 보통 공격처럼 레이드 배리어에서 멈추고 깨진다 */
+  function counterStrike(k, name, taken, mul, lines) {
+    const v = Math.max(1, Math.floor(+taken * mul));
+    const fl = raidFloor(k);
+    const d = Math.max(0, Math.min(v, k.hp.cur - fl));
+    k.hp.latest = k.hp.cur;
+    k.hp.cur -= d;
+    if (k.hp.cur <= 0) k.entry = '';
+    const stop = d < v && fl ? ` (배리어 ${fl} 에서 멈춤 −${d})` : '';
+    lines.push(`「${name}」 — ${k.name}에게 받은 대미지 ${taken} × ${mul} = −${v}${stop} → ${k.hp.cur}/${k.hp.max}${k.hp.cur <= 0 ? ' 빈사!' : ''}`);
+    if (fl && k.hp.cur <= fl) lines.push(raidBreak(k, fl));
+  }
   /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
   async function atkApplyMoveAuto({ ALIVE, RF, nb, mid, md, lines, atk, mtys }) {
     if (ALIVE.RESULT.auto && FX()) {
@@ -806,13 +818,18 @@
         if (RF) {
           const r = await FX().run(
             ops.map(o => (o && (o.tgt == null || ['target', 'enemy', 'enemy1', 'self'].includes(o.tgt)) ? Object.assign({}, o, { tgt: 'self' }) : o)),
-            uiCtx(nb, a, ALIVE.RESULT.mv.name)
+            Object.assign({}, uiCtx(nb, a, ALIVE.RESULT.mv.name), { floor: RAID_FLOOR })
           );
           lines.push(...r.lines);
           return;
         }
         const map = def ? tgtFor(atk, def) : o => o;
-        const cx = Object.assign({}, uiCtx(nb, a, ALIVE.RESULT.mv.name), def ? { pick: list => list.find(x => x.id === def.id) || null } : {});
+        const cx = Object.assign(
+          {},
+          uiCtx(nb, a, ALIVE.RESULT.mv.name),
+          { floor: RAID_FLOOR },
+          def ? { pick: list => list.find(x => x.id === def.id) || null } : {}
+        );
         const r = await FX().run(ops.map(map), cx);
         lines.push(...r.lines);
       };
@@ -977,13 +994,7 @@
         else if (ALIVE.RESULT.targets.some(r => r.def.id === k.id && noEffect(r)))
           lines.push(`「${ALIVE.RESULT.mv.name}」 — ${k.name}에게는 효과가 없다 (상성 ×0)`);
         else {
-          const v = Math.max(1, Math.floor(+lt.v * AU.counter.mul));
-          k.hp.latest = k.hp.cur;
-          k.hp.cur = Math.max(0, k.hp.cur - v);
-          if (k.hp.cur <= 0) k.entry = '';
-          lines.push(
-            `「${ALIVE.RESULT.mv.name}」 — ${k.name}에게 받은 대미지 ${lt.v} × ${AU.counter.mul} = −${v} → ${k.hp.cur}/${k.hp.max}${k.hp.cur <= 0 ? ' 빈사!' : ''}`
-          );
+          counterStrike(k, ALIVE.RESULT.mv.name, lt.v, AU.counter.mul, lines);
         }
       }
       /* 11-18 「「타입 : X」에게 N/M의 드레인」(물마름): 그 타입을 맞힌 몫만 — 자신의 「「타입 : Y」에게도 「기술」의 드레인 효과가 발동한다」(맥 콘 글린 『환상을 마시다』)면 Y 도 */
