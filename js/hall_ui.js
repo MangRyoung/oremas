@@ -26,34 +26,65 @@ window.OM_HALL_UI = (() => {
     const p = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   };
+  /* 12-27 망령 「GM 권한 있으면 전당에서 PC로 글 작성이 안되나봐」: GM 은 GM 이름 말고도 이 판에 나온 트레이너 · 방의 PC · NPC 이름으로 쓸 수 있다.
+     고른 값은 이름으로 적는다(as:이름) — 방에서 이미 뺀 트레이너도 그 판의 기록에는 이름이 남아 있다. 돌려주는 줄 = [값, 이름, 묶음] */
+  const gmNameOpts = h => {
+    const s = ST();
+    const roster = Object.values((s.state.roster || {}).trainers || {}).filter(t => t && !t.wild);
+    const inBattle = SIDES.flatMap(side => ((h.sides || {})[side] || {}).tr || []).map(t => t.n);
+    const groups = [
+      ['이 배틀', inBattle],
+      ['PC', roster.filter(t => t.kind !== 'npc').map(t => t.name)],
+      ['NPC', roster.filter(t => t.kind === 'npc').map(t => t.name)]
+    ];
+    const seen = new Set(['?']);
+    const out = [['gm', 'GM' + (s.gmNick ? ' · ' + s.gmNick : ''), '']];
+    for (const [group, names] of groups)
+      for (const name of names) {
+        if (!name || seen.has(name)) continue;
+        seen.add(name);
+        out.push(['as:' + name, name, group]);
+      }
+    return out;
+  };
   /* 11-04 22:13 요청 「전당 댓글도 PL 닉네임 말고 PC 트레이너명으로 쓸 수 있으면」: 자리에 앉은 PL 은 「PC 트레이너 이름 · PL 닉네임」 중 골라 쓴다 (기본 = 트레이너 이름, 이 브라우저에 방마다 기억) */
   const asKey = () => 'om_hall_as_' + (ST().room || '');
-  const nameOpts = () => {
+  const nameOpts = h => {
     const s = ST();
-    if (s.role === 'gm') return [['gm', 'GM' + (s.gmNick ? ' · ' + s.gmNick : '')]];
+    if (s.role === 'gm') return gmNameOpts(h);
     const t = ((s.state.roster || {}).trainers || {})[s.seat];
     const o = [];
     if (t && t.name) o.push(['pc', t.name]);
     if (s.name && !(t && t.name === s.name)) o.push(['pl', s.name]);
     return o.length ? o : [['pl', s.name || '?']];
   };
-  const asGet = () => {
-    const o = nameOpts();
+  const asGet = h => {
+    const o = nameOpts(h);
     let v = '';
     try {
       v = localStorage.getItem(asKey()) || '';
     } catch (e) {}
     return (o.find(x => x[0] === v) || o[0])[0];
   };
-  const myName = () => {
-    const o = nameOpts();
-    return (o.find(x => x[0] === asGet()) || o[0])[1];
+  const myName = h => {
+    const o = nameOpts(h);
+    return (o.find(x => x[0] === asGet(h)) || o[0])[1];
   };
-  const asSel = id => {
-    const o = nameOpts();
+  const asOptHtml = ([k, n], v) =>
+    `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}${k === 'pc' ? ' (PC)' : k === 'pl' ? ' (PL)' : ''}</option>`;
+  const asSel = (id, h) => {
+    const o = nameOpts(h);
     if (o.length < 2) return '';
-    const v = asGet();
-    return `<label class="small hcmas" title="코멘트에 남길 이름">이름 <select id="${id}">${o.map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(n)}${k === 'pc' ? ' (PC)' : k === 'pl' ? ' (PL)' : ''}</option>`).join('')}</select></label>`;
+    const v = asGet(h);
+    const groups = [...new Set(o.map(x => x[2] || ''))];
+    const optHtml = g => {
+      const rows = o
+        .filter(x => (x[2] || '') === g)
+        .map(x => asOptHtml(x, v))
+        .join('');
+      return g ? `<optgroup label="${esc(g)}">${rows}</optgroup>` : rows;
+    };
+    return `<label class="small hcmas" title="코멘트에 남길 이름">이름 <select id="${id}">${groups.map(optHtml).join('')}</select></label>`;
   };
   const asBind = (md, id) => {
     const e = md.querySelector('#' + id);
@@ -249,7 +280,7 @@ window.OM_HALL_UI = (() => {
          `<label class="btn sm ${g === k ? 'pri' : 'ghost'}"><input type="radio" name="hl_r" value="${k}" ${g === k ? 'checked' : ''} hidden>${esc(n)}</label>`
      )
      .join('')}</div></div>
-   <label class="hall-fl top"><span>코멘트</span><textarea id="hl_c" rows="3" maxlength="4000" placeholder="(선택) 첫 코멘트 — 여러 줄 가능"></textarea></label>${asSel('hl_as') ? `<div class="hall-fl"><span></span>${asSel('hl_as')}</div>` : ''}
+   <label class="hall-fl top"><span>코멘트</span><textarea id="hl_c" rows="3" maxlength="4000" placeholder="(선택) 첫 코멘트 — 여러 줄 가능"></textarea></label>${asSel('hl_as', h) ? `<div class="hall-fl"><span></span>${asSel('hl_as', h)}</div>` : ''}
    <div class="hallprev">${sumHtml(Object.assign({}, h, { t: '', r: g }), true)}</div>
    <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><span class="sp"></span>${opt.clear ? '<button class="btn" data-hx="skip">등록 안 하고 비우기</button><button class="btn pri" data-hx="save">등록하고 비우기</button>' : '<button class="btn" data-hx="skip">건너뛰기</button><button class="btn pri" data-hx="save">전당에 등록</button>'}</div>`);
       asBind(md, 'hl_as');
@@ -291,13 +322,13 @@ window.OM_HALL_UI = (() => {
             try {
               const id = rnd();
               const r = (md.querySelector('input[name=hl_r]:checked') || {}).value || '';
-              const head = Object.assign(h, { t: $('#hl_t', md).value.trim().slice(0, 80) || def, r, by: myName() });
+              const head = Object.assign(h, { t: $('#hl_t', md).value.trim().slice(0, 80) || def, r, by: myName(h) });
               const log = await packFit(await battleLog(b));
               await DBS().hall.put(ST().room, ST().secret, id, head, log);
               const c = $('#hl_c', md).value.trim();
               if (c)
                 try {
-                  await DBS().hall.cm(ST().room, ST().secret, id, myName(), c);
+                  await DBS().hall.cm(ST().room, ST().secret, id, myName(h), c);
                 } catch (e) {}
               try {
                 await A().set(['battle', 'hallId'], id);
@@ -528,7 +559,7 @@ window.OM_HALL_UI = (() => {
        : ''
    }
    <div class="hallshot"><div class="hshot-h"><span>HALL OF FAME</span><span class="sp"></span><span>${esc(fmtT(x.at))}${h.by ? ' · ' + esc(h.by) : ''}</span></div>${sumHtml(h, false)}<div class="hcms" id="hcms">${(x.cm || []).map(cmHtml).join('')}</div></div>
-   ${canWrite() ? `<div class="hcmin"><textarea id="hcmT" rows="3" maxlength="4000" placeholder="코멘트 — 여러 줄 그대로 남는다 · Ctrl+Enter 로 달기"></textarea><div class="row"><label class="small hlogpng"><input type="checkbox" id="hlogpng"> PNG 에 간략 로그도 넣기</label><span class="sp"></span><span class="small dim" id="hcmN"></span>${asSel('hcmAs')}<button class="btn sm pri" data-ho="cm">코멘트 달기</button></div></div>` : '<div class="row"><label class="small hlogpng"><input type="checkbox" id="hlogpng"> PNG 에 간략 로그도 넣기</label><span class="sp"></span><span class="small dim">자리에 앉으면 코멘트를 쓸 수 있다.</span></div>'}
+   ${canWrite() ? `<div class="hcmin"><textarea id="hcmT" rows="3" maxlength="4000" placeholder="코멘트 — 여러 줄 그대로 남는다 · Ctrl+Enter 로 달기"></textarea><div class="row"><label class="small hlogpng"><input type="checkbox" id="hlogpng"> PNG 에 간략 로그도 넣기</label><span class="sp"></span><span class="small dim" id="hcmN"></span>${asSel('hcmAs', h)}<button class="btn sm pri" data-ho="cm">코멘트 달기</button></div></div>` : '<div class="row"><label class="small hlogpng"><input type="checkbox" id="hlogpng"> PNG 에 간략 로그도 넣기</label><span class="sp"></span><span class="small dim">자리에 앉으면 코멘트를 쓸 수 있다.</span></div>'}
    <details class="hlog" id="hlog"><summary>배틀 로그 (간략) <span class="small dim">${x.log ? Math.max(1, Math.round(x.log.length / 1024)) + 'KB' : '없음'}</span></summary><div class="hlogb" id="hlogb"><div class="small dim">펼치면 불러온다</div></div></details>`);
     md.classList.add('hallmodal');
     asBind(md, 'hcmAs');
@@ -588,7 +619,7 @@ window.OM_HALL_UI = (() => {
       if (!t) return;
       i.disabled = true;
       try {
-        redrawCm(await DBS().hall.cm(ST().room, ST().secret, id, myName(), t));
+        redrawCm(await DBS().hall.cm(ST().room, ST().secret, id, myName(h), t));
         i.value = '';
         i.style.height = '';
         LIST = null;
