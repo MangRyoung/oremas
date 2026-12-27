@@ -110,7 +110,7 @@
       if (!d.t || d.ch === 'ooc' || d.sms || d.bat || d.clear) return;
       const key0 = bsayKey(row);
       const gk = isGmK(key0);
-      const SXo = c0 => (sxOk(c0, d.sx) ? Object.assign({}, c0, { active: +d.sx }) : c0);
+      const SXo = c0 => (sxOk(c0, d.sx) ? Object.assign({}, c0, { active: sxIdx(c0, d.sx) }) : c0);
       /* 11-08 망령 「배틀 때도 스탠딩 표정 · 감정 아이콘」: 보낼 때의 표정(sx)으로 */ const gc = gk ? SXo(charOf(key0)) : null;
       const key = gk ? 'gm' : key0;
       const c = key && key !== 'gm' ? SXo(charOf(key)) : null;
@@ -341,7 +341,7 @@
       }
     }
     const c2 = key === 'gm' ? charOf(myGmKey()) : charOf(key);
-    const X = c2 && ((c2.stands || []).length >= 2 || portOn(c2)) ? { sx: +c2.active || 0 } : {};
+    const X = c2 && ((c2.stands || []).length >= 2 || portOn(c2)) ? { sx: sxOf(c2) } : {};
     if (EM) X.em = EM;
     return { t, X };
   }

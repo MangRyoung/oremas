@@ -130,18 +130,19 @@ window.OM_INBOX_PICS = (() => {
     function opsFor(kind, id, who, list) {
       const base = kind === 'pc' ? ['roster', 'trainers', id] : ['graph', 'nodes', id];
       const ops = [];
-      const stands = (who.stands || []).map(s => Object.assign({}, s));
+      const SO = window.OM_STANDS;
+      const active = +who.standActive || 0;
+      let next = { stands: who.stands || [], active };
       for (const x of list) {
         if (x.place === 'face') {
           ops.push([[...base, kind === 'pc' ? 'image' : 'img'], x.src]);
           continue;
         }
         const label = x.label.trim() || '기본';
-        const same = stands.find(s => (s.label || '') === label);
-        if (same) same.src = x.src;
-        else stands.push({ label, src: x.src, point: 0 });
+        next = SO.put(next, { label, src: x.src, point: 0 }, SO.uploadTo('inbox:' + id, next));
       }
-      if (list.some(x => x.place === 'stand')) ops.push([[...base, 'stands'], stands]);
+      if (list.some(x => x.place === 'stand')) ops.push([[...base, 'stands'], next.stands]);
+      if (next.active !== active) ops.push([[...base, 'standActive'], next.active]);
       return ops;
     }
     async function put() {

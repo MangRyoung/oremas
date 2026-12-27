@@ -661,7 +661,7 @@
       psx = pr && pr.data ? pr.data.sx : null;
     for (const s of SLOTS) {
       let c = charOf(slots[s]);
-      if (c && c.key === pk && sxOk(c, psx)) c = Object.assign({}, c, { active: +psx });
+      if (c && c.key === pk && sxOk(c, psx)) c = Object.assign({}, c, { active: sxIdx(c, psx) });
       /* 큐에서 찍는 줄은 보낼 때의 표정으로 */ const src = standSrc(c);
       if (c && src)
         want[s] = {

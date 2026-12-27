@@ -1075,7 +1075,7 @@ window.OM_SHEET_UI = (() => {
     const st = t.stands || [];
     const act = +t.standActive || 0;
     const standSec = `<div class="spanel"><div class="sh">스탠딩 <span class="note">무대에 서는 전신 그림 · 제작기에서 넣으면 「제작기 동기화」로 따라온다</span><span class="sp"></span>${canEdit(c, t.id) ? `<button class="btn sm" data-act="stands">표정·스탠딩 편집</button>` : ''}</div>
-   ${st.length ? `<div class="stgrid">${st.map((s, i) => `<div class="stcard ${i === act ? 'on' : ''}"><div class="sth" style="${s.src ? `background-image:url('${cssu(s.src)}')` : ''}"></div><b>${esc(s.label || '기본')}</b>${i === act ? ' <span class="tag me">기본</span>' : ''}</div>`).join('')}</div>` : `<div class="small dim">아직 없다 — 초상(위 그림)으로 선다</div>`}</div>`;
+   ${st.length ? `<div data-offilter>${window.OM_STANDS.filterBar(st, act)}<div class="stgrid">${st.map((s, i) => `<div class="stcard ${i === act ? 'on' : ''}" ${window.OM_STANDS.itemAttr(st, act, i)}><div class="sth" style="${s.src ? `background-image:url('${cssu(s.src)}')` : ''}"></div><b>${esc(s.label || '기본')}</b>${i === act ? ' <span class="tag me">기본</span>' : ''}</div>`).join('')}</div></div>` : `<div class="small dim">아직 없다 — 초상(위 그림)으로 선다</div>`}</div>`;
     const fieldSec = window.OM_STAGE_UI ? window.OM_STAGE_UI.sheetSec(t.fields, canEdit(c, t.id), 'tr:' + t.id) : '';
     const sk3Sec = window.OM_SK3 ? window.OM_SK3.sec(t, A().ST.role === 'gm') : '';
     return (
@@ -1141,7 +1141,7 @@ window.OM_SHEET_UI = (() => {
         : `<div><small>${k}</small><b>${v}</b></div>`;
     return `<div class="ppfacts">${fact('Lv', m.lv, 'data-qf="lv"')}${fact('성별', esc(m.gender || '-'), 'data-qf="gender"')}${fact('테라', esc(m.tera || '-'), 'data-qf="tera"')}${fact('종족치 합', tot, 'data-qpk="base"')}${iv != null || QF ? fact('개체값 합', `${iv ?? '-'}${QF ? ' <em class="qhb">🥚 알까기</em>' : ''}`, `data-act="hatch" data-mid="${m.id}"`) : ''}${egg.length || QF ? fact('알그룹', esc(egg.join('/') || '-'), 'data-qf="egg"') : ''}${(m.fields || []).length ? fact('필드', (m.fields || []).length) : ''}${(m.forms || []).length ? fact('폼', (m.forms || []).length) : ''}</div>
    <div class="ppst"><div class="pph">스탠딩<span class="sp"></span>${ed ? `<button class="btn xs" data-act="mstands" data-mid="${m.id}">표정·스탠딩 편집</button>` : ''}</div>
-    ${st.length ? `<div class="ppstg">${st.map((x, i) => `<div class="ppsti ${i === act ? 'on' : ''}" title="${esc(x.label || '기본')}"><i style="${x.src ? `background-image:url('${cssu(x.src)}')` : ''}"></i><span>${esc(x.label || '기본')}</span></div>`).join('')}</div>` : '<div class="small" style="color:#333">아직 없다 — 무대에는 위 그림으로 선다</div>'}</div>
+    ${st.length ? `<div data-offilter>${window.OM_STANDS.filterBar(st, act)}<div class="ppstg">${st.map((x, i) => `<div class="ppsti ${i === act ? 'on' : ''}" ${window.OM_STANDS.itemAttr(st, act, i)} title="${esc(x.label || '기본')}"><i style="${x.src ? `background-image:url('${cssu(x.src)}')` : ''}"></i><span>${esc(x.label || '기본')}</span></div>`).join('')}</div></div>` : '<div class="small" style="color:#333">아직 없다 — 무대에는 위 그림으로 선다</div>'}</div>
    ${ed && !E ? `<label class="btn xs" style="margin-top:6px;align-self:flex-start">그림 바꾸기<input type="file" accept="image/*" data-up="mon" data-id="${m.id}" hidden style="display:none"></label>` : ''}`;
   }
   function pokeTab(c, t, mons, E) {
@@ -2581,7 +2581,8 @@ window.OM_SHEET_UI = (() => {
   function imageRows(a, b) {
     const R = [];
     if (String(a.image || '') !== String(b.image || '')) R.push('대표 그림이 바뀜');
-    const byLabel = x => new Map((x.stands || []).filter(s => s && s.src).map((s, i) => [String(s.label || i + 1), String(s.src)]));
+    const SO = window.OM_STANDS;
+    const byLabel = x => new Map((x.stands || []).filter(s => s && s.src).map((s, i) => [s.label ? SO.nameOf(s) : String(i + 1), String(s.src)]));
     const A0 = byLabel(a),
       B0 = byLabel(b);
     const add = [...B0.keys()].filter(k => !A0.has(k));
@@ -2592,6 +2593,7 @@ window.OM_SHEET_UI = (() => {
     if (del.length) o.push(`－ ${del.join(' · ')}`);
     if (ch.length) o.push(`그림 바뀜 ${ch.join(' · ')}`);
     if (o.length) R.push(`스탠딩: ${o.join('  ')}`);
+    else if (SO.signature(a.stands) !== SO.signature(b.stands)) R.push('스탠딩: 순서 · 복장이 바뀜');
     if (b.np && String((a.np || {}).src || '') !== String(b.np.src || '')) R.push('보구 그림이 바뀜');
     return R;
   }
@@ -3324,7 +3326,8 @@ window.OM_SHEET_UI = (() => {
           Object.assign(
             { label: x.label || '기본', src: x.src, point: +x.point || 0 },
             x.kind === 'stand' || x.kind === 'portrait' ? { kind: x.kind } : {},
-            +x.waist ? { waist: +x.waist } : {}
+            +x.waist ? { waist: +x.waist } : {},
+            window.OM_STANDS.extra(x)
           )
         );
     for (const t of Object.values(T)) {

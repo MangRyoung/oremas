@@ -197,8 +197,8 @@
     if (!d || d.sx == null || !d.k || !U || !U.charOf) return '';
     if (+d.sx === -1) return '초상'; /* 12-07 rp_ui PORT_IDX: 스탠딩 대신 초상 칸 */
     const c = U.charOf(d.k);
-    const st = c && (c.stands || [])[+d.sx];
-    return st ? st.label || `표정 ${+d.sx + 1}` : '';
+    const st = c && (c.stands || [])[window.OM_STANDS.at(c.stands, d.sx)];
+    return st ? (st.label ? window.OM_STANDS.nameOf(st) : `표정 ${+d.sx + 1}`) : '';
   }
   /* 12-10 망령 「로그도 웹툴 대사창 · 스탠딩 느낌으로」: 그 줄을 말할 때 서 있던 스탠딩 그림 주소 — 로그 파일(pack)에 su 로 실어 정리기 「무대 판」이 쓴다.
     표정 번호가 없는 줄(스탠딩 한 장뿐인 인물)은 지금 서 있는 칸. 초상으로 말한 줄(-1)은 없음 */
@@ -206,7 +206,7 @@
     const U = window.OM_RP_UI;
     if (!d || !d.k || !U || !U.charOf || +d.sx === -1) return '';
     const c = U.charOf(d.k);
-    const st = c && (c.stands || [])[d.sx != null ? +d.sx : +c.active || 0];
+    const st = c && (c.stands || [])[d.sx != null ? window.OM_STANDS.at(c.stands, d.sx) : +c.active || 0];
     /* 12-13: 아컴호러 적의 카드 그림 스탠딩은 그 화면에서만 만든 blob 주소라 로그에 싣지 않는다(정리기는 초상 · 이름으로) */
     return st && st.src && !String(st.src).startsWith('blob:') ? absImg(st.src) : '';
   }

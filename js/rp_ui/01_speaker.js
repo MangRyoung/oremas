@@ -99,7 +99,10 @@
   const PORT_LB = '초상';
   const portOn = c => !!c && +c.active === PORT_IDX && !!c.img;
   const portAble = c => !!c && !!c.img && (c.stands || []).length > 0;
-  const sxOk = (c, sx) => sx != null && (+sx === PORT_IDX ? !!(c && c.img) : !!(c && (c.stands || [])[+sx]));
+  /* 12-27: 채팅 줄의 sx 는 순서를 바꿔도 안 변하는 번호(js/stands.js no) — sxOf 로 적고 sxIdx 로 지금 자리를 찾는다 */
+  const sxOf = c => window.OM_STANDS.noOf(c.stands, +c.active || 0);
+  const sxIdx = (c, sx) => (+sx === PORT_IDX ? PORT_IDX : window.OM_STANDS.at(c.stands, sx));
+  const sxOk = (c, sx) => sx != null && !!c && (+sx === PORT_IDX ? !!c.img : sxIdx(c, sx) >= 0);
   function standSrc(c) {
     if (!c) return '';
     if (portOn(c)) return c.img;

@@ -45,7 +45,8 @@ window.OM_IMPORT = (() => {
       .map(x =>
         Object.assign(
           { label: x.label || '기본', src: x.src, point: +x.point || 0 },
-          x.kind === 'stand' || x.kind === 'portrait' ? { kind: x.kind } : {}
+          x.kind === 'stand' || x.kind === 'portrait' ? { kind: x.kind } : {},
+          window.OM_STANDS ? window.OM_STANDS.extra(x) : {} /* 순서 번호 · 복장 (시뮬에는 이 파일이 없다) */
         )
       );
 

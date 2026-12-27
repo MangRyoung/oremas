@@ -314,7 +314,11 @@
         /* 11-21 망령 「NPC도 트레이너/민간인 폴더로 구분」: 자동 = 제작기 트레이너가 있으면 「NPC · 트레이너」, 없으면 「NPC · 민간인」 (PC 시트는 폴더 그대로) */
         if (auto && x.kind !== 'pc') (isTr ? kTr : kCv).push('npc:' + x.name);
         st = st.map(s =>
-          Object.assign({ label: String(s.label || '기본').slice(0, 40) || '기본', src: s.src, point: +s.point || 0 }, s.kind ? { kind: s.kind } : {})
+          Object.assign(
+            { label: String(s.label || '기본').slice(0, 40) || '기본', src: s.src, point: +s.point || 0 },
+            s.kind ? { kind: s.kind } : {},
+            window.OM_STANDS.extra(s)
+          )
         );
         sa = Math.max(0, Math.min(st.length - 1, sa || 0));
         const ntP = R0.camp.id + '/' + x.key;
@@ -713,7 +717,8 @@
     const portT = portAble(c)
       ? `<div role="button" tabindex="0" class="ppsti ${portOn(c) ? 'on' : ''}" data-pps="${PORT_IDX}" title="스탠딩 대신 초상(화자 칸 그림)으로 선다">${ppThumb(c.img, 'ppsth')}<small>${PORT_LB}</small></div>`
       : '';
-    const strip = `<div class="ppstrip big">${st.length ? portT : ''}${st.map((s, i) => `<div role="button" tabindex="0" class="ppsti ${i === (+c.active || 0) && !portOn(c) ? 'on' : ''}" data-pps="${i}" title="눌러서 이 표정으로">${ppThumb(s.src, 'ppsth')}<small>${esc(s.label || '표정 ' + (i + 1))}</small></div>`).join('') || '<span class="small dim">스탠딩이 없다 — 초상으로 선다</span>'}</div>`;
+    const SO = window.OM_STANDS;
+    const strip = `<div data-offilter>${SO.filterBar(st, +c.active || 0)}<div class="ppstrip big">${st.length ? portT : ''}${st.map((s, i) => `<div role="button" tabindex="0" class="ppsti ${i === (+c.active || 0) && !portOn(c) ? 'on' : ''}" ${SO.itemAttr(st, +c.active || 0, i)} data-pps="${i}" title="눌러서 이 표정으로">${ppThumb(s.src, 'ppsth')}<small>${esc(s.label || '표정 ' + (i + 1))}</small></div>`).join('') || '<span class="small dim">스탠딩이 없다 — 초상으로 선다</span>'}</div></div>`;
     return `<div class="ppdh">${ppThumb(standSrc(c) || c.img, 'ppbig', x.name)}<div><b>${esc(x.name)}</b><span class="small dim"><em class="ppk k-${x.kind}">${PPK[x.kind]}</em>${x.sub ? esc(x.sub) + ' · ' : ''}${st.length ? '표정 ' + st.length + '장' : '스탠딩 없음'}</span></div></div>
    <div class="ppform">${
      npc
@@ -821,17 +826,14 @@
         '#pe_sdz',
         async fs => {
           if (!x.node) return;
-          const cur = (x.node.stands || []).slice();
+          let next = { stands: x.node.stands || [], active: +x.node.standActive || 0 };
           for (const f of fs) {
             const u = await upImg(f, 'st_npc');
-            const label = stLabel(f.name && f.name !== 'image.png' ? f.name : '표정' + (cur.length + 1));
-            const j = cur.findIndex(s => (s.label || '') === label);
-            if (j >= 0) cur[j] = Object.assign({}, cur[j], { src: u });
-            else {
-              cur.push({ label, src: u, point: 0 });
-            }
+            const label = stLabel(f.name && f.name !== 'image.png' ? f.name : '표정' + (next.stands.length + 1));
+            next = window.OM_STANDS.put(next, { label, src: u, point: 0 }, window.OM_STANDS.uploadTo('pp:' + x.key, next));
           }
-          await A().set(['graph', 'nodes', x.node.id, 'stands'], cur);
+          await A().set(['graph', 'nodes', x.node.id, 'stands'], next.stands);
+          await A().set(['graph', 'nodes', x.node.id, 'standActive'], next.active);
           A().toast(`스탠딩 ${fs.length}장을 넣었다`);
           re();
         },

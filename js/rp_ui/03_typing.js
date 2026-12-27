@@ -200,8 +200,9 @@
       se.onclick = () =>
         openExpPick(se, c, async i => {
           if (await setStandIdx(c, i)) {
-            A().toast(`표정: ${lb(i)}`);
-            markRp(c, { lab: lb(i) });
+            const full = i !== PORT_IDX && st[i].label ? window.OM_STANDS.nameOf(st[i]) : lb(i);
+            A().toast(`표정: ${full}`);
+            markRp(c, { lab: full });
           }
           const inp = $('#rpline');
           if (inp) inp.focus({ preventScroll: true });
@@ -212,6 +213,36 @@
     ↑↓ 고르기 · Tab / Enter 넣기 · Esc 닫기 · 누르기. getChar() 가 false 면 끔(잡담 탭 등), null 이면 표정만 없음 */
   function acCharOf(key) {
     return key === 'gm' ? charOf(myGmKey()) : charOf(key);
+  }
+  /* 「@」 후보의 표정: 지금 복장의 것만, 다른 복장은 이름(「@사복 …」)을 쓰기 시작하면. 아무것도 안 썼을 때는 복장 이름도 하나씩 */
+  function standCandidates(c, q, rank) {
+    const SO = window.OM_STANDS;
+    const EMO = window.OM_EMO;
+    const st = c.stands || [];
+    const now = SO.outfitOf(st[+c.active || 0] || st[0]);
+    const out = [];
+    st.forEach((x, i) => {
+      const here = SO.outfitOf(x) === now;
+      const label = String(x.label || '').trim();
+      const lb = here ? label : SO.nameOf(x);
+      const r = here ? label && rank(q, [lb, labKey(lb)]) : q && labKey(lb).startsWith(labKey(q)) ? 2 : 0;
+      if (!r) return;
+      const em = EMO && EMO.fromLabel(label);
+      const sub = [i === (+c.active || 0) ? '지금' : '', em && EMO.E[em] ? '감정 ' + EMO.E[em].ko + ' 같이' : ''].filter(Boolean).join(' · ');
+      out.push({ r, o: i, ins: '@' + lb, lb, img: x.src || '', sub });
+    });
+    if (q) return out;
+    const others = SO.outfits(st).filter(name => name !== now);
+    return out.concat(
+      others.map((name, i) => ({
+        r: 1,
+        o: st.length + 1 + i,
+        ins: '@' + name,
+        lb: name,
+        img: st[SO.find(st, +c.active || 0, name)].src,
+        sub: '이 복장으로'
+      }))
+    );
   }
   function acBind(inp, getChar) {
     if (!inp || inp._ac) return;
@@ -260,22 +291,7 @@
         const c = getChar();
         if (!c) return out;
         const st = c.stands || [];
-        const EMO = window.OM_EMO;
-        st.forEach((x, i) => {
-          const lb = String(x.label || '').trim();
-          if (!lb) return;
-          const r = rank(t.q, [lb, labKey(lb)]);
-          if (!r) return;
-          const em = EMO && EMO.fromLabel(lb);
-          out.push({
-            r,
-            o: i,
-            ins: '@' + lb,
-            lb,
-            img: x.src || '',
-            sub: [i === (+c.active || 0) ? '지금' : '', em && EMO.E[em] ? '감정 ' + EMO.E[em].ko + ' 같이' : ''].filter(Boolean).join(' · ')
-          });
-        });
+        out.push(...standCandidates(c, t.q, rank));
         if (portAble(c) && rank(t.q, [PORT_LB]))
           out.push({
             r: rank(t.q, [PORT_LB]),
@@ -417,6 +433,7 @@
     const st = c.stands || [];
     const cur = portOn(c) ? PORT_IDX : +c.active || 0;
     const many = st.length > 12;
+    const SO = window.OM_STANDS;
     const lb = i => (i === PORT_IDX ? PORT_LB : st[i].label || '표정 ' + (i + 1));
     const portIt = portAble(c)
       ? `<button type="button" class="expp-it expp-port ${cur === PORT_IDX ? 'on' : ''}" data-i="${PORT_IDX}" data-q="${PORT_LB}" title="스탠딩 대신 초상(화자 칸 그림)으로 선다"><i class="expp-im" style="background-image:url('${cssu(c.img)}')"></i><span>${PORT_LB}</span></button>`
@@ -424,7 +441,7 @@
     const pop = document.createElement('div');
     pop.className = 'spkp expp';
     pop._anchor = anchor;
-    pop.innerHTML = `<div class="spkp-h expp-h"><b>${esc(c.name)}</b><small>표정 ${st.length}</small>${many ? '<input type="search" class="spkp-q" placeholder="표정 이름으로 찾기" autocomplete="off">' : ''}</div><div class="spkp-b"><div class="expp-g">${portIt}${st.map((x, i) => `<button type="button" class="expp-it ${i === cur ? 'on' : ''}" data-i="${i}" data-q="${esc(lb(i).toLowerCase())}" title="${esc(lb(i))}"><i class="expp-im${x.src ? '' : ' noimg'}" style="${x.src ? `background-image:url('${cssu(x.src)}')` : ''}"></i><span>${esc(lb(i))}</span></button>`).join('')}</div></div><div class="expp-f small dim">입력줄에 <code>@표정 "대사"</code> 로 써도 바뀐다</div>`;
+    pop.innerHTML = `<div class="spkp-h expp-h"><b>${esc(c.name)}</b><small>표정 ${st.length}</small>${many ? '<input type="search" class="spkp-q" placeholder="표정 이름으로 찾기" autocomplete="off">' : ''}</div><div class="spkp-b" data-offilter>${SO.filterBar(st, cur)}<div class="expp-g">${portIt}${st.map((x, i) => `<button type="button" class="expp-it ${i === cur ? 'on' : ''}" ${SO.itemAttr(st, cur, i)} data-i="${i}" data-q="${esc(`${lb(i)} ${SO.nameOf(x)}`.toLowerCase())}" data-lb="${esc(lb(i))}" title="${esc(x.label ? SO.nameOf(x) : lb(i))}"><i class="expp-im${x.src ? '' : ' noimg'}" style="${x.src ? `background-image:url('${cssu(x.src)}')` : ''}"></i><span>${esc(lb(i))}</span></button>`).join('')}</div></div><div class="expp-f small dim">입력줄에 <code>@표정 "대사"</code> 로 써도 바뀐다</div>`;
     document.body.appendChild(pop);
     const place = () => {
       const r = anchor.getBoundingClientRect();
@@ -455,11 +472,17 @@
     if (q) {
       q.oninput = () => {
         const v = q.value.trim().toLowerCase();
-        its.forEach(b => (b.style.display = !v || b.dataset.q.includes(v) ? '' : 'none'));
+        /* 찾는 동안에는 다른 복장까지(복장을 붙인 이름으로), 지우면 다시 보던 복장만 */
+        its.forEach(b => {
+          b.style.display = !v || b.dataset.q.includes(v) ? '' : 'none';
+          if (b.dataset.lb) b.querySelector('span').textContent = v ? b.title : b.dataset.lb;
+          if (v) b.hidden = false;
+        });
+        if (!v) SO.applyFilter(pop.querySelector('[data-offilter]'));
       };
       if (matchMedia('(pointer:fine)').matches) setTimeout(() => q.focus(), 20);
     }
-    const vis = () => its.filter(b => b.style.display !== 'none');
+    const vis = () => its.filter(b => b.style.display !== 'none' && !b.hidden);
     const cols = () => {
       const g = pop.querySelector('.expp-g');
       return Math.max(1, getComputedStyle(g).gridTemplateColumns.split(' ').length);

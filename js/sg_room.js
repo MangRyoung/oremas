@@ -228,14 +228,12 @@ window.OM_SG_UI = (() => {
     (생명력 · 상태 같은 방 상태는 그대로). 표정 창의 「노트에서 다시 받기」 · 시트 탭을 열 때(syncStands) 부른다. 받은 장 수를 돌려준다 */
   function standsOps(x) {
     const t = (battle().trainers || {})[x.id] || {};
-    const count = (x.stands || []).length;
     return [
       [['battle', 'trainers', x.id, 'stands'], x.stands || []],
-      [['battle', 'trainers', x.id, 'standActive'], Math.min(+t.standActive || 0, Math.max(0, count - 1))],
+      [['battle', 'trainers', x.id, 'standActive'], window.OM_STANDS.follow(t.stands, +t.standActive || 0, x.stands)],
       [['battle', 'trainers', x.id, 'image'], x.image || t.image || '']
     ];
   }
-  const standsKey = list => (list || []).map(s => (s.label || '') + '=' + (s.src || '')).join('|');
   async function pullStands(id) {
     const x = (await sheetList()).find(y => y.id === id);
     if (!x || !(battle().trainers || {})[id]) return -1;
@@ -245,7 +243,9 @@ window.OM_SG_UI = (() => {
   /* 내가 다루는 닌자(GM 은 모두)의 스탠딩이 노트와 다르면 조용히 맞춘다 */
   async function syncStands() {
     const have = battle().trainers || {};
-    const list = (await sheetList()).filter(x => have[x.id] && canEdit(x.id) && standsKey(x.stands) !== standsKey(have[x.id].stands));
+    const list = (await sheetList()).filter(
+      x => have[x.id] && canEdit(x.id) && window.OM_STANDS.signature(x.stands) !== window.OM_STANDS.signature(have[x.id].stands)
+    );
     if (list.length) await A().setMany(list.flatMap(standsOps));
     return list.length;
   }

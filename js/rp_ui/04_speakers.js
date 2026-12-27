@@ -876,17 +876,13 @@
     「@」 뒤가 그 인물의 표정 이름으로 시작하면 그중 가장 긴 것, 없으면 예전처럼 빈칸 앞까지. 돌려줌 [표정 이름, 나머지] 또는 null */
   /* 12-10 망령 「(세레나 어린 시절) @ 로 추적이 안 되네」: 띄어쓰기가 든 표정 이름(「어린 시절」)도 @ 후보에 나오고, 붙여 써도(@어린시절) 같은 표정 */
   const labKey = lb => String(lb || '').replace(/\s+/g, '');
-  function standIdxByLabel(c, label) {
-    const st = (c && c.stands) || [];
-    const i = st.findIndex(s => (s.label || '') === label);
-    return i >= 0 ? i : st.findIndex(s => labKey(s.label) && labKey(s.label) === labKey(label));
-  }
+  /* 12-27 망령 「복장 분리」: 지금 복장의 표정이 먼저 · 「@사복 웃음」 · 「@사복」(같은 표정으로 복장만) 도 된다 */
+  const standIdxByLabel = (c, label) => window.OM_STANDS.find((c && c.stands) || [], c ? +c.active || 0 : 0, label);
   function atLabel(c, t) {
     if (!t || t[0] !== '@') return null;
     const body = t.slice(1);
     const cut = w => body.startsWith(w) && (body.length === w.length || /[\s"“「『!]/.test(body[w.length]));
-    const hit = ((c && c.stands) || [])
-      .map(x => String(x.label || ''))
+    const hit = window.OM_STANDS.callNames((c && c.stands) || [])
       .flatMap(lb => [lb, labKey(lb)].filter(w => w && cut(w)).map(w => ({ lb, w })))
       .sort((a, b) => b.w.length - a.w.length)[0];
     if (hit) return [hit.lb, body.slice(hit.w.length).trim()];
@@ -898,7 +894,9 @@
     if (label === PORT_LB && portAble(c) && !(c.stands || []).some(s => s.label === PORT_LB)) return setStandIdx(c, PORT_IDX);
     const i = standIdxByLabel(c, label);
     if (i < 0) {
-      A().toast(`「${label}」 표정이 없다${c.stands.length ? ': ' + c.stands.map(s => s.label).join(', ') : ' — 「표정」에서 먼저 넣어 줘'}`);
+      A().toast(
+        `「${label}」 표정이 없다${c.stands.length ? ': ' + c.stands.map(window.OM_STANDS.nameOf).join(', ') : ' — 「표정」에서 먼저 넣어 줘'}`
+      );
       return false;
     }
     return setStandIdx(c, i);
@@ -1005,7 +1003,7 @@
         }
       }
       const sxc = speakerChar();
-      const SX = sxc && ((sxc.stands || []).length >= 2 || portOn(sxc)) ? { sx: +sxc.active || 0 } : {};
+      const SX = sxc && ((sxc.stands || []).length >= 2 || portOn(sxc)) ? { sx: sxOf(sxc) } : {};
       if (EM) SX.em = EM;
       {
         const SY = A().chatSty ? A().chatSty() : {};
