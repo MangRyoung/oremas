@@ -536,9 +536,8 @@
       if (tg && (x = cl.match(/남아\s*있던\s*「HP」\s*만큼/))) {
         const v = Math.max(0, +nb.mons[did].hp.latest || 0);
         if (v > 0) {
-          tg.hp.latest = tg.hp.cur;
-          tg.hp.cur = Math.max(0, tg.hp.cur - v);
-          L.push(`${tg.name} −${v} (남아 있던 HP) → ${tg.hp.cur}/${tg.hp.max}`);
+          const h = barrierHurt(tg, v);
+          L.push(`${tg.name} −${h.d} (남아 있던 HP)${h.stop} → ${tg.hp.cur}/${tg.hp.max}${h.broke}`);
         }
       } else {
         const ops = [];

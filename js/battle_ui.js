@@ -12666,9 +12666,8 @@ window.OM_BATTLE_UI = (() => {
           const mm = String(q.eff || '').match(/【\s*함성\s*】\s*을\s*발동시키지\s*못한\s*턴\s*종료\s*시\s*(\d+)\s*\/\s*(\d+)\s*의\s*비례\s*대미지/);
           if (!mm || +m.shoutT === (+b.turn || 0)) continue;
           const v = Math.max(1, Math.floor((m.hp.max * +mm[1]) / +mm[2]));
-          m.hp.latest = m.hp.cur;
-          m.hp.cur = Math.max(0, m.hp.cur - v);
-          lines.push(`${m.name} 『${q.name}』 — 【함성】 없는 턴 ${mm[1]}/${mm[2]} −${v}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}`);
+          const h = barrierHurt(m, v);
+          lines.push(`${m.name} 『${q.name}』 — 【함성】 없는 턴 ${mm[1]}/${mm[2]} −${h.d}${h.stop}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}${h.broke}`);
           if (m.hp.cur <= 0) m.entry = '';
           break;
         }
@@ -12690,9 +12689,10 @@ window.OM_BATTLE_UI = (() => {
             const dm = String(q.eff || '').match(/[①-⑳]\s*이\s*발동한\s*턴\s*종료\s*시에?\s*(\d+)\s*\/\s*(\d+)\s*의\s*비례\s*대미지를\s*입는다/);
             if (dm && +(m.potTurn || {})[q.name] === T0 && m.hp.cur > 0) {
               const v = Math.max(1, Math.floor((m.hp.max * +dm[1]) / +dm[2]));
-              m.hp.latest = m.hp.cur;
-              m.hp.cur = Math.max(0, m.hp.cur - v);
-              lines.push(`${m.name} 『${q.name}』 — 발동한 턴 종료 ${dm[1]}/${dm[2]} −${v}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}`);
+              const h = barrierHurt(m, v);
+              lines.push(
+                `${m.name} 『${q.name}』 — 발동한 턴 종료 ${dm[1]}/${dm[2]} −${h.d}${h.stop}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}${h.broke}`
+              );
               if (m.hp.cur <= 0) m.entry = '';
             }
             const mm = String(q.eff || '').match(
@@ -18386,9 +18386,8 @@ window.OM_BATTLE_UI = (() => {
       if (tg && (x = cl.match(/남아\s*있던\s*「HP」\s*만큼/))) {
         const v = Math.max(0, +nb.mons[did].hp.latest || 0);
         if (v > 0) {
-          tg.hp.latest = tg.hp.cur;
-          tg.hp.cur = Math.max(0, tg.hp.cur - v);
-          L.push(`${tg.name} −${v} (남아 있던 HP) → ${tg.hp.cur}/${tg.hp.max}`);
+          const h = barrierHurt(tg, v);
+          L.push(`${tg.name} −${h.d} (남아 있던 HP)${h.stop} → ${tg.hp.cur}/${tg.hp.max}${h.broke}`);
         }
       } else {
         const ops = [];
@@ -22500,6 +22499,16 @@ window.OM_BATTLE_UI = (() => {
     delete m.raid.at;
   }
   const RAID_FLOOR = { of: m => raidFloor(m), hit: (m, fl, lines) => lines.push(raidBreak(m, fl)) };
+  if (FX() && FX().useBarrier) FX().useBarrier(RAID_FLOOR);
+  /* 12-27 망령(「배리어에 막히게」 · 「응 막히게」): 구문을 거치지 않고 글에서 읽어 바로 깎는 대미지도 레이드 배리어에서 멈춘다.
+    돌려줌 { d: 실제로 깎인 양, stop: 멈췄다는 말, broke: 배리어가 깨진 줄 } — 로그 줄 뒤에 붙여 쓴다 */
+  function barrierHurt(m, v) {
+    const fl = raidFloor(m);
+    const d = Math.max(0, Math.min(v, m.hp.cur - fl));
+    m.hp.latest = m.hp.cur;
+    m.hp.cur -= d;
+    return { d, stop: fl && d < v ? ` (배리어 ${fl} 에서 멈춤)` : '', broke: fl && m.hp.cur <= fl ? '\n' + raidBreak(m, fl) : '' };
+  }
   function raidFloor(m) {
     if (!m || !m.raid || !(+m.raid.segments > 0)) return 0;
     if (raidHeld(m)) return +m.raid.at;
@@ -25079,15 +25088,10 @@ ${(() => {
   }
   /* 되돌려주기(카운터 류)의 대미지. 12-27 망령(결정 카드 「배리어에 막히게」): 보통 공격처럼 레이드 배리어에서 멈추고 깨진다 */
   function counterStrike(k, name, taken, mul, lines) {
-    const v = Math.max(1, Math.floor(+taken * mul));
-    const fl = raidFloor(k);
-    const d = Math.max(0, Math.min(v, k.hp.cur - fl));
-    k.hp.latest = k.hp.cur;
-    k.hp.cur -= d;
+    const h = barrierHurt(k, Math.max(1, Math.floor(+taken * mul)));
     if (k.hp.cur <= 0) k.entry = '';
-    const stop = d < v && fl ? ` (배리어 ${fl} 에서 멈춤 −${d})` : '';
-    lines.push(`「${name}」 — ${k.name}에게 받은 대미지 ${taken} × ${mul} = −${v}${stop} → ${k.hp.cur}/${k.hp.max}${k.hp.cur <= 0 ? ' 빈사!' : ''}`);
-    if (fl && k.hp.cur <= fl) lines.push(raidBreak(k, fl));
+    const ko = k.hp.cur <= 0 ? ' 빈사!' : '';
+    lines.push(`「${name}」 — ${k.name}에게 받은 대미지 ${taken} × ${mul} = −${h.d}${h.stop} → ${k.hp.cur}/${k.hp.max}${ko}${h.broke}`);
   }
   /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
   async function atkApplyMoveAuto({ ALIVE, RF, nb, mid, md, lines, atk, mtys }) {
@@ -25113,18 +25117,13 @@ ${(() => {
         if (RF) {
           const r = await FX().run(
             ops.map(o => (o && (o.tgt == null || ['target', 'enemy', 'enemy1', 'self'].includes(o.tgt)) ? Object.assign({}, o, { tgt: 'self' }) : o)),
-            Object.assign({}, uiCtx(nb, a, ALIVE.RESULT.mv.name), { floor: RAID_FLOOR })
+            uiCtx(nb, a, ALIVE.RESULT.mv.name)
           );
           lines.push(...r.lines);
           return;
         }
         const map = def ? tgtFor(atk, def) : o => o;
-        const cx = Object.assign(
-          {},
-          uiCtx(nb, a, ALIVE.RESULT.mv.name),
-          { floor: RAID_FLOOR },
-          def ? { pick: list => list.find(x => x.id === def.id) || null } : {}
-        );
+        const cx = Object.assign({}, uiCtx(nb, a, ALIVE.RESULT.mv.name), def ? { pick: list => list.find(x => x.id === def.id) || null } : {});
         const r = await FX().run(ops.map(map), cx);
         lines.push(...r.lines);
       };

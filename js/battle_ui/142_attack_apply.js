@@ -784,15 +784,10 @@
   }
   /* 되돌려주기(카운터 류)의 대미지. 12-27 망령(결정 카드 「배리어에 막히게」): 보통 공격처럼 레이드 배리어에서 멈추고 깨진다 */
   function counterStrike(k, name, taken, mul, lines) {
-    const v = Math.max(1, Math.floor(+taken * mul));
-    const fl = raidFloor(k);
-    const d = Math.max(0, Math.min(v, k.hp.cur - fl));
-    k.hp.latest = k.hp.cur;
-    k.hp.cur -= d;
+    const h = barrierHurt(k, Math.max(1, Math.floor(+taken * mul)));
     if (k.hp.cur <= 0) k.entry = '';
-    const stop = d < v && fl ? ` (배리어 ${fl} 에서 멈춤 −${d})` : '';
-    lines.push(`「${name}」 — ${k.name}에게 받은 대미지 ${taken} × ${mul} = −${v}${stop} → ${k.hp.cur}/${k.hp.max}${k.hp.cur <= 0 ? ' 빈사!' : ''}`);
-    if (fl && k.hp.cur <= fl) lines.push(raidBreak(k, fl));
+    const ko = k.hp.cur <= 0 ? ' 빈사!' : '';
+    lines.push(`「${name}」 — ${k.name}에게 받은 대미지 ${taken} × ${mul} = −${h.d}${h.stop} → ${k.hp.cur}/${k.hp.max}${ko}${h.broke}`);
   }
   /* 12-14 attackApply 에서 떼어 냄 — 동작 그대로 */
   async function atkApplyMoveAuto({ ALIVE, RF, nb, mid, md, lines, atk, mtys }) {
@@ -818,18 +813,13 @@
         if (RF) {
           const r = await FX().run(
             ops.map(o => (o && (o.tgt == null || ['target', 'enemy', 'enemy1', 'self'].includes(o.tgt)) ? Object.assign({}, o, { tgt: 'self' }) : o)),
-            Object.assign({}, uiCtx(nb, a, ALIVE.RESULT.mv.name), { floor: RAID_FLOOR })
+            uiCtx(nb, a, ALIVE.RESULT.mv.name)
           );
           lines.push(...r.lines);
           return;
         }
         const map = def ? tgtFor(atk, def) : o => o;
-        const cx = Object.assign(
-          {},
-          uiCtx(nb, a, ALIVE.RESULT.mv.name),
-          { floor: RAID_FLOOR },
-          def ? { pick: list => list.find(x => x.id === def.id) || null } : {}
-        );
+        const cx = Object.assign({}, uiCtx(nb, a, ALIVE.RESULT.mv.name), def ? { pick: list => list.find(x => x.id === def.id) || null } : {});
         const r = await FX().run(ops.map(map), cx);
         lines.push(...r.lines);
       };

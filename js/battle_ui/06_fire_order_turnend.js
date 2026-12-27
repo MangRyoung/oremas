@@ -2961,9 +2961,8 @@
           const mm = String(q.eff || '').match(/【\s*함성\s*】\s*을\s*발동시키지\s*못한\s*턴\s*종료\s*시\s*(\d+)\s*\/\s*(\d+)\s*의\s*비례\s*대미지/);
           if (!mm || +m.shoutT === (+b.turn || 0)) continue;
           const v = Math.max(1, Math.floor((m.hp.max * +mm[1]) / +mm[2]));
-          m.hp.latest = m.hp.cur;
-          m.hp.cur = Math.max(0, m.hp.cur - v);
-          lines.push(`${m.name} 『${q.name}』 — 【함성】 없는 턴 ${mm[1]}/${mm[2]} −${v}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}`);
+          const h = barrierHurt(m, v);
+          lines.push(`${m.name} 『${q.name}』 — 【함성】 없는 턴 ${mm[1]}/${mm[2]} −${h.d}${h.stop}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}${h.broke}`);
           if (m.hp.cur <= 0) m.entry = '';
           break;
         }
@@ -2985,9 +2984,10 @@
             const dm = String(q.eff || '').match(/[①-⑳]\s*이\s*발동한\s*턴\s*종료\s*시에?\s*(\d+)\s*\/\s*(\d+)\s*의\s*비례\s*대미지를\s*입는다/);
             if (dm && +(m.potTurn || {})[q.name] === T0 && m.hp.cur > 0) {
               const v = Math.max(1, Math.floor((m.hp.max * +dm[1]) / +dm[2]));
-              m.hp.latest = m.hp.cur;
-              m.hp.cur = Math.max(0, m.hp.cur - v);
-              lines.push(`${m.name} 『${q.name}』 — 발동한 턴 종료 ${dm[1]}/${dm[2]} −${v}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}`);
+              const h = barrierHurt(m, v);
+              lines.push(
+                `${m.name} 『${q.name}』 — 발동한 턴 종료 ${dm[1]}/${dm[2]} −${h.d}${h.stop}${m.hp.cur <= 0 ? ' · 쓰러졌다!' : ''}${h.broke}`
+              );
               if (m.hp.cur <= 0) m.entry = '';
             }
             const mm = String(q.eff || '').match(
