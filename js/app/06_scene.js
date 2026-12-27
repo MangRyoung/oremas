@@ -82,7 +82,8 @@
       id: myId(),
       name: ST.role === 'gm' ? ST.gmNick || '' : ST.name || '관전',
       role: ST.role || 'view',
-      seat: ST.seat || ''
+      seat: ST.seat || '',
+      ...(ST.role === 'gm' ? { acct: acctKey() } : {})
     };
   }
   function presEntry(p, extra) {
@@ -91,6 +92,7 @@
         name: String(p.name || '').slice(0, 30),
         role: ['gm', 'seat', 'view'].includes(p.role) ? p.role : 'view',
         seat: String(p.seat || '').slice(0, 40),
+        acct: String(p.acct || '').slice(0, 60),
         at: Date.now()
       },
       extra
@@ -143,7 +145,14 @@
   function presList() {
     const now = Date.now();
     return [
-      { id: myId(), name: ST.role === 'gm' ? ST.gmNick || '' : ST.name || '관전', role: ST.role || 'view', seat: ST.seat || '', me: true },
+      {
+        id: myId(),
+        name: ST.role === 'gm' ? ST.gmNick || '' : ST.name || '관전',
+        role: ST.role || 'view',
+        seat: ST.seat || '',
+        acct: acctKey(),
+        me: true
+      },
       ...Object.entries(PRES.who)
         .filter(([k, v]) => presAlive(v, now))
         .map(([k, v]) => Object.assign({ id: k }, v))

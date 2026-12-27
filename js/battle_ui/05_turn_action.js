@@ -418,7 +418,21 @@
       console.warn('publishOk', e);
     }
   }
-  /* 차례가 온 포켓몬의 지시를 연다: 주인 화면이, GM 몫(NPC · GM 이 불러온 파티)은 GM 화면이. 보통 모드의 GM 은 플레이어가 안 열면 잠시 뒤 대신 연다 */
+  /* 12-27 망령 「아우로라측 포켓몬들이 행동 차례가 됐을 때 자동적으로 기술 공개가 안 되는」: GM 몫을 여는 창은 하나 — 불러온 GM(byAcct)이 접속해 있으면 그 계정의 창,
+    없으면 리더 창. 「PL 권한」을 켠 GM 이 여럿일 때 리더가 남의 트레이너라 못 열고 끝나던 것도 막는다 */
+  function gmOpens(c, tid) {
+    if (seatOwned(c, tid)) return false;
+    const by = ((c.b.trainers || {})[tid] || {}).byAcct;
+    const own = by
+      ? A()
+          .presList()
+          .filter(p => p.role === 'gm' && p.acct === by)
+      : [];
+    if (!own.length) return isLeader(c);
+    return !!own.reduce((x, y) => (String(y.id) < String(x.id) ? y : x)).me;
+  }
+  /* 차례가 온 포켓몬의 지시를 연다: 주인 화면이, GM 몫(NPC · GM 이 불러온 파티)은 GM 화면이 — 좌석이 턴을 열었어도(플레이어도 배틀 진행).
+    주인 창이 안 열면 리더 GM 창이 잠시 뒤 대신 연다 — 플레이어 몫은 GM 이 진행하는 턴 · 보통 모드에서만 */
   const RVT = {};
   async function autoRevealTurn() {
     const c = ctx();
@@ -443,10 +457,10 @@
       }
     };
     if (c.role === 'seat' && lead(c, m.tid)) return run();
-    if (!c.gm || (b.host || 'gm') !== 'gm') return;
-    if (!isLeader(c)) return;
-    if (c.fair && seatOwned(c, m.tid)) return;
-    if (!seatOwned(c, m.tid)) return run();
+    if (!c.gm) return;
+    if (gmOpens(c, m.tid)) return run();
+    if (!isLeader(c) || fairOff(c, m.tid)) return;
+    if (seatOwned(c, m.tid) && (b.host || 'gm') !== 'gm') return;
     if (!RVT[key]) RVT[key] = setTimeout(run, 2500);
   }
   function unrevealed(b) {
