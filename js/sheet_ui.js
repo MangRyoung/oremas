@@ -2452,6 +2452,7 @@ window.OM_SHEET_UI = (() => {
     if (!trainer.orderCount) Object.assign(trainer, window.OM_ORDERS.auto(trainer, 'assoc', 1));
     if (old) {
       if (old.image && !trainer.image) trainer.image = old.image;
+      if (old.sealLeft != null) trainer.sealLeft = old.sealLeft;
       if (!(trainer.stands || []).length && (old.stands || []).length) {
         trainer.stands = old.stands;
         trainer.standActive = old.standActive;

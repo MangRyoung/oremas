@@ -3439,8 +3439,7 @@
       renderLog && renderLog();
     };
   }
-  /* 11-29 망령 「/령주 로 화면에만 띄워봐」: 지금 말하는 이(플레이어는 제 자리, GM 은 고른 화자)의 이름으로 령주 연출만 모두에게 띄운다.
-     획수 차감 · 로그는 아직 없다 (마스터당 3획 · NPC 무제한은 다음 단계). */
+  /* 11-29 망령 「/령주 로 화면에만 띄워봐」: 지금 말하는 이(플레이어는 제 자리, GM 은 고른 화자)의 이름으로 령주 연출을 모두에게 띄운다. */
   /* 11-29 망령 「메츠, 서서, 아주르에게 어울리는 령주 패턴」: 이름에 이 글이 들어 있으면 그 마스터의 문양 (cutin.js SEAL_SHAPES 의 이름). 없으면 공용 문양 npc (NPC · 표에 없는 마스터) */
   const SEAL_SHAPE_OF = [
     [/메츠|레나페/, 'metz'],
@@ -3451,15 +3450,51 @@
     const hit = SEAL_SHAPE_OF.find(row => row[0].test(String(name || '')));
     return hit ? hit[1] : 'npc';
   }
+  /* 12-27 망령 「3획이었다가 다시 충전하기 전까지는 자동으로 바로바로 사라지게」: 남은 획은 마스터 시트의 sealLeft (없으면 3획).
+     세는 것은 마스터만 — 자리에 앉은 트레이너 · SEAL_SHAPE_OF 에 문양이 있는 트레이너. 그 밖(NPC · GM)은 무제한이라 늘 3획으로 뜬다 */
+  const SEAL_MAX = 3;
+  const sealLeftOf = master => (master.sealLeft == null ? SEAL_MAX : Math.max(0, Math.min(SEAL_MAX, +master.sealLeft || 0)));
+  function sealMasterOf(char) {
+    const trainers = (ST.state.roster || {}).trainers || {};
+    if (!char || char.kind === 'pm') return null;
+    const id = trainers[char.id] ? char.id : Object.keys(trainers).find(k => trainers[k].name === char.name);
+    if (!id) return null;
+    const counted = !!(ST.state.seats || {})[id] || id === ST.seat || sealShapeOf(trainers[id].name) !== 'npc';
+    return counted ? Object.assign({}, trainers[id], { id }) : null;
+  }
+  const sealSave = (master, left) => set(['roster', 'trainers', master.id, 'sealLeft'], left);
+  function sealSpeaker() {
+    const key = ST.role === 'gm' ? ST.chatAs || 'gm' : ST.seat;
+    const R = window.OM_RP_UI;
+    return R && R.charOf ? R.charOf(key) : null;
+  }
   function commandSeal() {
     if (!ST.role) return toast('/령주 는 자리에 앉은 사람만');
     if (!window.OM_CUTIN || !window.OM_CUTIN.seal) return;
-    const key = ST.role === 'gm' ? ST.chatAs || 'gm' : ST.seat;
-    const R = window.OM_RP_UI;
-    const c = R && R.charOf ? R.charOf(key) : null;
-    const gmSelf = ST.role === 'gm' && key === 'gm';
-    const name = gmSelf ? '' : c ? c.name : ST.name;
-    window.OM_CUTIN.seal({ name, use: 1, left: 3, shape: sealShapeOf(name) });
+    const char = sealSpeaker();
+    const gmSelf = ST.role === 'gm' && (ST.chatAs || 'gm') === 'gm';
+    const name = gmSelf ? '' : char ? char.name : ST.name;
+    const master = sealMasterOf(char);
+    const left = master ? sealLeftOf(master) : SEAL_MAX;
+    if (!left) return toast(`${name}: 남은 령주가 없다 — GM 이 「/령주 충전 ${name}」 하면 다시 3획`);
+    if (master) sealSave(master, left - 1);
+    window.OM_CUTIN.seal({ name, use: 1, left, shape: sealShapeOf(name) });
+    if (master) toast(`${name}: 남은 령주 ${left - 1}획`);
+  }
+  /* GM 만: 「/령주 충전 [이름] [획]」 = 더하기(획을 안 쓰면 3획으로 가득) · 「/령주 지정 [이름] 획」 = 남은 획을 그 수로. 이름을 안 쓰면 지금 화자 */
+  function commandSealFill(verb, rest) {
+    if (ST.role !== 'gm') return toast(`/령주 ${verb} 은 GM 만`);
+    const m = rest.trim().match(/^(.*?)\s*(?:(?<!\S)(\d)획?)?$/);
+    const count = m[2] == null ? null : +m[2];
+    if (verb === '지정' && count == null) return toast('몇 획으로 할지 — /령주 지정 이름 1');
+    const named = Object.values((ST.state.roster || {}).trainers || {}).filter(t => m[1] && String(t.name || '').includes(m[1]));
+    const found = named.find(t => t.name === m[1]) || named[0];
+    const master = sealMasterOf(m[1] ? found : sealSpeaker());
+    if (!master) return toast('령주를 세는 마스터가 아니다 — /령주 충전 이름 (NPC 는 무제한)');
+    const next = verb === '지정' ? count : count == null ? SEAL_MAX : sealLeftOf(master) + count;
+    const left = Math.min(SEAL_MAX, next);
+    sealSave(master, left);
+    toast(`${master.name}: 남은 령주 ${left}획`);
   }
   async function sendChat() {
     const inp = $('#chatIn');
@@ -3529,6 +3564,8 @@
         await DBS().addLog(ST.room, ST.secret, 'chat', ST.name, { t: '', clear: 1 });
       } else if (/^\/령주$/.test(t)) {
         commandSeal();
+      } else if ((m = t.match(/^\/령주\s+(충전|지정)(.*)$/))) {
+        commandSealFill(m[1], m[2]);
       } else if ((m = t.match(/^\/보구(?:\s+(.+))?$/))) {
         /* 12-13 망령 「/보구 (서번트 이름) 하면 미리 설정한 보구 일러스트」: 그림은 「✎ 표정」 창의 보구 칸 (rp_ui nobleFire) */
         if (window.OM_RP_UI && window.OM_RP_UI.nobleFire) window.OM_RP_UI.nobleFire((m[1] || '').trim());
