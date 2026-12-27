@@ -8755,6 +8755,109 @@ window.OM_RP_UI = (() => {
     if (!gm() && !mine) return A().toast('보구 연출은 그 마스터나 GM 만');
     window.OM_CUTIN.np(nobleCut(c, np));
   }
+  const STAND_KINDS = [
+    ['', '모양 자동'],
+    ['stand', '스탠딩'],
+    ['portrait', '초상']
+  ];
+  const kindSel = (attr, v) =>
+    `<select ${attr}>${STAND_KINDS.map(([k, n]) => `<option value="${k}" ${(v || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  /* 표정 · 스탠딩 창의 카드 한 장. edit = {cur 목록, act 지금 표정, canUse, canEdit} */
+  function standCardHtml(edit, s, i) {
+    return `<div class="stxc ${i === edit.act ? 'on' : ''}">
+    <div class="stxp" ${edit.canUse ? `data-st="use" data-i="${i}" title="눌러서 이 표정으로"` : ''}>${s.src ? `<img src="${esc(s.src)}" alt="" loading="lazy">` : '<span class="small dim">그림 없음</span>'}${i === edit.act ? '<span class="stxon">사용 중</span>' : ''}${s.kind ? `<span class="stxk">${s.kind === 'stand' ? '스탠딩' : '초상'}</span>` : ''}</div>
+    ${
+      edit.canEdit
+        ? `<div class="stxf"><input type="text" class="stxl" data-sl="${i}" value="${esc(s.label || '')}" placeholder="라벨"><input type="number" class="n stxn" data-sp="${i}" value="${+s.point || 0}" title="보정 — 위로 올릴 px (음수면 내림)"><input type="number" class="n stxn" data-swa="${i}" value="${+s.waist || ''}" min="30" max="80" placeholder="허리%" title="상반신(방 설정)일 때 이 그림의 허리 높이 % — 그림 맨 위에서 허리까지. 비우면 방 설정 값"></div>
+    <div class="stxf">${kindSel(`data-stk="${i}"`, s.kind)}<label class="btn xs ghost" title="그림만 바꾸기">교체<input type="file" accept="image/*" data-srep="${i}" hidden></label><button class="btn xs ghost danger" data-st="del" data-i="${i}" title="지우기">×</button></div>`
+        : `<div class="stxf"><b class="stxb">${esc(s.label || '기본')}</b></div>`
+    }</div>`;
+  }
+  /* 카드마다의 칸 · 단추: 이름 · 보정 · 허리 · 모양 · 교체 · 이 표정으로 · 지우기 · 주소로 추가 */
+  function bindStandCards(md, edit) {
+    md.querySelectorAll('[data-sl]').forEach(
+      inp =>
+        (inp.onchange = () => {
+          const i = +inp.dataset.sl;
+          edit.cur[i] = Object.assign({}, edit.cur[i], { label: inp.value.trim() || '기본' });
+          edit.save(false);
+        })
+    );
+    md.querySelectorAll('[data-sp]').forEach(
+      inp =>
+        (inp.onchange = () => {
+          const i = +inp.dataset.sp;
+          edit.cur[i] = Object.assign({}, edit.cur[i], { point: +inp.value || 0 });
+          edit.save(false);
+        })
+    );
+    md.querySelectorAll('[data-swa]').forEach(
+      inp =>
+        (inp.onchange = () => {
+          const i = +inp.dataset.swa;
+          const w = Math.round(+inp.value || 0);
+          const o = Object.assign({}, edit.cur[i]);
+          if (w >= 30 && w <= 80) o.waist = w;
+          else delete o.waist;
+          edit.cur[i] = o;
+          edit.save(false);
+        })
+    );
+    md.querySelectorAll('[data-stk]').forEach(
+      sel =>
+        (sel.onchange = () => {
+          const i = +sel.dataset.stk;
+          const s = Object.assign({}, edit.cur[i]);
+          if (sel.value) s.kind = sel.value;
+          else delete s.kind;
+          edit.cur[i] = s;
+          edit.save(true);
+        })
+    );
+    md.querySelectorAll('[data-srep]').forEach(
+      fi =>
+        (fi.onchange = async () => {
+          const i = +fi.dataset.srep,
+            f = fi.files[0];
+          if (!f) return;
+          A().toast('올리는 중…');
+          try {
+            const url = await edit.upOne(f);
+            edit.cur[i] = Object.assign({}, edit.cur[i], { src: url });
+            await edit.save(true);
+          } catch (e) {
+            A().toast(e.message);
+          }
+        })
+    );
+    md.querySelectorAll('[data-st]').forEach(
+      b =>
+        (b.onclick = async () => {
+          const k = b.dataset.st;
+          const i = +b.dataset.i;
+          if (k === 'use') {
+            edit.act = i;
+            return edit.save(true);
+          }
+          if (k === 'del') {
+            if (!confirm(`「${edit.cur[i].label || '기본'}」 스탠딩을 지울까?`)) return;
+            edit.cur.splice(i, 1);
+            if (edit.act > i || edit.act >= edit.cur.length) edit.act = Math.max(0, edit.act - 1);
+            return edit.save(true);
+          }
+          if (k === 'add') {
+            const u = $('#st_u', md).value.trim();
+            if (!u) return A().toast('그림 주소가 필요해');
+            const kd = $('#st_k', md).value;
+            edit.cur.push(
+              Object.assign({ label: $('#st_l', md).value.trim() || stLabel(u.split('?')[0]) || '기본', src: u, point: 0 }, kd ? { kind: kd } : {})
+            );
+            edit.act = edit.cur.length - 1;
+            return edit.save(true);
+          }
+        })
+    );
+  }
   function openStands(key) {
     const c = charOf(key);
     if (!c) return A().toast('그 인물이 없다');
@@ -8764,23 +8867,8 @@ window.OM_RP_UI = (() => {
     const sgNin = c.kind === 'sg';
     const canEdit = !sgNin && (gm() || (c.kind === 'pc' && c.id === ST.seat) || (c.kind === 'pm' && c.tid === ST.seat));
     const canUse = canEdit || (sgNin && (gm() || c.id === ST.seat));
-    const KINDS = [
-      ['', '모양 자동'],
-      ['stand', '스탠딩'],
-      ['portrait', '초상']
-    ];
-    const kindSel = (attr, v) =>
-      `<select ${attr}>${KINDS.map(([k, n]) => `<option value="${k}" ${(v || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
     const cur = c.stands.map(s => Object.assign({}, s));
-    let act = Math.max(0, Math.min(c.active || 0, cur.length - 1));
-    const card = (s, i) => `<div class="stxc ${i === act ? 'on' : ''}">
-    <div class="stxp" ${canUse ? `data-st="use" data-i="${i}" title="눌러서 이 표정으로"` : ''}>${s.src ? `<img src="${esc(s.src)}" alt="" loading="lazy">` : '<span class="small dim">그림 없음</span>'}${i === act ? '<span class="stxon">사용 중</span>' : ''}${s.kind ? `<span class="stxk">${s.kind === 'stand' ? '스탠딩' : '초상'}</span>` : ''}</div>
-    ${
-      canEdit
-        ? `<div class="stxf"><input type="text" class="stxl" data-sl="${i}" value="${esc(s.label || '')}" placeholder="라벨"><input type="number" class="n stxn" data-sp="${i}" value="${+s.point || 0}" title="보정 — 위로 올릴 px (음수면 내림)"><input type="number" class="n stxn" data-swa="${i}" value="${+s.waist || ''}" min="30" max="80" placeholder="허리%" title="상반신(방 설정)일 때 이 그림의 허리 높이 % — 그림 맨 위에서 허리까지. 비우면 방 설정 값"></div>
-    <div class="stxf">${kindSel(`data-stk="${i}"`, s.kind)}<label class="btn xs ghost" title="그림만 바꾸기">교체<input type="file" accept="image/*" data-srep="${i}" hidden></label><button class="btn xs ghost danger" data-st="del" data-i="${i}" title="지우기">×</button></div>`
-        : `<div class="stxf"><b class="stxb">${esc(s.label || '기본')}</b></div>`
-    }</div>`;
+    const edit = { cur, act: Math.max(0, Math.min(c.active || 0, cur.length - 1)), canUse, canEdit };
     const md = A()
       .openModal(`<div class="mhead"><h2>${esc(c.name)} — 표정·스탠딩</h2><span class="sp"></span><span class="tag">${cur.length}장</span><button class="btn ghost" data-x>닫기</button></div>${c.kind === 'gm' ? `<div class="row small dim" style="margin:-4px 0 8px">GM 도 스탠딩을 쓴다 — 「GM」으로 따옴표 대사("…")를 칠 때 무대에 서고, 따옴표 없는 지문은 그대로 나레이션.<span class="sp"></span><button class="btn xs ghost" data-gmimg>칩·로그 그림</button></div>${gm() ? gmProfRow(c) : ''}` : ''}
    ${
@@ -8792,7 +8880,7 @@ window.OM_RP_UI = (() => {
    }
    ${canEdit ? `<div class="row stscale"><b>스탠딩 크기</b><input type="range" id="st_sc" min="40" max="200" step="5" value="${c.scale || 100}" style="flex:1"><b id="st_sc_v">${c.scale || 100}%</b><button class="btn xs ghost" id="st_sc0">원래대로</button></div><div class="small dim" style="margin:-4px 0 8px">이 인물의 모든 표정에 같이 적용 · 발밑 기준 · 움직이면 무대에 바로 보이고 손을 떼면 저장</div>` : ''}
    ${sgNin && canUse ? `<div class="row small dim" style="margin:-4px 0 8px">스탠딩은 세션 노트 닌자 시트(고치기 → 「스탠딩」)에서 올려요. 올린 뒤 받아 오기<span class="sp"></span><button class="btn xs" data-stpull>노트에서 다시 받기</button></div>` : ''}
-   <div class="stxg">${cur.map(card).join('') || '<div class="empty small">아직 스탠딩이 없다 — 시트 그림(초상)을 쓴다</div>'}</div>
+   <div class="stxg">${cur.map((s, i) => standCardHtml(edit, s, i)).join('') || '<div class="empty small">아직 스탠딩이 없다 — 시트 그림(초상)을 쓴다</div>'}</div>
    ${nobleSlotHtml(c, canEdit)}
    ${canEdit ? `<details class="stmore"><summary>그림 주소로 추가</summary><div class="row"><input type="text" id="st_l" placeholder="라벨" style="width:120px"><input type="text" id="st_u" placeholder="그림 주소 (투명 PNG 전신 권장)" style="flex:1"><button class="btn sm" data-st="add">추가</button></div></details>` : ''}
    <details class="stmore"><summary>도움말</summary><div class="small dim">채팅할 때 「사용 중」인 스탠딩이 무대에 선다. 없으면 초상(시트 그림)을 쓴다. 그림을 누르면 그 표정으로 바뀌고, 채팅에서 <code>/s 라벨</code> 로도 바꿀 수 있다. 숫자 칸은 보정 — 위로 올릴 px (음수면 내림). 모양: 「스탠딩」은 틀 없이 전신으로, 「초상」은 네모 틀 안에 선다 (「자동」은 그림 비율로 정한다).</div></details>`);
@@ -8887,9 +8975,9 @@ window.OM_RP_UI = (() => {
     };
     const save = async re => {
       if (!okPath()) return;
-      act = Math.max(0, Math.min(act, cur.length - 1));
+      edit.act = Math.max(0, Math.min(edit.act, cur.length - 1));
       await A().set([...path, 'stands'], cur.slice());
-      await A().set([...path, 'standActive'], act);
+      await A().set([...path, 'standActive'], edit.act);
       if (re) {
         A().closeModal();
         openStands(key);
@@ -8897,6 +8985,7 @@ window.OM_RP_UI = (() => {
     };
     const upOne = f =>
       DBS().uploadImage(`rooms/${ST.room}/st_${c.kind}_${c.id || c.name}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, f);
+    Object.assign(edit, { save, upOne });
     let busy = false;
     const addFiles = async files => {
       if (!canEdit || busy) return;
@@ -9020,88 +9109,7 @@ window.OM_RP_UI = (() => {
           put(100);
         };
       }
-      md.querySelectorAll('[data-sl]').forEach(
-        inp =>
-          (inp.onchange = () => {
-            const i = +inp.dataset.sl;
-            cur[i] = Object.assign({}, cur[i], { label: inp.value.trim() || '기본' });
-            save(false);
-          })
-      );
-      md.querySelectorAll('[data-sp]').forEach(
-        inp =>
-          (inp.onchange = () => {
-            const i = +inp.dataset.sp;
-            cur[i] = Object.assign({}, cur[i], { point: +inp.value || 0 });
-            save(false);
-          })
-      );
-      md.querySelectorAll('[data-swa]').forEach(
-        inp =>
-          (inp.onchange = () => {
-            const i = +inp.dataset.swa;
-            const w = Math.round(+inp.value || 0);
-            const o = Object.assign({}, cur[i]);
-            if (w >= 30 && w <= 80) o.waist = w;
-            else delete o.waist;
-            cur[i] = o;
-            save(false);
-          })
-      );
-      md.querySelectorAll('[data-stk]').forEach(
-        sel =>
-          (sel.onchange = () => {
-            const i = +sel.dataset.stk;
-            const s = Object.assign({}, cur[i]);
-            if (sel.value) s.kind = sel.value;
-            else delete s.kind;
-            cur[i] = s;
-            save(true);
-          })
-      );
-      md.querySelectorAll('[data-srep]').forEach(
-        fi =>
-          (fi.onchange = async () => {
-            const i = +fi.dataset.srep,
-              f = fi.files[0];
-            if (!f) return;
-            A().toast('올리는 중…');
-            try {
-              const url = await upOne(f);
-              cur[i] = Object.assign({}, cur[i], { src: url });
-              await save(true);
-            } catch (e) {
-              A().toast(e.message);
-            }
-          })
-      );
-      md.querySelectorAll('[data-st]').forEach(
-        b =>
-          (b.onclick = async () => {
-            const k = b.dataset.st;
-            const i = +b.dataset.i;
-            if (k === 'use') {
-              act = i;
-              return save(true);
-            }
-            if (k === 'del') {
-              if (!confirm(`「${cur[i].label || '기본'}」 스탠딩을 지울까?`)) return;
-              cur.splice(i, 1);
-              if (act > i || act >= cur.length) act = Math.max(0, act - 1);
-              return save(true);
-            }
-            if (k === 'add') {
-              const u = $('#st_u', md).value.trim();
-              if (!u) return A().toast('그림 주소가 필요해');
-              const kd = $('#st_k', md).value;
-              cur.push(
-                Object.assign({ label: $('#st_l', md).value.trim() || stLabel(u.split('?')[0]) || '기본', src: u, point: 0 }, kd ? { kind: kd } : {})
-              );
-              act = cur.length - 1;
-              return save(true);
-            }
-          })
-      );
+      bindStandCards(md, edit);
     }
   }
   function openMyStand() {
