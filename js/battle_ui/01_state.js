@@ -429,7 +429,6 @@
   function ownT(c, tid) {
     return c.role === 'seat' && !!c.seat && !!tid && (tid === c.seat || coOf(c, tid).includes(c.seat));
   }
-  /* 차례 자동 처리(선입력 차감 · 준비 꼴 · 공개)를 누가 맡나: 주인 화면, 주인이 없으면 함께 지시하는 좌석 중 접속한 첫 자리 — 같은 일을 두 화면이 하지 않게 */
   const coHtml = (c, tid) => {
     const L = coOf(c, tid);
     if (!L.length) return '';
@@ -440,16 +439,16 @@
     (c.gm || c.seat === tid) && ((c.ST.state.roster || {}).trainers || {})[tid]
       ? `<button class="btn xs ghost" data-act="co" data-tid="${tid}" title="여러 플레이어가 이 트레이너의 지시 창 · 조작권을 함께 쓴다">함께 지시</button>`
       : '';
-  function lead(c, tid) {
-    if (!ownT(c, tid)) return false;
-    if (tid === c.seat || baseSeat(c, tid) === c.seat) return true;
-    if (!(c.ST.state.seats || {})[tid] || A().online(tid)) return false;
-    return (
-      coOf(c, tid)
-        .filter(s => s === c.seat || A().online(s))
-        .sort()[0] === c.seat
-    );
+  /* 차례 자동 처리(선입력 차감 · 준비 꼴 · 공개)를 어느 좌석이 맡나: 주인 자리, 주인이 없으면 함께 지시하는 좌석 중 접속한 첫 자리 — 같은 일을 두 화면이 하지 않게 */
+  function leadSeat(c, tid) {
+    const S = c.ST.state.seats || {};
+    const on = s => (c.role === 'seat' && s === c.seat) || A().online(s);
+    if (on(tid)) return tid;
+    const base = baseSeat(c, tid);
+    if (base) return on(base) ? base : '';
+    return S[tid] ? coOf(c, tid).filter(on).sort()[0] || '' : '';
   }
+  const lead = (c, tid) => ownT(c, tid) && leadSeat(c, tid) === c.seat;
   /* 10-27 망령: PL 권한(c.fair) 중의 GM 은 자기가 불러온 트레이너만 — byAcct 가 다른 GM 것이면 지시 · 편집 · 수동 공개를 가린다 (자동 진행은 그대로). byAcct 가 없는 예전 트레이너는 어느 GM 이든 */
   function gmMine(c, tid) {
     const t = ((c.b || {}).trainers || {})[tid] || {};

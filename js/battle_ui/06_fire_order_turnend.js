@@ -289,39 +289,7 @@
     hpFormWatch().catch(e => console.warn('hpform', e));
     answerAsks().catch(e => console.warn('asks', e));
     if (b.endq && b.endq.step) endAdvance();
-    if (b.started && (+b.phase || 0) >= 1) {
-      if (c.role === 'seat') for (const tid of myTrainers(c).filter(t => lead(c, t))) selfCharge(tid).catch(e => console.warn('선행 차감', e));
-      if (c.role === 'seat') twoStageOwner().catch(e => console.warn('두 단계 고유 ② (주인)', e));
-      if (+b.tstep >= 2 && (b.host || 'gm') !== c.seat && ((b.host || 'gm') !== 'gm' || c.fair))
-        for (const tid of myTrainers(c).filter(t => lead(c, t)))
-          selfPreFire(tid, (b.host || 'gm') === 'gm').catch(e => console.warn('선행 자동(주인)', e));
-      gmChargeOrphans().catch(e => console.warn('선행 차감(GM)', e));
-    }
-    if ((+b.phase || 0) >= 2) return autoRevealTurn();
-    if ((+b.phase || 0) !== 1) return;
-    if (c.gm) for (const tid of Object.keys(b.trainers || {}).filter(t => !seatOwned(c, t))) await publishOk(tid);
-    if (c.role === 'seat')
-      for (const tid of myTrainers(c).filter(t => lead(c, t))) {
-        await publishOk(tid); /* 함께 지시하는 트레이너도 (주인이 없을 때) */
-        const key = turnKey(b);
-        if (String(b.revealReq || '') === key && !BUSY.rv) {
-          const left = Object.values(b.mons || {}).filter(
-            m => m.tid === tid && m.entry && m.hp.cur > 0 && !revealed(b, tid, m.id) && !SENT[key + ':' + m.id]
-          );
-          if (left.length) {
-            BUSY.rv = 1;
-            try {
-              for (const m of left) {
-                if (revealed(ctx().b, tid, m.id)) continue;
-                SENT[key + ':' + m.id] = 1;
-                await revealOne(tid, m.id, true);
-              }
-            } finally {
-              BUSY.rv = 0;
-            }
-          }
-        }
-      }
+    autoWatch(b);
     autoAdvance();
   }
   /* ----- 4식 6령 발동 창 (맵툴 order_mgr / order_run): 선행 발동 · 임의 발동 · 강제 ----- */
@@ -1251,7 +1219,7 @@
     for (const tid in cmds) {
       const cm = cmds[tid];
       const al = already[tid] || {};
-      const o = { mons: {}, detail: cm.detail || '', fired: al.fired || {} };
+      const o = Object.assign({}, al, { mons: {}, detail: cm.detail || '', fired: al.fired || {} });
       for (const mid in cm.mons || {}) {
         const m = b.mons[mid];
         if (!m || !m.entry) continue;
@@ -2722,6 +2690,7 @@
       return;
     }
   }
+  const END_BUSY = { key: '' };
   /* 진행하는 화면: 모두 「다음」을 눌렀으면 다음 단계로 */
   async function endAdvance(force) {
     const c = ctx();
@@ -2733,19 +2702,19 @@
     /* 고를 것이 없어진 트레이너(그 포켓몬이 쓰러졌거나 물러남)는 끝낸 것으로 본다 */
     const L = endCands(b, q.step);
     if (!force && !(q.need || []).every(t => endDone(b, t) || !L.some(x => x.m.tid === t))) return;
-    if (BUSY.end === q.key) return;
-    BUSY.end = q.key;
+    if (END_BUSY.key === q.key) return;
+    END_BUSY.key = q.key;
     /* 10-27 망령: GM 창이 여럿이면(같은 계정 두 창 · GM 둘) 모두 host 'gm' 이라 턴 종료를 같이 돌려 한 턴이 건너뛰어졌다 (6턴).
      ① 접속 중 GM 창 중 리더 하나만 ② 그래도 겹칠 때를 위해 잠금을 쓰고 잠깐 뒤 내 것인지 다시 본다 */
     if (me === 'gm' && !force && !isLeader(c)) {
-      BUSY.end = '';
+      END_BUSY.key = '';
       return;
     }
     const lk = q.key + '|' + myPid();
     await A().set(['battle', 'endLock'], lk);
     await new Promise(r => setTimeout(r, 450));
     if (String((ctx().b || {}).endLock || '') !== lk || !((ctx().b || {}).endq || {}).step) {
-      BUSY.end = '';
+      END_BUSY.key = '';
       return;
     }
     try {
@@ -2757,7 +2726,7 @@
         await endStep('after');
       }
     } finally {
-      BUSY.end = '';
+      END_BUSY.key = '';
     }
   }
   function endPanel(c) {

@@ -5,7 +5,7 @@
   const PH_NAME = { 0: '지시 준비', 1: '턴 개시', 2: '행동 순서', 3: '행동 처리', 5: '턴 종료' };
   /* 12-05 망령 「가끔 이렇게 턴 개시 두번 나오면서 지시가 날아가는데」: 턴 개시가 두 번 돌면 두 번째가 그 사이 공개된 지시(battle.cmds)와 준비 완료를 지우고 선행 차감 · 턴 개시 자동도 또 했다.
      ① 한 화면 안: 턴 개시가 도는 동안 다시 들어오면 무시(두 번 누름 · 단축키 + 단추) ② 묻는 사이 다른 화면이 페이즈를 바꿨으면 그만 ③ 화면 둘이 같이 열면 battle.tsOpen 표를 남기고, 잠시 뒤 표가 남의 것이면 뒤처리(로그 · 차감 · 자동)를 그쪽에 맡긴다 */
-  const TURN_OPEN = { busy: false, n: 0 };
+  const TURN_OPEN = { busy: false, n: 0, at: 0 };
   async function setPhase(p, o) {
     if (+p === 1) {
       if (TURN_OPEN.busy) return;
@@ -14,6 +14,7 @@
         return await setPhase0(p, o);
       } finally {
         TURN_OPEN.busy = false;
+        TURN_OPEN.at = 0;
       }
     }
     return setPhase0(p, o);
@@ -86,13 +87,14 @@
       ops.push([['battle', 'tsOpen'], { turn: +ctx().b.turn || 1, tk }]);
       /* 맵툴 set_turn_start: 턴을 연 순간 필드에 있던 포켓몬은 started (이 턴 도중에 들어온 포켓몬만 「교대 등장」) */
       for (const m of Object.values(ctx().b.mons || {})) if (m.entry && !m.started) ops.push([['battle', 'mons', m.id, 'started'], true]);
+      TURN_OPEN.at = Date.now();
       if (!(await A().setMany(ops))) return;
       await new Promise(r => setTimeout(r, 700));
       if ((ctx().b.tsOpen || {}).tk !== tk) {
         console.warn('턴 개시: 다른 화면이 같이 열었다 — 뒤처리는 그쪽에', ctx().b.tsOpen);
         return;
       }
-      await preCharge();
+      await autoMine('charge');
       const TN = +ctx().b.turn || 1;
       cutPhase('턴 개시', `TURN ${TN}`);
       A().sysLog(
@@ -105,7 +107,7 @@
         console.warn('턴 개시 자동', e);
       }
       try {
-        await twoStageStart();
+        await autoMine('two');
       } catch (e) {
         console.warn('두 단계 고유 ②', e);
       }
@@ -135,103 +137,6 @@
     if (p === 5) return endFlow();
   }
   /* 행동 순서에서 이 포켓몬 차례가 왔나 (지금 · 지난 차례) */
-  /* 11-11 두 단계 고유 ②: 턴 개시 때 ① 을 쓴(preDone 이번 턴) 트레이너가 선행 입력한 ② 를 저절로 발동 — 고른 기술(utm)이 공개된다 */
-  /* 12-01 망령 「선언 지정 했다는데 왜 안뜬다는거야?」: 턴 개시 순간에 저장된 선언이 없어도 끝내지 않는다 — 「턴 진행 ▶」 마다 다시 보고(late), 그 사이 저장된 선언이 있으면 그때 발동 */
-  /* 12-01 망령 「이번에도 … 안떴다는데?」: 진행하는 화면이 직접 모는 트레이너(GM 이 모는 NPC 등)는 지시 창에서 ② 를 고르고 「저장」 · 「준비 완료」 없이 턴을 여는 일이 많다 —
-    이 화면의 지시 창에 ② 선언이 있으면 읽기 전에 먼저 저장한다 (자리 주인이 있는 트레이너의 지시는 건드리지 않는다) */
-  async function twoStageSaveMine(c) {
-    const b = c.b;
-    for (const tid of myTrainers(c)) {
-      if (c.gm && seatOwned(c, tid)) continue;
-      const t = (b.trainers || {})[tid];
-      const cur = cmdNow(tid, b);
-      if (!t || !cur) continue;
-      const declared = (t.unique || []).some(u => u && u.name && twoStage(u.eff) && preDoneOf(t, u.name) && (cur.upots || []).includes(u.name));
-      if (declared) await saveCmd(tid, true);
-    }
-  }
-  /* 12-03 망령 「은관 저장했는데도 표시가 안 된다」: 모의전에서 턴을 여는 화면이 상대 좌석이면 남의 숨긴 지시를 못 읽어 「저장된 지시가 없다」고 잘못 적고 ② 도 못 걸었다 —
-    ② 는 그 지시를 읽을 수 있는 화면만 다룬다: GM(PL 권한 중엔 좌석 주인 것 빼고) · 주인(lead). 남이 턴을 열었으면 주인 화면이 페이즈 1 동안 스스로 건다(twoStageOwner) */
-  function twoStageMine(c, tid) {
-    if (c.gm) return !(c.fair && seatOwned(c, tid));
-    return lead(c, tid);
-  }
-  async function twoStageStart(late) {
-    const c = ctx();
-    if (!c.mgr || !c.ST.secret) return;
-    await twoStageSaveMine(c);
-    const mine = tid => twoStageMine(c, tid);
-    await twoStageRun(c, mine, () => !late);
-  }
-  /* GM 화면이 PL 권한 중이면(누구든) 좌석 주인의 ② 는 건드리지 않는다 — 그때는 주인 화면이 건다 */
-  const gmLeavesSeats = rp => rp.gmHands === false || Object.values(rp.gmFair || {}).some(Boolean);
-  const TS2 = { busy: false, said: {} };
-  async function twoStageOwner() {
-    const c = ctx();
-    const b = c.b;
-    if (c.role !== 'seat' || !c.ST.secret || !b.started || (+b.phase || 0) !== 1 || TS2.busy) return;
-    const host = b.host || 'gm';
-    if (host === c.seat || (host === 'gm' && !gmLeavesSeats(c.ST.state.rp || {}))) return;
-    const mine = myTrainers(c).filter(t => lead(c, t));
-    if (!mine.some(tid => twoStageWaiting(b, tid))) return;
-    TS2.busy = true;
-    try {
-      const T = turnKey(b);
-      await twoStageRun(
-        c,
-        tid => mine.includes(tid),
-        (tid, name) => {
-          const k = T + '|' + tid + '|' + name;
-          if (TS2.said[k]) return false;
-          TS2.said[k] = 1;
-          return true;
-        }
-      );
-    } finally {
-      TS2.busy = false;
-    }
-  }
-  /* 이번 턴에 ① 을 썼고 ② 가 아직 안 걸린 두 단계 고유가 있나 (숨긴 지시를 읽기 전에 거르는 값싼 확인) */
-  function twoStageWaiting(b, tid) {
-    const t = (b.trainers || {})[tid];
-    return !!t && (t.unique || []).some(u => u && u.name && twoStage(u.eff) && preDoneOf(t, u.name) && !twoFired(b, tid, u.name));
-  }
-  /* 이번 턴에 ② 를 이미 걸었나 (fireSpecial 이 cmds.fired._t.pot['u2:이름'] 에 적는다 — cmds 는 턴 개시에 비워진다) */
-  function twoFired(b, tid, name) {
-    return !!(((((b.cmds || {})[tid] || {}).fired || {})._t || {}).pot || {})['u2:' + name];
-  }
-  async function twoStageRun(c, mine, sayMissing) {
-    const b = c.b;
-    let rows = [];
-    try {
-      rows = await DBS().secretGet(c.ST.room, c.ST.secret, 'cmd');
-    } catch (e) {
-      return;
-    }
-    for (const tid in b.trainers || {}) {
-      if (!mine(tid)) continue;
-      const t = b.trainers[tid];
-      const r = (rows || []).filter(q => cmdFresh(q, b)).find(q => q.id === tid);
-      const up = (r && r.data && r.data.upots) || [];
-      for (const u of t.unique || []) {
-        if (!u || !u.name || !twoStage(u.eff) || !preDoneOf(t, u.name)) continue;
-        if (!up.includes(u.name)) {
-          if (sayMissing(tid, u.name)) {
-            const found = !r
-              ? '이번 턴에 저장된 지시가 없다'
-              : `저장된 지시의 고유 선행: ${up.length ? up.map(n => '『' + n + '』').join(' ') : '없음'}`;
-            A().sysLog(
-              `【고유】 ${t.name} 『${u.name}』 ② — 저장된 선행 입력(기술 선언)이 아직 없다 (${found}). 지시 창에서 ② 를 고르고 「저장」하면 다음 「턴 진행 ▶」 때 발동한다`,
-              'battle'
-            );
-          }
-          continue;
-        }
-        if (twoFired(ctx().b, tid, u.name)) continue;
-        await fireSpecial(tid, null, 'uq', u.name, 'pre');
-      }
-    }
-  }
   function turnReached(b, m) {
     const ord = b.order || [];
     const i = ord.findIndex(o => o.mid === m.id);
@@ -377,92 +282,6 @@
     }
     return null;
   }
-  /* 좌석: 턴 개시 때 내 순서 열쇠를 cmds[내 자리].ok 에 올린다 (진행하는 사람이 남의 비밀 지시를 못 읽어도 순서를 계산하게) */
-  /* 11-03 21:30 (아니스 시온 「행동 진행을 안 누르는 쪽은 우선도가 반영 안 된다」): 열쇠는 턴 개시 때 한 번만 올라가서, 그 뒤(선행 발동 등)에 생긴 우선도 효과가 남의 화면 계산에 안 들어갔다.
-    열쇠에 우선도에 닿는 상태의 지문(sig)을 붙이고, 지문이 바뀌면 다시 올린다. 계산하는 쪽은 지문이 맞을 때까지 잠깐 기다린다 */
-  function prioSig(b, tid) {
-    return Object.values((b && b.mons) || {})
-      .filter(m => m && m.tid === tid && m.entry && m.hp && m.hp.cur > 0)
-      .sort((x, y) => String(x.id).localeCompare(String(y.id)))
-      .map(m => m.id + ':' + JSON.stringify((m.fx || {}).prio || []) + ':' + (m.prioDown ? 1 : 0) + ':' + (m.ability || '') + ':' + (m.item || ''))
-      .join('|');
-  }
-  /* 11-07 망령 「버텨라! — PL 이 공격 창을 열어도 나와야지」: 맞을 때 쓰는 4식(버텨라! · 물러나! · 피해라!)을 선행 입력했으면 턴 개시 뒤 순서 열쇠에 그 칸(g4)을 올린다 —
-    숨은 지시를 못 읽는 PL 화면도 공격 창 앞에서 선행 발동할 수 있게. 지시가 잠긴 뒤(phase 1)에만 올라간다 */
-  const HIT4 = ['버텨라!', '물러나!', '피해라!'];
-  async function publishOk(tid0, force) {
-    const c = ctx();
-    const b = c.b;
-    const tid = tid0 || c.seat;
-    if (!(c.role === 'seat' || (c.gm && !seatOwned(c, tid))) || !tid || !(b.trainers || {})[tid]) return;
-    /* 11-03 21:51: GM 몫(NPC · GM 이 불러온 파티)도 GM 화면이 올린다 — 좌석이 진행할 때 GM 쪽 우선도 · 교대가 빠지던 것 */ const key = turnKey(b);
-    const cur = ((b.cmds || {})[tid] || {}).ok;
-    const sig = prioSig(b, tid);
-    if (!force && ((cur && cur.key === key && cur.sig === sig) || BUSY.ok === key + tid + sig)) return;
-    BUSY.ok = key + tid + sig;
-    const t = b.trainers[tid];
-    try {
-      const cm = await myCmd(c, tid, true);
-      const ok = { key, sig, m: {} };
-      for (const mm of Object.values(b.mons || {}).filter(x => x.tid === tid && x.entry && x.hp.cur > 0)) {
-        const xx = ((cm || {}).mons || {})[mm.id] || {};
-        ok.m[mm.id] = okeyOf(mm, xx);
-        if (preCounts(t, xx, mm)) ok.m[mm.id].pi = 1;
-        if (xx.order && HIT4.includes(OO().orderName(t, xx.order))) ok.m[mm.id].g4 = xx.order;
-      }
-      if (upCounts(t, (cm || {}).upots)) ok.pre = 1;
-      if ((ctx().b.cmds || {})[tid]) await A().set(['battle', 'cmds', tid, 'ok'], ok);
-      else await A().set(['battle', 'cmds', tid], { ok });
-    } catch (e) {
-      BUSY.ok = '';
-      console.warn('publishOk', e);
-    }
-  }
-  /* 12-27 망령 「아우로라측 포켓몬들이 행동 차례가 됐을 때 자동적으로 기술 공개가 안 되는」: GM 몫을 여는 창은 하나 — 불러온 GM(byAcct)이 접속해 있으면 그 계정의 창,
-    없으면 리더 창. 「PL 권한」을 켠 GM 이 여럿일 때 리더가 남의 트레이너라 못 열고 끝나던 것도 막는다 */
-  function gmOpens(c, tid) {
-    if (seatOwned(c, tid)) return false;
-    const by = ((c.b.trainers || {})[tid] || {}).byAcct;
-    const own = by
-      ? A()
-          .presList()
-          .filter(p => p.role === 'gm' && p.acct === by)
-      : [];
-    if (!own.length) return isLeader(c);
-    return !!own.reduce((x, y) => (String(y.id) < String(x.id) ? y : x)).me;
-  }
-  /* 차례가 온 포켓몬의 지시를 연다: 주인 화면이, GM 몫(NPC · GM 이 불러온 파티)은 GM 화면이 — 좌석이 턴을 열었어도(플레이어도 배틀 진행).
-    주인 창이 안 열면 리더 GM 창이 잠시 뒤 대신 연다 — 플레이어 몫은 GM 이 진행하는 턴 · 보통 모드에서만 */
-  const RVT = {};
-  async function autoRevealTurn() {
-    const c = ctx();
-    const b = c.b;
-    if ((+b.phase || 0) < 2) return;
-    const o = (b.order || [])[+b.orderIdx || 0];
-    if (!o) return;
-    const m = (b.mons || {})[o.mid];
-    if (!m || !m.entry || m.hp.cur <= 0 || revealed(b, m.tid, m.id)) return;
-    const key = turnKey(b) + ':' + m.id;
-    if (SENT['rv:' + key] || BUSY.rv) return;
-    const run = async () => {
-      const b2 = ctx().b;
-      const o2 = (b2.order || [])[+b2.orderIdx || 0];
-      if (!o2 || o2.mid !== m.id || revealed(b2, m.tid, m.id) || SENT['rv:' + key]) return;
-      SENT['rv:' + key] = 1;
-      BUSY.rv = 1;
-      try {
-        await revealOne(m.tid, m.id, true);
-      } finally {
-        BUSY.rv = 0;
-      }
-    };
-    if (c.role === 'seat' && lead(c, m.tid)) return run();
-    if (!c.gm) return;
-    if (gmOpens(c, m.tid)) return run();
-    if (!isLeader(c) || fairOff(c, m.tid)) return;
-    if (seatOwned(c, m.tid) && (b.host || 'gm') !== 'gm') return;
-    if (!RVT[key]) RVT[key] = setTimeout(run, 2500);
-  }
   function unrevealed(b) {
     const out = [];
     for (const tid in b.trainers || {}) {
@@ -518,54 +337,21 @@
     if (TS(tx) || /결계|법계/.test(pn) || (/메가진화/.test(pn + ' ' + tx) && !PRE_LATER.test(tx.replace(/메가진화/g, '')))) return 'now';
     return 'later';
   }
+  /* 턴 개시에 저절로 거는 4식인가 — 5계(결계 · 법계)와 글에 「턴 개시」가 있는 것 */
+  function ordAtStart(name) {
+    const row = potRowOf(name);
+    if ((row && row[0] === '5계') || /결계|법계/.test(name)) return true;
+    return TS(row ? row[2] : rmText(name));
+  }
   function preCounts(t, x, m) {
     x = x || {};
     if (x.command) return true;
     if (x.order) {
       const n = m && m.tid ? pName(ctx().b, m.tid, 'order', x.order) : OO().orderName(t || {}, x.order);
-      const row = potRowOf(n);
-      if ((row && row[0] === '5계') || /결계|법계/.test(n)) return true;
-      if (row && TS(row[2])) return true;
-      if (!row && TS(rmText(n))) return true;
+      if (ordAtStart(n)) return true;
     }
     for (const pn of x.pots || []) if (preWhen(pn, m) === 'now') return true;
     return false;
-  }
-  /* (GM 이 진행하는 「GM 불간섭」 방이면 GM 이 건너뛴 명령 칸만 — ordOnly) 11-06 망령 「십계 턴 개시 발동」: 진행 화면이 다른 좌석이라 내 숨긴 지시를 못 읽어 저절로 못 건 턴 개시 선행(지령 · 결계 · 「턴 개시」 4식)은 내 화면이 「선행 발동」 단계에서 건다 (턴마다 한 번) */
-  const SPF = {};
-  async function selfPreFire(tid, ordOnly) {
-    const c = ctx();
-    const b = c.b;
-    const k = turnKey(b) + '|' + tid;
-    if (SPF[k]) return;
-    SPF[k] = 1;
-    const cm = await myCmd(c, tid, true);
-    if (!cm) return;
-    const TN = ((b.trainers || {})[tid] || {}).name || '?';
-    const L = [];
-    for (const [mid, x] of Object.entries(cm.mons || {})) {
-      const mm = (ctx().b.mons || {})[mid];
-      if (!x || !mm || mm.tid !== tid || !mm.entry || !(+(mm.hp || {}).cur > 0)) continue;
-      for (const kind of ordOnly ? ['order'] : ['command', 'order']) {
-        const key = x[kind];
-        if (!key) continue;
-        const fd = (((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {};
-        if (fd[kind]) continue;
-        const on = pName(ctx().b, tid, kind, key);
-        if (kind === 'order') {
-          const row = potRowOf(on);
-          if (!((row && row[0] === '5계') || /결계|법계/.test(on) || TS(row && row[2]) || (!row && TS(rmText(on))))) continue;
-        }
-        try {
-          await fireOrder(tid, mid, kind, key, 'pre');
-          const f2 = (((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {};
-          if (f2[kind]) L.push(`${mm.name} 『${on}』`);
-        } catch (e) {
-          console.warn('선행 자동(주인)', e);
-        }
-      }
-    }
-    if (L.length) A().sysLog(`【선행 자동 발동】 ${TN} — ${L.join(' · ')}`, 'battle');
   }
   function upCounts(t, ups) {
     for (const n of ups || []) {
@@ -580,8 +366,7 @@
       rows = ((await DBS().secretGet(c.ST.room, c.ST.secret, 'cmd')) || []).filter(r => cmdFresh(r, b));
     } catch (e) {}
     const SEC = {},
-      PRE = {},
-      UP = {};
+      PRE = {};
     const live = mid => {
       const mm = (b.mons || {})[mid];
       return mm && mm.entry && mm.hp.cur > 0;
@@ -589,7 +374,7 @@
     for (const r of rows) {
       const d = r.data || {};
       if (!(b.trainers || {})[r.id]) continue;
-      if (upCounts(b.trainers[r.id], d.upots)) PRE[r.id] = UP[r.id] = 1;
+      if (upCounts(b.trainers[r.id], d.upots)) PRE[r.id] = 1;
       for (const mid in d.mons || {}) {
         const x = d.mons[mid] || {};
         SEC[mid] = x;
@@ -610,7 +395,7 @@
       const px = (((b.cmds || {})[m.tid] || {}).mons || {})[m.id];
       return px ? okeyOf(m, px) : null;
     };
-    return { SEC, PRE, UP, keyOf };
+    return { SEC, PRE, keyOf };
   }
   /* 11-23 망령 (이시카와 고에몬 『천하대도』 ②「「프라이드 : B」이하인 상대가 내보내는 기술의 「따라가때리기」 효과를 무효화한다」): 교대하려는 쪽(def)의 포텐셜 · 전용 글을 보고, 때리는 쪽(atk)이 상대 편이며 프라이드 조건(없으면 누구든)이 맞으면 추격을 막는다 */
   function pursPriImm(def, atk, b) {
@@ -644,11 +429,11 @@
     const b = c.b;
     if ((+b.phase || 0) !== 1) return;
     const st = +b.tstep || 0;
-    try {
-      await twoStageStart(true);
-    } catch (e) {
-      console.warn('두 단계 고유 ② (다시 보기)', e);
-    }
+    if (Date.now() - STAGE.at < 8000) return A().toast('선행 발동을 처리하는 중이다 — 끝나면 저절로 넘어간다');
+    STAGE.n++;
+    TWO_MISS.clear();
+    await autoMine('two');
+    await waitKeys();
     const I = await turnInfo(c, b);
     const slots = allEntered(b);
     const TN = tid => ((b.trainers || {})[tid] || {}).name || '?';
@@ -860,212 +645,7 @@
     }
     if (st < 2) {
       await itemTurnStart();
-      let tids = Object.keys(I.PRE).filter(t => (b.trainers || {})[t]);
-      /* 10-31 망령 「4식 · 6령 쓰는 방식이 시뮬과 다르다 — 꼭 고쳐」: 선행 입력한 지령(6령)은 턴 개시 때 저절로 「선행 발동」 (시뮬과 같다 — 시뮬은 지시 때 정한 지령을 그 자리에서 건다).
-      횟수는 이미 턴 개시에서 깎였으니 효과만 건다. 4식은 맞을 때 공격 창이 쓰고(버텨라 · 피해라 …), 선행 포텐셜 · 「턴 개시」 4식은 그대로 「포텐셜 발동」에서 */
-      {
-        const AL = [];
-        for (const [mid, x] of Object.entries(I.SEC)) {
-          const mm = (b.mons || {})[mid];
-          if (!x || !x.command || !mm || !mm.entry || !(+(mm.hp || {}).cur > 0)) continue;
-          const tid = mm.tid;
-          if (!(b.trainers || {})[tid]) continue;
-          const fd = (((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {};
-          if (fd.command) continue;
-          /* 턴 개시 차감 뒤에 넣었거나 차감이 이 지시를 못 읽었으면 fireOrder('pre')가 1 깎고 건다 (11-04 — 예전엔 여기서 따로 깎았다) */
-          try {
-            await fireOrder(tid, mid, 'command', x.command, 'pre');
-            const f2 = (((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {};
-            if (f2.command) AL.push(`${TN(tid)} · ${mm.name} 『${pName(b, tid, 'command', x.command)}』`);
-            else
-              AL.push(
-                `${TN(tid)} · ${mm.name} 『${pName(b, tid, 'command', x.command)}』 — 걸리지 않았다 (같은 무리 한 턴 하나 · 받을 수 없는 상태 — 「포텐셜 발동」에서 확인)`
-              );
-          } catch (e) {
-            console.warn('지령 자동 발동', e);
-          }
-        }
-        if (AL.length) A().sysLog(`【지령 자동 발동】 선행 입력한 지령 · 영창\n${AL.join('\n')}`, 'battle');
-        /* 11-03 21:00 망령 「교대 뒤 선행 포텐셜」 · 「선행 포텐셜도 지령처럼 저절로」 · 「메진 전용을 선행 입력해 둬도 턴 개시에 알려 주지도 발동하지도 않아 깜빡」:
-       선행 입력한 포텐셜 중 턴 개시에 쓰는 것(preWhen 'now')은 여기서 저절로 — 전용은 fireSpecial(횟수 · 컷인 · 구문), 메가진화 전용은 폼도 바꾼다, 일반은 「사용」(횟수 −1 · 구문). 조건 때 쓰는 것 · 구문 없는 효과는 이름을 적어 알린다 */
-        /* 11-03 21:54: 십계 4식(결계 · 법계 — 명령 칸)과 글에 「턴 개시」가 있는 4식도 선행 입력했으면 여기서 저절로 「선행 발동」 (횟수는 턴 개시에 깎였다). 버텨라! · 피해라! 처럼 맞을 때 쓰는 4식은 그대로 공격 창에서 */
-        /* 11-06 망령 「십계는 선행을 안 보여준다」(미사그 캠퍼스 TURN 2 · 시노사와 유이 『특수결계』): 명령 칸 선행은 저절로 걸릴 때만 로그에 나오고,
-       「GM 불간섭」 방의 PL 몫 · 맞을 때 쓰는 4식 · 걸리지 않은 것(남은 횟수 · 한 턴 하나 · 받을 수 없는 상태)은 아무 데도 안 떠서 턴 개시에 선행이 없는 것처럼 보였다.
-       → 포텐셜과 똑같이 【선행 발동】 목록에 이름 · 할 일을 적고, 남은 것이면 『지령』 & 『포텐셜』 발동 단계도 연다 */
-        const MANT = new Set(),
-          OMAN = [];
-        {
-          const OL = [];
-          for (const [mid, x] of Object.entries(I.SEC)) {
-            const mm = (ctx().b.mons || {})[mid];
-            if (!x || !x.order || !mm || !mm.entry || !(+(mm.hp || {}).cur > 0)) continue;
-            const tid = mm.tid;
-            const t = (ctx().b.trainers || {})[tid];
-            if (!t) continue;
-            const fd = (((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {};
-            if (fd.order) continue;
-            const on = pName(ctx().b, tid, 'order', x.order);
-            const row = potRowOf(on);
-            const turnStart = (row && row[0] === '5계') || /결계|법계/.test(on) || TS(row && row[2]) || (!row && TS(rmText(on)));
-            if (!turnStart)
-              continue; /* 11-06 망령 「버텨라가 선행 입력 때 선행 타이밍에 뜬다 — 뜨면 안 된다」: 턴 개시에 쓰지 않는 4식(맞을 때 공격 창이 쓰는 버텨라! · 피해라! …)은 선행 발동 목록에 올리지 않는다 */
-            if (c.fair && seatOwned(c, tid)) {
-              OMAN.push(`${TN(tid)} · ${mm.name} 명령 『${on}』 — 주인이 「선행 발동」`);
-              MANT.add(tid);
-              continue;
-            }
-            try {
-              await fireOrder(tid, mid, 'order', x.order, 'pre');
-              const f2 = (((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {};
-              if (f2.order) OL.push(`${TN(tid)} · ${mm.name} 『${on}』`);
-              else {
-                OMAN.push(
-                  `${TN(tid)} · ${mm.name} 명령 『${on}』 — 걸리지 않았다 (남은 횟수 · 한 턴 하나 · 받을 수 없는 상태 — 「포텐셜 발동」에서 확인)`
-                );
-                MANT.add(tid);
-              }
-            } catch (e) {
-              console.warn('4식 자동 발동', e);
-              OMAN.push(`${TN(tid)} · ${mm.name} 명령 『${on}』 — 저절로 걸다가 멈췄다 (「포텐셜 발동 → 선행 발동」)`);
-              MANT.add(tid);
-            }
-          }
-          if (OL.length) A().sysLog(`【명령 자동 발동】 선행 입력한 결계 · 턴 개시 4식\n${OL.join('\n')}`, 'battle');
-        }
-        /* 11-06 망령 「십계 왜 턴 개시 때 발동 타이밍이 없냐」: 진행하는 화면이 좌석이면(턴 종료를 PL 이 누르면 host 가 그 좌석) 남의 숨긴 지시를 못 읽어 I.SEC 에 없다 —
-       그 트레이너가 올린 순서 열쇠(ok.m[mid].pi = 턴 개시에 쓰는 선행 있음)로 알아채고, 저절로 걸지 못했으니 「선행 발동」 단계를 열어 주인에게 맡긴다 */
-        {
-          const tk = turnKey(ctx().b);
-          for (const tid in ctx().b.trainers || {}) {
-            const ok = ((ctx().b.cmds || {})[tid] || {}).ok;
-            if (!ok || ok.key !== tk) continue;
-            for (const mid in ok.m || {}) {
-              if (!ok.m[mid].pi || I.SEC[mid]) continue;
-              const mm = (ctx().b.mons || {})[mid];
-              if (!mm || !mm.entry || !(+(mm.hp || {}).cur > 0)) continue;
-              const fd = (((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {};
-              if (fd.order || fd.command) continue;
-              OMAN.push(
-                `${TN(tid)} · ${mm.name} — 턴 개시에 쓰는 선행(명령 · 지령 · 포텐셜)이 있다 · 주인이 「포텐셜 발동 → 선행 발동」 (이 화면은 숨긴 지시를 못 읽어 저절로 걸지 못했다)`
-              );
-              MANT.add(tid);
-            }
-            /* 11-06 망령 「원래 되던 선행 고유 타이밍이 날아갔다」: 고유 선행(upots)도 숨긴 지시라 못 읽는 화면은 I.UP 이 비어 「발동」 단계에서 그 트레이너를 뺐다 → 순서 열쇠의 ok.pre 로 본다 */
-            if (ok.pre && !I.UP[tid]) {
-              OMAN.push(`${TN(tid)} — 트레이너 고유 선행이 있다 · 주인이 「포텐셜 발동 → 선행 발동」`);
-              MANT.add(tid);
-            }
-          }
-        }
-        {
-          const PL = [],
-            MAN = OMAN;
-          for (const [mid, x] of Object.entries(I.SEC)) {
-            const mm = (ctx().b.mons || {})[mid];
-            if (!x || !(x.pots || []).length || !mm || !mm.entry || !(+(mm.hp || {}).cur > 0)) continue;
-            const tid = mm.tid;
-            if (!(ctx().b.trainers || {})[tid]) continue;
-            for (const pn of x.pots) {
-              const fpot = ((((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {}).pot || {};
-              const cur = (ctx().b.mons || {})[mid] || mm;
-              if (preWhen(pn, cur) !== 'now') {
-                preNote(mid, `${cur.name} 『${pn}』 — 조건이 되면 「포텐셜 발동 → 선행 발동」`);
-                MANT.add(tid);
-                continue;
-              }
-              if (c.fair && seatOwned(c, tid)) {
-                preNote(mid, `${cur.name} 『${pn}』 — 주인이 「선행 발동」`);
-                MANT.add(tid);
-                continue;
-              }
-              const sp = specialPots(cur).find(q => q.p.name === pn);
-              const a = FX() && FX().autoOf(cur, 'pot', pn);
-              const auto = !!(a && a.ops && a.ops.length && !a.manual);
-              try {
-                if (sp) {
-                  if (fpot['e:' + pn]) continue;
-                  if (sp.left !== null && sp.left <= 0) {
-                    preNote(mid, `${cur.name} 『${pn}』 — 남은 횟수가 없다`);
-                    MANT.add(tid);
-                    continue;
-                  }
-                  await fireSpecial(tid, mid, 'ex', pn, 'pre');
-                  const fk = /메가진화/.test(pn + ' ' + (sp.p.eff || ''))
-                    ? formsOf((ctx().b.mons || {})[mid] || cur).findIndex(f => f && f.kind === '메가진화')
-                    : -1;
-                  if (fk >= 0 && !((ctx().b.mons || {})[mid] || {}).form0) await doForm(mid, fk);
-                  PL.push(`${cur.name} 『${pn}』${fk >= 0 ? ' → 메가진화' : ''}`);
-                  if (fk < 0 && !auto) {
-                    MAN.push(`${cur.name} 『${pn}』 — 효과는 손으로`);
-                    MANT.add(tid);
-                  }
-                } else {
-                  if (fpot['p:' + pn]) continue;
-                  const pl = potList(cur).find(q => q.name === pn);
-                  if (pl) {
-                    const left = (cur.potUses || {})[pn] == null ? pl.max : +(cur.potUses || {})[pn];
-                    if (left <= 0) {
-                      preNote(mid, `${cur.name} 『${pn}』 — 남은 횟수가 없다`);
-                      MANT.add(tid);
-                      continue;
-                    }
-                    await action({ act: 'usepot', mid, pot: pn });
-                  } else if (auto) await fireAuto(mid, 'pot', pn, { quiet: true, manual: 1 });
-                  else {
-                    const src = potSrc(cur).find(q => q && q.name === pn) || {};
-                    A().sysLog(`【포텐셜】 ${cur.name} 『${pn}』 【선행】`, 'battle', {
-                      mid,
-                      img: cur.image || '',
-                      eff: String(src.eff || '')
-                        .replace(/<br\s*\/?>/g, '\n')
-                        .slice(0, 400)
-                    });
-                  }
-                  await A().set(['battle', 'cmds', tid, 'fired', mid, 'pot', 'p:' + pn], 1);
-                  PL.push(`${cur.name} 『${pn}』`);
-                  if (!auto) {
-                    MAN.push(`${cur.name} 『${pn}』 — 효과는 손으로`);
-                    MANT.add(tid);
-                  }
-                }
-              } catch (e) {
-                console.warn('선행 포텐셜', e);
-              }
-            }
-          }
-          if (PL.length || MAN.length)
-            A().sysLog(`【선행 발동】${PL.length ? '\n저절로: ' + PL.join(' · ') : ''}${MAN.length ? '\n' + MAN.join('\n') : ''}`, 'battle');
-        }
-        const rest = tid => {
-          const t = (b.trainers || {})[tid];
-          if (I.UP[tid] || MANT.has(tid)) return true;
-          return Object.entries(I.SEC).some(([mid, x]) => {
-            const mm = (b.mons || {})[mid];
-            const fo = ((((ctx().b.cmds || {})[tid] || {}).fired || {})[mid] || {}).order;
-            return mm && mm.tid === tid && mm.entry && +(mm.hp || {}).cur > 0 && x.order && !fo && preCounts(t, { order: x.order }, mm);
-          });
-        };
-        tids = tids.filter(rest);
-      }
-      if (tids.length) {
-        await A().set(['battle', 'tstep'], 2);
-        for (const tid of tids) {
-          const t = b.trainers[tid];
-          cutFire(
-            't:' + tid,
-            firerOf(t, '').img,
-            '『지령』 & 『포텐셜』 발동',
-            t.name,
-            t.side === 'left' ? '#1f6fd1' : '#e3101f',
-            'You used the Potential!'
-          ); /* 10-24 제보: 긴 영문이 큰 글자 칸에서 겹쳤다 — 이름은 크게, 영문은 대사 칸으로 */
-        }
-        A().sysLog(
-          `【『지령』 & 『포텐셜』 발동】\n${tids.map(TN).join(' · ')}\n남은 선행(고유 · 명령 · 조건 때 쓰는 포텐셜)은 「포텐셜 발동」 → 「선행 발동」 (지령 · 턴 개시에 쓰는 선행 포텐셜은 저절로 걸었다 · 놓쳤으면 행동 순서 · 행동 처리 중에도 발동할 수 있다)\n끝나면 「턴 진행 ▶」`,
-          'battle'
-        );
-        return;
-      }
+      if (!(await preFireStage(I.PRE))) return;
     }
     return computeOrder();
   }
@@ -2868,6 +2448,9 @@
       }
     }
     for (const tid of Object.keys(b.trainers || {})) if ((b.trainers[tid] || {}).time) await A().set(['battle', 'trainers', tid, 'time'], null);
+    /* 12-27: 지난 시합의 「이번 턴 깎음」 표를 지운다 — 1턴에 끝난 시합을 다시 열면 새 1턴의 차감을 건너뛰던 것 */
+    for (const tid of Object.keys(b.trainers || {}))
+      for (const k of ['pcTurn', 'preSpent']) if ((b.trainers[tid] || {})[k]) await A().set(['battle', 'trainers', tid, k], null);
     for (const x of Object.values(b.mons || {})) if (x && x.tstop) await A().set(['battle', 'mons', x.id, 'tstop'], null);
     await A().set(['battle', 'exitPend'], null); /* 11-09 감우 56: 지난 배틀의 미뤄 둔 퇴장 줄 */
     await fillWildAtStart(b);
@@ -3625,7 +3208,7 @@
       const spent = !!ps && ((ps.m || {})[mid] || {})[ok] === key;
       if (!had && !spent) {
         const ck = (kind === 'order' ? 'order_' : 'command_') + key;
-        pSpend(B, tid, t1, ck, null, bor);
+        pSpend(B, tid, t1, ck, bor);
         if (kind === 'command') {
           const sk = OO().shareKey(t1, key);
           if (sk) t1.orderCount['command_' + sk] = Math.max(0, (+t1.orderCount['command_' + sk] || 0) - 1);
@@ -3773,12 +3356,7 @@
     }
     try {
       await DBS().secretPut(c.ST.room, c.ST.secret, 'cmd', tid, cleanCmd(cur));
-      /* 11-03 21:51 망령 「우선도 문제 안 고쳐졌다」: 턴 개시 뒤에 지시를 저장하거나 바꾸면(준비 안 된 채 턴이 열린 경우 등) 순서 열쇠가 기술 없는 옛것으로 남아 우선도가 0 — 저장할 때마다 열쇠를 다시 올린다 */ if (
-        c.role === 'seat' &&
-        (+c.b.phase || 0) >= 1 &&
-        (+c.b.phase || 0) < 2
-      )
-        publishOk(tid, true).catch(() => {});
+      cmdSaved(tid);
       if (coOf(c, tid).length && !(c.gm && c.fair))
         try {
           await A().set(['pub', tid, 'csav'], { at: Date.now(), by: c.gm ? 'gm' : c.seat, name: c.gm ? 'GM' : c.ST.name || c.seat });
@@ -4029,16 +3607,11 @@
     }
     return '';
   }
-  /* 내 몫이 있으면 내 것에서, 없으면 일행에서 하나 — t 는 내 트레이너(고칠 사본), T 는 일행을 고칠 사본(없으면 빌린 키만 돌려준다) */
-  function pSpend(b, tid, t, ck, T, bor) {
+  /* 내 몫이 있으면 내 것(t — 고칠 사본)에서 하나, 없으면 일행에게 빌릴 열쇠를 bor 에 담는다 (pBorrowSave 가 뺀다) */
+  function pSpend(b, tid, t, ck, bor) {
     t.orderCount = t.orderCount || {};
-    if ((+t.orderCount[ck] || 0) > 0) {
-      t.orderCount[ck] = (+t.orderCount[ck] || 0) - 1;
-      return;
-    }
-    if (T) {
-      pBorrow(b, tid, ck, T);
-    } else if (bor) bor.push(ck);
+    if ((+t.orderCount[ck] || 0) > 0) t.orderCount[ck] = (+t.orderCount[ck] || 0) - 1;
+    else bor.push(ck);
   }
   /* 11-05 00:07 망령 「동시 저장이 겹쳐 횟수가 되돌아가면 무조건 고쳐야」: 트레이너 칸을 setDiff(…,1) 로 쓰면 orderCount · pcList 같은 칸이 「통째로」 옛 사본 값으로 덮였다
     (선행 발동 창을 띄워 둔 사이 다른 화면이 턴 개시 차감을 하면, 발동 저장이 그 차감을 지웠다 — 쓴 4식이 다시 「남은 1」).
@@ -4107,153 +3680,6 @@
   }
   function pLend(b, tid, ck) {
     return pMates(b, tid).length && !(+(((b.trainers || {})[tid] || {}).orderCount || {})[ck] > 0) && pN(b, tid, ck) > 0;
-  }
-  /* 턴 개시: 선행 입력한 지령·명령의 횟수를 미리 깎는다 (맵툴 set_turn_start). 주인의 호령(tc 7)은 능력·회복이 횟수를 같이 쓴다 */
-  function chargeOne(t, data, b, used, T, bor, tid) {
-    t.orderCount = t.orderCount || {};
-    t.pcList =
-      {}; /* 11-03 20:47 (이토리 시온 「지령 선행 입력이 턴 개시에 자동 발동됐는데 횟수가 안 빠졌다」): 이번 턴에 무엇을 깎았는지 남긴다 — 깎은 뒤에 넣거나 바꾼 지령은 발동 때 깎는다 */
-    for (const mid in data.mons || {}) {
-      const m = b.mons[mid];
-      if (!m) continue;
-      const x = data.mons[mid];
-      const PS =
-        t.preSpent && t.preSpent.k === turnKey(b)
-          ? (t.preSpent.m || {})[mid] || {}
-          : {}; /* 11-04: 선행 발동 때 이미 깎은 것(preSpent)은 건너뛴다 */ /* 11-03 22:20 이토리 시온 「물러나 · 피해라 · 바꿔라 · 방어지령 · 특방지령 횟수가 안 빠졌다」: 늦게 깎을 때(턴 진행 뒤) 교대로 나갔거나 쓰러진 포켓몬 몫을 건너뛰지 않는다 — 지시는 필드에 있을 때만 넣을 수 있으니 넣은 것은 다 깎는다 */
-      if (x.order && PS.o !== x.order) {
-        const k = 'order_' + x.order;
-        pSpend(b, tid, t, k, T, bor);
-        if (used) used.o++;
-      }
-      if (x.order || x.command) t.pcList[mid] = { o: x.order || '', c: x.command || '' };
-      if (x.command && PS.c !== x.command) {
-        const dec = k => {
-          t.orderCount[k] = Math.max(0, (+t.orderCount[k] || 0) - 1);
-        };
-        pSpend(b, tid, t, 'command_' + x.command, T, bor);
-        if (used) used.c++;
-        const sk = OO().shareKey(t, x.command);
-        if (sk) dec('command_' + sk);
-      }
-    }
-  }
-  async function preCharge() {
-    const c = ctx();
-    const b = c.b;
-    const key = turnKey(b);
-    if (!c.gm) {
-      for (const t of myTrainers(c).filter(t => lead(c, t))) await selfCharge(t);
-      return;
-    }
-    let rows;
-    try {
-      rows = await DBS().secretGet(c.ST.room, c.ST.secret, 'cmd');
-    } catch (e) {
-      return;
-    }
-    const trs0 = snap(ctx().b.trainers || {}),
-      trs = snap(trs0);
-    let any = false;
-    const used = { o: 0, c: 0 };
-    for (const r of rows || []) {
-      const t = trs[r.id];
-      if (!t || !r.data || !cmdFresh(r, b) || t.pcTurn === key) continue;
-      if (c.fair && seatOwned(c, r.id)) continue;
-      chargeOne(t, r.data, b, used, trs, null, r.id);
-      t.pcTurn = key;
-      any = true;
-    }
-    if (any) {
-      const ops = [];
-      for (const tid in trs) ops.push(...trOps(tid, trs0[tid], trs[tid]));
-      if (ops.length) await A().setMany(ops);
-    }
-  }
-  /* 좌석: 내 지시의 선입력분은 내 화면이 깎는다 (모의전 · GM 불간섭 · GM 이 없을 때) */
-  const BUSY = {},
-    SENT = {};
-  /* 11-03 22:20 (PL 권한 판에서 선행 입력 횟수가 턴마다 들쭉날쭉 빠지던 것): ① 예전엔 페이즈 1(턴 개시 ~ 행동 순서)을 내 화면이 「보는 동안」에만 깎았다 — 진행자가 곧장 행동 단계로 넘기거나 휴대폰이 뒤에 있으면 그 턴을 통째로 건너뛰었다 → 시합 중이고 페이즈 1 이상이면 언제든 이번 턴 몫을 깎는다.
-    ② 지시를 못 읽었을 때(통신 오류)도 「깎음」으로 적어 버려 다시 안 깎았다 → 못 읽으면 적지 않고 다음에 다시. ③ 대기 표시(BUSY.pc)가 트레이너 구분 없이 하나라 함께 지시하는 두 번째 트레이너가 막혔다 */
-  async function selfCharge(tid0) {
-    const c = ctx();
-    const b = c.b;
-    const tid = tid0 || c.seat;
-    const t = (b.trainers || {})[tid];
-    if (c.role !== 'seat' || !t || !b.started || (+b.phase || 0) < 1) return;
-    const key = turnKey(b);
-    const bk = 'pc:' + tid;
-    if (t.pcTurn === key || BUSY[bk] === key) return;
-    BUSY[bk] = key;
-    try {
-      let rows;
-      try {
-        rows = await DBS().secretGet(c.ST.room, c.ST.secret, 'cmd');
-      } catch (e) {
-        BUSY[bk] = null;
-        return;
-      }
-      const r = (rows || []).filter(x => cmdFresh(x, ctx().b)).find(x => x.id === tid);
-      const cm = r && r.data;
-      if (turnKey(ctx().b) !== key) return;
-      const t0 = snap((ctx().b.trainers || {})[tid] || t),
-        t2 = snap(t0);
-      if (t2.pcTurn === key) return;
-      const used = { o: 0, c: 0 };
-      const bor = [];
-      if (cm) chargeOne(t2, cm, ctx().b, used, null, bor, tid);
-      else t2.pcList = {};
-      t2.pcTurn = key;
-      if (!(await saveTr(tid, t0, t2))) BUSY[bk] = null;
-      else if (bor.length) await pBorrowSave(tid, bor);
-    } catch (e) {
-      BUSY[bk] = null;
-      console.warn('선행 차감', e);
-    }
-  }
-  /* GM: 턴 개시 차감에서 빠진 몫을 GM 화면이 뒤따라 깎는다 (pcTurn 으로 한 번만 — 깎는 값은 같은 바탕에서 셈해 두 화면이 겹쳐도 한 번 깎인 것과 같다).
-    ① PL 권한 중 좌석 트레이너 몫은 좌석 화면이 깎는데, 그 좌석(과 함께 지시하는 좌석)이 아무도 접속해 있지 않을 때.
-    ② 12-06 망령 「4식 선행 입력하고 발동 안 되면 소모 안 되는 거 — 전에도 봤는데 그대로」: 좌석이 턴을 열면(플레이어도 배틀 진행) 그 화면의 preCharge 는
-       제 트레이너만 깎아 GM 몫(NPC · GM 이 불러온 파티)의 선행 4식 · 6령이 그 턴 통째로 안 깎였다 — 쓰지 못한 4식이 남는 꼴.
-       좌석이 연 턴이면 GM 몫도 여기서 깎는다 (GM 이 연 턴은 preCharge 가 깎는다 — 겹쳐 돌지 않게) */
-  function chargeMissed(c, tid, key) {
-    if (((c.b.trainers || {})[tid] || {}).pcTurn === key) return false;
-    if (!seatOwned(c, tid)) return (c.b.host || 'gm') !== 'gm';
-    return c.fair && !A().online(tid) && !coOf(c, tid).some(s => A().online(s));
-  }
-  /* GM 창이 여럿이면 하나만 (횟수는 「바꾼 만큼」을 더해 쓰므로 두 창이 같이 깎으면 두 번 빠진다) — 접속 중인 GM 중 id 가 가장 작은 창 */
-  function gmLead() {
-    const gms = (A().presList ? A().presList() : []).filter(p => p.role === 'gm');
-    if (!gms.length) return true;
-    const first = gms.slice().sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))[0];
-    return !!first.me;
-  }
-  async function gmChargeOrphans() {
-    const c = ctx();
-    const b = c.b;
-    if (!c.gm || !b.started || (+b.phase || 0) < 1 || !gmLead()) return;
-    const key = turnKey(b);
-    const T = Object.keys(b.trainers || {}).filter(tid => chargeMissed(c, tid, key));
-    if (!T.length || BUSY.gpc === key + ':' + T.join(',')) return;
-    BUSY.gpc = key + ':' + T.join(',');
-    let rows;
-    try {
-      rows = await DBS().secretGet(c.ST.room, c.ST.secret, 'cmd');
-    } catch (e) {
-      BUSY.gpc = null;
-      return;
-    }
-    for (const tid of T) {
-      const r = (rows || []).filter(x => cmdFresh(x, ctx().b)).find(x => x.id === tid);
-      const t0 = snap((ctx().b.trainers || {})[tid] || {}),
-        t2 = snap(t0);
-      if (t2.pcTurn === key) continue;
-      const bor = [];
-      if (r && r.data) chargeOne(t2, r.data, ctx().b, { o: 0, c: 0 }, null, bor, tid);
-      else t2.pcList = {};
-      t2.pcTurn = key;
-      if ((await saveTr(tid, t0, t2)) && bor.length) await pBorrowSave(tid, bor);
-    }
   }
   /* 상태가 바뀔 때마다 (app.js onState): 턴 개시면 내 선입력 차감, 공개 요청이 오면 내 남은 지시를 연다, 진행자는 자동으로 넘긴다 */
   /* 10-26 망령: 배틀 준비(시합 개시 전) 중에 한 파티에 같은 소지품이 겹치면 그 파티를 다루는 사람(GM · 그 좌석)에게만 한 번 알린다. 소지품을 또 바꿔 다르게 겹치면 다시 */

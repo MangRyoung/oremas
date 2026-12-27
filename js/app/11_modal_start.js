@@ -119,6 +119,7 @@
     portraitOf,
     alarm,
     isMineLog,
+    isTwin: () => PRES.twin,
     online: s => !!s && Object.values(PRES.who).some(v => v.role === 'seat' && v.seat === s && presAlive(v, Date.now())),
     get view() {
       return VIEW;
