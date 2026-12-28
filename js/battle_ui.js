@@ -3775,6 +3775,8 @@ window.OM_BATTLE_UI = (() => {
     「해석했을 때에만 사용할 수 있다」(헬레나 보구)는 사용 조건이라 계기가 아니다 */
   const DEX_RE =
     /(?:데이터|정보)(?:를|을)?\s*해석(?:했을|하였을|한)\s*(?:때|직후|경우)(?!에만)|『?데이터\s*해석』?\s*(?:을|를)\s*(?:했을|한)\s*(?:때|직후)(?!에만)/;
+  /* 12-28 망령 「소지품 해석류들 꽤 많았는데 그럼 자동화가 안되있단 말이야?」: 「「소지품」을 해석한 대상을 …」(레이시아 『인형기의 설교』) · 「소지품을 해석했을 때」도 같은 틀로 본다 */
+  const ITEMDEX_RE = /「?소지품」?\s*(?:을|를)\s*(?:해석|표시|표기|파악)(?:했을|하였을|한)\s*(?:때|직후|경우|상대|대상)(?!에만)/;
   const DEX_DONE = {};
   /* 12-05 망령 「데이터 공개 — 만들어서 자동화」: 「해석했을 때」와 「데이터가 공개되었을 때」가 같은 틀로 돈다 —
     글에서 계기 조항(re)을 찾은 편(team: 이 tid 와 같은 편)의 포텐셜 · 특성 · 고유를 모아, 구문이 있으면 (확인 뒤) 발동 · 없으면 「손으로」 줄 */
@@ -3856,23 +3858,26 @@ window.OM_BATTLE_UI = (() => {
       }
     }
   }
-  async function dexReact(d) {
+  /* 해석한 편의 계기를 본다 — item 이면 소지품 해석, 아니면 데이터 해석 */
+  async function dexReact(d, item) {
     const b = ctx().b;
     if (!b || !FX() || !d) return;
     const tg = (b.mons || {})[d.mid];
     const vt = (b.trainers || {})[d.viewer];
     if (!tg || !vt) return;
-    const C = reactCands(b, DEX_RE, d.viewer, () => true);
-    const why = `데이터 해석 — ${vt.name || ''} → ${tg.name}${d.by ? ' (「' + String(d.by).replace(/[『』「」]/g, '') + '」)' : ''}`;
-    await reactFire(C, tg, why, 'dex');
+    const C = reactCands(b, item ? ITEMDEX_RE : DEX_RE, d.viewer, () => true);
+    const why = `${item ? '소지품' : '데이터'} 해석 — ${vt.name || ''} → ${tg.name}${d.by ? ' (「' + String(d.by).replace(/[『』「」]/g, '') + '」)' : ''}`;
+    await reactFire(C, tg, why, item ? 'itemdex' : 'dex');
   }
-  window.addEventListener('om:dexdone', e => {
+  function onDexDone(e, item) {
     const d = e && e.detail;
     if (!d) return;
     const b = ctx().b;
     if (!b || !(b.mons || {})[d.mid]) return;
-    setTimeout(() => dexReact(d).catch(er => console.warn('dexReact', er)), 300);
-  });
+    setTimeout(() => dexReact(d, item).catch(er => console.warn('dexReact', er)), 300);
+  }
+  window.addEventListener('om:dexdone', e => onDexDone(e, false));
+  window.addEventListener('om:itemdexdone', e => onDexDone(e, true));
   /* 12-05 「데이터가 공개되었을 때」: fx 구문 「공개」가 끝나면(om:dexreveal) 공개된 포켓몬의 편이 계기를 본다 — 「자신의 데이터가 …」는 공개된 그 포켓몬만 */
   const REVEAL_RE = /데이터(?:가|이)?\s*공개(?:되었을|되었던|된|됐을)\s*(?:때|직후|경우|턴)(?!에만)/;
   async function revealReact(d) {
@@ -18907,6 +18912,9 @@ window.OM_BATTLE_UI = (() => {
   }
   /* 12-10 망령 (클로이 하트웰 『부동의 밀집대형』 「②【준비】/시합 중 아군의 『블로커』를 무효화한다」): 시합 개시 때 같은 편 PT 의 그 이름 포텐셜을 이번 배틀 동안 끈다 (potOff · 이미 걸린 효과도 뗀다) */
   const PREP_ALLY_NULL_RE = /시합\s*중\s*아군의\s*『\s*([^』]+?)\s*』\s*(?:을|를)\s*무효화/;
+  /* 12-28 「【준비】/상대 PT의 모든 데이터와 「소지품」을 해석한다」(히파르코스 『천공의 눈』): 조건 없이 시합 개시 때 발동한다 — 주인이 볼 안이어도 */
+  const PREP_DEX_RE =
+    /】\s*\/?\s*상대(?:\s*(?:PT|전체))?의\s*(?:모든\s*)?(?:(?:데이터|정보)(?:와|과)\s*)?(?:데이터|정보|「?소지품」?)(?:을|를)\s*(?:해석|표시|표기|파악)한다/;
   /* 11-23 망령 「상대 PT에 【프라이드 : EX】가 있을 때」: foes = 상대 편 파티 (prepCheck 가 넘긴다) */
   function prepEval(cl, party, foes) {
     const tyOf2 = m => tysOf(m);
@@ -18965,6 +18973,7 @@ window.OM_BATTLE_UI = (() => {
           : `${r[1] ? '상대 ' : ''}PT에 【프라이드 : ${r[2]}】 없음`
       };
     }
+    if (PREP_DEX_RE.test(cl)) return { cond: 1, ok: true, bench: 1, why: '상대 PT 해석' };
     if ((r = cl.match(PREP_ALLY_NULL_RE))) return { allyNull: r[1] };
     if ((r = cl.match(/「([^」]+)」\s*「([^」]+)」\s*「([^」]+)」\s*중\s*하나를\s*고른다/))) return { pick: [r[1], r[2], r[3]] };
     return { allow: 1 };
@@ -19023,7 +19032,7 @@ window.OM_BATTLE_UI = (() => {
           } else if (!r.ok) {
             W.push(`⚠ ${who} 『${nm}』 — 조건 불충족 (그 효과만 없음): ${r.why}`);
           } else {
-            OK.push({ it, who, nm, why: r.why });
+            OK.push({ it, who, nm, why: r.why, bench: r.bench });
           }
         }
       }
@@ -19033,7 +19042,7 @@ window.OM_BATTLE_UI = (() => {
     for (const x of OK) {
       const m = ctx().b.mons[x.it.own.id];
       const a = m && FX().autoOf(m, 'pot', x.nm);
-      if (a && realOps(a) && !a.manual && !limManual(m, 'pot', x.nm, x.it.p.eff) && m.entry) {
+      if (a && realOps(a) && !a.manual && !limManual(m, 'pot', x.nm, x.it.p.eff) && (m.entry || x.bench)) {
         const ok = await fireAuto(
           m.id,
           'pot',

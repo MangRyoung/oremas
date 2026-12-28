@@ -1057,6 +1057,9 @@
   }
   /* 12-10 망령 (클로이 하트웰 『부동의 밀집대형』 「②【준비】/시합 중 아군의 『블로커』를 무효화한다」): 시합 개시 때 같은 편 PT 의 그 이름 포텐셜을 이번 배틀 동안 끈다 (potOff · 이미 걸린 효과도 뗀다) */
   const PREP_ALLY_NULL_RE = /시합\s*중\s*아군의\s*『\s*([^』]+?)\s*』\s*(?:을|를)\s*무효화/;
+  /* 12-28 「【준비】/상대 PT의 모든 데이터와 「소지품」을 해석한다」(히파르코스 『천공의 눈』): 조건 없이 시합 개시 때 발동한다 — 주인이 볼 안이어도 */
+  const PREP_DEX_RE =
+    /】\s*\/?\s*상대(?:\s*(?:PT|전체))?의\s*(?:모든\s*)?(?:(?:데이터|정보)(?:와|과)\s*)?(?:데이터|정보|「?소지품」?)(?:을|를)\s*(?:해석|표시|표기|파악)한다/;
   /* 11-23 망령 「상대 PT에 【프라이드 : EX】가 있을 때」: foes = 상대 편 파티 (prepCheck 가 넘긴다) */
   function prepEval(cl, party, foes) {
     const tyOf2 = m => tysOf(m);
@@ -1115,6 +1118,7 @@
           : `${r[1] ? '상대 ' : ''}PT에 【프라이드 : ${r[2]}】 없음`
       };
     }
+    if (PREP_DEX_RE.test(cl)) return { cond: 1, ok: true, bench: 1, why: '상대 PT 해석' };
     if ((r = cl.match(PREP_ALLY_NULL_RE))) return { allyNull: r[1] };
     if ((r = cl.match(/「([^」]+)」\s*「([^」]+)」\s*「([^」]+)」\s*중\s*하나를\s*고른다/))) return { pick: [r[1], r[2], r[3]] };
     return { allow: 1 };
@@ -1173,7 +1177,7 @@
           } else if (!r.ok) {
             W.push(`⚠ ${who} 『${nm}』 — 조건 불충족 (그 효과만 없음): ${r.why}`);
           } else {
-            OK.push({ it, who, nm, why: r.why });
+            OK.push({ it, who, nm, why: r.why, bench: r.bench });
           }
         }
       }
@@ -1183,7 +1187,7 @@
     for (const x of OK) {
       const m = ctx().b.mons[x.it.own.id];
       const a = m && FX().autoOf(m, 'pot', x.nm);
-      if (a && realOps(a) && !a.manual && !limManual(m, 'pot', x.nm, x.it.p.eff) && m.entry) {
+      if (a && realOps(a) && !a.manual && !limManual(m, 'pot', x.nm, x.it.p.eff) && (m.entry || x.bench)) {
         const ok = await fireAuto(
           m.id,
           'pot',

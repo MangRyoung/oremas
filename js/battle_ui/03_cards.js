@@ -1120,6 +1120,8 @@
     「해석했을 때에만 사용할 수 있다」(헬레나 보구)는 사용 조건이라 계기가 아니다 */
   const DEX_RE =
     /(?:데이터|정보)(?:를|을)?\s*해석(?:했을|하였을|한)\s*(?:때|직후|경우)(?!에만)|『?데이터\s*해석』?\s*(?:을|를)\s*(?:했을|한)\s*(?:때|직후)(?!에만)/;
+  /* 12-28 망령 「소지품 해석류들 꽤 많았는데 그럼 자동화가 안되있단 말이야?」: 「「소지품」을 해석한 대상을 …」(레이시아 『인형기의 설교』) · 「소지품을 해석했을 때」도 같은 틀로 본다 */
+  const ITEMDEX_RE = /「?소지품」?\s*(?:을|를)\s*(?:해석|표시|표기|파악)(?:했을|하였을|한)\s*(?:때|직후|경우|상대|대상)(?!에만)/;
   const DEX_DONE = {};
   /* 12-05 망령 「데이터 공개 — 만들어서 자동화」: 「해석했을 때」와 「데이터가 공개되었을 때」가 같은 틀로 돈다 —
     글에서 계기 조항(re)을 찾은 편(team: 이 tid 와 같은 편)의 포텐셜 · 특성 · 고유를 모아, 구문이 있으면 (확인 뒤) 발동 · 없으면 「손으로」 줄 */
@@ -1201,23 +1203,26 @@
       }
     }
   }
-  async function dexReact(d) {
+  /* 해석한 편의 계기를 본다 — item 이면 소지품 해석, 아니면 데이터 해석 */
+  async function dexReact(d, item) {
     const b = ctx().b;
     if (!b || !FX() || !d) return;
     const tg = (b.mons || {})[d.mid];
     const vt = (b.trainers || {})[d.viewer];
     if (!tg || !vt) return;
-    const C = reactCands(b, DEX_RE, d.viewer, () => true);
-    const why = `데이터 해석 — ${vt.name || ''} → ${tg.name}${d.by ? ' (「' + String(d.by).replace(/[『』「」]/g, '') + '」)' : ''}`;
-    await reactFire(C, tg, why, 'dex');
+    const C = reactCands(b, item ? ITEMDEX_RE : DEX_RE, d.viewer, () => true);
+    const why = `${item ? '소지품' : '데이터'} 해석 — ${vt.name || ''} → ${tg.name}${d.by ? ' (「' + String(d.by).replace(/[『』「」]/g, '') + '」)' : ''}`;
+    await reactFire(C, tg, why, item ? 'itemdex' : 'dex');
   }
-  window.addEventListener('om:dexdone', e => {
+  function onDexDone(e, item) {
     const d = e && e.detail;
     if (!d) return;
     const b = ctx().b;
     if (!b || !(b.mons || {})[d.mid]) return;
-    setTimeout(() => dexReact(d).catch(er => console.warn('dexReact', er)), 300);
-  });
+    setTimeout(() => dexReact(d, item).catch(er => console.warn('dexReact', er)), 300);
+  }
+  window.addEventListener('om:dexdone', e => onDexDone(e, false));
+  window.addEventListener('om:itemdexdone', e => onDexDone(e, true));
   /* 12-05 「데이터가 공개되었을 때」: fx 구문 「공개」가 끝나면(om:dexreveal) 공개된 포켓몬의 편이 계기를 본다 — 「자신의 데이터가 …」는 공개된 그 포켓몬만 */
   const REVEAL_RE = /데이터(?:가|이)?\s*공개(?:되었을|되었던|된|됐을)\s*(?:때|직후|경우|턴)(?!에만)/;
   async function revealReact(d) {

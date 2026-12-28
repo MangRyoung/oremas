@@ -430,6 +430,8 @@ window.OM_DEX_UI = (() => {
     try {
       if (!o.silent && window.OM_RP_UI) window.OM_RP_UI.playSe('Ping', true);
     } catch (e) {}
+    /* 12-28 「「소지품」을 해석한 대상을 …」 계기 (레이시아 『인형기의 설교』) — battle_ui 03_cards 가 듣는다 */
+    window.dispatchEvent(new CustomEvent('om:itemdexdone', { detail: { viewer, mid, by: o.by || '' } }));
     return true;
   }
   /* 11-30 망령 「트레이너가 개별로도 바꿀 수 있게」: 해석 관리 창 맨 위 — 이 트레이너의 해석 기능 이름 (roster.trainers[tid].dexName, 비우면 방 설정 이름) */
