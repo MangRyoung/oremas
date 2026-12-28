@@ -23235,6 +23235,12 @@ window.OM_BATTLE_UI = (() => {
     if (noEffect(r)) return ' · 상성 ×0 — 효과가 없다';
     return mv.cat === '변화' ? ' (변화기)' : '';
   }
+  /* 12-28 망령 「집중 상태는 … 없네요」 「예민해지기를 물리 한정으로 바꾸자」: 다음 기술이 반드시 급소에 맞는 상태 표 — [상태 열쇠, 그 분류의 기술만, 이름].
+    「예민해지기」 = 물리기 · 「집중」 = 특수기. 친 뒤 턴 종료에 풀리는 것(142 atkApply)도 이 표를 본다 */
+  const SURE_CRIT_STATES = [
+    ['LaserFocus', '물리', '예민해지기'],
+    ['Concentrate', '특수', '집중']
+  ];
   /* 12-14 attackRoll 에서 떼어 냄 — 동작 그대로 */
   function atkRollTarget(rollCtx, slot, MCLU) {
     const {
@@ -23894,12 +23900,11 @@ window.OM_BATTLE_UI = (() => {
         mods.names = (mods.names || []).concat([{ key: '_nc', who: def.id, txt: `${def.name} 「${nc[0]}」 급소에 맞지 않는다` }]);
       }
     }
-    /* 11-07 망령 「예민해지기 확급 자동화가 안 되어 있다」: 공격 쪽이 「예민해지기」(LaserFocus) 상태면 반드시 급소 — 급소에 맞지 않는 쪽(조가비갑옷 · 급소 규칙)이 이긴다 */ if (
-      mods.cx !== 'none' &&
-      (atk.states || {}).LaserFocus
-    ) {
+    /* 11-07 망령 「예민해지기 확급 자동화가 안 되어 있다」: 공격 쪽이 「예민해지기」(물리기) · 「집중」(특수기) 상태면 반드시 급소 — 급소에 맞지 않는 쪽(조가비갑옷 · 급소 규칙)이 이긴다 */
+    const sureSt = mods.cx !== 'none' && SURE_CRIT_STATES.find(([k, cat]) => (atk.states || {})[k] && mv.cat === cat);
+    if (sureSt) {
       mods.cx = 'sure';
-      mods.names = (mods.names || []).concat([{ key: '_lf', who: atk.id, txt: `${atk.name} 「예민해지기」 — 반드시 급소` }]);
+      mods.names = (mods.names || []).concat([{ key: '_lf', who: atk.id, txt: `${atk.name} 「${sureSt[2]}」 — 반드시 급소` }]);
     }
     /* 연속기 (맵툴 attack_target): 2~5회처럼 횟수가 범위면 첫 명중 뒤로는 확정, 2회·3회처럼 고정이면 매 회 명중 판정 (스킬링크면 첫 명중 뒤 확정) · 빗나가면 거기서 멈춘다 */
     let hits = [];
@@ -24357,9 +24362,13 @@ ${(() => {
       }
     }
     atkApplyClearOnUse({ nb, mid, ALIVE, RF, atk, lines });
-    /* 11-07: 「예민해지기」로 친 공격 — 이번 턴 종료에 풀리게 (상태 DB: 발생 후 행동했다면 턴 종료 시 해제) */ {
+    /* 11-07: 「예민해지기」 · 「집중」인 채 친 공격 — 이번 턴 종료에 풀리게 (상태 DB: 발생 후 행동했다면 턴 종료 시 해제 · 분류가 안 맞아 급소가 안 난 공격도 행동이다) */ {
       const a = nb.mons[mid];
-      if (a && ALIVE.RESULT.mv && ALIVE.RESULT.mv.cat !== '변화' && +(a.states || {}).LaserFocus > 1) a.states.LaserFocus = 1;
+      if (a && ALIVE.RESULT.mv && ALIVE.RESULT.mv.cat !== '변화') {
+        for (const [k] of SURE_CRIT_STATES) {
+          if (+(a.states || {})[k] > 1) a.states[k] = 1;
+        }
+      }
     }
     /* 10-27 망령: 트레이너 「기능 확장」 기술 — 적용하면 횟수 1 */
     {
