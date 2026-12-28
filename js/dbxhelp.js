@@ -100,8 +100,10 @@ window.OM_DBXHELP = (() => {
   }
   const model = name => modelCall(name);
   async function keepModel(name, blob) {
+    // 크기를 물어 답이 없으면 옛 판(6판까지)이거나 꺼진 것 — 옛 판은 큰 본문을 글로 읽으려 드니 보내지 않는다
     const has = await modelCall(name, '&head=1');
-    if (has && (await has.json().catch(() => ({}))).size === blob.size) return true;
+    if (!has) return false;
+    if ((await has.json().catch(() => ({}))).size === blob.size) return true;
     return !!(await modelCall(name, '&size=' + blob.size, { method: 'POST', body: blob }));
   }
 
