@@ -1,12 +1,14 @@
-/* 폴더 통째로 배경 지우기 — 원본 폴더와 출력 폴더만 고르면 끝까지 도는 장(cutter/batch.html). 화면 틀은 그 html 에, 모양은 css/cut_batch.css.
+/* 폴더 통째로 배경 지우기 — 원본(폴더 여러 개 · 낱장 그림)과 출력 폴더만 정하면 끝까지 도는 화면. 업로더의 탭 하나로 뜬다(cutter/index.html · 업로더 화면.html).
+   화면 틀은 아래 HTML, 모양은 css/cut_batch.css(.cbatch 안에서만 먹는다). 칸 이름은 모두 cb- 로 시작한다 — 같은 장의 포트레이트 따기(cut_core.js)와 겹치지 않게.
    12-28 망령 「원본 폴더와 출력 폴더만 고르면 끝까지 도는 완성판」 · 「원본 폴더는 어떤 경우에도 수정하지 않고, 출력 폴더에만 결과를 저장」 ·
    「파일별 독립 처리, 실패해도 나머지 계속, 실패한 파일만 재처리」 · 「시험 실행 결과를 먼저 확인한 뒤 전체 작업」 · 「체크무늬 · 어두운 · 밝은 바탕에서 원본과 비교」.
+   12-28 망령 「이 배경 지우기는 업로더에도 첨부해줄래? 굳이 이렇게 따로 뺄게 아니라」: 따로 있던 장(cutter/batch.html)을 없애고 업로더 탭 안에 그린다.
    배경을 지우는 것은 업로더(포트레이트 따기) 그대로다: 안에 띄운 업로더(js/cut_core.js 의 GUEST · work 'auto')에 몇 장씩 맡기고 한 장씩 돌려받는다.
-   지운 결과의 검사 · 결과 폴더 대조 계산은 js/cut_check.js. 원본 폴더는 읽기 전용으로만 연다(쓰는 코드는 모두 출력 폴더 손잡이 out 만 받는다).
-   OM_CUTBATCH.mount({ worker: 안에 띄울 업로더 주소 }) */
+   지운 결과의 검사 · 결과 폴더 대조 계산은 js/cut_check.js. 원본은 읽기 전용으로만 연다(쓰는 코드는 모두 출력 폴더 손잡이 out 만 받는다).
+   OM_CUTBATCH.mount({ box: 그릴 자리, worker: 안에 띄울 업로더 주소 }) */
 'use strict';
 window.OM_CUTBATCH = (() => {
-  const $ = id => document.getElementById(id);
+  const $ = id => document.getElementById('cb-' + id);
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const CHECK = window.OM_CUTCHECK;
   const REC_DIR = '_배경지우기_기록'; // 출력 폴더 안의 기록 자리
@@ -25,9 +27,106 @@ window.OM_CUTBATCH = (() => {
   };
   const SEEN = { '': '', ok: '확인함', redo: '다시 해야 함' };
   const MODELS = { fine: '정밀', anime: '빠르게', scene: '사진' };
+  const HTML = `
+    <p class="lead">폴더나 그림을 넣으면 모두 배경을 지워, 출력 폴더에 같은 이름 · 같은 폴더 구조의 PNG 로 저장해요. 원본에는 아무것도 쓰지 않고, 그림은 이 PC 밖으로 나가지 않아요.</p>
+    <p class="msg err" id="cb-noApi" hidden>이 화면은 PC 의 크롬이나 엣지에서 써 주세요. 이 브라우저에는 폴더를 직접 읽고 쓰는 기능이 없어요.</p>
+    <section class="panel">
+      <h2><span class="num">1</span>원본 넣기 · 출력 폴더 고르기</h2>
+      <div class="picks">
+        <div class="pick" id="cb-srcBox">
+          <span class="label">원본 · 읽기만</span>
+          <b id="cb-srcName">아직 넣지 않았어요</b>
+          <div class="srcs" id="cb-srcs"></div>
+          <span class="small muted" id="cb-srcInfo"></span>
+          <div class="row">
+            <button type="button" id="cb-pickSrc">폴더 더하기</button>
+            <button type="button" class="quiet" id="cb-pickFiles">그림 파일 더하기</button>
+          </div>
+          <span class="small muted">폴더나 그림 파일을 이 화면에 끌어다 놓아도 돼요. 여러 개를 한꺼번에 놓아도 돼요.</span>
+        </div>
+        <div class="pick">
+          <span class="label">출력 폴더 · 결과와 기록</span>
+          <b id="cb-outName">아직 고르지 않았어요</b>
+          <span class="small muted" id="cb-outInfo"></span>
+          <div class="row"><button type="button" id="cb-pickOut">출력 폴더 고르기</button></div>
+        </div>
+      </div>
+      <p class="msg" id="cb-pickMsg" role="status"></p>
+    </section>
+    <section class="panel">
+      <h2><span class="num">2</span>시험 실행, 그다음 전체 실행</h2>
+      <div class="row">
+        <label>모델
+          <select id="cb-model">
+            <option value="fine">정밀 · 애니 캐릭터 (그래픽카드)</option>
+            <option value="anime">빠르게</option>
+            <option value="scene">사진 · 복잡한 그림</option>
+          </select>
+        </label>
+        <label>시험 장수
+          <select id="cb-trialN">
+            <option value="3">3장</option>
+            <option value="5" selected>5장</option>
+            <option value="10">10장</option>
+          </select>
+        </label>
+        <button type="button" id="cb-runTrial" disabled>시험 실행</button>
+      </div>
+      <label class="okline"><input type="checkbox" id="cb-trialOk" disabled> 시험 결과를 확인했어요. 전체를 진행해도 좋아요.</label>
+      <div class="row">
+        <button type="button" id="cb-runAll" disabled>전체 실행</button>
+        <button type="button" class="quiet" id="cb-runFail" disabled>실패한 것만 다시</button>
+        <button type="button" class="quiet" id="cb-runRedo" disabled>「다시」 표시한 것만 다시</button>
+        <button type="button" class="quiet" id="cb-stop" hidden>멈춤</button>
+      </div>
+      <progress id="cb-prog" max="1" value="0" hidden></progress>
+      <p class="msg" id="cb-runMsg" role="status"></p>
+      <p class="small muted" id="cb-workNote" role="status"></p>
+    </section>
+    <section class="panel">
+      <div class="head">
+        <h2><span class="num">3</span>결과</h2>
+        <button type="button" class="quiet" id="cb-auditBtn" disabled>무결성 검사 다시</button>
+      </div>
+      <div class="chips" id="cb-filter"></div>
+      <p class="msg" id="cb-auditMsg" role="status"></p>
+      <div class="audit" id="cb-audit" hidden></div>
+      <div class="rows" id="cb-rows"></div>
+      <p class="small muted">줄을 누르면 원본과 결과를 체크무늬 · 어두운 바탕 · 밝은 바탕에서 나란히 볼 수 있어요. 「품질 미확인」 은 가장자리 검사에서 걸렸거나 다른 모델로 지운 그림이에요.</p>
+    </section>
+    <section class="panel">
+      <h2>작업 창</h2>
+      <p class="small muted" id="cb-workEmpty">실행하면 배경을 지우는 업로더가 여기에 떠요. 몇 장마다 새로 띄워서 그래픽카드 메모리가 쌓이지 않게 해요.</p>
+      <div id="cb-work"></div>
+    </section>
+    <dialog id="cb-view">
+      <div class="vhead">
+        <span class="st" id="cb-viewState"></span>
+        <b id="cb-viewName"></b>
+        <button type="button" class="quiet" id="cb-viewClose">닫기</button>
+      </div>
+      <p class="small" id="cb-viewWhy"></p>
+      <div class="vtools">
+        <label><input type="checkbox" id="cb-marksOn" checked> 검사할 자리 표시</label>
+        <span class="legend" id="cb-viewLegend"></span>
+        <span class="grow"></span>
+        <button type="button" class="tiny" id="cb-zoomOut" aria-label="작게">−</button>
+        <span class="mono" id="cb-zoomV">100%</span>
+        <button type="button" class="tiny" id="cb-zoomIn" aria-label="크게">+</button>
+        <button type="button" class="tiny" id="cb-zoomFit">맞춤</button>
+        <button type="button" class="tiny" id="cb-zoomOne">100%</button>
+      </div>
+      <div class="panes" id="cb-panes"></div>
+      <div class="vfoot">
+        <button type="button" class="quiet" id="cb-viewPrev">← 이전</button>
+        <button type="button" id="cb-seenOk">괜찮아요</button>
+        <button type="button" class="quiet" id="cb-seenRedo">다시 해야 해요</button>
+        <button type="button" class="quiet" id="cb-viewNext">다음 →</button>
+      </div>
+    </dialog>`;
 
   let env = null,
-    src = null,
+    sources = [], // 넣은 원본: { kind: 'directory' | 'file', label: 출력 쪽에서 쓸 이름(겹치지 않게 지은 것), handle }
     out = null,
     jobs = [],
     running = false,
@@ -122,7 +221,7 @@ window.OM_CUTBATCH = (() => {
     const state = {
       ver: 1,
       at: stamp(),
-      source: src ? src.name : '',
+      source: sourceLabel(),
       trialOk,
       jobs: Object.fromEntries(jobs.filter(j => j.state !== 'wait').map(j => [j.rel, keepOf(j)]))
     };
@@ -146,11 +245,11 @@ window.OM_CUTBATCH = (() => {
   const doneJobs = () => jobs.filter(j => STATES[j.state].done);
   const redoJobs = () => jobs.filter(j => j.seen === 'redo' && j.state !== 'wait');
   function sync() {
-    const ready = !!(src && out && jobs.length) && scanDone === scanNo,
+    const ready = !!(sources.length && out && jobs.length) && scanDone === scanNo,
       waiting = count('wait');
-    $('srcName').textContent = src ? src.name : '아직 고르지 않았어요';
+    drawSources();
     $('outName').textContent = out ? out.name : '아직 고르지 않았어요';
-    $('pickSrc').disabled = $('pickOut').disabled = running;
+    $('pickSrc').disabled = $('pickFiles').disabled = $('pickOut').disabled = running;
     $('runTrial').disabled = !ready || running || !waiting;
     $('trialOk').disabled = running || !doneJobs().length;
     $('trialOk').checked = trialOk;
@@ -178,7 +277,7 @@ window.OM_CUTBATCH = (() => {
   function drawFilter() {
     $('filter').innerHTML = FILTERS.map(
       ([key, label, test]) =>
-        `<button type="button" class="chip s-${key}" data-f="${key}" aria-pressed="${filter === key}">${label} <b>${jobs.filter(test).length}</b></button>`
+        `<button type="button" class="fchip s-${key}" data-f="${key}" aria-pressed="${filter === key}">${label} <b>${jobs.filter(test).length}</b></button>`
     ).join('');
   }
   function rowHtml(j) {
@@ -191,50 +290,141 @@ window.OM_CUTBATCH = (() => {
     $('rows').innerHTML = list.length ? list.map(rowHtml).join('') : '<p class="muted small">여기에 해당하는 그림이 없어요.</p>';
   }
 
-  // ----- 폴더 고르기
-  async function nested(a, b) {
-    return (await a.isSameEntry(b)) || (await a.resolve(b)) !== null || (await b.resolve(a)) !== null;
+  // ----- 원본 넣기 · 출력 폴더 고르기
+  /* 12-28 망령 「폴더를 뭐 드래그로 올리거나 여러개 올리거나 할 순 없나?」 「폴더 말고 파일 올리기는?」:
+     원본은 폴더 여러 개와 낱장 그림을 섞어 넣는다(단추 · 끌어 놓기). 넣은 것은 읽기만 한다.
+     폴더 하나만 넣었으면 그 안의 구조가 출력 폴더에 그대로, 그 밖에는 폴더마다 제 이름의 폴더로 · 낱장은 출력 폴더 맨 위에 담는다(sourceFiles) */
+  async function overlap(a, b) {
+    if (await a.isSameEntry(b)) return true;
+    if (a.kind === 'directory' && (await a.resolve(b)) !== null) return true;
+    return b.kind === 'directory' && (await b.resolve(a)) !== null;
   }
-  async function pick(which) {
-    let dir = null;
-    try {
-      dir = await window.showDirectoryPicker({ id: 'omBatch' + which, mode: which === 'src' ? 'read' : 'readwrite' });
-    } catch (e) {
-      if (e.name !== 'AbortError') say('pickMsg', '폴더를 열지 못했어요: ' + e.message, 'err');
-      return;
+  // 넣으면 안 되는 까닭(없으면 빈 글)
+  async function refuse(h) {
+    if (h.kind === 'file' && !PICS.test(h.name)) return '그림 파일이 아니에요';
+    for (const s of sources) if (await overlap(s.handle, h)) return '이미 넣은 것과 겹쳐요';
+    if (out && (await overlap(out, h))) return '출력 폴더와 겹쳐요';
+    return '';
+  }
+  // 출력 쪽에서 쓸 이름: 이름이 같은 폴더 · 그림을 또 넣으면 뒤에 (2) (3) … 을 붙인다
+  function labelFor(h) {
+    const dot = h.kind === 'file' ? h.name.lastIndexOf('.') : -1,
+      stem = dot > 0 ? h.name.slice(0, dot) : h.name,
+      ext = dot > 0 ? h.name.slice(dot) : '';
+    let label = h.name;
+    for (let n = 2; sources.some(s => s.label === label); n++) label = `${stem} (${n})${ext}`;
+    return label;
+  }
+  async function addSources(handles) {
+    const skipped = [];
+    let added = 0;
+    for (const h of handles) {
+      const why = await refuse(h);
+      if (why) skipped.push(`${h.name}: ${why}`);
+      else {
+        sources.push({ kind: h.kind, label: labelFor(h), handle: h });
+        added++;
+      }
     }
-    const other = which === 'src' ? out : src;
-    if (other && (await nested(dir, other)))
-      return say(
-        'pickMsg',
-        '원본 폴더와 출력 폴더는 서로 다른 자리여야 해요(한쪽이 다른 쪽 안에 있어도 안 돼요). 원본은 건드리지 않게 따로 떨어진 폴더를 골라 주세요.',
-        'err'
-      );
-    if (which === 'src') src = dir;
-    else out = dir;
-    say('pickMsg', '');
-    await scan();
+    const note = skipped.length ? `넣지 않은 것 ${skipped.length}개 — ${skipped.slice(0, 3).join(' / ')}${skipped.length > 3 ? ' …' : ''}` : '';
+    if (added) await scan(note);
+    else say('pickMsg', note, 'err');
   }
-  // 두 폴더가 다 정해지면 원본을 훑어 할 일을 만들고, 출력 폴더에 지난 기록이 있으면 이어서 한다.
-  // 훑는 동안 폴더를 또 고르면 앞의 훑기는 버린다(scanNo) — 두 훑기가 한 목록에 같이 쌓이지 않게
+  // 고르기 창을 띄운다. 그냥 닫았으면 null
+  async function ask(open) {
+    try {
+      return await open();
+    } catch (e) {
+      if (e.name !== 'AbortError') say('pickMsg', '열지 못했어요: ' + e.message, 'err');
+      return null;
+    }
+  }
+  async function pickDir() {
+    const dir = await ask(() => window.showDirectoryPicker({ id: 'omBatchsrc', mode: 'read' }));
+    if (dir) await addSources([dir]);
+  }
+  async function pickFiles() {
+    const types = [{ description: '그림', accept: { 'image/*': ['.png', '.jpg', '.jpeg', '.webp', '.avif', '.bmp', '.gif'] } }];
+    const list = await ask(() => window.showOpenFilePicker({ id: 'omBatchsrc', multiple: true, types }));
+    if (list) await addSources(list);
+  }
+  async function pickOut() {
+    const dir = await ask(() => window.showDirectoryPicker({ id: 'omBatchout', mode: 'readwrite' }));
+    if (!dir) return;
+    for (const s of sources)
+      if (await overlap(dir, s.handle))
+        return say(
+          'pickMsg',
+          '원본과 출력 폴더는 서로 다른 자리여야 해요(한쪽이 다른 쪽 안에 있어도 안 돼요). 원본은 건드리지 않게 따로 떨어진 폴더를 골라 주세요.',
+          'err'
+        );
+    out = dir;
+    await scan('');
+  }
+  /* 폴더 · 그림을 이 화면에 끌어다 놓으면 원본에 넣는다. 손잡이는 놓는 그 순간에만 꺼낼 수 있어서, 기다리기 전에 모두 청해 둔다 */
+  function bindDrop(box) {
+    const ours = e => [...e.dataTransfer.types].includes('Files') && !running && !$('view').open;
+    box.addEventListener('dragover', e => {
+      if (!ours(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      $('srcBox').classList.add('over');
+    });
+    box.addEventListener('dragleave', e => box.contains(e.relatedTarget) || $('srcBox').classList.remove('over'));
+    box.addEventListener('drop', async e => {
+      $('srcBox').classList.remove('over');
+      if (!ours(e)) return;
+      e.preventDefault();
+      const asked = [...e.dataTransfer.items].filter(it => it.kind === 'file').map(it => it.getAsFileSystemHandle());
+      await addSources((await Promise.all(asked)).filter(Boolean));
+    });
+  }
+  const sourceDirs = () => sources.filter(s => s.kind === 'directory');
+  const sourceLabel = () =>
+    sourceDirs()
+      .map(s => s.label)
+      .concat(sources.length > sourceDirs().length ? [`그림 파일 ${sources.length - sourceDirs().length}개`] : [])
+      .join(' · ');
+  // 넣은 것의 딱지: 폴더는 하나씩, 낱장 그림은 한데 묶어 하나로. × 로 뺀다
+  function drawSources() {
+    const files = sources.length - sourceDirs().length,
+      off = running ? ' disabled' : '';
+    const chip = (text, key) =>
+      `<span class="src"><span>${esc(text)}</span><button type="button" class="tiny" data-drop="${esc(key)}" aria-label="${esc(text)} 빼기"${off}>×</button></span>`;
+    $('srcName').textContent = sources.length
+      ? [sourceDirs().length ? `폴더 ${sourceDirs().length}개` : '', files ? `그림 파일 ${files}개` : ''].filter(Boolean).join(' · ')
+      : '아직 넣지 않았어요';
+    $('srcs').innerHTML = sourceDirs()
+      .map(s => chip(s.label, 'd:' + s.label))
+      .concat(files ? [chip(`그림 파일 ${files}개`, 'files')] : [])
+      .join('');
+  }
+  function dropSource(key) {
+    sources = sources.filter(s => (key === 'files' ? s.kind !== 'file' : 'd:' + s.label !== key));
+    return scan('');
+  }
+  // 원본과 출력 폴더가 다 정해지면 원본을 훑어 할 일을 만들고, 출력 폴더에 지난 기록이 있으면 이어서 한다. note = 다 읽은 뒤 보여 줄 말(못 넣은 것)
+  // 훑는 동안 원본을 또 넣으면 앞의 훑기는 버린다(scanNo) — 두 훑기가 한 목록에 같이 쌓이지 않게
   let scanNo = 0,
     scanDone = 0;
-  async function scan() {
+  async function scan(note) {
     const mine = ++scanNo;
     jobs = [];
     auditNow = null;
     drawAudit();
-    if (!src) {
+    $('srcInfo').textContent = '';
+    if (!sources.length) {
       scanDone = mine;
+      say('pickMsg', note, 'err');
       return sync();
     }
-    say('pickMsg', '원본 폴더를 읽는 중…');
+    say('pickMsg', '원본을 읽는 중…');
     sync();
-    const found = await readSource(src);
+    const found = await readSources();
     if (mine !== scanNo) return;
     jobs = found.list;
     $('srcInfo').textContent =
-      `그림 ${jobs.length}장 · 폴더 ${found.dirs}곳${found.other ? ` · 그림이 아닌 파일 ${found.other}개는 건너뛰어요` : ''}`;
+      `그림 ${jobs.length}장 · 폴더 ${found.dirs}곳${found.other ? ` · 그림이 아닌 파일 ${found.other}개는 건너뛰어요` : ''}${found.apart ? ' · 출력 폴더에는 넣은 폴더마다 제 이름으로 나눠 담고, 낱장 그림은 맨 위에 담아요' : ''}`;
     const back = out ? await resume() : 0,
       there = out && !back ? (await walk(out, [], [])).length : 0;
     if (mine !== scanNo) return;
@@ -245,13 +435,23 @@ window.OM_CUTBATCH = (() => {
         : there
           ? `이미 파일이 ${there}개 있는 폴더예요. 이름이 같은 결과는 덮어쓰니 빈 폴더를 권해요`
           : `결과와 기록(${REC_DIR})을 여기에만 써요`;
-    say('pickMsg', jobs.length ? '' : '원본 폴더에 그림이 없어요.', 'err');
+    say('pickMsg', jobs.length ? note : '원본에 그림이 없어요.', 'err');
     scanDone = mine;
     sync();
   }
-  // 원본 폴더의 그림 → 할 일 목록(읽기만 한다)
-  async function readSource(dir) {
-    const all = await walk(dir, [], []),
+  // 넣은 것 → 파일 자리 목록(읽기만 한다). apart = 폴더마다 제 이름 아래에 나눠 담는가
+  async function sourceFiles() {
+    const apart = !(sources.length === 1 && sources[0].kind === 'directory'),
+      all = [];
+    for (const s of sources) {
+      if (s.kind === 'directory') await walk(s.handle, apart ? [s.label] : [], all);
+      else all.push({ rel: s.label, handle: s.handle });
+    }
+    return { all, apart };
+  }
+  // 원본의 그림 → 할 일 목록
+  async function readSources() {
+    const { all, apart } = await sourceFiles(),
       pics = all.filter(f => PICS.test(f.rel)).sort((a, b) => a.rel.localeCompare(b.rel, 'ko', { numeric: true })),
       to = CHECK.plan(pics.map(f => f.rel)),
       list = [];
@@ -267,7 +467,8 @@ window.OM_CUTBATCH = (() => {
         ...fresh()
       });
     }
-    return { list, dirs: new Set(pics.map(f => f.rel.slice(0, Math.max(0, f.rel.lastIndexOf('/'))))).size, other: all.length - pics.length };
+    const dirs = new Set(pics.map(f => f.rel.slice(0, Math.max(0, f.rel.lastIndexOf('/'))))).size;
+    return { list, dirs, other: all.length - pics.length, apart: apart && sources.length > 0 };
   }
   const fresh = () => ({ state: 'wait', why: '', model: '', w: 0, h: 0, flags: [], marks: [], seen: '', ms: 0, at: '' });
   async function resume() {
@@ -302,7 +503,9 @@ window.OM_CUTBATCH = (() => {
   const WORK = (() => {
     let frame = null,
       on = null;
-    const post = m => frame.contentWindow.postMessage({ src: 'om-cut-host', ...m }, location.origin);
+    // 일꾼 창에만 들리게 그 창의 출처로 보낸다. 파일로 연 장(file://)은 출처가 없어서 가리지 못한다
+    const origin = () => new URL(env.worker, location.href).origin.replace(/^null$/, '*');
+    const post = m => frame.contentWindow.postMessage({ src: 'om-cut-host', ...m }, origin());
     window.addEventListener('message', e => {
       if (!frame || e.source !== frame.contentWindow || !e.data || e.data.src !== 'om-cut-guest' || !on) return;
       on(e.data);
@@ -484,7 +687,7 @@ window.OM_CUTBATCH = (() => {
       await dropOut(j.out);
       Object.assign(j, fresh());
     }
-    log(`${RUNS[kind].label} 시작: ${list.length}장 · 모델 「${MODELS[$('model').value]}」 · 원본 「${src.name}」 → 출력 「${out.name}」`);
+    log(`${RUNS[kind].label} 시작: ${list.length}장 · 모델 「${MODELS[$('model').value]}」 · 원본 「${sourceLabel()}」 → 출력 「${out.name}」`);
     $('prog').hidden = false;
     sync();
     tell();
@@ -696,13 +899,21 @@ window.OM_CUTBATCH = (() => {
 
   function mount(e) {
     env = e;
+    env.box.classList.add('cbatch');
+    env.box.innerHTML = HTML;
     if (!window.showDirectoryPicker) {
       $('noApi').hidden = false;
-      $('pickSrc').disabled = $('pickOut').disabled = true;
+      $('pickSrc').disabled = $('pickFiles').disabled = $('pickOut').disabled = true;
       return;
     }
-    $('pickSrc').onclick = () => pick('src');
-    $('pickOut').onclick = () => pick('out');
+    $('pickSrc').onclick = pickDir;
+    $('pickFiles').onclick = pickFiles;
+    $('pickOut').onclick = pickOut;
+    $('srcs').onclick = ev => {
+      const b = ev.target.closest('[data-drop]');
+      if (b && !running) dropSource(b.dataset.drop);
+    };
+    bindDrop(env.box);
     $('runTrial').onclick = () => run('trial');
     $('runAll').onclick = () => run('all');
     $('runFail').onclick = () => run('fail');

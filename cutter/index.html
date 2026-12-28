@@ -7,7 +7,8 @@
 <!-- 11-28 망령 「포트레이트 따기 … 세션노트/웹툴/로그 정리기에 곧바로 연계」 · 「일단 그렇게 해봐」:
      PC 의 드롭박스 업로더 화면(업로더 화면.html)에서 「포트레이트 따기」 탭만 떼어 온 것. 도우미 없이 브라우저에서만 돈다.
      도구(웹툴 등)가 js/cutter.js 로 이 장을 안에 띄우면(?embed=1) 「이 그림 쓰기」로 자른 그림을 그 칸에 돌려준다.
-     화면과 동작은 js/cut_core.js · js/cut_tidy.js(그림 계산) · css/cut.css 한 벌(업로더 화면에도 같은 것이 들어간다). 이 장은 그것을 띄우고 바깥 도구와 말을 주고받는 일만 한다. -->
+     화면과 동작은 js/cut_core.js · js/cut_tidy.js(그림 계산) · css/cut.css 한 벌(업로더 화면에도 같은 것이 들어간다). 이 장은 그것을 띄우고 바깥 도구와 말을 주고받는 일만 한다.
+     12-28 망령 「이 배경 지우기는 업로더에도 첨부해줄래? 굳이 이렇게 따로 뺄게 아니라」: 「폴더 통째로 배경 지우기」 는 따로 있던 장을 없애고 이 장의 탭으로 뜬다(js/cut_batch.js · js/cut_check.js · css/cut_batch.css). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -55,8 +56,7 @@ body.embed main{padding-top:8px}
 body.embed header{display:none}
 body.embed #upTabs{display:none}
 /* 12-25 업로더 장: 위의 탭 · BGM 올리기 · 받은 것 (동작은 js/up_page.js) */
-body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{display:none} body.tool #toBatch{display:none}
-.uptabs a{align-self:center;margin-left:6px;color:var(--accent)}
+body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{display:none} body.tool [data-uptab="upBatch"]{display:none}
 .uptabs{display:flex;gap:4px;flex-wrap:wrap}
 .uptabs button{background:transparent;color:var(--muted);border-color:var(--line)}
 .uptabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -76,6 +76,7 @@ body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{dis
 .upthumbs>span{grid-column:1/-1}
 </style>
 <link rel="stylesheet" href="../css/cut.css?v=202612281720rt">
+<link rel="stylesheet" href="../css/cut_batch.css?v=202612290010bt">
 </head>
 <body>
 <main>
@@ -84,7 +85,7 @@ body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{dis
       <button type="button" role="tab" data-uptab="cutter" aria-selected="true">포트레이트 따기</button>
       <button type="button" role="tab" data-uptab="upBgm" aria-selected="false">BGM · 파일 올리기</button>
       <button type="button" role="tab" data-uptab="upBox" aria-selected="false">받은 것<span id="upBoxN"></span></button>
-      <a class="small" id="toBatch" href="batch.html">폴더 통째로 배경 지우기</a>
+      <button type="button" role="tab" data-uptab="upBatch" aria-selected="false">폴더 통째로 배경 지우기</button>
     </nav>
   </header>
   <div class="usebar" id="useBar" hidden>
@@ -97,15 +98,18 @@ body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{dis
   <section class="panel" id="cutter"></section>
   <section class="panel" id="upBgm" hidden></section>
   <section class="panel" id="upBox" hidden></section>
+  <div id="upBatch" hidden></div>
 </main>
 <script src="../js/standee.js?v=202612250730up"></script>
 <script src="../js/cut_tidy.js?v=202612282200bt"></script>
 <script src="../js/dbxhelp.js?v=202612281658mk"></script>
 <script src="../js/model_keep.js?v=202612281650mk"></script>
-<script src="../js/cut_core.js?v=202612282200bt"></script>
+<script src="../js/cut_core.js?v=202612290010bt"></script>
 <script src="../js/inbox.js?v=202611281300ib"></script>
 <script src="../js/dbxweb.js?v=202612250810up"></script>
 <script src="../js/up_page.js?v=202612250825up"></script>
+<script src="../js/cut_check.js?v=202612290010bt"></script>
+<script src="../js/cut_batch.js?v=202612290010bt"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -114,7 +118,7 @@ const EMBED = ARG.has('embed') && window.parent !== window;
 // 12-25: 세션 노트 · 4판 제작기의 「업로더」 탭이 이 장을 통째로 띄울 때(?tool=notes|d4e · &theme=dark|light). 그때 「보내기」는 받은 그림에 담기만 한다
 const TOOL = EMBED ? '' : ARG.get('tool') || '';
 if (ARG.get('theme')) document.documentElement.dataset.theme = ARG.get('theme');
-// 12-28: 폴더 통째로 지우기(batch.html)가 일꾼으로 안에 띄울 때(?guest=1&auto=1). 하던 그림 · 저장 설정과 섞이지 않게 설정을 이 창 안에서만 들고 그림도 기억하지 않는다
+// 12-28: 「폴더 통째로 배경 지우기」 탭이 이 장을 일꾼으로 안에 띄울 때(?guest=1&auto=1). 하던 그림 · 저장 설정과 섞이지 않게 설정을 이 창 안에서만 들고 그림도 기억하지 않는다
 // → 늘 처음 설정(원본 크기 · PNG · 꾸밈 없음)으로 돌려준다
 const AUTO = ARG.has('auto') && window.parent !== window;
 const held = new Map();
@@ -133,6 +137,7 @@ async function toWebtool(make){
   for (const f of await make()) await window.OM_INBOX.add({ kind: 'image', title: f.name, blob: f.blob });
   if (win) win.location = '../inbox.html'; else CUT.msg('작은 창이 막혔어요. 주소창 오른쪽에서 팝업을 허용하고 다시 눌러 주세요.', 'err');
 }
+const TABS = ['cutter', 'upBgm', 'upBox', 'upBatch'];
 let showTab = () => {};
 async function toBox(make){
   let n = 0;
@@ -145,15 +150,16 @@ let UP = null;
 if (AUTO) document.body.classList.add('embed');
 else if (!EMBED){
   UP = window.OM_UP.mount({ ls, tool: TOOL, dropTarget });
+  window.OM_CUTBATCH.mount({ box: $('upBatch'), worker: './index.html?guest=1&auto=1&v=202612290010bt' });
   if (TOOL){ document.body.classList.add('tool'); $('sendOne').textContent = '받은 그림에 담기'; $('sendSet').textContent = '고른 설정으로 받은 그림에 담기'; }
   showTab = id => {
-    ['cutter', 'upBgm', 'upBox'].forEach(k => { $(k).hidden = k !== id; });
+    TABS.forEach(k => { $(k).hidden = k !== id; });
     $('upTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.uptab === id ? 'true' : 'false'));
     if (id === 'upBgm') UP.help();
     if (id === 'upBox') UP.showBox();
   };
   $('upTabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.uptab); };
-  if (['upBgm', 'upBox'].includes(ARG.get('tab'))) showTab(ARG.get('tab'));
+  if (TABS.includes(ARG.get('tab'))) showTab(ARG.get('tab'));
 }
 
 // ---------- 도구 안에 띄웠을 때(?embed=1): 같은 사이트의 바깥 창과만 말한다

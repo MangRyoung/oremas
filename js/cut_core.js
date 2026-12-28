@@ -3317,7 +3317,7 @@ self.onmessage = async ({ data: m }) => {
                     연 창: { src: 'om-cut-host', t: 'files', files, label, work, model | 'got', ok, why } — 'file' 하나마다 'got' 을 기다린다
        'file' 의 bg = 배경을 어떻게 했나('done' 지움 · 'had' 처음부터 없었음 · 'none' 못 지움), low = 고른 모델 대신 쓴 모델, why = 못 지운 까닭 */
     /* 12-28 망령 「원본 폴더와 출력 폴더만 고르면 끝까지 도는 완성판」: work 'auto' 로 맡긴 그림은 한 장씩 배경을 지워 바로 돌려준다
-       (폴더 통째로 지우기 cutter/batch.html 이 이 장을 안에 띄워 쓴다 — 그래서 연 창이 없으면 바깥 창을 본다). 한 장이 안 돼도 멈추지 않고 bg 'none' 으로 알린다.
+       (「폴더 통째로 배경 지우기」 탭 js/cut_batch.js 가 이 장을 안에 띄워 쓴다 — 그래서 연 창이 없으면 바깥 창을 본다). 한 장이 안 돼도 멈추지 않고 bg 'none' 으로 알린다.
        지우는 동안의 안내 글은 'note' 로 알려서, 바깥 창이 멈춘 것인지 오래 걸리는 것인지 가릴 수 있다 */
     const GUEST = (() => {
       const host = new URLSearchParams(location.search).has('guest') ? window.opener || (window.parent !== window ? window.parent : null) : null;
