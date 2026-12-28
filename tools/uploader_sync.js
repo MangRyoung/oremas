@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 망령 PC 의 「업로더 화면.html」(저장소 밖)에 포트레이트 따기 한 벌을 옮겨 넣는다 (2026-12-22).
-   업로더는 인터넷이 없어도 열려야 해서 파일 하나에 다 들어 있다 — 고치는 곳은 이 저장소의 네 파일이고, 업로더 화면에는 이 스크립트로만 넣는다.
+   업로더는 인터넷이 없어도 열려야 해서 파일 하나에 다 들어 있다 — 고치는 곳은 이 저장소의 파일들(아래 PARTS)이고, 업로더 화면에는 이 스크립트로만 넣는다.
    쓰는 법:  node tools/uploader_sync.js "<업로더 화면.html>"          옮겨 넣기
              node tools/uploader_sync.js "<업로더 화면.html>" --check  같은지만 보기 (다르면 오류로 끝난다) */
 const fs = require('fs');
@@ -14,6 +14,8 @@ const PARTS = [
   },
   { src: 'js/standee.js', from: '<script id="lib-standee">\n', to: '</script>' },
   { src: 'js/cut_tidy.js', from: '<script id="lib-tidy">\n', to: '</script>' },
+  { src: 'js/dbxhelp.js', from: '<script id="lib-dbxhelp">\n', to: '</script>' },
+  { src: 'js/model_keep.js', from: '<script id="lib-keep">\n', to: '</script>' },
   { src: 'js/cut_core.js', from: '<script id="lib-cut">\n', to: '</script>' }
 ];
 

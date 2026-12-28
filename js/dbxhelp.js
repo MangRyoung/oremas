@@ -3,7 +3,9 @@
    도우미가 유튜브를 받거나 파일을 받아 드롭박스에 올리고 링크를 돌려준다 — 드롭박스 연결 정보는 도우미 밖으로 나오지 않는다.
    도우미가 꺼져 있으면 info() 가 null · 나머지는 알아듣는 말로 오류를 던진다. */
 window.OM_DBXHELP = (() => {
-  const BASE = 'http://localhost:5078';
+  // 도우미가 띄운 업로더 화면(같은 주소)에서는 제 주소로 부른다
+  const HERE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port === '5078';
+  const BASE = HERE ? '' : 'http://localhost:5078';
   const OFF = '드롭박스 업로더가 꺼져 있다 — PC 에서 「드롭박스 업로더.bat」을 켠 뒤 다시';
   const BLOCKED = '브라우저가 이 PC 의 업로더를 부르지 못하게 막아 뒀다 — 주소창 왼쪽 아이콘에서 「로컬 네트워크」(기기의 앱) 접근을 허용으로';
   const YT_RE = /^https?:\/\/(?:[\w-]+\.)?(?:youtube\.com|youtu\.be)\//i;
@@ -88,5 +90,20 @@ window.OM_DBXHELP = (() => {
   /* 파일 이름 → 곡 제목 (확장자 뗀 것) */
   const titleOf = name => String(name || '').replace(/\.[A-Za-z0-9]{2,5}$/, '');
 
-  return { isYoutube, info, fromUrl, fromFile, titleOf };
+  /* 12-28 망령 「정밀 모델을 … 연동된 폴더 어딘가에 넣어서 한번에 찾게 하지?」: 도우미 폴더의 「모델」 에 둔 배경 지우기 모델(도우미 7판부터, 쓰는 곳은 js/model_keep.js).
+     묻지 않은 허락 창이 뜨지 않게, 브라우저가 이 PC 의 도우미를 부르도록 이미 허락해 둔 때만 부른다. 꺼져 있거나 옛 판이면 조용히 null · false */
+  async function modelCall(name, more, opt) {
+    if (!HERE && !['granted', ''].includes(await localPerm())) return null;
+    const url = BASE + '/api/model?name=' + encodeURIComponent(name) + (more || '');
+    const r = await fetch(url, Object.assign({ headers: { 'X-Uploader': '1' } }, opt || {})).catch(() => null);
+    return r && r.ok ? r : null;
+  }
+  const model = name => modelCall(name);
+  async function keepModel(name, blob) {
+    const has = await modelCall(name, '&head=1');
+    if (has && (await has.json().catch(() => ({}))).size === blob.size) return true;
+    return !!(await modelCall(name, '&size=' + blob.size, { method: 'POST', body: blob }));
+  }
+
+  return { isYoutube, info, fromUrl, fromFile, titleOf, model, keepModel };
 })();

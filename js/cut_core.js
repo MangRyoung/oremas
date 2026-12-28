@@ -1,5 +1,5 @@
 /* 포트레이트 따기 한 벌 — 화면(HTML)과 동작. 쓰는 곳: oremas/cutter/index.html, 그리고 망령 PC 의 「업로더 화면.html」(통째로 들어 있다).
-   고칠 때는 이 파일 · js/cut_tidy.js(그림 계산) · css/cut.css · js/standee.js 만 고치고 `node tools/uploader_sync.js "<업로더 화면.html>"` 로 업로더 화면에 옮긴다.
+   고칠 때는 이 파일 · js/cut_tidy.js(그림 계산) · js/model_keep.js(모델 받기 · 보관) · css/cut.css · js/standee.js 만 고치고 `node tools/uploader_sync.js "<업로더 화면.html>"` 로 업로더 화면에 옮긴다.
    12-22 망령 「업로더 ui/기능/조작 … bgm도 포트레이트도 양쪽 다」: 두 벌이던 코드를 하나로 모으고 되돌리기 · 기억하기 · 자주 쓰는 설정 · 붓을 더함.
    OM_CUT.mount(box, env) → { addFiles, makeBlob, outName, cur, all, msg, setFiles, setShape }
    12-28 망령 「이 도구(에셋 정리 도구) 기능들을 적절히 추가해서 UI / 조작 / 편의성 모두 다 개선」: 할 일을 두 화면(자르기 · 모양 / 배경 · 조각 지우기)으로 나누고,
@@ -1153,7 +1153,7 @@ window.OM_CUT = (() => {
 
     // ----- 배경 지우기: AI 모델(ONNX)로 마스크를 만들어 원본에 투명도를 입힘
     // 무거운 계산은 별도 일꾼(Web Worker)에서 돌려서 화면이 멈추지 않음. 그림은 이 PC 밖으로 보내지 않음.
-    // 모델은 처음 한 번 받아 브라우저 저장소(Cache Storage)에 보관.
+    // 모델은 처음 한 번만 받는다 — 받기 · 보관 · 이어 받기는 js/model_keep.js(OM_MODELKEEP).
     const BG = (() => {
       const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/';
       const HF = 'https://huggingface.co/';
@@ -1298,47 +1298,8 @@ self.onmessage = async ({ data: m }) => {
           worker.postMessage({ ...m, id }, transfer || []);
         });
       }
-      async function getFile(url) {
-        const r = await fetch(url).catch(() => null);
-        if (!r || !r.ok) throw new Error(`AI 모델을 받지 못했어요 (${r ? 'HTTP ' + r.status : '인터넷 연결을 확인해 주세요'}).`);
-        return r;
-      }
-      async function modelBytes(m) {
-        let cache = null;
-        try {
-          cache = await caches.open('bg-models-v1');
-          const hit = await cache.match(m.url);
-          if (hit) return new Uint8Array(await hit.arrayBuffer());
-        } catch {
-          cache = null;
-        }
-        const r = await getFile(m.url);
-        const total = +r.headers.get('content-length') || m.size,
-          rd = r.body.getReader(),
-          parts = [];
-        let got = 0;
-        for (;;) {
-          const { done, value } = await rd.read();
-          if (done) break;
-          parts.push(value);
-          got += value.length;
-          prog(Math.min(1, got / total));
-          msg(`「${m.label}」 모델 받는 중… ${Math.round(got / 1e6)} / ${Math.round(total / 1e6)}MB (처음 한 번만)`);
-        }
-        const buf = new Uint8Array(got);
-        let o = 0;
-        for (const c of parts) {
-          buf.set(c, o);
-          o += c.length;
-        }
-        if (cache)
-          try {
-            await cache.put(m.url, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }));
-          } catch {}
-        return buf;
-      }
       async function graphBytes(m) {
-        const b = new Uint8Array(await (await getFile(m.graph)).arrayBuffer());
+        const b = new Uint8Array(await (await OM_MODELKEEP.small(m.graph)).arrayBuffer());
         if (b[0] !== 0x1f || b[1] !== 0x8b) return b.buffer; // 서버가 이미 풀어서 준 것
         return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       }
@@ -1365,7 +1326,7 @@ self.onmessage = async ({ data: m }) => {
         const m = MODELS[id];
         msg(`「${m.label}」 모델 준비 중…`);
         prog(-1);
-        const bytes = await modelBytes(m);
+        const bytes = await OM_MODELKEEP.bytes(m, { say: msg, prog });
         msg(`「${m.label}」 모델 여는 중… (처음엔 몇 초 걸려요)`);
         prog(-1);
         const graph = m.graph && (await graphBytes(m));
