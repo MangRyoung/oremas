@@ -1279,7 +1279,10 @@ self.onmessage = async ({ data: m }) => {
         gpuName = '',
         idleT = 0;
       const pend = new Map(),
-        queue = [];
+        queue = [],
+        waiters = [];
+      // 줄 선 그림이 다 끝날 때를 기다린다(맡은 그림을 스스로 지워 돌려줄 때)
+      const idle = () => (running ? new Promise(res => waiters.push(res)) : Promise.resolve());
       const msg = (t, kind) => {
         $('cutMsg').textContent = '';
         $('bgMsg').textContent = t || '';
@@ -1659,7 +1662,8 @@ self.onmessage = async ({ data: m }) => {
             base = '';
             fail++;
             pass.delete(it);
-            msg(e.message || String(e), 'err');
+            it.why = e.message || String(e);
+            msg(it.why, 'err');
             console.error(e);
             if (/받지 못|멈췄/.test(e.message || '')) dropQueue();
           }
@@ -1672,6 +1676,7 @@ self.onmessage = async ({ data: m }) => {
         renderStrip();
         sync();
         if (ok) msg(`${ok}장 배경을 지웠어요${fail ? `, ${fail}장은 실패했어요` : ''}. ${howDone(last)}`, fail ? 'err' : 'ok');
+        waiters.splice(0).forEach(res => res());
       }
       // 무엇으로 지웠는지 한 줄 — 고른 모델이 안 돌아 다른 것으로 지웠으면 까닭까지
       function howDone(r) {
@@ -1770,7 +1775,7 @@ self.onmessage = async ({ data: m }) => {
         co.bgAuto = e.target.checked;
         ls.set('bgAuto', co.bgAuto ? '1' : '');
       };
-      return { run, sync, compose, msg, prog, busy: () => running };
+      return { run, idle, sync, compose, msg, prog, busy: () => running };
     })();
 
     // ----- 스탠디 설정
@@ -3308,11 +3313,16 @@ self.onmessage = async ({ data: m }) => {
     /* 12-28 망령 「기존 업로더랑 연계하는 기능도 제대로 넣어둬 배경제거하고 에셋정리기 하기 편하게」: 다른 창이 이 장을 ?guest 로 열고 그림을 맡기면 받아서 열고,
        다듬은 뒤 「돌려주기」 로 지금 저장 설정 그대로 한 장씩 돌려준다(나나시코 「그림 고르기」 도구 — PC 의 파일로 연 장이라 주소가 달라도 받는다).
        맡은 그림에는 guest 표시('new' 맡음 · 'sent' 돌려줌)를 해서 하던 그림과 섞이지 않고, 다음 묶음이 오면 이미 돌려준 것은 띠에서 뺀다.
-       주고받는 말 — 이 장: { src: 'om-cut-guest', t: 'ready' | 'took', n | 'file', name, orig, i, n, blob | 'done', n }
-                    연 창: { src: 'om-cut-host', t: 'files', files, label, work | 'got', ok, why } — 'file' 하나마다 'got' 을 기다린다 */
+       주고받는 말 — 이 장: { src: 'om-cut-guest', t: 'ready' | 'took', n | 'file', name, orig, i, n, blob, bg, low, why | 'done', n | 'note', text }
+                    연 창: { src: 'om-cut-host', t: 'files', files, label, work, model | 'got', ok, why } — 'file' 하나마다 'got' 을 기다린다
+       'file' 의 bg = 배경을 어떻게 했나('done' 지움 · 'had' 처음부터 없었음 · 'none' 못 지움), low = 고른 모델 대신 쓴 모델, why = 못 지운 까닭 */
+    /* 12-28 망령 「원본 폴더와 출력 폴더만 고르면 끝까지 도는 완성판」: work 'auto' 로 맡긴 그림은 한 장씩 배경을 지워 바로 돌려준다
+       (폴더 통째로 지우기 cutter/batch.html 이 이 장을 안에 띄워 쓴다 — 그래서 연 창이 없으면 바깥 창을 본다). 한 장이 안 돼도 멈추지 않고 bg 'none' 으로 알린다.
+       지우는 동안의 안내 글은 'note' 로 알려서, 바깥 창이 멈춘 것인지 오래 걸리는 것인지 가릴 수 있다 */
     const GUEST = (() => {
-      const host = new URLSearchParams(location.search).has('guest') ? window.opener : null;
-      const WAIT = 30000;
+      const host = new URLSearchParams(location.search).has('guest') ? window.opener || (window.parent !== window ? window.parent : null) : null;
+      const WAIT = 30000,
+        NOTE_EVERY = 700;
       let to = '*',
         label = '보낸 곳',
         busy = false,
@@ -3354,6 +3364,7 @@ self.onmessage = async ({ data: m }) => {
           'ok'
         );
         say({ t: 'took', n });
+        if (m.work === 'auto') auto(m.model);
       }
       const answer = () =>
         new Promise((res, rej) => {
@@ -3365,8 +3376,9 @@ self.onmessage = async ({ data: m }) => {
         if (m.ok === false) wait.rej(new Error(String(m.why || '보낸 창이 저장하지 못했어요.')));
         else wait.res();
       }
-      async function back() {
-        const list = mine();
+      const bgOf = it => (it.mask ? 'done' : it.srcAlpha ? 'had' : 'none');
+      // list 를 한 장씩 돌려준다. first 가 있으면 돌려주기 전에 그 장에 먼저 한다(스스로 배경 지우기)
+      async function give(list, first) {
         if (busy || !list.length) return;
         if (host.closed) return cutMsg('그림을 보낸 창이 닫혀 있어요. 「전부 저장」 으로 저장해 주세요.', 'err');
         busy = true;
@@ -3374,9 +3386,11 @@ self.onmessage = async ({ data: m }) => {
         const used = new Set();
         try {
           for (const [i, it] of list.entries()) {
+            if (first) await first(it);
             BG.prog(i / list.length);
             cutMsg(`돌려주는 중 ${i + 1} / ${list.length}`);
-            say({ t: 'file', name: freeName(outName(it), used), orig: it.orig, i, n: list.length, blob: await makeBlob(it) });
+            const how = { bg: bgOf(it), low: it.low || '', why: it.why || '' };
+            say({ t: 'file', name: freeName(outName(it), used), orig: it.orig, i, n: list.length, ...how, blob: await makeBlob(it) });
             await answer();
             it.guest = 'sent';
           }
@@ -3390,6 +3404,24 @@ self.onmessage = async ({ data: m }) => {
         busy = false;
         sync();
         settle();
+      }
+      const back = () => give(mine());
+      async function auto(model) {
+        if ([...$('bgModel').options].some(o => o.value === model)) $('bgModel').value = model;
+        let told = '';
+        const noteT = setInterval(() => {
+          const text = $('bgMsg').textContent || $('cutMsg').textContent;
+          if (text !== told) say({ t: 'note', text: (told = text) });
+        }, NOTE_EVERY);
+        await give(
+          imgs.filter(it => it.guest === 'new'),
+          async it => {
+            if (it.srcAlpha) return;
+            BG.run([it]);
+            await BG.idle();
+          }
+        );
+        clearInterval(noteT);
       }
       const ON = { files: take, got: onGot };
       function open() {

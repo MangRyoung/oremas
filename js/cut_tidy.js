@@ -1,7 +1,8 @@
 /* 포트레이트 따기의 그림 계산 한 벌 — 떨어진 조각 찾기 · 흰 외곽선 · 또렷하게 줄이기. 화면은 js/cut_core.js 에.
    12-28 망령 「업로더에 이 도구 기능들을 적절히 추가해서 UI / 조작 / 편의성 모두 다 개선」: 망령의 「에셋 정리 도구.html」 계산을 옮긴 것.
    외곽선은 기존 에셋(outline5.py)과 같은 결과여야 하니 숫자를 바꾸지 않는다.
-   OM_TIDY.pieces(alpha, w, h) · line(ImageData, 두께, [r,g,b]) · lined(ImageData) · shrink(ImageData, W, H) · unmix(RGBA, W, H) */
+   OM_TIDY.pieces(alpha, w, h) · line(ImageData, 두께, [r,g,b]) · lined(ImageData) · shrink(ImageData, W, H) · unmix(RGBA, W, H)
+   distance(on, w, h) · label(on, w, h) 는 지운 결과의 가장자리 검사(js/cut_check.js)도 쓴다 */
 'use strict';
 window.OM_TIDY = (() => {
   const BIG = 0.008; // 그림 넓이의 0.8% 보다 크면 떨어진 무기일 수 있다(기존 에셋의 이펙트는 0.6% 이하)
@@ -402,5 +403,5 @@ window.OM_TIDY = (() => {
     for (let i = 0; i < n; i++) if (al[i] > 0 && al[i] < 1) for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.round(F[i * 3 + c]);
   }
 
-  return { pieces, line, lined, shrink, unmix };
+  return { pieces, line, lined, shrink, unmix, distance, label };
 })();
