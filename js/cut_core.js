@@ -1,34 +1,67 @@
 /* 포트레이트 따기 한 벌 — 화면(HTML)과 동작. 쓰는 곳: oremas/cutter/index.html, 그리고 망령 PC 의 「업로더 화면.html」(통째로 들어 있다).
-   고칠 때는 이 파일 · css/cut.css · js/standee.js 만 고치고 `node tools/uploader_sync.js "<업로더 화면.html>"` 로 업로더 화면에 옮긴다.
+   고칠 때는 이 파일 · js/cut_tidy.js(그림 계산) · css/cut.css · js/standee.js 만 고치고 `node tools/uploader_sync.js "<업로더 화면.html>"` 로 업로더 화면에 옮긴다.
    12-22 망령 「업로더 ui/기능/조작 … bgm도 포트레이트도 양쪽 다」: 두 벌이던 코드를 하나로 모으고 되돌리기 · 기억하기 · 자주 쓰는 설정 · 붓을 더함.
    OM_CUT.mount(box, env) → { addFiles, makeBlob, outName, cur, all, msg, setFiles, setShape }
+   12-28 망령 「이 도구(에셋 정리 도구) 기능들을 적절히 추가해서 UI / 조작 / 편의성 모두 다 개선」: 할 일을 두 화면(자르기 · 모양 / 배경 · 조각 지우기)으로 나누고,
+   여러 장에 한꺼번에 하는 단추는 그림 띠 바로 아래 한 줄(bulkBar)에 모았다 — 구석에 두면 없는 줄 안다(「일괄 배경 지우기 기능 없어?」).
      env = { ls: {get,set}, open(): 이 화면을 앞으로, isOpen(), dropTarget(node, {files}), send(files)|null: 웹툴로 보내기, keep: 그림을 이 브라우저에 기억할지 } */
 'use strict';
 window.OM_CUT = (() => {
   const HTML = `
-    <div class="row" style="justify-content:space-between">
-      <h2>포트레이트 따기</h2>
-      <span class="small muted" id="cutSub">그림을 붙여넣거나(Ctrl+V) 끌어다 놓고, 잘라서 저장하거나 웹툴로 보내요</span>
-    </div>
     <div class="cut" id="cutBox">
       <div class="cut-main">
         <div class="strip" id="cutThumbs"><button class="add" id="cutAdd" type="button">+ 이미지<br>불러오기</button></div>
+        <div class="bulk" id="bulkBar">
+          <b id="bulkN">모든 그림에 한꺼번에</b>
+          <button type="button" class="quiet" id="bgAll">배경 지우기</button>
+          <button type="button" class="quiet" id="bgStop" hidden>멈추기</button>
+          <button type="button" class="quiet" id="pcAll" title="몸에서 떨어진 조각을 모아 보여 주고, 고른 것만 지워요">조각 지우기</button>
+          <button type="button" class="quiet" id="bulkSave">전부 저장 <small id="bulkSaveAs"></small></button>
+          <label class="chk"><input type="checkbox" id="bgAuto"> 불러오면 배경 바로 지우기</label>
+        </div>
+        <div class="cutstat"><progress id="bgProg" max="1" value="0" hidden></progress><p class="msg" id="bgMsg" role="status"></p><p class="msg" id="cutMsg" role="status"></p></div>
         <div class="cutbar">
+          <div class="seg" id="workSeg" role="group" aria-label="할 일">
+            <button type="button" data-v="crop" aria-pressed="true">자르기 · 모양</button>
+            <button type="button" data-v="trim" aria-pressed="false">배경 · 조각 지우기</button>
+          </div>
+          <span class="sp"></span>
           <button type="button" class="tiny" id="undoBtn" title="방금 한 일 되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
           <button type="button" class="tiny" id="redoBtn" title="되돌린 것 다시 하기 (Ctrl+Shift+Z)">↷ 다시</button>
-          <button type="button" class="tiny" id="dupBtn" title="이 그림에서 다른 곳을 하나 더 따기 (D)">같은 그림 하나 더</button>
-          <span class="sp"></span>
+          <button type="button" class="tiny" id="dupBtn" title="같은 그림을 하나 더 두고 다른 곳을 따요 (D)">복제</button>
           <button type="button" class="tiny" id="clearAll">모두 빼기</button>
         </div>
-        <canvas id="cutStage" aria-label="자르기 판. 드래그로 이동, 휠로 확대"></canvas>
-        <div class="keys">
-          <span><kbd>드래그</kbd> 이동</span><span><kbd>휠</kbd>·<kbd>핀치</kbd> 확대</span><span><kbd>Shift</kbd>+<kbd>휠</kbd> 미세 확대</span><span><kbd>←↑→↓</kbd> 미세 이동</span>
-          <span><kbd>Q</kbd><kbd>E</kbd> 회전</span><span><kbd>[</kbd><kbd>]</kbd> 이전·다음</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기</span><span><kbd>D</kbd> 같은 그림 하나 더</span>
+        <div class="cutbar only-trim">
+          <div class="seg" id="brushSeg" role="group" aria-label="지우는 도구">
+            <button type="button" data-v="" aria-pressed="true" title="분홍 조각을 눌러 지워요 (1)">조각 누르기</button>
+            <button type="button" data-v="erase" aria-pressed="false" title="문질러 지워요 (2)">지우개</button>
+            <button type="button" data-v="keep" aria-pressed="false" title="지운 곳을 문질러 되살려요 (3)">되살리기</button>
+          </div>
+          <label class="chk" id="brushOpt" hidden>크기 <input type="range" id="brushSize" min="4" max="200" value="40" aria-label="붓 크기"><span class="num" id="brushV"></span></label>
+          <span class="small" id="trimHint"></span>
         </div>
-        <p class="small muted">핀터레스트 등에서 이미지 복사 후 Ctrl+V로 바로 붙여넣을 수 있어요. 이 칸에 끌어다 놓아도 돼요.</p>
+        <div class="stagebox">
+          <canvas id="cutStage" aria-label="그림 판"></canvas>
+          <button type="button" class="tiny only-trim" id="trimFit" title="그림 전체가 보이게 (0)">화면에 맞추기</button>
+          <div class="grounds" id="groundSeg" role="group" aria-label="그림 아래 바탕색 — 저장되는 그림에는 안 들어가요">
+            <button type="button" data-v="" aria-pressed="true" title="바탕: 체크무늬" aria-label="체크무늬 바탕"></button>
+            <button type="button" data-v="#55585d" aria-pressed="false" title="바탕: 회색" aria-label="회색 바탕"></button>
+            <button type="button" data-v="#111214" aria-pressed="false" title="바탕: 검정 — 흰 찌꺼기가 잘 보여요" aria-label="검정 바탕"></button>
+            <button type="button" data-v="#3f9a5f" aria-pressed="false" title="바탕: 초록 — 흰 옷 · 회색 머리의 구멍이 잘 보여요" aria-label="초록 바탕"></button>
+          </div>
+        </div>
+        <div class="keys only-crop">
+          <span><kbd>드래그</kbd> 이동</span><span><kbd>휠</kbd>·<kbd>핀치</kbd> 확대</span><span><kbd>Shift</kbd>+<kbd>휠</kbd> 미세 확대</span><span><kbd>←↑→↓</kbd> 미세 이동</span>
+          <span><kbd>Q</kbd><kbd>E</kbd> 회전</span><span><kbd>[</kbd><kbd>]</kbd> 이전·다음</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기</span><span><kbd>D</kbd> 복제</span>
+        </div>
+        <div class="keys only-trim">
+          <span><kbd>1</kbd> 조각</span><span><kbd>2</kbd> 지우개</span><span><kbd>3</kbd> 되살리기</span><span><kbd>[</kbd><kbd>]</kbd> 붓 크기</span><span><kbd>Alt</kbd> 붓 반대로</span>
+          <span><kbd>휠</kbd>·<kbd>핀치</kbd> 확대</span><span><kbd>오른쪽 버튼</kbd>·<kbd>Space</kbd> 끌기 이동</span><span><kbd>←</kbd><kbd>→</kbd> 이전·다음</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기</span>
+        </div>
+        <p class="small muted">여러 장이나 폴더째로 끌어다 놓아도 돼요. 핀터레스트 등에서 이미지를 복사했으면 Ctrl+V. 원본 파일은 바뀌지 않아요.</p>
       </div>
       <div class="cut-side">
-        <div class="col">
+        <div class="col only-crop">
           <div class="grp">
             <span class="label">모양</span>
             <div class="seg" id="shapeSeg">
@@ -40,7 +73,8 @@ window.OM_CUT = (() => {
               <button type="button" data-v="p23" aria-pressed="false">2:3</button>
               <button type="button" data-v="stand" aria-pressed="false" title="아치 액자와 받침에 세우고, 인물만 액자 밖으로 나오게 해요">스탠디</button>
             </div>
-            <span class="label">가로 크기(px)</span>
+            <div class="row"><span class="label">크기(px)</span>
+              <div class="seg" id="bySeg" role="group" aria-label="크기를 맞출 쪽"><button type="button" data-v="w" aria-pressed="true">가로</button><button type="button" data-v="h" aria-pressed="false">높이</button></div></div>
             <div class="seg" id="sizeSeg">
               <button type="button" data-v="0" aria-pressed="true">원본</button>
               <button type="button" data-v="128" aria-pressed="false">128</button>
@@ -99,8 +133,26 @@ window.OM_CUT = (() => {
             <span class="label">배경과 테두리</span>
             <label class="chk"><input type="checkbox" id="bgOn"> 배경 채우기 <input type="color" id="bgCol" value="#2b3440"></label>
             <label class="chk"><input type="checkbox" id="ringOn"> 테두리 <input type="color" id="ringCol" value="#2350d8"></label>
-            <div class="row"><label for="ringW" class="small muted">테두리 두께</label><span class="num" id="ringWV">4%</span></div>
-            <input type="range" id="ringW" min="1" max="15" value="4">
+            <div class="grp" id="ringWBox" hidden>
+              <div class="row"><label for="ringW" class="small muted">테두리 두께</label><span class="num" id="ringWV">4%</span></div>
+              <input type="range" id="ringW" min="1" max="15" value="4">
+            </div>
+            <label class="chk" title="인물 둘레를 따라 두르는 선이에요. 배경이 투명한 그림에만 들어가요"><input type="checkbox" id="lineOn"> 인물 외곽선 <input type="color" id="lineCol" value="#ffffff"></label>
+            <div class="grp" id="lineBox" hidden>
+              <div class="row"><label for="lineW" class="small muted">외곽선 두께</label><span class="num" id="lineWV">6px</span></div>
+              <input type="range" id="lineW" min="1" max="20" value="6">
+              <label class="chk"><input type="checkbox" id="lineSkip"> 이 그림에는 넣지 않기</label>
+              <span class="small muted" id="lineNote"></span>
+            </div>
+          </div>
+        </div>
+        <div class="col only-trim">
+          <div class="grp" id="pcBox">
+            <span class="label">떨어진 조각</span>
+            <p class="small" id="pcInfo"></p>
+            <button type="button" id="pcOne">이 그림의 조각 지우기</button>
+            <button type="button" class="quiet" id="pcAll2">모든 그림에서 골라 지우기</button>
+            <p class="small muted">판에서 분홍 조각을 하나씩 눌러 지워도 돼요. 귀걸이나 놓친 무기까지 지웠으면 되돌리거나 「되살리기」로 문질러요.</p>
           </div>
           <div class="grp" id="bgBox">
             <span class="label">배경 지우기 · 이 PC에서 처리</span>
@@ -109,24 +161,11 @@ window.OM_CUT = (() => {
                 <option value="anime">애니·일러스트용 (스탠딩 권장)</option>
                 <option value="photo">실사 사진용</option>
               </select>
-              <div class="row" style="flex-wrap:nowrap"><button type="button" id="bgOne" style="flex:1">이 장 배경 지우기</button><button type="button" class="quiet" id="bgAll">전부</button></div>
+              <button type="button" id="bgOne">이 장 배경 지우기</button>
               <div class="row"><label for="bgHard" class="small muted">가장자리 단단함</label><span class="num" id="bgHardV">30</span></div>
               <input type="range" id="bgHard" min="0" max="100" value="30">
-              <div class="row" style="flex-wrap:nowrap"><label class="chk"><input type="checkbox" id="bgAuto"> 불러오면 바로 지우기</label><button type="button" class="quiet" id="bgUndo" style="margin-left:auto">원본으로</button></div>
-              <span class="small muted">붓으로 고치기</span>
-              <div class="seg" id="brushSeg">
-                <button type="button" data-v="" aria-pressed="true">끄기</button>
-                <button type="button" data-v="erase" aria-pressed="false">지우기</button>
-                <button type="button" data-v="keep" aria-pressed="false">살리기</button>
-              </div>
-              <div id="brushOpt" hidden>
-                <div class="row"><label for="brushSize" class="small muted">붓 크기</label><span class="num" id="brushV"></span></div>
-                <input type="range" id="brushSize" min="6" max="200" value="40">
-                <p class="small muted">판에 문지르면 돼요. <kbd>Alt</kbd>를 누르면 반대로, <kbd>Space</kbd>를 누르면 이동이에요.</p>
-              </div>
-              <progress id="bgProg" max="1" value="0" hidden></progress>
-              <p class="msg" id="bgMsg"></p>
-              <p class="small muted" style="margin:0">무료예요. 처음 한 번만 AI 모델을 받아요 (애니용 약 170MB, 실사용 약 45MB). 계산은 따로 돌아서 그동안에도 화면은 계속 쓸 수 있어요.</p>
+              <button type="button" class="quiet" id="bgUndo" title="배경 지우기와 지운 조각 · 붓질을 모두 없던 것으로">이 그림 처음으로</button>
+              <p class="small muted" style="margin:0">무료예요. 처음 한 번만 AI 모델을 받아요 (애니용 약 170MB, 실사용 약 45MB). 계산은 따로 돌아서 그동안에도 화면은 계속 쓸 수 있어요. 여러 장은 왼쪽 위 「모든 그림에 한꺼번에」에서.</p>
             </div>
           </div>
         </div>
@@ -134,7 +173,7 @@ window.OM_CUT = (() => {
           <div class="grp">
             <span class="label">미리보기</span>
             <div class="pv">
-              <figure><img id="pvBig" class="checker" alt="내보낼 이미지 미리보기"><figcaption id="pvCap"></figcaption></figure>
+              <figure><button type="button" id="pvOpen" title="저장될 모습 크게 보기"><img id="pvBig" class="checker" alt="내보낼 이미지 미리보기"></button><figcaption id="pvCap"></figcaption></figure>
               <figure><div class="grid50"><img id="pvTok" alt="격자 위 토큰 미리보기"></div><figcaption>맵 위 1칸(50px)</figcaption></figure>
             </div>
           </div>
@@ -154,7 +193,6 @@ window.OM_CUT = (() => {
             <button type="button" class="wide-btn" id="saveOne">이 장 저장</button>
             <button type="button" class="quiet wide-btn" id="saveAll">전부 저장</button>
             <button type="button" class="quiet wide-btn" id="sendOne" hidden>웹툴로 보내기</button>
-            <p class="msg" id="cutMsg"></p>
           </div>
           <div class="grp" id="presetBox">
             <span class="label">자주 쓰는 설정</span>
@@ -167,6 +205,9 @@ window.OM_CUT = (() => {
       </div>
     </div>
     <input type="file" id="cutFile" accept="image/*" multiple hidden>
+    <dialog class="cutdlg" id="cutAsk"><p></p><div class="row"></div></dialog>
+    <dialog class="cutdlg big" id="pvDlg"><img alt="저장될 모습"><div class="row"><span class="small muted" id="pvDlgCap"></span><button type="button" class="quiet" id="pvDlgX">닫기</button></div></dialog>
+    <dialog class="cutdlg sheet" id="pcSheet"><h2>떨어진 조각</h2><p class="small muted">분홍 테두리가 있는 것만 지워요. 눌러서 넣고 빼요.</p><div id="pcCells"></div><div class="row"><button type="button" id="pcGo"></button><button type="button" class="quiet" id="pcX">취소</button></div></dialog>
 `;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => {
@@ -186,15 +227,23 @@ window.OM_CUT = (() => {
     const ls = env.ls;
     const stage = $('cutStage'),
       sctx = stage.getContext('2d');
-    const ASPECT = { square: 1, circle: 1, p34: 3 / 4, p23: 2 / 3, stand: 1 }; // orig = 이미지 원래 비율, fit = 투명한 여백을 뺀 비율
-    const co = {
+    // 자르기 · 꾸미기 설정의 처음 값. outW 0 = 원본 크기(1:1 픽셀) · by = 크기를 가로(w)로 맞추나 높이(h)로 맞추나 · line* = 인물 둘레 외곽선(원본 픽셀)
+    const SET_FIRST = {
       shape: 'orig',
       outW: 0,
+      by: 'w',
       bgOn: false,
       bgCol: '#2b3440',
       ringOn: false,
       ringCol: '#2350d8',
-      ringW: 4, // outW 0 = 원본 크기(1:1 픽셀)
+      ringW: 4,
+      lineOn: false,
+      lineCol: '#ffffff',
+      lineW: 6
+    };
+    const ASPECT = { square: 1, circle: 1, p34: 3 / 4, p23: 2 / 3, stand: 1 }; // orig = 이미지 원래 비율, fit = 투명한 여백을 뺀 비율
+    const co = {
+      ...SET_FIRST,
       hard: Math.min(100, Math.max(0, +(ls.get('bgHard') ?? 30) || 0)),
       bgAuto: ls.get('bgAuto') === '1'
     };
@@ -211,13 +260,14 @@ window.OM_CUT = (() => {
       if (ASPECT[co.shape]) return ASPECT[co.shape];
       if (!it) return 1;
       if (co.shape === 'fit') {
-        const b = trimBox(it.img);
+        const b = LINE.grow(it, trimBox(it.img));
         return b.w / b.h;
       }
       return it.img.naturalWidth / it.img.naturalHeight;
     }
-    const outW = it => co.outW || (it && isStand() ? 512 : 0) || (it ? Math.max(16, Math.min(8192, Math.round(it.cw))) : 0);
-    const outH = it => Math.round(outW(it) / aspect(it));
+    const sideW = it => (co.by === 'h' && co.outW ? Math.max(1, Math.round(co.outW * aspect(it))) : co.outW);
+    const outW = it => sideW(it) || (it && isStand() ? 512 : 0) || (it ? Math.max(16, Math.min(8192, Math.round(it.cw))) : 0);
+    const outH = it => (co.by === 'h' && co.outW ? co.outW : Math.round(outW(it) / aspect(it)));
     const pose = it => [it.cx, it.cy, it.cw, it.rot, it.flip].join();
     // 손대지 않은 구도(불러온 그대로·버튼으로 맞춘 그대로)면 모양·이미지가 바뀔 때 같은 방식으로 다시 맞춤
     function setAuto(it, kind) {
@@ -233,10 +283,34 @@ window.OM_CUT = (() => {
       return false;
     }
     const isOpen = env.isOpen;
+    // 알림은 한 줄만: 새 글이 뜨면 앞의 글은 치운다(배경 지우는 중의 글만 같이 남는다)
     const cutMsg = (t, kind) => {
+      if (!BG.busy()) $('bgMsg').textContent = '';
       $('cutMsg').textContent = t || '';
       $('cutMsg').className = 'msg ' + (kind || '');
     };
+    const inDialog = () => !!$('cutter').querySelector('dialog[open]');
+    /* 고르게 하는 작은 창. options = [[글, 돌려줄 값], …] · 그냥 닫으면 '' */
+    function ask(text, options) {
+      const dlg = $('cutAsk');
+      dlg.querySelector('p').textContent = text;
+      return new Promise(res => {
+        let picked = '';
+        dlg.querySelector('div').replaceChildren(
+          ...options.map(([label, value], i) => {
+            const b = el('button', i ? 'quiet' : '', label);
+            b.type = 'button';
+            b.onclick = () => {
+              picked = value;
+              dlg.close();
+            };
+            return b;
+          })
+        );
+        dlg.onclose = () => res(picked);
+        dlg.showModal();
+      });
+    }
     const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
     // ----- 불러오기
@@ -262,30 +336,75 @@ window.OM_CUT = (() => {
       it.srcAlpha = it.hadAlpha;
       setAuto(it, isStand() ? 'stand' : 'all');
       imgs.push(it);
-      select(imgs.length - 1);
-      if (co.bgAuto && !it.hadAlpha) BG.run([it]);
+      return it;
     }
-    function loadBlob(blob, name) {
+    function loadImg(blob) {
       return new Promise((res, rej) => {
         const img = new Image();
-        img.onload = () => {
-          addImage(img, name, blob);
-          res();
-        };
-        img.onerror = () => {
-          cutMsg(`${name}은(는) 열 수 없는 이미지예요.`, 'err');
-          rej(new Error('bad image'));
-        };
+        img.onload = () => res(img);
+        img.onerror = rej;
         img.src = URL.createObjectURL(blob);
       });
     }
-    function addFiles(files) {
-      const ims = [...files].filter(f => f.type.startsWith('image/'));
-      if (!ims.length) return cutMsg('그림 파일만 불러올 수 있어요.', 'err');
-      cutMsg('');
+    /* 여러 장은 이름 차례로 하나씩 열고 첫 장을 보여 준다. 여러 장을 넣을 때만 이미 있는 파일을 건너뛴다(한 장을 일부러 또 넣는 것은 막지 않는다) */
+    async function addFiles(files) {
+      const all = [...files].filter(f => f.type.startsWith('image/') || /\.(png|webp|jpe?g|gif|avif)$/i.test(f.name));
+      if (!all.length) return cutMsg('그림 파일만 불러올 수 있어요.', 'err');
       if (!isOpen()) env.open();
-      ims.forEach(f => loadBlob(f, f.name).catch(() => {}));
+      const have = f => imgs.some(it => it.blob && it.blob.size === f.size && f.name.replace(/\.[^.]+$/, '') === it.orig);
+      const list = all.length > 1 ? all.filter(f => !have(f)).sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })) : all;
+      const bad = [];
+      let first = null;
+      for (const [i, f] of list.entries()) {
+        if (list.length > 1) cutMsg(`그림 여는 중 ${i + 1} / ${list.length}`);
+        const img = await loadImg(f).catch(() => null);
+        if (!img) {
+          bad.push(f.name);
+          continue;
+        }
+        const it = addImage(img, f.name, f);
+        if (!first) select(imgs.indexOf((first = it)));
+        if (co.bgAuto && !it.hadAlpha) BG.run([it]);
+      }
+      renderStrip();
+      updatePreview();
+      settle();
+      const same = all.length - list.length;
+      cutMsg(
+        [
+          list.length > 1 && `그림 ${list.length - bad.length}장을 열었어요.`,
+          same && `이미 있는 ${same}장은 건너뛰었어요.`,
+          bad.length && `열지 못한 파일: ${bad.join(', ')}`
+        ]
+          .filter(Boolean)
+          .join(' '),
+        bad.length ? 'err' : 'ok'
+      );
     }
+    /* 폴더째 놓으면 안의 그림까지 모은다. 쓰는 쪽의 dropTarget 은 파일만 알아서, 폴더가 섞였을 때만 먼저 가로챈다 */
+    async function walkEntry(entry, out) {
+      if (entry.isFile) return out.push(await new Promise((res, rej) => entry.file(res, rej)));
+      const reader = entry.createReader();
+      for (;;) {
+        const part = await new Promise((res, rej) => reader.readEntries(res, rej));
+        if (!part.length) return;
+        for (const x of part) await walkEntry(x, out);
+      }
+    }
+    $('cutBox').addEventListener(
+      'drop',
+      async e => {
+        const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+        if (!entries.some(x => x.isDirectory)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        $('cutBox').classList.remove('over');
+        const out = [];
+        for (const x of entries) await walkEntry(x, out).catch(() => cutMsg('폴더를 읽지 못했어요.', 'err'));
+        addFiles(out);
+      },
+      true
+    );
     $('cutAdd').onclick = () => $('cutFile').click();
     $('cutFile').onchange = e => {
       addFiles(e.target.files);
@@ -456,7 +575,7 @@ window.OM_CUT = (() => {
     }
     function fitAll(it) {
       if (co.shape === 'fit') {
-        const b = trimBox(it.img);
+        const b = LINE.grow(it, trimBox(it.img));
         it.cx = b.x + b.w / 2;
         it.cy = b.y + b.h / 2;
         it.cw = b.w;
@@ -473,7 +592,7 @@ window.OM_CUT = (() => {
 
     // ----- 그리기: 화면 오프셋 d → 이미지 좌표 q = c + R(rot)·F·d / s
     // 붓질하는 동안에는 it.live(손질 중인 판)를 그린다
-    function drawImg(ctx, it, ox, oy, s, img = it.live || it.img) {
+    function drawImg(ctx, it, ox, oy, s, img = it.live || LINE.of(it)) {
       ctx.save();
       ctx.translate(ox, oy);
       ctx.scale(s * it.flip, s);
@@ -502,6 +621,7 @@ window.OM_CUT = (() => {
       ctx.restore();
     }
     function frameRect() {
+      if (TRIM.on()) return { x: 0, y: 0, w: stage.width, h: stage.height };
       const W = stage.width,
         H = stage.height,
         asp = aspect(),
@@ -536,10 +656,15 @@ window.OM_CUT = (() => {
         pop: cut ? ST.pop : 'none',
         rim: ST.rim,
         figure: draw(it.live || it.img),
-        photo: it.mask ? draw(it.src) : null
+        photo: it.mask && !it.srcAlpha ? draw(it.src) : null
       });
     }
+    // 그림 아래 바탕: 체크무늬나 고른 색(저장되는 그림에는 안 들어간다)
     function checker(ctx, x, y, w, h, sz) {
+      if (co.ground) {
+        ctx.fillStyle = co.ground;
+        return ctx.fillRect(x, y, w, h);
+      }
       ctx.save();
       ctx.beginPath();
       ctx.rect(x, y, w, h);
@@ -567,13 +692,8 @@ window.OM_CUT = (() => {
       sctx.fillRect(0, 0, W, H);
       const it = imgs[ci],
         f = frameRect();
-      if (!it) {
-        sctx.fillStyle = css('--muted');
-        sctx.font = `${15 * dpr}px ${css('--sans')}`;
-        sctx.textAlign = 'center';
-        sctx.fillText('스탠딩 이미지를 여기로 끌어다 놓거나 「+ 이미지 불러오기」를 눌러 주세요', W / 2, H / 2);
-        return;
-      }
+      if (!it) return drawEmpty(W, H, dpr);
+      if (TRIM.on()) return TRIM.draw(it, W, H, dpr);
       if (isStand()) return drawStandStage(it, f, dpr);
       checker(sctx, f.x, f.y, f.w, f.h, 10 * dpr);
       if (co.bgOn) {
@@ -608,7 +728,12 @@ window.OM_CUT = (() => {
       }
       sctx.stroke();
       sctx.restore();
-      BRUSH.drawCursor(sctx, dpr);
+    }
+    function drawEmpty(W, H, dpr) {
+      sctx.fillStyle = css('--muted');
+      sctx.font = `${15 * dpr}px ${css('--sans')}`;
+      sctx.textAlign = 'center';
+      ['그림을 여기에 끌어다 놓거나 눌러서 고르세요', '여러 장 · 폴더째로도 돼요'].forEach((t, i) => sctx.fillText(t, W / 2, H / 2 + i * 24 * dpr));
     }
     function drawStandStage(it, f, dpr) {
       sctx.save();
@@ -623,11 +748,10 @@ window.OM_CUT = (() => {
       sctx.strokeStyle = css('--accent');
       sctx.lineWidth = dpr;
       sctx.strokeRect(f.x, f.y, f.w, f.h);
-      BRUSH.drawCursor(sctx, dpr);
     }
-    function renderOut(it, w) {
+    function renderOut(it, w, img) {
       if (isStand()) return renderStand(it, w);
-      const h = Math.round(w / aspect(it));
+      const h = w === outW(it) ? outH(it) : Math.round(w / aspect(it));
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
@@ -639,13 +763,31 @@ window.OM_CUT = (() => {
         ctx.fillStyle = co.bgCol;
         ctx.fillRect(0, 0, w, h);
       }
-      drawImg(ctx, it, w / 2, h / 2, w / it.cw);
+      drawImg(ctx, it, w / 2, h / 2, w / it.cw, img);
       ctx.restore();
       if (co.ringOn) drawRing(ctx, 0, 0, w, h);
       return c;
     }
 
+    /* 저장용으로 그리기: 원본보다 작게 뽑을 때는 1:1 로 먼저 그린 뒤 또렷하게 줄인다(브라우저 축소는 조금 흐려진다) */
+    function renderFine(it, w) {
+      const full = Math.round(Math.min(it.cw, 4096));
+      if (isStand() || w >= full * 0.98) return renderOut(it, w);
+      const big = renderOut(it, full),
+        small = document.createElement('canvas');
+      small.width = w;
+      small.height = outH(it);
+      const px = big.getContext('2d').getImageData(0, 0, big.width, big.height);
+      small.getContext('2d').putImageData(OM_TIDY.shrink(px, w, small.height), 0, 0);
+      return small;
+    }
+
     // ----- 미리보기·이미지 띠
+    // 「전부 저장」이 지금 무엇으로 저장하는지 — 단추에 같이 적는다
+    const saveNote = () =>
+      [FMT[co.fmt].ext, co.outW ? (co.by === 'h' ? '높이 ' : '가로 ') + co.outW : '원본 크기', co.lineOn && !isStand() && '외곽선']
+        .filter(Boolean)
+        .join(' · ');
     let pvT = 0;
     function updatePreview() {
       clearTimeout(pvT);
@@ -653,6 +795,8 @@ window.OM_CUT = (() => {
         const it = imgs[ci];
         $('outDim').textContent = $('pvCap').textContent = it ? `${outW(it)}×${outH(it)}${co.outW ? '' : isStand() ? ' (기본)' : ' (원본)'}` : '';
         $('saveAll').textContent = imgs.length > 1 ? `전부 저장 (${imgs.length}장)` : '전부 저장';
+        LINE.sync(it);
+        $('bulkSaveAs').textContent = saveNote();
         if (!it) {
           $('pvBig').removeAttribute('src');
           $('pvTok').removeAttribute('src');
@@ -668,7 +812,7 @@ window.OM_CUT = (() => {
       if (!it.thumb) return;
       const c = it.thumb,
         x = c.getContext('2d'),
-        src = renderOut(it, 108);
+        src = renderOut(it, 108, it.live || it.img); // 띠에서는 외곽선이 안 보이니 빼고 가볍게
       c.width = 108;
       c.height = 108;
       x.clearRect(0, 0, 108, 108);
@@ -676,9 +820,29 @@ window.OM_CUT = (() => {
         sc = Math.min(1, 108 / h);
       x.drawImage(src, (108 - 108 * sc) / 2, (108 - h * sc) / 2, 108 * sc, h * sc);
     }
+    /* 이름 앞이 모두 같으면(Nanashiko_Dress_…) 띠에서는 그만큼 빼고 보여 준다. 잘린 이름이 다 똑같아 보이지 않게 */
+    function samePrefix() {
+      if (imgs.length < 2) return 0;
+      const names = imgs.map(it => it.name || it.orig);
+      let n = 0;
+      while (names.every(x => x.length > n + 1 && x[n] === names[0][n])) n++;
+      const end = Math.max(...['_', ' ', '-'].map(c => names[0].lastIndexOf(c, n - 1))) + 1;
+      return end > 5 ? end : 0;
+    }
+    $('cutThumbs').addEventListener(
+      'wheel',
+      e => {
+        const box = $('cutThumbs');
+        if (e.deltaX || box.scrollWidth <= box.clientWidth) return;
+        e.preventDefault();
+        box.scrollLeft += e.deltaY;
+      },
+      { passive: false }
+    );
     function renderStrip() {
       const box = $('cutThumbs');
       box.querySelectorAll('.th').forEach(n => n.remove());
+      const cut = samePrefix();
       imgs.forEach((it, i) => {
         const b = el('div', 'th' + (i === ci ? ' on' : ''));
         b.tabIndex = 0;
@@ -689,8 +853,8 @@ window.OM_CUT = (() => {
         it.thumb = c;
         drawThumb(it);
         if (it.mask) {
-          const t = el('span', 'bgd', '누끼');
-          t.title = '배경을 지운 이미지';
+          const t = el('span', 'bgd', it.srcAlpha ? '다듬음' : '누끼');
+          t.title = it.srcAlpha ? '조각을 지우거나 붓질한 이미지' : '배경을 지운 이미지';
           b.append(t);
         }
         const x = el('button', 'x', '×');
@@ -707,27 +871,50 @@ window.OM_CUT = (() => {
         b.onkeydown = e => {
           if (e.key === 'Enter') select(i);
         };
-        b.append(c, el('span', null, it.name || it.orig), x);
+        b.append(c, el('span', 'nm', (it.name || it.orig).slice(cut)), PIECES.tag(it), x);
+        if (i === ci) it.stripEl = b;
         box.insertBefore(b, $('cutAdd'));
       });
-      ['saveName', 'saveOne', 'saveAll', 'sendOne', 'sendSet', 'applyAll', 'flipBtn', 'autoBtn', 'fitBtn', 'dupBtn', 'clearAll'].forEach(
-        id => ($(id).disabled = !imgs.length)
-      );
+      [
+        'saveName',
+        'saveOne',
+        'saveAll',
+        'bulkSave',
+        'pvOpen',
+        'sendOne',
+        'sendSet',
+        'applyAll',
+        'flipBtn',
+        'autoBtn',
+        'fitBtn',
+        'dupBtn',
+        'clearAll'
+      ].forEach(id => ($(id).disabled = !imgs.length));
+      $('bulkN').textContent = imgs.length > 1 ? `그림 ${imgs.length}장에 한꺼번에` : '모든 그림에 한꺼번에';
       PRESET.sync();
       BG.sync();
+      PIECES.scan();
+    }
+    // 고른 그림이 띠 안에 보이게. scrollIntoView 는 장 전체까지 움직여서 쓰지 않는다
+    function showInStrip(node) {
+      const box = $('cutThumbs'),
+        a = node.offsetLeft - box.offsetLeft;
+      if (a < box.scrollLeft) box.scrollLeft = a - 8;
+      else if (a + node.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = a + node.offsetWidth - box.clientWidth + 8;
     }
     function select(i) {
       ci = i;
       renderStrip();
       changed();
       const it = imgs[ci];
+      if (it) showInStrip(it.stripEl);
       $('saveName').value = it ? it.name : '';
       $('saveName').placeholder = it ? it.orig : '';
       $('saveName').disabled = !it;
     }
 
     // ----- 확대(로그 눈금)·회전
-    const fitW = it => Math.max(it.img.naturalWidth, it.img.naturalHeight * aspect(it)); // 전신이 딱 들어가는 폭 = 100%
+    const fitW = it => it.fit || Math.max(it.img.naturalWidth, it.img.naturalHeight * aspect(it)); // 전신이 딱 들어가는 폭 = 100%
     function cwRange(it) {
       const f = fitW(it);
       return [Math.max(8, f / 30), f * 2];
@@ -861,14 +1048,18 @@ window.OM_CUT = (() => {
         k = stage.width / r.width;
       return [(e.clientX - r.left) * k, (e.clientY - r.top) * k];
     };
+    stage.addEventListener('contextmenu', e => TRIM.on() && e.preventDefault());
     stage.addEventListener('pointerdown', e => {
       if (!imgs[ci]) {
         $('cutFile').click();
         return;
       }
+      if (e.button) e.preventDefault(); // 가운데 단추의 자동 스크롤을 막는다
       stage.setPointerCapture(e.pointerId);
       ptrs.set(e.pointerId, stagePt(e));
-      if (ptrs.size === 1 && BRUSH.start(imgs[ci], stagePt(e), e.altKey)) return;
+      if (ptrs.size === 1 && !e.button && BRUSH.start(imgs[ci], stagePt(e), e.altKey)) return;
+      if (ptrs.size === 1 && !e.button) PIECES.press(stagePt(e));
+      else PIECES.release();
       BRUSH.end();
       stage.classList.add('drag');
       if (ptrs.size === 2) {
@@ -878,9 +1069,11 @@ window.OM_CUT = (() => {
     });
     stage.addEventListener('pointermove', e => {
       BRUSH.hover(stagePt(e));
-      const it = imgs[ci];
-      if (!it || !ptrs.has(e.pointerId)) return;
+      PIECES.hover(stagePt(e));
+      if (!imgs[ci] || !ptrs.has(e.pointerId)) return;
       if (BRUSH.move(stagePt(e))) return ptrs.set(e.pointerId, stagePt(e));
+      if (PIECES.holding(stagePt(e))) return;
+      const it = TRIM.lens(imgs[ci]);
       const p = stagePt(e),
         prev = ptrs.get(e.pointerId);
       ptrs.set(e.pointerId, p);
@@ -894,10 +1087,12 @@ window.OM_CUT = (() => {
         it.cx -= qx;
         it.cy -= qy;
       }
-      changed();
+      TRIM.moved(it);
     });
     const up = e => {
       BRUSH.end();
+      if (e.type === 'pointerup') PIECES.tap(stagePt(e));
+      PIECES.release();
       ptrs.delete(e.pointerId);
       if (ptrs.size < 2) pinch = null;
       if (!ptrs.size) stage.classList.remove('drag');
@@ -907,24 +1102,25 @@ window.OM_CUT = (() => {
     stage.addEventListener(
       'wheel',
       e => {
-        const it = imgs[ci];
-        if (!it) return;
+        if (!imgs[ci]) return;
+        const it = TRIM.lens(imgs[ci]);
         e.preventDefault();
         // 휠 한 칸에 약 5%, Shift를 누르면 약 1% (Shift+휠은 브라우저가 가로 휠로 바꾸므로 deltaX도 봄)
         const d = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
         const [px, py] = stagePt(e);
-        zoomAt(it, Math.exp(-d * (e.shiftKey ? 0.0001 : 0.0005)), px, py);
-        changed();
+        zoomAt(it, Math.exp(-d * (e.shiftKey ? 0.0001 : TRIM.on() ? 0.0015 : 0.0005)), px, py);
+        TRIM.moved(it);
       },
       { passive: false }
     );
     document.addEventListener('keydown', e => {
-      if (!isOpen() || e.target.matches('input,select,textarea')) return;
+      if (!isOpen() || inDialog() || e.target.matches('input,select,textarea')) return;
       const it = imgs[ci];
       if (!it) return;
       const r = $('cutter').getBoundingClientRect();
       if (r.bottom < 0 || r.top > innerHeight) return; // 화면에 보일 때만
       if ((e.ctrlKey || e.metaKey) && /^[a-z=+-]$/i.test(e.key)) return; // Ctrl+C 같은 것은 브라우저 몫
+      if (TRIM.on()) return TRIM.key(e);
       const step = (e.shiftKey ? 10 : 1) * (window.devicePixelRatio || 1);
       const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
       if (mv) {
@@ -1022,6 +1218,7 @@ self.onmessage = async ({ data: m }) => {
       const pend = new Map(),
         queue = [];
       const msg = (t, kind) => {
+        $('cutMsg').textContent = '';
         $('bgMsg').textContent = t || '';
         $('bgMsg').className = 'msg ' + (kind || '');
       };
@@ -1244,6 +1441,7 @@ self.onmessage = async ({ data: m }) => {
         while (queue.length) {
           const it = queue.shift();
           if (!imgs.includes(it)) continue;
+          sync();
           const left = queue.length,
             t0 = performance.now(),
             id = $('bgModel').value;
@@ -1296,17 +1494,27 @@ self.onmessage = async ({ data: m }) => {
         const it = imgs[ci];
         $('bgOne').disabled = !it || running;
         $('bgAll').disabled = !imgs.length || running;
+        $('bgStop').hidden = !running || !queue.length;
         $('bgUndo').disabled = !it || !it.mask || running;
         $('bgHard').disabled = !it || !it.mask;
         $('bgHard').value = it ? it.hard : co.hard;
         $('bgHardV').textContent = $('bgHard').value;
-        $('bgOne').textContent = it && it.mask ? '이 장 다시 지우기' : '이 장 배경 지우기';
+        $('bgOne').textContent = it && it.mask && !it.srcAlpha ? '이 장 다시 지우기' : '이 장 배경 지우기';
       }
       $('bgOne').onclick = () => {
         const it = imgs[ci];
         if (it) run([it]);
       };
-      $('bgAll').onclick = () => run(imgs.filter(it => !it.mask));
+      /* 이미 배경이 없는 그림 · 지운 그림은 건너뛴다. 손질한 것까지 다시 지우면 붓질이 사라진다 */
+      $('bgAll').onclick = () => {
+        const todo = imgs.filter(it => !it.mask && !it.srcAlpha);
+        if (!todo.length) return msg('배경이 있는 그림이 없어요. 한 장을 다시 지우려면 「배경 · 조각 지우기」 화면에서 할 수 있어요.', 'ok');
+        run(todo);
+      };
+      $('bgStop').onclick = () => {
+        queue.length = 0;
+        sync();
+      };
       $('bgUndo').onclick = () => {
         const it = imgs[ci];
         if (!it || !it.mask) return;
@@ -1317,7 +1525,7 @@ self.onmessage = async ({ data: m }) => {
         reapply(it);
         renderStrip();
         changed();
-        msg('원본으로 되돌렸어요.', 'ok');
+        msg('처음 그림으로 되돌렸어요.', 'ok');
       };
       let hardT = 0;
       $('bgHard').oninput = e => {
@@ -1343,7 +1551,7 @@ self.onmessage = async ({ data: m }) => {
         co.bgAuto = e.target.checked;
         ls.set('bgAuto', co.bgAuto ? '1' : '');
       };
-      return { run, sync, compose };
+      return { run, sync, compose, msg, prog, busy: () => running };
     })();
 
     // ----- 스탠디 설정
@@ -1645,6 +1853,21 @@ self.onmessage = async ({ data: m }) => {
         else it.cw *= Math.sqrt(aspect(it) / old);
       });
     }
+    seg('workSeg', v => TRIM.set(v));
+    seg('groundSeg', v => {
+      co.ground = v;
+      ls.set('cutGround', v);
+      showGround();
+      draw();
+    });
+    function showGround() {
+      press($('groundSeg'), co.ground);
+      $('pvBig').style.background = $('pvDlg').querySelector('img').style.background = co.ground;
+    }
+    seg('bySeg', v => {
+      co.by = v;
+      changed();
+    });
     seg('shapeSeg', v => {
       setShape(v);
       changed();
@@ -1673,11 +1896,13 @@ self.onmessage = async ({ data: m }) => {
     };
     $('ringOn').onchange = e => {
       co.ringOn = e.target.checked;
+      syncSet();
       changed();
     };
     $('ringCol').oninput = e => {
       co.ringCol = e.target.value;
-      co.ringOn = $('ringOn').checked = true;
+      co.ringOn = true;
+      syncSet();
       changed();
     };
     $('ringW').oninput = e => {
@@ -1689,20 +1914,35 @@ self.onmessage = async ({ data: m }) => {
     function syncSet() {
       press($('shapeSeg'), co.shape);
       press($('sizeSeg'), String(co.outW));
+      press($('bySeg'), co.by);
+      $('lineOn').checked = co.lineOn;
+      $('lineCol').value = co.lineCol;
+      $('lineW').value = co.lineW;
+      $('lineWV').textContent = co.lineW + 'px';
       $('sizeNum').value = co.outW || '';
       $('bgOn').checked = co.bgOn;
       $('bgCol').value = co.bgCol;
       $('ringOn').checked = co.ringOn;
+      $('ringWBox').hidden = !co.ringOn;
       $('ringCol').value = co.ringCol;
       $('ringW').value = co.ringW;
       $('ringWV').textContent = co.ringW + '%';
     }
+    // 크게 보기: 저장될 모습 그대로(바탕색만 고른 것)
+    $('pvOpen').onclick = () => {
+      const it = imgs[ci];
+      if (!it) return;
+      $('pvDlg').querySelector('img').src = renderFine(it, outW(it)).toDataURL('image/png');
+      $('pvDlgCap').textContent = `${outName(it)} · ${outW(it)}×${outH(it)}`;
+      $('pvDlg').showModal();
+    };
+    $('pvDlg').onclick = () => $('pvDlg').close();
     // 저장할 이름: 장마다 따로, 기본은 불러온 파일 이름
     $('saveName').oninput = e => {
       const it = imgs[ci];
       if (!it) return;
       it.name = e.target.value;
-      const lbl = it.thumb && it.thumb.parentNode && it.thumb.parentNode.querySelector('span');
+      const lbl = it.thumb && it.thumb.parentNode && it.thumb.parentNode.querySelector('.nm');
       if (lbl) {
         lbl.textContent = it.name || it.orig;
         lbl.parentNode.title = it.name || it.orig;
@@ -1712,8 +1952,9 @@ self.onmessage = async ({ data: m }) => {
 
     // ----- PC에 저장: 확장자·품질, 저장 폴더(고르면 그 폴더에 바로, 아니면 다운로드 폴더)
     const FMT = { png: { mime: 'image/png', ext: 'png' }, webp: { mime: 'image/webp', ext: 'webp' }, jpg: { mime: 'image/jpeg', ext: 'jpg' } };
-    co.fmt = ['png', 'webp', 'jpg'].includes(ls.get('cutFmt')) ? ls.get('cutFmt') : 'png';
-    co.q = +(ls.get('cutQ') || 92);
+    // 손으로 고른 확장자(cutFmt · cutQ)와 지금 확장자(cutFmtNow)를 따로 적는다 — 「에셋」이 webp 로 바꿔도 「토큰」을 누르면 고르던 것으로 돌아온다
+    const fmtByHand = () => ({ fmt: FMT[ls.get('cutFmt')] ? ls.get('cutFmt') : 'png', q: +(ls.get('cutQ') || 92) });
+    Object.assign(co, fmtByHand(), ls.get('cutFmtNow') || {});
     function syncFmt() {
       $('fmt').value = co.fmt;
       $('q').value = co.q;
@@ -1721,6 +1962,8 @@ self.onmessage = async ({ data: m }) => {
       $('fmtNote').hidden = co.fmt !== 'jpg';
       $('qV').textContent = co.fmt === 'png' ? '' : `품질 ${co.q}`;
       $('extLbl').textContent = '.' + FMT[co.fmt].ext;
+      ls.set('cutFmtNow', { fmt: co.fmt, q: co.q });
+      updatePreview();
     }
     $('fmt').onchange = e => {
       co.fmt = e.target.value;
@@ -1737,7 +1980,7 @@ self.onmessage = async ({ data: m }) => {
     const toBlob = (c, mime, q) => new Promise(r => c.toBlob(r, mime, q));
     // 지금 설정으로 그린 판. JPG 는 투명이 안 되니 바닥을 칠한다
     function makeCanvas(it, fmt = co.fmt) {
-      const c = renderOut(it, outW(it));
+      const c = renderFine(it, outW(it));
       if (fmt !== 'jpg') return c;
       const j = document.createElement('canvas');
       j.width = c.width;
@@ -1811,61 +2054,82 @@ self.onmessage = async ({ data: m }) => {
       }
     }
     async function writeToDir(name, blob) {
-      const dot = name.lastIndexOf('.'),
-        stem = name.slice(0, dot),
-        ext = name.slice(dot);
-      let n = name,
-        k = 2;
-      for (;;) {
-        try {
-          await dir.getFileHandle(n);
-          n = `${stem}_${k++}${ext}`;
-        } catch {
-          break;
-        }
-      } // 같은 이름이 있으면 _2, _3…
-      const fh = await dir.getFileHandle(n, { create: true }),
+      const fh = await dir.getFileHandle(name, { create: true }),
         w = await fh.createWritable();
       await w.write(blob);
       await w.close();
+    }
+    // 이미 쓴 이름이면 _2, _3…
+    function freeName(name, used) {
+      const dot = name.lastIndexOf('.');
+      let n = name,
+        k = 2;
+      while (used.has(n)) n = `${name.slice(0, dot)}_${k++}${name.slice(dot)}`;
+      used.add(n);
       return n;
     }
-    // files = [{ name, blob }]. 고른 폴더가 있으면 거기에, 없으면 다운로드 폴더에(여러 장이면 ZIP 하나로)
-    async function saveFiles(files, zipName) {
+    /* 고른 폴더에 같은 이름이 있으면 어떻게 할지 묻는다. 돌려주는 것 = 저장할 일들(그만두면 null) */
+    async function settleNames(jobs) {
+      const there = new Set();
+      for (const j of jobs) if (await dir.getFileHandle(j.name).catch(() => null)) there.add(j.name);
+      if (!there.size) return jobs;
+      const names = [...there].slice(0, 3).join('\n') + (there.size > 3 ? '\n…' : '');
+      const how = await ask(`「${dir.name}」에 같은 이름의 파일이 ${there.size}개 있어요.\n${names}`, [
+        ['덮어쓰기', 'over'],
+        ['번호를 붙여 따로 저장', 'number'],
+        ['있는 것은 건너뛰기', 'skip'],
+        ['취소', '']
+      ]);
+      if (!how) return null;
+      if (how === 'over') return jobs;
+      if (how === 'skip') return jobs.filter(j => !there.has(j.name));
+      for await (const n of dir.keys()) there.add(n);
+      return jobs.map(j => ({ ...j, name: freeName(j.name, there) }));
+    }
+    /* jobs = [{ name, make(): blob }]. 고른 폴더가 있으면 거기에, 없으면 다운로드 폴더에(여러 장이면 ZIP 하나로).
+       폴더 허락은 단추를 누른 직후에만 물을 수 있어서, 그림을 만들기 전에 폴더부터 확인한다 */
+    async function saveFiles(jobs, zipName) {
+      if (saving || !jobs.length) return;
+      saving = true;
       try {
-        if (await dirReady()) {
-          let last = '';
-          for (const f of files) last = await writeToDir(f.name, f.blob);
-          return cutMsg(files.length > 1 ? `「${dir.name}」에 ${files.length}장 저장했어요.` : `「${dir.name}」에 ${last} 저장했어요.`, 'ok');
-        }
-        if (files.length === 1) {
-          saveLocal(files[0].name, files[0].blob);
-          return cutMsg(`${files[0].name}을(를) 다운로드 폴더에 저장했어요.`, 'ok');
-        }
-        const used = new Set(),
-          out = [];
-        for (const f of files) {
-          let n = f.name,
-            k = 2;
-          while (used.has(n)) n = f.name.replace(/(\.[a-z]+)$/, `_${k++}$1`);
-          used.add(n);
-          out.push({ name: n, data: new Uint8Array(await f.blob.arrayBuffer()) });
-        }
-        saveLocal(zipName + '.zip', makeZip(out));
-        cutMsg(`${files.length}장을 ZIP 하나로 다운로드 폴더에 저장했어요.`, 'ok');
+        const used = new Set();
+        jobs = jobs.map(j => ({ ...j, name: freeName(j.name, used) }));
+        const toDir = await dirReady();
+        if (toDir) jobs = await settleNames(jobs);
+        if (jobs) await makeAndSave(jobs, toDir, zipName);
       } catch (e) {
         cutMsg('저장하지 못했어요: ' + e.message, 'err');
       }
+      BG.prog(null);
+      saving = false;
     }
-    $('saveOne').onclick = async () => {
-      const it = imgs[ci];
-      if (it) saveFiles([{ name: outName(it), blob: await makeBlob(it) }]);
-    };
-    $('saveAll').onclick = async () => {
-      const files = [];
-      for (const it of imgs) files.push({ name: outName(it), blob: await makeBlob(it) });
-      if (files.length) saveFiles(files, `portraits_${co.outW ? co.outW + 'px' : '원본'}`);
-    };
+    let saving = false;
+    async function makeAndSave(jobs, toDir, zipName) {
+      const out = [];
+      for (const [i, j] of jobs.entries()) {
+        if (jobs.length > 1) {
+          BG.prog(i / jobs.length);
+          cutMsg(`저장하는 중 ${i + 1} / ${jobs.length}`);
+          await new Promise(res => setTimeout(res));
+        }
+        const blob = await j.make();
+        if (toDir) await writeToDir(j.name, blob);
+        else out.push({ name: j.name, blob });
+      }
+      const what = jobs.length === 1 ? jobs[0].name : `${jobs.length}장을`;
+      if (toDir) return cutMsg(jobs.length ? `「${dir.name}」에 ${what} 저장했어요.` : '모두 이미 있어서 건너뛰었어요.', 'ok');
+      if (out.length === 1) saveLocal(out[0].name, out[0].blob);
+      else {
+        const files = [];
+        for (const f of out) files.push({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) });
+        saveLocal(zipName + '.zip', makeZip(files));
+      }
+      cutMsg(out.length === 1 ? `${what} 다운로드 폴더에 저장했어요.` : `${what} ZIP 하나로 다운로드 폴더에 저장했어요.`, 'ok');
+    }
+    const jobOf = it => ({ name: outName(it), make: () => makeBlob(it) });
+    $('saveOne').onclick = () => imgs[ci] && saveFiles([jobOf(imgs[ci])]);
+    $('saveAll').onclick = () => saveFiles(imgs.map(jobOf), `portraits_${co.outW ? co.outW + 'px' : '원본'}`);
+    $('bulkSave').onclick = () => $('saveAll').click();
     // 압축 없이 묶는 ZIP (PNG는 이미 압축돼 있음). 한글 이름을 위해 UTF-8 플래그를 켬
     const CRC = (() => {
       const t = new Uint32Array(256);
@@ -1931,20 +2195,40 @@ self.onmessage = async ({ data: m }) => {
 
     // ----- 자주 쓰는 설정: 이름을 누르면 그 설정으로, 체크한 것은 「한 번에 저장」
     // 12-22 망령(1묶음) 「그림 하나로 토큰 · 초상 · 스탠딩을 한 번에」. kind = face(얼굴 쪽 구도) · all(전신)
-    const SET_KEYS = ['shape', 'outW', 'bgOn', 'bgCol', 'ringOn', 'ringCol', 'ringW'];
+    const SET_KEYS = Object.keys(SET_FIRST);
     const setNow = () => Object.fromEntries(SET_KEYS.map(k => [k, co[k]]));
     const PRESET = (() => {
+      /* 12-28 「에셋 정리 도구」의 저장 모양 둘: 에셋 = 흰 외곽선 6px + 높이 1024 webp, 정리본 = 지우기만 한 원래 크기 PNG. 예전부터 쓰던 목록에는 한 번만 더해 준다 */
+      const ASSET = [
+        { name: '에셋', kind: 'all', on: false, out: { fmt: 'webp', q: 80 }, set: { shape: 'orig', outW: 1024, by: 'h', lineOn: true } },
+        { name: '정리본', kind: 'all', on: false, out: { fmt: 'png' }, set: { shape: 'orig', outW: 0 } }
+      ];
       const plain = { bgOn: false, bgCol: '#2b3440', ringOn: false, ringCol: '#2350d8', ringW: 4 };
       const BASIC = [
         { name: '토큰', kind: 'face', on: true, set: { ...plain, shape: 'circle', outW: 256 } },
         { name: '초상', kind: 'face', on: true, set: { ...plain, shape: 'square', outW: 512 } },
-        { name: '스탠딩', kind: 'all', on: true, set: { ...plain, shape: 'fit', outW: 0 } }
+        { name: '스탠딩', kind: 'all', on: true, set: { ...plain, shape: 'fit', outW: 0 } },
+        ...ASSET
       ];
       const SHAPES = { orig: '원본 비율', fit: '여백 없이', square: '정사각', circle: '원형', p34: '3:4', p23: '2:3', stand: '스탠디' };
       const list = ls.get('cutPresets') || BASIC;
       const save = () => ls.set('cutPresets', list);
+      if (!ls.get('cutAssetAdded')) {
+        ASSET.filter(a => !list.some(p => p.name === a.name)).forEach(a => list.push(a));
+        ls.set('cutAssetAdded', 1);
+        save();
+      }
       const picked = () => list.filter(p => p.on);
-      const note = s => `${SHAPES[s.shape]} ${s.outW || '원본'}${s.ringOn ? ' · 테두리' : ''}${s.bgOn ? ' · 배경' : ''}`;
+      const note = s =>
+        [
+          s.shape === 'orig' && s.outW ? '' : s.shape === 'orig' ? '원본 그대로' : SHAPES[s.shape],
+          s.outW ? (s.by === 'h' ? '높이 ' : '') + s.outW : s.shape === 'orig' ? '' : '원본',
+          s.lineOn && '외곽선',
+          s.ringOn && '테두리',
+          s.bgOn && '배경'
+        ]
+          .filter(Boolean)
+          .join(' · ');
 
       function row(p) {
         const r = el('div', 'preset'),
@@ -1985,44 +2269,56 @@ self.onmessage = async ({ data: m }) => {
       }
       function apply(p) {
         setShape(p.set.shape);
-        Object.assign(co, p.set);
+        Object.assign(co, SET_FIRST, p.set, fmtByHand(), p.out);
+        if (TRIM.on()) TRIM.set('crop');
+        syncFmt();
         if (p.stand) Object.assign(ST, { hue: 0, pick: '' }, p.stand);
         const it = imgs[ci];
         if (it && it.auto && pose(it) === it.auto) setAuto(it, kindFor(p));
         syncSet();
+        LINE.refit();
         changed();
         renderStrip();
+        cutMsg(`「${p.name}」 설정으로 바꿨어요. 「전부 저장」을 누르면 모든 그림에 똑같이 들어가요.`, 'ok');
       }
       const kindFor = p => (p.kind === 'all' && p.set.shape === 'stand' ? 'stand' : p.kind);
       // 이 설정으로 한 장 그리기. 손으로 맞춘 얼굴 구도는 그대로 쓰고, 아니면 설정에 맞는 구도를 새로 잡는다. 끝나면 전부 제자리로
-      function draw(it, p) {
+      function draw(it, p, fmt) {
         const keepCo = { ...co },
           keepSt = { ...ST },
           keepIt = { cx: it.cx, cy: it.cy, cw: it.cw, rot: it.rot, flip: it.flip, auto: it.auto, autoKind: it.autoKind, hadAlpha: it.hadAlpha };
         const byHand = p.kind === 'face' && (it.autoKind === 'face' || pose(it) !== it.auto),
           old = aspect(it);
         try {
-          Object.assign(co, p.set);
+          Object.assign(co, SET_FIRST, p.set);
           if (p.stand) Object.assign(ST, { hue: 0, pick: '' }, p.stand);
           if (byHand) it.cw *= Math.sqrt(aspect(it) / old);
           else {
             setAuto(it, kindFor(p));
             it.flip = keepIt.flip;
           }
-          return makeCanvas(it, co.fmt);
+          return makeCanvas(it, fmt);
         } finally {
           Object.assign(co, keepCo);
           Object.assign(ST, keepSt);
           Object.assign(it, keepIt);
         }
       }
+      // png 를 켜면 도구에 돌려줄 때처럼 늘 PNG 로. 아니면 설정이 정한 확장자, 없으면 고른 확장자
+      function jobs(it, png) {
+        return picked().map(p => {
+          const own = p.out || co,
+            fmt = png ? 'png' : own.fmt,
+            f = FMT[fmt];
+          return {
+            name: outName(it, p.name).replace(/\.\w+$/, '.' + f.ext),
+            make: () => toBlob(draw(it, p, fmt), f.mime, (own.q || co.q) / 100)
+          };
+        });
+      }
       async function files(it, png) {
-        const f = png ? FMT.png : FMT[co.fmt],
-          out = [];
-        for (const p of picked()) {
-          const c = draw(it, p);
-          out.push({ name: outName(it, p.name).replace(/\.\w+$/, '.' + f.ext), blob: await toBlob(c, f.mime, co.q / 100) });
-        }
+        const out = [];
+        for (const j of jobs(it, png)) out.push({ name: j.name, blob: await j.make() });
         return out;
       }
       /* 12-25 망령 「스탠디도 넣어둔거지? 프레임」: 도구에 한 번에 돌려줄 때 스탠디 모양을 보고 있으면, 「토큰」은 설정의 동그라미 대신 지금 화면의 스탠디 그대로 */
@@ -2038,7 +2334,14 @@ self.onmessage = async ({ data: m }) => {
         if (!name) return $('presetName').focus();
         const it = imgs[ci],
           whole = ['orig', 'fit'].includes(co.shape) || (it && it.autoKind !== 'face' && pose(it) === it.auto);
-        const p = { name, kind: whole ? 'all' : 'face', on: true, set: setNow(), ...(isStand() ? { stand: { ...ST } } : {}) },
+        const p = {
+            name,
+            kind: whole ? 'all' : 'face',
+            on: true,
+            set: setNow(),
+            out: { fmt: co.fmt, q: co.q },
+            ...(isStand() ? { stand: { ...ST } } : {})
+          },
           at = list.findIndex(x => x.name === name);
         if (at < 0) list.push(p);
         else list[at] = p;
@@ -2049,9 +2352,9 @@ self.onmessage = async ({ data: m }) => {
       $('presetName').onkeydown = e => {
         if (e.key === 'Enter') $('presetAdd').click();
       };
-      $('saveSet').onclick = async () => {
+      $('saveSet').onclick = () => {
         const it = imgs[ci];
-        if (it) saveFiles(await files(it), safeName(it.name || it.orig));
+        if (it) saveFiles(jobs(it), safeName(it.name || it.orig));
       };
       return { render, sync, files, toolFiles };
     })();
@@ -2060,7 +2363,7 @@ self.onmessage = async ({ data: m }) => {
     $('sendOne').hidden = $('sendSet').hidden = !env.send;
     $('sendOne').onclick = () => {
       const it = imgs[ci];
-      if (it) env.send(async () => [{ name: it.name.trim() || it.orig, blob: await toBlob(renderOut(it, outW(it)), 'image/png') }]);
+      if (it) env.send(async () => [{ name: it.name.trim() || it.orig, blob: await toBlob(renderFine(it, outW(it)), 'image/png') }]);
     };
     $('sendSet').onclick = () => {
       const it = imgs[ci];
@@ -2076,9 +2379,9 @@ self.onmessage = async ({ data: m }) => {
         at = null;
       const size = () => +$('brushSize').value * (window.devicePixelRatio || 1); // 화면에서의 지름
       const toImg = (it, p) => {
-        const f = frameRect(),
-          [qx, qy] = toImgDelta(it, p[0] - f.x - f.w / 2, p[1] - f.y - f.h / 2, f.w / it.cw);
-        return [it.cx + qx, it.cy + qy];
+        const v = TRIM.lens(it),
+          [qx, qy] = toImgDelta(v, p[0] - stage.width / 2, p[1] - stage.height / 2, stage.width / v.cw);
+        return [v.cx + qx, v.cy + qy];
       };
       const copyOf = (img, w, h, fill) => {
         const c = document.createElement('canvas');
@@ -2109,7 +2412,7 @@ self.onmessage = async ({ data: m }) => {
         const { it, erase, mask, live, pat } = stroke,
           a = stroke.last || p,
           W = it.src.naturalWidth,
-          d = size() / (frameRect().w / it.cw);
+          d = size() / (stage.width / TRIM.lens(it).cw);
         const km = mask.width / W,
           kl = live.width / W,
           on = (q, k) => [q[0] * k, q[1] * k];
@@ -2120,9 +2423,11 @@ self.onmessage = async ({ data: m }) => {
       }
       function begin(it, p, flip) {
         HIST.mark();
+        it.ver = (it.ver || 0) + 1; // 앞 붓질을 아직 합치는 중이면 그 결과가 이번 붓질을 덮지 않게
         const W = it.src.naturalWidth,
           H = it.src.naturalHeight,
-          k = Math.min(1, MAX / Math.max(W, H)),
+          fine = it.mask ? Math.max(it.mask.width, it.mask.height) : 0, // 조각을 지운 마스크는 더 촘촘하다 — 줄이면 지운 가장자리가 되살아난다
+          k = Math.min(1, Math.max(MAX, fine) / Math.max(W, H)),
           w = Math.round(W * k),
           h = Math.round(H * k);
         const live = copyOf(it.live || it.img, w, h);
@@ -2138,7 +2443,7 @@ self.onmessage = async ({ data: m }) => {
         dab(toImg(it, p));
       }
       function start(it, p, flip) {
-        if (!mode || space || !it) return false;
+        if (!TRIM.on() || !mode || space || !it) return false;
         begin(it, p, flip);
         return true;
       }
@@ -2161,7 +2466,7 @@ self.onmessage = async ({ data: m }) => {
           .catch(e => cutMsg(e.message, 'err'));
       }
       function drawCursor(ctx, dpr) {
-        if (!mode || !at || !imgs[ci]) return;
+        if (!mode || !at || space) return;
         ctx.save();
         ctx.beginPath();
         ctx.arc(at[0], at[1], size() / 2, 0, Math.PI * 2);
@@ -2175,7 +2480,7 @@ self.onmessage = async ({ data: m }) => {
       }
       function hover(p) {
         at = p;
-        if (mode && !stroke) draw();
+        if (TRIM.on() && mode && !stroke) draw();
       }
       const label = () => {
         $('brushV').textContent = $('brushSize').value;
@@ -2184,14 +2489,21 @@ self.onmessage = async ({ data: m }) => {
         mode = v;
         press($('brushSeg'), v);
         $('brushOpt').hidden = !v;
-        stage.classList.toggle('brush', !!v);
+        PIECES.sync();
+        cursor();
+        draw();
+      }
+      const cursor = () => stage.classList.toggle('brush', TRIM.on() && !!mode && !space);
+      function grow(d) {
+        $('brushSize').value = +$('brushSize').value + d;
+        $('brushSize').oninput();
         draw();
       }
       seg('brushSeg', set);
       $('brushSize').value = ls.get('brush') || 40;
       label();
-      $('brushSize').oninput = e => {
-        ls.set('brush', +e.target.value);
+      $('brushSize').oninput = () => {
+        ls.set('brush', +$('brushSize').value);
         label();
       };
       stage.addEventListener('pointerleave', () => {
@@ -2199,13 +2511,497 @@ self.onmessage = async ({ data: m }) => {
         if (mode) draw();
       });
       const onSpace = down => e => {
-        if (e.code !== 'Space' || !mode || !isOpen() || e.target.matches('input,select,textarea')) return;
+        if (e.code !== 'Space' || !TRIM.on() || !isOpen() || inDialog() || e.target.matches('input,select,textarea,button:focus-visible')) return;
         space = down;
         e.preventDefault();
+        cursor();
+        draw();
       };
       document.addEventListener('keydown', onSpace(true));
       document.addEventListener('keyup', onSpace(false));
-      return { start, move, end, hover, drawCursor };
+      return { start, move, end, hover, drawCursor, set, grow, cursor, tool: () => mode, panning: () => space };
+    })();
+
+    /* ----- 「배경 · 조각 지우기」 화면: 자르기 구도와 따로 그림 전체를 보며 지운다. 여기서 확대하고 옮긴 것은 저장되는 구도에 영향이 없다.
+       lens(it) = 판이 지금 보고 있는 자리 — 자르기 화면이면 그림의 구도 자체, 이 화면이면 따로 든 보기 */
+    const TRIM = (() => {
+      const views = new WeakMap();
+      let on = false;
+      function lens(it) {
+        if (!on) return it;
+        const v = views.get(it) || { rot: 0, free: false },
+          W = it.src.naturalWidth,
+          H = it.src.naturalHeight;
+        views.set(it, v);
+        v.src = it.src;
+        v.flip = it.flip;
+        v.fit = Math.max(W, (H * stage.width) / stage.height) * 1.06;
+        if (!v.free) Object.assign(v, { cx: W / 2, cy: H / 2, cw: v.fit });
+        return v;
+      }
+      function moved(v) {
+        if (!on) return changed();
+        v.free = true;
+        draw();
+      }
+      function fit() {
+        const it = imgs[ci];
+        if (it) views.delete(it);
+        draw();
+      }
+      function paint(it, W, H, dpr) {
+        const v = lens(it),
+          s = W / v.cw,
+          w = it.src.naturalWidth * s,
+          h = it.src.naturalHeight * s,
+          x = W / 2 - (v.flip < 0 ? it.src.naturalWidth - v.cx : v.cx) * s;
+        checker(sctx, x, H / 2 - v.cy * s, w, h, 10 * dpr);
+        drawImg(sctx, v, W / 2, H / 2, s, it.live || it.img);
+        PIECES.paint(it, v, s, dpr);
+        BRUSH.drawCursor(sctx, dpr);
+      }
+      function set(v) {
+        on = v === 'trim';
+        press($('workSeg'), v);
+        $('cutBox').dataset.work = v;
+        if (env.keep) ls.set('cutWork', v);
+        BRUSH.cursor();
+        PIECES.sync();
+        resize();
+      }
+      const KEYS = {
+        1: () => BRUSH.set(''),
+        2: () => BRUSH.set('erase'),
+        3: () => BRUSH.set('keep'),
+        0: fit,
+        '[': () => BRUSH.grow(-6),
+        ']': () => BRUSH.grow(6),
+        ArrowLeft: () => ci > 0 && select(ci - 1),
+        ArrowRight: () => ci < imgs.length - 1 && select(ci + 1)
+      };
+      function key(e) {
+        if (e.ctrlKey || e.metaKey || e.altKey || !KEYS[e.key]) return;
+        e.preventDefault();
+        KEYS[e.key]();
+      }
+      $('trimFit').onclick = fit;
+      return { on: () => on, lens, moved, draw: paint, set, key };
+    })();
+
+    /* ----- 떨어진 조각: 몸에서 떨어진 찌꺼기를 찾아 표시하고 지운다(계산은 js/cut_tidy.js). 지운 것은 마스크에 남으므로 되돌리기 · 「되살리기」가 그대로 된다 */
+    const PIECES = (() => {
+      const CAP = 2048, // 긴 변이 이보다 크면 줄여서 찾는다
+        SHOW = 300; // 고르는 창에 그리는 조각 수
+      const seen = new Map(); // 그림 → 찾은 것(최근 두 장만. 그림 한 장에 몇 MB 라서)
+      let spot = 0,
+        held = null,
+        timer = 0,
+        working = false;
+
+      function look(it) {
+        const img = it.img;
+        if (seen.has(img)) return seen.get(img);
+        const W = it.src.naturalWidth,
+          H = it.src.naturalHeight,
+          k = Math.min(1, CAP / Math.max(W, H)),
+          c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(W * k));
+        c.height = Math.max(1, Math.round(H * k));
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, c.width, c.height);
+        const px = g.getImageData(0, 0, c.width, c.height),
+          alpha = new Uint8Array(c.width * c.height);
+        for (let i = 0; i < alpha.length; i++) alpha[i] = px.data[i * 4 + 3];
+        const opaque = alpha.every(v => v > 250),
+          found = opaque ? { map: null, list: [], dust: 0 } : OM_TIDY.pieces(alpha, c.width, c.height);
+        Object.assign(found, { w: c.width, h: c.height, k: c.width / W, opaque, tint: null });
+        const odd = found.list.filter(p => p.big || p.inner).length;
+        it.pc = { img, n: found.list.length, odd, dust: found.dust, opaque, lined: !opaque && OM_TIDY.lined(px) };
+        seen.set(img, found);
+        if (seen.size > 2) seen.delete(seen.keys().next().value);
+        return found;
+      }
+      const info = it => (it.pc && it.pc.img === it.img ? it.pc : null);
+      function know(it) {
+        if (!info(it)) {
+          seen.delete(it.img);
+          look(it);
+        }
+        return it.pc;
+      }
+
+      /* 아직 안 본 그림을 쉬는 틈에 한 장씩 */
+      function scan() {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const it = imgs.find(x => !x.live && !info(x));
+          if (!it) return;
+          know(it);
+          mark(it);
+          if (it === imgs[ci]) {
+            sync();
+            draw();
+          }
+          scan();
+        }, 40);
+        sync();
+      }
+      function tag(it) {
+        it.tagEl = el('small', 'pcn');
+        mark(it);
+        return it.tagEl;
+      }
+      function mark(it) {
+        const i = info(it);
+        if (it.tagEl) it.tagEl.textContent = i && i.n ? `조각 ${i.n}` : '';
+      }
+      const total = () => imgs.reduce((n, it) => n + ((info(it) && it.pc.n) || 0), 0);
+      function sayInfo(i) {
+        if (!i) return '';
+        if (i.opaque) return '투명한 곳이 없는 그림이에요. 배경부터 지워 주세요.';
+        if (!i.n) return i.dust ? '떨어진 조각은 없고 작은 점만 있어요.' : '떨어진 조각이 없어요.';
+        return `조각 ${i.n}개를 찾았어요.` + (i.odd ? ` 그중 ${i.odd}개는 크거나 몸 안쪽에 있어서 무기 · 귀걸이일 수 있어요.` : '');
+      }
+      const HINTS = {
+        '': '분홍으로 표시된 조각을 누르면 지워져요. 빈 곳을 끌면 움직여요.',
+        erase: '몸에 붙은 찌꺼기를 문질러 지워요.',
+        keep: '지운 곳을 문지르면 원래 그림이 돌아와요.'
+      };
+      function sync() {
+        const it = imgs[ci],
+          i = it && info(it),
+          some = !!i && (i.n > 0 || i.dust > 0),
+          stop = working || BG.busy();
+        $('pcInfo').textContent = it ? sayInfo(i) || '조각을 찾는 중…' : '그림을 불러오면 떨어진 조각을 찾아 줘요.';
+        $('pcOne').textContent = '이 그림의 조각 지우기' + (i && i.n ? ` (${i.n})` : '');
+        $('pcOne').disabled = stop || !some;
+        $('pcAll').textContent = '조각 지우기' + (total() ? ` (${total()})` : '');
+        $('pcAll').disabled = $('pcAll2').disabled = stop || !imgs.length;
+        $('trimHint').textContent = !it ? '' : i && i.opaque ? '배경이 있는 그림이에요. 「이 장 배경 지우기」부터 눌러 주세요.' : HINTS[BRUSH.tool()];
+      }
+
+      /* 고른 조각을 마스크에서 뺀다. ids = 조각 번호들 · dust = 작은 점도 */
+      async function clear(it, ids, dust) {
+        const f = look(it),
+          W = it.src.naturalWidth,
+          H = it.src.naturalHeight,
+          mask = document.createElement('canvas');
+        mask.width = W;
+        mask.height = H;
+        const g = mask.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, W, H);
+        g.imageSmoothingQuality = 'high';
+        if (it.mask) g.drawImage(it.mask, 0, 0, W, H);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(
+          spots(f, v => (v > 0 && ids.has(v)) || (v < 0 && dust), [0, 0, 0, 255], f.k < 1),
+          0,
+          0,
+          W,
+          H
+        );
+        it.mask = mask;
+        await BG.compose(it);
+        reapply(it);
+      }
+      /* 고른 칸만 칠한 판. wide = 한 칸 넓게(줄여서 찾았을 때 가장자리가 남지 않게) */
+      function spots(f, pick, rgba, wide) {
+        const c = document.createElement('canvas');
+        c.width = f.w;
+        c.height = f.h;
+        const g = c.getContext('2d'),
+          px = g.createImageData(f.w, f.h);
+        const around = wide ? [0, 1, -1, f.w, -f.w] : [0];
+        for (let i = 0; i < f.map.length; i++)
+          if (f.map[i] && pick(f.map[i])) around.forEach(d => px.data[(i + d) * 4 + 3] || paintAt(px, i + d, rgba));
+        g.putImageData(px, 0, 0);
+        return c;
+      }
+      function paintAt(px, i, rgba) {
+        if (i >= 0 && i * 4 < px.data.length) px.data.set(rgba, i * 4);
+      }
+      async function clearNow(it, ids, dust, text) {
+        if (working || it.live) return;
+        working = true;
+        HIST.mark();
+        await clear(it, ids, dust).catch(e => cutMsg(e.message, 'err'));
+        working = false;
+        spot = 0;
+        renderStrip();
+        changed();
+        cutMsg(text, 'ok');
+      }
+      $('pcOne').onclick = () => {
+        const it = imgs[ci];
+        if (!it) return;
+        const list = look(it).list;
+        clearNow(it, new Set(list.map(p => p.g)), true, `${list.length ? `조각 ${list.length}개를` : '작은 점을'} 지웠어요. 잘못 지웠으면 Ctrl+Z.`);
+      };
+
+      // ----- 판에서: 표시 · 누르기
+      const toStage = (v, s, x, y) => [stage.width / 2 + (x - v.cx) * s * v.flip, stage.height / 2 + (y - v.cy) * s];
+      function boxOnStage(f, p, v, s, pad) {
+        const a = toStage(v, s, p.x0 / f.k, p.y0 / f.k),
+          b = toStage(v, s, (p.x1 + 1) / f.k, (p.y1 + 1) / f.k),
+          x = Math.min(a[0], b[0]) - pad;
+        return { x, y: a[1] - pad, w: Math.abs(b[0] - a[0]) + pad * 2, h: b[1] - a[1] + pad * 2 };
+      }
+      const live = it => (it && !it.live && info(it) && !it.pc.opaque ? look(it) : null);
+      function paint(it, v, s, dpr) {
+        const f = live(it);
+        if (!f || !f.list.length) return;
+        if (!f.tint) f.tint = spots(f, x => x > 0, [255, 79, 121, 150]);
+        drawImg(sctx, v, stage.width / 2, stage.height / 2, s, f.tint);
+        for (const p of f.list) {
+          const b = boxOnStage(f, p, v, s, 6 * dpr),
+            hot = !BRUSH.tool() && p.g === spot;
+          if (hot) {
+            sctx.fillStyle = 'rgba(255,79,121,.35)';
+            sctx.fillRect(b.x, b.y, b.w, b.h);
+          }
+          sctx.lineWidth = (hot ? 3 : 1.5) * dpr;
+          sctx.strokeStyle = hot ? '#fff' : '#ff4f79';
+          sctx.strokeRect(b.x, b.y, b.w, b.h);
+        }
+      }
+      function at(pt) {
+        const it = imgs[ci],
+          f = TRIM.on() && !BRUSH.tool() && !BRUSH.panning() && live(it);
+        if (!f) return 0;
+        const v = TRIM.lens(it),
+          dpr = window.devicePixelRatio || 1;
+        let best = 0,
+          area = Infinity;
+        for (const p of f.list) {
+          const b = boxOnStage(f, p, v, stage.width / v.cw, 8 * dpr);
+          if (pt[0] < b.x || pt[0] > b.x + b.w || pt[1] < b.y || pt[1] > b.y + b.h || b.w * b.h >= area) continue;
+          area = b.w * b.h;
+          best = p.g;
+        }
+        return best;
+      }
+      function hover(pt) {
+        const g = at(pt);
+        stage.style.cursor = g ? 'pointer' : '';
+        if (g === spot) return;
+        spot = g;
+        draw();
+      }
+      // 조각 위에서 누르면 뗄 때 지운다. 끌면 이동으로 넘긴다(휴대폰에서 두 손가락 확대를 하다 지워지지 않게)
+      function press(pt) {
+        const g = at(pt);
+        held = g ? { g, pt } : null;
+      }
+      function holding(pt) {
+        if (!held) return false;
+        if (Math.hypot(pt[0] - held.pt[0], pt[1] - held.pt[1]) < 6 * (window.devicePixelRatio || 1)) return true;
+        held = null;
+        return false;
+      }
+      function tap(pt) {
+        if (held && at(pt) === held.g) clearNow(imgs[ci], new Set([held.g]), false, '조각을 지웠어요. 잘못 지웠으면 Ctrl+Z.');
+      }
+
+      // ----- 모든 그림에서 골라 지우기
+      /* 12-26 떨어진 조각이 모두 귀걸이였던 일이 있어, 한꺼번에 지우기 전에 무엇을 지우는지 보여 준다. 크거나 몸 안쪽인 것은 빼고 시작한다 */
+      async function openSheet() {
+        const cells = [];
+        let specks = [];
+        working = true;
+        for (const [i, it] of imgs.entries()) {
+          BG.prog(i / imgs.length);
+          cutMsg(`조각 찾는 중 ${i + 1} / ${imgs.length}`);
+          await new Promise(res => setTimeout(res));
+          const f = look(it);
+          if (f.dust) specks.push(it);
+          f.list.forEach(p =>
+            cells.push({ it, g: p.g, odd: p.big || p.inner, on: !p.big && !p.inner, pic: cells.length < SHOW ? shotOf(it, f, p) : null })
+          );
+        }
+        BG.prog(null);
+        working = false;
+        if (!cells.length) return noPieces(specks);
+        cutMsg('');
+        const ok = await pickCells(cells);
+        if (ok) await clearMany(cells, specks);
+        sync();
+      }
+      async function noPieces(specks) {
+        const clearIt = imgs.filter(it => !know(it).opaque).length;
+        if (specks.length) await clearMany([], specks);
+        else cutMsg(clearIt ? '떨어진 조각이 없어요.' : '투명한 곳이 있는 그림이 없어요. 배경부터 지워 주세요.', clearIt ? 'ok' : 'err');
+        sync();
+      }
+      function shotOf(it, f, p) {
+        const S = 176,
+          w = (p.x1 - p.x0 + 1) / f.k,
+          h = (p.y1 - p.y0 + 1) / f.k,
+          side = Math.max(w, h) * 1.5 + 60,
+          k = S / side,
+          x = (p.x0 + p.x1 + 1) / 2 / f.k - side / 2,
+          y = (p.y0 + p.y1 + 1) / 2 / f.k - side / 2,
+          c = document.createElement('canvas');
+        c.width = c.height = S;
+        const g = c.getContext('2d');
+        g.fillStyle = co.ground || '#55585d';
+        g.fillRect(0, 0, S, S);
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(it.img, -x * k, -y * k, it.src.naturalWidth * k, it.src.naturalHeight * k);
+        g.strokeStyle = '#ff4f79';
+        g.lineWidth = 2;
+        g.strokeRect((S - w * k) / 2 - 5, (S - h * k) / 2 - 5, w * k + 10, h * k + 10);
+        return c;
+      }
+      function pickCells(cells) {
+        const dlg = $('pcSheet'),
+          box = $('pcCells');
+        const count = () => {
+          const n = cells.filter(c => c.on).length;
+          $('pcGo').textContent = n ? `고른 조각 ${n}개 지우기` : '지울 것을 골라 주세요';
+          $('pcGo').disabled = !n;
+        };
+        const cellEl = c => {
+          const b = el('button', 'pccell');
+          b.type = 'button';
+          b.title = c.it.name;
+          b.append(c.pic, el('span', null, c.it.name || c.it.orig));
+          b.setAttribute('aria-pressed', c.on ? 'true' : 'false');
+          b.onclick = () => {
+            c.on = !c.on;
+            b.setAttribute('aria-pressed', c.on ? 'true' : 'false');
+            count();
+          };
+          return b;
+        };
+        const section = (title, list) => {
+          if (!list.length) return [];
+          const drawn = list.filter(c => c.pic).map(c => [c, cellEl(c)]),
+            grid = el('div', 'pcgrid'),
+            head = el('div', 'row'),
+            all = el('button', 'tiny', '모두 고르기 · 빼기');
+          all.type = 'button';
+          all.onclick = () => {
+            const on = !list.every(c => c.on);
+            list.forEach(c => (c.on = on));
+            drawn.forEach(([, b]) => b.setAttribute('aria-pressed', on ? 'true' : 'false'));
+            count();
+          };
+          grid.append(...drawn.map(([, b]) => b));
+          const more = list.length - drawn.length;
+          head.append(el('span', 'label', `${title} ${list.length}개` + (more ? ` (그림은 ${drawn.length}개까지)` : '')), all);
+          return [head, grid];
+        };
+        box.replaceChildren(
+          ...section(
+            '지울 조각',
+            cells.filter(c => !c.odd)
+          ),
+          ...section(
+            '확인해 볼 조각 — 크거나 몸 안쪽이라 무기 · 귀걸이일 수 있어요 ·',
+            cells.filter(c => c.odd)
+          )
+        );
+        count();
+        return new Promise(res => {
+          let ok = false;
+          $('pcGo').onclick = () => {
+            ok = true;
+            dlg.close();
+          };
+          $('pcX').onclick = () => dlg.close();
+          dlg.onclose = () => res(ok);
+          dlg.showModal();
+        });
+      }
+      async function clearMany(cells, specks) {
+        const picked = cells.filter(c => c.on),
+          todo = [...new Set([...picked.map(c => c.it), ...specks])];
+        working = true;
+        HIST.mark();
+        for (const [i, it] of todo.entries()) {
+          BG.prog(i / todo.length);
+          cutMsg(`조각 지우는 중 ${i + 1} / ${todo.length}`);
+          await clear(it, new Set(picked.filter(c => c.it === it).map(c => c.g)), true);
+        }
+        working = false;
+        BG.prog(null);
+        renderStrip();
+        changed();
+        const left = cells.length - picked.length;
+        cutMsg(
+          `${todo.length}장에서 ${picked.length ? `조각 ${picked.length}개를` : '작은 점을'} 지웠어요.${left ? ` ${left}개는 남겨 뒀어요.` : ''} Ctrl+Z 한 번이면 모두 돌아와요.`,
+          'ok'
+        );
+      }
+      $('pcAll').onclick = $('pcAll2').onclick = openSheet;
+
+      return { scan, sync, tag, know, paint, hover, press, holding, tap, release: () => (held = null) };
+    })();
+
+    /* ----- 인물 외곽선: 투명한 그림의 둘레를 따라 원본 크기에서 두른 뒤 자르고 줄인다(기존 에셋과 같은 차례).
+       이미 흰 외곽선이 있는 그림은 스스로 빠지고, 장마다 「이 그림에는 넣지 않기」로 바꿀 수 있다(noLine: 안 정함이면 자동) */
+    const LINE = (() => {
+      const made = new Map(); // 그림 → { key, canvas }. 최근 세 장만
+      const skip = it => it.noLine ?? PIECES.know(it).lined;
+      const ready = it => co.lineOn && !isStand() && (!!it.mask || it.srcAlpha) && !skip(it);
+      function of(it) {
+        if (!ready(it)) return it.img;
+        const key = co.lineW + co.lineCol,
+          old = made.get(it.img);
+        if (old && old.key === key) return old.canvas;
+        const c = document.createElement('canvas');
+        c.width = it.src.naturalWidth;
+        c.height = it.src.naturalHeight;
+        const g = c.getContext('2d', { willReadFrequently: true }),
+          rgb = [1, 3, 5].map(i => parseInt(co.lineCol.slice(i, i + 2), 16));
+        g.drawImage(it.img, 0, 0, c.width, c.height);
+        g.putImageData(OM_TIDY.line(g.getImageData(0, 0, c.width, c.height), co.lineW, rgb), 0, 0);
+        made.delete(it.img);
+        made.set(it.img, { key, canvas: c });
+        if (made.size > 3) made.delete(made.keys().next().value);
+        return c;
+      }
+      /* 「여백 없이」로 자를 때 외곽선이 잘리지 않게 그만큼 넓힌다(그림 밖으로는 안 나간다) */
+      function grow(it, b) {
+        if (!ready(it)) return b;
+        const x = Math.max(0, b.x - co.lineW),
+          y = Math.max(0, b.y - co.lineW);
+        return {
+          x,
+          y,
+          w: Math.min(it.src.naturalWidth, b.x + b.w + co.lineW) - x,
+          h: Math.min(it.src.naturalHeight, b.y + b.h + co.lineW) - y
+        };
+      }
+      // 외곽선에 따라 넓이가 달라지는 것은 「여백 없이」뿐
+      function refit(change) {
+        const still = imgs.filter(it => it.auto && pose(it) === it.auto);
+        if (change) change();
+        if (co.shape === 'fit') still.forEach(it => setAuto(it, it.autoKind));
+      }
+      function note(it) {
+        if (!it) return '';
+        if (!it.mask && !it.srcAlpha) return '배경이 있는 그림이라 안 들어가요. 배경부터 지워 주세요.';
+        return it.noLine == null && skip(it) ? '이미 흰 외곽선이 있는 그림이라 뺐어요.' : '';
+      }
+      function sync(it) {
+        $('lineBox').hidden = !co.lineOn;
+        if (!co.lineOn) return;
+        $('lineSkip').checked = !!it && skip(it);
+        $('lineSkip').disabled = !it;
+        $('lineNote').textContent = note(it);
+      }
+      const set = change => {
+        refit(change);
+        syncSet();
+        changed();
+      };
+      $('lineOn').onchange = e => set(() => (co.lineOn = e.target.checked));
+      $('lineW').oninput = e => set(() => (co.lineW = +e.target.value));
+      $('lineCol').oninput = e => set(() => Object.assign(co, { lineCol: e.target.value, lineOn: true }));
+      $('lineSkip').onchange = e => imgs[ci] && set(() => (imgs[ci].noLine = e.target.checked));
+      return { of, grow, refit, sync };
     })();
 
     // ----- 같은 그림 하나 더 · 모두 빼기
@@ -2232,7 +3028,7 @@ self.onmessage = async ({ data: m }) => {
     const HIST = (() => {
       const MAX = 60,
         MAX_MASKS = 12; // 마스크는 한 장에 몇 MB 라 따로 센다
-      const FIELDS = ['cx', 'cy', 'cw', 'rot', 'flip', 'name', 'auto', 'autoKind', 'mask', 'hard', 'img', 'hadAlpha'];
+      const FIELDS = ['cx', 'cy', 'cw', 'rot', 'flip', 'name', 'auto', 'autoKind', 'mask', 'hard', 'img', 'hadAlpha', 'noLine'];
       let list = [],
         pos = -1;
       const shot = () => ({ set: setNow(), st: { ...ST }, ci, imgs: imgs.map(it => ({ it, v: FIELDS.map(k => it[k]) })) });
@@ -2279,7 +3075,7 @@ self.onmessage = async ({ data: m }) => {
       $('undoBtn').onclick = () => go(-1);
       $('redoBtn').onclick = () => go(1);
       document.addEventListener('keydown', e => {
-        if (!isOpen() || !(e.ctrlKey || e.metaKey) || e.target.matches('input[type=text],input[type=number],textarea')) return;
+        if (!isOpen() || inDialog() || !(e.ctrlKey || e.metaKey) || e.target.matches('input[type=text],input[type=number],textarea')) return;
         const k = e.key.toLowerCase(),
           d = k === 'y' || (k === 'z' && e.shiftKey) ? 1 : k === 'z' ? -1 : 0;
         if (d) {
@@ -2293,7 +3089,7 @@ self.onmessage = async ({ data: m }) => {
     // ----- 기억하기: 설정은 늘, 그림은 env.keep 일 때만. 다음에 열면 하던 그대로
     const KEEP = (() => {
       const LIST = 'cutList',
-        MAX = 40,
+        MAX = 100,
         src = id => 'cutSrc:' + id,
         msk = id => 'cutMask:' + id;
       const stored = new Map(); // id → 저장해 둔 마스크(없으면 null)
@@ -2318,7 +3114,7 @@ self.onmessage = async ({ data: m }) => {
         for (const it of list) await saveOneImg(it);
         await put(
           LIST,
-          list.map(({ id, name, orig, cx, cy, cw, rot, flip, auto, autoKind, hard, mask }) => ({
+          list.map(({ id, name, orig, cx, cy, cw, rot, flip, auto, autoKind, hard, noLine, mask }) => ({
             id,
             name,
             orig,
@@ -2330,6 +3126,7 @@ self.onmessage = async ({ data: m }) => {
             auto,
             autoKind,
             hard,
+            noLine,
             masked: !!mask
           }))
         );
@@ -2343,17 +3140,10 @@ self.onmessage = async ({ data: m }) => {
       const save = () => {
         if (on) chain = chain.then(saveImgs).catch(() => {});
       };
-      const load = blob =>
-        new Promise((res, rej) => {
-          const im = new Image();
-          im.onload = () => res(im);
-          im.onerror = rej;
-          im.src = URL.createObjectURL(blob);
-        });
       async function openOne(x) {
         const blob = await get(src(x.id));
         if (!blob) return null;
-        const img = await load(blob),
+        const img = await loadImg(blob),
           { masked, ...rest } = x,
           it = { ...rest, blob, img, src: img, mask: null, thumb: null };
         const keep = pose(it);
@@ -2363,7 +3153,7 @@ self.onmessage = async ({ data: m }) => {
         stored.set(x.id, null);
         const mb = masked && (await get(msk(x.id)));
         if (mb) {
-          const m = await load(mb),
+          const m = await loadImg(mb),
             c = document.createElement('canvas');
           c.width = m.naturalWidth;
           c.height = m.naturalHeight;
@@ -2405,7 +3195,10 @@ self.onmessage = async ({ data: m }) => {
     }
 
     Object.assign(co, ls.get(setKey) || {});
+    co.ground = ls.get('cutGround') || '';
+    showGround();
     syncSet();
+    TRIM.set(env.keep && ls.get('cutWork') === 'trim' ? 'trim' : 'crop');
     PRESET.render();
     new ResizeObserver(resize).observe(stage);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);

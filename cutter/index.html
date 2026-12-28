@@ -7,7 +7,7 @@
 <!-- 11-28 망령 「포트레이트 따기 … 세션노트/웹툴/로그 정리기에 곧바로 연계」 · 「일단 그렇게 해봐」:
      PC 의 드롭박스 업로더 화면(업로더 화면.html)에서 「포트레이트 따기」 탭만 떼어 온 것. 도우미 없이 브라우저에서만 돈다.
      도구(웹툴 등)가 js/cutter.js 로 이 장을 안에 띄우면(?embed=1) 「이 그림 쓰기」로 자른 그림을 그 칸에 돌려준다.
-     화면과 동작은 js/cut_core.js · css/cut.css 한 벌(업로더 화면에도 같은 것이 들어간다). 이 장은 그것을 띄우고 바깥 도구와 말을 주고받는 일만 한다. -->
+     화면과 동작은 js/cut_core.js · js/cut_tidy.js(그림 계산) · css/cut.css 한 벌(업로더 화면에도 같은 것이 들어간다). 이 장은 그것을 띄우고 바깥 도구와 말을 주고받는 일만 한다. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -47,9 +47,10 @@ button.tiny{padding:3px 9px;font-size:12.5px;background:transparent;color:var(--
 button:disabled{opacity:.5;cursor:default}
 .msg{font-size:13px} .msg.err{color:var(--err)} .msg.ok{color:var(--ok)}
 .label{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em}
-main{max-width:1560px;margin:0 auto;padding-block:32px 64px;display:grid;gap:18px}
+main{max-width:1560px;margin:0 auto;padding-block:16px 48px;display:grid;gap:12px}
 .usebar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin:0 0 12px;border:1px solid var(--line,#8884);border-radius:10px;background:var(--panel,#fff)}
-.usebar b{flex:1 1 200px;min-width:0}
+.usebar .uselbl{flex:1 1 200px;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+@media (max-width:760px){.usebar{gap:6px;padding:8px}.usebar .uselbl{flex-basis:100%}.usebar #useNote{display:none}.usebar button{padding:7px 10px;font-size:13px}}
 body.embed main{padding-top:8px}
 body.embed header{display:none}
 body.embed #upTabs{display:none}
@@ -73,7 +74,7 @@ body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{dis
 .upthumbs figure button{position:absolute;top:4px;right:4px;background:var(--surface)}
 .upthumbs>span{grid-column:1/-1}
 </style>
-<link rel="stylesheet" href="../css/cut.css?v=202612250730up">
+<link rel="stylesheet" href="../css/cut.css?v=202612281100td">
 </head>
 <body>
 <main>
@@ -85,18 +86,19 @@ body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{dis
     </nav>
   </header>
   <div class="usebar" id="useBar" hidden>
-    <b id="useLbl">자른 그림을 돌려줘요</b>
+    <div class="uselbl"><b id="useLbl">자른 그림을 돌려줘요</b><span class="small muted" id="useNote"></span></div>
     <button type="button" class="primary" id="useOne">이 그림 쓰기</button>
-    <button type="button" id="useAll" hidden>전부 쓰기</button>
+    <button type="button" id="useAll" class="quiet" hidden>전부 쓰기</button>
     <button type="button" id="useSet" hidden title="오른쪽 「자주 쓰는 설정」에서 체크한 것을 한 번에 잘라 돌려줘요. 모양이 스탠디면 토큰은 지금 보이는 스탠디 프레임 그대로 들어가요">토큰 · 초상 · 스탠딩 한 번에 쓰기</button>
-    <button type="button" id="useX">닫기</button>
+    <button type="button" id="useX" class="quiet">닫기</button>
   </div>
   <section class="panel" id="cutter"></section>
   <section class="panel" id="upBgm" hidden></section>
   <section class="panel" id="upBox" hidden></section>
 </main>
 <script src="../js/standee.js?v=202612250730up"></script>
-<script src="../js/cut_core.js?v=202612250730up"></script>
+<script src="../js/cut_tidy.js?v=202612281100td"></script>
+<script src="../js/cut_core.js?v=202612281100td"></script>
 <script src="../js/inbox.js?v=202611281300ib"></script>
 <script src="../js/dbxhelp.js?v=202612250730up"></script>
 <script src="../js/dbxweb.js?v=202612250810up"></script>
@@ -160,10 +162,11 @@ if (EMBED){
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || !e.data || e.data.src !== 'om-cutter-host') return;
     if (e.data.t === 'init'){
-      $('useLbl').textContent = (e.data.label ? '「' + e.data.label + '」에 쓸 그림' : '자른 그림을 돌려줘요') + ' — 붙여넣기(Ctrl+V) · 끌어 놓기 · 「+ 이미지 불러오기」';
+      $('useLbl').textContent = e.data.label ? '「' + e.data.label + '」에 쓸 그림' : '자른 그림을 돌려줘요';
+      $('useNote').textContent = '붙여넣기(Ctrl+V) · 끌어 놓기 · 「+ 이미지 불러오기」';
       $('useAll').hidden = !e.data.multi;
       $('useSet').hidden = !e.data.set;
-      if (e.data.set && e.data.shape === 'stand') $('useLbl').textContent += ' · 토큰은 지금 보이는 스탠디 프레임 그대로 들어가요(동그란 토큰은 모양을 「원형」 으로)';
+      if (e.data.set && e.data.shape === 'stand') $('useNote').textContent += ' · 토큰은 지금 보이는 스탠디 그대로(동그란 토큰은 「원형」)';
       if (e.data.shape) CUT.setShape(e.data.shape);   // 부르는 쪽이 모양을 정해 두면 그 모양으로 시작(4판 제작기 토큰 → 스탠디)
       if (e.data.files && e.data.files.length) CUT.addFiles(e.data.files);
     }
