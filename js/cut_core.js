@@ -1210,8 +1210,23 @@ window.OM_CUT = (() => {
       }
       const WORKER = `
 let bytes = {}, sess = {};
+// 그래픽카드가 낸 오류 글과 종류 — 값이 깨졌을 때 까닭에 붙여 보낸다
+const gpu = { name: '', err: '' };
+async function watchGpu(){
+  try {
+    const d = await ort.env.webgpu.device;
+    if (!d || d.watched) return;
+    d.watched = true;
+    const a = d.adapterInfo || {};
+    gpu.name = [a.vendor, a.architecture].filter(Boolean).join(' ');
+    d.addEventListener('uncapturederror', e => { gpu.err = String(e.error && e.error.message || e.error).replace(/\\s+/g, ' ').slice(0, 160); });
+    d.lost.then(i => { gpu.err = 'device lost: ' + (i.message || i.reason || ''); });
+  } catch (e){}
+}
+const withGpu = t => gpu.err && !t.includes(gpu.err) ? t + ' (그래픽카드: ' + gpu.err + ')' : t;
 async function make(id, ep){
   const s = await ort.InferenceSession.create(bytes[id].slice(), { executionProviders: [ep], graphOptimizationLevel: 'all' });
+  if (ep === 'webgpu') await watchGpu();
   s.ep = ep; sess[id] = s; return s;
 }
 // 그래픽카드로만 도는 모델: 큰 가중치는 복사해 두지 않는다
@@ -1219,6 +1234,7 @@ async function makeBig(m){
   const opt = { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' };
   if (m.graph) opt.externalData = [{ path: 'weights.bin', data: new Uint8Array(m.buf) }];
   const s = await ort.InferenceSession.create(new Uint8Array(m.graph || m.buf), opt);
+  await watchGpu();
   s.ep = 'webgpu'; s.big = true; sess[m.model] = s;
 }
 self.onmessage = async ({ data: m }) => {
@@ -1230,32 +1246,38 @@ self.onmessage = async ({ data: m }) => {
     }
     if (m.type === 'load'){
       if (sess[m.model]) return postMessage({ id: m.id, ok: true, ep: sess[m.model].ep });
-      if (m.big){ await makeBig(m); return postMessage({ id: m.id, ok: true, ep: 'webgpu' }); }
+      if (m.big){ await makeBig(m); return postMessage({ id: m.id, ok: true, ep: 'webgpu', gpu: gpu.name }); }
       bytes[m.model] = new Uint8Array(m.buf);
       let last;
       for (const ep of (m.gpu && self.navigator.gpu) ? ['webgpu', 'wasm'] : ['wasm']){
-        try { await make(m.model, ep); return postMessage({ id: m.id, ok: true, ep }); } catch (e){ last = e; }
+        try { await make(m.model, ep); return postMessage({ id: m.id, ok: true, ep, gpu: gpu.name }); } catch (e){ last = e; }
       }
       throw last;
     }
     if (m.type === 'run'){
       const go = async s => { const r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', m.data, m.dims) }); return r[s.outputNames[0]].data; };
       let s = sess[m.model], out = null;
+      gpu.err = '';
       try { out = await go(s); for (let i = 0; i < out.length; i += 997) if (out[i] !== out[i]){ out = null; break; } }
       catch (e){ if (s.big || s.ep !== 'webgpu') throw e; }
       if (!out && !s.big && s.ep === 'webgpu'){ s = await make(m.model, 'wasm'); out = await go(s); }   // 그래픽카드 쪽이 실패하면 CPU로 다시
-      if (!out) throw new Error('마스크를 만들지 못했어요.');
+      if (!out){
+        await new Promise(r => setTimeout(r, 100));   // 그래픽카드의 오류 알림은 조금 늦게 온다
+        throw new Error('마스크를 만들지 못했어요.');
+      }
       const f = new Float32Array(out);
       return postMessage({ id: m.id, ok: true, out: f, ep: s.ep }, [f.buffer]);
     }
-  } catch (e){ postMessage({ id: m.id, ok: false, error: String(e && e.message || e) }); }
+  } catch (e){ postMessage({ id: m.id, ok: false, error: withGpu(String(e && e.message || e)) }); }
 };`;
       let worker = null,
         seq = 0,
         inited = null,
         loaded = {},
         running = false,
-        tick = 0;
+        tick = 0,
+        gpuName = '',
+        idleT = 0;
       const pend = new Map(),
         queue = [];
       const msg = (t, kind) => {
@@ -1310,8 +1332,7 @@ self.onmessage = async ({ data: m }) => {
       }
       // 고른 모델이 이 컴퓨터에서 돌 수 있는지. 안 되면 대신 쓸 것을 고르고 까닭을 적어 둔다
       const cannot = {};
-      const NO_GPU = '이 브라우저에서 그래픽카드 가속을 못 써서',
-        WEAK = '그래픽카드가 못 버텨서';
+      const NO_GPU = '이 브라우저에서 그래픽카드 가속을 못 써서';
       async function usable(id) {
         const m = MODELS[id];
         if (!m.need16) return id;
@@ -1341,6 +1362,7 @@ self.onmessage = async ({ data: m }) => {
           { type: 'load', model: id, buf: bytes.buffer, graph, gpu: m.gpu, big: !!m.need16 },
           graph ? [bytes.buffer, graph] : [bytes.buffer]
         );
+        if (r.gpu) gpuName = r.gpu;
         return (loaded[id] = r.ep);
       }
 
@@ -1396,7 +1418,7 @@ self.onmessage = async ({ data: m }) => {
         const c = document.createElement('canvas');
         c.width = box.w;
         c.height = box.h;
-        const g = c.getContext('2d'),
+        const g = c.getContext('2d', { willReadFrequently: true }), // 그림마다 남는 캔버스라 그래픽카드 메모리를 쓰지 않게
           id = g.createImageData(box.w, box.h),
           d = id.data;
         for (let yy = 0; yy < box.h; yy++)
@@ -1418,15 +1440,23 @@ self.onmessage = async ({ data: m }) => {
         return { mask: toMask(r.out, m, box), ep: r.ep, id };
       }
       /* 12-28 망령 「정밀로 어떻게 안되나? 작업 속도가 좀 걸려도 되니까」: 그래픽카드가 한 번 삐끗했다고 남은 그림을 다 대신할 모델로 넘기지 않는다.
-         그림마다 일꾼을 새로 띄워(그래픽카드 메모리가 풀린다) TRIES 번까지 다시 해 보고, 그래도 안 된 그림만 대신할 모델로 지운 뒤 it.low 에 적는다(「정밀로 다시」).
-         잇달아 GIVE_UP 장이 안 되면 그때부터는 이 창에서 그 모델을 접는다. 내려받기 실패 같은 것은 다시 해 보지 않고 그대로 알린다 */
-      const TRIES = 3,
-        GIVE_UP = 3,
-        REST = 2500;
+         그림마다 일꾼을 새로 띄워(그래픽카드 메모리가 풀린다) 다시 해 본다. 내려받기 실패 같은 것은 다시 해 보지 않고 그대로 알린다.
+         12-28 망령 「한 30장 넘어가면 막히나봄」(세 장이 잇달아 안 되자 남은 154장을 해 보지도 않고 넘겼다): 이제 접지 않는다.
+         안 된 그림은 미뤄 뒀다가(held) 묶음 끝에 쉬었다 한 번 더 고른 모델로 해 보고(둘째 판), 그래도 안 된 것만 맨 끝에 대신할 모델로 지운다(셋째 판 · it.low).
+         PASSES = 판마다 [그림 하나에 해 보는 횟수, 잇달아 이만큼 안 되면 남은 그림은 해 보지 않고 다음 판으로]. 안 되는 동안 그림마다 모델을 다시 여느라 시간을 버리지 않으려는 것 */
+      const PASSES = [
+          [3, 3],
+          [1, 8]
+        ],
+        LAST = PASSES.length,
+        REST = 2500,
+        REST_PASS = 10000;
+      const pass = new Map(),
+        held = [];
       const lost = {},
         whyLost = {};
       /* 12-28 망령 「(다시 해 보는 중 안내) 이거 왜 이래?」: 삐끗한 까닭을 안내 글 · 끝 글에 같이 적고, 이 브라우저에도 적어 둔다(제보 때 그대로 읽는다).
-         slips = 이번 묶음에서 다시 해 본 횟수와 마지막 까닭. 적어 두는 것은 때 · 모델 · 오류 글 · 그림 크기 · 띠의 장수뿐(그림 이름은 안 적는다) */
+         slips = 이번 묶음에서 다시 해 본 횟수와 마지막 까닭. 적어 두는 것은 때 · 모델 · 오류 글 · 그림 크기 · 그래픽카드 종류 · 띠의 장수뿐(그림 이름은 안 적는다) */
       const slips = { n: 0, why: '' };
       const FAIL_KEY = 'bgFail',
         FAIL_KEEP = 40;
@@ -1439,6 +1469,7 @@ self.onmessage = async ({ data: m }) => {
           n,
           why: String((e && e.message) || e).slice(0, 400),
           size: it.src.naturalWidth + '×' + it.src.naturalHeight,
+          gpu: gpuName,
           imgs: imgs.length,
           done: imgs.filter(x => x.mask).length
         };
@@ -1460,27 +1491,39 @@ self.onmessage = async ({ data: m }) => {
         const hit = WHY.find(([re]) => re.test(t));
         return (hit ? hit[1] + ' · ' : '') + t.replace(/\s+/g, ' ').slice(0, 140);
       }
+      const rest = ms => new Promise(res => setTimeout(res, ms));
+      // 이 그림을 고른 모델로 해 볼 차례인가 — 셋째 판이거나, 잇달아 안 돼서 건너뛰는 중이면 아니다
+      function willTry(it, id) {
+        const at = pass.get(it) || 0;
+        return at < LAST && !(lost[id] >= PASSES[at][1]);
+      }
+      // 지우기 전에 모델을 열어 둔다(받는 중 · 여는 중 안내가 보이게). 고른 모델로 안 해 볼 그림이면 대신할 모델을, 건너뛸 그림이면 아무것도 안 연다
       async function ready(want, it) {
-        const id = await usable(want);
+        let id = await usable(want);
+        if (id === want && MODELS[id].need16 && !willTry(it, id)) {
+          if ((pass.get(it) || 0) < LAST) return;
+          id = MODELS[id].alt;
+        }
         try {
           await ensure(id);
         } catch (e) {
           if (!MODELS[id].need16 || notGpu(e)) throw e;
           console.warn(e);
           noteFail(id, 0, e, it);
-          closeWorker(e); // 여는 데서 삐끗한 것도 inferBest 가 다시 해 본다
+          closeWorker(e); // 여는 데서 실패한 것도 inferBest 가 다시 해 본다
         }
       }
+      /* 고른 모델로 지운다. 못 지웠으면 null — pump 가 미뤄 둔다(held). 셋째 판의 그림은 대신할 모델로 지우고 low 를 단다 */
       async function inferBest(it, want, note) {
         const id = await usable(want),
           m = MODELS[id];
-        if (id !== want) {
-          const r = await infer(it, id);
-          return cannot[want] === WEAK ? { ...r, low: m.label } : r;
-        }
-        if (!m.need16) return infer(it, id);
+        if (id !== want || !m.need16) return infer(it, id);
+        const at = pass.get(it) || 0;
+        if (at >= LAST) return { ...(await infer(it, m.alt)), low: MODELS[m.alt].label };
+        if (!willTry(it, id)) return null;
+        const tries = PASSES[at][0];
         let why = null;
-        for (let n = 1; n <= TRIES; n++) {
+        for (let n = 1; n <= tries; n++) {
           try {
             const r = await infer(it, id);
             lost[id] = 0;
@@ -1491,16 +1534,33 @@ self.onmessage = async ({ data: m }) => {
             console.warn(`「${m.label}」 ${n}번째 실패`, e);
             noteFail(id, n, e, it);
             closeWorker(e);
-            if (n < TRIES) {
-              note(`「${m.label}」 모델이 삐끗해서 다시 해 보는 중 (${n + 1}번째 · ${slips.why.slice(0, 70)})… ${it.name || it.orig}`);
-              await new Promise(res => setTimeout(res, REST * n));
+            if (n < tries) {
+              note(`「${m.label}」 계산이 실패해서 다시 해 보는 중 (${n + 1}번째 · ${slips.why.slice(0, 70)})… ${it.name || it.orig}`);
+              await rest(REST * n);
             }
           }
         }
         lost[id] = (lost[id] || 0) + 1;
         whyLost[id] = whyOf(why);
-        if (lost[id] >= GIVE_UP) cannot[id] = WEAK;
-        return { ...(await infer(it, m.alt)), low: MODELS[m.alt].label };
+        return null;
+      }
+      /* 미뤄 둔 그림을 다음 판으로 넘긴다. 둘째 판 앞에서는 일꾼을 치우고 쉬었다가 간다(쉬는 사이 「그만」을 누르면 held 가 비어 있다) */
+      async function nextPass(want) {
+        held.forEach(it => pass.set(it, (pass.get(it) || 0) + 1));
+        if (held.some(it => pass.get(it) < LAST)) {
+          lost[want] = 0;
+          closeWorker(new Error('쉬었다 다시 해요.'));
+          msg(`「${MODELS[want].label}」 모델이 안 됐던 ${held.length}장을 잠깐 쉬었다 다시 해 봐요…`);
+          sync();
+          await rest(REST_PASS);
+        }
+        queue.push(...held.splice(0).filter(it => imgs.includes(it)));
+      }
+      // 줄 선 것 · 미뤄 둔 것을 다 내려놓는다
+      function dropQueue() {
+        queue.length = 0;
+        held.length = 0;
+        pass.clear();
       }
       // 원본 + 마스크 → 투명 배경 이미지 (단단함: 마스크 대비를 올려 가장자리 번짐을 줄임)
       function compose(it) {
@@ -1547,9 +1607,12 @@ self.onmessage = async ({ data: m }) => {
           }, 'image/png')
         );
       }
+      /* 묶음이 끝나고 IDLE 동안 쓰지 않으면 일꾼을 치운다 — 「정밀」 모델이 그래픽카드 메모리를 몇 GB 쥔 채로 창이 열려 있지 않게(12-28 · Claude 판단) */
+      const IDLE = 180000;
       async function pump() {
         if (running) return;
         running = true;
+        clearTimeout(idleT);
         slips.n = 0;
         sync();
         let ok = 0,
@@ -1557,9 +1620,12 @@ self.onmessage = async ({ data: m }) => {
           last = null;
         while (queue.length) {
           const it = queue.shift();
-          if (!imgs.includes(it)) continue;
+          if (!imgs.includes(it)) {
+            pass.delete(it);
+            continue;
+          }
           sync();
-          const left = queue.length,
+          const left = queue.length + held.length,
             want = $('bgModel').value;
           let base = '',
             t0 = 0;
@@ -1577,27 +1643,31 @@ self.onmessage = async ({ data: m }) => {
               base = t;
               msg(t);
             });
-            last = r;
             base = '';
-            it.mask = r.mask;
-            it.low = r.low || '';
-            await compose(it);
-            reapply(it);
-            ok++;
-            if (it === imgs[ci]) changed();
-            else drawThumb(it);
+            if (r) {
+              last = r;
+              pass.delete(it);
+              it.mask = r.mask;
+              it.low = r.low || '';
+              await compose(it);
+              reapply(it);
+              ok++;
+              if (it === imgs[ci]) changed();
+              else drawThumb(it);
+            } else held.push(it);
           } catch (e) {
             base = '';
             fail++;
+            pass.delete(it);
             msg(e.message || String(e), 'err');
             console.error(e);
-            if (/받지 못|멈췄/.test(e.message || '')) {
-              queue.length = 0;
-            }
+            if (/받지 못|멈췄/.test(e.message || '')) dropQueue();
           }
           clearInterval(tick);
+          if (!queue.length && held.length) await nextPass($('bgModel').value);
         }
         running = false;
+        idleT = setTimeout(() => !running && closeWorker(new Error('오래 쓰지 않아 모델을 내려놨어요.')), IDLE);
         prog(null);
         renderStrip();
         sync();
@@ -1609,11 +1679,11 @@ self.onmessage = async ({ data: m }) => {
           m = MODELS[r.id],
           low = lowList().length;
         if (low) {
-          const all = cannot[want] === WEAK ? ' 잇달아 안 돼서 남은 그림도 그 모델로 지웠어요.' : '';
-          return `그 가운데 ${low}장은 「${MODELS[want].label}」 모델이 ${TRIES}번 해도 안 돼서 「${MODELS[MODELS[want].alt].label}」 모델로 지웠어요 (${whyLost[want] || WEAK}).${all} 띠의 「${redoLabel(low)}」 를 누르면 그 그림만 다시 해 봐요.`;
+          const why = [whyLost[want], gpuName].filter(Boolean).join(' · ');
+          return `그 가운데 ${low}장은 「${MODELS[want].label}」 모델이 묶음 끝에 다시 해 봐도 안 돼서 「${MODELS[MODELS[want].alt].label}」 모델로 지웠어요${why ? ` (${why})` : ''}. 띠의 「${redoLabel(low)}」 를 누르면 그 그림만 다시 해 봐요.`;
         }
         if (r.id !== want && cannot[want]) return `${cannot[want]} 「${m.label}」 모델로 지웠어요.`;
-        const again = slips.n ? ` 도중에 ${slips.n}번 삐끗해서 다시 했어요 (${slips.why}).` : '';
+        const again = slips.n ? ` 도중에 ${slips.n}번 실패해서 다시 했어요 (${slips.why}).` : '';
         return r.ep === 'webgpu'
           ? `「${m.label}」 모델 · 그래픽카드로 처리했어요.${again}`
           : `「${m.label}」 모델 · CPU로 처리했어요 (한 장에 10초쯤 걸려요).`;
@@ -1632,7 +1702,7 @@ self.onmessage = async ({ data: m }) => {
           low = lowList().length;
         $('bgOne').disabled = !it || running;
         $('bgAll').disabled = !imgs.length || running;
-        $('bgStop').hidden = !running || !queue.length;
+        $('bgStop').hidden = !running || !(queue.length + held.length);
         $('bgRedo').hidden = !low;
         $('bgRedo').disabled = running;
         $('bgRedo').textContent = redoLabel(low);
@@ -1653,14 +1723,12 @@ self.onmessage = async ({ data: m }) => {
         run(todo);
       };
       $('bgStop').onclick = () => {
-        queue.length = 0;
+        dropQueue();
         sync();
       };
-      // 접어 둔 모델을 다시 살려, 다른 모델로 지운 그림만 고른 모델로 다시 지운다
+      // 다른 모델로 지운 그림만 고른 모델로 다시 지운다
       $('bgRedo').onclick = () => {
-        const want = $('bgModel').value;
-        if (cannot[want] === WEAK) cannot[want] = '';
-        lost[want] = 0;
+        lost[$('bgModel').value] = 0;
         run(lowList());
       };
       $('bgUndo').onclick = () => {
