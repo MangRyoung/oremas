@@ -158,14 +158,15 @@ window.OM_CUT = (() => {
             <span class="label">배경 지우기 · 이 PC에서 처리</span>
             <div class="grp">
               <select id="bgModel" aria-label="배경 지우기 모델">
-                <option value="anime">애니·일러스트용 (스탠딩 권장)</option>
-                <option value="photo">실사 사진용</option>
+                <option value="fine">애니 캐릭터 · 정밀 (추천)</option>
+                <option value="anime">애니 캐릭터 · 빠르게</option>
+                <option value="scene">사진 · 배경이 복잡한 그림</option>
               </select>
               <button type="button" id="bgOne">이 장 배경 지우기</button>
               <div class="row"><label for="bgHard" class="small muted">가장자리 단단함</label><span class="num" id="bgHardV">30</span></div>
               <input type="range" id="bgHard" min="0" max="100" value="30">
               <button type="button" class="quiet" id="bgUndo" title="배경 지우기와 지운 조각 · 붓질을 모두 없던 것으로">이 그림 처음으로</button>
-              <p class="small muted" style="margin:0">무료예요. 처음 한 번만 AI 모델을 받아요 (애니용 약 170MB, 실사용 약 45MB). 계산은 따로 돌아서 그동안에도 화면은 계속 쓸 수 있어요. 여러 장은 왼쪽 위 「모든 그림에 한꺼번에」에서.</p>
+              <p class="small muted" style="margin:0">무료예요. 처음 한 번만 AI 모델을 받아요 (정밀 490MB · 빠르게 180MB · 사진 120MB). 머리카락 틈까지 빼려면 「정밀」, 그래픽카드가 못 돌리면 저절로 가벼운 모델로 지워요. 여러 장은 왼쪽 위 「모든 그림에 한꺼번에」에서.</p>
             </div>
           </div>
         </div>
@@ -1152,34 +1153,65 @@ window.OM_CUT = (() => {
     // 모델은 처음 한 번 받아 브라우저 저장소(Cache Storage)에 보관.
     const BG = (() => {
       const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/';
+      const HF = 'https://huggingface.co/';
+      /* 12-28 망령 「누끼 따는 성능이 원 포토룸에 비해 좀 아쉽긴 하던데」: 「정밀」(ToonOut) · 「사진 · 복잡한 그림」(BiRefNet lite)을 더했다.
+         need16: 그래픽카드(16비트 계산)가 있어야 돈다 — 없거나 메모리가 모자라면 alt 로 지운다.
+         graph: 가중치는 허깅페이스의 원본 파일을 그대로 쓰고, 브라우저가 못 여는 자리만 고친 작은 설계도를 따로 붙인다(tools/toonout_graph.py).
+         설계도가 원본 파일 속 자리를 가리키므로 주소의 판(resolve/<커밋>)을 바꾸면 설계도도 새로 만든다 */
       const MODELS = {
-        // ISNet 애니 분할 (skytnt/anime-segmentation, Apache-2.0): 긴 변 1024 + 검은 여백, 0~1 입력, 출력 0~1
-        anime: {
-          label: '애니용',
-          url: 'https://huggingface.co/skytnt/anime-seg/resolve/main/isnetis.onnx',
-          size: 176e6,
-          S: 1024,
-          fit: 'pad',
-          norm: v => v / 255,
-          gpu: true
+        // ToonOut (BiRefNet 을 애니 캐릭터로 더 가르친 것, MIT)
+        fine: {
+          label: '정밀',
+          url: HF + 'sprited/birefnet-toonout-onnx/resolve/2ded6fe6063fe146b7b30d8b4cfc5636df322525/birefnet-toonout-fp16.onnx',
+          graph: 'https://mangryoung.github.io/oremas/dl/toonout-graph.onnx.gz',
+          size: 492e6,
+          fit: 'stretch',
+          norm: imagenet,
+          gpu: true,
+          need16: true,
+          alt: 'anime'
         },
-        // BRIA RMBG-1.4 (비상업 라이선스, 개인 사용 가능): 1024×1024로 늘림, v/255 - 0.5, 출력은 최소·최대로 맞춤
+        // ISNet 애니 분할 (skytnt/anime-segmentation, Apache-2.0): 긴 변 1024 + 검은 여백, 0~1 입력, 출력 0~1
+        anime: { label: '빠르게', url: HF + 'skytnt/anime-seg/resolve/main/isnetis.onnx', size: 176e6, fit: 'pad', norm: v => v / 255, gpu: true },
+        // BiRefNet lite (MIT)
+        scene: {
+          label: '사진',
+          url: HF + 'runes/birefnet-lite-webgpu/resolve/d553b221039609f1ab170e3c2e651b59f363c98a/birefnet_lite_webgpu_fp16.onnx',
+          size: 123e6,
+          fit: 'stretch',
+          norm: imagenet,
+          logit: true,
+          gpu: true,
+          need16: true,
+          alt: 'photo'
+        },
+        // BRIA RMBG-1.4 (비상업 라이선스, 개인 사용 가능): v/255 - 0.5, 출력은 최소·최대로 맞춤
         photo: {
-          label: '실사용',
-          url: 'https://huggingface.co/briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx',
+          label: '가벼운 사진',
+          url: HF + 'briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx',
           size: 44e6,
-          S: 1024,
           fit: 'stretch',
           norm: v => v / 255 - 0.5,
           minmax: true,
           gpu: false
         }
       };
+      const S = 1024; // 모델이 받는 그림의 한 변
+      function imagenet(v, c) {
+        return (v / 255 - [0.485, 0.456, 0.406][c]) / [0.229, 0.224, 0.225][c];
+      }
       const WORKER = `
 let bytes = {}, sess = {};
 async function make(id, ep){
   const s = await ort.InferenceSession.create(bytes[id].slice(), { executionProviders: [ep], graphOptimizationLevel: 'all' });
   s.ep = ep; sess[id] = s; return s;
+}
+// 그래픽카드로만 도는 모델: 큰 가중치는 복사해 두지 않는다
+async function makeBig(m){
+  const opt = { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' };
+  if (m.graph) opt.externalData = [{ path: 'weights.bin', data: new Uint8Array(m.buf) }];
+  const s = await ort.InferenceSession.create(new Uint8Array(m.graph || m.buf), opt);
+  s.ep = 'webgpu'; s.big = true; sess[m.model] = s;
 }
 self.onmessage = async ({ data: m }) => {
   try {
@@ -1190,6 +1222,7 @@ self.onmessage = async ({ data: m }) => {
     }
     if (m.type === 'load'){
       if (sess[m.model]) return postMessage({ id: m.id, ok: true, ep: sess[m.model].ep });
+      if (m.big){ await makeBig(m); return postMessage({ id: m.id, ok: true, ep: 'webgpu' }); }
       bytes[m.model] = new Uint8Array(m.buf);
       let last;
       for (const ep of (m.gpu && self.navigator.gpu) ? ['webgpu', 'wasm'] : ['wasm']){
@@ -1201,8 +1234,8 @@ self.onmessage = async ({ data: m }) => {
       const go = async s => { const r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', m.data, m.dims) }); return r[s.outputNames[0]].data; };
       let s = sess[m.model], out = null;
       try { out = await go(s); for (let i = 0; i < out.length; i += 997) if (out[i] !== out[i]){ out = null; break; } }
-      catch (e){ if (s.ep !== 'webgpu') throw e; }
-      if (!out && s.ep === 'webgpu'){ s = await make(m.model, 'wasm'); out = await go(s); }   // 그래픽카드 쪽이 실패하면 CPU로 다시
+      catch (e){ if (s.big || s.ep !== 'webgpu') throw e; }
+      if (!out && !s.big && s.ep === 'webgpu'){ s = await make(m.model, 'wasm'); out = await go(s); }   // 그래픽카드 쪽이 실패하면 CPU로 다시
       if (!out) throw new Error('마스크를 만들지 못했어요.');
       const f = new Float32Array(out);
       return postMessage({ id: m.id, ok: true, out: f, ep: s.ep }, [f.buffer]);
@@ -1233,6 +1266,15 @@ self.onmessage = async ({ data: m }) => {
         else p.value = v;
       };
 
+      // 일꾼을 치운다 — 모델이 잡고 있던 그래픽카드 메모리도 같이 풀린다
+      function closeWorker(err) {
+        pend.forEach(p => p.rej(err));
+        pend.clear();
+        if (worker) worker.terminate();
+        worker = null;
+        inited = null;
+        loaded = {};
+      }
       function call(m, transfer) {
         if (!worker) {
           worker = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })));
@@ -1244,13 +1286,7 @@ self.onmessage = async ({ data: m }) => {
           };
           worker.onerror = e => {
             e.preventDefault();
-            const err = new Error('AI 계산이 멈췄어요: ' + (e.message || '알 수 없는 오류'));
-            pend.forEach(p => p.rej(err));
-            pend.clear();
-            worker.terminate();
-            worker = null;
-            inited = null;
-            loaded = {};
+            closeWorker(new Error('AI 계산이 멈췄어요: ' + (e.message || '알 수 없는 오류')));
           };
         }
         const id = ++seq;
@@ -1258,6 +1294,11 @@ self.onmessage = async ({ data: m }) => {
           pend.set(id, { res, rej });
           worker.postMessage({ ...m, id }, transfer || []);
         });
+      }
+      async function getFile(url) {
+        const r = await fetch(url).catch(() => null);
+        if (!r || !r.ok) throw new Error(`AI 모델을 받지 못했어요 (${r ? 'HTTP ' + r.status : '인터넷 연결을 확인해 주세요'}).`);
+        return r;
       }
       async function modelBytes(m) {
         let cache = null;
@@ -1268,8 +1309,7 @@ self.onmessage = async ({ data: m }) => {
         } catch {
           cache = null;
         }
-        const r = await fetch(m.url);
-        if (!r.ok) throw new Error(`AI 모델을 받지 못했어요 (HTTP ${r.status}).`);
+        const r = await getFile(m.url);
         const total = +r.headers.get('content-length') || m.size,
           rd = r.body.getReader(),
           parts = [];
@@ -1280,7 +1320,7 @@ self.onmessage = async ({ data: m }) => {
           parts.push(value);
           got += value.length;
           prog(Math.min(1, got / total));
-          msg(`${m.label} 모델 받는 중… ${Math.round(got / 1e6)} / ${Math.round(total / 1e6)}MB (처음 한 번만)`);
+          msg(`「${m.label}」 모델 받는 중… ${Math.round(got / 1e6)} / ${Math.round(total / 1e6)}MB (처음 한 번만)`);
         }
         const buf = new Uint8Array(got);
         let o = 0;
@@ -1290,11 +1330,28 @@ self.onmessage = async ({ data: m }) => {
         }
         if (cache)
           try {
-            await cache.put(m.url, new Response(buf.slice(), { headers: { 'content-type': 'application/octet-stream' } }));
+            await cache.put(m.url, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }));
           } catch {}
         return buf;
       }
+      async function graphBytes(m) {
+        const b = new Uint8Array(await (await getFile(m.graph)).arrayBuffer());
+        if (b[0] !== 0x1f || b[1] !== 0x8b) return b.buffer; // 서버가 이미 풀어서 준 것
+        return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      }
+      // 고른 모델이 이 컴퓨터에서 돌 수 있는지. 안 되면 대신 쓸 것을 고르고 까닭을 적어 둔다
+      const cannot = {};
+      async function usable(id) {
+        const m = MODELS[id];
+        if (!m.need16) return id;
+        if (!(id in cannot)) {
+          const ad = navigator.gpu && (await navigator.gpu.requestAdapter().catch(() => null));
+          cannot[id] = ad && ad.features.has('shader-f16') ? '' : '이 브라우저에서 그래픽카드 가속을 못 써서';
+        }
+        return cannot[id] ? m.alt : id;
+      }
       async function ensure(id) {
+        if (Object.keys(loaded).some(k => k !== id)) closeWorker(new Error('다른 모델로 바꿨어요.'));
         if (!inited)
           inited = call({ type: 'init', ort: ORT }).catch(e => {
             inited = null;
@@ -1303,20 +1360,23 @@ self.onmessage = async ({ data: m }) => {
         await inited;
         if (loaded[id]) return loaded[id];
         const m = MODELS[id];
-        msg(`${m.label} 모델 준비 중…`);
+        msg(`「${m.label}」 모델 준비 중…`);
         prog(-1);
         const bytes = await modelBytes(m);
-        msg(`${m.label} 모델 여는 중… (처음엔 몇 초 걸려요)`);
+        msg(`「${m.label}」 모델 여는 중… (처음엔 몇 초 걸려요)`);
         prog(-1);
-        const r = await call({ type: 'load', model: id, buf: bytes.buffer, gpu: m.gpu }, [bytes.buffer]);
+        const graph = m.graph && (await graphBytes(m));
+        const r = await call(
+          { type: 'load', model: id, buf: bytes.buffer, graph, gpu: m.gpu, big: !!m.need16 },
+          graph ? [bytes.buffer, graph] : [bytes.buffer]
+        );
         return (loaded[id] = r.ep);
       }
 
       // 이미지 → 입력 텐서 (CHW, float32)
       function toTensor(img, m) {
         const W = img.naturalWidth,
-          H = img.naturalHeight,
-          S = m.S;
+          H = img.naturalHeight;
         let w = S,
           h = S,
           x = 0,
@@ -1342,15 +1402,14 @@ self.onmessage = async ({ data: m }) => {
           n = S * S,
           f = new Float32Array(3 * n);
         for (let i = 0; i < n; i++) {
-          f[i] = m.norm(d[i * 4]);
-          f[n + i] = m.norm(d[i * 4 + 1]);
-          f[2 * n + i] = m.norm(d[i * 4 + 2]);
+          f[i] = m.norm(d[i * 4], 0);
+          f[n + i] = m.norm(d[i * 4 + 1], 1);
+          f[2 * n + i] = m.norm(d[i * 4 + 2], 2);
         }
         return { data: f, box: { x, y, w, h } };
       }
       // 출력 → 마스크 캔버스 (원본 비율로 잘라낸 회색 그림, 0~255)
       function toMask(v, m, box) {
-        const S = m.S;
         let lo = Infinity,
           hi = -Infinity;
         for (let i = 0; i < v.length; i++) {
@@ -1360,7 +1419,7 @@ self.onmessage = async ({ data: m }) => {
         }
         let map;
         if (m.minmax) map = a => (a - lo) / (hi - lo || 1);
-        else if (lo < -0.01 || hi > 1.01)
+        else if (m.logit || lo < -0.01 || hi > 1.01)
           map = a => 1 / (1 + Math.exp(-a)); // 확률이 아니면 시그모이드
         else map = a => a;
         const c = document.createElement('canvas');
@@ -1383,9 +1442,35 @@ self.onmessage = async ({ data: m }) => {
         const m = MODELS[id];
         await ensure(id);
         const { data, box } = toTensor(it.src, m);
-        const r = await call({ type: 'run', model: id, data, dims: [1, 3, m.S, m.S] }, [data.buffer]);
+        const r = await call({ type: 'run', model: id, data, dims: [1, 3, S, S] }, [data.buffer]);
         loaded[id] = r.ep;
-        return { mask: toMask(r.out, m, box), ep: r.ep };
+        return { mask: toMask(r.out, m, box), ep: r.ep, id };
+      }
+      // 그래픽카드가 못 버틴 모델(메모리 부족 · 깨진 값)은 접고 대신할 모델을 돌려준다. 내려받기 실패 같은 것은 그대로 알린다
+      function giveUp(id, e) {
+        if (!MODELS[id].need16 || /받지 못/.test(e.message || '')) throw e;
+        console.warn(e);
+        cannot[id] = '그래픽카드가 못 버텨서';
+        closeWorker(e);
+        return MODELS[id].alt;
+      }
+      async function ready(want) {
+        const id = await usable(want);
+        try {
+          await ensure(id);
+          return id;
+        } catch (e) {
+          const alt = giveUp(id, e);
+          await ensure(alt);
+          return alt;
+        }
+      }
+      async function inferBest(it, id) {
+        try {
+          return await infer(it, id);
+        } catch (e) {
+          return infer(it, giveUp(id, e));
+        }
       }
       // 원본 + 마스크 → 투명 배경 이미지 (단단함: 마스크 대비를 올려 가장자리 번짐을 줄임)
       function compose(it) {
@@ -1413,6 +1498,7 @@ self.onmessage = async ({ data: m }) => {
           const a = Math.min(1, Math.max(0, (md[i - 3] / 255 - lo) / span));
           d[i] = Math.round(d[i] * a);
         }
+        if (!it.srcAlpha) window.OM_TIDY.unmix(d, W, H);
         g.putImageData(px, 0, 0);
         return new Promise((res, rej) =>
           c.toBlob(b => {
@@ -1437,26 +1523,27 @@ self.onmessage = async ({ data: m }) => {
         sync();
         let ok = 0,
           fail = 0,
-          ep = '';
+          last = null;
         while (queue.length) {
           const it = queue.shift();
           if (!imgs.includes(it)) continue;
           sync();
           const left = queue.length,
-            t0 = performance.now(),
-            id = $('bgModel').value;
-          let base = '';
+            want = $('bgModel').value;
+          let base = '',
+            t0 = 0;
           clearInterval(tick);
           tick = setInterval(() => {
             if (base) msg(`${base} ${Math.floor((performance.now() - t0) / 1000)}초`);
           }, 500);
           try {
-            await ensure(id);
+            const id = await ready(want);
+            t0 = performance.now();
             base = `배경 지우는 중… ${it.name || it.orig}${left ? ` (남은 ${left}장)` : ''}`;
             msg(base);
             prog(-1);
-            const r = await infer(it, id);
-            ep = r.ep;
+            const r = await inferBest(it, id);
+            last = r;
             base = '';
             it.mask = r.mask;
             await compose(it);
@@ -1478,11 +1565,16 @@ self.onmessage = async ({ data: m }) => {
         running = false;
         prog(null);
         renderStrip();
-        if (ok)
-          msg(
-            `${ok}장 배경을 지웠어요${fail ? `, ${fail}장은 실패했어요` : ''}. ${ep === 'webgpu' ? '그래픽카드로 처리했어요.' : 'CPU로 처리했어요 (그래픽카드 가속을 못 써서 한 장에 10초쯤 걸려요).'}`,
-            fail ? 'err' : 'ok'
-          );
+        if (ok) msg(`${ok}장 배경을 지웠어요${fail ? `, ${fail}장은 실패했어요` : ''}. ${howDone(last)}`, fail ? 'err' : 'ok');
+      }
+      // 무엇으로 지웠는지 한 줄 — 고른 모델이 안 돌아 다른 것으로 지웠으면 까닭까지
+      function howDone(r) {
+        const want = $('bgModel').value,
+          m = MODELS[r.id];
+        if (r.id !== want && cannot[want]) return `${cannot[want]} 「${m.label}」 모델로 지웠어요.`;
+        return r.ep === 'webgpu'
+          ? `「${m.label}」 모델 · 그래픽카드로 처리했어요.`
+          : `「${m.label}」 모델 · CPU로 처리했어요 (한 장에 10초쯤 걸려요).`;
       }
       function run(list) {
         list.forEach(it => {
@@ -1544,8 +1636,10 @@ self.onmessage = async ({ data: m }) => {
           120
         );
       };
-      $('bgModel').value = ls.get('bgModel') === 'photo' ? 'photo' : 'anime';
-      $('bgModel').onchange = e => ls.set('bgModel', e.target.value);
+      // 휴대폰은 500MB 를 받게 하지 않으려고 「빠르게」가 기본
+      const pick = ls.get('bgPick') || (ls.get('bgModel') === 'photo' ? 'scene' : matchMedia('(pointer:coarse)').matches ? 'anime' : 'fine');
+      $('bgModel').value = pick;
+      $('bgModel').onchange = e => ls.set('bgPick', e.target.value);
       $('bgAuto').checked = co.bgAuto;
       $('bgAuto').onchange = e => {
         co.bgAuto = e.target.checked;

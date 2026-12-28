@@ -1,7 +1,7 @@
 /* 포트레이트 따기의 그림 계산 한 벌 — 떨어진 조각 찾기 · 흰 외곽선 · 또렷하게 줄이기. 화면은 js/cut_core.js 에.
    12-28 망령 「업로더에 이 도구 기능들을 적절히 추가해서 UI / 조작 / 편의성 모두 다 개선」: 망령의 「에셋 정리 도구.html」 계산을 옮긴 것.
    외곽선은 기존 에셋(outline5.py)과 같은 결과여야 하니 숫자를 바꾸지 않는다.
-   OM_TIDY.pieces(alpha, w, h) · line(ImageData, 두께, [r,g,b]) · lined(ImageData) · shrink(ImageData, W, H) */
+   OM_TIDY.pieces(alpha, w, h) · line(ImageData, 두께, [r,g,b]) · lined(ImageData) · shrink(ImageData, W, H) · unmix(RGBA, W, H) */
 'use strict';
 window.OM_TIDY = (() => {
   const BIG = 0.008; // 그림 넓이의 0.8% 보다 크면 떨어진 무기일 수 있다(기존 에셋의 이펙트는 0.6% 이하)
@@ -318,5 +318,89 @@ window.OM_TIDY = (() => {
     return (3 * Math.sin(q) * Math.sin(q / 3)) / (q * q);
   }
 
-  return { pieces, line, lined, shrink };
+  /* 칸마다 인물 빛깔(F)과 바탕 빛깔(B)을 나란히 어림한다: 작은 그림에서 시작해 두 배씩 키우며, 원래 빛깔 = αF + (1-α)B 이면서
+     이웃과 비슷하도록 맞춘다(Germer 외 2020 「Fast Multi-Level Foreground Estimation」) */
+  function solveLevel(img, al, F, B, w, h, rounds) {
+    const GLUE = 1e-5; // 이웃과 비슷해야 한다는 힘의 바닥값
+    const fit = v => (v < 0 ? 0 : v > 255 ? 255 : v);
+    for (let r = 0; r < rounds; r++)
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x,
+            a = al[i],
+            l = x ? i - 1 : i,
+            t = y ? i - w : i,
+            e = x < w - 1 ? i + 1 : i,
+            u = y < h - 1 ? i + w : i;
+          // 둘레까지 다 인물이거나 다 바탕인 칸은 풀 것이 없다 — 가장자리만 풀어서 빨라진다
+          if ((a === 0 || a === 1) && al[l] === a && al[e] === a && al[t] === a && al[u] === a) {
+            const to = a ? F : B;
+            for (let c = 0; c < 3; c++) to[i * 3 + c] = img[i * 3 + c];
+            continue;
+          }
+          const pl = GLUE + Math.abs(a - al[l]),
+            pe = GLUE + Math.abs(a - al[e]),
+            pt = GLUE + Math.abs(a - al[t]),
+            pu = GLUE + Math.abs(a - al[u]),
+            pull = pl + pe + pt + pu,
+            ff = a * a + pull,
+            bb = (1 - a) * (1 - a) + pull,
+            fb = a * (1 - a),
+            det = 1 / (ff * bb - fb * fb);
+          for (let c = 0; c < 3; c++) {
+            const v = img[i * 3 + c],
+              fs = a * v + pl * F[l * 3 + c] + pe * F[e * 3 + c] + pt * F[t * 3 + c] + pu * F[u * 3 + c],
+              bs = (1 - a) * v + pl * B[l * 3 + c] + pe * B[e * 3 + c] + pt * B[t * 3 + c] + pu * B[u * 3 + c];
+            F[i * 3 + c] = fit(det * (bb * fs - fb * bs));
+            B[i * 3 + c] = fit(det * (ff * bs - fb * fs));
+          }
+        }
+  }
+  // 가장 가까운 칸을 뽑아 크기를 바꾼다(n = 칸마다 숫자 몇 개)
+  function pickResize(src, w, h, W, H, n) {
+    const out = new Float32Array(W * H * n);
+    for (let y = 0; y < H; y++) {
+      const sy = Math.min(h - 1, Math.floor(((y + 0.5) * h) / H));
+      for (let x = 0; x < W; x++) {
+        const s = (sy * w + Math.min(w - 1, Math.floor(((x + 0.5) * w) / W))) * n,
+          d = (y * W + x) * n;
+        for (let c = 0; c < n; c++) out[d + c] = src[s + c];
+      }
+    }
+    return out;
+  }
+  /* 12-28 망령 「누끼 따는 성능이 원 포토룸에 비해 좀 아쉽긴 하던데」: 반쯤 비치는 가장자리에 섞인 바탕 빛깔을 뺀다.
+     d 는 원본 그림에 알파만 입힌 RGBA. 다 보이는 칸과 다 지워진 칸은 건드리지 않는다 */
+  function unmix(d, W, H) {
+    const n = W * H,
+      img = new Float32Array(n * 3),
+      al = new Float32Array(n);
+    let edge = 0;
+    for (let i = 0; i < n; i++) {
+      img[i * 3] = d[i * 4];
+      img[i * 3 + 1] = d[i * 4 + 1];
+      img[i * 3 + 2] = d[i * 4 + 2];
+      al[i] = d[i * 4 + 3] / 255;
+      if (al[i] > 0 && al[i] < 1) edge++;
+    }
+    if (!edge) return;
+    const steps = Math.ceil(Math.log2(Math.max(W, H)));
+    let w = 1,
+      h = 1,
+      F = new Float32Array(3).fill(128),
+      B = new Float32Array(3).fill(128);
+    for (let s = 1; s <= steps; s++) {
+      const nw = Math.max(1, Math.round(W ** (s / steps))),
+        nh = Math.max(1, Math.round(H ** (s / steps))),
+        last = s === steps;
+      F = pickResize(F, w, h, nw, nh, 3);
+      B = pickResize(B, w, h, nw, nh, 3);
+      w = nw;
+      h = nh;
+      solveLevel(last ? img : pickResize(img, W, H, w, h, 3), last ? al : pickResize(al, W, H, w, h, 1), F, B, w, h, Math.max(w, h) <= 32 ? 10 : 2);
+    }
+    for (let i = 0; i < n; i++) if (al[i] > 0 && al[i] < 1) for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.round(F[i * 3 + c]);
+  }
+
+  return { pieces, line, lined, shrink, unmix };
 })();
