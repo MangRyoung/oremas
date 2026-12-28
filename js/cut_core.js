@@ -4,7 +4,8 @@
    OM_CUT.mount(box, env) → { addFiles, makeBlob, outName, cur, all, msg, setFiles, setShape }
    12-28 망령 「이 도구(에셋 정리 도구) 기능들을 적절히 추가해서 UI / 조작 / 편의성 모두 다 개선」: 할 일을 두 화면(자르기 · 모양 / 배경 · 조각 지우기)으로 나누고,
    여러 장에 한꺼번에 하는 단추는 그림 띠 바로 아래 한 줄(bulkBar)에 모았다 — 구석에 두면 없는 줄 안다(「일괄 배경 지우기 기능 없어?」).
-     env = { ls: {get,set}, open(): 이 화면을 앞으로, isOpen(), dropTarget(node, {files}), send(files)|null: 웹툴로 보내기, keep: 그림을 이 브라우저에 기억할지 } */
+     env = { ls: {get,set}, open(): 이 화면을 앞으로, isOpen(), dropTarget(node, {files}), send(files)|null: 웹툴로 보내기, keep: 그림을 이 브라우저에 기억할지 }
+   12-28 망령 「기존 업로더랑 연계하는 기능도 제대로 넣어둬」: 다른 창이 주소 끝에 ?guest 를 붙여 열고 그림을 맡겼다가 돌려받는다(아래 GUEST — 주고받는 말의 모양도 거기). */
 'use strict';
 window.OM_CUT = (() => {
   const HTML = `
@@ -17,6 +18,7 @@ window.OM_CUT = (() => {
           <button type="button" class="quiet" id="bgStop" hidden>멈추기</button>
           <button type="button" class="quiet" id="pcAll" title="몸에서 떨어진 조각을 모아 보여 주고, 고른 것만 지워요">조각 지우기</button>
           <button type="button" class="quiet" id="bulkSave">전부 저장 <small id="bulkSaveAs"></small></button>
+          <button type="button" class="back" id="guestBack" title="맡은 그림을 지금 저장 설정 그대로, 그림을 보낸 창에 돌려줘요" hidden>돌려주기</button>
           <label class="chk"><input type="checkbox" id="bgAuto"> 불러오면 배경 바로 지우기</label>
         </div>
         <div class="cutstat"><progress id="bgProg" max="1" value="0" hidden></progress><p class="msg" id="bgMsg" role="status"></p><p class="msg" id="cutMsg" role="status"></p></div>
@@ -895,6 +897,7 @@ window.OM_CUT = (() => {
       PRESET.sync();
       BG.sync();
       PIECES.scan();
+      GUEST.sync();
     }
     // 고른 그림이 띠 안에 보이게. scrollIntoView 는 장 전체까지 움직여서 쓰지 않는다
     function showInStrip(node) {
@@ -3180,6 +3183,106 @@ self.onmessage = async ({ data: m }) => {
       return { mark, sync };
     })();
 
+    /* 12-28 망령 「기존 업로더랑 연계하는 기능도 제대로 넣어둬 배경제거하고 에셋정리기 하기 편하게」: 다른 창이 이 장을 ?guest 로 열고 그림을 맡기면 받아서 열고,
+       다듬은 뒤 「돌려주기」 로 지금 저장 설정 그대로 한 장씩 돌려준다(나나시코 「그림 고르기」 도구 — PC 의 파일로 연 장이라 주소가 달라도 받는다).
+       맡은 그림에는 guest 표시('new' 맡음 · 'sent' 돌려줌)를 해서 하던 그림과 섞이지 않고, 다음 묶음이 오면 이미 돌려준 것은 띠에서 뺀다.
+       주고받는 말 — 이 장: { src: 'om-cut-guest', t: 'ready' | 'took', n | 'file', name, orig, i, n, blob | 'done', n }
+                    연 창: { src: 'om-cut-host', t: 'files', files, label, work | 'got', ok, why } — 'file' 하나마다 'got' 을 기다린다 */
+    const GUEST = (() => {
+      const host = new URLSearchParams(location.search).has('guest') ? window.opener : null;
+      const WAIT = 30000;
+      let to = '*',
+        label = '보낸 곳',
+        busy = false,
+        wait = null;
+      const mine = () => imgs.filter(it => it.guest);
+      const say = m => host.postMessage({ src: 'om-cut-guest', ...m }, to);
+      const stem = name => String(name).replace(/\.[^.]+$/, '');
+      function sync() {
+        const n = mine().length;
+        $('guestBack').hidden = !host || !n;
+        $('guestBack').disabled = busy;
+        $('guestBack').textContent = `「${label}」에 돌려주기 (${n}장)`;
+      }
+      // 이미 돌려준 그림을 띠에서 뺀다. 되돌리기(Ctrl+Z)로 다시 꺼낼 수 있다
+      function dropSent() {
+        const sent = imgs.filter(it => it.guest === 'sent');
+        if (!sent.length) return 0;
+        HIST.mark();
+        for (const it of sent) imgs.splice(imgs.indexOf(it), 1);
+        select(Math.min(ci, imgs.length - 1));
+        return sent.length;
+      }
+      async function take(m) {
+        const files = [...(m.files || [])].filter(f => f instanceof Blob && f.name);
+        if (!files.length) return;
+        label = String(m.label || label).slice(0, 30);
+        const gone = dropSent();
+        await addFiles(files);
+        for (const f of files) {
+          const it = imgs.find(x => x.blob === f || (x.blob && x.blob.size === f.size && x.orig === stem(f.name)));
+          if (it) it.guest = 'new';
+        }
+        if (m.work === 'trim') TRIM.set('trim');
+        sync();
+        settle();
+        const n = imgs.filter(it => it.guest === 'new').length;
+        cutMsg(
+          `「${label}」에서 그림 ${n}장을 받았어요.${gone ? ` 이미 돌려준 ${gone}장은 뺐어요.` : ''} 다 다듬은 뒤 「돌려주기」 를 눌러 주세요.`,
+          'ok'
+        );
+        say({ t: 'took', n });
+      }
+      const answer = () =>
+        new Promise((res, rej) => {
+          wait = { res, rej };
+          setTimeout(() => rej(new Error('그림을 보낸 창이 답하지 않아요.')), WAIT);
+        });
+      function onGot(m) {
+        if (!wait) return;
+        if (m.ok === false) wait.rej(new Error(String(m.why || '보낸 창이 저장하지 못했어요.')));
+        else wait.res();
+      }
+      async function back() {
+        const list = mine();
+        if (busy || !list.length) return;
+        if (host.closed) return cutMsg('그림을 보낸 창이 닫혀 있어요. 「전부 저장」 으로 저장해 주세요.', 'err');
+        busy = true;
+        sync();
+        const used = new Set();
+        try {
+          for (const [i, it] of list.entries()) {
+            BG.prog(i / list.length);
+            cutMsg(`돌려주는 중 ${i + 1} / ${list.length}`);
+            say({ t: 'file', name: freeName(outName(it), used), orig: it.orig, i, n: list.length, blob: await makeBlob(it) });
+            await answer();
+            it.guest = 'sent';
+          }
+          say({ t: 'done', n: list.length });
+          cutMsg(`「${label}」에 ${list.length}장을 돌려줬어요. 그 창에서 저장된 자리를 볼 수 있어요.`, 'ok');
+        } catch (e) {
+          cutMsg('돌려주다 멈췄어요: ' + e.message, 'err');
+        }
+        BG.prog(null);
+        wait = null;
+        busy = false;
+        sync();
+        settle();
+      }
+      const ON = { files: take, got: onGot };
+      function open() {
+        if (!host) return;
+        window.addEventListener('message', e => {
+          if (e.source !== host || !e.data || e.data.src !== 'om-cut-host' || !ON[e.data.t]) return;
+          to = e.origin === 'null' ? '*' : e.origin;
+          ON[e.data.t](e.data);
+        });
+        $('guestBack').onclick = back;
+        say({ t: 'ready' });
+      }
+      return { sync, open };
+    })();
+
     // ----- 기억하기: 설정은 늘, 그림은 env.keep 일 때만. 다음에 열면 하던 그대로
     const KEEP = (() => {
       const LIST = 'cutList',
@@ -3208,10 +3311,11 @@ self.onmessage = async ({ data: m }) => {
         for (const it of list) await saveOneImg(it);
         await put(
           LIST,
-          list.map(({ id, name, orig, cx, cy, cw, rot, flip, auto, autoKind, hard, noLine, mask }) => ({
+          list.map(({ id, name, orig, cx, cy, cw, rot, flip, auto, autoKind, hard, noLine, guest, mask }) => ({
             id,
             name,
             orig,
+            guest,
             cx,
             cy,
             cw,
@@ -3301,6 +3405,7 @@ self.onmessage = async ({ data: m }) => {
     HIST.mark();
     HIST.sync();
     KEEP.restore();
+    GUEST.open();
     return {
       addFiles,
       makeBlob,

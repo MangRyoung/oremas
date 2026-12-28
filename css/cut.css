@@ -92,6 +92,8 @@ details.bgbox[open] summary{margin-bottom:8px}
 .bulk .chk{margin-left:auto}
 .bulk input,.cutbar input{accent-color:var(--accent)}
 .bulk button small{margin-left:4px;font-size:12px;font-weight:400;color:var(--muted)}
+/* 12-28: 다른 창이 맡긴 그림을 돌려주는 단추(cut_core.js GUEST) — 이 띠에서 하나만 색을 채워 눈에 띄게 */
+.bulk button.back{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .bulk button:disabled,.cutbar button:disabled{opacity:.5;cursor:default}
 .cutstat{display:grid;gap:4px;min-height:21px;align-items:center}
 .cutstat .msg:empty{display:none}
