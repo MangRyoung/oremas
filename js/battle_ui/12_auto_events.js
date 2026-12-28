@@ -253,7 +253,8 @@
           if (+m.hp.cur > Math.floor((+m.hp.max * fr[0]) / (fr[1] || 1))) continue;
         }
         if (a && a.ops && a.ops.length && !a.manual) {
-          await fireAuto(m.id, kind, name, { quiet: true });
+          const fired = await fireAuto(m.id, kind, name, { quiet: true });
+          if (fired && kind === 'item') await spendAtStart(m.id, name);
           continue;
         }
         const ch = FX().chanceOf(tx);

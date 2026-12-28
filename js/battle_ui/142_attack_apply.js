@@ -44,9 +44,13 @@
       }
     }
     atkApplyClearOnUse({ nb, mid, ALIVE, RF, atk, lines });
-    /* 11-07: 「예민해지기」로 친 공격 — 이번 턴 종료에 풀리게 (상태 DB: 발생 후 행동했다면 턴 종료 시 해제) */ {
+    /* 11-07: 「예민해지기」 · 「집중」인 채 친 공격 — 이번 턴 종료에 풀리게 (상태 DB: 발생 후 행동했다면 턴 종료 시 해제 · 분류가 안 맞아 급소가 안 난 공격도 행동이다) */ {
       const a = nb.mons[mid];
-      if (a && ALIVE.RESULT.mv && ALIVE.RESULT.mv.cat !== '변화' && +(a.states || {}).LaserFocus > 1) a.states.LaserFocus = 1;
+      if (a && ALIVE.RESULT.mv && ALIVE.RESULT.mv.cat !== '변화') {
+        for (const [k] of SURE_CRIT_STATES) {
+          if (+(a.states || {})[k] > 1) a.states[k] = 1;
+        }
+      }
     }
     /* 10-27 망령: 트레이너 「기능 확장」 기술 — 적용하면 횟수 1 */
     {
