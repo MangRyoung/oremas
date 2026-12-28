@@ -68,6 +68,7 @@ details.bgbox{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 details.bgbox summary{cursor:pointer;font-size:13px;color:var(--muted)}
 details.bgbox[open] summary{margin-bottom:8px}
 .strip .th .bgd{position:absolute;left:3px;top:3px;font-size:10px;line-height:1;padding:2px 4px;border-radius:4px;background:var(--accent);color:var(--accent-ink)}
+.strip .th .bgd.low{background:#b7791f;color:#fff}
 /* 12-22 되돌리기 줄 · 자주 쓰는 설정 · 붓 */
 #shapeSeg{grid-template-columns:repeat(4,minmax(0,1fr))}
 .cutbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}

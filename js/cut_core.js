@@ -16,6 +16,7 @@ window.OM_CUT = (() => {
           <b id="bulkN">모든 그림에 한꺼번에</b>
           <button type="button" class="quiet" id="bgAll">배경 지우기</button>
           <button type="button" class="quiet" id="bgStop" hidden>멈추기</button>
+          <button type="button" class="quiet" id="bgRedo" title="고른 모델이 안 돼서 다른 모델로 지운 그림만, 고른 모델로 다시 지워요" hidden></button>
           <button type="button" class="quiet" id="pcAll" title="몸에서 떨어진 조각을 모아 보여 주고, 고른 것만 지워요">조각 지우기</button>
           <button type="button" class="quiet" id="bulkSave">전부 저장 <small id="bulkSaveAs"></small></button>
           <button type="button" class="back" id="guestBack" title="맡은 그림을 지금 저장 설정 그대로, 그림을 보낸 창에 돌려줘요" hidden>돌려주기</button>
@@ -856,8 +857,12 @@ window.OM_CUT = (() => {
         it.thumb = c;
         drawThumb(it);
         if (it.mask) {
-          const t = el('span', 'bgd', it.srcAlpha ? '다듬음' : '누끼');
-          t.title = it.srcAlpha ? '조각을 지우거나 붓질한 이미지' : '배경을 지운 이미지';
+          const t = el('span', 'bgd' + (it.low ? ' low' : ''), it.srcAlpha ? '다듬음' : it.low || '누끼');
+          t.title = it.low
+            ? `고른 모델이 안 돼서 「${it.low}」 모델로 지운 이미지`
+            : it.srcAlpha
+              ? '조각을 지우거나 붓질한 이미지'
+              : '배경을 지운 이미지';
           b.append(t);
         }
         const x = el('button', 'x', '×');
@@ -1305,12 +1310,14 @@ self.onmessage = async ({ data: m }) => {
       }
       // 고른 모델이 이 컴퓨터에서 돌 수 있는지. 안 되면 대신 쓸 것을 고르고 까닭을 적어 둔다
       const cannot = {};
+      const NO_GPU = '이 브라우저에서 그래픽카드 가속을 못 써서',
+        WEAK = '그래픽카드가 못 버텨서';
       async function usable(id) {
         const m = MODELS[id];
         if (!m.need16) return id;
         if (!(id in cannot)) {
           const ad = navigator.gpu && (await navigator.gpu.requestAdapter().catch(() => null));
-          cannot[id] = ad && ad.features.has('shader-f16') ? '' : '이 브라우저에서 그래픽카드 가속을 못 써서';
+          cannot[id] = ad && ad.features.has('shader-f16') ? '' : NO_GPU;
         }
         return cannot[id] ? m.alt : id;
       }
@@ -1410,31 +1417,67 @@ self.onmessage = async ({ data: m }) => {
         loaded[id] = r.ep;
         return { mask: toMask(r.out, m, box), ep: r.ep, id };
       }
-      // 그래픽카드가 못 버틴 모델(메모리 부족 · 깨진 값)은 접고 대신할 모델을 돌려준다. 내려받기 실패 같은 것은 그대로 알린다
-      function giveUp(id, e) {
-        if (!MODELS[id].need16 || /받지 못/.test(e.message || '')) throw e;
-        console.warn(e);
-        cannot[id] = '그래픽카드가 못 버텨서';
-        closeWorker(e);
-        return MODELS[id].alt;
+      /* 12-28 망령 「정밀로 어떻게 안되나? 작업 속도가 좀 걸려도 되니까」: 그래픽카드가 한 번 삐끗했다고 남은 그림을 다 대신할 모델로 넘기지 않는다.
+         그림마다 일꾼을 새로 띄워(그래픽카드 메모리가 풀린다) TRIES 번까지 다시 해 보고, 그래도 안 된 그림만 대신할 모델로 지운 뒤 it.low 에 적는다(「정밀로 다시」).
+         잇달아 GIVE_UP 장이 안 되면 그때부터는 이 창에서 그 모델을 접는다. 내려받기 실패 같은 것은 다시 해 보지 않고 그대로 알린다 */
+      const TRIES = 3,
+        GIVE_UP = 3,
+        REST = 2500;
+      const lost = {},
+        whyLost = {};
+      // 그래픽카드 탓이 아닌 오류(받기 실패)
+      const notGpu = e => /받지 못/.test((e && e.message) || '');
+      /* 오류 글 → 화면에 보일 까닭. 표에 없는 것은 원문 그대로(제보 때 그대로 읽어 주실 수 있게) */
+      const WHY = [
+        [/out of memory|allocat|too large|exceeds|OOM|bad_alloc/i, '메모리가 모자람'],
+        [/lost|destroyed|device/i, '그래픽카드 연결이 끊김'],
+        [/마스크를 만들지/, '계산 값이 깨짐'],
+        [/계산이 멈췄/, '계산이 멈춤']
+      ];
+      function whyOf(e) {
+        const t = String((e && e.message) || e);
+        const hit = WHY.find(([re]) => re.test(t));
+        return (hit ? hit[1] + ' · ' : '') + t.replace(/\s+/g, ' ').slice(0, 140);
       }
       async function ready(want) {
         const id = await usable(want);
         try {
           await ensure(id);
-          return id;
         } catch (e) {
-          const alt = giveUp(id, e);
-          await ensure(alt);
-          return alt;
+          if (!MODELS[id].need16 || notGpu(e)) throw e;
+          console.warn(e);
+          closeWorker(e); // 여는 데서 삐끗한 것도 inferBest 가 다시 해 본다
         }
       }
-      async function inferBest(it, id) {
-        try {
-          return await infer(it, id);
-        } catch (e) {
-          return infer(it, giveUp(id, e));
+      async function inferBest(it, want, note) {
+        const id = await usable(want),
+          m = MODELS[id];
+        if (id !== want) {
+          const r = await infer(it, id);
+          return cannot[want] === WEAK ? { ...r, low: m.label } : r;
         }
+        if (!m.need16) return infer(it, id);
+        let why = null;
+        for (let n = 1; n <= TRIES; n++) {
+          try {
+            const r = await infer(it, id);
+            lost[id] = 0;
+            return r;
+          } catch (e) {
+            if (notGpu(e)) throw e;
+            why = e;
+            console.warn(`「${m.label}」 ${n}번째 실패`, e);
+            closeWorker(e);
+            if (n < TRIES) {
+              note(`「${m.label}」 모델이 삐끗해서 다시 해 보는 중 (${n + 1}번째)… ${it.name || it.orig}`);
+              await new Promise(res => setTimeout(res, REST * n));
+            }
+          }
+        }
+        lost[id] = (lost[id] || 0) + 1;
+        whyLost[id] = whyOf(why);
+        if (lost[id] >= GIVE_UP) cannot[id] = WEAK;
+        return { ...(await infer(it, m.alt)), low: MODELS[m.alt].label };
       }
       // 원본 + 마스크 → 투명 배경 이미지 (단단함: 마스크 대비를 올려 가장자리 번짐을 줄임)
       function compose(it) {
@@ -1501,15 +1544,19 @@ self.onmessage = async ({ data: m }) => {
             if (base) msg(`${base} ${Math.floor((performance.now() - t0) / 1000)}초`);
           }, 500);
           try {
-            const id = await ready(want);
+            await ready(want);
             t0 = performance.now();
             base = `배경 지우는 중… ${it.name || it.orig}${left ? ` (남은 ${left}장)` : ''}`;
             msg(base);
             prog(-1);
-            const r = await inferBest(it, id);
+            const r = await inferBest(it, want, t => {
+              base = t;
+              msg(t);
+            });
             last = r;
             base = '';
             it.mask = r.mask;
+            it.low = r.low || '';
             await compose(it);
             reapply(it);
             ok++;
@@ -1529,12 +1576,18 @@ self.onmessage = async ({ data: m }) => {
         running = false;
         prog(null);
         renderStrip();
+        sync();
         if (ok) msg(`${ok}장 배경을 지웠어요${fail ? `, ${fail}장은 실패했어요` : ''}. ${howDone(last)}`, fail ? 'err' : 'ok');
       }
       // 무엇으로 지웠는지 한 줄 — 고른 모델이 안 돌아 다른 것으로 지웠으면 까닭까지
       function howDone(r) {
         const want = $('bgModel').value,
-          m = MODELS[r.id];
+          m = MODELS[r.id],
+          low = lowList().length;
+        if (low) {
+          const all = cannot[want] === WEAK ? ' 잇달아 안 돼서 남은 그림도 그 모델로 지웠어요.' : '';
+          return `그 가운데 ${low}장은 「${MODELS[want].label}」 모델이 ${TRIES}번 해도 안 돼서 「${MODELS[MODELS[want].alt].label}」 모델로 지웠어요 (${whyLost[want] || WEAK}).${all} 띠의 「${redoLabel(low)}」 를 누르면 그 그림만 다시 해 봐요.`;
+        }
         if (r.id !== want && cannot[want]) return `${cannot[want]} 「${m.label}」 모델로 지웠어요.`;
         return r.ep === 'webgpu'
           ? `「${m.label}」 모델 · 그래픽카드로 처리했어요.`
@@ -1546,11 +1599,18 @@ self.onmessage = async ({ data: m }) => {
         });
         pump();
       }
+      // 고른 모델이 안 돼서 다른 모델로 지운 그림 (손질을 시작한 것은 빼고 — 다시 지우면 붓질이 사라진다)
+      const lowList = () => imgs.filter(it => it.low && it.mask && !it.srcAlpha);
+      const redoLabel = n => `${MODELS[$('bgModel').value].label}로 다시 (${n})`;
       function sync() {
-        const it = imgs[ci];
+        const it = imgs[ci],
+          low = lowList().length;
         $('bgOne').disabled = !it || running;
         $('bgAll').disabled = !imgs.length || running;
         $('bgStop').hidden = !running || !queue.length;
+        $('bgRedo').hidden = !low;
+        $('bgRedo').disabled = running;
+        $('bgRedo').textContent = redoLabel(low);
         $('bgUndo').disabled = !it || !it.mask || running;
         $('bgHard').disabled = !it || !it.mask;
         $('bgHard').value = it ? it.hard : co.hard;
@@ -1571,11 +1631,19 @@ self.onmessage = async ({ data: m }) => {
         queue.length = 0;
         sync();
       };
+      // 접어 둔 모델을 다시 살려, 다른 모델로 지운 그림만 고른 모델로 다시 지운다
+      $('bgRedo').onclick = () => {
+        const want = $('bgModel').value;
+        if (cannot[want] === WEAK) cannot[want] = '';
+        lost[want] = 0;
+        run(lowList());
+      };
       $('bgUndo').onclick = () => {
         const it = imgs[ci];
         if (!it || !it.mask) return;
         it.img = it.src;
         it.mask = null;
+        it.low = '';
         it.live = null;
         it.ver = (it.ver || 0) + 1;
         reapply(it);
