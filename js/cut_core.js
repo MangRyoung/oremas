@@ -1425,6 +1425,27 @@ self.onmessage = async ({ data: m }) => {
         REST = 2500;
       const lost = {},
         whyLost = {};
+      /* 12-28 망령 「(다시 해 보는 중 안내) 이거 왜 이래?」: 삐끗한 까닭을 안내 글 · 끝 글에 같이 적고, 이 브라우저에도 적어 둔다(제보 때 그대로 읽는다).
+         slips = 이번 묶음에서 다시 해 본 횟수와 마지막 까닭. 적어 두는 것은 때 · 모델 · 오류 글 · 그림 크기 · 띠의 장수뿐(그림 이름은 안 적는다) */
+      const slips = { n: 0, why: '' };
+      const FAIL_KEY = 'bgFail',
+        FAIL_KEEP = 40;
+      function noteFail(id, n, e, it) {
+        slips.n++;
+        slips.why = whyOf(e);
+        const row = {
+          at: new Date().toISOString(),
+          model: id,
+          n,
+          why: String((e && e.message) || e).slice(0, 400),
+          size: it.src.naturalWidth + '×' + it.src.naturalHeight,
+          imgs: imgs.length,
+          done: imgs.filter(x => x.mask).length
+        };
+        idb('readonly', st => st.get(FAIL_KEY))
+          .then(list => idb('readwrite', st => st.put([...(list || []), row].slice(-FAIL_KEEP), FAIL_KEY)))
+          .catch(() => {});
+      }
       // 그래픽카드 탓이 아닌 오류(받기 실패)
       const notGpu = e => /받지 못/.test((e && e.message) || '');
       /* 오류 글 → 화면에 보일 까닭. 표에 없는 것은 원문 그대로(제보 때 그대로 읽어 주실 수 있게) */
@@ -1439,13 +1460,14 @@ self.onmessage = async ({ data: m }) => {
         const hit = WHY.find(([re]) => re.test(t));
         return (hit ? hit[1] + ' · ' : '') + t.replace(/\s+/g, ' ').slice(0, 140);
       }
-      async function ready(want) {
+      async function ready(want, it) {
         const id = await usable(want);
         try {
           await ensure(id);
         } catch (e) {
           if (!MODELS[id].need16 || notGpu(e)) throw e;
           console.warn(e);
+          noteFail(id, 0, e, it);
           closeWorker(e); // 여는 데서 삐끗한 것도 inferBest 가 다시 해 본다
         }
       }
@@ -1467,9 +1489,10 @@ self.onmessage = async ({ data: m }) => {
             if (notGpu(e)) throw e;
             why = e;
             console.warn(`「${m.label}」 ${n}번째 실패`, e);
+            noteFail(id, n, e, it);
             closeWorker(e);
             if (n < TRIES) {
-              note(`「${m.label}」 모델이 삐끗해서 다시 해 보는 중 (${n + 1}번째)… ${it.name || it.orig}`);
+              note(`「${m.label}」 모델이 삐끗해서 다시 해 보는 중 (${n + 1}번째 · ${slips.why.slice(0, 70)})… ${it.name || it.orig}`);
               await new Promise(res => setTimeout(res, REST * n));
             }
           }
@@ -1527,6 +1550,7 @@ self.onmessage = async ({ data: m }) => {
       async function pump() {
         if (running) return;
         running = true;
+        slips.n = 0;
         sync();
         let ok = 0,
           fail = 0,
@@ -1544,7 +1568,7 @@ self.onmessage = async ({ data: m }) => {
             if (base) msg(`${base} ${Math.floor((performance.now() - t0) / 1000)}초`);
           }, 500);
           try {
-            await ready(want);
+            await ready(want, it);
             t0 = performance.now();
             base = `배경 지우는 중… ${it.name || it.orig}${left ? ` (남은 ${left}장)` : ''}`;
             msg(base);
@@ -1589,8 +1613,9 @@ self.onmessage = async ({ data: m }) => {
           return `그 가운데 ${low}장은 「${MODELS[want].label}」 모델이 ${TRIES}번 해도 안 돼서 「${MODELS[MODELS[want].alt].label}」 모델로 지웠어요 (${whyLost[want] || WEAK}).${all} 띠의 「${redoLabel(low)}」 를 누르면 그 그림만 다시 해 봐요.`;
         }
         if (r.id !== want && cannot[want]) return `${cannot[want]} 「${m.label}」 모델로 지웠어요.`;
+        const again = slips.n ? ` 도중에 ${slips.n}번 삐끗해서 다시 했어요 (${slips.why}).` : '';
         return r.ep === 'webgpu'
-          ? `「${m.label}」 모델 · 그래픽카드로 처리했어요.`
+          ? `「${m.label}」 모델 · 그래픽카드로 처리했어요.${again}`
           : `「${m.label}」 모델 · CPU로 처리했어요 (한 장에 10초쯤 걸려요).`;
       }
       function run(list) {
