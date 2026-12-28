@@ -15128,7 +15128,8 @@ window.OM_BATTLE_UI = (() => {
       }
     });
   }
-  async function itemConsume(mid, undo, want) {
+  /* keepFx: 칸에서만 빼고 그 소지품이 이미 건 효과(애슈열매의 이번 턴 우선도)는 남긴다 */
+  async function itemConsume(mid, undo, want, keepFx) {
     const m0 = snap(ctx().b.mons[mid]);
     if (!m0) return;
     const x = snap(m0);
@@ -15158,7 +15159,7 @@ window.OM_BATTLE_UI = (() => {
     if (!sl.item) return;
     const name = sl.item;
     x.itemUsed = { name, eff: sl.itemEff || '', turn: +ctx().b.turn || 0, ...(k ? { k } : {}) };
-    if (FX()) FX().removeByName(x, name);
+    if (FX() && !keepFx) FX().removeByName(x, name);
     sl.item = '';
     sl.itemEff = '';
     if (k) delete sl.itemOwn;
@@ -18108,7 +18109,8 @@ window.OM_BATTLE_UI = (() => {
           if (+m.hp.cur > Math.floor((+m.hp.max * fr[0]) / (fr[1] || 1))) continue;
         }
         if (a && a.ops && a.ops.length && !a.manual) {
-          await fireAuto(m.id, kind, name, { quiet: true });
+          const fired = await fireAuto(m.id, kind, name, { quiet: true });
+          if (fired && kind === 'item') await spendAtStart(m.id, name);
           continue;
         }
         const ch = FX().chanceOf(tx);
@@ -27070,31 +27072,48 @@ ${(() => {
       }
     }
   }
+  /* 12-28 제보 「애슈열매가 효과가 적용되어도 소모가 안 된다」: 우선도를 주는 소모품이 칸에서 빠지는 때 — 제작기 비고의 「소모하는 것은 …」을 읽는다.
+    start = 턴 개시에 발동하자마자(spendAtStart) · move = 기술을 내보낼 때(spendPrioItems). 비고는 제작기 DB 에서 바뀔 수 있으니 둘 다 둔다 */
+  const SPEND_AT = [
+    ['start', /소모하는\s*것은\s*턴\s*개시/],
+    ['move', /기술을\s*내보낼\s*때/]
+  ];
+  function spendAtOf(sl, name) {
+    const own = OI().sheetOwn(sl, name);
+    const row = own ? { note: own.eff, eff: (own.cons ? '소모품/' : '') + own.eff } : (DB().items || {})[name] || {};
+    if (!/소모/.test(String(row.eff || sl.itemEff || ''))) return '';
+    return (SPEND_AT.find(([, re]) => re.test(String(row.note || ''))) || [''])[0];
+  }
+  const itemNameOf = v =>
+    String(v || '')
+      .replace(/[『』]/g, '')
+      .trim();
+  /* 그 소지품이 건 이번 턴 우선도가 걸려 있나 */
+  const prioItemOn = (m, name, turn) => ((m.fx || {}).prio || []).some(e => itemNameOf(e.name) === name && (e.turn < 0 || e.turn >= turn));
+  /* 턴 개시에 발동한 소모품을 바로 칸에서 뺀다 — 이번 턴 우선도는 남긴다 */
+  async function spendAtStart(mid, name) {
+    const b = ctx().b;
+    const m = (b.mons || {})[mid];
+    const n = itemNameOf(name);
+    const sl = m && [m, ...(m.items2 || [])].find(x => x && itemNameOf(x.item) === n);
+    if (!sl || spendAtOf(sl, n) !== 'start' || !prioItemOn(m, n, +b.turn || 0)) return;
+    await itemConsume(mid, false, name, true);
+  }
   /* 12-14 공격 창(openAttack)에서 떼어 낸 한 단계 — 선공을 준 소지품의 소모 */
   function spendPrioItems(RF, nb, mid, lines) {
     const am = RF ? null : nb.mons[mid];
-    if (am && am.fx && (am.fx.prio || []).length) {
-      const IT = DB().items || {};
-      const nI = v =>
-        String(v || '')
-          .replace(/[『』]/g, '')
-          .trim();
-      const tn = +nb.turn || 0;
-      const slots = [[0, am], ...(am.items2 || []).map((x, i) => [i + 1, x])];
-      for (const [k, sl] of slots) {
-        const n = sl && nI(sl.item);
-        if (!n) continue;
-        const own = OI().sheetOwn(sl, n);
-        const row = own ? { note: own.eff, eff: (own.cons ? '소모품/' : '') + own.eff } : IT[n] || {};
-        if (!/기술을\s*내보낼\s*때/.test(String(row.note || '')) || !/소모/.test(String(row.eff || sl.itemEff || ''))) continue;
-        if (!(am.fx.prio || []).some(e => nI(e.name) === n && (e.turn < 0 || e.turn >= tn))) continue;
-        am.itemUsed = Object.assign({ name: sl.item, eff: sl.itemEff || '', turn: tn }, k ? { k } : {});
-        if (FX()) FX().removeByName(am, sl.item);
-        sl.item = '';
-        sl.itemEff = '';
-        if (k) delete sl.itemOwn;
-        lines.push(`${am.name}의 「${n}」 — 기술을 내보내서 다 썼다`);
-      }
+    if (!am) return;
+    const tn = +nb.turn || 0;
+    const slots = [[0, am], ...(am.items2 || []).map((x, i) => [i + 1, x])];
+    for (const [k, sl] of slots) {
+      const n = sl && itemNameOf(sl.item);
+      if (!n || spendAtOf(sl, n) !== 'move' || !prioItemOn(am, n, tn)) continue;
+      am.itemUsed = Object.assign({ name: sl.item, eff: sl.itemEff || '', turn: tn }, k ? { k } : {});
+      if (FX()) FX().removeByName(am, sl.item);
+      sl.item = '';
+      sl.itemEff = '';
+      if (k) delete sl.itemOwn;
+      lines.push(`${am.name}의 「${n}」 — 기술을 내보내서 다 썼다`);
     }
   }
   /* 12-14 공격 창(openAttack)에서 떼어 낸 한 단계 — 「자신이 행동한 뒤 …」 포텐셜을 공격 적용 뒤 저절로 건다 */

@@ -541,7 +541,8 @@
       }
     });
   }
-  async function itemConsume(mid, undo, want) {
+  /* keepFx: 칸에서만 빼고 그 소지품이 이미 건 효과(애슈열매의 이번 턴 우선도)는 남긴다 */
+  async function itemConsume(mid, undo, want, keepFx) {
     const m0 = snap(ctx().b.mons[mid]);
     if (!m0) return;
     const x = snap(m0);
@@ -571,7 +572,7 @@
     if (!sl.item) return;
     const name = sl.item;
     x.itemUsed = { name, eff: sl.itemEff || '', turn: +ctx().b.turn || 0, ...(k ? { k } : {}) };
-    if (FX()) FX().removeByName(x, name);
+    if (FX() && !keepFx) FX().removeByName(x, name);
     sl.item = '';
     sl.itemEff = '';
     if (k) delete sl.itemOwn;
