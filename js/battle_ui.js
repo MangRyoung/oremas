@@ -14586,8 +14586,24 @@ window.OM_BATTLE_UI = (() => {
     );
   }
   /* ── 조각 09_form_item_result_edit.js — 폼체인지 · 소지품 소모 · 결과 정리 · 편집 창 ── */
-  /* ---------- 폼체인지 · 메가진화 (제작기 시트의 forms). form0 에 원래 모습을 두고 돌아올 때 그대로 되돌린다 ---------- */
-  function formSet(m, k) {
+  /* 폼이 바뀌어 빠지는 특성 · 포텐셜 하나: 걸어 둔 효과 · 「걸어 뒀다」 표(fxDone)를 지우고, b 를 주면 「필드에 있는 한」 으로 남에게 건 것도 푼다 */
+  function formDrop(m, name, b) {
+    if (!name || !FX()) return;
+    FX().removeByName(m, name);
+    if (m.fxDone) delete m.fxDone[name];
+    const bare = x =>
+      String(x || '')
+        .replace(/[『』]/g, '')
+        .trim();
+    const mine = h => bare(h.name) === bare(name);
+    const rest = (m.holds || []).filter(h => !mine(h));
+    if (!b || rest.length === (m.holds || []).length) return;
+    m.holds = m.holds.filter(mine);
+    FX().release(b, m);
+    m.holds = rest;
+  }
+  /* ---------- 폼체인지 · 메가진화 (제작기 시트의 forms). form0 에 원래 모습을 두고 돌아올 때 그대로 되돌린다. b = 배틀 사본(필드 위에서 바꿀 때만) ---------- */
+  function formSet(m, k, b) {
     const L = [];
     const f = k >= 0 ? (m.forms || [])[k] : null;
     if (k >= 0 && !f) return L;
@@ -14625,7 +14641,8 @@ window.OM_BATTLE_UI = (() => {
         }
       m.auto = au;
     }
-    if (oldAb && FX()) FX().removeByName(m, oldAb);
+    /* 12-28: 특성이 그대로인 폼체인지는 걸린 것을 남긴다(군신 「3턴 동안」 …). 메가진화는 【등장】부터 다시 거니 푼다 */
+    if (oldAb !== ((f && f.ability) || o.ability) || (f && f.kind === '메가진화')) formDrop(m, oldAb, b);
     delete m.typesOrig;
     delete m.abilityOrig;
     /* 폼마다 바뀌는 포텐셜 칸 (종족·속별 등): 원래 목록에서 같은 칸(slot)을 갈아 끼운다. 빠지는 포텐셜의 발동 효과는 푼다 */
@@ -14646,7 +14663,7 @@ window.OM_BATTLE_UI = (() => {
     }
     m.pots = pots;
     const potsAfter = pots.map(p => p.name);
-    if (FX()) for (const n of potsBefore) if (!potsAfter.includes(n)) FX().removeByName(m, n);
+    for (const n of potsBefore) if (!potsAfter.includes(n)) formDrop(m, n, b);
     m.formNewPots = potsAfter.filter(n => !potsBefore.includes(n));
     if (f) {
       m.name = f.name || o.name;
@@ -14697,9 +14714,10 @@ window.OM_BATTLE_UI = (() => {
       m.excl = rep2 ? null : o.excl ? JSON.parse(JSON.stringify(o.excl)) : null;
       m.exclX = [...(rep2 ? [] : JSON.parse(JSON.stringify(o.exclX))), ...fe.map(x => ({ name: x.name, eff: x.eff || '' }))];
       const after = [...(m.excl ? [m.excl.name] : []), ...m.exclX.map(x => x.name)];
-      if (FX()) for (const n of before) if (!after.includes(n)) FX().removeByName(m, n);
+      for (const n of before) if (!after.includes(n)) formDrop(m, n, b);
       const add = after.filter(n => !before.includes(n)),
         gone = before.filter(n => !after.includes(n));
+      m.formNewExs = add;
       exLine = [...gone.map(n => `−「${n}」`), ...add.map(n => `+「${n}」`)].join(' · ');
     }
     const mvLine = mvSw
@@ -15527,7 +15545,7 @@ window.OM_BATTLE_UI = (() => {
     <div class="small">${teraOn(m) ? '교대해도 풀리지 않는다 — 잘못 켰을 때 바로잡기만' : `받는 상성은 「${esc(m.tera)}」 하나로 · 원래 타입과 테라 타입 모두 자속${teraSameIf(m) ? ' · 같은 타입이라 자속 2배(적응력)' : ''}`}</div>${!teraOn(m) && usedTera ? '<div class="small" style="color:var(--red)">이 트레이너는 이번 배틀에서 이미 테라스탈을 썼다</div>' : ''}</div></div></label>`
        : ''
    }${m.form0 ? row(-1, null) : ''}${forms.map((f, k) => (f && f.kind === '일루젼' ? '' : row(k, f))).join('')}</div>
-   <div class="small dim" style="margin-top:6px">랭크·상태는 그대로. 최대 HP 가 바뀌면 그 차이만큼 지금 HP 도 바뀐다. 「교대하면 돌아옴」 폼은 퇴장 때 원래 모습으로.</div>`);
+   <div class="small dim" style="margin-top:6px">랭크·상태는 그대로. 최대 HP 가 바뀌면 그 차이만큼 지금 HP 도 바뀐다. 「교대하면 돌아옴」 폼은 퇴장 때 원래 모습으로. 바뀐 모습의 상시 특성은 저절로 켜지고, 메가진화면 【등장】 특성도 발동한다.</div>`);
     {
       const te = md.querySelector('[data-tera]');
       if (te)
@@ -15605,6 +15623,16 @@ window.OM_BATTLE_UI = (() => {
     }
     return true;
   }
+  /* 12-28 망령 「철주먹 같은 위력강화 … 메진으로 특성이 바뀌면 셀프로 눌러줘야 했군요. 폼체인지 메가진화 때 이런거 켜주자. 메진 때는 등장태그 특성도 키기」:
+     폼이 바뀐 뒤(원래 모습으로 돌아올 때도) 지금 특성과 새로 생긴 포텐셜 · 전용을 등장 때와 같은 길(autoOnEntry)로 건다. 【등장】 특성은 메가진화일 때만 */
+  async function formAuto(mid, mega) {
+    const b = ctx().b;
+    const m = b.mons[mid];
+    if (!m || !FX() || !b.started || !m.entry || m.hp.cur <= 0) return;
+    await autoOnEntry(mid, { form: 'trait', only: [], passiveOnly: !mega });
+    const fresh = [...(m.formNewPots || []), ...(m.formNewExs || [])];
+    if (fresh.length) await autoOnEntry(mid, { form: 'pot', only: fresh });
+  }
   /* 폼 바꾸기 본체 (창 · 자동 HP 조건 폼체인지 공용) */
   async function doForm(mid, k, why) {
     const b = ctx().b;
@@ -15614,7 +15642,6 @@ window.OM_BATTLE_UI = (() => {
     if (k >= 0 && m.form0 && +m.formIdx === +k) return true;
     if (!(k >= 0) && !m.form0) return true;
     const forms = formsOf(m);
-    const o = m.form0 || m;
     const f = forms[k];
     const FR = { name: m.name, img: m.image || '' };
     /* 11-26 05:30 망령 「폼 그림 → 폼 그림 그대로」: saveBattle 뒤엔 m 이 새 상태로 바뀌어 있어(같은 객체) 컷인 앞 그림 · 이름이 폼 것이 됐다 — 저장 전에 적어 둔다 */ const nb0 =
@@ -15623,7 +15650,7 @@ window.OM_BATTLE_UI = (() => {
     const x = nb.mons[mid];
     if (!x) return false;
     x.forms = JSON.parse(JSON.stringify(forms));
-    const L = formSet(x, k);
+    const L = formSet(x, k, x.entry ? nb : null);
     if (f && f.kind === '메가진화') x.megaUsed = true;
     if (why) x.hpFormDone = 1;
     if (!(await saveBattle(nb0, nb))) return false;
@@ -15637,26 +15664,7 @@ window.OM_BATTLE_UI = (() => {
         } catch (e) {}
       } else if (f) cutFire('m:' + mid, x.image, `${FR.name}의 ${f.kind || '폼체인지'}!`, x.name !== FR.name ? `→ 「${x.name}」` : '', col);
     }
-    /* 새 특성의 등장·상시 구문은 바로 */
-    const ab = ctx().b.mons[mid];
-    if (f && ab && ab.ability && ab.ability !== o.ability && FX()) {
-      const a = FX().autoOf(ab, 'trait', ab.ability);
-      if (a && a.ops && a.ops.length && !a.manual) {
-        const tm = FX().timing(a.text || '');
-        if (tm.entry || tm.passive) await fireAuto(mid, 'trait', ab.ability, { quiet: true, noRoll: !!tm.passive });
-      }
-    }
-    {
-      const cm = ctx().b.mons[mid];
-      if (cm && FX())
-        for (const n of cm.formNewPots || []) {
-          const a = FX().autoOf(cm, 'pot', n);
-          if (!a || !a.ops || !a.ops.length || a.manual) continue;
-          if (limManual(cm, 'pot', n)) continue;
-          const tm = FX().timing(a.text || '');
-          if (tm.entry || tm.passive) await fireAuto(mid, 'pot', n, { quiet: true, noRoll: !!tm.passive });
-        }
-    }
+    await formAuto(mid, !!f && f.kind === '메가진화');
     return true;
   }
   /* HP 조건 폼체인지 (10-26 망령): 폼 조건 글이 「HP : 1/2 이하」 꼴이면 HP 가 그만큼 내려갔을 때 자동으로 (한 배틀에 한 번) */
@@ -21222,12 +21230,14 @@ window.OM_BATTLE_UI = (() => {
     const m = c.b.mons[mid];
     if (!m || !FX()) return;
     await raidOnEntry(m);
-    yejiShow(mid);
+    /* 12-28 o2.form = 폼이 바뀌어 다시 거는 길(formAuto): 'trait' 특성만 · 'pot' only 에 적은 포텐셜만 */
+    const only = o2.only || null;
+    const withTrait = !only || o2.form === 'trait';
+    if (!o2.form || (withTrait && !o2.passiveOnly)) yejiShow(mid);
     await traitAsk(mid);
     const list = [];
     /* 11-28 o2.only = 이 포텐셜 이름들만 (페이즈 체인지로 막 켜진 상시 포텐셜을 그때 건다 — phaseReact) */
-    const only = o2.only || null;
-    if (m.ability && !only) list.push(['trait', m.ability]);
+    if (m.ability && withTrait) list.push(['trait', m.ability]);
     if (m.item && !IOFF(m) && !only) list.push(['item', m.item]);
     for (const x of only ? [] : m.items2 || [])
       if (x && x.item && !IOFF(m) && !list.some(([k, n]) => k === 'item' && n === x.item))
@@ -21243,7 +21253,7 @@ window.OM_BATTLE_UI = (() => {
           list.push(['pot', u.name]);
     }
     /* 11-07 망령 「등장 때 저절로 뜨는 상시류 로그는 본인(포켓몬 주인)만 보이게 + 「출력」 버튼」: 상시 · 지속형으로 걸린 줄(아래 noRoll 길)과 【N/시】 안내는 주인 귓속말(gmPriv — 이름은 예전 그대로, 주인이 없으면 GM)로. 【등장】 계기 효과 · 아군 빈사로 걸린 것(passiveOnly)은 그대로 공개 */ const GP =
-      o2.passiveOnly ? 0 : 1;
+      o2.passiveOnly && !o2.form ? 0 : 1;
     const MANL = [],
       FENT = [];
     for (const [kind, name] of list) {
@@ -21426,7 +21436,7 @@ window.OM_BATTLE_UI = (() => {
         mid: m.id
       });
     /* 11-08 51-2 ⑧ 부스트에너지: 「고대활성」「쿼크차지」 포켓몬이 나올 때 조건(맑음 · 일렉트릭필드)이 없으면 소지품을 써서 특성 효과(가장 높은 능력 ×1.3 · 스피드 ×1.5)를 켠다 */
-    if (!o2.passiveOnly) {
+    if (!o2.passiveOnly && withTrait) {
       const m1 = ctx().b.mons[mid];
       const ab = String((m1 && m1.ability) || '')
         .replace(/[『』]/g, '')

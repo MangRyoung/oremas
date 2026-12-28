@@ -3366,12 +3366,14 @@
     const m = c.b.mons[mid];
     if (!m || !FX()) return;
     await raidOnEntry(m);
-    yejiShow(mid);
+    /* 12-28 o2.form = 폼이 바뀌어 다시 거는 길(formAuto): 'trait' 특성만 · 'pot' only 에 적은 포텐셜만 */
+    const only = o2.only || null;
+    const withTrait = !only || o2.form === 'trait';
+    if (!o2.form || (withTrait && !o2.passiveOnly)) yejiShow(mid);
     await traitAsk(mid);
     const list = [];
     /* 11-28 o2.only = 이 포텐셜 이름들만 (페이즈 체인지로 막 켜진 상시 포텐셜을 그때 건다 — phaseReact) */
-    const only = o2.only || null;
-    if (m.ability && !only) list.push(['trait', m.ability]);
+    if (m.ability && withTrait) list.push(['trait', m.ability]);
     if (m.item && !IOFF(m) && !only) list.push(['item', m.item]);
     for (const x of only ? [] : m.items2 || [])
       if (x && x.item && !IOFF(m) && !list.some(([k, n]) => k === 'item' && n === x.item))
@@ -3387,7 +3389,7 @@
           list.push(['pot', u.name]);
     }
     /* 11-07 망령 「등장 때 저절로 뜨는 상시류 로그는 본인(포켓몬 주인)만 보이게 + 「출력」 버튼」: 상시 · 지속형으로 걸린 줄(아래 noRoll 길)과 【N/시】 안내는 주인 귓속말(gmPriv — 이름은 예전 그대로, 주인이 없으면 GM)로. 【등장】 계기 효과 · 아군 빈사로 걸린 것(passiveOnly)은 그대로 공개 */ const GP =
-      o2.passiveOnly ? 0 : 1;
+      o2.passiveOnly && !o2.form ? 0 : 1;
     const MANL = [],
       FENT = [];
     for (const [kind, name] of list) {
@@ -3570,7 +3572,7 @@
         mid: m.id
       });
     /* 11-08 51-2 ⑧ 부스트에너지: 「고대활성」「쿼크차지」 포켓몬이 나올 때 조건(맑음 · 일렉트릭필드)이 없으면 소지품을 써서 특성 효과(가장 높은 능력 ×1.3 · 스피드 ×1.5)를 켠다 */
-    if (!o2.passiveOnly) {
+    if (!o2.passiveOnly && withTrait) {
       const m1 = ctx().b.mons[mid];
       const ab = String((m1 && m1.ability) || '')
         .replace(/[『』]/g, '')
