@@ -6,7 +6,7 @@
    · fetch: 저장 · 삭제 요청에 로그인 표를 붙인다. 제작기 자료(docs)가 잠겨 있으면 DB 가 이것으로 누구인지 본다.
    · 켜고 끄는 것은 DB 의 om_dc_conf 한 줄. 앱 번호(client)가 비어 있으면 단추가 모두 숨는다.
    · 새 가입 알림(관리자만) · 승인 전 계정의 「기다리는 중」 띠도 여기 한 벌.
-   DB 쪽 짝: supabase/patch_2026-12-29_디스코드로그인.sql · patch_2026-12-29_제작기자료잠금.sql · patch_2026-12-29_가입승인.sql */
+   DB 쪽 짝: supabase/patch_2026-12-29_디스코드로그인.sql · patch_2026-12-29_제작기자료잠금.sql · patch_2026-12-29_가입승인.sql · patch_2026-12-30_4판조우권한.sql */
 'use strict';
 window.OM_DC = (() => {
   const BASE = 'https://jsnvqcvwspxzfnhdethl.supabase.co';
@@ -81,10 +81,24 @@ window.OM_DC = (() => {
 
   /* ----- 로그인 표 붙이기 ----- */
   const isWrite = (url, init) => !/^(GET|HEAD)$/i.test((init && init.method) || 'GET') && /\/(rest|storage)\/v1\//.test(url);
+  /* 12-30 망령 「4판 조우 … 거기도 권한 따라 안보이게 해」: 4판 조우 · 폴더 · 맵 · 몬스터는 DB 가 볼 사람에게만 준다 → 읽을 때도 표를 붙인다 */
+  const isGuarded = url => /\/rest\/v1\/docs\?(.*&)?kind=eq\.dnd4e_(enc|mon)/.test(url);
+  /* DB 는 계정에 붙은 4판 서명으로 가린다 → 이 브라우저에 비밀구만 있고 아직 안 이었으면(세션 노트를 먼저 연 GM) 읽기 전에 잇는다 */
+  let d4eLink = null;
+  function linkD4e() {
+    if (!token() || signNow('d4e') || d4eLink) return d4eLink;
+    let o = null;
+    try {
+      o = JSON.parse(localStorage.getItem('d4e_sign') || 'null');
+    } catch (e) {}
+    if (o && o.secret) d4eLink = sign('d4e', o.secret, o.name);
+    return d4eLink;
+  }
   /* supabase.createClient 의 global.fetch 로 넣거나 그대로 부른다. 표는 부를 때마다 읽는다 → 다른 탭에서 로그인해도 바로 통한다 */
   async function fetchAs(input, init) {
     const url = String((input && input.url) || input);
-    if (!isWrite(url, init)) return window.fetch(input, init);
+    if (isGuarded(url)) await linkD4e();
+    else if (!isWrite(url, init)) return window.fetch(input, init);
     const headers = new Headers((init && init.headers) || {});
     if (token()) headers.set('x-om-token', token());
     const res = await window.fetch(input, Object.assign({}, init, { headers }));
@@ -366,6 +380,7 @@ window.OM_DC = (() => {
   function tell() {
     lastTok = token();
     meP = null;
+    d4eLink = null;
     if (lastTok) closeBar();
     heard.forEach(f => f(acct()));
   }
