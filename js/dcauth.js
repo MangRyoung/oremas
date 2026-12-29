@@ -85,7 +85,7 @@ window.OM_DC = (() => {
     const headers = new Headers((init && init.headers) || {});
     if (token()) headers.set('x-om-token', token());
     const res = await window.fetch(input, Object.assign({}, init, { headers }));
-    if (res.status === 401 && /\/rest\/v1\/(docs|rpc\/mk_)/.test(url)) needLogin();
+    if ((res.status === 401 || res.status === 403) && /\/rest\/v1\/(docs|rpc\/mk_)/.test(url)) needLogin();
     return res;
   }
 
@@ -135,7 +135,8 @@ window.OM_DC = (() => {
     return p;
   }
 
-  /* 로그인 안 하고 저장하려다 DB 가 막았을 때: 어느 도구든 화면 아래에 같은 띠 하나 */
+  const WAITING = '새로 만든 계정이라 관리자가 승인하면 저장돼요. 고친 것은 이 화면에 남아 있어요.';
+  /* 로그인 안 했거나 아직 승인받지 못한 계정이 저장하려다 DB 가 막았을 때: 어느 도구든 화면 아래에 같은 띠 하나 */
   const HUSH_MS = 5 * 60 * 1000;
   let bar = null,
     hushTill = 0;
@@ -145,11 +146,8 @@ window.OM_DC = (() => {
     bar = document.createElement('div');
     bar.className = 'omdc-bar';
     bar.setAttribute('role', 'alert');
-    const c = await conf();
-    const go = c.client ? button('디스코드로 로그인', () => start({ tab: true })) : plain('웹툴에서 로그인', () => window.open('/oremas/', '_blank'));
     bar.append(
-      words(token() ? '로그인이 끝나서 저장하지 못했어요. 다시 로그인해 주세요.' : '로그인해야 저장돼요. 고친 것은 이 화면에 남아 있어요.'),
-      go,
+      ...(await barParts()),
       plain('닫기', () => {
         hushTill = Date.now() + HUSH_MS;
         closeBar();
@@ -157,12 +155,27 @@ window.OM_DC = (() => {
     );
     document.body.append(bar);
   }
+  async function barParts() {
+    const m = await me(true).catch(() => null);
+    if (m && !m.ok) return [words(WAITING), plain('승인됐는지 보기', lookAgain)];
+    const c = await conf();
+    return [
+      words(token() ? '로그인이 끝나서 저장하지 못했어요. 다시 로그인해 주세요.' : '로그인해야 저장돼요. 고친 것은 이 화면에 남아 있어요.'),
+      c.client ? button('디스코드로 로그인', () => start({ tab: true })) : plain('웹툴에서 로그인', () => window.open('/oremas/', '_blank'))
+    ];
+  }
+  /* 승인이 났으면 띠를 닫고 도구들에 알려 못 올린 것을 다시 올리게 한다 */
+  async function lookAgain() {
+    const m = await me(true).catch(() => null);
+    if (m && m.ok) return tell();
+    if (bar) bar.firstChild.textContent = '아직 승인 전이에요. 관리자에게 알려 주세요.';
+  }
   function closeBar() {
     if (bar) bar.remove();
     bar = null;
   }
 
-  /* ----- 지금 계정과 이은 디스코드 { uid, name, admin, linked, dname } · 로그인 안 했거나 끝났으면 null ----- */
+  /* ----- 지금 계정과 이은 디스코드 { uid, name, admin, ok(승인), linked, dname } · 로그인 안 했거나 끝났으면 null ----- */
   let meP = null,
     meTok = '';
   function me(force) {
@@ -221,7 +234,11 @@ window.OM_DC = (() => {
       .slice(0, 24);
   }
   /* 저절로 저장하는 일을 해도 되나 — 막힐 줄 알면서 보내 「로그인해 주세요」 띠를 띄우지 않게 */
-  const canWrite = async () => !!token() || !(await conf()).docs_lock;
+  async function canWrite() {
+    if (!(await conf()).docs_lock) return true;
+    const m = await me().catch(() => null);
+    return !!(m && m.ok);
+  }
 
   /* ----- 계정 줄 -----
      el 안에 지금 상태에 맞는 한 줄을 그린다. nag 이면 「아직 안 이은 계정」일 때만 보인다. tab 이면 새 탭으로 다녀온다 */
@@ -231,7 +248,7 @@ window.OM_DC = (() => {
     el.hidden = true;
     if (!(await conf()).client) return;
     const m = await me(true).catch(() => null);
-    if (nag && (!m || m.linked)) return;
+    if (nag && (!m || (m.linked && m.ok))) return;
     addStyle();
     el.classList.add('omdc-strip');
     el.replaceChildren(...stripParts(m, o || {}));
@@ -240,7 +257,11 @@ window.OM_DC = (() => {
   function stripParts(m, o) {
     if (!m) return [words('로그인하면 저장할 수 있고, 다른 기기에서도 내 것이 그대로 보여요.'), button('디스코드로 로그인', () => start(o))];
     const out = o.nag ? [] : [plain('로그아웃', logout)];
-    if (m.linked) return [words(`${m.name} 님 · 디스코드 ${m.dname}`), ...out];
+    if (m.linked)
+      return [
+        words(`${m.name} 님 · 디스코드 ${m.dname}${m.ok ? '' : ' · 관리자 승인을 기다리는 중이에요. 승인되면 제작기 자료를 저장할 수 있어요.'}`),
+        ...out
+      ];
     return [
       words(`${m.name} 님, 다음부터는 디스코드로 들어올 수 있게 이어 주세요. 방 자리와 권한은 그대로예요.`),
       button('디스코드 잇기', () => start({ link: true, tab: o.tab })),

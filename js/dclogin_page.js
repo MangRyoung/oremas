@@ -115,7 +115,7 @@
     try {
       const got = await exchange(q.get('code'), flow.verifier);
       if (flow.link && D.token()) return await linkHere(got, flow);
-      if (got.accounts.length === 1) return await enter(got, got.accounts[0].uid, flow);
+      if (got.accounts.length === 1) return await enter(got, got.accounts[0], flow);
       if (got.accounts.length) return choose(got, flow);
       return await firstTime(got, flow);
     } catch (e) {
@@ -124,10 +124,33 @@
   }
 
   /* ----- ③ 계정 정하기 ----- */
-  const device = () => (/Mobi/i.test(navigator.userAgent) ? '모바일' : 'PC') + ' · 디스코드';
+  /* 「내 계정」의 기기 목록에 보일 이름 */
+  const device = () =>
+    [
+      (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform,
+      /Mobi/i.test(navigator.userAgent) ? '모바일' : 'PC',
+      '디스코드'
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
-  async function enter(got, uid, flow) {
-    await finish(await D.rpc('om_dc_login', { p_ticket: got.ticket, p_uid: uid, p_device: device() }), flow);
+  /* 관리자 계정은 비밀번호까지 맞아야 들어간다(12-29 망령 「최소한의 보안조치」: 디스코드가 털려도 관리자 자리는 안 넘어가게) */
+  async function enter(got, acct, flow) {
+    if (acct.admin) return askPw(got, acct, flow);
+    await finish(await D.rpc('om_dc_login', { p_ticket: got.ticket, p_uid: acct.uid, p_device: device(), p_pw: null }), flow);
+  }
+  function askPw(got, acct, flow) {
+    show(
+      '비밀번호도 확인할게요',
+      `<p>「${esc(acct.name)}」 은 관리자 계정이라, 디스코드가 털렸을 때를 대비해 비밀번호를 한 번 더 물어봐요.</p><form id="pwForm"><input type="hidden" name="username" autocomplete="username" value="${esc(acct.uid)}"><label>웹툴 비밀번호<input id="adminPw" type="password" autocomplete="current-password" required></label><button class="pri">들어가기</button></form>`
+    );
+    document.getElementById('adminPw').focus();
+    press(document.getElementById('pwForm'), async () => {
+      const pw = document.getElementById('adminPw').value;
+      const tok = await D.rpc('om_dc_login', { p_ticket: got.ticket, p_uid: acct.uid, p_device: device(), p_pw: pw });
+      if (!tok) throw new Error('비밀번호가 맞지 않아요. 다섯 번 틀리면 처음부터 다시 해야 해요.');
+      await finish(tok, flow);
+    });
   }
   async function linkHere(got, flow) {
     await D.rpc('om_dc_link', { p_token: D.token(), p_ticket: got.ticket });
@@ -143,7 +166,15 @@
         )
         .join('')}</div>`
     );
-    box.querySelectorAll('[data-uid]').forEach(b => press(b, () => enter(got, b.dataset.uid, flow)));
+    box.querySelectorAll('[data-uid]').forEach(b =>
+      press(b, () =>
+        enter(
+          got,
+          got.accounts.find(a => a.uid === b.dataset.uid),
+          flow
+        )
+      )
+    );
     addLinkForm(got, flow, '다른 계정도 잇기');
   }
   /* 이은 계정이 없을 때: 지금 로그인해 있는 계정이 있으면 그것부터 권한다 */

@@ -15,6 +15,19 @@ end $$;
 create or replace function public.om_docs_locked() returns boolean
 language sql stable security definer set search_path = public as $$ select coalesce((select docs_lock from om_dc_conf), false) $$;
 
+-- 이 요청이 docs 를 고쳐도 되는지. 안 되면 까닭을 적어 멈춘다
+create or replace function public.om_docs_check() returns void
+language plpgsql security definer set search_path = public as $$
+declare u text;
+begin
+  if not om_docs_locked() then return; end if;
+  u := om_req_uid();
+  if u is null then raise exception '로그인해야 저장하거나 지울 수 있습니다' using errcode = 'PT401'; end if;
+  if not (select ok from om_users where uid = u) then
+    raise exception '관리자가 승인하면 저장할 수 있습니다' using errcode = 'PT403';
+  end if;
+end $$;
+
 alter table public.docs_history add column if not exists who text;      -- 그 판을 쓴 계정
 alter table public.docs_history add column if not exists by_uid text;   -- 그 판을 바꾸거나 지운 계정
 
@@ -32,9 +45,7 @@ revoke all on public.docs_last from anon, authenticated;
 create or replace function public.docs_gate() returns trigger
 language plpgsql set search_path = public as $$
 begin
-  if current_user in ('anon', 'authenticated') and om_docs_locked() and om_req_uid() is null then
-    raise exception '로그인해야 저장하거나 지울 수 있습니다' using errcode = 'PT401';
-  end if;
+  if current_user in ('anon', 'authenticated') then perform om_docs_check(); end if;
   return null;
 end $$;
 drop trigger if exists docs_gate on public.docs;
@@ -48,8 +59,9 @@ begin
     insert into docs_last(kind, id, who) values (new.kind, new.id, me) on conflict (kind, id) do update set who = excluded.who;
     return null;
   end if;
-  if tg_op = 'DELETE' or old.updated_at < now() - interval '5 minutes' then
-    select l.who into was from docs_last l where l.kind = old.kind and l.id = old.id;
+  select l.who into was from docs_last l where l.kind = old.kind and l.id = old.id;
+  -- 5분 안에 거듭 고친 것은 한 판으로 남기되, 다른 계정이 고치면 그 앞 판을 꼭 남긴다 (되돌리기가 기댄다)
+  if tg_op = 'DELETE' or old.updated_at < now() - interval '5 minutes' or was is distinct from me then
     insert into docs_history(kind, id, data, op, who, by_uid) values (old.kind, old.id, old.data, tg_op, was, me);
   end if;
   if tg_op = 'DELETE' then
@@ -100,9 +112,7 @@ create or replace function public.mk_snapshot(doc_path text) returns boolean
 language plpgsql security definer set search_path = public as $$
 declare k text := split_part(doc_path, '/', 1); i text := substr(doc_path, length(split_part(doc_path, '/', 1)) + 2); n int;
 begin
-  if om_docs_locked() and om_req_uid() is null then
-    raise exception '로그인해야 저장하거나 지울 수 있습니다' using errcode = 'PT401';
-  end if;
+  perform om_docs_check();
   insert into public.docs_history(kind, id, data, op, who, by_uid)
     select d.kind, d.id, d.data, 'SNAPSHOT', (select l.who from docs_last l where l.kind = d.kind and l.id = d.id), om_req_uid()
       from public.docs d where d.kind = k and d.id = i;
@@ -110,8 +120,40 @@ begin
   return n > 0;
 end $$;
 
+-- 관리자: 한 계정이 p_since 뒤로 고치거나 지운 것을 그 계정이 손대기 앞 판으로 되돌린다 (털린 계정 치우기).
+-- 그 뒤에 다른 사람이 또 고친 것은 건드리지 않는다(skip). 새로 만든 것도 지우지 않고 수만 준다(made). p_go 가 아니면 세기만 한다.
+create or replace function public.om_docs_undo(p_token text, p_uid text, p_since timestamptz, p_go boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r record; back int := 0; skip int := 0; names text[] := '{}'; mine boolean;
+begin
+  if not om_is_admin(p_token) then raise exception '관리자만'; end if;
+  for r in select distinct on (h.kind, h.id) h.kind, h.id, h.data from docs_history h
+            where h.by_uid = p_uid and h.op in ('UPDATE', 'DELETE') and h.at >= p_since order by h.kind, h.id, h.at, h.hid loop
+    select l.who is not distinct from p_uid into mine from docs_last l where l.kind = r.kind and l.id = r.id;
+    if not found then
+      select x.by_uid is not distinct from p_uid into mine from docs_history x
+       where x.kind = r.kind and x.id = r.id and x.op = 'DELETE' order by x.at desc, x.hid desc limit 1;
+    end if;
+    if not coalesce(mine, false) then
+      skip := skip + 1;
+      continue;
+    end if;
+    back := back + 1;
+    if back <= 12 then names := names || coalesce(nullif(r.data ->> 'name', ''), r.id); end if;
+    if p_go then
+      insert into docs(kind, id, data) values (r.kind, r.id, r.data) on conflict (kind, id) do update set data = excluded.data;
+    end if;
+  end loop;
+  return jsonb_build_object('back', back, 'skip', skip, 'names', to_jsonb(names), 'made', (
+    select count(*) from docs d join docs_last l on l.kind = d.kind and l.id = d.id
+     where l.who = p_uid and d.updated_at >= p_since
+       and not exists (select 1 from docs_history h where h.kind = d.kind and h.id = d.id and h.by_uid = p_uid and h.at >= p_since)));
+end $$;
+
 revoke truncate, trigger, references on public.docs from anon, authenticated;
-revoke all on function public.om_req_uid(), public.om_docs_locked(), public.mk_history(text, integer), public.mk_deleted(text, timestamptz), public.mk_who(text) from public;
-grant execute on function public.om_req_uid(), public.om_docs_locked(), public.mk_history(text, integer), public.mk_deleted(text, timestamptz), public.mk_who(text) to anon, authenticated, service_role;
+revoke all on function public.om_req_uid(), public.om_docs_locked(), public.om_docs_check(), public.om_docs_undo(text, text, timestamptz, boolean),
+  public.mk_history(text, integer), public.mk_deleted(text, timestamptz), public.mk_who(text) from public;
+grant execute on function public.om_req_uid(), public.om_docs_locked(), public.om_docs_check(), public.om_docs_undo(text, text, timestamptz, boolean),
+  public.mk_history(text, integer), public.mk_deleted(text, timestamptz), public.mk_who(text) to anon, authenticated, service_role;
 commit;
 notify pgrst, 'reload schema';

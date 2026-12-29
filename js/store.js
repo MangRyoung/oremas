@@ -48,6 +48,11 @@ window.OM_STORE = (() => {
     login: (id, pw, dev) => rpc('om_login', { p_id: id, p_pw: pw, p_device: dev || '' }),
     logout: t => rpc('om_logout', { p_token: t }),
     dcUnlink: (t, uid) => rpc('om_dc_unlink', { p_token: t, p_uid: uid }),
+    /* 12-29 털렸을 때 막을 것: 기기 목록 · 내보내기 · 새 계정 승인 · 그 계정이 고친 제작기 자료 되돌리기 */
+    sessList: t => rpc('om_sess_list', { p_token: t }),
+    sessOut: (t, id) => rpc('om_sess_out', { p_token: t, p_id: id || null }),
+    adminOk: (t, uid, ok) => rpc('om_admin_ok', { p_token: t, p_uid: uid, p_ok: ok }),
+    docsUndo: (t, uid, since, go) => rpc('om_docs_undo', { p_token: t, p_uid: uid, p_since: since, p_go: !!go }),
     me: t => rpc('om_me', { p_token: t }),
     meUpdate: (t, name, oldPw, newPw) => rpc('om_me_update', { p_token: t, p_name: name ?? null, p_old: oldPw ?? null, p_new: newPw ?? null }),
     roomNew: (t, name) => rpc('om_room_new', { p_token: t, p_name: name }),
