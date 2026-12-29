@@ -2147,20 +2147,8 @@ window.OM_SHEET_UI = (() => {
   }
 
   /* 제작기 → 로스터 */
-  /* 제작기 서명(mkm_me: 이름 + 비밀구) → 해시. 제작기와 같은 사이트(mangryoung.github.io)라 localStorage 를 같이 쓴다 */
-  async function makerMe() {
-    try {
-      const o = JSON.parse(localStorage.getItem('mkm_me') || 'null');
-      if (!o || !o.secret || !(window.crypto && crypto.subtle)) return '';
-      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mkm:' + String(o.secret)));
-      return [...new Uint8Array(b)]
-        .map(x => x.toString(16).padStart(2, '0'))
-        .join('')
-        .slice(0, 24);
-    } catch (e) {
-      return '';
-    }
-  }
+  /* 제작기 서명 해시 — 로그인한 계정에 붙은 것, 없으면 이 브라우저의 비밀구(mkm_me). 세션 노트와 같은 한 벌(js/dcauth.js) */
+  const makerMe = () => (window.OM_DC ? OM_DC.makerSign().catch(() => '') : Promise.resolve(''));
   async function openImport() {
     const c = ctx();
     if (!c.gm && !c.seat) return;
