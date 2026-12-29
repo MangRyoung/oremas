@@ -81,8 +81,8 @@ window.OM_DC = (() => {
 
   /* ----- 로그인 표 붙이기 ----- */
   const isWrite = (url, init) => !/^(GET|HEAD)$/i.test((init && init.method) || 'GET') && /\/(rest|storage)\/v1\//.test(url);
-  /* 12-30 망령 「4판 조우 … 거기도 권한 따라 안보이게 해」: 4판 조우 · 폴더 · 맵 · 몬스터는 DB 가 볼 사람에게만 준다 → 읽을 때도 표를 붙인다 */
-  const isGuarded = url => /\/rest\/v1\/docs\?(.*&)?kind=eq\.dnd4e_(enc|mon)/.test(url);
+  /* 12-30 망령 「4판 조우 … 거기도 권한 따라 안보이게 해」: 4판 조우 · 폴더 · 맵 · 몬스터 · 보상 전용 아르마(하우스룰 문서)는 DB 가 볼 사람에게만 준다 → 읽을 때도 표를 붙인다 */
+  const isGuarded = url => /\/rest\/v1\/docs\?(.*&)?kind=eq\.dnd4e_(enc|mon|house)/.test(url);
   /* DB 는 계정에 붙은 4판 서명으로 가린다 → 이 브라우저에 비밀구만 있고 아직 안 이었으면(세션 노트를 먼저 연 GM) 읽기 전에 잇는다 */
   let d4eLink = null;
   function linkD4e() {

@@ -1,10 +1,12 @@
 -- 4판 제작기 조우 · 몬스터를 「볼 사람」에게만 준다
 -- 2026-12-30 망령 「4판 조우제작기 폴더 분류 기능 만들어서 아마조나 릴리랑 운명의 대투기장 따로 나누고 거기도 권한 따라 안보이게 해」
---            망령 「대경기장쪽은 비단화살 외엔 못보게. 나 포함.」
+--            망령 「대경기장쪽은 비단화살 외엔 못보게. 나 포함.」 · 망령 「아르마도 구분해둬」
 -- 화면에서만 감추지 않고 DB 가 막는다. 부르는 쪽: js/dcauth.js 가 읽기 요청에도 로그인 표(x-om-token)를 붙인다.
 --   · 보는 사람 = 로그인한 계정에 붙은 4판 서명(om_sign) 가운데 제작기 GM 목록(docs dnd4e_cfg/gm)에 든 것. 관리자라고 더 보이지 않는다.
 --   · 폴더 문서(dnd4e_encfold)의 see = [서명 해시 …]. '*' 가 들어 있으면 GM 모두. 안의 폴더 · 조우 · 맵 · 몬스터(fold)는 윗폴더를 모두 지나야 보인다.
 --   · 폴더 밖에 둔 조우 · 몬스터와 see 를 안 정한 맨 위 폴더는 own(만든 사람 · 꺼낸 사람)만 본다. own 도 없으면(옛것) GM 모두.
+--   · 아르마(하우스룰 문서 dnd4e_house 의 ID_HOUSE_ARMA_…)는 「보상 전용」만 가린다. 폴더의 set = 그 캠페인의 세팅이고, 그 세팅의 보상 아르마는 폴더의 볼 사람만 본다.
+--     캐릭터가 가졌거나(eq.arma · armaBag) 세션 노트에서 도안을 공개하면 모두에게 보인다. 그 밖의 아르마는 PL 이 시트에서 고르는 장비라 전처럼 보인다.
 --   · own · see 를 채우는 것은 트리거 하나가 맡는다(제작기 · 세션 노트가 같은 규칙이 되게).
 -- 여러 번 돌려도 된다. 급히 되돌리려면: alter policy "docs read" on docs using (true); (나머지 셋도 true)
 
@@ -63,7 +65,7 @@ declare me text := d4e_me(); old_d jsonb; k text; at_key text := case when new.k
 begin
   select data into old_d from docs where kind = new.kind and id = new.id;
   -- 옛 화면이 이 칸들을 모르고 저장해도 잃지 않게
-  foreach k in array case when new.kind = 'dnd4e_encfold' then array['own', 'see'] else array['own', 'fold'] end loop
+  foreach k in array case when new.kind = 'dnd4e_encfold' then array['own', 'see', 'set'] else array['own', 'fold'] end loop
     if old_d ? k and not new.data ? k then new.data := new.data || jsonb_build_object(k, old_d -> k); end if;
   end loop;
   was := coalesce(old_d ->> at_key, '');
@@ -94,10 +96,33 @@ end $$;
 drop trigger if exists d4e_fold_del on docs;
 create trigger d4e_fold_del before delete on docs for each row when (old.kind = 'dnd4e_encfold') execute function d4e_fold_del();
 
--- 정책: 네 갈래만 가린다. 나머지 제작기 자료는 전과 같다. d4e_me() 는 요청마다 한 번만 센다
+-- 이미 PL 에게 간 아르마 id: 캐릭터가 끼거나 가방에 든 것 · 세션 노트에서 공개한 도안의 것
+create or replace function d4e_given() returns text[] language sql stable security definer set search_path to 'public' as $$
+  select coalesce(array_agg(distinct g.id), '{}') from (
+    select jsonb_array_elements_text(case when jsonb_typeof(l) = 'array' then l else '[]'::jsonb end) as id
+      from docs c cross join lateral (values (c.data -> 'eq' -> 'arma'), (c.data -> 'eq' -> 'armaBag')) v(l)
+     where c.kind = 'dnd4e_char'
+    union all
+    select unnest(array[n.data ->> 'res', n.data ->> 'from']) from nt_docs n where n.kind = 'd4recipe' and n.vis is distinct from 'gm'
+  ) g where g.id is not null
+$$;
+
+-- 이 하우스룰 문서를 봐도 되나. 어느 폴더에도 잇지 않은 세팅이면 GM 모두
+create or replace function d4e_arma_ok(p_id text, p_data jsonb, p_me text, p_given text[]) returns boolean
+language plpgsql stable security definer set search_path to 'public' as $$
+begin
+  if p_id not like 'ID\_HOUSE\_ARMA\_%' or p_data -> 'el' -> 'sp' ->> '얻는 길' is distinct from '보상' or p_id = any(p_given) then return true; end if;
+  if p_me is null then return false; end if;
+  return not exists (select 1 from docs f where f.kind = 'dnd4e_encfold' and f.data ->> 'set' = p_data ->> 'set')
+      or exists (select 1 from docs f where f.kind = 'dnd4e_encfold' and f.data ->> 'set' = p_data ->> 'set' and d4e_sees(f.kind, f.id, f.data, p_me));
+end $$;
+
+-- 정책: 다섯 갈래만 가린다. 나머지 제작기 자료는 전과 같다. d4e_me() · d4e_given() 은 요청마다 한 번만 센다
 do $$
-declare rule text := $r$ (kind not in ('dnd4e_enc', 'dnd4e_encmap', 'dnd4e_encfold', 'dnd4e_mon')
-  or d4e_sees(kind, id, case when kind = 'dnd4e_encmap' then null else data end, (select d4e_me()))) $r$;
+declare rule text := $r$ (case
+  when kind in ('dnd4e_enc', 'dnd4e_encmap', 'dnd4e_encfold', 'dnd4e_mon') then d4e_sees(kind, id, case when kind = 'dnd4e_encmap' then null else data end, (select d4e_me()))
+  when kind = 'dnd4e_house' then d4e_arma_ok(id, data, (select d4e_me()), (select d4e_given()))
+  else true end) $r$;
 begin
   execute 'alter policy "docs read" on docs using ' || rule;
   execute 'alter policy "docs insert" on docs with check ' || rule;
@@ -106,7 +131,7 @@ begin
 end $$;
 
 revoke all on function d4e_fold(text), d4e_see_of(jsonb), d4e_stamp(), d4e_fold_del() from public, anon, authenticated;
-grant execute on function d4e_me(), d4e_sees(text, text, jsonb, text), d4e_has_see(jsonb) to anon, authenticated;
+grant execute on function d4e_me(), d4e_given(), d4e_sees(text, text, jsonb, text), d4e_arma_ok(text, jsonb, text, text[]), d4e_has_see(jsonb) to anon, authenticated;
 
 -- 지운 것 되살리기 목록도 같은 규칙으로
 create or replace function mk_deleted(doc_kind text, since timestamp with time zone default (now() - '30 days'::interval))
@@ -121,6 +146,7 @@ language sql stable security definer set search_path to 'public' as $$
     ) d left join public.om_users u on u.uid = d.by_uid
    where not exists (select 1 from public.docs x where x.kind = doc_kind and x.id = d.id)
      and (doc_kind not in ('dnd4e_enc', 'dnd4e_encfold', 'dnd4e_mon') or d4e_sees(doc_kind, d.id, d.data, (select d4e_me())))
+     and (doc_kind <> 'dnd4e_house' or d4e_arma_ok(d.id, d.data, (select d4e_me()), (select d4e_given())))
      and doc_kind <> 'dnd4e_encmap'
    order by d.at desc
    limit 300 $$;
