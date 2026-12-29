@@ -88,14 +88,16 @@ window.OM_TIP = (() => {
     box.style.left = left + 'px';
     box.style.top = (above >= 8 ? above : Math.max(8, below)) + 'px';
   }
+  /* 가리킨 칸의 title 을 비워 들고 있는다 (hide 가 되돌린다) */
+  function hold(el) {
+    hide();
+    now = { el, text: el.getAttribute('title') || '' };
+    el.setAttribute('title', '');
+  }
   function show(el) {
     const text = now && now.el === el ? now.text : el.getAttribute('title') || '';
     if (!el.isConnected || (!text && !el.dataset.th)) return hide();
-    if (!now || now.el !== el) {
-      hide();
-      now = { el, text };
-      el.setAttribute('title', '');
-    }
+    if (!now || now.el !== el) hold(el);
     if (text.includes('【')) loadDict();
     if (!box) {
       box = document.createElement('div');
@@ -124,11 +126,16 @@ window.OM_TIP = (() => {
     const el = e.target.closest('[title], [data-th]');
     return el && el.closest(AREA) ? el : null;
   }
+  /* 12-29 망령 「툴팁이 싫을 수도 있으니 토글로 끄고 킬 수 있게 하자」: 내 설정 「배틀맵 툴팁」 (js/prefs_ui.js, 이 브라우저에만).
+     끄면 설명 칸(data-th)은 브라우저 기본 말풍선도 안 뜬다. 단추의 짧은 title 은 예전처럼 브라우저가 띄운다 */
+  const isOn = () => !window.OM_PREFS || !!window.OM_PREFS.get().tip;
   function onOver(e) {
     const el = targetOf(e);
     if (now && el === now.el) return;
     hide();
-    if (el) timer = setTimeout(() => show(el), WAIT);
+    if (!el) return;
+    if (isOn()) timer = setTimeout(() => show(el), WAIT);
+    else if (el.dataset.th) hold(el);
   }
   window.addEventListener('pointerover', onOver, true);
   window.addEventListener('pointerdown', hide, true);

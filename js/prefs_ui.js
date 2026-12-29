@@ -73,6 +73,7 @@ window.OM_PREFS = (() => {
     twSpeed: 3,
     twHold: 1.5,
     twFast: 1,
+    tip: 1,
     keys: Object.fromEntries(ACTS.map(a => [a[0], a[2]]))
   };
   let P = load();
@@ -360,6 +361,8 @@ window.OM_PREFS = (() => {
    ${sl('av', '채팅 초상', 24, 72, 2, ui.av || 40, 'px')}
    ${sl('stand', '무대 스탠딩', 50, 150, 5, P.stand, '%')}
    ${sl('cutin', '컷인', 50, 150, 5, P.cutin, '%', `<button class="pf-mute" data-pfb="cutTest" title="미리 보기">▶</button>`)}</section>
+  <section class="pf-card" data-sec="battle"><header><i>⚔</i><b>배틀</b></header>
+   ${sw('tip', P.tip, '배틀맵 툴팁', '마우스를 올리면 4식 · 기술 · 상성 같은 설명이 뜬다. 꺼도 지시 창 · 발동 창의 효과 글은 보인다')}</section>
   <section class="pf-card" data-sec="keys"><header><i>⌨</i><b>단축키</b><small>키보드가 있을 때 · 입력칸 밖에서</small></header>
    ${sw('keysOn', P.keysOn, '단축키 쓰기', '끄면 아래 키가 모두 멈춘다 (설정은 남는다)')}
    <div class="pf-keywrap ${P.keysOn ? '' : 'off'}">   ${KGRP.filter(([g]) => ACTS.some(a => (a[3] || '') === g))
@@ -445,8 +448,8 @@ window.OM_PREFS = (() => {
       el =>
         (el.onchange = () => {
           const k = el.dataset.pf;
-          if (k === 'quiet') {
-            P.quiet = el.checked ? 1 : 0;
+          if (k === 'quiet' || k === 'tip') {
+            P[k] = el.checked ? 1 : 0;
             save();
             return;
           }
