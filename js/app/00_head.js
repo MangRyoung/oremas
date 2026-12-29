@@ -268,8 +268,9 @@
     clearInterval(ST.wtimer);
     if (!p.r) {
       if (p.lobby != null) renderLobby();
-      else if (ACCT.tok()) renderHome();
+      else if (ACCT.tok()) await renderHome();
       else renderLogin();
+      if (p.approve != null && ACCT.tok()) openApprove();
       return;
     }
     await openRoom(p.r, p.pl ? '' : p.gm || '', !!p.pl);

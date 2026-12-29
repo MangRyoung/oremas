@@ -5,7 +5,8 @@
    · 디스코드로 다녀오는 일은 login/ 페이지(js/dclogin_page.js)가 하고, 여기서는 그리로 보내기만 한다.
    · fetch: 저장 · 삭제 요청에 로그인 표를 붙인다. 제작기 자료(docs)가 잠겨 있으면 DB 가 이것으로 누구인지 본다.
    · 켜고 끄는 것은 DB 의 om_dc_conf 한 줄. 앱 번호(client)가 비어 있으면 단추가 모두 숨는다.
-   DB 쪽 짝: supabase/patch_2026-12-29_디스코드로그인.sql · patch_2026-12-29_제작기자료잠금.sql */
+   · 새 가입 알림(관리자만) · 승인 전 계정의 「기다리는 중」 띠도 여기 한 벌.
+   DB 쪽 짝: supabase/patch_2026-12-29_디스코드로그인.sql · patch_2026-12-29_제작기자료잠금.sql · patch_2026-12-29_가입승인.sql */
 'use strict';
 window.OM_DC = (() => {
   const BASE = 'https://jsnvqcvwspxzfnhdethl.supabase.co';
@@ -29,7 +30,9 @@ window.OM_DC = (() => {
 .omdc-login summary{cursor:pointer;padding:6px 0;opacity:.85}
 .omdc-bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:12px 14px;border-radius:12px;background:#1f2130;color:#fff;font-size:14px;line-height:1.5;box-shadow:0 8px 28px rgba(0,0,0,.4)}
 .omdc-bar p{flex:1 1 180px;margin:0}
-.omdc-bar .omdc-out{color:#c9cdfb}`;
+.omdc-bar .omdc-out{color:#c9cdfb}
+.omdc-bar.omdc-up{bottom:auto;top:calc(76px + env(safe-area-inset-top))}
+@media(max-width:600px){.omdc-bar p{flex-basis:100%}}`;
 
   /* ----- 계정: 웹툴 ACCT 와 같은 규칙(「로그인 유지」면 localStorage, 아니면 sessionStorage) ----- */
   function acct() {
@@ -135,19 +138,23 @@ window.OM_DC = (() => {
     return p;
   }
 
-  const WAITING = '새로 만든 계정이라 관리자가 승인하면 저장돼요. 고친 것은 이 화면에 남아 있어요.';
+  const WAITING = '관리자 승인을 기다리는 중이에요. 승인되면 방과 캠페인에 들어가고 저장도 할 수 있어요. 지금은 구경만 돼요.';
   /* 로그인 안 했거나 아직 승인받지 못한 계정이 저장하려다 DB 가 막았을 때: 어느 도구든 화면 아래에 같은 띠 하나 */
   const HUSH_MS = 5 * 60 * 1000;
   let bar = null,
     hushTill = 0;
   async function needLogin() {
-    if (bar || Date.now() < hushTill) return;
+    if (Date.now() < hushTill) return;
+    showBar(await barParts());
+  }
+  function showBar(parts) {
+    if (bar) return;
     addStyle();
     bar = document.createElement('div');
     bar.className = 'omdc-bar';
     bar.setAttribute('role', 'alert');
     bar.append(
-      ...(await barParts()),
+      ...parts,
       plain('닫기', () => {
         hushTill = Date.now() + HUSH_MS;
         closeBar();
@@ -155,9 +162,16 @@ window.OM_DC = (() => {
     );
     document.body.append(bar);
   }
+  /* 12-29 망령 (카드) 「승인한 뒤에만 들어오기」: 방 · 캠페인에 못 들어온 까닭이 승인 전이라서면 띠로 알린다. 승인됐으면 then 으로 다시 들어간다. 승인 전이면 true */
+  async function showWait(then) {
+    const m = await me(true).catch(() => null);
+    const waiting = !!m && !m.ok;
+    if (waiting) showBar([words(WAITING), plain('승인됐는지 보기', () => lookAgain(then))]);
+    return waiting;
+  }
   async function barParts() {
     const m = await me(true).catch(() => null);
-    if (m && !m.ok) return [words(WAITING), plain('승인됐는지 보기', lookAgain)];
+    if (m && !m.ok) return [words(WAITING + ' 고친 것은 이 화면에 남아 있어요.'), plain('승인됐는지 보기', () => lookAgain())];
     const c = await conf();
     return [
       words(token() ? '로그인이 끝나서 저장하지 못했어요. 다시 로그인해 주세요.' : '로그인해야 저장돼요. 고친 것은 이 화면에 남아 있어요.'),
@@ -165,9 +179,13 @@ window.OM_DC = (() => {
     ];
   }
   /* 승인이 났으면 띠를 닫고 도구들에 알려 못 올린 것을 다시 올리게 한다 */
-  async function lookAgain() {
+  async function lookAgain(then) {
     const m = await me(true).catch(() => null);
-    if (m && m.ok) return tell();
+    if (m && m.ok) {
+      tell();
+      if (then) then();
+      return;
+    }
     if (bar) bar.firstChild.textContent = '아직 승인 전이에요. 관리자에게 알려 주세요.';
   }
   function closeBar() {
@@ -257,11 +275,8 @@ window.OM_DC = (() => {
   function stripParts(m, o) {
     if (!m) return [words('로그인하면 저장할 수 있고, 다른 기기에서도 내 것이 그대로 보여요.'), button('디스코드로 로그인', () => start(o))];
     const out = o.nag ? [] : [plain('로그아웃', logout)];
-    if (m.linked)
-      return [
-        words(`${m.name} 님 · 디스코드 ${m.dname}${m.ok ? '' : ' · 관리자 승인을 기다리는 중이에요. 승인되면 제작기 자료를 저장할 수 있어요.'}`),
-        ...out
-      ];
+    if (!m.ok) return [words(`${m.name} 님 · ${WAITING}`), ...out];
+    if (m.linked) return [words(`${m.name} 님 · 디스코드 ${m.dname}`), ...out];
     return [
       words(`${m.name} 님, 다음부터는 디스코드로 들어올 수 있게 이어 주세요. 방 자리와 권한은 그대로예요.`),
       button('디스코드 잇기', () => start({ link: true, tab: o.tab })),
@@ -290,6 +305,61 @@ window.OM_DC = (() => {
     if (!c.signup_pw) o.tabs.remove();
   }
 
+  /* ----- 새 가입 알림 (관리자만) -----
+     12-29 망령 「승인 기록은 나한테는 제대로 새로온거 알림오고 확인할 수 있게 해주고」: 어느 도구를 보고 있든 화면 위에 띠 하나.
+     「나중에」 를 누르면 그 사람들은 다시 안 띄운다(관리자 패널에는 그대로 남는다). 관리자가 아니면 DB 가 null 을 주고, 그 뒤로는 묻지 않는다 */
+  const ASK_MS = 2 * 60 * 1000;
+  let askBar = null,
+    askAt = 0,
+    askNot = '';
+  async function askCheck() {
+    const t = token();
+    if (!t || t === askNot || (acct() || {}).admin === false || window.top !== window || document.hidden) return;
+    if (Date.now() - askAt < ASK_MS / 2) return;
+    askAt = Date.now();
+    const list = await rpc('om_ok_wait', { p_token: t }).catch(() => []);
+    if (!list) askNot = t;
+    drawAsk((list || []).filter(x => !askSeen().includes(x.uid)));
+  }
+  function askSeen() {
+    try {
+      return JSON.parse(localStorage.getItem('om_ok_seen') || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+  function drawAsk(list) {
+    if (askBar) askBar.remove();
+    askBar = null;
+    if (!list.length) return;
+    addStyle();
+    const who = list[0].name + (list[0].dname ? ` (디스코드 ${list[0].dname})` : '') + (list.length > 1 ? ` 외 ${list.length - 1}명` : '');
+    const done = () => {
+      localStorage.setItem('om_ok_seen', JSON.stringify([...askSeen(), ...list.map(x => x.uid)].slice(-100)));
+      drawAsk([]);
+    };
+    askBar = document.createElement('div');
+    askBar.className = 'omdc-bar omdc-up';
+    askBar.setAttribute('role', 'status');
+    askBar.append(
+      words(`새 가입 요청이 있어요: ${who}`),
+      plain('확인하기', () => {
+        done();
+        goApprove();
+      }),
+      plain('나중에', done)
+    );
+    document.body.append(askBar);
+  }
+  /* 웹툴 로비면 그 자리에서, 방이나 다른 도구면 보던 것을 두고 새 탭으로 관리자 패널 「가입 승인」을 연다 */
+  function goApprove() {
+    if (location.pathname === '/oremas/' && !/(^#|&)r=/.test(location.hash)) location.hash = 'approve';
+    else window.open('/oremas/#approve', '_blank');
+  }
+  setTimeout(askCheck, 3000);
+  setInterval(askCheck, ASK_MS);
+  document.addEventListener('visibilitychange', askCheck);
+
   /* ----- 로그인이 바뀌면 알린다(다른 탭에서 바뀐 것도) ----- */
   const heard = [];
   let lastTok = token();
@@ -313,6 +383,7 @@ window.OM_DC = (() => {
     start,
     button,
     strip,
+    showWait,
     loginForm,
     me,
     sign,

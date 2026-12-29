@@ -119,6 +119,7 @@
     ST.seat = '';
     ST.name = '';
     ST.mySeats = null;
+    let waiting = false; /* 승인 전 계정이라 구경만 */
     const seatInfo = LS.get('om_seat_' + id, null);
     const tok = ACCT.tok();
     /* 계정으로: 방 권한(GM · PL 자리)을 서버가 정한다. 「PL 로」(asPl) 는 예전 방식으로 */
@@ -126,7 +127,9 @@
       let w = null;
       try {
         await DBS().acct.join(tok, id);
-      } catch (e) {}
+      } catch (e) {
+        waiting = !!window.OM_DC && (await OM_DC.showWait(() => route()));
+      }
       /* 10-24 망령: 로그인해서 들어오면 기본 PL 권한 (patch_2026-10-24_PL기본.sql) */ try {
         w = await DBS().whoami(id, 'u:' + tok);
       } catch (e) {}
@@ -354,7 +357,7 @@
         if (document.visibilityState === 'visible') pollWhispers();
       }, WHISPER_POLL_MS);
     } /* 10-28 이그레스: 숨겨진 창은 쉰다 (다시 보이면 resync 가 한 번 읽는다) */
-    if (!ST.role && !ST.asPlGm) openSeatPicker();
+    if (!ST.role && !ST.asPlGm && !waiting) openSeatPicker();
     if (window.OM_NOTES && window.OM_NOTES.afterOpen) window.OM_NOTES.afterOpen();
   } /* 10-29: 세션 노트 잇기 확인 · 「⚔ 웹툴로」 트레이너 받기 */
 

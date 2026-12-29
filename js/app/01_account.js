@@ -188,7 +188,10 @@
     $('#hmMe').onclick = () => openMe(me);
     if (window.OM_DC) OM_DC.strip($('#hmDc'), { nag: true });
     const ad = $('#hmAdmin');
-    if (ad) ad.onclick = () => openAdmin();
+    if (ad) {
+      ad.onclick = () => openAdmin();
+      approveBadge(ad);
+    }
     app.querySelectorAll('[data-rmdel]').forEach(
       b =>
         (b.onclick = e => {
@@ -660,7 +663,7 @@
     };
   }
   const dcBadge = u => (u.dc != null ? `<span class="badge" title="이은 디스코드">디스코드 ${esc(u.dc)}</span>` : '');
-  const waitBadge = u => (u.ok === false ? '<span class="badge gm">승인 기다림</span>' : '');
+  const waitBadge = u => (u.ok === false ? '<span class="badge gm">승인 전</span>' : '');
   /* 12-29 망령 「최소한의 보안조치」: 털린 계정이 고치거나 지운 제작기 자료를 그 앞 판으로. 먼저 세어 보여 주고, 누르면 되돌린다 */
   const UNDO_SPANS = [
     [1, '지난 1시간'],
@@ -727,6 +730,7 @@
         ADM.defErr = defMissing(e) ? DEF_NEED : acctErr(e);
       }
     }
+    const board = ADM.tab === 'ok' ? await approveBoard(t) : null;
     const users = d.users || [],
       rooms = d.rooms || [],
       me = (ACCT.get() || {}).uid;
@@ -736,10 +740,12 @@
     const when = s => (s ? ago(new Date(s).getTime()) : '—');
     const m =
       openModal(`<div class="mhead"><h2>관리자 패널</h2><span class="small muted">${users.length}명 · 방 ${rooms.length}개 · 디스코드 이은 계정 ${users.filter(x => x.dc != null).length}명</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-  <div class="pf-tabs"><button data-atab="users" class="${ADM.tab === 'users' ? 'on' : ''}"><span>계정 · 권한</span></button><button data-atab="rooms" class="${ADM.tab === 'rooms' ? 'on' : ''}"><span>방</span></button><button data-atab="defs" class="${ADM.tab === 'defs' ? 'on' : ''}"><span>방 기본값</span></button></div>
+  <div class="pf-tabs admtabs"><button data-atab="ok" class="${ADM.tab === 'ok' ? 'on' : ''}"><span>가입 승인</span></button><button data-atab="users" class="${ADM.tab === 'users' ? 'on' : ''}"><span>계정 · 권한</span></button><button data-atab="rooms" class="${ADM.tab === 'rooms' ? 'on' : ''}"><span>방</span></button><button data-atab="defs" class="${ADM.tab === 'defs' ? 'on' : ''}"><span>방 기본값</span></button></div>
   ${
-    ADM.tab === 'users'
-      ? `<div class="adm"><ul class="admu">${users.map(x => `<li data-u="${esc(x.uid)}" class="${x.uid === ADM.sel ? 'on' : ''}"><b>${esc(x.name)}</b><span class="mono small muted">@${esc(x.uid)}</span>${x.admin ? '<span class="badge gm">관리자</span>' : ''}${waitBadge(x)}${dcBadge(x)}<span class="sp"></span><span class="admr">${(x.rooms || []).map(r => `<span class="badge ${r.role === 'gm' ? 'gm' : 'seat'}">${esc(r.name || r.room)} ${r.role === 'gm' ? 'GM' : 'PL'}</span>`).join('')}</span><span class="when">${esc(when(x.last_at))}</span></li>`).join('')}</ul>
+    ADM.tab === 'ok'
+      ? approveHtml(board, users)
+      : ADM.tab === 'users'
+        ? `<div class="adm"><ul class="admu">${users.map(x => `<li data-u="${esc(x.uid)}" class="${x.uid === ADM.sel ? 'on' : ''}"><b>${esc(x.name)}</b><span class="mono small muted">@${esc(x.uid)}</span>${x.admin ? '<span class="badge gm">관리자</span>' : ''}${waitBadge(x)}${dcBadge(x)}<span class="sp"></span><span class="admr">${(x.rooms || []).map(r => `<span class="badge ${r.role === 'gm' ? 'gm' : 'seat'}">${esc(r.name || r.room)} ${r.role === 'gm' ? 'GM' : 'PL'}</span>`).join('')}</span><span class="when">${esc(when(x.last_at))}</span></li>`).join('')}</ul>
    ${
      u
        ? `<div class="adme"><div class="row"><b>${esc(u.name)}</b><span class="mono small muted">@${esc(u.uid)} · 가입 ${esc(when(u.created_at))}</span><span class="sp"></span>
@@ -753,12 +759,12 @@
         .join('') || '<tr><td colspan="3" class="muted">방이 없다</td></tr>'
     }</tbody></table>
     <div class="pf-note">PL 권한만 주면 그 사람이 방에 들어와 자리를 고른다. 자리를 옮기게 하려면 방의 「자리 관리」에서 비운다.</div>
-    <div class="row" style="margin-top:10px">${u.ok === false ? '<button class="btn sm pri" id="admOk">승인하기</button>' : ''}<button class="btn sm" id="admPw">비밀번호 초기화</button>${u.dc != null ? '<button class="btn sm" id="admDc">디스코드 풀기</button>' : ''}<button class="btn sm" id="admUndo">고친 것 되돌리기</button>${u.uid === me ? '' : '<button class="btn sm ghost danger" id="admDel">계정 지우기</button>'}</div></div>`
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="admPw">비밀번호 초기화</button>${u.dc != null ? '<button class="btn sm" id="admDc">디스코드 풀기</button>' : ''}<button class="btn sm" id="admUndo">고친 것 되돌리기</button>${u.uid === me ? '' : '<button class="btn sm ghost danger" id="admDel">계정 지우기</button>'}</div></div>`
        : '<div class="empty">아직 계정이 없다</div>'
    }</div>`
-      : ADM.tab === 'defs'
-        ? defsHtml(users, rooms, me)
-        : `<div class="adm"><table class="admt"><thead><tr><th>방</th><th>계정 전용</th><th></th></tr></thead><tbody>${rooms.map(r => `<tr><td><b>${esc(r.name || r.id)}</b> <span class="mono small muted">${esc(r.id)}</span></td><td><label class="lgkeep"><input type="checkbox" data-aonly="${esc(r.id)}" ${r.accountOnly ? 'checked' : ''}> 로그인해야 들어간다</label></td><td><a class="btn xs" href="#r=${esc(r.id)}">들어가기</a></td></tr>`).join('')}</tbody></table>
+        : ADM.tab === 'defs'
+          ? defsHtml(users, rooms, me)
+          : `<div class="adm"><table class="admt"><thead><tr><th>방</th><th>계정 전용</th><th></th></tr></thead><tbody>${rooms.map(r => `<tr><td><b>${esc(r.name || r.id)}</b> <span class="mono small muted">${esc(r.id)}</span></td><td><label class="lgkeep"><input type="checkbox" data-aonly="${esc(r.id)}" ${r.accountOnly ? 'checked' : ''}> 로그인해야 들어간다</label></td><td><a class="btn xs" href="#r=${esc(r.id)}">들어가기</a></td></tr>`).join('')}</tbody></table>
    <div class="row" style="margin-top:10px"><button class="btn sm" id="admSlim" title="방 · 제작기에 걸린 큰 PNG · JPG 를 webp 로 줄여 다시 올리고 주소를 바꿔 끼운다">🗜 그림 줄이기 (PNG → webp)</button></div>
    <div class="pf-note">「계정 전용」을 켜면 로그인해야 들어오고, 「계정 · 권한」에서 PL 을 준 계정만 자리에 앉는다. 예전 방 링크 · GM 링크 · 이 기기에 기억된 자리로는 권한이 안 생긴다 (관리자는 언제나 GM). 끈 방은 로그인한 누구나 앉을 수 있다.</div></div>`
   }`);
@@ -790,6 +796,7 @@
       }
       openAdmin();
     };
+    if (ADM.tab === 'ok') bindApprove(m, t, users, run);
     m.querySelectorAll('[data-arole]').forEach(
       s =>
         (s.onchange = () =>
@@ -807,8 +814,6 @@
         if (pw.length < 4) return toast('비밀번호는 4자 이상');
         run(() => DBS().acct.adminUser(t, u.uid, { pw }), '비밀번호를 바꿨다 — 본인에게 알려 줘');
       };
-    const wait = $('#admOk', m);
-    if (wait) wait.onclick = () => run(() => DBS().acct.adminOk(t, u.uid, true), `승인했다 — ${u.name}`);
     const undo = $('#admUndo', m);
     if (undo) undo.onclick = () => openUndo(u, t);
     const dc = $('#admDc', m);
