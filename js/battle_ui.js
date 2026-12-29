@@ -2375,7 +2375,7 @@ window.OM_BATTLE_UI = (() => {
             ? `<span class="tnmore">${tp}${fe}${sp}${ff}</span>`
             : '';
         })()}</div>
-     <div class="rk4">${['지시', '육성', '통솔', '능력'].map(k => `<span><small>${k}</small><b>${esc(t.ranks[k] || '-')}</b></span>`).join('')}</div>${o || coOf(c, tid).length ? `<div class="tr">${o ? `<span class="who">${esc(o.name)}</span>` : ''}${coHtml(c, tid)}</div>` : ''}</div>
+     <div class="rk4">${['지시', '육성', '통솔', '능력'].map(k => `<span${k === '지시' ? commandTip(c, tid) : ''}><small>${k}</small><b>${esc(t.ranks[k] || '-')}</b></span>`).join('')}</div>${o || coOf(c, tid).length ? `<div class="tr">${o ? `<span class="who">${esc(o.name)}</span>` : ''}${coHtml(c, tid)}</div>` : ''}</div>
      </div>${perT(tid)}${(() => {
        const U = uniqList(t);
        const own = c.gm || tid === c.seat || ownT(c, tid);
@@ -2386,11 +2386,7 @@ window.OM_BATTLE_UI = (() => {
        return U.length
          ? `<div class="tuq">${U.map(
              x =>
-               `<span class="pot sp uq"${spSty(hexOk(x.p.color))} title="${esc(x.p.name)} — ${esc(
-                 String(x.p.eff || '')
-                   .replace(/<br\s*\/?>/g, ' ')
-                   .slice(0, 300)
-               )}"><em>고유</em><span class="potn">${esc(x.p.name)}</span>${uniqCount(tid, x.p)}${x.max != null ? pipsL(x) : ''}${own ? (x.left !== null && x.left <= 0 && !(twoStage(x.p.eff) && preDoneOf(t, x.p.name)) ? (x.ml > 0 ? '<small class="dim">이번 턴 씀</small>' : '<small class="dim">다 씀</small>') : (twoStage(x.p.eff) && !preDoneOf(t, x.p.name) && (+c.b.phase || 0) === 0 ? `<button class="btn xs pri" data-act="usaj" data-tid="${tid}" data-pot="${esc(x.p.name)}" title="① 【사전】 — 지금(지시 전) 발동 · 공개. 그다음 ② 는 선행 입력으로 기술을 고르면 턴 개시 때 공개된다">① 사전 발동</button>` : twoStage(x.p.eff) && preDoneOf(t, x.p.name) ? '<small class="tag ok">① 사용</small>' : '') + (effPre(x.p.eff) && preTrOK(c, tid) ? preUqBtn(c, tid, x.p.name) : `<button class="btn xs pri" data-act="ufire" data-tid="${tid}" data-pot="${esc(x.p.name)}" title="고유 포텐셜 발동 — 대상 포켓몬을 고른다">발동</button>`)) : ''}</span>`
+               `<span class="pot sp uq"${spSty(hexOk(x.p.color))}${tipAt(x.p.name, '고유 포텐셜 · 트레이너', x.p.eff)}><em>고유</em><span class="potn">${esc(x.p.name)}</span>${uniqCount(tid, x.p)}${x.max != null ? pipsL(x) : ''}${own ? (x.left !== null && x.left <= 0 && !(twoStage(x.p.eff) && preDoneOf(t, x.p.name)) ? (x.ml > 0 ? '<small class="dim">이번 턴 씀</small>' : '<small class="dim">다 씀</small>') : (twoStage(x.p.eff) && !preDoneOf(t, x.p.name) && (+c.b.phase || 0) === 0 ? `<button class="btn xs pri" data-act="usaj" data-tid="${tid}" data-pot="${esc(x.p.name)}" title="① 【사전】 — 지금(지시 전) 발동 · 공개. 그다음 ② 는 선행 입력으로 기술을 고르면 턴 개시 때 공개된다">① 사전 발동</button>` : twoStage(x.p.eff) && preDoneOf(t, x.p.name) ? '<small class="tag ok">① 사용</small>' : '') + (effPre(x.p.eff) && preTrOK(c, tid) ? preUqBtn(c, tid, x.p.name) : `<button class="btn xs pri" data-act="ufire" data-tid="${tid}" data-pot="${esc(x.p.name)}" title="고유 포텐셜 발동 — 대상 포켓몬을 고른다">발동</button>`)) : ''}</span>`
            ).join('')}</div>`
          : '';
      })()}<div class="tbtns">${(c.gm || ownT(c, tid)) && mons.some(m => m.entry) ? `<button class="btn xs" data-act="fire" data-tid="${tid}" title="지령·명령 · 고유·전용 포텐셜 발동 창">포텐셜 발동</button>` : ''}${c.gm || ownT(c, tid) ? `<button class="btn xs ghost" data-act="orders" data-tid="${tid}" title="지령·명령 · 고유·전용 포텐셜 횟수 설정 · 빼기">설정</button><button class="btn xs ghost ${myosuGlow(c, tid) ? 'pri' : ''}" data-act="intel" data-tid="${tid}" title="해석(도감 · 데이터) · 묘수(「타임」)">해석·묘수</button>` : ''}${tid === c.seat || ownT(c, tid) || (c.gm && !fairOff(c, tid)) ? ffTg(c, b, tid, '') : ''}</div>
@@ -2499,9 +2495,9 @@ window.OM_BATTLE_UI = (() => {
             else if (xx.move === '' || xx.move == null) act = '<span class="warn">행동 없음</span>';
             else {
               const mv = MVS(m)[+xx.move];
-              act = `<b>${mv ? esc(mv.name) : '?'}</b>${mv ? typeChip(mv.typeEn) : ''}${(xx.targets || []).length ? `<span class="bct">→ ${xx.targets.map(sl => esc(slotName(b, sl))).join(', ')}</span>` : '<span class="warn"> 대상 없음</span>'}`;
+              act = `<b${mv ? moveTip(mv) : ''}>${mv ? esc(mv.name) : '?'}</b>${mv ? typeChip(mv.typeEn) : ''}${(xx.targets || []).length ? `<span class="bct">→ ${xx.targets.map(sl => esc(slotName(b, sl))).join(', ')}</span>` : '<span class="warn"> 대상 없음</span>'}`;
             }
-            body = `<div class="bca">${act}</div>${pre.length || (xx.pots || []).length ? `<div class="bcp">${pre.map(n => `<span class="rk up">선행 『${esc(n)}』</span>`).join('')}${(xx.pots || []).map(n => `<span class="rk fxc">『${esc(n)}』</span>`).join('')}</div>` : ''}`;
+            body = `<div class="bca">${act}</div>${pre.length || (xx.pots || []).length ? `<div class="bcp">${pre.map(n => `<span class="rk up"${orderTip(n)}>선행 『${esc(n)}』</span>`).join('')}${(xx.pots || []).map(n => `<span class="rk fxc"${tipAt(n, '포텐셜', slotEff(m, 'pot', n))}>『${esc(n)}』</span>`).join('')}</div>` : ''}`;
           } else if (pub && pub.mons && pub.mons[m.id]) body = `<div class="bca">${cmdOf(b, m)}</div>`;
           else body = `<div class="bca dim">${rd ? '입력 완료 · 비공개' : '입력 중'}</div>`;
           {
@@ -2511,7 +2507,7 @@ window.OM_BATTLE_UI = (() => {
         };
         const up =
           own && cur && (cur.upots || []).length
-            ? `<div class="bcp bcu">${cur.upots.map(n => `<span class="rk fxc">고유 『${esc(n)}』</span>`).join('')}</div>`
+            ? `<div class="bcp bcu">${cur.upots.map(n => `<span class="rk fxc"${tipAt(n, '고유 포텐셜 · 트레이너', (uniqList(t).find(x => x.p.name === n) || { p: {} }).p.eff)}>고유 『${esc(n)}』</span>`).join('')}</div>`
             : '';
         /* 10-21 망령: A·B(·C) 칸은 늘 같은 자리에 (비거나 쓰러져도 줄이 빠져서 밀리지 않게). 같은 진영의 다른 트레이너가 쓰는 칸만 뺀다 */
         const ent = entered(b, side);
@@ -2570,7 +2566,8 @@ window.OM_BATTLE_UI = (() => {
       t = f.terrain.type;
     const ic = (name, label, cnt, kind) => {
       const im = fimg(name);
-      return `<div class="fic ${kind}" title="${esc(label)}">${im ? `<img src="${esc(im)}" alt="">` : '<span class="fnoimg"></span>'}<span><small>${{ w: '날씨', t: '필드', r: '룸', e: '필드의 상태' }[kind] || ''}</small><b>${esc(label)}</b>${cnt ? `<em>${cnt >= 1000 ? '∞' : cnt + 'T'}</em>` : ''}</span></div>`;
+      const kindKo = { w: '날씨', t: '필드', r: '룸', e: '필드의 상태' }[kind] || '';
+      return `<div class="fic ${kind}"${fieldTip(kind, label.replace(/ \(무효.*$/, ''), cnt, label.includes('(무효') ? label : kindKo)}>${im ? `<img src="${esc(im)}" alt="">` : '<span class="fnoimg"></span>'}<span><small>${kindKo}</small><b>${esc(label)}</b>${cnt ? `<em>${cnt >= 1000 ? '∞' : cnt + 'T'}</em>` : ''}</span></div>`;
     };
     const wN = w && wxNeg(c.b);
     const mid = [
@@ -2588,7 +2585,7 @@ window.OM_BATTLE_UI = (() => {
         if (!(o[k] > 0)) continue;
         const cat = objCat(k)[0];
         (by[cat] = by[cat] || []).push(
-          `<span class="obj ${cat}" title="${esc(objCat(k)[1])}">${OBJ_IMG[k] ? `<img class="oimg" src="${OBJ_IMG[k]}" alt="">` : ''}${esc(k)}${o[k] >= 1000 ? '' : ` <b>${k === '압정뿌리기' || k === '독압정' ? o[k] + '겹' : o[k] + 'T'}</b>`}</span>`
+          `<span class="obj ${cat}"${fieldTip('o', k, o[k], objCat(k)[1])}>${OBJ_IMG[k] ? `<img class="oimg" src="${OBJ_IMG[k]}" alt="">` : ''}${esc(k)}${o[k] >= 1000 ? '' : ` <b>${k === '압정뿌리기' || k === '독압정' ? o[k] + '겹' : o[k] + 'T'}</b>`}</span>`
         );
       }
       return OBJ_CAT.filter(cc => by[cc[0]])
@@ -2652,6 +2649,89 @@ window.OM_BATTLE_UI = (() => {
   /* 고유의 【지연】이 풀렸는가: 그 트레이너의 필드 포켓몬 하나라도 그 턴이 됐으면 된다 */
   function uniqDelayOpen(b, tid, eff, T) {
     return uniqMons(b, tid).some(m => m.entry && m.hp && m.hp.cur > 0 && dlyOpen(m, eff, T));
+  }
+  /* ── 조각 032_tips.js — 배틀맵 말풍선에 담을 글(4식 · 십계 · 포텐셜 · 기술 · 랭크 · 타입 · 필드) ── */
+  /* 12-29 망령(PL 의견) 「마우스 올리면 툴팁 뜨는건 배틀맵 여기저기 있었으면」 · 「관이랑 잔을 헷갈렸어」 · 「유일인거 모르는 사람들」 · 「4식이랑 10계 상세를 잘 안띄워줘서」:
+     여기서는 글만 만들어 title 에 넣고(제목 data-th · 갈래 data-tk), 꾸며서 띄우는 것은 js/tip.js. 이미 화면에 보이는 것의 설명만 넣는다 — 상대의 숨긴 것은 title 에도 적지 않는다 */
+  const plainEff = text => String(text || '').replace(/<br\s*\/?>/g, '\n');
+  function tipAt(head, kind, body) {
+    return ` data-th="${esc(head)}" data-tk="${esc(kind || '')}" title="${esc(plainEff(body))}"`;
+  }
+  /* 4식 · 십계 · 지령의 효과 글: 레디메이드 글, 비어 있으면 제작기 포텐셜 표 (발동 로그와 같은 글) */
+  const orderRow = name => potRowOf(name) || potRowOf(String(name).replace(/[!！]$/, '')) || potRowOf(name + '!') || [];
+  function orderEff(name) {
+    return (FX() && FX().rm && (FX().rm(name) || {}).text) || orderRow(name)[2] || '';
+  }
+  const ORDER_KIND = {
+    '4식': '명령 · 4식',
+    '5식': '명령 · 4식',
+    '6식': '명령 · 4식',
+    '5계': '십계 · 결계와 법계',
+    영창: '십계 · 영창',
+    '6령': '지령 · 6령',
+    '8령': '지령 · 6령',
+    야생: '야생'
+  };
+  const orderTip = name => tipAt(name, ORDER_KIND[orderRow(name)[0]] || '', orderEff(name));
+  const orderUniq = name => /【\s*유일/.test(orderEff(name));
+  const orderUniqTag = name => (orderUniq(name) ? '<i class="oown">유일</i>' : '');
+  /* 고른 4식 · 지령의 효과 한 줄 — 마우스가 없는 휴대폰에서도 보이게 지시 창에 글로 */
+  function orderLine(name) {
+    const eff = name ? orderEff(name) : '';
+    return eff ? `<div class="mef ordl"><b>『${esc(name)}』</b> ${esc(plainEff(eff))}</div>` : '';
+  }
+  /* 포텐셜 · 특성 · 소지품 칩 */
+  function slotTip(m, kind, name, label) {
+    const a = FX() && FX().autoOf(m, kind, name);
+    const auto = a && a.ops && a.ops.length ? '자동: ' + FX().unparse(a.ops).join(' / ') : '';
+    return tipAt(name, label, [plainEff(slotEff(m, kind, name)), auto].filter(Boolean).join('\n'));
+  }
+  /* why: 봉인 · 기능 확장처럼 그 기술에만 붙는 사정 */
+  function moveTip(mv, why) {
+    const kind = [S().typeKo(mv.typeEn), mv.cat, `위력 ${mv.pow || '-'}`, `명중 ${mv.acc || '필중'}`, mv.range].filter(x => x && x !== '-');
+    return tipAt(mv.name, kind.join(' · '), [why, mv.eff === '-' ? '' : mv.eff].filter(Boolean).join('\n'));
+  }
+  /* 공개된 지시의 기술: 남의 것은 기술 DB 의 글로 — 내 포켓몬만 포텐셜로 달라진 값까지 보여 준다 (숨은 포텐셜이 위력으로 새지 않게) */
+  function shownMoveTip(m, mv) {
+    const shown = mv && (canEdit(ctx(), m) ? mv : (DB().moves || {})[mv.name]);
+    return shown ? moveTip(shown) : '';
+  }
+  const times = n => '×' + +(+n).toFixed(2);
+  function rankTip(k, v) {
+    const head = `${STAT_KO[k]} ${v > 0 ? '+' : ''}${v}`;
+    if (k === 'critical') return tipAt(head, '랭크 변화', '급소에 맞히기 쉬워진다. 교대하면 사라진다.');
+    const mul = k === 'accuracy' || k === 'evasion' ? S().accMult(v) : S().rankMult(v);
+    return tipAt(head, '랭크 변화', `${STAT_KO[k]} ${times(mul)}. 교대하면 사라진다.`);
+  }
+  /* 타입 상성표: 보이는 타입만으로 셈한다 (타입을 아직 해석하지 못했으면 띄우지 않는다) */
+  const NOT_MOVE_TYPES = ['-', 'Shadow', 'Wild', 'God'];
+  function typeTip(c, m) {
+    const seen = seenTypes(c, m);
+    if (!m.teraActive && (seen.rest || !seen.types.length)) return '';
+    const types = m.teraActive ? [m.teraEn] : seen.types;
+    const by = {};
+    for (const atk of ((DB().types || {}).eng || []).filter(t => !NOT_MOVE_TYPES.includes(t))) {
+      const v = S().effect(atk, types);
+      if (v !== 1) (by[v] = by[v] || []).push(S().typeKo(atk));
+    }
+    const rows = Object.keys(by).sort((x, y) => y - x);
+    const lines = rows.map(v => `${times(v)} : ${by[v].join(' · ')}`);
+    return tipAt(types.map(S().typeKo).join(' / '), '받는 기술의 상성', [...lines, '특성 · 포텐셜 · 소지품은 셈하지 않은 값'].join('\n'));
+  }
+  /* 날씨 · 필드 · 룸 · 설치물: 필드 카드와 같은 글(fcInfo) */
+  function fieldTip(k, n, count, label) {
+    const info = fcInfo({ k, n, c: count }, ctx().b);
+    return tipAt(n, label, [...info.L, info.note].filter(Boolean).join('\n'));
+  }
+  /* 트레이너 칸의 「지시」 랭크: 이 트레이너가 쓰는 4식 · 십계 · 지령과 남은 횟수 (주인 · GM 만) */
+  function commandTip(c, tid) {
+    const b = c.b;
+    const t = (b.trainers || {})[tid];
+    if (!t || !(ownT(c, tid) || (c.gm && !fairOff(c, tid)))) return '';
+    const rows = ['order', 'command'].flatMap(kind =>
+      pKeys(b, tid, kind).map(k => `『${pName(b, tid, kind, k)}』 남은 ${pN(b, tid, kind + '_' + k)}`)
+    );
+    return rows.length ? tipAt(`지시 ${(t.ranks || {})['지시'] || '-'}`, '쓸 수 있는 명령 · 지령', rows.join('\n')) : '';
   }
   /* ── 조각 03_cards.js — 로그 카드 연출 · 포텐셜 줄 · 지시 상자 ── */
   /* ---------- 11-03 감우 (검토 6 · 7): 로그를 보고 카드 연출. rp_ui autoSe 가 로그마다 한 번 부른다 (소리 설정이 꺼져 있어도 연출은 나온다) ----------
@@ -2785,7 +2865,7 @@ window.OM_BATTLE_UI = (() => {
     const out = [];
     for (const k of ['attack', 'defense', 'specialattack', 'specialdefense', 'speed', 'accuracy', 'evasion', 'critical']) {
       const v = +r[k] || 0;
-      if (v) out.push(`<span class="rk ${v > 0 ? 'up' : 'dn'}">${STAT_KO[k]}${v > 0 ? '+' : ''}${v}</span>`);
+      if (v) out.push(`<span class="rk ${v > 0 ? 'up' : 'dn'}"${rankTip(k, v)}>${STAT_KO[k]}${v > 0 ? '+' : ''}${v}</span>`);
     }
     const md = m.mod || {};
     for (const k in md) {
@@ -2823,7 +2903,7 @@ window.OM_BATTLE_UI = (() => {
     return (
       Object.keys(m.flags || {})
         .filter(k => m.flags[k] && FLAG_KO[k] && flagShown(m, k))
-        .map(k => `<span class="rk flag">${esc(FLAG_KO[k] || k)}</span>`)
+        .map(k => `<span class="rk flag"${orderEff(FLAG_KO[k]) ? orderTip(FLAG_KO[k]) : ''}>${esc(FLAG_KO[k])}</span>`)
         .join('') +
       (m.prioDown ? '<span class="rk flag" title="아이스번 — 다음 기술 우선도 −1">우선도 −1</span>' : '') +
       (m.defer && +m.defer.v > 0
@@ -2842,7 +2922,7 @@ window.OM_BATTLE_UI = (() => {
         .filter(k => st[k])
         .map(k => {
           const im = simg(k);
-          return `<span class="stc ${db[k] && db[k].abn ? 'abn' : ''}" data-stinfo="${esc(k)}" title="${esc(((db[k] && db[k].desc) || []).join(' '))}">${im ? `<img src="${esc(im)}" alt="">` : ''}${k === 'Stockpile' ? `비축 ${FX() && FX().stockOf ? FX().stockOf(m) : +st[k]}` : esc(db[k] ? db[k].ko : k) + (+st[k] > 1 && +st[k] < 1000 ? ' ' + st[k] : '')}</span>`; /* 11-27 비축 카운터는 늘 수를 보인다 */
+          return `<span class="stc ${db[k] && db[k].abn ? 'abn' : ''}" data-stinfo="${esc(k)}"${tipAt((db[k] && db[k].ko) || k, '걸린 상태', ((db[k] && db[k].desc) || []).join('\n'))}>${im ? `<img src="${esc(im)}" alt="">` : ''}${k === 'Stockpile' ? `비축 ${FX() && FX().stockOf ? FX().stockOf(m) : +st[k]}` : esc(db[k] ? db[k].ko : k) + (+st[k] > 1 && +st[k] < 1000 ? ' ' + st[k] : '')}</span>`; /* 11-27 비축 카운터는 늘 수를 보인다 */
         })
         .join('')
     );
@@ -2897,7 +2977,7 @@ window.OM_BATTLE_UI = (() => {
     const isWait = !!(nowM && !isNow && ph === 3 && m.hp.cur > 0 && !sameT(nowM, m, c.b));
     const NMB = `${(!full && c.seat) || c.gm ? `<button class="btn xs ghost dexb" data-act="dex" data-mid="${m.id}" title="${esc(A().dexName(0, c.gm ? null : c.seat))} 정보 · 해석">${esc(A().dexName(1, c.gm ? null : c.seat))}</button>` : ''}${full && mode(c.b) >= 2 && m.hp.cur > 0 ? `<button class="btn xs ghost dexb" data-act="areaswap" data-mid="${m.id}" title="같은 편 다른 에리어와 자리 바꾸기 (사이드체인지 등)">⇄ 에리어</button>` : ''}${(!full && !!timeSeatTid(c, m) && (+c.b.phase || 0) === 0) || (c.gm && !full) ? `<button class="btn xs ghost dexb" data-act="time" data-mid="${m.id}" title="「타임」 — 상대 지시의 꼴 엿보기">타임</button>` : ''}`; /* 11-05 망령: 폰에선 도감·타입 단추를 타입 줄 오른쪽에 (이름 밑 한 줄을 따로 먹지 않게) */
     return `<div class="mon big ${sizeCls(m)} ${m.hp.cur <= 0 ? 'fainted' : ''} ${isNow ? 'now' : isWait ? 'wait' : ''}" data-mon="${m.id}">${sizeHero(m, span)}<div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
-   <div class="minfo">${sizeHeadOpen(m)}<div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty">${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
+   <div class="minfo">${sizeHeadOpen(m)}<div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty"${typeTip(c, m)}>${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
    ${hpBar(m, full)}${sizeHeadClose(m)}<div class="rks">${(() => {
      const o = misagA2Off(c.b, m);
      return o && m.entry
@@ -2957,7 +3037,7 @@ window.OM_BATTLE_UI = (() => {
     return `<div class="mon small ${m.hp.cur <= 0 ? 'fainted' : ''} ${out ? 'onfield' : ''}" data-mon="${m.id}">
    <div class="btop"><div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div><div class="nm" title="${esc(m.name)}${
      seenTypesKo(c, m).length ? ' · ' + esc(seenTypesKo(c, m).join('/')) : ''
-   }">${esc(m.name)}${out ? ` <span class="tag">${m.entry.toUpperCase()}</span>` : ''}</div></div><div class="ty">${tyHtml(c, m)}</div>${hpBar(m, full)}
+   }">${esc(m.name)}${out ? ` <span class="tag">${m.entry.toUpperCase()}</span>` : ''}</div></div><div class="ty"${typeTip(c, m)}>${tyHtml(c, m)}</div>${hpBar(m, full)}
    ${!out && full && m.hp.cur > 0 ? (simOn(c.b, m.tid) && ((+c.b.phase || 0) < 2 || m.pend) ? `<button class="btn xs ${m.pend ? 'pri' : ''}" data-act="pend" data-mid="${m.id}">${m.pend ? '예약 ' + String(m.pend).toUpperCase() + ' ✓' : '내밀기 예약'}</button>` : `<button class="btn xs" data-act="enter" data-mid="${m.id}">등장</button>`) : ''}${!out && full && m.hp.cur > 0 ? illuPreChip(c, m) : ''}${!out && full && m.hp.cur <= 0 ? `<button class="btn xs ghost" data-act="edit" data-mid="${m.id}" title="잘못 쓰러진 포켓몬의 HP 를 되돌린다 (랭크·상태 창의 HP 칸)">HP 되돌리기</button>` : ''}</div>`;
   }
 
@@ -2978,7 +3058,7 @@ window.OM_BATTLE_UI = (() => {
         const left = pmax != null ? (u[p.name] == null ? pmax : +u[p.name]) : null;
         p = { ...p, max: pmax };
         const on = (x.pots || []).includes(p.name);
-        return `<div class="oc ${on ? 'mine' : ''} ${left !== null && left <= 0 ? 'dis' : ''}" data-pdecl="${esc(p.name)}" title="${esc(String(p.eff || '').replace(/<br\s*\/?>/g, ' '))}"><b>${kind ? '[' + esc(kind) + '] ' : ''}${esc(p.name)}</b>${left !== null ? `<small>${pips(left, p.max)}</small>` : '<small>횟수 없음</small>'}${potCount(m, 'pot', p.name, p.eff)}</div>`;
+        return `<div class="oc ${on ? 'mine' : ''} ${left !== null && left <= 0 ? 'dis' : ''}" data-pdecl="${esc(p.name)}"${tipAt(p.name, (kind ? kind + ' ' : '') + '포텐셜', p.eff)}><b>${kind ? '[' + esc(kind) + '] ' : ''}${esc(p.name)}</b>${left !== null ? `<small>${pips(left, p.max)}</small>` : '<small>횟수 없음</small>'}${potCount(m, 'pot', p.name, p.eff)}</div>`;
       });
     return chips.join('') || `<span class="dim small">${grp === 'sp' ? '전용 포텐셜이 없다' : '선행 입력할 포텐셜이 없다'}</span>`;
   }
@@ -4097,11 +4177,7 @@ window.OM_BATTLE_UI = (() => {
     if (!L.length) return '';
     return L.map(
       x =>
-        `<span class="pot" title="「소지품 해석」으로 보인다 · ${esc(
-          String(x.itemEff || '')
-            .replace(/<br\s*\/?>/g, ' ')
-            .slice(0, 300)
-        )}"><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(x.item)}${esc(x.item)}</span></span>`
+        `<span class="pot"${tipAt(x.item, '소지품 · 「소지품 해석」으로 보인다', x.itemEff)}><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(x.item)}${esc(x.item)}</span></span>`
     ).join('');
   }
   function potLine(c, m) {
@@ -4156,11 +4232,7 @@ window.OM_BATTLE_UI = (() => {
     /* 자동화가 없는 소지품도 「📢 발동」으로 로그에 표시 */
     const itemAnn =
       full && m.item && m.item !== '-' && !extra.some(([k]) => k === 'item')
-        ? `<span class="pot" title="${esc(
-            String(m.itemEff || '')
-              .replace(/<br\s*\/?>/g, ' ')
-              .slice(0, 300)
-          )}"><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(m.item)}${esc(m.item)}</span><button class="btn xs" data-act="announce" data-mid="${m.id}" data-kind="item" data-pot="${esc(m.item)}" title="효과를 로그에 출력 (자동화 없음)" aria-label="발동">📢<span class="potk"> 발동</span></button></span>`
+        ? `<span class="pot"${tipAt(m.item, '소지품', m.itemEff)}><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(m.item)}${esc(m.item)}</span><button class="btn xs" data-act="announce" data-mid="${m.id}" data-kind="item" data-pot="${esc(m.item)}" title="효과를 로그에 출력 (자동화 없음)" aria-label="발동">📢<span class="potk"> 발동</span></button></span>`
         : '';
     /* 10-25 망령: 늘 같은 순서로 — 전용 → 고유 → 포텐셜(횟수) → 포텐셜(자동) → 특성 → 소지품 */
     const rows = [];
@@ -4170,23 +4242,18 @@ window.OM_BATTLE_UI = (() => {
       const spk = (potSrc(m).find(q => q.name === p.name) || {}).unique ? '고유' : isExcl(m, p) ? '전용' : '';
       rows.push([
         spk === '전용' ? 0 : spk === '고유' ? 1 : 2,
-        `<span class="pot ${left <= 0 ? 'off' : ''} ${a && a.ops && a.ops.length && !a.manual ? 'auto' : ''} ${spk ? 'sp ' + (spk === '고유' ? 'uq' : 'ex') : ''}"${spk === '전용' ? spSty(exColOf(m, p.name)) : spk === '고유' ? spSty(uqColOf((ctx().b.trainers || {})[m.tid], p.name)) : ''} title="${esc(p.name)}${a && a.ops && a.ops.length ? ' · 자동: ' + esc(FX().unparse(a.ops).join(' / ')) : ''}">${spk ? `<em>${spk}</em>` : ''}<span class="potn">${esc(p.name)}</span>${potCount(m, 'pot', p.name, slotEff(m, 'pot', p.name))}${pips(left, p.max)}${full && left > 0 ? (potRest(m, p.name) ? restChip(potRest(m, p.name)) : preWrap(c, m, p.name, `<button class="btn xs" data-act="usepot" data-mid="${m.id}" data-pot="${esc(p.name)}" data-card="1">사용</button>`)) : ''}${full && left < p.max ? `<button class="btn xs ghost" data-act="restorepot" data-mid="${m.id}" data-pot="${esc(p.name)}">+</button>` : ''}</span>`
+        `<span class="pot ${left <= 0 ? 'off' : ''} ${a && a.ops && a.ops.length && !a.manual ? 'auto' : ''} ${spk ? 'sp ' + (spk === '고유' ? 'uq' : 'ex') : ''}"${spk === '전용' ? spSty(exColOf(m, p.name)) : spk === '고유' ? spSty(uqColOf((ctx().b.trainers || {})[m.tid], p.name)) : ''}${slotTip(m, 'pot', p.name, (spk ? spk + ' ' : '') + '포텐셜')}>${spk ? `<em>${spk}</em>` : ''}<span class="potn">${esc(p.name)}</span>${potCount(m, 'pot', p.name, slotEff(m, 'pot', p.name))}${pips(left, p.max)}${full && left > 0 ? (potRest(m, p.name) ? restChip(potRest(m, p.name)) : preWrap(c, m, p.name, `<button class="btn xs" data-act="usepot" data-mid="${m.id}" data-pot="${esc(p.name)}" data-card="1">사용</button>`)) : ''}${full && left < p.max ? `<button class="btn xs ghost" data-act="restorepot" data-mid="${m.id}" data-pot="${esc(p.name)}">+</button>` : ''}</span>`
       ]);
     }
     for (const s2 of sp)
       rows.push([
         s2.kind === '고유' ? 1 : 0,
-        `<span class="pot sp ${s2.kind === '고유' ? 'uq' : 'ex'}"${spSty(s2.kind === '고유' ? hexOk(s2.p.color) || uqColOf((ctx().b.trainers || {})[m.tid], s2.p.name) : exColOf(m, s2.p.name))} title="${esc(
-          String(s2.p.eff || '')
-            .replace(/<br\s*\/?>/g, ' ')
-            .slice(0, 300)
-        )}"><em>${s2.kind}</em><span class="potn">${esc(s2.p.name)}</span>${potCount(m, 'pot', s2.p.name, s2.p.eff)}${s2.max != null ? pipsL(s2) : ''}${preWrap(c, m, s2.p.name, spBtn(m, s2))}</span>`
+        `<span class="pot sp ${s2.kind === '고유' ? 'uq' : 'ex'}"${spSty(s2.kind === '고유' ? hexOk(s2.p.color) || uqColOf((ctx().b.trainers || {})[m.tid], s2.p.name) : exColOf(m, s2.p.name))}${tipAt(s2.p.name, s2.kind + ' 포텐셜', s2.p.eff)}><em>${s2.kind}</em><span class="potn">${esc(s2.p.name)}</span>${potCount(m, 'pot', s2.p.name, s2.p.eff)}${s2.max != null ? pipsL(s2) : ''}${preWrap(c, m, s2.p.name, spBtn(m, s2))}</span>`
       ]);
     for (const [k, n] of extra) {
-      const a = FX().autoOf(m, k, n);
       rows.push([
         k === 'pot' ? 3 : k === 'trait' ? 4 : 5,
-        `<span class="pot auto" title="${esc(n)} · ${esc(FX().unparse(a.ops).join(' / '))}"><span class="potn">${k === 'trait' ? '특성 ' : k === 'item' ? '소지품 ' + MK_ITEMICON.html(n) : ''}${esc(n)}</span>${potCount(m, k, n, slotEff(m, k, n))}${k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : k === 'pot' ? preWrap(c, m, n, `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}" data-card="1">발동</button>`) : `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}">발동</button>`}</span>`
+        `<span class="pot auto"${slotTip(m, k, n, { trait: '특성', item: '소지품' }[k] || '포텐셜')}><span class="potn">${k === 'trait' ? '특성 ' : k === 'item' ? '소지품 ' + MK_ITEMICON.html(n) : ''}${esc(n)}</span>${potCount(m, k, n, slotEff(m, k, n))}${k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : k === 'pot' ? preWrap(c, m, n, `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}" data-card="1">발동</button>`) : `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}">발동</button>`}</span>`
       ]);
     }
     if (itemAnn) rows.push([5, itemAnn]);
@@ -4270,7 +4337,7 @@ window.OM_BATTLE_UI = (() => {
       const mv = MVS(m)[+x.move];
       const vl = veilOf(b, m);
       if (vl && !veilSees(ctx(), m)) parts.push(veilShowHTML(vl));
-      else parts.push(`<b>${esc(mv ? mv.name : '?')}</b>${mv ? ' ' + typeChip(mv.typeEn) : ''}${vl ? veilTagHTML(m, vl) : ''}`);
+      else parts.push(`<b${shownMoveTip(m, mv)}>${esc(mv ? mv.name : '?')}</b>${mv ? ' ' + typeChip(mv.typeEn) : ''}${vl ? veilTagHTML(m, vl) : ''}`);
       if (x.targets && x.targets.length) parts.push('→ ' + x.targets.map(s => slotName(b, s)).join(', '));
     }
     if (x.prio && Object.values(x.prio).some(v => v !== '' && +v !== 0))
@@ -4290,15 +4357,18 @@ window.OM_BATTLE_UI = (() => {
             .join(', ')
       );
     const fd = (cm.fired || {})[m.id] || {};
-    if (fd.order) parts.push(`<span class="rk up">『${esc(orderName(b, m.tid, 'order', fd.order))}』</span>`);
-    if (fd.command) parts.push(`<span class="rk up">『${esc(orderName(b, m.tid, 'command', fd.command))}』</span>`);
+    for (const kind of ['order', 'command'])
+      if (fd[kind]) {
+        const name = orderName(b, m.tid, kind, fd[kind]);
+        parts.push(`<span class="rk up"${orderTip(name)}>『${esc(name)}』</span>`);
+      }
     if (x.pots && x.pots.length)
       parts.push(
         x.pots
           .map(p => {
             const src = potSrc(m).find(q => q.name === p) || {};
             const k = src.unique ? '고유' : (m.excl && m.excl.name === p) || (m.exclX || []).some(q => q.name === p) ? '전용' : '포텐셜';
-            return `<span class="rk fxc" title="${esc(src.eff || '')}">${k} 『${esc(p)}』</span>`;
+            return `<span class="rk fxc"${tipAt(p, k === '포텐셜' ? k : k + ' 포텐셜', src.eff)}>${k} 『${esc(p)}』</span>`;
           })
           .join(' ')
       );
@@ -4368,10 +4438,20 @@ window.OM_BATTLE_UI = (() => {
   };
   /* ---------- 지시 입력 패널 (맵툴 cmd_ui 와 같은 구성: 포켓몬 탭 → 기술 카드 → 대상 보드 → 지령 풀 → 요약) ---------- */
   const UIC = { tab: {}, fold: {} }; /* tid → 선택된 mid */
+  /* 봉인 · 발버둥 · 기능 확장 카드에 덧붙이는 사정 한 줄 */
+  function moveWhy(mv) {
+    const X = mv.ext;
+    if (mv.sealed) return '「봉인」 — 이 기술은 내보낼 수 없다';
+    if (mv.virt) return '발버둥 — 「망각」 상태이거나 쓸 수 있는 기술이 없을 때';
+    if (!X) return '';
+    const from = X.src ? ` 『${X.src.replace(/[『』]/g, '')}』` : '';
+    const turn = X.kind === 'extra' ? '추가 행동으로 (행동과 따로)' : '이 포켓몬의 행동으로';
+    return `기능 확장 — 트레이너${from}가 주는 기술 · ${turn} · ${X.lim ? `【${X.lim}/시】 남은 ${X.left}` : '횟수 제한 없음'}`;
+  }
   function moveCard(mv, i, on, extra) {
     const col = S().typeColor(mv.typeEn);
     const X = mv.ext;
-    return `<div class="mv ${on ? 'on' : ''}${mv.virt ? ' virt' : ''}${X ? ' ext' : ''}${extGone(mv) || mv.sealed ? ' gone' : ''}" ${mv.sealed ? 'title="「봉인」 — 이 기술은 내보낼 수 없다"' : mv.virt ? 'title="발버둥 — 「망각」 상태이거나 쓸 수 있는 기술이 없을 때"' : X ? `title="${esc(`기능 확장 — 트레이너${X.src ? ' 『' + X.src.replace(/[『』]/g, '') + '』' : ''}가 주는 기술 · ${X.kind === 'extra' ? '추가 행동으로 (행동과 따로)' : '이 포켓몬의 행동으로'} · ${X.lim ? `【${X.lim}/시】 남은 ${X.left}` : '횟수 제한 없음'}`)}"` : ''} style="background:${col.bg};color:${col.fg}" ${extra || ''}>${X ? `<div class="mvx">기능 확장${X.kind === 'extra' ? ' · 추가 행동' : ''}${X.lim ? ` · ${X.left}/${X.lim}` : ''}</div>` : ''}<div class="mn">${esc(mv.name)} <i class="mvdb" data-mvdb="${esc(mv.name)}" title="기술 DB">?</i></div><div class="mm">${esc(mv.cat)} · 위력 ${mv.pow || '-'} · 명중 ${mv.acc || '필중'}${mv.prio ? ' · 우선 ' + mv.prio : ''}</div><div class="mr">${esc(mv.range)}${A().contactOf(mv) === 'O' ? ' · <b class="mct">접촉</b>' : A().contactOf(mv) === 'X' ? ' · 비접촉' : ''}</div></div>`;
+    return `<div class="mv ${on ? 'on' : ''}${mv.virt ? ' virt' : ''}${X ? ' ext' : ''}${extGone(mv) || mv.sealed ? ' gone' : ''}"${moveTip(mv, moveWhy(mv))} style="background:${col.bg};color:${col.fg}" ${extra || ''}>${X ? `<div class="mvx">기능 확장${X.kind === 'extra' ? ' · 추가 행동' : ''}${X.lim ? ` · ${X.left}/${X.lim}` : ''}</div>` : ''}<div class="mn">${esc(mv.name)} <i class="mvdb" data-mvdb="${esc(mv.name)}" title="기술 DB">?</i></div><div class="mm">${esc(mv.cat)} · 위력 ${mv.pow || '-'} · 명중 ${mv.acc || '필중'}${mv.prio ? ' · 우선 ' + mv.prio : ''}</div><div class="mr">${esc(mv.range)}${A().contactOf(mv) === 'O' ? ' · <b class="mct">접촉</b>' : A().contactOf(mv) === 'X' ? ' · 비접촉' : ''}</div></div>`;
   }
   function tile(m, side, area, on, cls, extra) {
     m = V(ctx(), m);
@@ -4567,7 +4647,7 @@ window.OM_BATTLE_UI = (() => {
         const mvSel = !isSwitch && x.move !== '' ? MVS(m)[+x.move] : null;
         return `<div class="cmdt ${locked ? 'locked' : ''}" data-tid="${tid}">
     <div class="cmdhead"><b>${esc(t.name)}</b> 지시 ${locked ? '<span class="tag ok">READY</span><span class="small dim">준비 완료 — 바꾸려면 「준비 해제」</span>' : gmOpen ? '<span class="tag ok">READY</span><span class="small" style="color:var(--yel2)">GM 보충 — 고친 뒤 「저장」</span>' : tmOpen ? '<span class="tag ok">READY</span><span class="small" style="color:var(--yel2)">「타임」을 썼으니 고칠 수 있다 — 「저장」하면 반영</span>' : ''}<span class="sp"></span>${phase >= 1 ? `<button class="btn xs" data-act="fire" data-tid="${tid}">포텐셜 발동</button>` : ''}${locked ? '' : `<button class="btn xs ghost" data-act="cmdload" data-tid="${tid}">저장된 지시 불러오기</button>`}</div>
-    ${UL.length ? `<div class="upre ${locked ? 'ro' : ''}"><div class="sec">고유 포텐셜 <span class="tag uqt">트레이너</span> <span class="note">선행 입력 — 턴 중 「포텐셜 발동」에서 「선행 발동」 · 공개해도 상대는 모른다</span></div><div class="pool">${UL.map(s => `<div class="oc ${cur.upots.includes(s.p.name) ? 'mine' : ''} ${s.left !== null && s.left <= 0 && !(twoStage(s.p.eff) && preDoneOf(t, s.p.name)) ? 'dis' : ''}" data-upre="${esc(s.p.name)}" title="${esc(String(s.p.eff || '').replace(/<br\s*\/?>/g, ' '))}"><b>${esc(s.p.name)}</b><small>${s.max != null ? pipsL(s) : '횟수 없음'}</small>${uniqCount(tid, s.p)}</div>`).join('')}</div>${tselRows(b, t.side, null, cur.upots || [], cur.utg || {}, 'data-utg', tid)}${mselRows(b, t.side, null, cur.upots || [], cur.utm || {}, 'data-utm', tid)}</div>` : ''}
+    ${UL.length ? `<div class="upre ${locked ? 'ro' : ''}"><div class="sec">고유 포텐셜 <span class="tag uqt">트레이너</span> <span class="note">선행 입력 — 턴 중 「포텐셜 발동」에서 「선행 발동」 · 공개해도 상대는 모른다</span></div><div class="pool">${UL.map(s => `<div class="oc ${cur.upots.includes(s.p.name) ? 'mine' : ''} ${s.left !== null && s.left <= 0 && !(twoStage(s.p.eff) && preDoneOf(t, s.p.name)) ? 'dis' : ''}" data-upre="${esc(s.p.name)}"${tipAt(s.p.name, '고유 포텐셜 · 트레이너', s.p.eff)}><b>${esc(s.p.name)}</b><small>${s.max != null ? pipsL(s) : '횟수 없음'}</small>${uniqCount(tid, s.p)}</div>`).join('')}</div>${tselRows(b, t.side, null, cur.upots || [], cur.utg || {}, 'data-utg', tid)}${mselRows(b, t.side, null, cur.upots || [], cur.utm || {}, 'data-utm', tid)}</div>` : ''}
     <div class="tabs2">${mons
       .map(mm => {
         const xx = cur.mons[mm.id];
@@ -4628,8 +4708,8 @@ window.OM_BATTLE_UI = (() => {
        const all = [...x.pots, x.order ? pName(b, tid, 'order', x.order) : '', x.command ? pName(b, tid, 'command', x.command) : ''].filter(Boolean);
        return `<details class="cfold pregrp" data-fold="${tid}:pre" ${UIC.fold[tid + ':pre'] ? 'open' : ''}><summary>선행 입력 <small class="dim">전용 · 명령 · 지령 · 포텐셜</small><span class="fsum">${fsum(all)}</span></summary><div class="pregrpin">`;
      })()}<details class="cfold" data-fold="${tid}:sp" ${UIC.fold[tid + ':sp'] ? 'open' : ''}><summary>전용 포텐셜 <span class="tag ext">${esc(m.name)}</span><span class="fsum">${fsum(x.pots.filter(n => specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="note small">선행 입력 — 턴 중 「포텐셜 발동」에서 「선행 발동」</div><div class="pool">${potDecl(c, m, x, 'sp')}</div></details>
-     <details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>명령 <small class="dim">4식</small><span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">에리어 ${m.entry.toUpperCase()} ${esc(m.name)} 에 선행 입력 — 턴 중 「포텐셜 발동」에서 발동</div><div class="pool">${OKEYS.map((k, i) => (oNames[i] ? `<div class="oc ${x.order === k ? 'mine' : ''} ${(cnt['order_' + k] ?? 0) <= 0 ? 'dis' : ''}" data-ord="${k}"><b>${esc(oNames[i])}</b>${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))}</i>` : ''}${pLend(b, tid, 'order_' + k) ? '<i class="oown">일행 몫</i>' : ''}<small>남은 ${cnt['order_' + k] ?? 0}</small></div>` : '')).join('') || '<span class="dim small">쓸 수 있는 명령이 없다</span>'}</div></details>
-     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>지령 <small class="dim">6령</small><span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="pool">${CKEYS.map((k, i) => (cNames[i] ? `<div class="oc ${x.command === k ? 'mine' : ''} ${(cnt['command_' + k] ?? 0) <= 0 ? 'dis' : ''}" data-cmd="${k}"><b>${esc(cNames[i])}</b>${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))}</i>` : ''}${pLend(b, tid, 'command_' + k) ? '<i class="oown">일행 몫</i>' : ''}<small>남은 ${cnt['command_' + k] ?? 0}</small></div>` : '')).join('') || '<span class="dim small">쓸 수 있는 지령이 없다</span>'}</div></details>
+     <details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>명령 <small class="dim">4식</small><span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">에리어 ${m.entry.toUpperCase()} ${esc(m.name)} 에 선행 입력 — 턴 중 「포텐셜 발동」에서 발동</div><div class="pool">${OKEYS.map((k, i) => (oNames[i] ? `<div class="oc ${x.order === k ? 'mine' : ''} ${(cnt['order_' + k] ?? 0) <= 0 ? 'dis' : ''}" data-ord="${k}"${orderTip(oNames[i])}><b>${esc(oNames[i])}</b>${orderUniqTag(oNames[i])}${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))}</i>` : ''}${pLend(b, tid, 'order_' + k) ? '<i class="oown">일행 몫</i>' : ''}<small>남은 ${cnt['order_' + k] ?? 0}</small></div>` : '')).join('') || '<span class="dim small">쓸 수 있는 명령이 없다</span>'}</div>${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
+     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>지령 <small class="dim">6령</small><span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="pool">${CKEYS.map((k, i) => (cNames[i] ? `<div class="oc ${x.command === k ? 'mine' : ''} ${(cnt['command_' + k] ?? 0) <= 0 ? 'dis' : ''}" data-cmd="${k}"${orderTip(cNames[i])}><b>${esc(cNames[i])}</b>${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))}</i>` : ''}${pLend(b, tid, 'command_' + k) ? '<i class="oown">일행 몫</i>' : ''}<small>남은 ${cnt['command_' + k] ?? 0}</small></div>` : '')).join('') || '<span class="dim small">쓸 수 있는 지령이 없다</span>'}</div>${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
      <details class="cfold" data-fold="${tid}:norm" ${UIC.fold[tid + ':norm'] ? 'open' : ''}><summary>일반 포텐셜 선행 입력<span class="fsum">${fsum(x.pots.filter(n => !specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="pool">${potDecl(c, m, x, 'norm')}</div></details>${window.matchMedia && matchMedia('(max-width:760px)').matches ? '</div></details>' : ''}
      ${tselRows(b, m.side, m, x.pots || [], x.ptg || {}, 'data-ptg')}${mselRows(b, m.side, m, x.pots || [], x.ptm || {}, 'data-ptm', tid)}
      ${(() => {
@@ -10054,8 +10134,8 @@ window.OM_BATTLE_UI = (() => {
                const ck = (kind === 'order' ? 'order_' : 'command_') + k;
                const n = pN(b, tid, ck);
                const done = fired[kind] === k;
-               return `<div class="firerow ${n > 0 ? 'has' : 'zero'} ${done ? 'done' : ''}" data-fk="${k}" data-kind="${kind}"><b class="fnm">『${esc(nm(k))}』</b>${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))} 몫</i>` : ''}<span class="fcnt">남은 <b>${n}</b></span><span class="sp"></span>
-     <button class="btn sm pri" data-fire="pre" data-kind="${kind}" data-k="${k}" hidden>선행 발동</button><button class="btn sm" data-fire="free" data-kind="${kind}" data-k="${k}" ${n > 0 && (ph >= 1 || preTag(nm(k)) || rinneOK(b, tid, k, kind)) ? '' : 'disabled'} title="남은 횟수 1을 써서 바로 발동${preTag(nm(k)) ? ' · 【사전】 — 지시 준비 중에도' : ''}${rinneOK(b, tid, k, kind) ? ' · ② — 지난 턴 종료에 【임의】' : ''}">${rinneOK(b, tid, k, kind) ? '임의 발동 ②' : '임의 발동'}</button>${c.gm ? `<button class="btn sm ghost" data-fire="force" data-kind="${kind}" data-k="${k}" title="횟수·입력과 상관없이 발동">강제</button>` : ''}</div>`;
+               return `<div class="firerow ${n > 0 ? 'has' : 'zero'} ${done ? 'done' : ''}" data-fk="${k}" data-kind="${kind}"${orderTip(nm(k))}><b class="fnm">『${esc(nm(k))}』</b>${orderUniqTag(nm(k))}${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))} 몫</i>` : ''}<span class="fcnt">남은 <b>${n}</b></span><span class="sp"></span>
+     <button class="btn sm pri" data-fire="pre" data-kind="${kind}" data-k="${k}" hidden>선행 발동</button><button class="btn sm" data-fire="free" data-kind="${kind}" data-k="${k}" ${n > 0 && (ph >= 1 || preTag(nm(k)) || rinneOK(b, tid, k, kind)) ? '' : 'disabled'} title="남은 횟수 1을 써서 바로 발동${preTag(nm(k)) ? ' · 【사전】 — 지시 준비 중에도' : ''}${rinneOK(b, tid, k, kind) ? ' · ② — 지난 턴 종료에 【임의】' : ''}">${rinneOK(b, tid, k, kind) ? '임의 발동 ②' : '임의 발동'}</button>${c.gm ? `<button class="btn sm ghost" data-fire="force" data-kind="${kind}" data-k="${k}" title="횟수·입력과 상관없이 발동">강제</button>` : ''}</div><div class="small dim fireff">${esc(plainEff(orderEff(nm(k))))}</div>`;
              })
              .join('') || '<div class="small dim">쓰는 항목이 없다</div>'
          }</div>`
@@ -10734,11 +10814,7 @@ window.OM_BATTLE_UI = (() => {
     if (RW) await A().set(['battle', 'rinne', 't', tid], null);
     else await A().set(['battle', 'cmds', tid, 'fired', mid, kind], key); /* ② 는 지난 턴 몫 — 이번 턴 「한 턴 하나」에 세지 않는다 */
     /* 11-03 21:54 망령 「4식이나 지령 발동할 때 효과도 UI 에 넣어서 나와야지」: 레디메이드 글이 비어 있으면 제작기 포텐셜 표(4식 · 6령 · 5계 · 영창 …)의 효과 글 */
-    const oeff =
-      (FX() && FX().rm && (FX().rm(name) || {}).text) ||
-      (potRowOf(name) || potRowOf(String(name).replace(/[!！]$/, '')) || [])[2] ||
-      (potRowOf(name + '!') || [])[2] ||
-      '';
+    const oeff = orderEff(name);
     A().sysLog(
       `【${kind === 'order' ? '명령' : '지령'}】 ${t.name}의 지시! 『${name}』 → ${m.name} (에리어 ${String(m.entry).toUpperCase()}) 【${Math.max(0, +t.orderCount[ck] || 0)}/시】${tag}${fx.length ? '\n' + fx.join('\n') : ''}`,
       'battle',

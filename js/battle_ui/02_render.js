@@ -1408,7 +1408,7 @@
             ? `<span class="tnmore">${tp}${fe}${sp}${ff}</span>`
             : '';
         })()}</div>
-     <div class="rk4">${['지시', '육성', '통솔', '능력'].map(k => `<span><small>${k}</small><b>${esc(t.ranks[k] || '-')}</b></span>`).join('')}</div>${o || coOf(c, tid).length ? `<div class="tr">${o ? `<span class="who">${esc(o.name)}</span>` : ''}${coHtml(c, tid)}</div>` : ''}</div>
+     <div class="rk4">${['지시', '육성', '통솔', '능력'].map(k => `<span${k === '지시' ? commandTip(c, tid) : ''}><small>${k}</small><b>${esc(t.ranks[k] || '-')}</b></span>`).join('')}</div>${o || coOf(c, tid).length ? `<div class="tr">${o ? `<span class="who">${esc(o.name)}</span>` : ''}${coHtml(c, tid)}</div>` : ''}</div>
      </div>${perT(tid)}${(() => {
        const U = uniqList(t);
        const own = c.gm || tid === c.seat || ownT(c, tid);
@@ -1419,11 +1419,7 @@
        return U.length
          ? `<div class="tuq">${U.map(
              x =>
-               `<span class="pot sp uq"${spSty(hexOk(x.p.color))} title="${esc(x.p.name)} — ${esc(
-                 String(x.p.eff || '')
-                   .replace(/<br\s*\/?>/g, ' ')
-                   .slice(0, 300)
-               )}"><em>고유</em><span class="potn">${esc(x.p.name)}</span>${uniqCount(tid, x.p)}${x.max != null ? pipsL(x) : ''}${own ? (x.left !== null && x.left <= 0 && !(twoStage(x.p.eff) && preDoneOf(t, x.p.name)) ? (x.ml > 0 ? '<small class="dim">이번 턴 씀</small>' : '<small class="dim">다 씀</small>') : (twoStage(x.p.eff) && !preDoneOf(t, x.p.name) && (+c.b.phase || 0) === 0 ? `<button class="btn xs pri" data-act="usaj" data-tid="${tid}" data-pot="${esc(x.p.name)}" title="① 【사전】 — 지금(지시 전) 발동 · 공개. 그다음 ② 는 선행 입력으로 기술을 고르면 턴 개시 때 공개된다">① 사전 발동</button>` : twoStage(x.p.eff) && preDoneOf(t, x.p.name) ? '<small class="tag ok">① 사용</small>' : '') + (effPre(x.p.eff) && preTrOK(c, tid) ? preUqBtn(c, tid, x.p.name) : `<button class="btn xs pri" data-act="ufire" data-tid="${tid}" data-pot="${esc(x.p.name)}" title="고유 포텐셜 발동 — 대상 포켓몬을 고른다">발동</button>`)) : ''}</span>`
+               `<span class="pot sp uq"${spSty(hexOk(x.p.color))}${tipAt(x.p.name, '고유 포텐셜 · 트레이너', x.p.eff)}><em>고유</em><span class="potn">${esc(x.p.name)}</span>${uniqCount(tid, x.p)}${x.max != null ? pipsL(x) : ''}${own ? (x.left !== null && x.left <= 0 && !(twoStage(x.p.eff) && preDoneOf(t, x.p.name)) ? (x.ml > 0 ? '<small class="dim">이번 턴 씀</small>' : '<small class="dim">다 씀</small>') : (twoStage(x.p.eff) && !preDoneOf(t, x.p.name) && (+c.b.phase || 0) === 0 ? `<button class="btn xs pri" data-act="usaj" data-tid="${tid}" data-pot="${esc(x.p.name)}" title="① 【사전】 — 지금(지시 전) 발동 · 공개. 그다음 ② 는 선행 입력으로 기술을 고르면 턴 개시 때 공개된다">① 사전 발동</button>` : twoStage(x.p.eff) && preDoneOf(t, x.p.name) ? '<small class="tag ok">① 사용</small>' : '') + (effPre(x.p.eff) && preTrOK(c, tid) ? preUqBtn(c, tid, x.p.name) : `<button class="btn xs pri" data-act="ufire" data-tid="${tid}" data-pot="${esc(x.p.name)}" title="고유 포텐셜 발동 — 대상 포켓몬을 고른다">발동</button>`)) : ''}</span>`
            ).join('')}</div>`
          : '';
      })()}<div class="tbtns">${(c.gm || ownT(c, tid)) && mons.some(m => m.entry) ? `<button class="btn xs" data-act="fire" data-tid="${tid}" title="지령·명령 · 고유·전용 포텐셜 발동 창">포텐셜 발동</button>` : ''}${c.gm || ownT(c, tid) ? `<button class="btn xs ghost" data-act="orders" data-tid="${tid}" title="지령·명령 · 고유·전용 포텐셜 횟수 설정 · 빼기">설정</button><button class="btn xs ghost ${myosuGlow(c, tid) ? 'pri' : ''}" data-act="intel" data-tid="${tid}" title="해석(도감 · 데이터) · 묘수(「타임」)">해석·묘수</button>` : ''}${tid === c.seat || ownT(c, tid) || (c.gm && !fairOff(c, tid)) ? ffTg(c, b, tid, '') : ''}</div>
@@ -1532,9 +1528,9 @@
             else if (xx.move === '' || xx.move == null) act = '<span class="warn">행동 없음</span>';
             else {
               const mv = MVS(m)[+xx.move];
-              act = `<b>${mv ? esc(mv.name) : '?'}</b>${mv ? typeChip(mv.typeEn) : ''}${(xx.targets || []).length ? `<span class="bct">→ ${xx.targets.map(sl => esc(slotName(b, sl))).join(', ')}</span>` : '<span class="warn"> 대상 없음</span>'}`;
+              act = `<b${mv ? moveTip(mv) : ''}>${mv ? esc(mv.name) : '?'}</b>${mv ? typeChip(mv.typeEn) : ''}${(xx.targets || []).length ? `<span class="bct">→ ${xx.targets.map(sl => esc(slotName(b, sl))).join(', ')}</span>` : '<span class="warn"> 대상 없음</span>'}`;
             }
-            body = `<div class="bca">${act}</div>${pre.length || (xx.pots || []).length ? `<div class="bcp">${pre.map(n => `<span class="rk up">선행 『${esc(n)}』</span>`).join('')}${(xx.pots || []).map(n => `<span class="rk fxc">『${esc(n)}』</span>`).join('')}</div>` : ''}`;
+            body = `<div class="bca">${act}</div>${pre.length || (xx.pots || []).length ? `<div class="bcp">${pre.map(n => `<span class="rk up"${orderTip(n)}>선행 『${esc(n)}』</span>`).join('')}${(xx.pots || []).map(n => `<span class="rk fxc"${tipAt(n, '포텐셜', slotEff(m, 'pot', n))}>『${esc(n)}』</span>`).join('')}</div>` : ''}`;
           } else if (pub && pub.mons && pub.mons[m.id]) body = `<div class="bca">${cmdOf(b, m)}</div>`;
           else body = `<div class="bca dim">${rd ? '입력 완료 · 비공개' : '입력 중'}</div>`;
           {
@@ -1544,7 +1540,7 @@
         };
         const up =
           own && cur && (cur.upots || []).length
-            ? `<div class="bcp bcu">${cur.upots.map(n => `<span class="rk fxc">고유 『${esc(n)}』</span>`).join('')}</div>`
+            ? `<div class="bcp bcu">${cur.upots.map(n => `<span class="rk fxc"${tipAt(n, '고유 포텐셜 · 트레이너', (uniqList(t).find(x => x.p.name === n) || { p: {} }).p.eff)}>고유 『${esc(n)}』</span>`).join('')}</div>`
             : '';
         /* 10-21 망령: A·B(·C) 칸은 늘 같은 자리에 (비거나 쓰러져도 줄이 빠져서 밀리지 않게). 같은 진영의 다른 트레이너가 쓰는 칸만 뺀다 */
         const ent = entered(b, side);
@@ -1603,7 +1599,8 @@
       t = f.terrain.type;
     const ic = (name, label, cnt, kind) => {
       const im = fimg(name);
-      return `<div class="fic ${kind}" title="${esc(label)}">${im ? `<img src="${esc(im)}" alt="">` : '<span class="fnoimg"></span>'}<span><small>${{ w: '날씨', t: '필드', r: '룸', e: '필드의 상태' }[kind] || ''}</small><b>${esc(label)}</b>${cnt ? `<em>${cnt >= 1000 ? '∞' : cnt + 'T'}</em>` : ''}</span></div>`;
+      const kindKo = { w: '날씨', t: '필드', r: '룸', e: '필드의 상태' }[kind] || '';
+      return `<div class="fic ${kind}"${fieldTip(kind, label.replace(/ \(무효.*$/, ''), cnt, label.includes('(무효') ? label : kindKo)}>${im ? `<img src="${esc(im)}" alt="">` : '<span class="fnoimg"></span>'}<span><small>${kindKo}</small><b>${esc(label)}</b>${cnt ? `<em>${cnt >= 1000 ? '∞' : cnt + 'T'}</em>` : ''}</span></div>`;
     };
     const wN = w && wxNeg(c.b);
     const mid = [
@@ -1621,7 +1618,7 @@
         if (!(o[k] > 0)) continue;
         const cat = objCat(k)[0];
         (by[cat] = by[cat] || []).push(
-          `<span class="obj ${cat}" title="${esc(objCat(k)[1])}">${OBJ_IMG[k] ? `<img class="oimg" src="${OBJ_IMG[k]}" alt="">` : ''}${esc(k)}${o[k] >= 1000 ? '' : ` <b>${k === '압정뿌리기' || k === '독압정' ? o[k] + '겹' : o[k] + 'T'}</b>`}</span>`
+          `<span class="obj ${cat}"${fieldTip('o', k, o[k], objCat(k)[1])}>${OBJ_IMG[k] ? `<img class="oimg" src="${OBJ_IMG[k]}" alt="">` : ''}${esc(k)}${o[k] >= 1000 ? '' : ` <b>${k === '압정뿌리기' || k === '독압정' ? o[k] + '겹' : o[k] + 'T'}</b>`}</span>`
         );
       }
       return OBJ_CAT.filter(cc => by[cc[0]])

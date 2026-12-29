@@ -344,8 +344,8 @@
                const ck = (kind === 'order' ? 'order_' : 'command_') + k;
                const n = pN(b, tid, ck);
                const done = fired[kind] === k;
-               return `<div class="firerow ${n > 0 ? 'has' : 'zero'} ${done ? 'done' : ''}" data-fk="${k}" data-kind="${kind}"><b class="fnm">『${esc(nm(k))}』</b>${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))} 몫</i>` : ''}<span class="fcnt">남은 <b>${n}</b></span><span class="sp"></span>
-     <button class="btn sm pri" data-fire="pre" data-kind="${kind}" data-k="${k}" hidden>선행 발동</button><button class="btn sm" data-fire="free" data-kind="${kind}" data-k="${k}" ${n > 0 && (ph >= 1 || preTag(nm(k)) || rinneOK(b, tid, k, kind)) ? '' : 'disabled'} title="남은 횟수 1을 써서 바로 발동${preTag(nm(k)) ? ' · 【사전】 — 지시 준비 중에도' : ''}${rinneOK(b, tid, k, kind) ? ' · ② — 지난 턴 종료에 【임의】' : ''}">${rinneOK(b, tid, k, kind) ? '임의 발동 ②' : '임의 발동'}</button>${c.gm ? `<button class="btn sm ghost" data-fire="force" data-kind="${kind}" data-k="${k}" title="횟수·입력과 상관없이 발동">강제</button>` : ''}</div>`;
+               return `<div class="firerow ${n > 0 ? 'has' : 'zero'} ${done ? 'done' : ''}" data-fk="${k}" data-kind="${kind}"${orderTip(nm(k))}><b class="fnm">『${esc(nm(k))}』</b>${orderUniqTag(nm(k))}${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))} 몫</i>` : ''}<span class="fcnt">남은 <b>${n}</b></span><span class="sp"></span>
+     <button class="btn sm pri" data-fire="pre" data-kind="${kind}" data-k="${k}" hidden>선행 발동</button><button class="btn sm" data-fire="free" data-kind="${kind}" data-k="${k}" ${n > 0 && (ph >= 1 || preTag(nm(k)) || rinneOK(b, tid, k, kind)) ? '' : 'disabled'} title="남은 횟수 1을 써서 바로 발동${preTag(nm(k)) ? ' · 【사전】 — 지시 준비 중에도' : ''}${rinneOK(b, tid, k, kind) ? ' · ② — 지난 턴 종료에 【임의】' : ''}">${rinneOK(b, tid, k, kind) ? '임의 발동 ②' : '임의 발동'}</button>${c.gm ? `<button class="btn sm ghost" data-fire="force" data-kind="${kind}" data-k="${k}" title="횟수·입력과 상관없이 발동">강제</button>` : ''}</div><div class="small dim fireff">${esc(plainEff(orderEff(nm(k))))}</div>`;
              })
              .join('') || '<div class="small dim">쓰는 항목이 없다</div>'
          }</div>`
@@ -1024,11 +1024,7 @@
     if (RW) await A().set(['battle', 'rinne', 't', tid], null);
     else await A().set(['battle', 'cmds', tid, 'fired', mid, kind], key); /* ② 는 지난 턴 몫 — 이번 턴 「한 턴 하나」에 세지 않는다 */
     /* 11-03 21:54 망령 「4식이나 지령 발동할 때 효과도 UI 에 넣어서 나와야지」: 레디메이드 글이 비어 있으면 제작기 포텐셜 표(4식 · 6령 · 5계 · 영창 …)의 효과 글 */
-    const oeff =
-      (FX() && FX().rm && (FX().rm(name) || {}).text) ||
-      (potRowOf(name) || potRowOf(String(name).replace(/[!！]$/, '')) || [])[2] ||
-      (potRowOf(name + '!') || [])[2] ||
-      '';
+    const oeff = orderEff(name);
     A().sysLog(
       `【${kind === 'order' ? '명령' : '지령'}】 ${t.name}의 지시! 『${name}』 → ${m.name} (에리어 ${String(m.entry).toUpperCase()}) 【${Math.max(0, +t.orderCount[ck] || 0)}/시】${tag}${fx.length ? '\n' + fx.join('\n') : ''}`,
       'battle',

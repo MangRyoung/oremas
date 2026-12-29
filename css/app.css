@@ -6363,3 +6363,17 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .pots.pgs .pot:has(> .cntc),.tuq .pot.sp.uq:has(> .cntc){flex-wrap:wrap}
 .pots.pgs .pot:has(> .cntc) .potn,.tuq .pot.sp.uq:has(> .cntc) .potn{flex:1 1 0}
 .pots.pgs .pot>.cntc,.tuq .pot.sp.uq>.cntc{order:9;flex:1 0 100%;box-sizing:border-box;padding:0;text-align:center;border:0;border-top:1px dashed currentColor;border-radius:0}
+/* 12-29 배틀맵 말풍선 (js/tip.js) · 지시 창과 발동 창의 4식 · 십계 효과 글 */
+#omTip{position:fixed;z-index:10000;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(360px,calc(100vw - 16px));padding:9px 12px 10px;background:linear-gradient(var(--panel),var(--panel)),var(--bg);color:var(--fg);border:1px solid var(--line2);border-top:3px solid var(--yel2);box-shadow:0 6px 20px rgba(0,0,0,.5);font:13px/1.55 var(--font);word-break:keep-all;overflow-wrap:anywhere}
+#omTip header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin-bottom:4px}
+#omTip strong{font-size:14.5px;font-weight:700}
+#omTip small{font-size:11.5px;color:var(--mute)}
+#omTip p{margin:0}
+#omTip p+p{margin-top:2px}
+#omTip p b{font-weight:700;color:var(--yel2)}
+#omTip p.auto{margin-top:5px;font-size:11.5px;color:var(--mute)}
+#omTip dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 8px;margin:8px 0 0;padding-top:7px;border-top:1px solid var(--line);font-size:12px;line-height:1.5}
+#omTip dt{max-width:96px;font-weight:700;color:var(--yel2)}
+#omTip dd{margin:0;color:var(--fg2)}
+.mef.ordl b{color:var(--fg)}
+.fireff{padding:0 10px 6px;white-space:pre-wrap}

@@ -35,6 +35,7 @@
 ### 이 저장소(웹툴 · 시뮬)에서 걸리는 것
 - **조각**: `js/battle_ui/` (21 조각 — 공격 창의 「굴리기」 · 「적용」 본체는 `141_attack_roll.js` · `142_attack_apply.js`, 창을 여는 `openAttack` 은 `14_attack.js`) → `js/battle_ui.js`, `js/sg_room/` (21 조각) → `js/sg_room.js`, `js/app/` (12 조각) → `js/app.js`, `js/rp_ui/` (15 조각) → `js/rp_ui.js` (뒤의 둘은 12-14 에 나눔). 다음으로 큰 `skill_ui.js` · `dungeon_ui.js` · `sheet_ui.js` 도 4,000줄을 넘기면 같은 방식으로 나눈다(`tools/parts.js` 의 `TARGETS` 에 한 줄 · `.prettierignore` · `eslint.config.js` 에 조각 폴더).
 - **턴 자동 처리**(12-27 · `js/battle_ui/05_owner_auto.js`): 횟수 차감 · 순서 열쇠 · 두 단계 고유 ② · 선행 발동 · 차례 공개는 트레이너마다 「맡는 창 하나」(`autoOwner`)가 한다. `battle.host`(누가 턴을 열었나)로 가르지 않고, 「했다」를 창 안 변수에 적지 않는다(배틀 상태 `pcTurn` · `ok` · `fired` · `pf` · `cmds.mons` 로만 본다). 새 자동 처리는 `AUTO` 표에 줄을 더한다.
+- **배틀맵 말풍선**(12-29): 글은 `js/battle_ui/032_tips.js` 가 만들어 `title`(제목 `data-th` · 갈래 `data-tk`)에 넣고, 꾸며서 띄우는 것과 【태그】 뜻 붙이기는 `js/tip.js`(`OM_TIP`) 한 벌이다. 새 칩 · 칸을 만들면 `tipAt(제목, 갈래, 글)` 을 붙인다. 말풍선은 마우스에서만 뜨니 휴대폰에서도 꼭 봐야 하는 글은 화면에 줄로 보인다(지시 창 `orderLine` · 발동 창 `.fireff`). 상대가 숨긴 것은 `title` 에도 적지 않는다.
 - **판 번호 자리**: `index.html` 의 `<script src="…?v=">` 와 `#omLazy` 표(늦게 부르는 모듈 — `js/boot.js` 가 읽어 `window.OM_LAZY` 로 둔다). 제작기에서 불러오는 fx · potlint 는 `index.html` 의 `mangketmon-maker/js/…?v=` 줄.
 - **시뮬이 웹툴 원문에 기대는 곳** — 아래를 건드리면 시뮬도 같이 본다:
   - `sim/lib/webtool.js` `PATCH`: `battle_ui.js` 에 끼워 넣는 자리 다섯(`function askYes(q, yes, no) {` · `function uiCtx(b, self, name, area) {` · `function openAttack(mid, opt) {` · `function attackRoll(AENV) {` · 끝의 `return { illuMask, concealLog,`). 못 찾으면 시뮬이 오류로 멈춘다.

@@ -130,7 +130,7 @@
     const out = [];
     for (const k of ['attack', 'defense', 'specialattack', 'specialdefense', 'speed', 'accuracy', 'evasion', 'critical']) {
       const v = +r[k] || 0;
-      if (v) out.push(`<span class="rk ${v > 0 ? 'up' : 'dn'}">${STAT_KO[k]}${v > 0 ? '+' : ''}${v}</span>`);
+      if (v) out.push(`<span class="rk ${v > 0 ? 'up' : 'dn'}"${rankTip(k, v)}>${STAT_KO[k]}${v > 0 ? '+' : ''}${v}</span>`);
     }
     const md = m.mod || {};
     for (const k in md) {
@@ -168,7 +168,7 @@
     return (
       Object.keys(m.flags || {})
         .filter(k => m.flags[k] && FLAG_KO[k] && flagShown(m, k))
-        .map(k => `<span class="rk flag">${esc(FLAG_KO[k] || k)}</span>`)
+        .map(k => `<span class="rk flag"${orderEff(FLAG_KO[k]) ? orderTip(FLAG_KO[k]) : ''}>${esc(FLAG_KO[k])}</span>`)
         .join('') +
       (m.prioDown ? '<span class="rk flag" title="아이스번 — 다음 기술 우선도 −1">우선도 −1</span>' : '') +
       (m.defer && +m.defer.v > 0
@@ -187,7 +187,7 @@
         .filter(k => st[k])
         .map(k => {
           const im = simg(k);
-          return `<span class="stc ${db[k] && db[k].abn ? 'abn' : ''}" data-stinfo="${esc(k)}" title="${esc(((db[k] && db[k].desc) || []).join(' '))}">${im ? `<img src="${esc(im)}" alt="">` : ''}${k === 'Stockpile' ? `비축 ${FX() && FX().stockOf ? FX().stockOf(m) : +st[k]}` : esc(db[k] ? db[k].ko : k) + (+st[k] > 1 && +st[k] < 1000 ? ' ' + st[k] : '')}</span>`; /* 11-27 비축 카운터는 늘 수를 보인다 */
+          return `<span class="stc ${db[k] && db[k].abn ? 'abn' : ''}" data-stinfo="${esc(k)}"${tipAt((db[k] && db[k].ko) || k, '걸린 상태', ((db[k] && db[k].desc) || []).join('\n'))}>${im ? `<img src="${esc(im)}" alt="">` : ''}${k === 'Stockpile' ? `비축 ${FX() && FX().stockOf ? FX().stockOf(m) : +st[k]}` : esc(db[k] ? db[k].ko : k) + (+st[k] > 1 && +st[k] < 1000 ? ' ' + st[k] : '')}</span>`; /* 11-27 비축 카운터는 늘 수를 보인다 */
         })
         .join('')
     );
@@ -242,7 +242,7 @@
     const isWait = !!(nowM && !isNow && ph === 3 && m.hp.cur > 0 && !sameT(nowM, m, c.b));
     const NMB = `${(!full && c.seat) || c.gm ? `<button class="btn xs ghost dexb" data-act="dex" data-mid="${m.id}" title="${esc(A().dexName(0, c.gm ? null : c.seat))} 정보 · 해석">${esc(A().dexName(1, c.gm ? null : c.seat))}</button>` : ''}${full && mode(c.b) >= 2 && m.hp.cur > 0 ? `<button class="btn xs ghost dexb" data-act="areaswap" data-mid="${m.id}" title="같은 편 다른 에리어와 자리 바꾸기 (사이드체인지 등)">⇄ 에리어</button>` : ''}${(!full && !!timeSeatTid(c, m) && (+c.b.phase || 0) === 0) || (c.gm && !full) ? `<button class="btn xs ghost dexb" data-act="time" data-mid="${m.id}" title="「타임」 — 상대 지시의 꼴 엿보기">타임</button>` : ''}`; /* 11-05 망령: 폰에선 도감·타입 단추를 타입 줄 오른쪽에 (이름 밑 한 줄을 따로 먹지 않게) */
     return `<div class="mon big ${sizeCls(m)} ${m.hp.cur <= 0 ? 'fainted' : ''} ${isNow ? 'now' : isWait ? 'wait' : ''}" data-mon="${m.id}">${sizeHero(m, span)}<div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
-   <div class="minfo">${sizeHeadOpen(m)}<div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty">${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
+   <div class="minfo">${sizeHeadOpen(m)}<div class="nm">${isNow ? '<span class="nowtag" title="행동 순서의 지금 차례">▶ 차례</span>' : isWait ? '<span class="waittag" title="지금 차례의 상대편 — 공격을 받을 수 있다">피격 대기</span>' : ''}<span class="nmt">${esc(m.name)}</span><span class="lv">Lv.${m.lv}</span><span class="nmb">${NMB}</span></div><div class="ty"${typeTip(c, m)}>${tyHtml(c, m)}${m.teraActive ? `<span class="rk up">테라 ${esc(m.tera)}</span>` : ''}${NMB ? `<span class="nmb nmb-ty">${NMB}</span>` : ''}</div>
    ${hpBar(m, full)}${sizeHeadClose(m)}<div class="rks">${(() => {
      const o = misagA2Off(c.b, m);
      return o && m.entry
@@ -302,7 +302,7 @@
     return `<div class="mon small ${m.hp.cur <= 0 ? 'fainted' : ''} ${out ? 'onfield' : ''}" data-mon="${m.id}">
    <div class="btop"><div class="pic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div><div class="nm" title="${esc(m.name)}${
      seenTypesKo(c, m).length ? ' · ' + esc(seenTypesKo(c, m).join('/')) : ''
-   }">${esc(m.name)}${out ? ` <span class="tag">${m.entry.toUpperCase()}</span>` : ''}</div></div><div class="ty">${tyHtml(c, m)}</div>${hpBar(m, full)}
+   }">${esc(m.name)}${out ? ` <span class="tag">${m.entry.toUpperCase()}</span>` : ''}</div></div><div class="ty"${typeTip(c, m)}>${tyHtml(c, m)}</div>${hpBar(m, full)}
    ${!out && full && m.hp.cur > 0 ? (simOn(c.b, m.tid) && ((+c.b.phase || 0) < 2 || m.pend) ? `<button class="btn xs ${m.pend ? 'pri' : ''}" data-act="pend" data-mid="${m.id}">${m.pend ? '예약 ' + String(m.pend).toUpperCase() + ' ✓' : '내밀기 예약'}</button>` : `<button class="btn xs" data-act="enter" data-mid="${m.id}">등장</button>`) : ''}${!out && full && m.hp.cur > 0 ? illuPreChip(c, m) : ''}${!out && full && m.hp.cur <= 0 ? `<button class="btn xs ghost" data-act="edit" data-mid="${m.id}" title="잘못 쓰러진 포켓몬의 HP 를 되돌린다 (랭크·상태 창의 HP 칸)">HP 되돌리기</button>` : ''}</div>`;
   }
 
@@ -323,7 +323,7 @@
         const left = pmax != null ? (u[p.name] == null ? pmax : +u[p.name]) : null;
         p = { ...p, max: pmax };
         const on = (x.pots || []).includes(p.name);
-        return `<div class="oc ${on ? 'mine' : ''} ${left !== null && left <= 0 ? 'dis' : ''}" data-pdecl="${esc(p.name)}" title="${esc(String(p.eff || '').replace(/<br\s*\/?>/g, ' '))}"><b>${kind ? '[' + esc(kind) + '] ' : ''}${esc(p.name)}</b>${left !== null ? `<small>${pips(left, p.max)}</small>` : '<small>횟수 없음</small>'}${potCount(m, 'pot', p.name, p.eff)}</div>`;
+        return `<div class="oc ${on ? 'mine' : ''} ${left !== null && left <= 0 ? 'dis' : ''}" data-pdecl="${esc(p.name)}"${tipAt(p.name, (kind ? kind + ' ' : '') + '포텐셜', p.eff)}><b>${kind ? '[' + esc(kind) + '] ' : ''}${esc(p.name)}</b>${left !== null ? `<small>${pips(left, p.max)}</small>` : '<small>횟수 없음</small>'}${potCount(m, 'pot', p.name, p.eff)}</div>`;
       });
     return chips.join('') || `<span class="dim small">${grp === 'sp' ? '전용 포텐셜이 없다' : '선행 입력할 포텐셜이 없다'}</span>`;
   }
@@ -1442,11 +1442,7 @@
     if (!L.length) return '';
     return L.map(
       x =>
-        `<span class="pot" title="「소지품 해석」으로 보인다 · ${esc(
-          String(x.itemEff || '')
-            .replace(/<br\s*\/?>/g, ' ')
-            .slice(0, 300)
-        )}"><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(x.item)}${esc(x.item)}</span></span>`
+        `<span class="pot"${tipAt(x.item, '소지품 · 「소지품 해석」으로 보인다', x.itemEff)}><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(x.item)}${esc(x.item)}</span></span>`
     ).join('');
   }
   function potLine(c, m) {
@@ -1501,11 +1497,7 @@
     /* 자동화가 없는 소지품도 「📢 발동」으로 로그에 표시 */
     const itemAnn =
       full && m.item && m.item !== '-' && !extra.some(([k]) => k === 'item')
-        ? `<span class="pot" title="${esc(
-            String(m.itemEff || '')
-              .replace(/<br\s*\/?>/g, ' ')
-              .slice(0, 300)
-          )}"><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(m.item)}${esc(m.item)}</span><button class="btn xs" data-act="announce" data-mid="${m.id}" data-kind="item" data-pot="${esc(m.item)}" title="효과를 로그에 출력 (자동화 없음)" aria-label="발동">📢<span class="potk"> 발동</span></button></span>`
+        ? `<span class="pot"${tipAt(m.item, '소지품', m.itemEff)}><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(m.item)}${esc(m.item)}</span><button class="btn xs" data-act="announce" data-mid="${m.id}" data-kind="item" data-pot="${esc(m.item)}" title="효과를 로그에 출력 (자동화 없음)" aria-label="발동">📢<span class="potk"> 발동</span></button></span>`
         : '';
     /* 10-25 망령: 늘 같은 순서로 — 전용 → 고유 → 포텐셜(횟수) → 포텐셜(자동) → 특성 → 소지품 */
     const rows = [];
@@ -1515,23 +1507,18 @@
       const spk = (potSrc(m).find(q => q.name === p.name) || {}).unique ? '고유' : isExcl(m, p) ? '전용' : '';
       rows.push([
         spk === '전용' ? 0 : spk === '고유' ? 1 : 2,
-        `<span class="pot ${left <= 0 ? 'off' : ''} ${a && a.ops && a.ops.length && !a.manual ? 'auto' : ''} ${spk ? 'sp ' + (spk === '고유' ? 'uq' : 'ex') : ''}"${spk === '전용' ? spSty(exColOf(m, p.name)) : spk === '고유' ? spSty(uqColOf((ctx().b.trainers || {})[m.tid], p.name)) : ''} title="${esc(p.name)}${a && a.ops && a.ops.length ? ' · 자동: ' + esc(FX().unparse(a.ops).join(' / ')) : ''}">${spk ? `<em>${spk}</em>` : ''}<span class="potn">${esc(p.name)}</span>${potCount(m, 'pot', p.name, slotEff(m, 'pot', p.name))}${pips(left, p.max)}${full && left > 0 ? (potRest(m, p.name) ? restChip(potRest(m, p.name)) : preWrap(c, m, p.name, `<button class="btn xs" data-act="usepot" data-mid="${m.id}" data-pot="${esc(p.name)}" data-card="1">사용</button>`)) : ''}${full && left < p.max ? `<button class="btn xs ghost" data-act="restorepot" data-mid="${m.id}" data-pot="${esc(p.name)}">+</button>` : ''}</span>`
+        `<span class="pot ${left <= 0 ? 'off' : ''} ${a && a.ops && a.ops.length && !a.manual ? 'auto' : ''} ${spk ? 'sp ' + (spk === '고유' ? 'uq' : 'ex') : ''}"${spk === '전용' ? spSty(exColOf(m, p.name)) : spk === '고유' ? spSty(uqColOf((ctx().b.trainers || {})[m.tid], p.name)) : ''}${slotTip(m, 'pot', p.name, (spk ? spk + ' ' : '') + '포텐셜')}>${spk ? `<em>${spk}</em>` : ''}<span class="potn">${esc(p.name)}</span>${potCount(m, 'pot', p.name, slotEff(m, 'pot', p.name))}${pips(left, p.max)}${full && left > 0 ? (potRest(m, p.name) ? restChip(potRest(m, p.name)) : preWrap(c, m, p.name, `<button class="btn xs" data-act="usepot" data-mid="${m.id}" data-pot="${esc(p.name)}" data-card="1">사용</button>`)) : ''}${full && left < p.max ? `<button class="btn xs ghost" data-act="restorepot" data-mid="${m.id}" data-pot="${esc(p.name)}">+</button>` : ''}</span>`
       ]);
     }
     for (const s2 of sp)
       rows.push([
         s2.kind === '고유' ? 1 : 0,
-        `<span class="pot sp ${s2.kind === '고유' ? 'uq' : 'ex'}"${spSty(s2.kind === '고유' ? hexOk(s2.p.color) || uqColOf((ctx().b.trainers || {})[m.tid], s2.p.name) : exColOf(m, s2.p.name))} title="${esc(
-          String(s2.p.eff || '')
-            .replace(/<br\s*\/?>/g, ' ')
-            .slice(0, 300)
-        )}"><em>${s2.kind}</em><span class="potn">${esc(s2.p.name)}</span>${potCount(m, 'pot', s2.p.name, s2.p.eff)}${s2.max != null ? pipsL(s2) : ''}${preWrap(c, m, s2.p.name, spBtn(m, s2))}</span>`
+        `<span class="pot sp ${s2.kind === '고유' ? 'uq' : 'ex'}"${spSty(s2.kind === '고유' ? hexOk(s2.p.color) || uqColOf((ctx().b.trainers || {})[m.tid], s2.p.name) : exColOf(m, s2.p.name))}${tipAt(s2.p.name, s2.kind + ' 포텐셜', s2.p.eff)}><em>${s2.kind}</em><span class="potn">${esc(s2.p.name)}</span>${potCount(m, 'pot', s2.p.name, s2.p.eff)}${s2.max != null ? pipsL(s2) : ''}${preWrap(c, m, s2.p.name, spBtn(m, s2))}</span>`
       ]);
     for (const [k, n] of extra) {
-      const a = FX().autoOf(m, k, n);
       rows.push([
         k === 'pot' ? 3 : k === 'trait' ? 4 : 5,
-        `<span class="pot auto" title="${esc(n)} · ${esc(FX().unparse(a.ops).join(' / '))}"><span class="potn">${k === 'trait' ? '특성 ' : k === 'item' ? '소지품 ' + MK_ITEMICON.html(n) : ''}${esc(n)}</span>${potCount(m, k, n, slotEff(m, k, n))}${k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : k === 'pot' ? preWrap(c, m, n, `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}" data-card="1">발동</button>`) : `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}">발동</button>`}</span>`
+        `<span class="pot auto"${slotTip(m, k, n, { trait: '특성', item: '소지품' }[k] || '포텐셜')}><span class="potn">${k === 'trait' ? '특성 ' : k === 'item' ? '소지품 ' + MK_ITEMICON.html(n) : ''}${esc(n)}</span>${potCount(m, k, n, slotEff(m, k, n))}${k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : k === 'pot' ? preWrap(c, m, n, `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}" data-card="1">발동</button>`) : `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}">발동</button>`}</span>`
       ]);
     }
     if (itemAnn) rows.push([5, itemAnn]);
@@ -1615,7 +1602,7 @@
       const mv = MVS(m)[+x.move];
       const vl = veilOf(b, m);
       if (vl && !veilSees(ctx(), m)) parts.push(veilShowHTML(vl));
-      else parts.push(`<b>${esc(mv ? mv.name : '?')}</b>${mv ? ' ' + typeChip(mv.typeEn) : ''}${vl ? veilTagHTML(m, vl) : ''}`);
+      else parts.push(`<b${shownMoveTip(m, mv)}>${esc(mv ? mv.name : '?')}</b>${mv ? ' ' + typeChip(mv.typeEn) : ''}${vl ? veilTagHTML(m, vl) : ''}`);
       if (x.targets && x.targets.length) parts.push('→ ' + x.targets.map(s => slotName(b, s)).join(', '));
     }
     if (x.prio && Object.values(x.prio).some(v => v !== '' && +v !== 0))
@@ -1635,15 +1622,18 @@
             .join(', ')
       );
     const fd = (cm.fired || {})[m.id] || {};
-    if (fd.order) parts.push(`<span class="rk up">『${esc(orderName(b, m.tid, 'order', fd.order))}』</span>`);
-    if (fd.command) parts.push(`<span class="rk up">『${esc(orderName(b, m.tid, 'command', fd.command))}』</span>`);
+    for (const kind of ['order', 'command'])
+      if (fd[kind]) {
+        const name = orderName(b, m.tid, kind, fd[kind]);
+        parts.push(`<span class="rk up"${orderTip(name)}>『${esc(name)}』</span>`);
+      }
     if (x.pots && x.pots.length)
       parts.push(
         x.pots
           .map(p => {
             const src = potSrc(m).find(q => q.name === p) || {};
             const k = src.unique ? '고유' : (m.excl && m.excl.name === p) || (m.exclX || []).some(q => q.name === p) ? '전용' : '포텐셜';
-            return `<span class="rk fxc" title="${esc(src.eff || '')}">${k} 『${esc(p)}』</span>`;
+            return `<span class="rk fxc"${tipAt(p, k === '포텐셜' ? k : k + ' 포텐셜', src.eff)}>${k} 『${esc(p)}』</span>`;
           })
           .join(' ')
       );
