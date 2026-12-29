@@ -547,9 +547,11 @@ window.OM_CUTIN = (() => {
       else synth('slam');
     }, 1500);
   }
-  function seal(D) {
+  /* solo: 제 화면에만 (GM 의 「/령주 시험」) */
+  function seal(D, solo) {
     sealLocal(D);
     sealSe();
+    if (solo) return;
     DBS().broadcast({ t: 'cutin', k: 'seal', D });
   }
 
