@@ -26,6 +26,7 @@
             draw();
           })
       );
+      if (window.OM_DC) OM_DC.loginForm({ form: $('#lgForm'), keep: $('#lgKeep'), tabs: $('.lgtabs', app), onKeep: v => LS.set('om_keep', v) });
       const g = $('#lgGuest');
       if (g)
         g.onclick = e => {
@@ -134,6 +135,7 @@
   <header class="lbtop"><div class="brand">오레마스 <small>망켓몬 배틀 · 세션 툴</small></div><span class="sp"></span>
    <div class="lbme"><span class="lbav">${esc([...(me.name || me.uid || '?')][0] || '?')}</span><div class="lbmei"><b>${esc(me.name)}</b><small><span class="mono">@${esc(me.uid)}</span>${me.admin ? ' · <span class="lbadm">관리자</span>' : ''}</small></div></div>
    <div class="lbacts">${me.admin ? '<button class="btn sm pri" id="hmAdmin" title="계정 · 권한 · 방 · 방 기본값">⚙ 관리자 패널</button>' : ''}<button class="btn sm" id="hmMe">내 계정</button><button class="btn sm ghost" id="hmOut">로그아웃</button></div></header>
+  <div id="hmDc" hidden></div>
   <div class="lbgrid">
    <section class="lbmain"><div class="lbh">${lobbyTabsHtml(rooms.length - nTest, nTest)}<span class="sp"></span>${shown.length > 4 ? '<input type="search" id="rmQ" placeholder="방 찾기" autocomplete="off">' : ''}</div>
     ${shown.length ? `<div class="rmgrid">${open.map(tile).join('')}</div>${kept.length ? `<details class="rmfold"><summary>접어 둔 방 <small>${kept.length}</small></summary><div class="rmgrid">${kept.map(tile).join('')}</div></details>` : ''}` : '<div class="empty lbempty">아직 권한이 있는 방이 없다. 오른쪽에서 방을 만들거나, 방 링크로 들어가 자리에 앉으면 여기 생긴다.</div>'}</section>
@@ -184,6 +186,7 @@
       route();
     };
     $('#hmMe').onclick = () => openMe(me);
+    if (window.OM_DC) OM_DC.strip($('#hmDc'), { nag: true });
     const ad = $('#hmAdmin');
     if (ad) ad.onclick = () => openAdmin();
     app.querySelectorAll('[data-rmdel]').forEach(
@@ -320,10 +323,14 @@
   function openMe(me) {
     const a = ACCT.get();
     const m = openModal(`<div class="mhead"><h2>내 계정</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+  <div id="meDc" hidden></div>
   <div class="pf"><section class="pf-card"><header><i>👤</i><b>이름</b><small>방에 들어갔을 때 기본 이름</small></header><div class="pf-sel"><input type="text" id="meName" value="${esc(me.name)}"><button class="btn xs pri" id="meNameOk">저장</button></div><div class="pf-note">아이디 <span class="mono">${esc(me.uid)}</span> 는 바꿀 수 없다</div></section>
   <section class="pf-card"><header><i>🔑</i><b>비밀번호 바꾸기</b><small>바꾸면 다른 기기의 로그인은 끊긴다</small></header>
    <label class="lgf"><span>지금 비밀번호</span><input type="password" id="meOld" autocomplete="current-password"></label><label class="lgf"><span>새 비밀번호</span><input type="password" id="meNew" autocomplete="new-password"></label><label class="lgf"><span>새 비밀번호 확인</span><input type="password" id="meNew2" autocomplete="new-password"></label>
-   <button class="btn sm pri" id="mePwOk">바꾸기</button></section></div>`);
+   <button class="btn sm pri" id="mePwOk">바꾸기</button></section>
+  <section class="pf-card"><header><i>📱</i><b>기기</b><small>모르는 기기는 내보내고 비밀번호를 바꾼다</small></header><div id="meDev" class="pf-note">불러오는 중…</div></section></div>`);
+    drawDevices($('#meDev', m), a.token);
+    if (window.OM_DC) OM_DC.strip($('#meDc', m), { nag: true });
     $('#meNameOk', m).onclick = async () => {
       const n = $('#meName', m).value.trim();
       if (!n) return toast('이름을 적어 줘');
@@ -349,6 +356,32 @@
         toast(acctErr(e));
       }
     };
+  }
+  /* 12-29 망령 「최소한의 보안조치」: 내 계정이 들어가 있는 기기 목록과 내보내기 */
+  async function drawDevices(box, token) {
+    let list;
+    try {
+      list = (await DBS().acct.sessList(token)) || [];
+    } catch (e) {
+      box.textContent = '기기 목록을 읽지 못했다: ' + acctErr(e);
+      return;
+    }
+    const row = s =>
+      `<li><b>${esc(s.device || '이름 없는 기기')}</b><span class="sp"></span><span class="when">${s.me ? '지금 이 기기' : esc(ago(new Date(s.last_at).getTime()))}</span>${s.me ? '' : `<button type="button" class="btn xs" data-out="${esc(s.id)}">내보내기</button>`}</li>`;
+    box.className = '';
+    box.innerHTML = `<ul class="admu">${list.map(row).join('')}</ul>${list.length > 1 ? '<button type="button" class="btn sm" data-out="">다른 기기 모두 내보내기</button>' : '<p class="small muted">다른 기기에는 들어가 있지 않다</p>'}`;
+    box.querySelectorAll('[data-out]').forEach(
+      b =>
+        (b.onclick = async () => {
+          b.disabled = true;
+          try {
+            toast(`${await DBS().acct.sessOut(token, b.dataset.out)}곳에서 로그아웃했다`);
+          } catch (e) {
+            toast(acctErr(e));
+          }
+          drawDevices(box, token);
+        })
+    );
   }
   /* 관리자: 계정 목록 · 방마다 GM/PL 권한 · 관리자 · 비밀번호 초기화 · 지우기 · 방의 「계정 전용」 */
   let ADM = { sel: '', tab: 'users', def: null, defErr: '', defFrom: '', defAt: 0 };
@@ -626,6 +659,56 @@
       openAdmin();
     };
   }
+  const dcBadge = u => (u.dc != null ? `<span class="badge" title="이은 디스코드">디스코드 ${esc(u.dc)}</span>` : '');
+  const waitBadge = u => (u.ok === false ? '<span class="badge gm">승인 기다림</span>' : '');
+  /* 12-29 망령 「최소한의 보안조치」: 털린 계정이 고치거나 지운 제작기 자료를 그 앞 판으로. 먼저 세어 보여 주고, 누르면 되돌린다 */
+  const UNDO_SPANS = [
+    [1, '지난 1시간'],
+    [24, '지난 하루'],
+    [24 * 7, '지난 7일'],
+    [24 * 30, '지난 30일']
+  ];
+  function openUndo(u, token) {
+    const m =
+      openModal(`<div class="mhead"><h2>고친 것 되돌리기 <small>${esc(u.name)}</small></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+  <p class="small muted">이 계정이 고치거나 지운 제작기 자료(시트 · 팀 · 조우 등)를 손대기 앞 판으로 되돌린다. 그 뒤에 다른 사람이 또 고친 것은 건드리지 않는다.</p>
+  <div class="row"><select id="udSpan" aria-label="기간">${UNDO_SPANS.map(([h, label]) => `<option value="${h}"${h === 24 ? ' selected' : ''}>${label}</option>`).join('')}</select><span class="sp"></span><button class="btn pri danger" id="udGo" disabled>되돌리기</button></div>
+  <div id="udSay" class="pf-note" style="margin-top:10px" aria-live="polite"></div>`);
+    const since = () => new Date(Date.now() - $('#udSpan', m).value * 3600e3).toISOString();
+    const count = async () => {
+      $('#udGo', m).disabled = true;
+      $('#udSay', m).textContent = '세는 중…';
+      try {
+        const r = await DBS().acct.docsUndo(token, u.uid, since(), false);
+        $('#udSay', m).innerHTML = undoWords(r);
+        $('#udGo', m).disabled = !r.back;
+      } catch (e) {
+        $('#udSay', m).textContent = acctErr(e);
+      }
+    };
+    $('#udSpan', m).onchange = count;
+    $('#udGo', m).onclick = async () => {
+      if (!confirm(`「${u.name}」 계정이 고친 것을 되돌릴까? 되돌린 것도 이력에 남아 하나씩 다시 바꿀 수 있다.`)) return;
+      $('#udGo', m).disabled = true;
+      try {
+        toast(`${(await DBS().acct.docsUndo(token, u.uid, since(), true)).back}개를 되돌렸다`);
+      } catch (e) {
+        toast(acctErr(e));
+      }
+      count();
+    };
+    count();
+  }
+  function undoWords(r) {
+    const more = r.back > r.names.length ? ` 밖에 ${r.back - r.names.length}개` : '';
+    return [
+      r.back ? `<b>되돌릴 것 ${r.back}개</b> — ${r.names.map(esc).join(', ')}${more}` : '되돌릴 것이 없다',
+      r.skip ? `다른 사람이 뒤에 또 고쳐서 그대로 두는 것 ${r.skip}개` : '',
+      r.made ? `이 계정이 새로 만든 것 ${r.made}개는 지우지 않는다` : ''
+    ]
+      .filter(Boolean)
+      .join('<br>');
+  }
   async function openAdmin(keepDraft) {
     const t = ACCT.tok();
     let d;
@@ -652,11 +735,11 @@
     const roleOf = rid => ((u && u.rooms) || []).find(x => x.room === rid) || null;
     const when = s => (s ? ago(new Date(s).getTime()) : '—');
     const m =
-      openModal(`<div class="mhead"><h2>관리자 패널</h2><span class="small muted">${users.length}명 · 방 ${rooms.length}개</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+      openModal(`<div class="mhead"><h2>관리자 패널</h2><span class="small muted">${users.length}명 · 방 ${rooms.length}개 · 디스코드 이은 계정 ${users.filter(x => x.dc != null).length}명</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
   <div class="pf-tabs"><button data-atab="users" class="${ADM.tab === 'users' ? 'on' : ''}"><span>계정 · 권한</span></button><button data-atab="rooms" class="${ADM.tab === 'rooms' ? 'on' : ''}"><span>방</span></button><button data-atab="defs" class="${ADM.tab === 'defs' ? 'on' : ''}"><span>방 기본값</span></button></div>
   ${
     ADM.tab === 'users'
-      ? `<div class="adm"><ul class="admu">${users.map(x => `<li data-u="${esc(x.uid)}" class="${x.uid === ADM.sel ? 'on' : ''}"><b>${esc(x.name)}</b><span class="mono small muted">@${esc(x.uid)}</span>${x.admin ? '<span class="badge gm">관리자</span>' : ''}<span class="sp"></span><span class="admr">${(x.rooms || []).map(r => `<span class="badge ${r.role === 'gm' ? 'gm' : 'seat'}">${esc(r.name || r.room)} ${r.role === 'gm' ? 'GM' : 'PL'}</span>`).join('')}</span><span class="when">${esc(when(x.last_at))}</span></li>`).join('')}</ul>
+      ? `<div class="adm"><ul class="admu">${users.map(x => `<li data-u="${esc(x.uid)}" class="${x.uid === ADM.sel ? 'on' : ''}"><b>${esc(x.name)}</b><span class="mono small muted">@${esc(x.uid)}</span>${x.admin ? '<span class="badge gm">관리자</span>' : ''}${waitBadge(x)}${dcBadge(x)}<span class="sp"></span><span class="admr">${(x.rooms || []).map(r => `<span class="badge ${r.role === 'gm' ? 'gm' : 'seat'}">${esc(r.name || r.room)} ${r.role === 'gm' ? 'GM' : 'PL'}</span>`).join('')}</span><span class="when">${esc(when(x.last_at))}</span></li>`).join('')}</ul>
    ${
      u
        ? `<div class="adme"><div class="row"><b>${esc(u.name)}</b><span class="mono small muted">@${esc(u.uid)} · 가입 ${esc(when(u.created_at))}</span><span class="sp"></span>
@@ -670,7 +753,7 @@
         .join('') || '<tr><td colspan="3" class="muted">방이 없다</td></tr>'
     }</tbody></table>
     <div class="pf-note">PL 권한만 주면 그 사람이 방에 들어와 자리를 고른다. 자리를 옮기게 하려면 방의 「자리 관리」에서 비운다.</div>
-    <div class="row" style="margin-top:10px"><button class="btn sm" id="admPw">비밀번호 초기화</button>${u.uid === me ? '' : '<button class="btn sm ghost danger" id="admDel">계정 지우기</button>'}</div></div>`
+    <div class="row" style="margin-top:10px">${u.ok === false ? '<button class="btn sm pri" id="admOk">승인하기</button>' : ''}<button class="btn sm" id="admPw">비밀번호 초기화</button>${u.dc != null ? '<button class="btn sm" id="admDc">디스코드 풀기</button>' : ''}<button class="btn sm" id="admUndo">고친 것 되돌리기</button>${u.uid === me ? '' : '<button class="btn sm ghost danger" id="admDel">계정 지우기</button>'}</div></div>`
        : '<div class="empty">아직 계정이 없다</div>'
    }</div>`
       : ADM.tab === 'defs'
@@ -723,6 +806,17 @@
         if (pw == null) return;
         if (pw.length < 4) return toast('비밀번호는 4자 이상');
         run(() => DBS().acct.adminUser(t, u.uid, { pw }), '비밀번호를 바꿨다 — 본인에게 알려 줘');
+      };
+    const wait = $('#admOk', m);
+    if (wait) wait.onclick = () => run(() => DBS().acct.adminOk(t, u.uid, true), `승인했다 — ${u.name}`);
+    const undo = $('#admUndo', m);
+    if (undo) undo.onclick = () => openUndo(u, t);
+    const dc = $('#admDc', m);
+    if (dc)
+      dc.onclick = () => {
+        if (!confirm(`${u.name} (@${u.uid}) 에 이은 디스코드 「${u.dc}」 를 풀까? 그 계정은 모든 기기에서 로그아웃된다. 계정과 방 권한은 그대로다.`))
+          return;
+        run(() => DBS().acct.dcUnlink(t, u.uid), '디스코드를 풀었다');
       };
     const ad = $('#admDel', m);
     if (ad)

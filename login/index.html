@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>디스코드 로그인</title>
+<!-- 12-29 디스코드 앱의 돌아올 주소가 이 장이다(https://mangryoung.github.io/oremas/login/). 주소를 옮기면 디스코드 앱 설정과 DB om_dc_conf.redirect 도 같이. 하는 일은 js/dclogin_page.js -->
+<style>
+:root{color-scheme:light dark;--bg:#f3f4f8;--card:#fff;--fg:#1d2030;--mut:#5b6075;--line:#d5d8e4;--acc:#4752c4;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#14151d;--card:#1f2130;--fg:#eceef7;--mut:#a5aac0;--line:#383b50;--acc:#8b95ff;--err:#ff9c94}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px 16px;background:var(--bg);color:var(--fg);font:16px/1.65 'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{width:100%;max-width:420px;padding:28px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+h1{margin:0 0 8px;font-size:1.35rem;line-height:1.35}
+p{margin:0 0 16px;color:var(--mut)}
+p b{color:var(--fg)}
+.err{margin:14px 0 0;color:var(--err)}
+.more{margin:14px 0 0;text-align:center}
+a{color:var(--acc)}
+.pri,.list button{width:100%;min-height:46px;padding:10px 14px;border-radius:10px;font:inherit;cursor:pointer}
+.pri{border:0;background:#5865f2;color:#fff;font-weight:600}
+.pri:hover{background:#4752c4}
+.list{display:grid;gap:8px}
+.list button{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border:1px solid var(--line);background:none;color:inherit;text-align:left}
+.list button:hover{border-color:var(--acc)}
+.list small{color:var(--mut)}
+button:disabled{opacity:.55;cursor:default}
+details{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:0 14px}
+summary{padding:11px 0;cursor:pointer;font-weight:600}
+form{display:grid;gap:10px;padding-bottom:14px}
+label{display:grid;gap:4px;font-size:.9rem;color:var(--mut)}
+input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main id="box"><h1>잠시만요</h1><p>로그인을 준비하고 있어요.</p></main>
+<script src="../js/dcauth.js?v=202612291530dc"></script>
+<script src="../js/dclogin_page.js?v=202612291530dc"></script>
+</body>
+</html>
