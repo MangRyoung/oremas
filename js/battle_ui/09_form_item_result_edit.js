@@ -15,6 +15,15 @@
     FX().release(b, m);
     m.holds = rest;
   }
+  /* 12-29: 지금 특성이 더해 둔 타입이 있나 — 폼이 바뀌면 타입이 폼 것으로 갈리니, 특성이 그대로여도 풀었다가 다시 켜야 더한 타입이 남는다 */
+  function typeByTrait(m) {
+    const bare = x =>
+      String(x || '')
+        .replace(/[『』]/g, '')
+        .trim();
+    const by = [m.typesBy, (m.typesPrev || {}).by].filter(Boolean).map(bare);
+    return !!m.typesOrig && by.includes(bare(m.ability));
+  }
   /* ---------- 폼체인지 · 메가진화 (제작기 시트의 forms). form0 에 원래 모습을 두고 돌아올 때 그대로 되돌린다. b = 배틀 사본(필드 위에서 바꿀 때만) ---------- */
   function formSet(m, k, b) {
     const L = [];
@@ -23,8 +32,8 @@
     if (!m.form0)
       m.form0 = {
         name: m.name,
-        types: m.types,
-        typesKo: m.typesKo,
+        types: m.typesOrig || m.types,
+        typesKo: m.typesOrig ? m.typesOrig.map(t => S().typeKo(t) || t) : m.typesKo,
         ability: m.ability,
         abilityEff: m.abilityEff,
         base: m.base,
@@ -55,8 +64,8 @@
       m.auto = au;
     }
     /* 12-28: 특성이 그대로인 폼체인지는 걸린 것을 남긴다(군신 「3턴 동안」 …). 메가진화는 【등장】부터 다시 거니 푼다 */
-    if (oldAb !== ((f && f.ability) || o.ability) || (f && f.kind === '메가진화')) formDrop(m, oldAb, b);
-    delete m.typesOrig;
+    if (oldAb !== ((f && f.ability) || o.ability) || (f && f.kind === '메가진화') || typeByTrait(m)) formDrop(m, oldAb, b);
+    for (const key of ['typesOrig', 'typesBy', 'typeUntil', 'typesPrev']) delete m[key];
     delete m.abilityOrig;
     /* 폼마다 바뀌는 포텐셜 칸 (종족·속별 등): 원래 목록에서 같은 칸(slot)을 갈아 끼운다. 빠지는 포텐셜의 발동 효과는 푼다 */
     const potsBefore = (m.pots || []).map(p => p.name);

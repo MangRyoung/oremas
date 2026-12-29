@@ -14679,6 +14679,15 @@ window.OM_BATTLE_UI = (() => {
     FX().release(b, m);
     m.holds = rest;
   }
+  /* 12-29: 지금 특성이 더해 둔 타입이 있나 — 폼이 바뀌면 타입이 폼 것으로 갈리니, 특성이 그대로여도 풀었다가 다시 켜야 더한 타입이 남는다 */
+  function typeByTrait(m) {
+    const bare = x =>
+      String(x || '')
+        .replace(/[『』]/g, '')
+        .trim();
+    const by = [m.typesBy, (m.typesPrev || {}).by].filter(Boolean).map(bare);
+    return !!m.typesOrig && by.includes(bare(m.ability));
+  }
   /* ---------- 폼체인지 · 메가진화 (제작기 시트의 forms). form0 에 원래 모습을 두고 돌아올 때 그대로 되돌린다. b = 배틀 사본(필드 위에서 바꿀 때만) ---------- */
   function formSet(m, k, b) {
     const L = [];
@@ -14687,8 +14696,8 @@ window.OM_BATTLE_UI = (() => {
     if (!m.form0)
       m.form0 = {
         name: m.name,
-        types: m.types,
-        typesKo: m.typesKo,
+        types: m.typesOrig || m.types,
+        typesKo: m.typesOrig ? m.typesOrig.map(t => S().typeKo(t) || t) : m.typesKo,
         ability: m.ability,
         abilityEff: m.abilityEff,
         base: m.base,
@@ -14719,8 +14728,8 @@ window.OM_BATTLE_UI = (() => {
       m.auto = au;
     }
     /* 12-28: 특성이 그대로인 폼체인지는 걸린 것을 남긴다(군신 「3턴 동안」 …). 메가진화는 【등장】부터 다시 거니 푼다 */
-    if (oldAb !== ((f && f.ability) || o.ability) || (f && f.kind === '메가진화')) formDrop(m, oldAb, b);
-    delete m.typesOrig;
+    if (oldAb !== ((f && f.ability) || o.ability) || (f && f.kind === '메가진화') || typeByTrait(m)) formDrop(m, oldAb, b);
+    for (const key of ['typesOrig', 'typesBy', 'typeUntil', 'typesPrev']) delete m[key];
     delete m.abilityOrig;
     /* 폼마다 바뀌는 포텐셜 칸 (종족·속별 등): 원래 목록에서 같은 칸(slot)을 갈아 끼운다. 빠지는 포텐셜의 발동 효과는 푼다 */
     const potsBefore = (m.pots || []).map(p => p.name);
@@ -18241,6 +18250,10 @@ window.OM_BATTLE_UI = (() => {
     'role',
     'basechg'
   ]; /* 11-10 망령 「트랜스처럼 배틀 중 종족치 변경」: 종족치변경(복사:상대최고 …)도 나와 있는 동안 늘 켜짐 — 교대 · 해제하면 원래대로 */ /* 11-03 22:50: 「역할 추가」(타이트엔드 = 어태커 · 블로커 취급)도 늘 켜짐 */
+  /* 12-29 망령 「타입추가 특성 자동발동하게 매크로 추가할 수는 없나용」: 자신에게 기한 없이 타입을 더하는 줄(유령 · 용린 · 기계의몸 …)도 늘 켜 두는 것.
+     「타입 변경」은 원래 타입이 사라지니 【등장】이 적힌 것만 저절로 (예전 그대로) */
+  const typeAddSelf = o => o.k === 'type' && o.mode === 'add' && (!o.tgt || o.tgt === 'self') && !(o.turns > 0);
+  const heldKind = o => PASSIVE_K.includes(o.k) || typeAddSelf(o) || !!o.whl;
   /* 맨 앞 「조건」(아군빈사 · HP≤ · 상태)을 미리 본다 — 안 맞으면 조용히 넘기고 나중(아군 빈사 등)에 다시 */
   function condNow(b, m, ops) {
     if (!m) return false;
@@ -20872,7 +20885,7 @@ window.OM_BATTLE_UI = (() => {
       ); /* 11-25 익스펜션 : 노말 【탈진】 위력 ×1.33 1회 — 등장 때 걸어 두고 한 번 쓰면 사라짐 */ /* 11-23 위력 줄(… 1회)도 — 등장 때 걸어 두고 쓰면 깎는다 */
     if (EVENT_RE.test(first) || (!condL && /\d할(?:로|의)|\d+%\s*(?:확률|로)/.test(first))) return false;
     /* 고르는 대상(아군 1체 · 상대 1체 · 에리어)이 든 구문은 등장 때 묻게 되니 손으로 */
-    return ops.every(o => o && (PASSIVE_K.includes(o.k) || o.whl) && (!(o.p || o.pl) || PCK(o)) && !['ally1', 'enemy1', 'area'].includes(o.tgt));
+    return ops.every(o => o && heldKind(o) && (!(o.p || o.pl) || PCK(o)) && !['ally1', 'enemy1', 'area'].includes(o.tgt));
   }
   /* 11-03 20:44 망령 「커맨더 · 옵저버 · 프렌드가드」: 【방호】(또는 「필드 위에 있는 한」) 줄이 아군 · 상대에게 거는 지속 효과인데, 다른 줄의 계기(【탈진】 …)나 「아군 1체」 대상 때문에 등장 때 안 걸리던 것.
     그 줄에 계기 말이 없으면 등장 때 건다 — 「아군 1체」 → 자신 제외 아군 전체, 「상대 1체」 → 상대 전체. 필드에 있는 동안 새로 나온 포켓몬에게도(reAura), 떠나면 풀린다(release) */
