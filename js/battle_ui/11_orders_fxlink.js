@@ -779,6 +779,7 @@
       if (!opt.quiet) A().toast(auto && auto.manual ? `「${name}」은(는) 자동화가 없어 손으로 처리한다` : `「${name}」 자동화 없음`);
       return false;
     }
+    /* 12-29 망령 「해제, 중첩 외에도 출력 버튼도 같이」: 「출력」은 목록의 📢 출력과 같은 줄을 낸다 — 걸린 효과와 횟수는 그대로 */
     /* 11-07 망령 「이미 발동 중인 포텐셜이나 효과를 누르면 「이미 걸려 있다」 로그 말고 중첩 / 해제를 묻게」: 이 이름으로 건 효과가 필드에 남아 있으면 먼저 묻는다 (자동 발동 · quiet 는 묻지 않는다) */
     let STK2 = 0;
     if (!opt.quiet && !opt.restack && FX().chips && !auto.ops.some(o => o && o.k === 'choice')) {
@@ -816,7 +817,7 @@
               )
               .join(
                 '<br>'
-              )}${stk.note}</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-ch="off">해제</button><button class="btn pri" data-ch="stack"${stk.full ? ' disabled' : ''}>${stk.label}</button><span class="sp"></span><button class="btn ghost" data-ch="">취소</button></div>`
+              )}${stk.note}</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-ch="say" title="효과 글을 채팅에 띄우기만 한다 — 걸린 것은 그대로">📢 출력</button><button class="btn" data-ch="off">해제</button><button class="btn pri" data-ch="stack"${stk.full ? ' disabled' : ''}>${stk.label}</button><span class="sp"></span><button class="btn ghost" data-ch="">취소</button></div>`
           );
           md.addEventListener('click', e => {
             const bt = e.target.closest('[data-ch],[data-x]');
@@ -827,6 +828,10 @@
           });
         });
         if (!pick) return false;
+        if (pick === 'say') {
+          await action({ act: 'announce', mid, kind, pot: name });
+          return false;
+        }
         if (pick === 'off') {
           const nb0 = snap(b0),
             nb = snap(nb0);
