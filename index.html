@@ -20,14 +20,18 @@
 <link rel="stylesheet" href="css/aiui.css?v=3"><!-- 10-31 AI 에게 맡기기 창 -->
 <link rel="stylesheet" href="https://mangryoung.github.io/mangketmon-maker/css/stands.css?v=202612271300dg"><!-- 12-27 스탠딩 순서 · 복장 편집 (제작기 · 세션 노트와 같이 쓰는 한 벌) -->
 <link rel="stylesheet" href="css/skcard.css?v=202611050110"><!-- 11-02 은열쇠 카드 옷 (손패 · 덱 앱 · 바치기) — 제작기와 같은 모양 -->
+<script src="js/csp.js?v=202612291600sc"></script>
 <script src="js/vtheme.js?v=202612011930sg"></script><!-- 테마 고르기 · 그리기 전에 html[data-vt] 를 단다 -->
 </head>
 <body>
 <div id="app"><div class="lobby muted">불러오는 중…</div></div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>/* 11-03 첫 로딩 줄이기: 창을 열 때만 쓰는 모듈은 app.js 의 ensure(이름) 이 그때 불러온다 (버전은 여기서 올린다). 튜토리얼 · 관계도 · 던전(GM · 탐색 중) · 전당 · 휴대폰 · 게시판 · 둘러보기 · 그림 줄이기 */
-window.OM_LAZY={guide:"js/guide_ui.js?v=202612231310au",graph:"js/graph_ui.js?v=202612141730cl",dungeon:"js/dungeon_ui.js?v=202612232255gm",hall:"js/hall_ui.js?v=202612271804gn",bbs:"js/bbs_ui.js?v=202612221100nt",phone:"js/phone_ui.js?v=202612212350ow",loud:"js/loud.js?v=202612221900rv",bgmcue:"js/bgmcue.js?v=202612221800in",slim:"js/slim_ui.js?v=202611261230c4",tour:"js/tour.js?v=202612141520sg",bbs_css:"css/bbs.css?v=11",sg:"js/sg_room.js?v=202612271200st",sg_css:"css/sg.css?v=202612230800ux",sgdb:"/mangketmon-notes/js/sg_db.js?v=24",mkh:"js/mkh_link.js?v=202612211640sp"};</script>
+<!-- 11-03 첫 로딩 줄이기: 창을 열 때만 쓰는 모듈은 app.js 의 ensure(이름) 이 그때 불러온다 (버전은 여기서 올린다). 튜토리얼 · 관계도 · 던전(GM · 탐색 중) · 전당 · 휴대폰 · 게시판 · 둘러보기 · 그림 줄이기 -->
+<script type="application/json" id="omLazy">
+{"guide":"js/guide_ui.js?v=202612231310au","graph":"js/graph_ui.js?v=202612141730cl","dungeon":"js/dungeon_ui.js?v=202612232255gm","hall":"js/hall_ui.js?v=202612271804gn","bbs":"js/bbs_ui.js?v=202612221100nt","phone":"js/phone_ui.js?v=202612212350ow","loud":"js/loud.js?v=202612221900rv","bgmcue":"js/bgmcue.js?v=202612221800in","slim":"js/slim_ui.js?v=202611261230c4","tour":"js/tour.js?v=202612141520sg","bbs_css":"css/bbs.css?v=11","sg":"js/sg_room.js?v=202612271200st","sg_css":"css/sg.css?v=202612230800ux","sgdb":"/mangketmon-notes/js/sg_db.js?v=24","mkh":"js/mkh_link.js?v=202612211640sp"}
+</script>
+<script src="js/boot.js?v=202612291600sc"></script>
 <script src="js/config.js?v=202612060100nl"></script>
 <script src="js/store.js?v=202612230100sm"></script>
 <script src="js/report_ui.js?v=202611261230c4"></script><!-- 건의 · 제보 탭 — 오류를 일찍부터 모으려고 앞쪽에 둔다 -->
@@ -43,8 +47,7 @@ window.OM_LAZY={guide:"js/guide_ui.js?v=202612231310au",graph:"js/graph_ui.js?v=
 <script src="data/bgm.js?v=202610202310"></script>
 <script src="data/se.js?v=202611062040"></script>
 <script src="https://mangryoung.github.io/mangketmon-maker/js/fx/readymade.js?v=202612221620kb"></script><!-- fx 원본은 제작기 저장소 js/fx/ 하나뿐 (예전 사본 data/readymade.js 는 안 쓴다) -->
-<script>/* 11-05 망령 「폰에서 타입이 Bug 처럼 영어로」: 폰에서 데이터 파일 하나(const.js 등)가 받다 끊기면 번역 · 색이 통째로 빠진다 — 빠진 것만 그 자리에서 한 번 더 받는다 */
-(function(){var D=window.OM_DB||{},Q=[['const','data/const.js'],['types','data/types.js'],['moves','data/moves.js'],['traits','data/traits.js'],['items','data/items.js'],['maker','data/maker.js']],r=Date.now();for(var i=0;i<Q.length;i++)if(!D[Q[i][0]]){try{console.warn('데이터 다시 받기',Q[i][1])}catch(e){}document.write('<script src="'+Q[i][1]+'?retry='+r+'"><\/script>')}})();</script>
+<script src="js/data_retry.js?v=202612291600sc"></script>
 <script src="img/manifest.js?v=202612011900hv"></script>
 <script src="js/engine/stats.js?v=202611261715iv"></script>
 <script src="js/engine/orders.js?v=202612221815br"></script>
@@ -57,10 +60,9 @@ window.OM_LAZY={guide:"js/guide_ui.js?v=202612231310au",graph:"js/graph_ui.js?v=
 <script src="js/engine/import.js?v=202612271200st"></script>
 <script src="js/engine/battle.js?v=202612032240sm"></script>
 <script src="js/ppool.js?v=202612021545ic"></script><!-- 파티 현황: 4식 · 6령 합친 목록 + 포켓몬 (휴대폰 방 코드) -->
-<script src="https://mangryoung.github.io/mangketmon-maker/js/itemicon.js?v=202612021600ic"></script><!-- 12-02 소지품 아이콘 (제작기와 같은 파일) -->
-<script>window.MK_ITEMICON = window.MK_ITEMICON || { html: () => '', url: () => '' }; /* 제작기 사이트를 못 불러와도 그림만 빠지고 화면은 그대로 */</script>
+<script src="https://mangryoung.github.io/mangketmon-maker/js/itemicon.js?v=202612291600sc"></script><!-- 12-02 소지품 아이콘 (제작기와 같은 파일) -->
 <script src="https://mangryoung.github.io/mangketmon-maker/js/potlint.js?v=202612280904id"></script><!-- 11-14 구문 추천기: 『지령』 효과 변경의 【…】 글을 구문으로 푼다 -->
-<script src="js/battle_ui.js?v=202612281959fa"></script>
+<script src="js/battle_ui.js?v=202612291600sc"></script>
 <script src="js/stage_ui.js?v=202612062110sg"></script>
 <script src="js/sp_ui.js?v=202612132015sx"></script><!-- SP (서포터) 효과 -->
 <script src="js/pick_ui.js?v=202612212130rt"></script><!-- 바꾸기 창: 18 타입 · 종족치 ▲▼ · 폼 편집 (배틀 상세 · 시트) -->

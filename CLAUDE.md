@@ -16,6 +16,7 @@
 5. **결정 주석은 함수(또는 표) 위에.** `/* 11-26 망령 「…」: 무엇을 왜 */` 꼴로 한두 줄. 코드 줄 끝에 길게 달지 않는다. 결정 주석은 지우지 않는다(그 코드가 통째로 사라질 때만 같이 사라진다).
 6. **이름은 뜻이 보이게.** 맨 위 층 함수 · 상수는 한두 글자 이름을 새로 만들지 않는다. 같은 파일 같은 층에 같은 이름을 두 번 선언하지 않는다(뒤의 것이 앞의 것을 덮는다 — 11-26 `EVM.pot` 사고).
 7. **기능 고치기와 정리를 한 커밋에 섞지 않는다.** 정리 커밋은 「동작 그대로」여야 하고, 그렇다고 커밋 글에 적는다.
+8. **태그 속 처리기(`onclick=` · `onerror=` …)와 줄 안 `<script>` 를 쓰지 않는다**(12-29 망령 「제작물들 보안조치를 전체적으로 검토하자고」). `js/csp.js` 가 막아서 돌지 않는다 — `data-…` 를 달고 js 에서 addEventListener 로 듣는다. 바깥 주소의 js 를 새로 부르면 `js/csp.js` 의 `FROM` 에 더한다. CSP 를 `index.html` 에 `<meta>` 로 바로 적지 않는다(js 를 미리 못 받아 첫 화면이 몇 배 느려진다).
 
 ### 큰 파일은 조각에서 고친다
 - 조각으로 나눈 파일은 **조각 폴더에서 고치고** `node tools/parts.js` 로 합친 파일을 다시 만든다. **합친 파일을 직접 고치지 않는다**(다음에 만들 때 사라진다). 첫 줄에 「⚠ 만들어지는 파일」 이라고 적혀 있다.
@@ -34,7 +35,7 @@
 ### 이 저장소(웹툴 · 시뮬)에서 걸리는 것
 - **조각**: `js/battle_ui/` (21 조각 — 공격 창의 「굴리기」 · 「적용」 본체는 `141_attack_roll.js` · `142_attack_apply.js`, 창을 여는 `openAttack` 은 `14_attack.js`) → `js/battle_ui.js`, `js/sg_room/` (21 조각) → `js/sg_room.js`, `js/app/` (12 조각) → `js/app.js`, `js/rp_ui/` (15 조각) → `js/rp_ui.js` (뒤의 둘은 12-14 에 나눔). 다음으로 큰 `skill_ui.js` · `dungeon_ui.js` · `sheet_ui.js` 도 4,000줄을 넘기면 같은 방식으로 나눈다(`tools/parts.js` 의 `TARGETS` 에 한 줄 · `.prettierignore` · `eslint.config.js` 에 조각 폴더).
 - **턴 자동 처리**(12-27 · `js/battle_ui/05_owner_auto.js`): 횟수 차감 · 순서 열쇠 · 두 단계 고유 ② · 선행 발동 · 차례 공개는 트레이너마다 「맡는 창 하나」(`autoOwner`)가 한다. `battle.host`(누가 턴을 열었나)로 가르지 않고, 「했다」를 창 안 변수에 적지 않는다(배틀 상태 `pcTurn` · `ok` · `fired` · `pf` · `cmds.mons` 로만 본다). 새 자동 처리는 `AUTO` 표에 줄을 더한다.
-- **판 번호 자리**: `index.html` 의 `<script src="…?v=">` 와 `window.OM_LAZY` 표(늦게 부르는 모듈). 제작기에서 불러오는 fx · potlint 는 `index.html` 의 `mangketmon-maker/js/…?v=` 줄.
+- **판 번호 자리**: `index.html` 의 `<script src="…?v=">` 와 `#omLazy` 표(늦게 부르는 모듈 — `js/boot.js` 가 읽어 `window.OM_LAZY` 로 둔다). 제작기에서 불러오는 fx · potlint 는 `index.html` 의 `mangketmon-maker/js/…?v=` 줄.
 - **시뮬이 웹툴 원문에 기대는 곳** — 아래를 건드리면 시뮬도 같이 본다:
   - `sim/lib/webtool.js` `PATCH`: `battle_ui.js` 에 끼워 넣는 자리 다섯(`function askYes(q, yes, no) {` · `function uiCtx(b, self, name, area) {` · `function openAttack(mid, opt) {` · `function attackRoll(AENV) {` · 끝의 `return { illuMask, concealLog,`). 못 찾으면 시뮬이 오류로 멈춘다.
   - `sim/lib/webtool.js` `NAMES`: 시뮬이 이름으로 꺼내 쓰는 battle_ui 안쪽 함수 · 상수. **이름을 바꾸거나 지우기 전에 여기서 검색.** (eslint 가 「안 쓴다」고 해도 여기 있으면 쓰는 것 — 예: `semiOf`)

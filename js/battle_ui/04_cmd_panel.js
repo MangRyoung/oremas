@@ -305,7 +305,7 @@
       if (!sameTurn(pk.turn, ctx().b.turn)) return;
       el.innerHTML = `<div class="chip" style="border-color:var(--yel);padding:4px 10px">타임 결과 · ${esc(pk.name)}: <b>${esc(pk.text)}</b></div>`;
     });
-    return `<form id="cmdForm" class="cmdpanel" onsubmit="return false"><div id="peekbox"></div><div class="cmdtitle">지시 입력 <span class="dim small">${phase === 0 ? '지시 준비 페이즈' : '지금은 ' + ['', '턴 개시', '행동 순서', '행동 처리', '', '턴 종료'][phase] + ' — 입력은 저장만 된다'}</span></div>${blocks}</form>`;
+    return `<form id="cmdForm" class="cmdpanel"><div id="peekbox"></div><div class="cmdtitle">지시 입력 <span class="dim small">${phase === 0 ? '지시 준비 페이즈' : '지금은 ' + ['', '턴 개시', '행동 순서', '행동 처리', '', '턴 종료'][phase] + ' — 입력은 저장만 된다'}</span></div>${blocks}</form>`;
   }
   function fsum(L) {
     L = (L || []).filter(Boolean);
@@ -347,6 +347,7 @@
   function bindCmdForm(form, c) {
     const bnd = !form._bnd;
     form._bnd = 1; /* 11-03: 같은 요소를 다시 묶을 때(render 가 옛 폼을 되붙임) addEventListener 는 한 번만 */
+    form.onsubmit = e => e.preventDefault(); /* 칸에서 Enter 를 눌러도 화면이 새로 열리지 않게 */
     form.querySelectorAll('.cmdt').forEach(blk => {
       const tid = blk.dataset.tid;
       const cur = CMD[tid];
