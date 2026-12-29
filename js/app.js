@@ -3702,6 +3702,20 @@
     window.OM_CUTIN.seal({ name, use: 1, left, shape: sealShapeOf(name) });
     if (master) toast(`${name}: 남은 령주 ${left - 1}획`);
   }
+  /* 12-29 망령 「GM 이라 PL 령주를 테스트할 수 없는데 테스트용 령주」: 「/령주 시험 [이름]」 은 그 이름의 문양으로 제 화면에만 띄운다.
+     획은 이 창에서만 세고(새로고침하면 3획) 마스터의 진짜 획은 건드리지 않는다. 「/령주 시험 충전」 = 다시 3획 */
+  let sealTestLeft = SEAL_MAX;
+  function commandSealTest(name) {
+    if (ST.role !== 'gm') return toast('/령주 시험 은 GM 만');
+    if (name === '충전') {
+      sealTestLeft = SEAL_MAX;
+      return toast(`시험용 령주: 남은 ${SEAL_MAX}획`);
+    }
+    if (!sealTestLeft) return toast('시험용 령주: 남은 획이 없다 — 「/령주 시험 충전」 하면 다시 3획');
+    window.OM_CUTIN.seal({ name: name || '시험', use: 1, left: sealTestLeft, shape: sealShapeOf(name) }, true);
+    sealTestLeft -= 1;
+    toast(`시험용 령주: 남은 ${sealTestLeft}획 (나만 보임)`);
+  }
   /* GM 만: 「/령주 충전 [이름] [획]」 = 더하기(획을 안 쓰면 3획으로 가득) · 「/령주 지정 [이름] 획」 = 남은 획을 그 수로. 이름을 안 쓰면 지금 화자 */
   function commandSealFill(verb, rest) {
     if (ST.role !== 'gm') return toast(`/령주 ${verb} 은 GM 만`);
@@ -3787,6 +3801,8 @@
         commandSeal();
       } else if ((m = t.match(/^\/령주\s+(충전|지정)(.*)$/))) {
         commandSealFill(m[1], m[2]);
+      } else if ((m = t.match(/^\/령주\s+시험(?:\s+(.+))?$/))) {
+        commandSealTest((m[1] || '').trim());
       } else if ((m = t.match(/^\/보구(?:\s+(.+))?$/))) {
         /* 12-13 망령 「/보구 (서번트 이름) 하면 미리 설정한 보구 일러스트」: 그림은 「✎ 표정」 창의 보구 칸 (rp_ui nobleFire) */
         if (window.OM_RP_UI && window.OM_RP_UI.nobleFire) window.OM_RP_UI.nobleFire((m[1] || '').trim());
