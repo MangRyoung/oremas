@@ -77,6 +77,7 @@ body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{dis
 </style>
 <link rel="stylesheet" href="../css/cut.css?v=202612281720rt">
 <link rel="stylesheet" href="../css/cut_batch.css?v=202612290010bt">
+<link rel="stylesheet" href="../css/imgbox.css?v=202612302200ib">
 </head>
 <body>
 <main>
@@ -85,6 +86,7 @@ body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{dis
       <button type="button" role="tab" data-uptab="cutter" aria-selected="true">포트레이트 따기</button>
       <button type="button" role="tab" data-uptab="upBgm" aria-selected="false">BGM · 파일 올리기</button>
       <button type="button" role="tab" data-uptab="upBox" aria-selected="false">받은 것<span id="upBoxN"></span></button>
+      <button type="button" role="tab" data-uptab="imgBox" aria-selected="false" hidden>내 이미지</button>
       <button type="button" role="tab" data-uptab="upBatch" aria-selected="false">폴더 통째로 배경 지우기</button>
     </nav>
   </header>
@@ -98,6 +100,7 @@ body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{dis
   <section class="panel" id="cutter"></section>
   <section class="panel" id="upBgm" hidden></section>
   <section class="panel" id="upBox" hidden></section>
+  <section class="panel" id="imgBox" hidden></section>
   <div id="upBatch" hidden></div>
 </main>
 <script src="../js/standee.js?v=202612250730up"></script>
@@ -110,6 +113,10 @@ body.tool{padding:0 8px} body.tool main{padding-block:8px 32px} body.tool h1{dis
 <script src="../js/up_page.js?v=202612250825up"></script>
 <script src="../js/cut_check.js?v=202612290010bt"></script>
 <script src="../js/cut_batch.js?v=202612290010bt"></script>
+<script src="../js/dcauth.js?v=202612300857en"></script>
+<script src="../js/store.js?v=202612291610ok"></script>
+<script src="../js/imgbox_data.js?v=202612302200ib"></script>
+<script src="../js/imgbox.js?v=202612302200ib"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -137,7 +144,7 @@ async function toWebtool(make){
   for (const f of await make()) await window.OM_INBOX.add({ kind: 'image', title: f.name, blob: f.blob });
   if (win) win.location = '../inbox.html'; else CUT.msg('작은 창이 막혔어요. 주소창 오른쪽에서 팝업을 허용하고 다시 눌러 주세요.', 'err');
 }
-const TABS = ['cutter', 'upBgm', 'upBox', 'upBatch'];
+const TABS = ['cutter', 'upBgm', 'upBox', 'upBatch', 'imgBox'];
 let showTab = () => {};
 async function toBox(make){
   let n = 0;
@@ -146,7 +153,7 @@ async function toBox(make){
   UP.showBox();
 }
 const CUT = window.OM_CUT.mount($('cutter'), { ls, open(){ showTab('cutter'); }, isOpen: () => !$('cutter').hidden, dropTarget, send: EMBED || AUTO ? null : TOOL ? toBox : toWebtool, keep: !EMBED && !AUTO });
-let UP = null;
+let UP = null, IMGS = null;
 if (AUTO) document.body.classList.add('embed');
 else if (!EMBED){
   UP = window.OM_UP.mount({ ls, tool: TOOL, dropTarget });
@@ -157,10 +164,27 @@ else if (!EMBED){
     $('upTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.uptab === id ? 'true' : 'false'));
     if (id === 'upBgm') UP.help();
     if (id === 'upBox') UP.showBox();
+    if (id === 'imgBox' && IMGS) IMGS.show();
   };
   $('upTabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.uptab); };
-  if (TABS.includes(ARG.get('tab'))) showTab(ARG.get('tab'));
+  if (TABS.includes(ARG.get('tab')) && ARG.get('tab') !== 'imgBox') showTab(ARG.get('tab'));
+  openImgs();
 }
+// 12-30 망령 「이렇게 이미지 관리 시스템 만들어두면」: 「내 이미지」 탭은 관리자 계정에게만. 제작기는 이 탭만 따로 띄운다(?tool=maker&tab=imgBox)
+async function openImgs(){
+  const asked = ARG.get('tab') === 'imgBox';
+  const me = await window.OM_DC.me().catch(() => null);
+  if (asked && TOOL === 'maker') $('upTabs').hidden = true;
+  if (me && me.admin){
+    IMGS = window.OM_IMGBOX.mount($('imgBox'), { tool: TOOL });
+    $('upTabs').querySelector('[data-uptab="imgBox"]').hidden = false;
+  } else if (asked){
+    $('imgBox').innerHTML = '<h2>내 이미지</h2><p class="muted">그림 정리는 관리자 계정으로 로그인해야 열려요.</p><div></div>';
+    window.OM_DC.strip($('imgBox').lastElementChild, { tab: true });
+  }
+  if (asked) showTab('imgBox');
+}
+window.OM_DC.onChange(() => { if (UP && !IMGS) openImgs(); });
 
 // ---------- 도구 안에 띄웠을 때(?embed=1): 같은 사이트의 바깥 창과만 말한다
 if (EMBED){
