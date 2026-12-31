@@ -85,6 +85,30 @@ window.OM_PPOOL = (() => {
     const M = b.mons || {};
     return M[mid] || Object.values(M).find(x => x && x.rid === mid) || null;
   };
+  /* 12-31 망령 「4식 6령 혼합은 던전 탐사/배틀 중인 멤버끼리만」: 지금 나가 있는 사람들 — 배틀 중이면 배틀에 올라간 트레이너, 던전 탐사 중이면 그 일행(미참여 빼고).
+     둘 다 아니면 null. mix = 서로의 4식 · 6령을 빌려 쓰는 자리인가(던전만 — 보통 배틀은 각자 것) */
+  const rosterIds = t => [t.id, t.srcTid, ...(t.mates || []).map(m => m && m.id)].filter(Boolean);
+  function outing() {
+    const b = B();
+    if (b) return { mix: !!(b.dg || b.ordPool), ids: Object.entries(b.trainers || {}).flatMap(([id, t]) => [id, ...rosterIds(t || {})]) };
+    const DG = window.OM_DG_UI;
+    const d = DG && DG.cur && DG.cur();
+    return d ? { mix: true, ids: DG.party(d).filter(id => !A().sitsOut(RT()[id])) } : null;
+  }
+  /* 모자란 4식 · 6령을 대신 내 줄 사람들 (패널티 차감). 배틀이면 같은 진영 — 던전 밖 배틀은 그중 같은 파티 코드만 */
+  function mixWith(tid) {
+    const b = B();
+    if (!b) {
+      const ids = (outing() || {}).ids || [];
+      return ids.includes(tid) ? ids.filter(id => id !== tid) : [];
+    }
+    const T = b.trainers || {};
+    const host = Object.keys(T).find(id => id === tid || rosterIds(T[id] || {}).includes(tid));
+    const side = Object.values(b.sides || {}).find(s => ((s || {}).trainers || []).includes(host));
+    if (!side) return [];
+    const same = id => b.dg || b.ordPool || (codeOf(tid) && codeOf(T[id].srcTid || id) === codeOf(tid));
+    return side.trainers.filter(id => id !== host && T[id] && same(id));
+  }
   /* 한 사람의 4식 · 6령: [{tid, kind, key, name, left, max}] — max = 제작한 값(가득) */
   function itemsOf(tid) {
     const t = RT()[tid];
@@ -112,13 +136,18 @@ window.OM_PPOOL = (() => {
     return out;
   }
   function stat(code, me) {
-    const M = members(code, me);
+    const all = members(code, me);
+    const out = outing();
+    const on = out ? all.filter(id => out.ids.includes(id)) : [];
+    const M = on.length ? on : all;
     const it = M.flatMap(itemsOf);
     const sum = (kind, f) => it.filter(x => x.kind === kind).reduce((a, x) => a + x[f], 0);
     return {
       code,
       n: M.length,
       members: M,
+      away: all.filter(id => !M.includes(id)) /* 구경하는 파티원 — 합계에 안 든다 */,
+      mix: !!on.length && out.mix,
       items: it,
       o: sum('order', 'left'),
       o0: sum('order', 'max'),
@@ -190,16 +219,16 @@ window.OM_PPOOL = (() => {
     const lab = kind === 'order' ? '4식' : '6령';
     const left = kind === 'order' ? s.o : s.c,
       max = kind === 'order' ? s.o0 : s.c0;
-    return `<div class="pp-sec ${kind === 'order' ? 'o' : 'c'}"><div class="pp-h"><b>공용 ${lab}</b><span class="pp-n ${left ? '' : 'z'}">${left}<small>/${max}</small></span></div>
+    return `<div class="pp-sec ${kind === 'order' ? 'o' : 'c'}"><div class="pp-h"><b>${s.mix ? '공용' : '파티'} ${lab}</b><span class="pp-n ${left ? '' : 'z'}">${left}<small>/${max}</small></span></div>
    ${L.length ? `<div class="pp-list">${L.map(g => `<div class="pp-it ${g.left ? '' : 'z'}"><span class="pp-nm">『${esc(g.name)}』</span><span class="pp-cnt">${g.left}<small>/${g.max}</small></span><span class="pp-who">${g.who.map(x => `<span class="${x.left ? '' : 'z'}" title="${esc(tName(x.tid))} ${x.left}/${x.max}">${esc(tName(x.tid))}<span class="pp-pip">${pips(x.left, x.max)}</span></span>`).join('')}</span></div>`).join('')}</div>` : `<div class="pp-empty">아직 ${lab}이 없다 — 제작기 시트의 지시 체계</div>`}</div>`;
   }
   function monHTML(s) {
     return `<div class="pp-sec m"><div class="pp-h"><b>포켓몬 현황</b>${B() ? '<span class="pp-tag">배틀 중 값</span>' : ''}</div>
-   ${s.members
+   ${[...s.members, ...s.away]
      .map(tid => {
        const L = monsOf(tid);
        const up = L.filter(m => !m.dead).length;
-       return `<div class="pp-tr"><div class="pp-trh"><b>${esc(tName(tid))}</b><small>${up}/${L.length}</small></div>
+       return `<div class="pp-tr"><div class="pp-trh"><b>${esc(tName(tid))}</b>${s.away.includes(tid) ? '<span class="pp-tag">구경</span>' : ''}<small>${up}/${L.length}</small></div>
     ${
       L.length
         ? L.map(m => {
@@ -213,12 +242,18 @@ window.OM_PPOOL = (() => {
      })
      .join('')}</div>`;
   }
+  /* 누구 것이 섞이는지 한 줄 */
+  function mixHTML(s) {
+    if (s.away.length)
+      return `<div class="pp-mix">구경 중: <b>${s.away.map(id => esc(tName(id))).join(' · ')}</b> — 4식 · 6령은 지금 나가 있는 사람 것만 합쳤다</div>`;
+    return s.mix ? '' : '<div class="pp-mix">4식 · 6령은 던전에 같이 들어간 사람끼리만 나눠 쓴다</div>';
+  }
   /* 파티 한 덩어리 전부 (opt.only = 'ord' | 'mon') */
   function html(code, opt) {
     opt = opt || {};
     const s = stat(code, opt.me);
     if (!s.n) return '<div class="pp-empty">이 방 코드의 파티원이 없다</div>';
-    return `<div class="pp">${opt.only === 'mon' ? '' : ordHTML(s, 'order') + ordHTML(s, 'command')}${opt.only === 'ord' ? '' : monHTML(s)}</div>`;
+    return `<div class="pp">${opt.only === 'mon' ? '' : mixHTML(s) + ordHTML(s, 'order') + ordHTML(s, 'command')}${opt.only === 'ord' ? '' : monHTML(s)}</div>`;
   }
   /* 짧은 요약 줄 (던전 PT 패널 맨 위) */
   function chip(code, me) {
@@ -227,5 +262,5 @@ window.OM_PPOOL = (() => {
     const alive = up.filter(m => !m.dead).length;
     return `<span>4식 <b class="${s.o ? '' : 'z'}">${s.o}</b>/${s.o0}</span><span>6령 <b class="${s.c ? '' : 'z'}">${s.c}</b>/${s.c0}</span><span>포켓몬 <b class="${alive ? '' : 'z'}">${alive}</b>/${up.length}</span>`;
   }
-  return { codeOf, members, codesOf, itemsOf, maxOf, fullOf, stat, group, monsOf, monStats, html, chip };
+  return { codeOf, members, codesOf, mixWith, itemsOf, maxOf, fullOf, stat, group, monsOf, monStats, html, chip };
 })();

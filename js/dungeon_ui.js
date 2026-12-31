@@ -182,7 +182,7 @@ window.OM_DG_UI = (() => {
   const stKo = k => ((((window.OM_DB || {}).states || {}).st || {})[k] || {}).ko || k;
   function party(d) {
     const tr = RO().trainers || {};
-    const ids = d && d.pt ? Object.keys(d.pt) : Object.keys(SEATS()).filter(id => tr[id]);
+    const ids = d && d.pt ? Object.keys(d.pt) : Object.keys(SEATS()).filter(id => tr[id] && !A().sitsOut(tr[id]));
     return ids.filter(id => tr[id]).sort((a, b) => (tr[a].ord || 0) - (tr[b].ord || 0));
   }
   function monHp(m) {
@@ -204,7 +204,7 @@ window.OM_DG_UI = (() => {
       tr = RO().trainers || {},
       ms = RO().mons || {},
       n = WN(d);
-    if (!ids.length) return gm() ? '<div class="dgpt-empty">일행이 없다 — 좌석에 트레이너가 앉거나 던전 탭 「일행 편성」</div>' : '';
+    if (!ids.length) return gm() ? '<div class="dgpt-empty">일행이 없다 — 던전 탭 「일행 편성」에서 고른다</div>' : '';
     return (
       poolHTML(d) +
       ids
@@ -1513,14 +1513,7 @@ window.OM_DG_UI = (() => {
         s = b.dataset.s,
         dd = all()[id];
       if (!dd || !R(dd)[s]) return;
-      const p = P0(id);
-      if (
-        await upd({ field: { mode: 'dungeon', did: id, t: Date.now() }, [p + 'at']: s, [p + 'r/' + s + '/s']: 1, [p + 'al']: alOn(dd) ? AL0 : 0 })
-      ) {
-        notice(`⚔ 던전 진입 — ${dd.n || '던전'}${alOn(dd) ? ` · 경계도 ${AL0}%` : ''}`);
-        skStart(dd);
-      }
-      return;
+      return enter(id, s, '', true);
     }
     if (!d) return;
     if (k === 'exit') {
@@ -3220,24 +3213,71 @@ window.OM_DG_UI = (() => {
         A().toast(sel.length ? `동행: ${sel.map(id => ms[id].name).join(' · ')}` : '동행 포켓몬을 모두 뺐다');
     };
   }
-  /* 일행 편성 (GM): 비우면 좌석 트레이너 전원 */
-  function ptSet(d) {
+  /* 일행 고르는 창 — 고른 id 목록, 되돌리기면 null, 그냥 닫으면 undefined */
+  function ptPick(o) {
     const tr = RO().trainers || {},
       seats = SEATS(),
-      cur0 = new Set(party(d));
-    const ids = Object.keys(tr).sort((a, b) => (tr[a].ord || 0) - (tr[b].ord || 0));
-    const m = A().openModal(
-      `<div class="mhead"><h2>일행 편성</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small dim" style="margin:0 0 8px">야생 조우 때 좌측에 서는 트레이너. 동행 NPC 를 넣거나 빠진 플레이어를 뺄 때.</p><ul class="pick">${ids.map(id => `<li><label class="row" style="gap:8px;flex:1"><input type="checkbox" value="${H(id)}" ${cur0.has(id) ? 'checked' : ''}><b>${H(tr[id].name || id)}</b>${seats[id] ? '<span class="tag">좌석</span>' : ''}</label></li>`).join('')}</ul><div class="row" style="margin-top:10px"><button class="btn ghost" id="dgPtDef">좌석 트레이너로 되돌리기</button><span class="sp"></span><button class="btn pri" id="dgPtOk">정하기</button></div>`
-    );
-    m.querySelector('#dgPtDef').onclick = async () => {
-      A().closeModal();
-      await upd({ [P0(d.id) + 'pt']: null });
-    };
-    m.querySelector('#dgPtOk').onclick = async () => {
-      const v = [...m.querySelectorAll('input[type=checkbox]:checked')].map(x => x.value);
-      A().closeModal();
-      await upd({ [P0(d.id) + 'pt']: v.length ? Object.fromEntries(v.map(x => [x, 1])) : null });
-    };
+      cur0 = new Set(o.on);
+    const ids = Object.keys(tr)
+      .filter(id => !tr[id].wild || cur0.has(id))
+      .sort((a, b) => cur0.has(b) - cur0.has(a) || (tr[a].ord || 0) - (tr[b].ord || 0));
+    const tags = id =>
+      [A().online(id) ? '접속 중' : seats[id] ? '좌석' : '', A().sitsOut(tr[id]) ? '미참여' : '', PP() ? PP().codeOf(id) : '']
+        .filter(Boolean)
+        .map(x => `<span class="tag">${H(x)}</span>`)
+        .join('');
+    /* 휴대폰 파티째 고르기 (미참여는 빼고) */
+    const codes = PP() ? PP().codesOf(ids) : [];
+    const ofCode = c => ids.filter(id => PP().codeOf(id) === c && !A().sitsOut(tr[id]));
+    const codeBar = codes.length
+      ? `<div class="row dgpt-codes">${codes.map(c => `<button type="button" class="btn sm" data-ptcode="${H(c)}">${H(c)} <small>${ofCode(c).length}명</small></button>`).join('')}</div>`
+      : '';
+    return new Promise(res => {
+      const m = A().openModal(
+        `<div class="mhead"><h2>${H(o.title)}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small dim" style="margin:0 0 8px">${H(o.help)}</p>${codeBar}<ul class="pick">${ids.map(id => `<li><label class="row" style="gap:8px;flex:1"><input type="checkbox" value="${H(id)}" ${cur0.has(id) ? 'checked' : ''}><b>${H(tr[id].name || id)}</b>${tags(id)}</label></li>`).join('')}</ul><div class="afoot">${o.reset ? '<button class="btn ghost" id="dgPtDef">좌석 트레이너로 되돌리기</button>' : ''}<span class="small dim" id="dgPtN"></span><span class="sp"></span><button class="btn pri" id="dgPtOk">${H(o.ok)}</button></div>`
+      );
+      const picked = () => [...m.querySelectorAll('input[type=checkbox]:checked')].map(x => x.value);
+      const count = () => (m.querySelector('#dgPtN').textContent = `${picked().length}명`);
+      const done = v => {
+        A().closeModal();
+        res(v);
+      };
+      count();
+      m.addEventListener('change', count);
+      m.querySelectorAll('[data-ptcode]').forEach(b =>
+        b.addEventListener('click', () => {
+          const L = ofCode(b.dataset.ptcode);
+          m.querySelectorAll('input[type=checkbox]').forEach(x => (x.checked = L.includes(x.value)));
+          count();
+        })
+      );
+      m.querySelector('[data-x]').addEventListener('click', () => res(undefined));
+      if (o.reset) m.querySelector('#dgPtDef').onclick = () => done(null);
+      m.querySelector('#dgPtOk').onclick = () => (picked().length ? done(picked()) : A().toast('한 명은 골라야 한다'));
+    });
+  }
+  const ptMap = ids => (ids ? Object.fromEntries(ids.map(x => [x, 1])) : null);
+  /* 일행 편성 (GM): 되돌리면 좌석 트레이너 전원 */
+  async function ptSet(d) {
+    const v = await ptPick({
+      title: '일행 편성',
+      help: '던전을 탐사하고 야생 조우 때 좌측에 서는 트레이너. 4식 · 6령은 이 사람들끼리만 섞인다.',
+      on: party(d),
+      ok: '정하기',
+      reset: true
+    });
+    if (v !== undefined) await upd({ [P0(d.id) + 'pt']: ptMap(v) });
+  }
+  /* 12-31 망령 「파티에서 구경하러 참가한 애도 배틀에서 지시 4식 6령이 반입되고 있는거 같네」: 일행을 안 정하면 좌석에 앉은 모두가 일행이 됐다 → 들어갈 때마다 누가 가는지 고른다.
+    처음에는 접속 중인 자리(미참여 빼고)를, 한 번 정한 던전은 그 일행을 골라 둔다 */
+  function ptEnter(d) {
+    const here = party(Object.assign({}, d, { pt: null })).filter(t => A().online(t));
+    return ptPick({
+      title: `${d.n || '던전'} — 누가 들어가나`,
+      help: '구경만 하는 사람은 빼 둔다. 고른 사람끼리만 배틀에 나가고 4식 · 6령을 나눠 쓴다. 들어간 뒤에도 「일행 편성」에서 바꾼다.',
+      on: d.pt ? party(d) : here,
+      ok: '들어간다'
+    });
   }
   /* ---------- 야생 조우 → 배틀 (app.js encounter) · 돌아오기 ---------- */
   async function startEnc(d, rid0) {
@@ -3410,26 +3450,32 @@ window.OM_DG_UI = (() => {
   function list() {
     return Object.entries(all()).map(([id, d]) => ({ id, n: d.n || '이름 없는 던전', rooms: Object.keys(R(d)).length, opts: startOptions(d) }));
   }
-  async function enter(id, s, from) {
+  /* keep = 던전 탭의 단추 — 휴식 올림 · 보스 내림 · 길잡이 값을 남긴 채 이어 들어간다 */
+  async function enter(id, s, from, keep) {
     const d = all()[id];
     if (!d || !gm()) return false;
     const o = startOptions(d);
     s = s && R(d)[s] ? s : (o[0] || [])[0];
     if (!s) return (A().toast('던전에 방이 없다 — 던전 관리에서 만든다'), false);
+    const who = await ptEnter(d);
+    if (!who) return false;
+    const pt = ptMap(who);
     const p = P0(id);
     if (
       await upd({
         field: { mode: 'dungeon', did: id, t: Date.now() },
+        [p + 'pt']: pt,
         [p + 'at']: s,
         [p + 'r/' + s + '/s']: 1,
         [p + 'al']: alOn(d) ? AL0 : 0,
-        [p + 'restUp']: null,
-        [p + 'bossDn']: null,
-        [p + 'guide']: null
+        ...(keep ? {} : { [p + 'restUp']: null, [p + 'bossDn']: null, [p + 'guide']: null })
       })
     ) {
-      notice(`⚔ 던전 진입 — ${d.n || '던전'}${from ? ' (' + from + ')' : ''}${alOn(d) ? ` · 경계도 ${AL0}%` : ''}`);
-      skStart(d);
+      const T = RO().trainers || {};
+      notice(
+        `⚔ 던전 진입 — ${d.n || '던전'}${from ? ' (' + from + ')' : ''}${alOn(d) ? ` · 경계도 ${AL0}%` : ''}\n일행: ${who.map(t => (T[t] || {}).name || t).join(' · ')}`
+      );
+      skStart(Object.assign({}, d, { pt }));
       return true;
     }
     return false;

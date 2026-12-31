@@ -890,18 +890,8 @@ window.OM_SKILL_UI = (() => {
       L.push(done ? `포텐셜 횟수 −${done}` : '포텐셜 횟수 차감할 것이 없다');
     }
     if (+sub.oo > 0 || +sub.oc > 0) {
-      /* 판정한 트레이너 먼저, 모자라면 일행(탐색 중인 던전의 일행 → 휴대폰 파티)에서 */ let mem = [tid];
-      try {
-        const DG = window.OM_DG_UI,
-          PP = window.OM_PPOOL;
-        const d = DG && DG.cur && DG.cur();
-        const dp = d && DG.party ? DG.party(d) : [];
-        if (dp.includes(tid)) mem = [tid, ...dp.filter(x => x !== tid)];
-        else if (PP) {
-          const c = PP.codeOf(tid);
-          if (c) mem = [tid, ...PP.members(c, tid).filter(x => x !== tid)];
-        }
-      } catch (e) {}
+      /* 판정한 트레이너 먼저, 모자라면 같이 던전 · 배틀에 나가 있는 일행에서 (구경하는 사람 것은 안 쓴다) */
+      const mem = [tid, ...window.OM_PPOOL.mixWith(tid)];
       for (const [pre, n0, lab] of [
         ['order_', +sub.oo || 0, '4식'],
         ['command_', +sub.oc || 0, '6령']
