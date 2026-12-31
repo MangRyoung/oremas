@@ -683,9 +683,13 @@
     const out = aw.length > 1 ? aw.find(id => ms[id].awaken === 'c') || aw[aw.length - 1] : '';
     return L.filter(id => (aw.includes(id) && id !== out) || id === t.twoSub);
   }
-  /* 지금 들고 가는 4식 · 6령 종류: 휴대폰에서 고른 것(pickMine · 12-31) → 제작기 「2체 기준」에서 고른 것(서브로 바꿔 나가도 2체라 같다). 안 골랐으면 null */
+  /* 12-31 망령 「4식 6령은 2체 배틀 3체 배틀일 때의 세팅도 가능한거지?」: 휴대폰에서 고른 것은 2체용 · 3체용을 따로 둔다 — roster.trainers.<id>.pickN = {2: {o, c}, 3: {o, c}} */
+  function pickSlot(t, n) {
+    return n === 3 || t.solo === 3 ? 3 : 2;
+  }
+  /* 지금 들고 가는 4식 · 6령 종류: 휴대폰에서 고른 것(pickN) → 제작기 「2체 기준」에서 고른 것(서브로 바꿔 나가도 2체라 같다). 안 골랐으면 null */
   function twoPickOf(t) {
-    const base = t.pickMine || t.twoPick0 || t.twoPick;
+    const base = (t.pickN || {})[pickSlot(t, twoPids(t).length)] || t.twoPick0 || t.twoPick;
     return base ? { o: [...(base.o || [])], c: [...(base.c || [])] } : null;
   }
   /* 단추 한 번에 한 칸씩: 6체 → 2체(각성체만) → 2체(서브 ① 로 교체) → 2체(서브 ② 로 교체) → 6체 */
@@ -785,7 +789,7 @@
       two: v.two || null,
       twoSub: next.twoSub || null,
       team: next.team || null,
-      pickMine: next.pickMine || null,
+      pickN: next.pickN || null,
       twoPick: v.twoPick,
       orderCount: v.orderCount,
       twoSave: v.twoSave
@@ -794,21 +798,30 @@
     const ok = await setMany(Object.keys(put).map(k => [['roster', 'trainers', tid, k], put[k]]));
     return ok === false ? null : v;
   }
-  /* 휴대폰 「내 편성」 저장: ids = 데려갈 포켓몬(빈 목록 = 미참여), pick = 들고 갈 4식 · 6령 {o, c}(적은 편성 · 1인 기준 시트일 때만).
+  /* 휴대폰 「내 편성」 저장: ids = 데려갈 포켓몬(빈 목록 = 미참여), picks = 2체용 · 3체용 4식 · 6령(pickN 꼴).
      전부 고르면 목록을 남기지 않아 나중에 늘어난 포켓몬도 저절로 든다 */
-  async function setTeam(tid, ids, pick) {
+  async function setTeam(tid, ids, picks) {
     const t = roster().trainers[tid];
     if (!t || !ownTrainer(tid)) return false;
     const all = (t.pids || []).filter(id => (roster().mons || {})[id]);
     const team = all.filter(id => ids.includes(id));
     const two = teamPicks(t, team.length);
-    const next = Object.assign({}, t, { two, twoSub: '', team: team.length === all.length && !two ? null : team });
-    if (two && pick) next.pickMine = pick;
+    const next = Object.assign({}, t, { two, twoSub: '', team: team.length === all.length && !two ? null : team, pickN: picks || t.pickN });
     if (two && !t.two && t.solo) next.orderCount = soloRefill(t);
     if (!(await saveTeam(tid, next))) return false;
     const what = team.length ? `${team.length}체 편성 (${team.map(id => roster().mons[id].name).join(' · ')})` : '미참여';
     sysLog(`${t.name} — ${what}`, 'battle');
     toast(`${t.name} — ${team.length ? team.length + '체로 정했다' : '이번엔 미참여'}`);
+    renderScene();
+    return true;
+  }
+  /* 편성은 그대로 두고 2체용 · 3체용 4식 · 6령만 정한다 */
+  async function setPicks(tid, picks) {
+    const t = roster().trainers[tid];
+    if (!t || !ownTrainer(tid)) return false;
+    if (!(await saveTeam(tid, Object.assign({}, t, { pickN: picks })))) return false;
+    sysLog(`${t.name} — 들고 갈 4식 · 6령을 다시 골랐다`, 'battle');
+    toast(`${t.name} — 4식 · 6령을 정했다`);
     renderScene();
     return true;
   }
@@ -825,8 +838,8 @@
     return oc;
   }
   /* 휴대폰에서 지령 종류(협회식 · 십계 …) 바꾸기: 지시 랭크에 맞는 계열로 다시 채우되, 전에도 있던 항목은 남은 횟수를 잇고 각성체 대가로 뺀 항목은 0회.
-     pick = 새 계열에 맞춰 다시 고른 것(고르는 편성일 때) */
-  async function setOrderKind(tid, preset, pick) {
+     picks = 새 계열에 맞춰 다시 고른 2체용 · 3체용 */
+  async function setOrderKind(tid, preset, picks) {
     const t = roster().trainers[tid];
     if (!t || !ownTrainer(tid)) return false;
     const PP = window.OM_PPOOL;
@@ -836,7 +849,7 @@
     const full = PP.fullOf(next);
     next.orderCount = {};
     for (const k of Object.keys(full)) next.orderCount[k] = was[k] && full[k] ? Math.min(full[k], +left[k] || 0) : full[k];
-    next.pickMine = pick || null;
+    next.pickN = picks || null;
     const ks = ['commandStyle', 'orderStyle', 'orderBase', 'orderPreset', 'orderType'];
     if (!(await saveTeam(tid, next, ks))) return false;
     sysLog(`${t.name} — 지령 종류를 「${window.OM_ORDERS.presetName(preset)}」(으)로 바꿨다`, 'battle');

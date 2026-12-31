@@ -69,6 +69,8 @@
     twoPids,
     twoApply,
     twoPickOf,
+    pickSlot,
+    setPicks,
     twoLabel,
     cycleTwo,
     teamOf,

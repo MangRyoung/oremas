@@ -70,3 +70,5 @@ html:not(#_) .phone-modal .pht-card.on{outline:3px solid var(--pg);outline-offse
 /* 고르는 동안 아래에 붙는 줄 */
 html:not(#_) .phone-modal .pht-bar{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:8px;margin:0 -14px -16px;padding:10px 14px;background:var(--pp);border-top:1px solid var(--pl)}
 html:not(#_) .phone-modal .pht-bar span{flex:1;min-width:0;font-size:12.5px;line-height:1.35;word-break:keep-all}
+html:not(#_) .phone-modal .pht-seg.sub{margin-top:8px}
+html:not(#_) .phone-modal .pht-seg.sub button{min-height:32px;font-size:12.5px}

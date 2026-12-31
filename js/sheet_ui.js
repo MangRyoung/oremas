@@ -2346,7 +2346,7 @@ window.OM_SHEET_UI = (() => {
     });
   }
   /* 12-31 휴대폰 「내 편성」(app.js setTeam)은 제작기 동기화 뒤에도 잇는다: 데려갈 포켓몬(team — 1인 기준 시트가 전부 데려가던 중이면 늘어난 포켓몬까지)과
-     고른 4식 · 6령(pickMine — 제작기에서 지시 체계를 바꿨으면 제작기 것을 따르고 버린다) */
+     고른 4식 · 6령(pickN — 제작기에서 지시 체계를 바꿨으면 제작기 것을 따르고 버린다) */
   function keepTeam(trainer, old, mo) {
     if (Array.isArray(old.team)) {
       const now = trainer.pids || [];
@@ -2354,7 +2354,7 @@ window.OM_SHEET_UI = (() => {
       const team = all && old.team.length ? now.slice() : now.filter(id => old.team.includes(id));
       if (team.length || !old.team.length) trainer.team = team;
     }
-    if (old.pickMine && (!mo || ordSig(mo, trainer) === old.mkOrdSig)) trainer.pickMine = old.pickMine;
+    if (old.pickN && (!mo || ordSig(mo, trainer) === old.mkOrdSig)) trainer.pickN = old.pickN;
   }
   /* 제작기 지시 체계가 지난번과 같은지 견주는 글. 11-01: 지시 D 새 계열(9 · 10)은 제작기 설정이 같아도 한 번 다시 채운다 */
   function ordSig(mo, trainer) {
