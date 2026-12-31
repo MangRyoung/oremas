@@ -3213,70 +3213,35 @@ window.OM_DG_UI = (() => {
         A().toast(sel.length ? `동행: ${sel.map(id => ms[id].name).join(' · ')}` : '동행 포켓몬을 모두 뺐다');
     };
   }
-  /* 일행 고르는 창 — 고른 id 목록, 되돌리기면 null, 그냥 닫으면 undefined */
-  function ptPick(o) {
-    const tr = RO().trainers || {},
-      seats = SEATS(),
-      cur0 = new Set(o.on);
-    const ids = Object.keys(tr)
-      .filter(id => !tr[id].wild || cur0.has(id))
-      .sort((a, b) => cur0.has(b) - cur0.has(a) || (tr[a].ord || 0) - (tr[b].ord || 0));
-    const tags = id =>
-      [A().online(id) ? '접속 중' : seats[id] ? '좌석' : '', A().sitsOut(tr[id]) ? '미참여' : '', PP() ? PP().codeOf(id) : '']
-        .filter(Boolean)
-        .map(x => `<span class="tag">${H(x)}</span>`)
-        .join('');
-    /* 휴대폰 파티째 고르기 (미참여는 빼고) */
-    const codes = PP() ? PP().codesOf(ids) : [];
-    const ofCode = c => ids.filter(id => PP().codeOf(id) === c && !A().sitsOut(tr[id]));
-    const codeBar = codes.length
-      ? `<div class="row dgpt-codes">${codes.map(c => `<button type="button" class="btn sm" data-ptcode="${H(c)}">${H(c)} <small>${ofCode(c).length}명</small></button>`).join('')}</div>`
-      : '';
-    return new Promise(res => {
-      const m = A().openModal(
-        `<div class="mhead"><h2>${H(o.title)}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small dim" style="margin:0 0 8px">${H(o.help)}</p>${codeBar}<ul class="pick">${ids.map(id => `<li><label class="row" style="gap:8px;flex:1"><input type="checkbox" value="${H(id)}" ${cur0.has(id) ? 'checked' : ''}><b>${H(tr[id].name || id)}</b>${tags(id)}</label></li>`).join('')}</ul><div class="afoot">${o.reset ? '<button class="btn ghost" id="dgPtDef">좌석 트레이너로 되돌리기</button>' : ''}<span class="small dim" id="dgPtN"></span><span class="sp"></span><button class="btn pri" id="dgPtOk">${H(o.ok)}</button></div>`
-      );
-      const picked = () => [...m.querySelectorAll('input[type=checkbox]:checked')].map(x => x.value);
-      const count = () => (m.querySelector('#dgPtN').textContent = `${picked().length}명`);
-      const done = v => {
-        A().closeModal();
-        res(v);
-      };
-      count();
-      m.addEventListener('change', count);
-      m.querySelectorAll('[data-ptcode]').forEach(b =>
-        b.addEventListener('click', () => {
-          const L = ofCode(b.dataset.ptcode);
-          m.querySelectorAll('input[type=checkbox]').forEach(x => (x.checked = L.includes(x.value)));
-          count();
-        })
-      );
-      m.querySelector('[data-x]').addEventListener('click', () => res(undefined));
-      if (o.reset) m.querySelector('#dgPtDef').onclick = () => done(null);
-      m.querySelector('#dgPtOk').onclick = () => (picked().length ? done(picked()) : A().toast('한 명은 골라야 한다'));
-    });
-  }
-  const ptMap = ids => (ids ? Object.fromEntries(ids.map(x => [x, 1])) : null);
-  /* 일행 편성 (GM): 되돌리면 좌석 트레이너 전원 */
+  /* 일행 고르는 창 (js/dg_party.js) — 고른 id 목록, 그냥 닫으면 undefined */
+  const ptPick = async o => {
+    await A().ensure('dgparty');
+    return window.OM_DGPARTY.pick(o);
+  };
+  const ptMap = ids => Object.fromEntries(ids.map(x => [x, 1]));
+  /* 일행 편성 (GM) */
   async function ptSet(d) {
     const v = await ptPick({
+      kicker: d.n || '던전',
       title: '일행 편성',
-      help: '던전을 탐사하고 야생 조우 때 좌측에 서는 트레이너. 4식 · 6령은 이 사람들끼리만 섞인다.',
+      help: '고른 사람끼리 탐사하고, 배틀에 나가고, 4식 · 6령을 나눠 쓴다.',
       on: party(d),
       ok: '정하기',
-      reset: true
+      count: 'left'
     });
-    if (v !== undefined) await upd({ [P0(d.id) + 'pt']: ptMap(v) });
+    if (v) await upd({ [P0(d.id) + 'pt']: ptMap(v) });
   }
   /* 12-31 망령 「파티에서 구경하러 참가한 애도 배틀에서 지시 4식 6령이 반입되고 있는거 같네」: 일행을 안 정하면 좌석에 앉은 모두가 일행이 됐다 → 들어갈 때마다 누가 가는지 고른다.
     처음에는 접속 중인 자리(미참여 빼고)를, 한 번 정한 던전은 그 일행을 골라 둔다 */
   function ptEnter(d) {
     const here = party(Object.assign({}, d, { pt: null })).filter(t => A().online(t));
     return ptPick({
-      title: `${d.n || '던전'} — 누가 들어가나`,
-      help: '구경만 하는 사람은 빼 둔다. 고른 사람끼리만 배틀에 나가고 4식 · 6령을 나눠 쓴다. 들어간 뒤에도 「일행 편성」에서 바꾼다.',
+      kicker: d.n || '던전',
+      title: '누가 들어가나',
+      help: '고른 사람끼리만 배틀에 나가고 4식 · 6령을 나눠 쓴다. 구경하는 사람은 빼 둔다.',
       on: d.pt ? party(d) : here,
-      ok: '들어간다'
+      ok: '들어간다',
+      count: 'max'
     });
   }
   /* ---------- 야생 조우 → 배틀 (app.js encounter) · 돌아오기 ---------- */

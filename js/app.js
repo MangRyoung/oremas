@@ -171,6 +171,7 @@
     guide: 'OM_GUIDE_UI',
     graph: 'OM_GRAPH_UI',
     dungeon: 'OM_DG_UI',
+    dgparty: 'OM_DGPARTY' /* 던전 일행 고르기 창 */,
     hall: 'OM_HALL_UI',
     phone: 'OM_PHONE_UI',
     phteam: 'OM_PHTEAM' /* 휴대폰 「파티 → 내 편성」 */,

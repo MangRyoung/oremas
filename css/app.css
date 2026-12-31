@@ -4931,7 +4931,6 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .pp-tag{margin-left:auto;font-size:10px;padding:1px 6px;border-radius:9px;background:rgba(240,200,74,.15);color:var(--yel2)}
 .pp-trh .pp-tag{margin-left:6px}
 .pp-mix{font-size:11.5px;line-height:1.5;color:var(--mute);margin:0 0 8px}
-.dgpt-codes{gap:6px;flex-wrap:wrap;margin:0 0 8px}
 .pp-list{display:flex;flex-direction:column;gap:3px}
 .pp-it{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:5px 7px;border-radius:4px;background:rgba(255,255,255,.04);font-size:12.5px}
 .pp-it.z{opacity:.45}.pp-it.z .pp-nm{text-decoration:line-through}
