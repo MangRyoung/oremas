@@ -215,7 +215,7 @@ window.OM_DG_UI = (() => {
             me = canWalk(tid);
           const two =
             A().twoAble && A().twoAble(t)
-              ? `<button type="button" class="dgpt-two${t.two ? ' on' : ''}" ${me ? `data-dgtwo="${H(tid)}"` : 'disabled'} title="${H(A().TWO_TITLE)}">${t.two ? (t.twoSub ? '2체·서브' : '2체') : '6체'}</button>`
+              ? `<button type="button" class="dgpt-two${t.two || A().teamOf(t) ? ' on' : ''}" ${me ? `data-dgtwo="${H(tid)}"` : 'disabled'} title="${H(A().TWO_TITLE)}">${t.two && t.twoSub ? '2체·서브' : H(A().twoLabel(t))}</button>`
               : '';
           const balls = pids
             .map(id => {
@@ -233,7 +233,7 @@ window.OM_DG_UI = (() => {
               return `<div class="dgpt-mon${h.dead ? ' ko' : ''}" data-pm="${H(id)}" title="눌러서 HP · 상태 · 랭크 고치기"><span class="dgpt-img" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></span><span class="dgpt-mi"><b>${H(m.name)}</b><span class="dgpt-hp ${p <= 0.25 ? 'low' : p <= 0.5 ? 'mid' : ''}"><i style="width:${Math.round(p * 100)}%"></i></span><small>${h.dead ? '빈사' : h.c + '/' + h.mx}${st.length ? ' · ' + H(st.map(stKo).join(' ')) : ''}${rkt ? ' · ' + H(rkt) : ''}</small></span></div>`;
             })
             .join('');
-          const add = me && w.length < n ? `<button type="button" class="dgpt-add" data-walk="${H(tid)}">＋ 동행</button>` : '';
+          const add = me && w.length < n && !A().sitsOut(t) ? `<button type="button" class="dgpt-add" data-walk="${H(tid)}">＋ 동행</button>` : '';
           return `<div class="dgpt-row${me ? ' mine' : ''}" ${me ? `data-walk="${H(tid)}" title="눌러서 동행 포켓몬 고르기 (최대 ${n}체)"` : ''}><div class="dgpt-h"><b>${H(t.name || '')}</b>${two}${cardChip(tid, me)}<span class="dgpt-balls">${balls}</span></div>${ordHTML(tid)}${chips || add ? `<div class="dgpt-walk">${chips}${add}</div>` : ''}</div>`;
         })
         .join('')
@@ -3183,7 +3183,7 @@ window.OM_DG_UI = (() => {
     let sel = walkOf(tid);
     const pids = tPids(t).filter(id => ms[id]);
     const m = A().openModal(
-      `<div class="mhead"><h2>${H(t.name || '')} — 동행 포켓몬${t.two ? ' <small class="dim">2체 기준</small>' : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small dim" style="margin:0 0 8px">탐색하며 데리고 다닐 포켓몬 <b>최대 ${n}체</b>. 야생 조우 때 이 순서대로 먼저 나간다.</p><ul class="pick dgwk" id="dgWk"></ul><div class="row" style="margin-top:10px"><button class="btn ghost" id="dgWkClr">모두 빼기</button><span class="sp"></span><button class="btn pri" id="dgWkOk">정하기</button></div>`
+      `<div class="mhead"><h2>${H(t.name || '')} — 동행 포켓몬${t.two || A().teamOf(t) ? ` <small class="dim">${H(A().twoLabel(t))} 편성</small>` : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small dim" style="margin:0 0 8px">탐색하며 데리고 다닐 포켓몬 <b>최대 ${n}체</b>. 야생 조우 때 이 순서대로 먼저 나간다.</p><ul class="pick dgwk" id="dgWk"></ul><div class="row" style="margin-top:10px"><button class="btn ghost" id="dgWkClr">모두 빼기</button><span class="sp"></span><button class="btn pri" id="dgWkOk">정하기</button></div>`
     );
     const draw = () => {
       m.querySelector('#dgWk').innerHTML =

@@ -1056,10 +1056,10 @@ window.OM_SHEET_UI = (() => {
      <div class="hbadges">${['지시', '육성', '통솔', '능력'].map(k => (E ? `<label class="hb">${k} <select data-te="rank_${k}">${['', ...RK_LIST, ...(RK_LIST.includes((t.ranks || {})[k] || '') ? [] : [(t.ranks || {})[k]])].map(r => `<option value="${r}" ${(t.ranks || {})[k] === r ? 'selected' : ''}>${r || '-'}</option>`).join('')}</select></label>` : qe('te:rank_' + k, `<span class="hb">${k} <b>${esc((t.ranks || {})[k] || '-')}</b></span>`))).join('')}${t.solo ? '<span class="hb">1인 기준</span>' : ''}</div>${sockH}
      ${E ? `<div class="row small" style="margin-top:6px"><label>사진 주소 <input type="text" data-te="image" value="${esc(t.image && !t.image.startsWith('data:') ? t.image : '')}" placeholder="https://… (비우면 그대로)" style="width:320px"></label><label class="btn xs">파일 올리기<input type="file" accept="image/*" data-up="tr" data-id="${t.id}" hidden></label></div>` : ''}</div>
     ${(() => {
-      /* 10-21 망령: 가운데 빈칸에 소지 포켓몬 6체 + 배틀 배치 */ const BT = A().ST.state.battle || {};
+      /* 10-21 망령: 가운데 빈칸에 소지 포켓몬 6체(12-31 망령 「8체까지 되게 해」) + 배틀 배치 */ const BT = A().ST.state.battle || {};
       const inB = !!(BT.trainers || {})[t.id];
       const can = c.gm || (t.id === A().ST.seat && ((A().ST.state.rp || {}).plBattle !== false || (A().ST.state.rp || {}).seatOwn === true));
-      const slots = [...mons.slice(0, 6), ...Array(Math.max(0, 6 - mons.length)).fill(null)];
+      const slots = [...mons.slice(0, 8), ...Array(Math.max(0, 6 - mons.length)).fill(null)];
       return `<div class="hparty"><div class="hpmons">${slots.map(m => (m ? `<button type="button" class="hpm${m.partner ? ' partner' : ''}${m.id === UI.mid && UI.tab === 'poke' ? ' on' : ''}" data-hmon="${m.id}" title="${esc(m.name)}${m.partner ? ' (파트너)' : ''}"><span class="hpmi" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}">${m.image ? '' : esc([...(m.name || '?')][0] || '?')}</span>${m.partner ? '<span class="hpms">★</span>' : ''}<span class="hpmn">${esc(m.name)}</span></button>` : '<span class="hpm empty"><span class="hpmi"></span></span>')).join('')}</div>
       ${can ? `<div class="hpbtn"><span class="hpbl">${inB ? '배틀 중 · 다시 보내기' : '배틀 배치'}</span><button type="button" class="btn sm" data-act="tobattle" data-tid="${t.id}" data-side="left">◀ 좌측</button><button type="button" class="btn sm" data-act="tobattle" data-tid="${t.id}" data-side="right">우측 ▶</button></div>` : ''}</div>`;
     })()}
@@ -2345,6 +2345,22 @@ window.OM_SHEET_UI = (() => {
       return m.id;
     });
   }
+  /* 12-31 휴대폰 「내 편성」(app.js setTeam)은 제작기 동기화 뒤에도 잇는다: 데려갈 포켓몬(team — 1인 기준 시트가 전부 데려가던 중이면 늘어난 포켓몬까지)과
+     고른 4식 · 6령(pickMine — 제작기에서 지시 체계를 바꿨으면 제작기 것을 따르고 버린다) */
+  function keepTeam(trainer, old, mo) {
+    if (Array.isArray(old.team)) {
+      const now = trainer.pids || [];
+      const all = old.solo && (old.pids || []).every(id => old.team.includes(id));
+      const team = all && old.team.length ? now.slice() : now.filter(id => old.team.includes(id));
+      if (team.length || !old.team.length) trainer.team = team;
+    }
+    if (old.pickMine && (!mo || ordSig(mo, trainer) === old.mkOrdSig)) trainer.pickMine = old.pickMine;
+  }
+  /* 제작기 지시 체계가 지난번과 같은지 견주는 글. 11-01: 지시 D 새 계열(9 · 10)은 제작기 설정이 같아도 한 번 다시 채운다 */
+  function ordSig(mo, trainer) {
+    const tcx = mo.preset && mo.preset !== 'manual' && window.OM_ORDERS ? window.OM_ORDERS.presetTc(mo.preset, (trainer.ranks || {})['지시']) : -1;
+    return JSON.stringify(mo) + (tcx >= 9 ? '#' + tcx : '');
+  }
   async function prepTrainer(tdoc, pokeDocs, keep, asId) {
     if (window.OM_DB_UI && window.OM_DB_UI.ensureMaker) await window.OM_DB_UI.ensureMaker();
     const c = ctx();
@@ -2392,17 +2408,16 @@ window.OM_SHEET_UI = (() => {
     {
       const mo = trainer.mkOrders;
       delete trainer.mkOrders;
-      if (mo && mo.two) trainer.twoPick0 = mo.two;
+      if (mo && (mo.two || mo.pick)) trainer.twoPick0 = mo.two || mo.pick;
       else delete trainer.twoPick0;
       if (old && old.twoSub && (trainer.pids || []).includes(old.twoSub)) trainer.twoSub = old.twoSub;
+      if (old) keepTeam(trainer, old, mo);
       const pick = A().twoPickOf ? A().twoPickOf(trainer) : null;
       if (pick) trainer.twoPick = pick;
       else delete trainer.twoPick;
       if (mo) {
-        const tcx =
-          mo.preset && mo.preset !== 'manual' && window.OM_ORDERS ? window.OM_ORDERS.presetTc(mo.preset, (trainer.ranks || {})['지시']) : -1;
-        const sig = JSON.stringify(mo) + (tcx >= 9 ? '#' + tcx : '');
-        /* 11-01: 지시 D 새 계열(9 · 10)은 제작기 설정이 같아도 한 번 다시 채운다 */ if (!old || old.mkOrdSig !== sig) {
+        const sig = ordSig(mo, trainer);
+        if (!old || old.mkOrdSig !== sig) {
           const OD = window.OM_ORDERS;
           if (mo.preset === 'manual') {
             Object.assign(trainer, OD.make(trainer, mo.tc, mo.base, { reset: true }));

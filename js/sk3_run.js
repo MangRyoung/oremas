@@ -55,6 +55,25 @@ window.OM_SK3R = (() => {
     for (const [k] of K) o[k] = s[k] ? { n: s[k], on: 1 } : null;
     return o;
   };
+  /* 시트에서 네 칸을 바꿨을 때 손에 든 칸 맞추기: 이미 쓴 칸 · 예비로 받은 칸은 두고, 쓴 카드를 다른 칸에 넣어 되살리지도, 든 카드를 이미 쓴 칸으로 옮겨 잃지도 않는다. 돌려줌: 바뀐 칸 글 */
+  function refit(cur, tid) {
+    const want = fromSheet(tid);
+    const spent = new Set(
+      K.map(([k]) => cur[k])
+        .filter(x => x && x.n && !x.on)
+        .map(x => x.n)
+    );
+    const out = [];
+    for (const [k] of K) {
+      const x = cur[k];
+      const y = want[k];
+      const stuck = x && K.some(([kk]) => (want[kk] || {}).n === x.n && kk !== k && cur[kk] && !cur[kk].on);
+      if (stuck || (x && (!x.on || x.from)) || (x || {}).n === (y || {}).n || (y && spent.has(y.n))) continue;
+      cur[k] = y;
+      out.push(`${KN[k]} ${y ? `「${y.n}」` : '비움'}`);
+    }
+    return out;
+  }
   /* 기본 참가자: 지금 던전 일행 → 없으면 네 칸이 있는 PL 시트 */
   function defaultParty() {
     const DG = window.OM_DG_UI;
@@ -126,6 +145,13 @@ window.OM_SK3R = (() => {
         if (!trs()[p.tid]) return { err: '없는 시트' };
         s.h[p.tid] = fromSheet(p.tid);
         lines.push(`${nm(p.tid)} 참가 (시트대로)`);
+        break;
+      }
+      case 'sheet': {
+        if (!own(p.tid)) return { err: '자기 카드만' };
+        if (!s.h[p.tid]) return { lines };
+        const ch = refit(s.h[p.tid], p.tid);
+        if (ch.length) lines.push(`${nm(p.tid)} — 카드 세팅 변경: ${ch.join(' · ')}`);
         break;
       }
       case 'remove': {
@@ -276,6 +302,7 @@ window.OM_SK3R = (() => {
       return R;
     }
     if (p.op === 'oweDown' && !(S3().owe || {})[p.tid]) return { lines: [] };
+    if (p.op === 'sheet' && !(S3().h || {})[p.tid]) return { lines: [] };
     const seat = ST().seat;
     if (!seat) return A().toast('자리에 앉아야 카드를 쓸 수 있다');
     const rid = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);

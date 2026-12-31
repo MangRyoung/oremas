@@ -172,6 +172,7 @@
     dungeon: 'OM_DG_UI',
     hall: 'OM_HALL_UI',
     phone: 'OM_PHONE_UI',
+    phteam: 'OM_PHTEAM' /* 휴대폰 「파티 → 내 편성」 */,
     bbs: 'OM_BBS_UI',
     tour: 'OM_TOUR',
     slim: 'OM_SLIM',

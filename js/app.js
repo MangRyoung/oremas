@@ -173,6 +173,7 @@
     dungeon: 'OM_DG_UI',
     hall: 'OM_HALL_UI',
     phone: 'OM_PHONE_UI',
+    phteam: 'OM_PHTEAM' /* 휴대폰 「파티 → 내 편성」 */,
     bbs: 'OM_BBS_UI',
     tour: 'OM_TOUR',
     slim: 'OM_SLIM',
@@ -1535,7 +1536,7 @@
     renderRoom();
     setTimeout(() => {
       if (ST.room !== id) return;
-      for (const k of ['phone', 'bbs', 'tour', 'hall']) ensure(k).catch(() => {});
+      for (const k of ['phone', 'phteam', 'bbs', 'tour', 'hall']) ensure(k).catch(() => {});
       if (window.OM_REST) window.OM_REST.wakeSeat().catch(e => console.warn('[오레마스] 휴면 깨우기', e));
     }, 2500); /* 11-03: 휴대폰 · 게시판 · 둘러보기 · 전당(배틀 비우기 때 저장 제안)은 방이 뜬 뒤 한숨 돌리고 */
     ST.subH = {
@@ -5707,8 +5708,27 @@
     return !t.wild && !!(ST.state.seats || {})[base];
   }
   function twoAble(t) {
+    return hasAwaken(t) || !!teamOf(t);
+  }
+  function hasAwaken(t) {
     const ms = roster().mons || {};
     return !!t && (t.pids || []).some(id => ms[id] && ms[id].awaken);
+  }
+  /* 12-31 망령 「폰의 파티 기능에서 능동적으로 파티원의 멤버 구성(2체, 3체, 6체, 또는 0체로 미참여 설정)」:
+     휴대폰 「파티 → 내 편성」에서 고른 포켓몬 목록 = roster.trainers.<id>.team ([] = 미참여 · 없으면 예전대로 전부 또는 2체 기준).
+     적은 편성(teamPicks)이면 two 도 같이 켜져 고른 4식 · 6령만 들고 간다 */
+  const TEAM_SMALL = 3;
+  function teamOf(t) {
+    if (!t || !Array.isArray(t.team)) return null;
+    const ms = roster().mons || {};
+    return (t.pids || []).filter(id => ms[id] && t.team.includes(id));
+  }
+  /* 고른 4식 · 6령만 들고 가는 편성인가: 1인 기준 시트는 늘, 미사그(각성체가 있는 시트)는 3체까지. 그 밖의 시트는 몇 체든 전부 들고 간다 */
+  function teamPicks(t, n) {
+    return n > 0 && (!!t.solo || (n <= TEAM_SMALL && (!!t.misag || hasAwaken(t))));
+  }
+  function sitsOut(t) {
+    return !!t && Array.isArray(t.team) && !t.team.length;
   }
   /* 12-21 슬라임 「각성체 말고 다른 서브 가져오는 기능은 없는 거 같은디 · 2:2 할 때 서브 기능이 안 먹힌다」: 서브를 데려가는 2체 기준 (처음엔 3체 = 각성체 2 + 서브 1 로 만들었다가 같은 날 교체로 바꿈 — twoPids).
      서브 후보 = 제작기에서 「서브」로 체크한 PL 포켓몬(mon.sub), 데려갈 한 체 = roster.trainers.<id>.twoSub (2체 기준이 켜져 있을 때만 뜻이 있다) */
@@ -5721,30 +5741,36 @@
   function twoPids(t) {
     const ms = roster().mons || {};
     const L = (t && t.pids) || [];
+    const team = teamOf(t);
+    if (team) return team;
     if (!t || !t.two) return L;
     const aw = L.filter(id => ms[id] && ms[id].awaken);
     if (!t.twoSub || !ms[t.twoSub]) return aw;
     const out = aw.length > 1 ? aw.find(id => ms[id].awaken === 'c') || aw[aw.length - 1] : '';
     return L.filter(id => (aw.includes(id) && id !== out) || id === t.twoSub);
   }
-  /* 지금 들고 가는 4식 · 6령 종류: 제작기 「2체 기준」에서 고른 것(서브로 바꿔 나가도 2체라 같다). 안 골랐으면 null */
+  /* 지금 들고 가는 4식 · 6령 종류: 휴대폰에서 고른 것(pickMine · 12-31) → 제작기 「2체 기준」에서 고른 것(서브로 바꿔 나가도 2체라 같다). 안 골랐으면 null */
   function twoPickOf(t) {
-    const base = t.twoPick0 || t.twoPick;
+    const base = t.pickMine || t.twoPick0 || t.twoPick;
     return base ? { o: [...(base.o || [])], c: [...(base.c || [])] } : null;
   }
   /* 단추 한 번에 한 칸씩: 6체 → 2체(각성체만) → 2체(서브 ① 로 교체) → 2체(서브 ② 로 교체) → 6체 */
   function twoNext(t) {
     const S = twoSubs(t);
+    if (teamOf(t)) return { on: false, sub: '' };
     if (!t.two) return { on: true, sub: '' };
     const k = S.indexOf(t.twoSub);
     return k + 1 < S.length ? { on: true, sub: S[k + 1] } : { on: false, sub: '' };
   }
   function twoLabel(t) {
-    if (!t.two) return '6체';
+    const team = teamOf(t);
+    if (team) return team.length ? `${team.length}체` : '미참여';
+    if (!t.two) return t.pids && t.pids.length > 6 ? `${t.pids.length}체` : '6체';
     const m = t.twoSub && (roster().mons || {})[t.twoSub];
     return m ? `2체 · 서브 ${m.name}` : '2체';
   }
-  const TWO_TITLE = '미사그 대학: 누를 때마다 6체 → 2체(각성체만) → 2체(서브 각성체 대신 서브) 차례로. 4식 · 6령은 제작기 「2체 기준」에서 고른 것';
+  const TWO_TITLE =
+    '미사그 대학: 누를 때마다 6체 → 2체(각성체만) → 2체(서브 각성체 대신 서브) 차례로. 4식 · 6령은 제작기 「2체 기준」에서 고른 것. 휴대폰 「파티」에서 직접 짠 편성이면 누를 때 전부로 돌아간다';
   /* 12-21 슬라임 「2체 뽑기는 여전히 각성체만 됨」: 「서브」 표시가 생기기 전에 불러온 방 시트에는 서브가 없다 —
      서브가 하나도 없으면 제작기에서 서브 표시만 받아 와 방 시트에 적는다(시트의 다른 값은 그대로) */
   async function pullSubs(tid) {
@@ -5771,7 +5797,8 @@
     const t = roster().trainers[tid];
     const n = twoNext(t);
     const ok = await setTwo(tid, n.on, n.sub);
-    if (ok && t.two && !n.on && !twoSubs(t).length) toast(`${t.name} — 6체 기준 · 제작기에서 「서브」로 체크한 포켓몬이 없어 서브 교체는 건너뛰었다`);
+    if (ok && t.two && !teamOf(t) && !n.on && !twoSubs(t).length)
+      toast(`${t.name} — 6체 기준 · 제작기에서 「서브」로 체크한 포켓몬이 없어 서브 교체는 건너뛰었다`);
     return ok;
   }
   function twoApply(t, on) {
@@ -5795,44 +5822,105 @@
   async function setTwo(tid, on, sub) {
     const t = roster().trainers[tid];
     if (!t) return false;
-    if (ST.role !== 'gm' && tid !== ST.seat) {
-      toast('내 트레이너만 바꿀 수 있다');
-      return false;
-    }
-    if (on && !twoAble(t)) {
+    if (!ownTrainer(tid)) return false;
+    if (on && !hasAwaken(t)) {
       toast('각성체가 없는 트레이너다');
       return false;
     }
     const twoSub = on && twoSubs(t).includes(sub) ? sub : '';
-    const next = Object.assign({}, t, { two: !!on, twoSub });
-    const v = twoApply(next, on);
-    const ok = await setMany([
-      [['roster', 'trainers', tid, 'two'], v.two || null],
-      [['roster', 'trainers', tid, 'twoSub'], twoSub || null],
-      [['roster', 'trainers', tid, 'twoPick'], v.twoPick],
-      [['roster', 'trainers', tid, 'orderCount'], v.orderCount],
-      [['roster', 'trainers', tid, 'twoSave'], v.twoSave]
-    ]);
-    if (ok !== false) {
+    const next = Object.assign({}, t, { two: !!on, twoSub, team: null });
+    const v = await saveTeam(tid, next);
+    if (v) {
       toast(
-        `${t.name} — ${on ? twoLabel(next) + ' 기준 (' + twoPids(next).length + '체)' : '6체 기준'}` +
+        `${t.name} — ${on ? twoLabel(next) + ' 기준 (' + twoPids(next).length + '체)' : twoLabel(next) + ' 기준'}` +
           (on && !v.twoPick ? ' · 제작기에서 2체 기준 4식 · 6령을 아직 안 골라 지시 횟수는 그대로' : '')
       );
       renderScene();
     }
-    return ok !== false;
+    return !!v;
+  }
+  function ownTrainer(tid) {
+    if (ST.role === 'gm' || tid === ST.seat) return true;
+    toast('내 트레이너만 바꿀 수 있다');
+    return false;
+  }
+  /* 편성 칸을 한 번에 쓴다(extra = 같이 쓸 다른 칸) — 고른 4식 · 6령에 맞춰 횟수도 다시 셈. 못 쓰면 null */
+  async function saveTeam(tid, next, extra) {
+    const v = twoApply(next, next.two);
+    const put = {
+      two: v.two || null,
+      twoSub: next.twoSub || null,
+      team: next.team || null,
+      pickMine: next.pickMine || null,
+      twoPick: v.twoPick,
+      orderCount: v.orderCount,
+      twoSave: v.twoSave
+    };
+    for (const k of extra || []) put[k] = next[k];
+    const ok = await setMany(Object.keys(put).map(k => [['roster', 'trainers', tid, k], put[k]]));
+    return ok === false ? null : v;
+  }
+  /* 휴대폰 「내 편성」 저장: ids = 데려갈 포켓몬(빈 목록 = 미참여), pick = 들고 갈 4식 · 6령 {o, c}(적은 편성 · 1인 기준 시트일 때만).
+     전부 고르면 목록을 남기지 않아 나중에 늘어난 포켓몬도 저절로 든다 */
+  async function setTeam(tid, ids, pick) {
+    const t = roster().trainers[tid];
+    if (!t || !ownTrainer(tid)) return false;
+    const all = (t.pids || []).filter(id => (roster().mons || {})[id]);
+    const team = all.filter(id => ids.includes(id));
+    const two = teamPicks(t, team.length);
+    const next = Object.assign({}, t, { two, twoSub: '', team: team.length === all.length && !two ? null : team });
+    if (two && pick) next.pickMine = pick;
+    if (two && !t.two && t.solo) next.orderCount = soloRefill(t);
+    if (!(await saveTeam(tid, next))) return false;
+    const what = team.length ? `${team.length}체 편성 (${team.map(id => roster().mons[id].name).join(' · ')})` : '미참여';
+    sysLog(`${t.name} — ${what}`, 'battle');
+    toast(`${t.name} — ${team.length ? team.length + '체로 정했다' : '이번엔 미참여'}`);
+    renderScene();
+    return true;
+  }
+  /* 1인 기준 시트는 제작기에서 안 고른 항목이 처음부터 0회라, 휴대폰에서 새로 고를 수 있게 가득 값으로 돌려 둔다(고른 것의 남은 횟수는 그대로) */
+  function soloRefill(t) {
+    const full = window.OM_PPOOL.fullOf(t);
+    const oc = Object.assign({}, t.orderCount || {});
+    const had = t.twoPick0 || t.twoPick;
+    for (const k of Object.keys(full)) {
+      const [kind, key] = k.split('_');
+      const was = had ? ((kind === 'order' ? had.o : had.c) || []).includes(key) : +oc[k] > 0;
+      if (!was) oc[k] = full[k];
+    }
+    return oc;
+  }
+  /* 휴대폰에서 지령 종류(협회식 · 십계 …) 바꾸기: 지시 랭크에 맞는 계열로 다시 채우되, 전에도 있던 항목은 남은 횟수를 잇고 각성체 대가로 뺀 항목은 0회.
+     pick = 새 계열에 맞춰 다시 고른 것(고르는 편성일 때) */
+  async function setOrderKind(tid, preset, pick) {
+    const t = roster().trainers[tid];
+    if (!t || !ownTrainer(tid)) return false;
+    const PP = window.OM_PPOOL;
+    const was = PP.fullOf(t);
+    const left = Object.assign({}, t.orderCount || {}, t.twoSave || {});
+    const next = Object.assign({}, t, window.OM_ORDERS.auto(t, preset), { twoSave: null });
+    const full = PP.fullOf(next);
+    next.orderCount = {};
+    for (const k of Object.keys(full)) next.orderCount[k] = was[k] && full[k] ? Math.min(full[k], +left[k] || 0) : full[k];
+    next.pickMine = pick || null;
+    const ks = ['commandStyle', 'orderStyle', 'orderBase', 'orderPreset', 'orderType'];
+    if (!(await saveTeam(tid, next, ks))) return false;
+    sysLog(`${t.name} — 지령 종류를 「${window.OM_ORDERS.presetName(preset)}」(으)로 바꿨다`, 'battle');
+    renderScene();
+    return true;
   }
   async function loadFromRoster(tid, side) {
     const r = roster();
     const t = r.trainers[tid];
     if (!t) return toast('로스터에 없는 트레이너다');
     if (!seatCanLoad(tid)) return toast('GM 파티는 불러올 수 없다');
+    if (sitsOut(t)) return toast(`${t.name} — 이번엔 미참여 (휴대폰 「파티 → 내 편성」이나 불러오기 창의 「미참여」 단추로 바꾼다)`);
     const trainer = JSON.parse(JSON.stringify(t));
     const mons = twoPids(t)
       .map(id => r.mons[id])
       .filter(Boolean)
       .map(x => JSON.parse(JSON.stringify(x)));
-    if (t.two) trainer.pids = twoPids(t);
+    trainer.pids = mons.map(m => m.id);
     /* 비어 있는 특성·포텐셜 효과 글 채우기 (제작기 DB 에 새로 넣은 것) */
     {
       const DU = window.OM_DB_UI;
@@ -5958,7 +6046,7 @@
       sysLog(
         swapName
           ? `${swapName} → ${trainer.name} 교체 (${side === 'left' ? '좌측' : '우측'}) · ${mons.length}체`
-          : `${trainer.name} (${side === 'left' ? '좌측' : '우측'}${trainer.solo ? ' · 개인전' : ''}${t.two ? ' · ' + twoLabel(t) + ' 기준' : ''}) 파티 등록 · ${mons.length}체`,
+          : `${trainer.name} (${side === 'left' ? '좌측' : '우측'}${trainer.solo ? ' · 개인전' : ''}${t.two || teamOf(t) ? ' · ' + twoLabel(t) + ' 기준' : ''}) 파티 등록 · ${mons.length}체`,
         'battle'
       );
       VIEW = 'battle';
@@ -6001,7 +6089,7 @@
   async function encounter(o) {
     if (ST.role !== 'gm') return false;
     const r = roster();
-    const L = (o.left || []).filter(id => r.trainers[id]),
+    const L = (o.left || []).filter(id => r.trainers[id] && !sitsOut(r.trainers[id])),
       R = (o.right || []).filter(id => r.trainers[id] && !L.includes(id));
     if (!R.length) {
       toast('야생 무리 트레이너가 시트에 없다');
@@ -6031,7 +6119,7 @@
     const all = [];
     const put = (tid, side) => {
       const t = JSON.parse(JSON.stringify(r.trainers[tid]));
-      if (t.two) t.pids = twoPids(t);
+      t.pids = twoPids(t);
       if (side === 'left') {
         const w = ((o.walk || {})[tid] || []).filter(id => (t.pids || []).includes(id) && r.mons[id]);
         t.pids = w.length ? w : (t.pids || []).filter(id => r.mons[id] && ((r.mons[id].hp || {}).cur ?? 1) > 0).slice(0, WN);
@@ -8709,6 +8797,11 @@
     twoPickOf,
     twoLabel,
     cycleTwo,
+    teamOf,
+    teamPicks,
+    sitsOut,
+    setTeam,
+    setOrderKind,
     TWO_TITLE,
     acctKey,
     ACCT,

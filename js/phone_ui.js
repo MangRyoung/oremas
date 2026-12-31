@@ -1212,17 +1212,27 @@ window.OM_PHONE_UI = (() => {
     return `<div class="ph-room"><div class="row"><input type="text" id="ph_room" value="${esc(my)}" placeholder="파티 코드 (예: velvet-01)" ${canWrite() ? '' : 'readonly'}>${canWrite() ? `<button class="btn sm pri" data-ph="roomgo">${my ? '바꾸기' : '맺기'}</button>` : ''}${my && canWrite() ? '<button class="btn sm ghost" data-ph="roomout" title="파티에서 나간다">나가기</button>' : ''}</div>
    ${canWrite() ? `<label class="small"><input type="checkbox" id="ph_share" ${shared(PH.tid) ? 'checked' : ''}> 파티원 목록에 나를 보이기</label>` : ''}<div class="small dim">같은 코드를 넣은 사람끼리 파티가 된다. 단톡방에서 「👥 파티」를 누르면 방 사람들에게 초대가 가고, 받은 사람은 「참가」 한 번이면 된다.</div></div>`;
   }
+  /* 「내 편성」 (js/phone_team.js · 늦게 부른다) — 파티 코드가 없어도 쓸 수 있다 */
+  function teamTab() {
+    if (window.OM_PHTEAM) return window.OM_PHTEAM.html(PH.tid);
+    A()
+      .ensure('phteam')
+      .then(re)
+      .catch(e => console.warn('내 편성', e));
+    return '<div class="ph-empty">불러오는 중…</div>';
+  }
   function partyScr(t) {
     const my = roomOf2(PH.tid);
     const PP = window.OM_PPOOL;
-    const tab = PH.ptab || 'all';
+    const tab = my ? PH.ptab || 'me' : 'me';
     const IV = invitesIn();
     const inv = IV.length
       ? `<div class="ph-sec">받은 초대 <span class="sp"></span><span class="small dim">${IV.length}</span></div><div class="ph-list">${IV.map(x => `<div class="ph-item"><i class="ph-av ph-room">👥</i><div class="ph-it"><b>${esc(x.code)}</b><small>${esc(x.row.data.as || x.row.who || '')} · ${esc(x.rname || '')}</small></div>${canWrite() ? `<button class="btn xs pri" data-ph="invjoin" data-code="${esc(x.code)}">참가</button>` : ''}</div>`).join('')}</div>`
       : '';
     const head = `<div class="ph-head"><button class="ph-back" data-ph="home">‹</button><div><b>파티</b><small>${my ? '코드 ' + esc(my) : '아직 파티가 없다'}</small></div></div>`;
-    if (!my) return head + inv + `<div class="ph-sec">파티 맺기</div>` + roomForm(my);
+    if (!my) return head + inv + `<details class="ph-roomd"><summary>파티 맺기</summary>${roomForm(my)}</details>` + teamTab();
     const tabs = [
+      ['me', '내 편성'],
       ['all', '전체'],
       ['ord', '4식 · 6령'],
       ['mon', '포켓몬']
@@ -1230,7 +1240,7 @@ window.OM_PHONE_UI = (() => {
     return (
       head +
       inv +
-      `<div class="ph-pp">${PP.chip(my, PH.tid)}</div><div class="ph-ptab">${tabs.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-ph="ptab" data-v="${k}">${n}</button>`).join('')}</div><div class="ph-ppbody">${PP.html(my, { me: PH.tid, only: tab === 'all' ? '' : tab })}</div><details class="ph-roomd"><summary>파티 코드 · 나가기</summary>${roomForm(my)}</details>`
+      `<div class="ph-pp">${PP.chip(my, PH.tid)}</div><div class="ph-ptab">${tabs.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-ph="ptab" data-v="${k}">${n}</button>`).join('')}</div>${tab === 'me' ? teamTab() : `<div class="ph-ppbody">${PP.html(my, { me: PH.tid, only: tab === 'all' ? '' : tab })}</div>`}<details class="ph-roomd"><summary>파티 코드 · 나가기</summary>${roomForm(my)}</details>`
     );
   }
   function contacts(t) {
@@ -1503,6 +1513,7 @@ window.OM_PHONE_UI = (() => {
   /* ----- 묶기 ----- */
   function bind(md) {
     const t = owner();
+    if (PH.screen === 'party' && window.OM_PHTEAM) window.OM_PHTEAM.bind(md, PH.tid, { can: canWrite(), re, sheet, closeSheet });
     md.querySelectorAll('[data-ph]').forEach(
       b =>
         (b.onclick = async e => {

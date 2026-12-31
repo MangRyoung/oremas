@@ -1,0 +1,72 @@
+/* 휴대폰 「파티 → 내 편성」 (js/phone_team.js · 12-31) — phone3.css 의 휴대폰 빛깔(--pp 판 · --pl 줄 · --pt 글 · --pm 흐린 글 · --pg 초록 · --pr 빨강)을 쓴다 */
+html:not(#_) .phone-modal .pht{display:flex;flex-direction:column;gap:18px;padding:12px 14px 16px;color:var(--pt);letter-spacing:normal;word-spacing:normal}
+html:not(#_) .phone-modal .pht :is(p,span,small,b,h4,h5,button){letter-spacing:normal;word-spacing:normal;text-transform:none}
+html:not(#_) .phone-modal :is(.pht-slot,.pht-card) .skc{width:100%}
+html:not(#_) .phone-modal .pht button{font-family:inherit;box-shadow:none;clip-path:none;transform:none;text-shadow:none;cursor:pointer}
+html:not(#_) .phone-modal .pht button:focus-visible{outline:2px solid var(--pt);outline-offset:2px}
+html:not(#_) .phone-modal .pht h4{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 8px;padding:0;font-family:inherit;font-size:15px;font-weight:700;line-height:1.3;color:var(--pt);background:none;border:0}
+html:not(#_) .phone-modal .pht h4 span{font-size:12px;font-weight:500;color:var(--pm)}
+html:not(#_) .phone-modal .pht h4 b,html:not(#_) .phone-modal .pht h5 b{font-family:inherit;font-weight:700;color:var(--pg)}
+html:not(#_) .phone-modal .pht h4 small,html:not(#_) .phone-modal .pht h5 small{font-size:12px;font-weight:500;color:var(--pm)}
+html:not(#_) .phone-modal .pht h5{display:flex;align-items:baseline;gap:8px;margin:12px 0 6px;font-family:inherit;font-size:13px;font-weight:600;line-height:1.3;color:var(--pt)}
+html:not(#_) .phone-modal .pht-note,html:not(#_) .phone-modal .pht-none{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--pm)}
+
+/* 한 줄 고르기 (체수 · 지령 종류) */
+html:not(#_) .phone-modal .pht-seg{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--pp)}
+html:not(#_) .phone-modal .pht-seg button{flex:1;min-width:0;min-height:38px;padding:0 4px;border:0;border-radius:9px;background:transparent;color:var(--pm);font-size:13px;font-weight:600;white-space:nowrap}
+html:not(#_) .phone-modal .pht-seg button.on{background:var(--pt);color:var(--pb)}
+
+/* 포켓몬 네 칸씩 두 줄 */
+html:not(#_) .phone-modal .pht-mons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;margin-top:12px}
+html:not(#_) .phone-modal .pht-mon{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:0;border:0;background:transparent;color:var(--pm)}
+html:not(#_) .phone-modal .pht-mon i{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:16px;background:var(--pl) center/cover no-repeat;opacity:.38;filter:grayscale(1)}
+html:not(#_) .phone-modal .pht-mon.on i{opacity:1;filter:none;box-shadow:0 0 0 2px var(--pb),0 0 0 4px var(--pg)}
+html:not(#_) .phone-modal .pht-mon.on{color:var(--pt)}
+html:not(#_) .phone-modal .pht-mon em{position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:7px;background:rgba(5,6,8,.78);color:#fff;font-style:normal;font-size:10.5px;font-weight:600;line-height:1.5}
+html:not(#_) .phone-modal .pht-mon.ko em{background:var(--pr)}
+html:not(#_) .phone-modal .pht-mon b{max-width:100%;overflow:hidden;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
+html:not(#_) .phone-modal .pht-hp{display:block;width:100%;height:4px;overflow:hidden;border-radius:2px;background:var(--pl)}
+html:not(#_) .phone-modal .pht-hp u{display:block;height:100%;border-radius:2px;background:var(--pg)}
+html:not(#_) .phone-modal .pht-hp.mid u{background:#e0b13a}
+html:not(#_) .phone-modal .pht-hp.low u{background:var(--pr)}
+
+/* 4식 · 6령 */
+html:not(#_) .phone-modal .pht-ords{display:flex;flex-wrap:wrap;gap:6px}
+html:not(#_) .phone-modal .pht-ord{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--pl);border-radius:10px;background:transparent;color:var(--pm);font-size:13px;font-weight:600}
+html:not(#_) .phone-modal .pht-ord small{font-size:11.5px;font-weight:500;opacity:.75}
+html:not(#_) .phone-modal span.pht-ord{background:var(--pp);border-color:transparent;color:var(--pt)}
+html:not(#_) .phone-modal button.pht-ord.on{border-color:var(--pg);background:rgba(47,179,107,.18);color:var(--pt)}
+html:not(#_) .phone-modal .pht-ask{margin-top:10px;padding:12px;border-radius:12px;background:var(--pp)}
+html:not(#_) .phone-modal .pht-ask p{margin:0 0 6px;font-size:13px;line-height:1.55;word-break:keep-all}
+html:not(#_) .phone-modal .pht-go{display:flex;gap:8px;margin-top:10px}
+
+/* 단추 */
+html:not(#_) .phone-modal .pht-btn{min-height:40px;padding:0 14px;border:0;border-radius:10px;background:var(--pl);color:var(--pt);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+html:not(#_) .phone-modal .pht-btn.pri{background:var(--pg);color:#04160c}
+html:not(#_) .phone-modal .pht-btn:disabled{opacity:.45;cursor:default}
+html:not(#_) .phone-modal .pht-btn.wide{width:100%;margin-top:10px}
+html:not(#_) .phone-modal .pht-go .pri{flex:1}
+
+/* 상태 단계 */
+html:not(#_) .phone-modal .pht-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+html:not(#_) .phone-modal .pht-steps span{padding:7px 0;border-radius:8px;background:var(--pp);color:var(--pm);font-size:12.5px;text-align:center}
+html:not(#_) .phone-modal .pht-steps .on{color:#0b0d11;font-weight:700}
+html:not(#_) .phone-modal .pht-steps .i0{background:var(--pg)}
+html:not(#_) .phone-modal .pht-steps .i1{background:#e0b13a}
+html:not(#_) .phone-modal .pht-steps .i2{background:#e8803a}
+html:not(#_) .phone-modal .pht-steps .i3{background:var(--pr);color:#fff}
+
+/* 카드 네 칸 · 카드 고르는 판 */
+html:not(#_) .phone-modal .pht-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+html:not(#_) .phone-modal .pht-slot{display:flex;flex-direction:column;gap:5px;min-width:0;padding:0;border:0;background:transparent;color:var(--pt);text-align:center}
+html:not(#_) .phone-modal .pht-slot small{color:var(--pm);font-size:12px}
+html:not(#_) .phone-modal .pht-slot>i{display:grid;place-items:center;aspect-ratio:5/7;border:1.5px dashed var(--pl);border-radius:10px;color:var(--pm);font-style:normal;font-size:20px}
+html:not(#_) .phone-modal .pht-slot b{display:-webkit-box;overflow:hidden;font-family:inherit;font-size:11.5px;font-weight:600;line-height:1.35;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:keep-all}
+html:not(#_) .phone-modal .pht-slot.used>.skc{opacity:.4;filter:grayscale(1)}
+html:not(#_) .phone-modal .pht-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html:not(#_) .phone-modal .pht-card{padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer}
+html:not(#_) .phone-modal .pht-card.on{outline:3px solid var(--pg);outline-offset:2px}
+
+/* 고르는 동안 아래에 붙는 줄 */
+html:not(#_) .phone-modal .pht-bar{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:8px;margin:0 -14px -16px;padding:10px 14px;background:var(--pp);border-top:1px solid var(--pl)}
+html:not(#_) .phone-modal .pht-bar span{flex:1;min-width:0;font-size:12.5px;line-height:1.35;word-break:keep-all}

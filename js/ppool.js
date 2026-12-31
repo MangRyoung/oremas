@@ -40,29 +40,30 @@ window.OM_PPOOL = (() => {
     for (const k of Object.keys(cur)) if (/^(order|command)_/.test(k)) FL[k] = Math.max(+FL[k] || 0, +cur[k] || 0);
     return FL;
   }
+  /* 고르기 전의 가득 값: 지시 체계로 채운 횟수에서 각성체 대가로 뺀 항목만 0 (휴대폰 「내 편성」이 고를 수 있는 목록으로도 쓴다) */
+  function fullOf(src, misag) {
+    let FL = {};
+    try {
+      FL = OO().fill(src, src.orderBase || 1) || {};
+    } catch (e) {
+      return {};
+    }
+    const off = (misag || src.misag || {}).ordOff;
+    if (!off) return FL;
+    const out = {};
+    for (const k in FL) {
+      const m = k.match(/^(order|command)_([a-z]+)$/);
+      out[k] = m && ((m[1] === 'order' ? off.o : off.c) || []).includes(m[2]) ? 0 : FL[k];
+    }
+    return out;
+  }
   function maxOf(tid, src) {
     const t = RT()[tid] || {};
     src = src || t;
     /* 11-28 망령 「4식 6령은 파티 단위로 묶여 있을 땐 같이 회복을 공유」: 함께 지시로 합친 배틀 트레이너는 합칠 때 남긴 가득 값(ordFull) */
     if (src.ordFull) return Object.assign({}, src.ordFull);
     if ((src.mates || []).length) return mergedGuess(src);
-    let FL = {};
-    try {
-      FL = OO().fill(src, src.orderBase || 1) || {};
-    } catch (e) {
-      FL = {};
-    }
-    {
-      const off = (t.misag || src.misag || {}).ordOff || null;
-      if (off) {
-        const o2 = {};
-        for (const k in FL) {
-          const m = k.match(/^(order|command)_([a-z]+)$/);
-          o2[k] = m && ((m[1] === 'order' ? off.o : off.c) || []).includes(m[2]) ? 0 : FL[k];
-        }
-        FL = o2;
-      }
-    }
+    const FL = fullOf(src, t.misag);
     if (!t.two || !t.twoPick) return FL;
     const pk = t.twoPick;
     const o = {};
@@ -89,6 +90,7 @@ window.OM_PPOOL = (() => {
     const t = RT()[tid];
     if (!t || !OO()) return [];
     const bt = bTr(tid);
+    if (!bt && A().sitsOut(t)) return []; /* 12-31 미참여(0체)는 파티 공용 4식 · 6령에 안 낀다 */
     const src = bt && bt.orderCount ? bt : t;
     const FL = maxOf(tid, src);
     const two = !!(t.two && t.twoPick);
@@ -131,10 +133,11 @@ window.OM_PPOOL = (() => {
     const R = RM();
     const ids = (t.pids || []).filter(id => R[id]);
     for (const id in R) if (R[id] && R[id].tid === tid && !ids.includes(id)) ids.push(id);
-    if (t.two) {
-      const aw = ids.filter(id => R[id].awaken);
-      if (aw.length) ids.splice(0, ids.length, ...aw);
-    } /* 10-31: 2체 기준이면 각성체만 */
+    const go = t.two || A().teamOf(t) ? A().twoPids(t) : ids; /* 10-31: 2체 기준이면 각성체만 · 12-31: 직접 짠 편성이면 그것만 */
+    return monStats(go.filter(id => R[id]));
+  }
+  function monStats(ids) {
+    const R = RM();
     return ids.map(id => {
       const r = R[id];
       const bm = bMon(id);
@@ -205,7 +208,7 @@ window.OM_PPOOL = (() => {
             return `<div class="pp-mon ${m.dead ? 'dead' : ''}">${m.img ? `<img src="${esc(m.img)}" alt="" loading="lazy">` : '<i class="pp-av"></i>'}<div class="pp-mi"><div class="pp-mt"><b>${esc(m.name)}</b>${m.lv ? `<small>Lv${m.lv}</small>` : ''}${m.dead ? '<span class="pp-st dead">빈사</span>' : ''}${m.st.map(x => `<span class="pp-st">${esc(x)}</span>`).join('')}</div>
      <div class="pp-hp"><div class="pp-bar ${cls}"><i style="width:${Math.round(r * 100)}%"></i></div><span class="mono">${m.hp}/${m.max}</span></div>${m.item ? `<small class="pp-item">${MK_ITEMICON.html(m.item)}${esc(m.item)}</small>` : ''}</div></div>`;
           }).join('')
-        : '<div class="pp-empty">포켓몬 없음</div>'
+        : `<div class="pp-empty">${A().sitsOut(RT()[tid]) ? '이번엔 미참여' : '포켓몬 없음'}</div>`
     }</div>`;
      })
      .join('')}</div>`;
@@ -224,5 +227,5 @@ window.OM_PPOOL = (() => {
     const alive = up.filter(m => !m.dead).length;
     return `<span>4식 <b class="${s.o ? '' : 'z'}">${s.o}</b>/${s.o0}</span><span>6령 <b class="${s.c ? '' : 'z'}">${s.c}</b>/${s.c0}</span><span>포켓몬 <b class="${alive ? '' : 'z'}">${alive}</b>/${up.length}</span>`;
   }
-  return { codeOf, members, codesOf, itemsOf, maxOf, stat, group, monsOf, html, chip };
+  return { codeOf, members, codesOf, itemsOf, maxOf, fullOf, stat, group, monsOf, monStats, html, chip };
 })();

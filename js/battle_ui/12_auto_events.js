@@ -4404,8 +4404,8 @@
         .filter(m => ids.includes(m.tid))
         .sort((x, y) => (x.slot || 0) - (y.slot || 0));
     const pack = ms => ({
-      balls: ms.slice(0, 6).map(m => (m.hp.cur > 0 ? 1 : 0)),
-      mons: ms.slice(0, 6).map(m => ({ img: !c_gm_or_seen(m) ? '' : m.image, name: !c_gm_or_seen(m) ? '비공개' : m.name }))
+      balls: ms.slice(0, 8).map(m => (m.hp.cur > 0 ? 1 : 0)),
+      mons: ms.slice(0, 8).map(m => ({ img: !c_gm_or_seen(m) ? '' : m.image, name: !c_gm_or_seen(m) ? '비공개' : m.name }))
     });
     const sideData = side => {
       const ids = (((b.sides || {})[side] || {}).trainers || []).filter(tid => monsOf([tid]).length || (b.trainers || {})[tid]);
@@ -4413,7 +4413,8 @@
       const all = monsOf(ids);
       if (!T.length && !all.length) return null;
       const t = T[0];
-      if (T.length <= 1 && all.length <= 6)
+      const oneRow = t && (t.mates || []).length ? 6 : 8; /* 12-31 망령 「8체까지 되게 해」: 혼자 든 7 · 8체는 한 줄 */
+      if (T.length <= 1 && all.length <= oneRow)
         return Object.assign(
           {
             img: t ? teamImgOf(t) || trainerImg(t) : (all[0] || {}).image || '',

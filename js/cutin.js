@@ -323,11 +323,13 @@ window.OM_CUTIN = (() => {
   /* 10-24 망령 새 디자인: 양쪽 판이 대각선으로 날아와 가운데서 부딪히고 VS 가 박힌다 (테마 P5 · P3 · P4, 휴대폰 세로는 위아래로) */
   const vU = () => Math.min(innerHeight / 100, (innerWidth / 100) * 1.5),
     vNar = () => innerWidth / Math.max(1, innerHeight) < 1;
+  /* 볼은 여섯 칸이 기본이고 7 · 8체 파티면 그만큼 (12-31 망령 「8체까지 되게 해」) */
+  const ballN = L => Math.max(6, Math.min(8, (L || []).length));
   function vsPane(S, L) {
     S = S || {};
     const mons = S.mons || [],
       bl = S.balls || [];
-    const balls = Array.from({ length: 6 }, (_, i) => {
+    const balls = Array.from({ length: ballN(bl) }, (_, i) => {
       if (bl[i] == null) return '<i class="v3-ball none"></i>';
       const m = mons[i] || {};
       return `<i class="v3-ball${bl[i] ? '' : ' dead'}" style="--bi:${i}" title="${esc(m.name || '')}">${m.img ? `<img src="${esc(m.img)}" alt="">` : ''}</i>`;
@@ -344,7 +346,7 @@ window.OM_CUTIN = (() => {
       .join('');
     /* 10-26: 한 진영에 트레이너 여럿(개인전 · 따로 세우기) — 그림 둘, 볼은 트레이너마다 한 줄 */
     const ballRow = P =>
-      Array.from({ length: 6 }, (_, i) => {
+      Array.from({ length: ballN(P.balls) }, (_, i) => {
         const b0 = (P.balls || [])[i];
         if (b0 == null) return '<i class="v3-ball none"></i>';
         const m = (P.mons || [])[i] || {};

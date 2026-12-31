@@ -162,16 +162,14 @@ window.OM_IMPORT = (() => {
               (() => {
                 /* 10-26 1인 기준(2체): 제작기에서 고른 ORDER · COMMAND 만 횟수, 나머지 0 */ const pk = d.orders.pick;
                 if (!d.solo || !pk || typeof pk !== 'object') return {};
-                const f = a => (Array.isArray(a) ? a : []).filter(k => /^[a-z]+$/.test(k));
-                return { pick: { o: f(pk.o), c: f(pk.c) } };
+                return { pick: { o: ordKeys(pk.o), c: ordKeys(pk.c) } };
               })(),
               (() => {
                 /* 10-30 망령: 미사그 대학 — 제작기 지시 체계 「2체 기준」에서 고른 ORDER · COMMAND (웹툴 2체 기준으로 들어갈 때만 씀) */ const pk =
                   d.orders.pick;
                 if (d.solo || !d.misag || !pk || typeof pk !== 'object') return {};
-                const f = a => (Array.isArray(a) ? a : []).filter(k => /^[a-z]+$/.test(k));
-                const o = f(pk.o),
-                  c = f(pk.c);
+                const o = ordKeys(pk.o),
+                  c = ordKeys(pk.c);
                 return o.length || c.length ? { two: { o, c } } : {};
               })(),
               (() => {
@@ -183,10 +181,13 @@ window.OM_IMPORT = (() => {
               })()
             )
           : null,
+      /* 12-31 휴대폰 「내 편성」에서 3체를 고르면: 제작기 「3체 때 추가로 들고 갈 것」(orders.pick3) */
+      pick3: d.misag && d.orders && d.orders.pick3 ? { o: ordKeys(d.orders.pick3.o), c: ordKeys(d.orders.pick3.c) } : null,
       /* 10-28 망령: 미사그 대학 (4+2) — 제작기가 저장할 때 남긴 각성체 대가 요약 (misagOut). 통솔 B-2 · A-1 · A-2 는 배틀의 포텐셜 발동에서 막는다 */
       misag: misagOf(d)
     };
   }
+  const ordKeys = a => (Array.isArray(a) ? a : []).filter(k => /^[a-z]+$/.test(k));
   function misagOf(d) {
     const M = d && d.misag && d.misagOut;
     if (!M || typeof M !== 'object') return null;

@@ -313,7 +313,9 @@ window.OM_SKILL_UI = (() => {
   const twoOk = (tid, mid) => {
     const t = trs()[tid],
       m = mons()[mid];
-    if (!t || !t.two || !m) return !!m;
+    if (!t || !m) return !!m;
+    if (A().teamOf(t)) return A().twoPids(t).includes(mid);
+    if (!t.two) return true;
     if (!Object.values(mons()).some(x => x.tid === tid && x.awaken)) return true;
     return A().twoPids ? A().twoPids(t).includes(mid) : !!m.awaken;
   };
@@ -574,7 +576,7 @@ window.OM_SKILL_UI = (() => {
       L = L.filter(x => x !== mid);
     } else {
       if (!alive(m)) return A().toast('쓰러진 포켓몬은 동행할 수 없다');
-      if (!twoOk(tid, mid)) return A().toast('2체 기준 — 각성체만 동행할 수 있다');
+      if (!twoOk(tid, mid)) return A().toast(A().teamOf(trs()[tid]) ? '이번 편성에 없는 포켓몬이다' : '2체 기준 — 각성체만 동행할 수 있다');
       if (lk && !(L.length < cap && !pendingFor(tid) && !k.comp.length)) return A().toast(lk);
       L.push(mid);
       if (L.length > cap) L = L.slice(-cap);
@@ -3659,6 +3661,7 @@ ${penFields('fail', X)}</div></div>
     STEP,
     stepTxt,
     sceneEnd,
+    healStep,
     sync
   };
 })();

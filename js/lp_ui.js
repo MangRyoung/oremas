@@ -119,7 +119,7 @@ window.OM_LP_UI = (() => {
       m.ability ? '특성 ' + m.ability : '',
       its.length ? '소지품 ' + its.join(' · ') : '',
       m.awaken ? '각성체' : '',
-      on ? '' : '(2체 기준 — 이번엔 빠진다)'
+      on ? '' : '(이번 편성에서 빠진다)'
     ]
       .filter(Boolean)
       .join(' · ');
@@ -143,7 +143,7 @@ window.OM_LP_UI = (() => {
     }).join('')}<span class="lpcnt">${R.n}체${R.avg ? ` · 평균 Lv ${R.avg}` : ''}</span></div>
     <div class="lpms">${R.mons.map(m => monChip(m, R.inc.has(m.id))).join('') || '<span class="dim small">포켓몬 없음</span>'}</div>
    </div>
-   <div class="lpa">${tw ? `<button class="btn xs ${t.two ? 'on' : 'ghost'}" data-lptwo="${esc(id)}" title="${esc(A().TWO_TITLE)}">${esc(A().twoLabel(t))} 기준</button>` : ''}<button class="btn xs ghost" data-lphide="${esc(id)}" title="${H ? '불러오기 창에 다시 보이기' : '불러오기 창에서 숨긴다 (이 브라우저 · 이 방만 — 시트는 그대로)'}">${H ? '다시 보이기' : '숨기기'}</button><button class="btn sm pri" data-lppick="${esc(id)}">불러오기</button></div></div>`;
+   <div class="lpa">${tw ? `<button class="btn xs ${t.two || A().teamOf(t) ? 'on' : 'ghost'}" data-lptwo="${esc(id)}" title="${esc(A().TWO_TITLE)}">${esc(A().twoLabel(t))}${A().sitsOut(t) ? '' : ' 기준'}</button>` : ''}<button class="btn xs ghost" data-lphide="${esc(id)}" title="${H ? '불러오기 창에 다시 보이기' : '불러오기 창에서 숨긴다 (이 브라우저 · 이 방만 — 시트는 그대로)'}">${H ? '다시 보이기' : '숨기기'}</button><button class="btn sm pri" data-lppick="${esc(id)}">불러오기</button></div></div>`;
   }
 
   function open(side) {

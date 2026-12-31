@@ -64,7 +64,7 @@ window.OM_MECARD = (() => {
     };
     const av = (u, cls, txt) => `<i class="${cls}" style="${u ? `background-image:url('${cssu(u)}')` : ''}">${u ? '' : esc(txt || '')}</i>`;
     const dots = mons
-      .slice(0, 6)
+      .slice(0, 8)
       .map(m => {
         const x = hpOf(m);
         return `<b class="${x.h.cur <= 0 ? 'ko' : x.pct <= 25 ? 'low' : x.pct <= 50 ? 'mid' : ''}"></b>`;

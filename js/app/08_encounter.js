@@ -33,7 +33,7 @@
   async function encounter(o) {
     if (ST.role !== 'gm') return false;
     const r = roster();
-    const L = (o.left || []).filter(id => r.trainers[id]),
+    const L = (o.left || []).filter(id => r.trainers[id] && !sitsOut(r.trainers[id])),
       R = (o.right || []).filter(id => r.trainers[id] && !L.includes(id));
     if (!R.length) {
       toast('야생 무리 트레이너가 시트에 없다');
@@ -63,7 +63,7 @@
     const all = [];
     const put = (tid, side) => {
       const t = JSON.parse(JSON.stringify(r.trainers[tid]));
-      if (t.two) t.pids = twoPids(t);
+      t.pids = twoPids(t);
       if (side === 'left') {
         const w = ((o.walk || {})[tid] || []).filter(id => (t.pids || []).includes(id) && r.mons[id]);
         t.pids = w.length ? w : (t.pids || []).filter(id => r.mons[id] && ((r.mons[id].hp || {}).cur ?? 1) > 0).slice(0, WN);
