@@ -891,7 +891,7 @@ window.OM_SKILL_UI = (() => {
     }
     if (+sub.oo > 0 || +sub.oc > 0) {
       /* 판정한 트레이너 먼저, 모자라면 같이 던전 · 배틀에 나가 있는 일행에서 (구경하는 사람 것은 안 쓴다) */
-      const mem = [tid, ...window.OM_PPOOL.mixWith(tid)];
+      const mem = [bTrOf(tid) || tid, ...window.OM_PPOOL.mixWith(tid)];
       for (const [pre, n0, lab] of [
         ['order_', +sub.oo || 0, '4식'],
         ['command_', +sub.oc || 0, '6령']

@@ -45,7 +45,7 @@ window.OM_DGPARTY = (() => {
   /* count: 'max' = 가득 채운 수(던전에 들어가면 채운다) · 'left' = 지금 남은 수 */
   function footHTML(on, count) {
     if (!on.length) return '<span class="dgp-sum"><b>아직 아무도 없다</b><small>얼굴을 눌러 고른다</small></span>';
-    const items = on.flatMap(PP().itemsOf);
+    const items = PP().itemsFor(on);
     const sum = kind => items.filter(x => x.kind === kind).reduce((n, x) => n + x[count], 0);
     const T = trainers();
     return `<span class="dgp-stack">${on

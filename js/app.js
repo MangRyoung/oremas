@@ -5457,12 +5457,13 @@
     });
   }
   /* 11-28 망령 「4식 6령은 파티 단위로 묶여 있을 땐 같이 회복을 공유」: 합친 트레이너의 가득 값 = 남은 횟수와 같은 방식(OD.merge)으로 양쪽 가득 값을 합친 것.
-     휴식(skill_ui applyRest)이 이 값까지 채운다 — 없으면 주인 혼자 몫으로 채워서 합친 횟수가 줄었다 */
+     휴식(skill_ui applyRest)이 이 값까지 채운다 — 없으면 주인 혼자 몫으로 채워서 합친 횟수가 줄었다.
+     12-31: 각자의 가득 값은 PPOOL.maxOf 로 본다 — 2체 기준에서 안 고른 것 · 각성체 대가로 뺀 것까지 넣어, 시합 개시 때 셋의 합보다 많이 채워지던 것 */
   function mergedOrdFull(H, g, ord) {
-    const OD = window.OM_ORDERS;
-    const hFull = H.ordFull || OD.fill(H, H.orderBase == null ? 1 : H.orderBase);
-    const gFull = OD.fill(g, g.orderBase == null ? 1 : g.orderBase);
-    return OD.merge(Object.assign({}, H, { orderCount: hFull }), Object.assign({}, g, { orderCount: gFull }), ord).orderCount;
+    const maxOf = t => window.OM_PPOOL.maxOf(t.srcTid || t.id, t);
+    const hFull = maxOf(H);
+    const gFull = maxOf(g);
+    return window.OM_ORDERS.merge(Object.assign({}, H, { orderCount: hFull }), Object.assign({}, g, { orderCount: gFull }), ord).orderCount;
   }
   /* 12-21 망령 「여러명 합체하면 자질은 참여자 중 제일 높은 것으로 — 지금 가장 먼저 등록된 사람걸로 하네」:
      자질 등급의 높낮이 = 등급표(E D C B A AA AAA S) 자리 × 3 + 꼬리표(+ 는 1 · − 는 −1). 모르는 글자는 가장 낮게 */
