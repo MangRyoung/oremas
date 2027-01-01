@@ -42,6 +42,8 @@ window.OM_IMGDATA = (() => {
   };
   /* 4판 문서 안의 그림 칸 */
   const D4_CHAR = { port: '초상', tok: '토큰', stand: '스탠딩', cut: '컷신', face: '얼굴', form1: '폼 1', form2: '폼 2', form3: '폼 3' };
+  /* 4판 몬스터의 그림 칸(4판 제작기 js/mon_pic.js) */
+  const D4_MON = { img: '', imgSd: '스탠디', imgFull: '스탠딩' };
   const KINDS = FOLDERS.map(f => f.kind);
   const DAY = 86400;
   const now = () => Date.now() / 1000;
@@ -166,7 +168,13 @@ window.OM_IMGDATA = (() => {
     const cols = Object.keys(D4_CHAR);
     const [chars, mons, encs] = await Promise.all([
       docsRead('dnd4e_char', ['id', 'nm:data->>name', 'priv:data->priv', 'own:data->>ownerHash', ...cols.map(c => `${c}:data->>${c}`)].join(',')),
-      docsRead('dnd4e_mon', 'id,nm:data->>n,img:data->>img'),
+      docsRead(
+        'dnd4e_mon',
+        'id,nm:data->>n,' +
+          Object.keys(D4_MON)
+            .map(k => `${k}:data->>${k}`)
+            .join(',')
+      ),
       docsRead('dnd4e_enc', 'id,nm:data->>name,th:data->>th')
     ]);
     const out = [];
@@ -180,7 +188,14 @@ window.OM_IMGDATA = (() => {
             out.push(docItem(`char/${c.id}/${k}`, c[k], '캐릭터', `${c.nm || '이름 없음'} · ${D4_CHAR[k]}`, `캐릭터 · ${c.nm} · ${D4_CHAR[k]} 칸`))
           )
       );
-    mons.filter(m => isPic(m.img)).forEach(m => out.push(docItem('mon/' + m.id, m.img, '몬스터', m.nm, '몬스터 · ' + m.nm)));
+    mons.forEach(m =>
+      Object.keys(D4_MON)
+        .filter(k => isPic(m[k]))
+        .forEach(k => {
+          const name = `${m.nm}${D4_MON[k] && ' · ' + D4_MON[k]}`;
+          out.push(docItem(`mon/${m.id}${k === 'img' ? '' : '/' + k}`, m[k], '몬스터', name, '몬스터 · ' + name));
+        })
+    );
     encs
       .filter(e => isPic(e.th))
       .forEach(e => out.push(docItem('enc/' + e.id, e.th, '조우 맵(작은 그림)', e.nm || '이름 없는 조우', '조우 · ' + (e.nm || '이름 없는 조우'))));
