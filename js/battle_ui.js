@@ -6475,6 +6475,20 @@ window.OM_BATTLE_UI = (() => {
       console.warn('턴 개시 소지품', e);
     }
   }
+  /* 01-01 망령 「따때 행동하고 나면 어째선지 가장 마지막/턴종료 타이밍이 발생하네요」: 교대 전에 먼저 때리는 추격만 순서에 올라 있는 동안(phase 1)의 「다음」 —
+     추격이 더 남았으면 그 차례로, 다 했으면 턴 마무리가 아니라 교대 처리로 이어 간다 */
+  async function pursuitNext(c) {
+    const order = c.b.order || [];
+    const now = +c.b.orderIdx || 0;
+    if (!order[now] || !order[now].pursuit) return stepTurn();
+    const next = order.findIndex((o, i) => {
+      const mon = (c.b.mons || {})[o.mid];
+      return i > now && mon && mon.entry && mon.hp.cur > 0;
+    });
+    if (next < 0) return stepTurn();
+    await A().set(['battle', 'orderIdx'], next);
+    await A().sysLog(`▶ ${order[next].name}의 행동`, 'battle');
+  }
   async function stepTurn() {
     const c = ctx();
     if (!c.mgr) return;
@@ -7321,6 +7335,7 @@ window.OM_BATTLE_UI = (() => {
       case 'fire':
         return openFire(d.tid);
       case 'onext': {
+        if ((+c.b.phase || 0) === 1) return pursuitNext(c);
         {
           const O0 = c.b.order || [];
           const cur = O0[+c.b.orderIdx || 0];
@@ -14729,7 +14744,7 @@ window.OM_BATTLE_UI = (() => {
     }
     /* 12-28: 특성이 그대로인 폼체인지는 걸린 것을 남긴다(군신 「3턴 동안」 …). 메가진화는 【등장】부터 다시 거니 푼다 */
     if (oldAb !== ((f && f.ability) || o.ability) || (f && f.kind === '메가진화') || typeByTrait(m)) formDrop(m, oldAb, b);
-    for (const key of ['typesOrig', 'typesBy', 'typeUntil', 'typesPrev']) delete m[key];
+    for (const key of ['typesOrig', 'typesBy', 'typeUntil', 'typesPrev', 'typesTrait', 'abilityTy']) delete m[key];
     delete m.abilityOrig;
     /* 폼마다 바뀌는 포텐셜 칸 (종족·속별 등): 원래 목록에서 같은 칸(slot)을 갈아 끼운다. 빠지는 포텐셜의 발동 효과는 푼다 */
     const potsBefore = (m.pots || []).map(p => p.name);
@@ -18400,8 +18415,9 @@ window.OM_BATTLE_UI = (() => {
   /* 아군 빈사 (10-26 망령): 새로 쓰러진 포켓몬이 생기면 — 같은 편 필드 포켓몬의 「아군빈사」 조건 상시(에이스 …)를 걸고, 【자동】 「아군이 「빈사」 상태가 되었을 때」 포텐셜을 발동, 그 밖의 그런 고유 · 포텐셜은 알림 */
   const FAINT_SEEN = {};
   let faintBusy = false;
-  /* 11-09 감우 55 (망령 「건 포켓몬이 떠나면 해제 — 포텐셜로 턴제로 걸었으면 떠나도 유지」): 「헤롱헤롱」 · 「검은눈빛」 · 「블록」 — 건 포켓몬(stFrom)이 필드를 떠나면(교대 · 빈사) 풀린다. 「N턴 동안」 고정으로 건 것(stKeep)은 그대로 */
-  const LEAVE_ST = ['Attract', 'MeanLook', 'Block'];
+  /* 11-09 감우 55 (망령 「건 포켓몬이 떠나면 해제 — 포텐셜로 턴제로 걸었으면 떠나도 유지」): 「헤롱헤롱」 · 「검은눈빛」 · 「블록」 — 건 포켓몬(stFrom)이 필드를 떠나면(교대 · 빈사) 풀린다. 「N턴 동안」 고정으로 건 것(stKeep)은 그대로.
+     01-01 망령 「사이코스톰으로 맞은 조이기가 조이기를 유발한 포켓몬을 죽여도 자동으로 해제되지 않네요」: 룰 글이 같은 「조이기」 · 「썬더프리즌」도 */
+  const LEAVE_ST = ['Attract', 'MeanLook', 'Block', 'Bind', 'ThunderCage'];
   let leaveBusy = false;
   async function leaveWatch() {
     const c = ctx();
@@ -18430,6 +18446,7 @@ window.OM_BATTLE_UI = (() => {
         if (!m || !m.states || !m.states[k]) continue;
         delete m.states[k];
         if (m.stFrom) delete m.stFrom[k];
+        if (k === 'Bind') delete m.bindFrom;
         L.push(`${m.name} 「${stKoU(k)}」 해제 — ${who}이(가) 필드를 떠났다`);
       }
       if (L.length && (await saveBattle(b0, nb, undefined, { n: '상태', s: '해제', img: '' }))) A().sysLog(`【상태】\n${L.join('\n')}`, 'battle', {});

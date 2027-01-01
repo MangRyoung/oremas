@@ -6743,6 +6743,7 @@
               x.typesKo = x.types.map(ko);
               delete x.typesOrig;
               delete x.typesBy;
+              delete x.typesTrait;
               return ['타입 원래대로'];
             }
             if (bt.dataset.er === 'ability' && x.abilityOrig != null) {
@@ -6753,6 +6754,7 @@
               delete x.abilityOrig;
               delete x.abilityEffOrig;
               delete x.abilityBy;
+              if (window.OM_FX) window.OM_FX.abReturn(x);
               return [`특성 원래대로 「${x.ability || '없음'}」`];
             }
             return [];
@@ -6792,7 +6794,10 @@
         const na = ab.value.trim();
         if (na !== (x.ability || '')) {
           const FX = window.OM_FX;
-          if (FX && x.ability) FX.removeByName(x, x.ability);
+          if (FX && x.ability) {
+            FX.abLeave(x);
+            FX.removeByName(x, x.ability);
+          }
           if (x.abilityOrig == null) {
             x.abilityOrig = x.ability || '';
             x.abilityEffOrig = x.abilityEff || '';
@@ -6806,6 +6811,7 @@
             delete x.abilityOrig;
             delete x.abilityEffOrig;
             delete x.abilityBy;
+            if (FX) FX.abReturn(x);
           }
           L.push(`특성 → 「${na || '없음'}」`);
         }
@@ -6866,7 +6872,10 @@
     };
     const setAb = (x, na) => {
       const FX = window.OM_FX;
-      if (FX && x.ability) FX.removeByName(x, x.ability);
+      if (FX && x.ability) {
+        FX.abLeave(x);
+        FX.removeByName(x, x.ability);
+      }
       if (x.abilityOrig == null) {
         x.abilityOrig = x.ability || '';
         x.abilityEffOrig = x.abilityEff || '';
@@ -6880,6 +6889,7 @@
         delete x.abilityOrig;
         delete x.abilityEffOrig;
         delete x.abilityBy;
+        if (FX) FX.abReturn(x);
       }
       return `특성 → 「${na || '없음'}」`;
     };
@@ -6951,6 +6961,7 @@
           x.typesKo = x.types.map(ko);
           delete x.typesOrig;
           delete x.typesBy;
+          delete x.typesTrait;
           return ['타입 원래대로'];
         });
       case 'base':

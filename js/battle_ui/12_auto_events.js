@@ -445,8 +445,9 @@
   /* 아군 빈사 (10-26 망령): 새로 쓰러진 포켓몬이 생기면 — 같은 편 필드 포켓몬의 「아군빈사」 조건 상시(에이스 …)를 걸고, 【자동】 「아군이 「빈사」 상태가 되었을 때」 포텐셜을 발동, 그 밖의 그런 고유 · 포텐셜은 알림 */
   const FAINT_SEEN = {};
   let faintBusy = false;
-  /* 11-09 감우 55 (망령 「건 포켓몬이 떠나면 해제 — 포텐셜로 턴제로 걸었으면 떠나도 유지」): 「헤롱헤롱」 · 「검은눈빛」 · 「블록」 — 건 포켓몬(stFrom)이 필드를 떠나면(교대 · 빈사) 풀린다. 「N턴 동안」 고정으로 건 것(stKeep)은 그대로 */
-  const LEAVE_ST = ['Attract', 'MeanLook', 'Block'];
+  /* 11-09 감우 55 (망령 「건 포켓몬이 떠나면 해제 — 포텐셜로 턴제로 걸었으면 떠나도 유지」): 「헤롱헤롱」 · 「검은눈빛」 · 「블록」 — 건 포켓몬(stFrom)이 필드를 떠나면(교대 · 빈사) 풀린다. 「N턴 동안」 고정으로 건 것(stKeep)은 그대로.
+     01-01 망령 「사이코스톰으로 맞은 조이기가 조이기를 유발한 포켓몬을 죽여도 자동으로 해제되지 않네요」: 룰 글이 같은 「조이기」 · 「썬더프리즌」도 */
+  const LEAVE_ST = ['Attract', 'MeanLook', 'Block', 'Bind', 'ThunderCage'];
   let leaveBusy = false;
   async function leaveWatch() {
     const c = ctx();
@@ -475,6 +476,7 @@
         if (!m || !m.states || !m.states[k]) continue;
         delete m.states[k];
         if (m.stFrom) delete m.stFrom[k];
+        if (k === 'Bind') delete m.bindFrom;
         L.push(`${m.name} 「${stKoU(k)}」 해제 — ${who}이(가) 필드를 떠났다`);
       }
       if (L.length && (await saveBattle(b0, nb, undefined, { n: '상태', s: '해제', img: '' }))) A().sysLog(`【상태】\n${L.join('\n')}`, 'battle', {});

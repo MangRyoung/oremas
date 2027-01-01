@@ -423,6 +423,20 @@
       console.warn('턴 개시 소지품', e);
     }
   }
+  /* 01-01 망령 「따때 행동하고 나면 어째선지 가장 마지막/턴종료 타이밍이 발생하네요」: 교대 전에 먼저 때리는 추격만 순서에 올라 있는 동안(phase 1)의 「다음」 —
+     추격이 더 남았으면 그 차례로, 다 했으면 턴 마무리가 아니라 교대 처리로 이어 간다 */
+  async function pursuitNext(c) {
+    const order = c.b.order || [];
+    const now = +c.b.orderIdx || 0;
+    if (!order[now] || !order[now].pursuit) return stepTurn();
+    const next = order.findIndex((o, i) => {
+      const mon = (c.b.mons || {})[o.mid];
+      return i > now && mon && mon.entry && mon.hp.cur > 0;
+    });
+    if (next < 0) return stepTurn();
+    await A().set(['battle', 'orderIdx'], next);
+    await A().sysLog(`▶ ${order[next].name}의 행동`, 'battle');
+  }
   async function stepTurn() {
     const c = ctx();
     if (!c.mgr) return;
@@ -1269,6 +1283,7 @@
       case 'fire':
         return openFire(d.tid);
       case 'onext': {
+        if ((+c.b.phase || 0) === 1) return pursuitNext(c);
         {
           const O0 = c.b.order || [];
           const cur = O0[+c.b.orderIdx || 0];
