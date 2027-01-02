@@ -592,9 +592,15 @@ window.OM_PHONE_UI = (() => {
       } catch (e) {}
     }
   }
+  const isSmsRow = r => r.kind === 'chat' && !!r.data && !!r.data.sms && !isSns(r.data); /* SNS 줄은 문자 방이 아니다 */
+  /* 01-02: 방에 들어올 때 세션 로그는 마지막 200줄만 읽는다 — 그보다 앞의 문자는 따로 읽어 여기 둔다(smsEnter) */
+  const SMS_OLD = { room: '', rows: [] };
   function allSmsRows() {
-    return (A().ST.log || []).filter(r => r.kind === 'chat' && r.data && r.data.sms && r.data.sms !== 'sns');
-  } /* SNS 줄은 문자 방이 아니다 */
+    const rows = (A().ST.log || []).filter(isSmsRow);
+    if (SMS_OLD.room !== A().ST.room || !SMS_OLD.rows.length) return rows;
+    const have = new Set(rows.map(r => r.id));
+    return [...SMS_OLD.rows.filter(r => !have.has(r.id)), ...rows].sort((a, b) => a.id - b.id);
+  }
   function rooms() {
     const me = myCid();
     const out = new Map();
@@ -670,14 +676,42 @@ window.OM_PHONE_UI = (() => {
     try {
       localStorage.setItem(SEEN_KEY, JSON.stringify(s));
     } catch (e) {}
+    smsBadge();
   }
+  const isMineSms = row => (A().isMineLog ? A().isMineLog(row) : row.data.cid === myCid());
+  /* 안 읽은 수: 본 줄 · 내가 마지막으로 보낸 줄 뒤에 온 것 (답했으면 읽은 것이다) */
   function unread(room) {
-    const s = seen();
-    const last = +s[room] || 0;
-    return smsLogs(room).filter(r => r.id > last).length;
+    const logs = smsLogs(room);
+    const mine = logs.findLast(isMineSms);
+    const last = Math.max(+seen()[room] || 0, mine ? mine.id : 0);
+    return logs.filter(r => r.id > last).length;
   }
+  /* 01-02 망령 「나한텐 NPC들에게 온 휴대폰 메세지 알람 좀 제대로 오긴 해야할듯」:
+     GM 의 숫자는 플레이어가 앉지 않은 사람(NPC)이 낀 방과 GM 이 만든 방만 센다 — 플레이어끼리의 방은 빼고 */
+  const npcOf = r => (r.members || []).find(cid => cid !== 'gm' && !(A().ST.state.seats || {})[cid]) || '';
+  const isMyInbox = r => !gm() || r.kind === 'gm' || !!npcOf(r);
   function unreadAll() {
-    return rooms().reduce((a, r) => a + unread(r.id), 0);
+    return rooms()
+      .filter(isMyInbox)
+      .reduce((a, r) => a + unread(r.id), 0);
+  }
+  /* 휴대폰을 여는 단추마다 붙는 빨간 숫자 — 단추는 자주 다시 그려지니 html 의 변수 하나로 두고 css/app.css 「안 읽은 문자」가 그린다 */
+  function smsBadge() {
+    const root = document.documentElement;
+    const n = A().ST.role ? unreadAll() : 0;
+    root.toggleAttribute('data-smsn', n > 0);
+    root.style.setProperty('--smsn', `"${n > 99 ? '99+' : n}"`);
+  }
+  /* 방에 들어온 뒤 app.js 가 한 번 부른다 */
+  async function smsEnter() {
+    const room = A().ST.room;
+    smsBadge();
+    if (!room || !A().ST.role) return;
+    const rows = await window.OM_STORE.getSmsTail(room, 200);
+    if (A().ST.room !== room) return;
+    SMS_OLD.room = room;
+    SMS_OLD.rows = rows;
+    smsBadge();
   }
   /* 12-21 망령 「GM의 경우 폰에서 말할 수 있는 화자 변경하는 기능」 · 「GM으로써도 휴대폰에서 말할 수 있게」:
      GM 은 대화방 입력칸에서 화자를 따로 고른다(PH.as — 'gm' 이면 GM 본인). 고르지 않았으면 휴대폰 주인 */
@@ -1059,27 +1093,41 @@ window.OM_PHONE_UI = (() => {
     if (openHere) {
       smsRoomRefresh(md);
       try {
-        const mine = A().isMineLog ? A().isMineLog(row) : d.cid === myCid();
-        if (!mine && (d.t || d.img) && (!A().alarm || A().alarm().sms) && window.OM_PREFS) window.OM_PREFS.alert('smsin');
+        if (!isMineSms(row) && (d.t || d.img) && (!A().alarm || A().alarm().sms) && window.OM_PREFS) window.OM_PREFS.alert('smsin');
       } catch (e) {}
+      if (!isMineSms(row)) A().flashTitle('새 문자'); /* 창이 가려져 있을 때만 바뀐다 */
       return;
     } /* 10-26: 그 방을 보고 있어도 짧게 */
-    const isMine = A().isMineLog ? A().isMineLog(row) : d.cid === myCid();
+    const isMine = isMineSms(row);
     const room = roomOf(d.sms);
     /* 12-21 채팅창 톡 탭으로 그 방을 보고 있으면 알림 카드 없이 짧은 소리만 (휴대폰에서 그 방을 열어 둔 때와 같게) */
     const inTab = !!(window.OM_TALK && window.OM_TALK.onRow(d.sms));
     const al = (A().alarm ? A().alarm().sms : 1) && !inTab;
     if (inTab && !isMine && (d.t || d.img) && (!A().alarm || A().alarm().sms) && window.OM_PREFS) window.OM_PREFS.alert('smsin');
     /* 10-26 망령 「문자 왔을 때 알림음」: 문자 전용 소리(띠링띠링 · 효과음 목록에 sms 가 있으면 그 파일). 단체방 첫 메시지(d.room)도 울린다 */
-    if (!isMine && room && al && (d.t || d.img || d.card || d.inv)) {
-      popSms(row, room);
-      try {
-        if (window.OM_PREFS) window.OM_PREFS.alert('sms');
-        else if (window.OM_RP_UI) window.OM_RP_UI.playSe('Ping', true);
-      } catch (e) {}
-    }
+    if (!isMine && room && al && hasSmsBody(d)) ringSms([row]);
+    smsBadge();
     if (md && PH.screen === 'sms') draw(md);
     A().renderScene();
+  }
+  const hasSmsBody = d => !!(d.t || d.img || d.card || d.inv);
+  /* 알림 카드 + 소리 한 번 + 가려진 창이면 탭 제목. 한 줄은 한 번만 — 다시 읽은 줄과 실시간 줄이 겹칠 수 있다 */
+  const RUNG = new Set();
+  function ringSms(rows) {
+    const fresh = rows.filter(r => !RUNG.has(r.id));
+    if (!fresh.length) return;
+    for (const r of fresh) {
+      RUNG.add(r.id);
+      popSms(r, roomOf(r.data.sms));
+    }
+    if (window.OM_PREFS) window.OM_PREFS.alert('sms');
+    A().flashTitle('새 문자');
+  }
+  /* 실시간으로 못 받아 나중에 채운 문자(다른 창을 보는 동안 · 재접속) — 예전엔 소리 없이 끼워지기만 했다. 카드는 마지막 셋까지 */
+  function onMissedSms(rows) {
+    const add = rows.filter(r => isSmsRow(r) && hasSmsBody(r.data) && !isMineSms(r) && roomOf(r.data.sms));
+    if (add.length && A().alarm().sms) ringSms(add.slice(-3));
+    smsBadge();
   }
   /* 문자 알림: 왼쪽 아래에서 휴대폰이 올라오고 알림 카드가 뜬다. 여러 개면 위로 쌓이고(최대 3), 누르면 그 방이 열린다. 6초 뒤 내려간다 */
   const POP = { list: [], t: null };
@@ -1087,7 +1135,10 @@ window.OM_PHONE_UI = (() => {
     const d = row.data || {};
     const name = d.as || row.who || '';
     const img = d.cid ? cidImg(d.cid) : '';
-    POP.list.unshift({ id: row.id, room: room.id, rname: room.kind === 'dm' ? '' : room.name, name, img, t: preview(d), at: Date.now() });
+    /* GM 은 어느 NPC 가 받았는지도 본다 · 카드를 누르면 그 NPC 의 휴대폰으로 열려 바로 그 이름으로 답한다 */
+    const to = gm() ? npcOf(room) : '';
+    const rname = room.kind !== 'dm' ? room.name : to && to !== d.cid ? cidName(to) + '에게' : '';
+    POP.list.unshift({ id: row.id, room: room.id, to, rname, name, img, t: preview(d), at: Date.now() });
     POP.list = POP.list.slice(0, 3);
     let el = document.getElementById('smsPop');
     if (!el) {
@@ -1099,7 +1150,7 @@ window.OM_PHONE_UI = (() => {
     const now = new Date();
     const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     el.innerHTML = `<div class="sp-phone"><div class="sp-notch"></div><div class="sp-clock">${hm}</div>
-   <div class="sp-cards">${POP.list.map((x, i) => `<button class="sp-card ${i ? 'old' : ''}" data-room="${esc(x.room)}"><div class="sp-app"><i>💬</i><span>문자${x.rname ? ' · ' + esc(x.rname) : ''}</span><em>${Date.now() - x.at < 60000 ? '지금' : Math.round((Date.now() - x.at) / 60000) + '분 전'}</em></div><div class="sp-body"><i class="sp-av" style="${x.img ? `background-image:url('${cssu(x.img)}')` : ''}">${x.img ? '' : esc((x.name || '?').slice(0, 1))}</i><div><b>${esc(x.name)}</b><p>${esc(x.t.length > 70 ? x.t.slice(0, 70) + '…' : x.t)}</p></div></div></button>`).join('')}</div>
+   <div class="sp-cards">${POP.list.map((x, i) => `<button class="sp-card ${i ? 'old' : ''}" data-room="${esc(x.room)}" data-to="${esc(x.to)}"><div class="sp-app"><i>💬</i><span>문자${x.rname ? ' · ' + esc(x.rname) : ''}</span><em>${Date.now() - x.at < 60000 ? '지금' : Math.round((Date.now() - x.at) / 60000) + '분 전'}</em></div><div class="sp-body"><i class="sp-av" style="${x.img ? `background-image:url('${cssu(x.img)}')` : ''}">${x.img ? '' : esc((x.name || '?').slice(0, 1))}</i><div><b>${esc(x.name)}</b><p>${esc(x.t.length > 70 ? x.t.slice(0, 70) + '…' : x.t)}</p></div></div></button>`).join('')}</div>
    <div class="sp-dock"><span>📞</span><span>💬</span><span>🤝</span><span>📅</span></div></div><button class="sp-x" title="닫기">✕</button>`;
     el.classList.remove('show', 'buzz');
     void el.offsetWidth;
@@ -1109,8 +1160,8 @@ window.OM_PHONE_UI = (() => {
         (b.onclick = () => {
           hidePop(true);
           PH.room = b.dataset.room;
-          PH.screen = 'smsroom';
-          open('smsroom');
+          PH.as = '';
+          open('smsroom', { tid: b.dataset.to });
         })
     );
     el.querySelector('.sp-x').onclick = e => {
@@ -1120,10 +1171,15 @@ window.OM_PHONE_UI = (() => {
     el.onmouseenter = () => clearTimeout(POP.t);
     el.onmouseleave = () => {
       clearTimeout(POP.t);
-      POP.t = setTimeout(hidePop, 2500);
+      POP.t = setTimeout(autoHidePop, 2500);
     };
     clearTimeout(POP.t);
-    POP.t = setTimeout(hidePop, 6000);
+    POP.t = setTimeout(autoHidePop, 6000);
+  }
+  /* 창이 가려져 있으면 카드를 내리지 않고 돌아올 때까지 둔다 */
+  function autoHidePop() {
+    if (document.hidden) POP.t = setTimeout(autoHidePop, 3000);
+    else hidePop();
   }
   function hidePop(clear) {
     const el = document.getElementById('smsPop');
@@ -2037,5 +2093,5 @@ window.OM_PHONE_UI = (() => {
     who: () => talkSpk().name,
     openRoom: talkOpenRoom
   };
-  return { open, onSms, unreadAll, popSms, refresh, bookFor, openFor, talk };
+  return { open, onSms, onMissedSms, smsEnter, unreadAll, popSms, refresh, bookFor, openFor, talk };
 })();

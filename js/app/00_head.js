@@ -152,6 +152,7 @@
   /* 12-25 망령 「딴 화면 보고 있어도 안울리고」: 실시간으로 못 받아 다시 읽어 채운 줄(logFill · resync)은 소리 없이 끼워지기만 했다 —
      그 줄도 알린다(여러 줄이어도 마지막 한 줄로 한 번만). 창이 가려진 동안 놓친 줄은 2분 전 것까지, 보고 있을 때는 실시간과 같이 15초 */
   function notifyMissed(rows) {
+    if (window.OM_PHONE_UI) window.OM_PHONE_UI.onMissedSms(rows || []);
     const r = (rows || []).findLast(isAlarmChat);
     if (r) notifyLog(r, document.visibilityState === 'visible' ? 15000 : 120000);
   }

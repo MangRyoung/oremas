@@ -153,6 +153,7 @@
   /* 12-25 망령 「딴 화면 보고 있어도 안울리고」: 실시간으로 못 받아 다시 읽어 채운 줄(logFill · resync)은 소리 없이 끼워지기만 했다 —
      그 줄도 알린다(여러 줄이어도 마지막 한 줄로 한 번만). 창이 가려진 동안 놓친 줄은 2분 전 것까지, 보고 있을 때는 실시간과 같이 15초 */
   function notifyMissed(rows) {
+    if (window.OM_PHONE_UI) window.OM_PHONE_UI.onMissedSms(rows || []);
     const r = (rows || []).findLast(isAlarmChat);
     if (r) notifyLog(r, document.visibilityState === 'visible' ? 15000 : 120000);
   }
@@ -1537,7 +1538,10 @@
     renderRoom();
     setTimeout(() => {
       if (ST.room !== id) return;
-      for (const k of ['phone', 'phteam', 'bbs', 'tour', 'hall']) ensure(k).catch(() => {});
+      for (const k of ['phteam', 'bbs', 'tour', 'hall']) ensure(k).catch(() => {});
+      ensure('phone')
+        .then(P => P.smsEnter())
+        .catch(e => console.warn('[오레마스] 휴대폰 문자 읽기', e));
       if (window.OM_REST) window.OM_REST.wakeSeat().catch(e => console.warn('[오레마스] 휴면 깨우기', e));
     }, 2500); /* 11-03: 휴대폰 · 게시판 · 둘러보기 · 전당(배틀 비우기 때 저장 제안)은 방이 뜬 뒤 한숨 돌리고 */
     ST.subH = {
@@ -8912,6 +8916,7 @@
     portraitOf,
     alarm,
     isMineLog,
+    flashTitle,
     isTwin: () => PRES.twin,
     online: s => !!s && Object.values(PRES.who).some(v => v.role === 'seat' && v.seat === s && presAlive(v, Date.now())),
     get view() {

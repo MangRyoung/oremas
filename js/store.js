@@ -240,6 +240,19 @@ window.OM_STORE = (() => {
     if (r.error) throw err(r.error);
     return (r.data || []).reverse();
   }
+  /* 휴대폰 문자 줄만 뒤에서부터 (SNS 빼고) — 세션 로그가 길어도 문자가 밀려나지 않게 (01-02, js/phone_ui.js smsEnter) */
+  async function getSmsTail(room, limit) {
+    const r = await sb()
+      .from('om_log')
+      .select('*')
+      .eq('room', room)
+      .eq('kind', 'chat')
+      .neq('data->>sms', 'sns')
+      .order('id', { ascending: false })
+      .limit(limit || 200);
+    if (r.error) throw err(r.error);
+    return (r.data || []).reverse();
+  }
   /* before 보다 앞의 씬 구역 줄(열기 · 닫기) 몇 개만 — 새것부터. 글은 app 의 secMark 가 판정한다 */
   async function getSceneMarks(room, before) {
     const r = await sb()
@@ -770,6 +783,7 @@ window.OM_STORE = (() => {
     setState,
     getLog,
     getLogTail,
+    getSmsTail,
     getSceneMarks,
     getLogBefore,
     addLog,
