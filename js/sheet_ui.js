@@ -999,7 +999,9 @@ window.OM_SHEET_UI = (() => {
   const SOCK_CAP = { D: 7, C: 9, B: 10, A: 11, AA: 12 },
     SOCK_CAP1 = { D: 2.5, C: 3, B: 3.5, A: 4, AA: 4.5 },
     SOCK_CAP3 = { D: 3.5, C: 4.5, B: 5, A: 5.5, AA: 6 }; /* 3체 = 6체의 절반, 0.5 단위 올림 (제작기 「1인 기준 (3체)」) */
-  function itemSock(t, mons) {
+  const round1 = v => Math.round(v * 10) / 10;
+  /* 포켓몬들이 지닌 소지품의 소켓 합과 내역 */
+  function sockSum(mons) {
     const D = DB().items || {};
     let used = 0;
     const L = [];
@@ -1016,12 +1018,49 @@ window.OM_SHEET_UI = (() => {
         if (ok) used += v;
         L.push(`${m.name}: ${n} ${ok ? v : '?'}`);
       }
-    used = Math.round(used * 10) / 10;
-    const rk = String((t.ranks || {})['지시'] || '').replace(/[+-]+$/, '');
+    return { used: round1(used), list: L.join('\n') || '지닌 소지품 없음' };
+  }
+  const sockRank = t => String((t.ranks || {})['지시'] || '').replace(/[+-]+$/, '');
+  /* 01-02 파편 「시트칸에서도 2체 3체 기준 소켓 따로」: 미사그 시트는 제작기(isockTri)와 같은 셈으로 2체 = 각성체, 3체 = 각성체 + 서브(여럿이면 소켓이 큰 쪽), 6체 = 전부. 셀 포켓몬이 없으면 used = null */
+  function sockTri(t, mons, whole) {
+    const aw = mons.filter(m => m.awaken);
+    if (t.solo || !(t.misag || aw.length)) return null;
+    const adj = round1(+t.isockAdj || 0);
+    const row = (lab, who, sum, caps) => {
+      const cap0 = caps[sockRank(t)];
+      const cap = cap0 == null ? null : round1(cap0 + adj);
+      const used = sum ? sum.used : null;
+      return { lab, used, cap, over: used != null && cap != null && used > cap, tip: `${lab} 기준 — ${who}\n${sum ? sum.list : ''}`.trim() };
+    };
+    const three = mons
+      .filter(m => m.sub && !m.awaken)
+      .map(m => ({ name: m.name, sum: sockSum([...aw, m]) }))
+      .sort((x, y) => y.sum.used - x.sum.used)[0];
+    return [
+      row('2체', aw.length ? '각성체' : '각성체가 아직 없다', aw.length ? sockSum(aw) : null, SOCK_CAP1),
+      row('3체', three ? `각성체 + 서브 ${three.name}` : '제작기에서 서브를 고르면 센다', three ? three.sum : null, SOCK_CAP3),
+      { lab: '6체', used: whole.used, cap: whole.cap, over: whole.over, tip: whole.tip }
+    ];
+  }
+  /* 소지품 소켓 (10-24 망령): 랭크 줄 바로 아래 막대로 */
+  function sockBar(lab, k) {
+    const pct = k.cap && k.used != null ? Math.min(100, Math.round((k.used / k.cap) * 100)) : 0;
+    const num = k.used == null ? '—' : k.used;
+    return `<div class="hsock${k.over ? ' over' : ''}" title="${esc(k.tip)}"><span class="hsk">${lab}</span><span class="hsbar"><i style="width:${pct}%"></i></span><b>${k.cap != null ? `${num} / ${k.cap}` : num}${k.over ? ' 넘음' : ''}</b></div>`;
+  }
+  function sockHtml(t, mons) {
+    const whole = itemSock(t, mons);
+    const tri = sockTri(t, mons, whole);
+    if (!tri) return sockBar('소지품 소켓', whole);
+    return `<div class="hsocks"><span class="hsocks-k">소지품 소켓</span>${tri.map(k => sockBar(k.lab, k)).join('')}</div>`;
+  }
+  function itemSock(t, mons) {
+    const { used, list } = sockSum(mons);
+    const rk = sockRank(t);
     const ov = (t.base || {})['소지품 소켓'];
     const cap00 = ov != null && ov !== '' && isFinite(+ov) ? +ov : ((t.solo == 3 ? SOCK_CAP3 : t.solo ? SOCK_CAP1 : SOCK_CAP)[rk] ?? null);
-    const adj = Math.round((+t.isockAdj || 0) * 10) / 10;
-    const cap = cap00 != null ? Math.round((cap00 + adj) * 10) / 10 : null; /* 11-04 망령: 트레이너마다 조정(제작기 · 노트 「소지품 소켓 조정」) */
+    const adj = round1(+t.isockAdj || 0);
+    const cap = cap00 != null ? round1(cap00 + adj) : null; /* 11-04 망령: 트레이너마다 조정(제작기 · 노트 「소지품 소켓 조정」) */
     return {
       used,
       cap,
@@ -1030,7 +1069,7 @@ window.OM_SHEET_UI = (() => {
       over: cap != null && used > cap,
       tip:
         `소지품 소켓 ${used}${cap != null ? ' / ' + cap + ` (지시 ${rk || '-'}${t.solo == 3 ? ' · 1인 기준 (3체)' : t.solo ? ' · 1인 기준 (2체)' : ''}${adj ? ` · 조정 ${adj > 0 ? '+' : ''}${adj}${t.isockNote ? ' ' + t.isockNote : ''}` : ''})` : ' (지시 랭크로 상한을 못 정함)'}\n` +
-        (L.join('\n') || '지닌 소지품 없음')
+        list
     };
   }
   function trainerView(c, t) {
@@ -1043,7 +1082,6 @@ window.OM_SHEET_UI = (() => {
     QE = ed && !UI.edit;
     if (!mons.find(m => m.id === UI.mid)) UI.mid = mons[0] ? mons[0].id : '';
     const base = t.base || {};
-    const SK = itemSock(t, mons);
     const noLead =
       (c.ST.state.rp || {}).noLead === true; /* 방 설정 「통솔점 · 기술 소켓 없는 방」: 통솔점 · 할인점 칸을 감춘다 (11-26 망령 「그것도 꺼」) */
     const tiles = [
@@ -1054,12 +1092,10 @@ window.OM_SHEET_UI = (() => {
       ...(noLead ? [] : [['할인점', base['「기술 할인점」'] ?? '-']]),
       ['1/시', base['【1/시】'] ?? '-']
     ];
-    /* 소지품 소켓 (10-24 망령): 랭크 줄 바로 아래 막대로 */
-    const sockH = `<div class="hsock${SK.over ? ' over' : ''}" title="${esc(SK.tip)}"><span class="hsk">소지품 소켓</span><span class="hsbar"><i style="width:${SK.cap ? Math.min(100, Math.round((SK.used / SK.cap) * 100)) : 0}%"></i></span><b>${esc(SK.cap != null ? `${SK.used} / ${SK.cap}` : String(SK.used))}</b></div>`;
     return `<div class="hero">
     <div class="hpic" style="${t.image ? `background-image:url('${cssu(t.image)}')` : ''}">${t.image ? '' : '<span>사진</span>'}</div>
     <div class="hmain"><div class="hname">${E ? `<input type="text" data-te="name" value="${esc(t.name)}">` : qe('te:name', esc(t.name))}</div>
-     <div class="hbadges">${['지시', '육성', '통솔', '능력'].map(k => (E ? `<label class="hb">${k} <select data-te="rank_${k}">${['', ...RK_LIST, ...(RK_LIST.includes((t.ranks || {})[k] || '') ? [] : [(t.ranks || {})[k]])].map(r => `<option value="${r}" ${(t.ranks || {})[k] === r ? 'selected' : ''}>${r || '-'}</option>`).join('')}</select></label>` : qe('te:rank_' + k, `<span class="hb">${k} <b>${esc((t.ranks || {})[k] || '-')}</b></span>`))).join('')}${t.solo ? '<span class="hb">1인 기준</span>' : ''}</div>${sockH}
+     <div class="hbadges">${['지시', '육성', '통솔', '능력'].map(k => (E ? `<label class="hb">${k} <select data-te="rank_${k}">${['', ...RK_LIST, ...(RK_LIST.includes((t.ranks || {})[k] || '') ? [] : [(t.ranks || {})[k]])].map(r => `<option value="${r}" ${(t.ranks || {})[k] === r ? 'selected' : ''}>${r || '-'}</option>`).join('')}</select></label>` : qe('te:rank_' + k, `<span class="hb">${k} <b>${esc((t.ranks || {})[k] || '-')}</b></span>`))).join('')}${t.solo ? '<span class="hb">1인 기준</span>' : ''}</div>${sockHtml(t, mons)}
      ${E ? `<div class="row small" style="margin-top:6px"><label>사진 주소 <input type="text" data-te="image" value="${esc(t.image && !t.image.startsWith('data:') ? t.image : '')}" placeholder="https://… (비우면 그대로)" style="width:320px"></label><label class="btn xs">파일 올리기<input type="file" accept="image/*" data-up="tr" data-id="${t.id}" hidden></label></div>` : ''}</div>
     ${(() => {
       /* 10-21 망령: 가운데 빈칸에 소지 포켓몬 6체(12-31 망령 「8체까지 되게 해」) + 배틀 배치 */ const BT = A().ST.state.battle || {};
