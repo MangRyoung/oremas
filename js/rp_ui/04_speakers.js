@@ -336,7 +336,8 @@
       });
   }
   function spkChip(key, name, av, on, extra) {
-    return `<button class="spk ${on ? 'on' : ''}" data-spk="${esc(key)}" title="${esc(name)}" draggable="${extra && extra.drag ? 'true' : 'false'}"><i style="${av ? `background-image:url('${cssu(av)}')` : ''}">${av ? '' : key === 'gm' ? 'GM' : esc(name.slice(0, 2))}</i><span>${esc(name.replace(/ \((PC|NPC|포켓몬)\)$/, '').replace(/ · .*$/, ''))}</span></button>`;
+    const walk = isCompany(key);
+    return `<button class="spk ${on ? 'on' : ''}${walk ? ' walk' : ''}" data-spk="${esc(key)}" title="${esc(name)}${walk ? ' — 지금 동행 중' : ''}" draggable="${extra && extra.drag ? 'true' : 'false'}"><i style="${av ? `background-image:url('${cssu(av)}')` : ''}">${av ? '' : key === 'gm' ? 'GM' : esc(name.slice(0, 2))}</i><span>${esc(name.replace(/ \((PC|NPC|포켓몬)\)$/, '').replace(/ · .*$/, ''))}</span>${walk ? '<em class="bspk-fd">동행</em>' : ''}</button>`;
   }
   /* 10-25 망령: 휴대폰 RP — 입력칸 바로 아래에 폴더 칩만 한 줄 (가로로 밀어 보기). 폴더를 누르면 그 안 사람들이 아래 줄에 펼쳐진다 (화자 줄의 폴더 열기 SPK.fo 와 같은 값) */
   function spkFoldRowHtml(speakers) {

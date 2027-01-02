@@ -2455,7 +2455,8 @@ window.OM_RP_UI = (() => {
       });
   }
   function spkChip(key, name, av, on, extra) {
-    return `<button class="spk ${on ? 'on' : ''}" data-spk="${esc(key)}" title="${esc(name)}" draggable="${extra && extra.drag ? 'true' : 'false'}"><i style="${av ? `background-image:url('${cssu(av)}')` : ''}">${av ? '' : key === 'gm' ? 'GM' : esc(name.slice(0, 2))}</i><span>${esc(name.replace(/ \((PC|NPC|포켓몬)\)$/, '').replace(/ · .*$/, ''))}</span></button>`;
+    const walk = isCompany(key);
+    return `<button class="spk ${on ? 'on' : ''}${walk ? ' walk' : ''}" data-spk="${esc(key)}" title="${esc(name)}${walk ? ' — 지금 동행 중' : ''}" draggable="${extra && extra.drag ? 'true' : 'false'}"><i style="${av ? `background-image:url('${cssu(av)}')` : ''}">${av ? '' : key === 'gm' ? 'GM' : esc(name.slice(0, 2))}</i><span>${esc(name.replace(/ \((PC|NPC|포켓몬)\)$/, '').replace(/ · .*$/, ''))}</span>${walk ? '<em class="bspk-fd">동행</em>' : ''}</button>`;
   }
   /* 10-25 망령: 휴대폰 RP — 입력칸 바로 아래에 폴더 칩만 한 줄 (가로로 밀어 보기). 폴더를 누르면 그 안 사람들이 아래 줄에 펼쳐진다 (화자 줄의 폴더 열기 SPK.fo 와 같은 값) */
   function spkFoldRowHtml(speakers) {
@@ -9890,6 +9891,15 @@ window.OM_RP_UI = (() => {
     const all = t ? A().twoPids(t) : [];
     return [...new Set([...window.OM_DG_UI.companyOf(tid), ...(all.length <= PARTY_FEW ? all : [])])];
   }
+  /* 01-03 망령 「던전 이 화자에서 현재 동행 포켓몬도 표시해줘~」: 탐사 중인 일행이 지금 데리고 다니는 포켓몬인가 (던전 파티 칸의 「동행」과 같은 판정) */
+  function isCompany(key) {
+    const DU = window.OM_DG_UI;
+    const d = key.startsWith('pm:') && DU && DU.cur && DU.cur();
+    if (!d) return false;
+    const id = key.slice(3);
+    const m = ((A().ST.state.roster || {}).mons || {})[id];
+    return !!m && DU.party(d).includes(m.tid) && DU.companyOf(m.tid).includes(id);
+  }
   function dungeonSpkSecs(have) {
     const DU = window.OM_DG_UI;
     const d = DU && DU.cur && DU.cur();
@@ -9971,9 +9981,10 @@ window.OM_RP_UI = (() => {
     const { secs, field } = pickSections();
     const cur = opt.cur;
     const many = secs.reduce((n, s) => n + s.keys.length, 0) > 8;
+    const spkTag = k => (field.has(k) ? ' <em class="spkp-fd">필드</em>' : isCompany(k) ? ' <em class="spkp-fd">동행</em>' : '');
     const it = k => {
       const i = spkInfo(k);
-      return `<button type="button" class="spkp-it ${k === cur ? 'on' : ''}" data-k="${esc(k)}" data-q="${esc((i.name + ' ' + i.sub).toLowerCase())}">${spkAv(i)}<span class="spkp-tx"><b>${esc(i.name)}</b><small>${esc(i.sub)}${field.has(k) ? ' <em class="spkp-fd">필드</em>' : ''}</small></span></button>`;
+      return `<button type="button" class="spkp-it ${k === cur ? 'on' : ''}" data-k="${esc(k)}" data-q="${esc((i.name + ' ' + i.sub).toLowerCase())}">${spkAv(i)}<span class="spkp-tx"><b>${esc(i.name)}</b><small>${esc(i.sub)}${spkTag(k)}</small></span></button>`;
     };
     const pop = document.createElement('div');
     pop.className = 'spkp';

@@ -4035,6 +4035,8 @@ button.tag.solo:hover{border-color:var(--yel2)}
 .bspk-row{margin-top:6px;align-items:stretch}
 .bspk-row .spk{position:relative}
 .bspk-sep{flex:none;align-self:center;writing-mode:vertical-rl;font-size:11px;color:var(--yel2,#ffd12e);padding:4px 2px;border-left:1px solid var(--line2);margin-left:2px}
+/* 01-03 지금 동행 중인 포켓몬: 초상 아래 가운데에 표 */
+.spk.walk{position:relative}.spk.walk .bspk-fd{top:33px;right:auto;left:50%;transform:translateX(-50%);font-size:10px;line-height:14px;padding:0 6px;border-radius:999px;white-space:nowrap}
 /* 12-21 고정 화자 접기 단추 — 가름 글(.bspk-sep) 모양 그대로 누를 수 있게 */
 .bspk-pinfold{background:none;border-top:0;border-right:0;border-bottom:0;cursor:pointer;font-family:inherit;border-radius:0}.bspk-pinfold:hover{color:#fff}
 .bspk-fd{position:absolute;top:2px;right:2px;font-style:normal;font-size:9px;background:var(--red);color:#fff;border-radius:3px;padding:0 3px}

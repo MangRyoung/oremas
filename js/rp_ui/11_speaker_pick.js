@@ -117,6 +117,15 @@
     const all = t ? A().twoPids(t) : [];
     return [...new Set([...window.OM_DG_UI.companyOf(tid), ...(all.length <= PARTY_FEW ? all : [])])];
   }
+  /* 01-03 망령 「던전 이 화자에서 현재 동행 포켓몬도 표시해줘~」: 탐사 중인 일행이 지금 데리고 다니는 포켓몬인가 (던전 파티 칸의 「동행」과 같은 판정) */
+  function isCompany(key) {
+    const DU = window.OM_DG_UI;
+    const d = key.startsWith('pm:') && DU && DU.cur && DU.cur();
+    if (!d) return false;
+    const id = key.slice(3);
+    const m = ((A().ST.state.roster || {}).mons || {})[id];
+    return !!m && DU.party(d).includes(m.tid) && DU.companyOf(m.tid).includes(id);
+  }
   function dungeonSpkSecs(have) {
     const DU = window.OM_DG_UI;
     const d = DU && DU.cur && DU.cur();
@@ -198,9 +207,10 @@
     const { secs, field } = pickSections();
     const cur = opt.cur;
     const many = secs.reduce((n, s) => n + s.keys.length, 0) > 8;
+    const spkTag = k => (field.has(k) ? ' <em class="spkp-fd">필드</em>' : isCompany(k) ? ' <em class="spkp-fd">동행</em>' : '');
     const it = k => {
       const i = spkInfo(k);
-      return `<button type="button" class="spkp-it ${k === cur ? 'on' : ''}" data-k="${esc(k)}" data-q="${esc((i.name + ' ' + i.sub).toLowerCase())}">${spkAv(i)}<span class="spkp-tx"><b>${esc(i.name)}</b><small>${esc(i.sub)}${field.has(k) ? ' <em class="spkp-fd">필드</em>' : ''}</small></span></button>`;
+      return `<button type="button" class="spkp-it ${k === cur ? 'on' : ''}" data-k="${esc(k)}" data-q="${esc((i.name + ' ' + i.sub).toLowerCase())}">${spkAv(i)}<span class="spkp-tx"><b>${esc(i.name)}</b><small>${esc(i.sub)}${spkTag(k)}</small></span></button>`;
     };
     const pop = document.createElement('div');
     pop.className = 'spkp';
