@@ -1,7 +1,11 @@
   /* ── 조각 032_tips.js — 배틀맵 말풍선에 담을 글(4식 · 십계 · 포텐셜 · 기술 · 랭크 · 타입 · 필드) ── */
   /* 12-29 망령(PL 의견) 「마우스 올리면 툴팁 뜨는건 배틀맵 여기저기 있었으면」 · 「관이랑 잔을 헷갈렸어」 · 「유일인거 모르는 사람들」 · 「4식이랑 10계 상세를 잘 안띄워줘서」:
      여기서는 글만 만들어 title 에 넣고(제목 data-th · 갈래 data-tk), 꾸며서 띄우는 것은 js/tip.js. 이미 화면에 보이는 것의 설명만 넣는다 — 상대의 숨긴 것은 title 에도 적지 않는다 */
-  const plainEff = text => String(text || '').replace(/<br\s*\/?>/g, '\n');
+  /* 01-03 망령 「능력 호령에 <b> </b> 같은 설명 그대로 남아있어 · 회복쪽도」: 레디메이드 글의 꾸밈 태그는 걷는다 */
+  const plainEff = text =>
+    String(text || '')
+      .replace(/<br\s*\/?>/g, '\n')
+      .replace(/<\/?[a-z]+>/gi, '');
   function tipAt(head, kind, body) {
     return ` data-th="${esc(head)}" data-tk="${esc(kind || '')}" title="${esc(plainEff(body))}"`;
   }

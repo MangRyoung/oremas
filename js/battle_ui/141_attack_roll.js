@@ -291,7 +291,7 @@
       if (au && au.accIs && atkTypes.includes(au.accIs.ty)) return au.accIs.acc;
       return au && au.accNot && !atkTypes.includes(au.accNot.ty) ? au.accNot.acc : mv.acc;
     };
-    const MAU0 = moveAuto(mv),
+    const MAU0 = MA() && MA().forUser(moveAuto(mv), atkTypes),
       MAU1 =
         MA() && MA().auto(MAU0)
           ? MAU0

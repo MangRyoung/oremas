@@ -1018,9 +1018,7 @@
       {
         mid: m.id,
         img: ORF.img,
-        eff: String(oeff)
-          .replace(/<br\s*\/?>/g, '\n')
-          .slice(0, 400)
+        eff: plainEff(oeff).slice(0, 400)
       }
     );
     setTimeout(() => rcvReact(tid, mid, kind, name).catch(e => console.warn('rcvReact', e)), 500); /* 11-09 「지령 · 4식을 받았을 때」 계기 */
