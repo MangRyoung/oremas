@@ -315,3 +315,30 @@ html:not(#_) .dgw .gmk-foot{margin-top:0}
   opacity: 1;
   cursor: default;
 }
+
+/* 01-03 망령 「이거 칩도 좀 꾸며주고」: 스킬 체크 제시 창의 고르는 칩 */
+html:not(#_) .dgw .dgof-ed{padding:14px;border-radius:12px;background:var(--soft)}
+html:not(#_) .dgw .dgof-ed>.dgw-b{align-self:flex-end}
+html:not(#_) .dgw .dgof-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center}
+html:not(#_) .dgw .dgof-row>span{font-size:13px;font-weight:600;color:var(--fg2)}
+html:not(#_) .dgw .dgof-row>div{display:flex;flex-wrap:wrap;gap:6px}
+html:not(#_) .dgw .dgof-row input{min-width:0;height:38px;padding:0 12px;border:1px solid var(--edge);border-radius:10px;background:transparent;color:var(--fg);font-family:inherit;font-size:15px;box-sizing:border-box}
+html:not(#_) .dgw .dgof-p{--pc:var(--da);display:flex;flex-direction:column;justify-content:center;min-height:38px;padding:5px 13px;border:1px solid var(--edge);border-radius:10px;background:transparent;color:var(--fg);font-family:inherit;font-size:14px;font-weight:600;line-height:1.3;text-align:left;cursor:pointer}
+html:not(#_) .dgw .dgof-p b{font-size:14px}
+html:not(#_) .dgw .dgof-p small{font-size:11.5px;font-weight:400;color:var(--fg2)}
+html:not(#_) .dgw .dgof-p:hover{border-color:var(--pc)}
+html:not(#_) .dgw .dgof-p[aria-pressed=true]{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 24%,transparent);box-shadow:inset 0 0 0 1px var(--pc)}
+html:not(#_) .dgw .dgof-p[aria-pressed=true] small{color:var(--fg)}
+html:not(#_) .dgw .dgof-p:is(.b0,.b1,.b2,.b3,.b4,.b5){border-left:4px solid var(--pc)}
+html:not(#_) .dgw .dgof-p:is(.b0,.dn){--pc:#e5484d}
+html:not(#_) .dgw .dgof-p.b1{--pc:#f08a3c}
+html:not(#_) .dgw .dgof-p.b2{--pc:#d9b021}
+html:not(#_) .dgw .dgof-p.b3{--pc:#4d8df0}
+html:not(#_) .dgw .dgof-p:is(.b4,.up){--pc:#30b464}
+html:not(#_) .dgw .dgof-p.b5{--pc:#e0629a}
+html:not(#_) .dgw .dgof-step{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+html:not(#_) .dgw .dgof-step button{width:36px;height:36px;padding:0;border:0;background:var(--soft);color:var(--fg);font-size:17px;cursor:pointer}
+html:not(#_) .dgw .dgof-step button:hover{background:var(--edge)}
+html:not(#_) .dgw .dgof-step input{width:48px;height:36px;padding:0;border:0;border-radius:0;text-align:center;font-weight:700;appearance:textfield;-moz-appearance:textfield}
+html:not(#_) .dgw .dgof-step input::-webkit-inner-spin-button{appearance:none}
+@media(max-width:760px){html:not(#_) .dgw .dgof-row{grid-template-columns:1fr;gap:5px}html:not(#_) .dgw .dgof-ed{padding:12px}html:not(#_) .dgw .dgof-p{padding:5px 10px}}

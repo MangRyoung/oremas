@@ -26,6 +26,7 @@ window.OM_SKILL_UI = (() => {
       .replace(/"/g, '&quot;');
   const $ = (s, r) => (r || document).querySelector(s);
   const SK = ['지시', '육성', '통솔', '능력'];
+  const SK_HINT = { 지시: '머리를 쓰는 일', 육성: '신체를 쓰는 일', 통솔: '대화 · 교섭 · 위압', 능력: '기술과 이능' };
   const BASE = ['HP', '공격', '방어', '특공', '특방', '스피드'];
   const BASE_HINT = ['꾸준히 하는 지구력', '물리적인 파괴력', '물리적인 방어력', '계산력 · 지능', '정신력 · 멘탈리티', '순간의 민첩성'];
   const BASE_OF = { 지시: 3, 육성: 1, 통솔: 4, 능력: 3 }; /* 예전 제시(종족값 없음)를 열 때 기본 짝 */
@@ -1845,7 +1846,7 @@ ${penFields('fail', X)}</div></div>
       <div class="fr"><span class="lbl">상황</span><input type="text" id="so_label" placeholder="예) 고대 문자를 해독한다" value="${esc(F.label)}" style="flex:1;min-width:0"></div>
       <div class="fr"><span class="lbl">자질</span>${seg(
         'stat',
-        SK.map(s => [s, s, { 지시: '머리를 쓰는 일', 육성: '신체를 쓰는 일', 통솔: '대화 · 교섭 · 위압', 능력: '기술과 이능' }[s]]),
+        SK.map(s => [s, s, SK_HINT[s]]),
         F.stat
       )}</div>
       <div class="fr skmonly"><span class="lbl">종족값</span>${seg(
@@ -3719,6 +3720,11 @@ ${penFields('fail', X)}</div></div>
     return `<div class="bcard skr" style="--tc:${COL[ri] || '#2b8fa8'}"><div class="bch"><span class="bctag">${esc(tag)}</span>${av(tr.image, tn, '')}<b>${esc(tn)}</b><span class="skr-sub">${esc(stat)}${label ? ' · ' + esc(label) : ''}</span><span class="sp"></span>${resBadge(ri)}</div><div class="skr-b"><div class="skr-with">${withH}</div><div class="skr-calc">${dk.length ? `<span class="skr-dice">${dk.map(v => `<i>${esc(v)}</i>`).join('')}</span>` : `<span class="skr-b">${esc(dl)}</span>`}${bon ? `<span class="skr-op">+</span>${bon}` : ''}<span class="skr-tot"><span class="skr-op">=</span><b>${esc(sx[1] || '?')}</b><small>/ 목표 ${esc(sx[2] || '?')}</small></span></div>${dnote || (sx[3] || '').trim() ? `<div class="skr-note">${esc([dnote, (sx[3] || '').trim()].filter(Boolean).join(' · '))}</div>` : ''}</div></div>`;
   }
   return {
+    SK,
+    SK_HINT,
+    BASE,
+    BASE_HINT,
+    DIFF,
     bk3Give,
     stepUp,
     applyPenalty,

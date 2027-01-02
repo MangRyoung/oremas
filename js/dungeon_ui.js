@@ -1380,9 +1380,30 @@ window.OM_DG_UI = (() => {
   }
   /* 10-31 망령 「5. 대표 한 명만 체크해서 한 번만 오르는 거야」: 던전 방 체크는 일행 중 대표 한 명이 한 번 굴리는 것이 기본 (실패해도 단계 · 경계도 · 패널티는 한 번).
     01-02 망령 「ui도 개선 · 대표가 아니라 전원으로 치환하는 버튼 · 이미지나 정보도 더 · 이미 정해진 체크여도 수정해서 제시」: 방 그림 · 얼굴 · 짝 포켓몬 · 계산을 보여 주고, 그 자리에서 내용을 고친다 (방에 저장된 체크는 그대로) */
-  const SK_STATS = ['지시', '육성', '통솔', '능력'];
-  const SK_BASES = ['HP', '공격', '방어', '특공', '특방', '스피드'];
   const sgn = n => (n < 0 ? '−' + -n : '+' + n);
+  /* 01-03 망령 「이거 칩도 좀 꾸며주고」: 자질 · 종족값 · 목표 · 보정은 펼침 목록 대신 눌러 고르는 칩 */
+  function skFieldsHTML(o) {
+    const K = SKU();
+    const chip = (f, v, name, hint, cls) =>
+      `<button type="button" class="dgof-p${cls ? ' ' + cls : ''}" data-pk="${f}" data-v="${H(v)}" aria-pressed="${String(o[f]) === String(v)}">${hint ? `<b>${H(name)}</b><small>${H(hint)}</small>` : H(name)}</button>`;
+    const row = (name, body) => `<div class="dgof-row"><span>${name}</span><div>${body}</div></div>`;
+    const pms = [-2, -1, 0, 1, 2].map(x => chip('pm', x, x ? sgn(x) : '없음', '', x < 0 ? 'dn' : x > 0 ? 'up' : ''));
+    const diffs = K.DIFF.map(([v, name]) => chip('target', v, `${name} ${v}`));
+    const step = `<span class="dgof-step"><button type="button" data-tg="-1" aria-label="목표 1 내리기">−</button><input type="number" data-f="target" min="2" max="30" value="${+o.target}" aria-label="목표"><button type="button" data-tg="1" aria-label="목표 1 올리기">＋</button></span>`;
+    return [
+      `<label class="dgof-row"><span>내용</span><input type="text" data-f="label" value="${H(o.label)}"></label>`,
+      row('자질', K.SK.map(x => chip('stat', x, x, K.SK_HINT[x])).join('')),
+      o.scene === 'solo' ? '' : row('종족값', K.BASE.map((x, i) => chip('base', i, x, K.BASE_HINT[i], 'b' + i)).join('')),
+      +o.npc ? '' : row('목표', diffs.join('') + step),
+      row('보정', pms.join(''))
+    ].join('');
+  }
+  /* 고른 칩과 목표 숫자를 o 에 맞춘다 */
+  function skFieldsSync(el, o) {
+    el.querySelectorAll('[data-pk]').forEach(b => b.setAttribute('aria-pressed', String(o[b.dataset.pk]) === b.dataset.v));
+    const num = el.querySelector('[data-f=target]');
+    if (num && num !== document.activeElement) num.value = +o.target;
+  }
   function skOffer(d, rid) {
     const r = R(d)[rid];
     if (!r || !r.sk || !gm()) return;
@@ -1394,19 +1415,12 @@ window.OM_DG_UI = (() => {
     const by = `${d.n || '던전'} · ${r.n || ty(r.t).k}`;
     const o = K.roomOffer(r.sk);
     o.label = o.label || o.name || '스킬 체크';
-    const opt = (v, now, txt) => `<option value="${H(v)}" ${String(v) === String(now) ? 'selected' : ''}>${H(txt)}</option>`;
-    const solo = o.scene === 'solo';
-    const fields = `<label class="wide">내용<input type="text" data-f="label" value="${H(o.label)}"></label>
-      <label>자질<select data-f="stat">${SK_STATS.map(x => opt(x, o.stat, x)).join('')}</select></label>
-      ${solo ? '' : `<label>종족값<select data-f="base">${SK_BASES.map((x, i) => opt(i, o.base, x)).join('')}</select></label>`}
-      ${+o.npc ? '' : `<label>목표<input type="number" data-f="target" min="2" max="30" value="${+o.target}"></label>`}
-      <label>보정<select data-f="pm">${[-2, -1, 0, 1, 2].map(x => opt(x, +o.pm || 0, x ? sgn(x) : '없음')).join('')}</select></label>
-      <button type="button" class="btn sm" data-of="more" title="적합 · 대결 판정 · 두 번 굴리기 · 실패 대가까지 고치는 큰 창을 이 체크로 채워 연다">자세히 고치기</button>`;
+    o.pm = +o.pm || 0;
     const m = openWin(
       'dgw-wide',
       `<div class="dgw">${winHead(by, '스킬 체크 제시')}
    <div class="dgof"><div class="dgof-top">${r.b ? `<span class="dgof-bg" style="${bgOf(r.b)}"></span>` : ''}<div><b data-of="label"></b><span data-of="sum"></span>${r.m ? `<span class="dgof-memo">✎ ${H(r.m)}</span>` : ''}</div></div>
-   <div class="dgof-ed">${fields}</div>
+   <div class="dgof-ed">${skFieldsHTML(o)}<button type="button" class="dgw-b sm" data-of="more" title="적합 · 대결 판정 · 두 번 굴리기 · 실패 대가까지 고치는 큰 창을 이 체크로 채워 연다">자세히 고치기</button></div>
    <div class="sec" style="margin:0">대표 한 명을 골라 제시 <span class="note">누르면 바로 나간다 · 실패 대가는 그 사람에게 한 번</span></div>
    <div class="dgof-list"></div>
    <div class="sec" style="margin:0">일행 ${L.length}명에게 제시</div>
@@ -1424,6 +1438,7 @@ window.OM_DG_UI = (() => {
     };
     const paint = () => {
       const S = K.stakesOf(o);
+      skFieldsSync(m, o);
       setH(m.querySelector('[data-of=label]'), H(o.label || '스킬 체크'));
       setH(
         m.querySelector('[data-of=sum]'),
@@ -1436,12 +1451,17 @@ window.OM_DG_UI = (() => {
       A().closeModal();
       if (await K.present(Object.assign({}, o, { who }), ids, `${by} · ${tail}`)) A().toast(`스킬 체크를 제시했다 — ${tail}`);
     };
-    m.addEventListener('input', e => {
-      const f = e.target.dataset.f;
-      if (!f) return;
-      o[f] = f === 'label' || f === 'stat' ? e.target.value : +e.target.value || 0;
+    const setField = (f, v) => {
+      o[f] = f === 'label' || f === 'stat' ? v : +v || 0;
       if (f === 'target') o.auto = '';
       paint();
+    };
+    m.addEventListener('input', e => e.target.dataset.f && setField(e.target.dataset.f, e.target.value));
+    m.addEventListener('click', e => {
+      const b = e.target.closest('[data-pk],[data-tg]');
+      if (!b) return;
+      if (b.dataset.tg) setField('target', clamp(+o.target + +b.dataset.tg, 2, 30));
+      else setField(b.dataset.pk, b.dataset.v);
     });
     m.addEventListener('click', e => {
       const c = e.target.closest('[data-rep],button[data-of]');
