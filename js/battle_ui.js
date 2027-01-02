@@ -21247,6 +21247,14 @@ window.OM_BATTLE_UI = (() => {
   /* 11-23 (224번 남은 구멍): 오라 주인이 혼자 나왔다가 그 뒤에 아군(상대)이 처음 들어오는 경우 — 본뜰 기록(holds)도, 본뜰 다른 포켓몬도 없어 reAura 가 못 걸던 것. 필드의 다른 포켓몬이 가진 「있는 한」 · 【방호】 아군/상대 오라(특성 · 포텐셜)를 새로 들어온 포켓몬에게만 다시 건다 (이미 걸려 있으면 넘김 · 자신 몫은 뺀다) */
   const AURA_ALLY_TGT = /^(?:ally|allyx|ally1|ally1s|adj|randally|syncally)$/;
   const AURA_FOE_TGT = /^(?:enemy|enemy1|randenemy|front|diag|syncfoe)$/;
+  /* 01-02 망령 「엠페러」(【방호】【등장】/필드 위에 있는 한 상대 전체의 …): 「필드 위에 있는 한」 한 줄짜리 효과는 걸 상대가 없을 때 먼저 나왔어도 주인이 이미 발동했으면(fxDone) 나중에 들어온 쪽에 건다.
+     강제 교대로 나와 【등장】이 발동하지 않은 것은 fxDone 이 없으니 걸지 않는다 */
+  const HELD_LINE = /^\s*①?\s*(?:【(?:방호|등장|유일)】)*\/?\s*필드\s*(?:위)?에\s*있는\s*(?:한|동안)/;
+  const isHeldLine = etx => HELD_LINE.test(etx) && !/[②③④⑤]/.test(etx);
+  function heldOps(x, name, a, etx) {
+    if (!isHeldLine(etx) || !(x.fxDone || {})[name]) return null;
+    return passiveOps(a.ops, String(etx).replace('【등장】', '')) ? a.ops : null;
+  }
   async function auraLate(mid) {
     const b0 = ctx().b;
     const nm = (b0.mons || {})[mid];
@@ -21265,8 +21273,9 @@ window.OM_BATTLE_UI = (() => {
         const etx = a.text || slotEff(x, kind, name) || '';
         if (limManual(x, kind, name, etx)) continue;
         const tm = FX().timing(etx);
-        if (tm.entry) continue;
-        let au = auraOf(a, etx);
+        const held = heldOps(x, name, a, etx);
+        if (tm.entry && !held) continue;
+        let au = held || auraOf(a, etx);
         /* 구문에 「있는한」이 붙은 상시 줄(반주 · 강철정신 · 승리의별 …)도 — 글에 「필드 위에 있는 한」이 없어 auraOf 가 못 잡는다 */ if (!au) {
           const H = a.ops.filter(o => o && o.hold && !o.p && !o.pl && o.k !== 'choice' && o.k !== 'cond');
           if (H.length && !a.ops.some(o => o && (o.k === 'cond' || o.k === 'choice')) && !tm.passive && !tm.turnEnd) au = H;
@@ -21528,8 +21537,10 @@ window.OM_BATTLE_UI = (() => {
         const asked = await holdEntryLines(mid, kind, name, a, GP);
         if (o2.how === '강제 교대') {
           if (!o2.passiveOnly && !FENT.includes(name)) FENT.push(name);
-        } else if (!o2.passiveOnly)
-          await fireAuto(mid, kind, name, Object.assign({ quiet: true }, kind === 'item' || asked !== a ? { auto: asked } : {}));
+        } else if (!o2.passiveOnly) {
+          const fired = await fireAuto(mid, kind, name, Object.assign({ quiet: true }, kind === 'item' || asked !== a ? { auto: asked } : {}));
+          if (fired && isHeldLine(etx2)) await A().set(['battle', 'mons', mid, 'fxDone', name], 1);
+        }
       } else if (tm.passive || (!tm.turnEnd && passiveOps(a.ops, etx2))) {
         if (!condNow(ctx().b, ctx().b.mons[mid], a.ops)) continue;
         const cur = ctx().b.mons[mid];
