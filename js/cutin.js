@@ -45,14 +45,9 @@ window.OM_CUTIN = (() => {
   /* ----- 발동 컷인 (10-23 망령 새 디자인): 보는 사람의 화면 테마(P5 · P3 · P4)를 따른다. 둘이면 양쪽 끝에서 날아와 가운데서 쾅 → VS.
     c = {src 그림, tag 위 작은 글, ment 큰 글(『이름』), line 컷인 대사, color, gh 띠 뒤 글자} ----- */
   const letters = s => [...String(s)].map((ch, i) => `<i style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</i>`).join('');
-  function vt() {
-    try {
-      const v = document.documentElement.getAttribute('data-vt') || (window.OM_VT && window.OM_VT.get());
-      return v === 'p3' ? '3' : v === 'p5' ? '5' : '4';
-    } catch (e) {
-      return '4';
-    }
-  }
+  /* 01-02 망령 「테마 다섯」: 컷인 모양 셋 — 5 예고장(P5) · 3 빛나는 화면(칼데아) · 4 띠 판(나머지. 색은 css/themes.css 의 --ci-*) */
+  const CUT_LOOK = { p5: '5', cd: '3' };
+  const vt = () => CUT_LOOK[document.documentElement.getAttribute('data-vt')] || '4';
   /* 글자가 띠 칸 밖으로 삐져나가지 않게: 가로는 그림 옆 ~ 화면 끝, 세로는 띠 높이 안으로 줄인다 */
   function fitTxt(r) {
     r.querySelectorAll('.c2-side').forEach(sd => {

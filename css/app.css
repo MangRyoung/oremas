@@ -3565,18 +3565,20 @@ html[data-vt] .phone .ptitle .btn *{color:inherit!important}
 .c2.c23 .c2-line{font:calc(calc(var(--u)*3.4)*var(--k))/1.2 'Do Hyeon';color:#d8f3ff;padding:calc(var(--u)*.6) calc(var(--u)*2);border-left:3px solid #4fc3ff;background:linear-gradient(90deg,rgba(79,195,255,.22),transparent)}
 
 /* ===== P4 ===== */
+/* 01-02 테마를 다섯으로: 「4」 컷인(띠 판)은 미사그 · 화이트 · 동양풍이 같이 쓴다 — 색과 글꼴만 css/themes.css 가 테마마다 준다 */
+:root{--ci-hi:#ffe100;--ci-ink:#111;--ci-font:'Do Hyeon'}
 .c2.c24 .c2-dim{background:rgba(10,10,10,.62)}
 .c2.c24 .c2-dim:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 2px,transparent 2px 4px)}
-.c2.c24 .c2-band .c2-c{position:absolute;inset:0;background:#ffe100;border-top:calc(var(--u)*1.2) solid #111;border-bottom:calc(var(--u)*1.2) solid #111}
-.c2.c24 .c2-band .c2-c:before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--u)*2.2);background:repeating-linear-gradient(-45deg,#111 0 calc(var(--u)*1.4),#ffe100 calc(var(--u)*1.4) calc(var(--u)*2.8))}
-.c2.c24 .c2-band .c2-c:after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--u)*2.2);background:repeating-linear-gradient(-45deg,#111 0 calc(var(--u)*1.4),#ffe100 calc(var(--u)*1.4) calc(var(--u)*2.8))}
-.c2.c24 .c2-band .c2-g{position:absolute;left:0;top:50%;transform:translateY(-50%);font:calc(calc(var(--u)*14)*var(--k))/1 'Do Hyeon';color:rgba(0,0,0,.08);white-space:nowrap;animation:c2ghost 3.5s linear both}
-.c2.c24 .c2-por{border:calc(var(--u)*1.2) solid #111;border-radius:calc(var(--u)*3);overflow:hidden;background:#222;box-shadow:calc(var(--u)*1.2) calc(var(--u)*1.2) 0 rgba(0,0,0,.55)}
+.c2.c24 .c2-band .c2-c{position:absolute;inset:0;background:var(--ci-hi);border-top:calc(var(--u)*1.2) solid var(--ci-ink);border-bottom:calc(var(--u)*1.2) solid var(--ci-ink)}
+.c2.c24 .c2-band .c2-c:before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--u)*2.2);background:repeating-linear-gradient(-45deg,var(--ci-ink) 0 calc(var(--u)*1.4),var(--ci-hi) calc(var(--u)*1.4) calc(var(--u)*2.8))}
+.c2.c24 .c2-band .c2-c:after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--u)*2.2);background:repeating-linear-gradient(-45deg,var(--ci-ink) 0 calc(var(--u)*1.4),var(--ci-hi) calc(var(--u)*1.4) calc(var(--u)*2.8))}
+.c2.c24 .c2-band .c2-g{position:absolute;left:0;top:50%;transform:translateY(-50%);font:calc(calc(var(--u)*14)*var(--k))/1 var(--ci-font);color:rgba(0,0,0,.08);white-space:nowrap;animation:c2ghost 3.5s linear both}
+.c2.c24 .c2-por{border:calc(var(--u)*1.2) solid var(--ci-ink);border-radius:calc(var(--u)*3);overflow:hidden;background:#222;box-shadow:calc(var(--u)*1.2) calc(var(--u)*1.2) 0 rgba(0,0,0,.55)}
 .c2.c24 .c2-por .c2-im{inset:0}
 .c2.c24 .c2-por:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 2px,transparent 2px 5px)}
-.c2.c24 .c2-tag{display:inline-block;padding:calc(var(--u)*.7) calc(var(--u)*2.2);background:#111;color:#ffe100;font:calc(calc(var(--u)*3.4)*var(--k))/1.1 'Do Hyeon';border-radius:calc(var(--u)*3)}
-.c2.c24 .c2-name{font:calc(var(--fs)*var(--k))/1.05 'Do Hyeon';color:#111;-webkit-text-stroke:calc(var(--u)*1) #fff;paint-order:stroke fill;text-shadow:calc(var(--u)*.9) calc(var(--u)*.9) 0 rgba(0,0,0,.35);margin-top:calc(var(--u)*.6)}
-.c2.c24 .c2-line{padding:calc(var(--u)*.8) calc(var(--u)*2.4);background:#fff;color:#111;font:calc(calc(var(--u)*3.6)*var(--k))/1.15 'Do Hyeon';border:calc(var(--u)*.5) solid #111;border-radius:calc(var(--u)*2.4) calc(var(--u)*2.4) calc(var(--u)*2.4) calc(var(--u)*.4)}
+.c2.c24 .c2-tag{display:inline-block;padding:calc(var(--u)*.7) calc(var(--u)*2.2);background:var(--ci-ink);color:var(--ci-hi);font:calc(calc(var(--u)*3.4)*var(--k))/1.1 var(--ci-font);border-radius:calc(var(--u)*3)}
+.c2.c24 .c2-name{font:calc(var(--fs)*var(--k))/1.05 var(--ci-font);color:var(--ci-ink);-webkit-text-stroke:calc(var(--u)*1) #fff;paint-order:stroke fill;text-shadow:calc(var(--u)*.9) calc(var(--u)*.9) 0 rgba(0,0,0,.35);margin-top:calc(var(--u)*.6)}
+.c2.c24 .c2-line{padding:calc(var(--u)*.8) calc(var(--u)*2.4);background:#fff;color:var(--ci-ink);font:calc(calc(var(--u)*3.6)*var(--k))/1.15 var(--ci-font);border:calc(var(--u)*.5) solid var(--ci-ink);border-radius:calc(var(--u)*2.4) calc(var(--u)*2.4) calc(var(--u)*2.4) calc(var(--u)*.4)}
 
 /* ===== 둘이 부딪힘 (VS) ===== */
 .c2.c2-vs{--k:.74}.c2-vs .c2-side.c2-L{--y:27vh!important}.c2-vs .c2-side.c2-R{--y:73vh!important}.c2-vs .c2-vsw b{font-size:calc(var(--u)*12)}.c2-vs .c2-vsw .c2-burst{width:calc(var(--u)*26);height:calc(var(--u)*26);margin:calc(var(--u)*-13) 0 0 calc(var(--u)*-13)}.c2-vs .c2-flash{opacity:0}@keyframes c2fFlashV{0%{opacity:.55}100%{opacity:0}}
@@ -3596,8 +3598,8 @@ html[data-vt] .phone .ptitle .btn *{color:inherit!important}
 .c2.c25.c2-vs .c2-vsw b{color:#fff;-webkit-text-stroke:calc(var(--u)*1.4) #0c0c0e;paint-order:stroke fill;text-shadow:calc(var(--u)*1.2) calc(var(--u)*1.2) 0 #e3101f}
 .c2.c23.c2-vs .c2-vsw .c2-burst{background:radial-gradient(circle,rgba(160,230,255,.9),rgba(79,195,255,0) 65%);clip-path:none;border-radius:50%}
 .c2.c23.c2-vs .c2-vsw b{font-family:'Rajdhani';font-weight:700;font-style:normal;color:#fff;text-shadow:0 0 calc(var(--u)*3) #4fc3ff,0 0 calc(var(--u)*1) #fff;letter-spacing:calc(var(--u)*1)}
-.c2.c24.c2-vs .c2-vsw .c2-burst{background:#111}
-.c2.c24.c2-vs .c2-vsw b{font-family:'Do Hyeon';font-style:normal;color:#ffe100;-webkit-text-stroke:calc(var(--u)*1) #111;paint-order:stroke fill}
+.c2.c24.c2-vs .c2-vsw .c2-burst{background:var(--ci-ink)}
+.c2.c24.c2-vs .c2-vsw b{font-family:var(--ci-font);font-style:normal;color:var(--ci-hi);-webkit-text-stroke:calc(var(--u)*1) var(--ci-ink);paint-order:stroke fill}
 /* 부딪히기: 양쪽 띠가 반대편에서 날아와 가운데에서 멈칫 */
 .c2-vs .c2-side.c2-L .c2-band{animation:c2bandL .55s cubic-bezier(.3,1.3,.4,1) both}
 .c2-vs .c2-side.c2-R .c2-band{animation:c2bandR .55s cubic-bezier(.3,1.3,.4,1) both}
@@ -3769,16 +3771,16 @@ html[data-vt] .phone .ptitle .btn *{color:inherit!important}
 .v3.v33 .v3-nm{-webkit-text-stroke:0;text-shadow:0 0 calc(var(--u)*2) var(--sc),0 0 calc(var(--u)*.4) #fff}
 .v3.v33 .v3-vs b{font-family:Rajdhani,'Black Han Sans',sans-serif;font-weight:700;-webkit-text-stroke:0;text-shadow:0 0 calc(var(--u)*3) #4fc3ff,0 0 calc(var(--u)*.6) #fff}
 .v3.v33 .v3-seam{background:#9fe0ff;box-shadow:0 0 calc(var(--u)*4) #4fc3ff}
-.v3.v34{--plbg:#111;--hi:#ffe100;--acc:#ffe100;--vsf:#ffe100;--vss:#111;--vsh:#111}
-.v3.v34 .v3-bg:before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--u)*2.4);background:repeating-linear-gradient(-45deg,#111 0 calc(var(--u)*1.4),#ffe100 calc(var(--u)*1.4) calc(var(--u)*2.8))}
+.v3.v34{--plbg:var(--ci-ink);--hi:var(--ci-hi);--acc:var(--ci-hi);--vsf:var(--ci-hi);--vss:var(--ci-ink);--vsh:var(--ci-ink)}
+.v3.v34 .v3-bg:before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--u)*2.4);background:repeating-linear-gradient(-45deg,var(--ci-ink) 0 calc(var(--u)*1.4),var(--ci-hi) calc(var(--u)*1.4) calc(var(--u)*2.8))}
 .v3.v34 .v3-R .v3-bg:before{top:auto;bottom:0}
-.v3.v34 .v3-side{color:#ffe100}
-.v3.v34 .v3-rk b{color:#ffe100}
-.v3.v34 .v3-seam{background:#ffe100;box-shadow:0 0 0 calc(var(--u)*.6) #111}
-.v3.v34 .v3-ring{border-color:#ffe100}
+.v3.v34 .v3-side{color:var(--ci-hi)}
+.v3.v34 .v3-rk b{color:var(--ci-hi)}
+.v3.v34 .v3-seam{background:var(--ci-hi);box-shadow:0 0 0 calc(var(--u)*.6) var(--ci-ink)}
+.v3.v34 .v3-ring{border-color:var(--ci-hi)}
 .r3.v33 .r3-tape{background:repeating-linear-gradient(-45deg,#ff3355 0 calc(var(--u)*3),#1a0010 calc(var(--u)*3) calc(var(--u)*6))}
 .r3.v33 .r3-tape span{color:#ff8899;font-family:Rajdhani,'Black Han Sans',sans-serif;font-weight:700}
-.r3.v34 .r3-ttl .n{background:#ffe100;color:#111}
+.r3.v34 .r3-ttl .n{background:var(--ci-hi);color:var(--ci-ink)}
 
 /* 10-24 망령: 연속기 급소 칸 — 한 타에 한 줄 */
 .crkc .crk1{white-space:nowrap;line-height:1.5}.crkc .crk1+.crk1{margin-top:2px}.crkc .crk{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.crkc .crk input{margin:0}
@@ -5835,7 +5837,6 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
  .bstat>.bgmw{max-width:300px!important}
  .bstat>.gmrow,.bstat>details,.bstat>.revealstat,.bstat>div:not(.turn):not(.phases):not(.bgmw){margin-right:calc(-300px - 10px)!important;flex-basis:calc(100% + 310px)!important}
 }
-}
 /* 11-04 19:10 망령 「망각 테마 자글 돌아왔어」: 던전 RP 무대 오른쪽 위 작은 지도의 안개(.dg-haze)가 will-change:transform + 끝없는 움직임 + mix-blend-mode 였다.
    무대 안에 늘 움직이는 합성 층이 생기면 브라우저가 무대 위 다른 것들도 층으로 쪼개면서, 기울인 말풍선 글자를 「똑바로 찍은 그림을 돌리는」 쪽으로 보내 회색 계단이 진다(10-31 · 11-03 과 같은 계열).
    ① 무대 안 던전 지도 · 경계도는 움직이지 않게(안개 · 맥박 · 일행 통통 · 경계도 번쩍임) — 큰 지도 창(던전 탭)에서는 그대로 움직인다
@@ -5971,7 +5972,7 @@ button.tfsep.cl{opacity:1;border:1px dashed color-mix(in srgb,var(--yel2) 55%,tr
 .pot.sp[style*="--spc"] em{background:var(--spc)!important;color:var(--spf,#fff)!important}
 /* 11-25: 고유 색 · 전용 타입 색 컷인 (--pcc, 정한 색이 있을 때만) — P4 노란 띠 · P3 파란 띠도 그 색으로. P5 는 원래 --pc 를 씀 */
 .c2.c24 .c2-side[style*="--pcc"] .c2-band .c2-c{background:var(--pcc)}
-.c2.c24 .c2-side[style*="--pcc"] .c2-band .c2-c:before,.c2.c24 .c2-side[style*="--pcc"] .c2-band .c2-c:after{background:repeating-linear-gradient(-45deg,#111 0 calc(var(--u)*1.4),var(--pcc) calc(var(--u)*1.4) calc(var(--u)*2.8))}
+.c2.c24 .c2-side[style*="--pcc"] .c2-band .c2-c:before,.c2.c24 .c2-side[style*="--pcc"] .c2-band .c2-c:after{background:repeating-linear-gradient(-45deg,var(--ci-ink) 0 calc(var(--u)*1.4),var(--pcc) calc(var(--u)*1.4) calc(var(--u)*2.8))}
 .c2.c23 .c2-side[style*="--pcc"] .c2-band .c2-c{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--pcc) 88%,#000) 12%,color-mix(in srgb,var(--pcc) 70%,#000) 70%,transparent);border-color:var(--pcc)}
 
 /* 11-25 BGM 곡 추가 · 수정 칸 (prompt 대신) */
