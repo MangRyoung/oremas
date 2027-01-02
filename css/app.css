@@ -5307,6 +5307,7 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .cmdfab.hit{opacity:1;transform:none;pointer-events:auto}
 .cmdfab[data-badge]:not([data-badge=""])::after{content:attr(data-badge);position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font:700 12px/20px var(--lab);text-align:center;border:2px solid #000}
 @media (max-width:760px){
+ body.m-chat .cmdfab{display:none}   /* 01-03 채팅 탭에서는 보내기 단추를 가려서 숨긴다 */
  .cmdfab{bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:41}   /* 점검: 휴대폰 아래 바(.mbar 58px · z 40)에 가려 안 보이던 「지시 입력」 단추를 바 위로 */
  .hittoast{bottom:calc(122px + env(safe-area-inset-bottom,0px))}
 }
