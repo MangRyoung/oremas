@@ -1026,7 +1026,7 @@ window.OM_SKILL_UI = (() => {
     const abn = k => !!(sdb()[k] || {}).abn;
     return { c: Math.max(0, c), mx: m.hp.max, dead: c <= 0 || !!S0.Dead, ab: on.filter(abn).map(stKo), sp: on.filter(k => !abn(k)).map(stKo) };
   }
-  /* 01-04 망령 「중간 휴식에서 소지품을 다시 낄 수 있게」: 다 써서 없어진 제 소지품 {item, itemEff}. 이번 배틀에서 쓴 것(itemUsed — 배틀에서 얻은 것은 빼고)이 먼저,
+  /* 01-03 망령 「중간 휴식에서 소지품을 다시 낄 수 있게」: 다 써서 없어진 제 소지품 {item, itemEff}. 이번 배틀에서 쓴 것(itemUsed — 배틀에서 얻은 것은 빼고)이 먼저,
      아니면 결과 정리가 시트에 남긴 것(itemSpent) */
   function spentOf(x) {
     if (x.item) return null;

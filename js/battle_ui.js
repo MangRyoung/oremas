@@ -10138,7 +10138,7 @@ window.OM_BATTLE_UI = (() => {
   /* 상태가 바뀔 때마다 (app.js onState): 턴 개시면 내 선입력 차감, 공개 요청이 오면 내 남은 지시를 연다, 진행자는 자동으로 넘긴다 */
   /* 10-26 망령: 배틀 준비(시합 개시 전) 중에 한 파티에 같은 소지품이 겹치면 그 파티를 다루는 사람(GM · 그 좌석)에게만 한 번 알린다. 소지품을 또 바꿔 다르게 겹치면 다시 */
   const DUP_SEEN = {};
-  /* 01-04 망령 「PVP와 PVE용 시트 기록을 분리」: 개시 전에 올린 포켓몬을 그 배틀의 기록 종류에 맞춘다 (PVP = 가득 찬 상태 · 모험 = 시트에 남은 상태) — 진행자 창 하나만 */
+  /* 01-03 망령 「PVP와 PVE용 시트 기록을 분리」: 개시 전에 올린 포켓몬을 그 배틀의 기록 종류에 맞춘다 (PVP = 가득 찬 상태 · 모험 = 시트에 남은 상태) — 진행자 창 하나만 */
   async function matchWatch(c, b) {
     if (!b || b.started || !isLeader(c)) return;
     const ops = A().matchOps(b);
@@ -15766,7 +15766,7 @@ window.OM_BATTLE_UI = (() => {
       moved
     };
   }
-  /* 01-04 망령 「PVP와 PVE용 시트 기록을 분리」: PVP 의 결과 정리는 시트에 적지 않는다 — 전당에 남기고 비우는 일만 */
+  /* 01-03 망령 「PVP와 PVE용 시트 기록을 분리」: PVP 의 결과 정리는 시트에 적지 않는다 — 전당에 남기고 비우는 일만 */
   function openPvpResult(b) {
     const HL = window.OM_HALL_UI;
     const md = A().openModal(`<div class="mhead"><h2>배틀 결과 정리</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
@@ -15856,7 +15856,7 @@ window.OM_BATTLE_UI = (() => {
         if (on('uses')) {
           ops.push([[...P, 'potUses'], Object.keys(r.uses).length ? r.uses : null]);
         }
-        /* 01-04 망령 「중간 휴식에서 소지품을 다시 낄 수 있게」: 다 쓴 소지품은 지우지 않고 itemSpent 에 남긴다 — 휴식 「소지품 다시 끼기」가 되돌린다 */
+        /* 01-03 망령 「중간 휴식에서 소지품을 다시 낄 수 있게」: 다 쓴 소지품은 지우지 않고 itemSpent 에 남긴다 — 휴식 「소지품 다시 끼기」가 되돌린다 */
         if (on('item') && r.used && !r.item) {
           const was = R[RID(m)];
           if (was.item) ops.push([[...P, 'itemSpent'], { item: was.item, itemEff: was.itemEff || '' }]);

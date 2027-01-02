@@ -690,7 +690,7 @@
       moved
     };
   }
-  /* 01-04 망령 「PVP와 PVE용 시트 기록을 분리」: PVP 의 결과 정리는 시트에 적지 않는다 — 전당에 남기고 비우는 일만 */
+  /* 01-03 망령 「PVP와 PVE용 시트 기록을 분리」: PVP 의 결과 정리는 시트에 적지 않는다 — 전당에 남기고 비우는 일만 */
   function openPvpResult(b) {
     const HL = window.OM_HALL_UI;
     const md = A().openModal(`<div class="mhead"><h2>배틀 결과 정리</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
@@ -780,7 +780,7 @@
         if (on('uses')) {
           ops.push([[...P, 'potUses'], Object.keys(r.uses).length ? r.uses : null]);
         }
-        /* 01-04 망령 「중간 휴식에서 소지품을 다시 낄 수 있게」: 다 쓴 소지품은 지우지 않고 itemSpent 에 남긴다 — 휴식 「소지품 다시 끼기」가 되돌린다 */
+        /* 01-03 망령 「중간 휴식에서 소지품을 다시 낄 수 있게」: 다 쓴 소지품은 지우지 않고 itemSpent 에 남긴다 — 휴식 「소지품 다시 끼기」가 되돌린다 */
         if (on('item') && r.used && !r.item) {
           const was = R[RID(m)];
           if (was.item) ops.push([[...P, 'itemSpent'], { item: was.item, itemEff: was.itemEff || '' }]);
