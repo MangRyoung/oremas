@@ -3979,6 +3979,21 @@ button.tag.solo:hover{border-color:var(--yel2)}
 .spkpcar{opacity:.6;font-size:11px}
 .rpinput .spkpbtn{flex:0 1 210px;font-size:15px;padding:4px 12px 4px 4px}
 .side .inbox #chatAs{flex:0 1 128px;max-width:42%;padding:3px 8px 3px 3px;font-size:13px;border:0}
+/* 01-03 야생의 칙령 · 호령 횟수 고르기 · 【사전】 명령 단추 */
+.wilduse{display:flex;align-items:center;gap:4px;margin:8px 0;font-size:12.5px;color:var(--fg2)}
+.wilduse span{margin-right:6px}
+.wilduse button{min-width:44px;padding:4px 8px;border:1px solid var(--line2);border-radius:6px;background:var(--panel);color:var(--fg2);font:inherit;cursor:pointer}
+.wilduse button:hover{color:var(--fg)}
+.wilduse button.on{border-color:var(--yel2);box-shadow:0 0 0 1px var(--yel2);color:var(--fg)}
+.oc.ofire{font:inherit;text-align:left;border-color:var(--yel2)}
+.oc.ofire:disabled{cursor:default;opacity:.7}
+/* 01-03 지금 차례 포켓몬으로 말하기 (배틀 탭의 채팅 입력칸) */
+.turnspk{flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 3px;border:1px solid var(--line2);border-radius:999px;background:var(--panel);color:var(--fg2);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.turnspk[hidden],.side.ooc .turnspk{display:none}
+.side .inbox:has(.turnspk:not([hidden])) #chatAs{flex-basis:96px}
+.turnspk i{width:26px;height:26px;border-radius:50%;background:#222 center top/cover no-repeat}
+.turnspk:hover{border-color:var(--yel,#ffd12e);color:var(--fg)}
+.turnspk.on{border-color:var(--red);box-shadow:0 0 0 1px var(--red);color:var(--fg)}
 .spkp-av{flex:none;width:34px;height:34px;border-radius:50%;background:#222 center top/cover no-repeat;display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--fg2);border:1px solid var(--line2)}
 .spkp-av.sm{width:26px;height:26px;font-size:10px}
 .spkp{position:fixed;z-index:9000;display:flex;flex-direction:column;background:#111;color:var(--fg);border:2px solid var(--yel,#ffd12e);border-radius:12px;box-shadow:6px 6px 0 var(--red),0 10px 40px rgba(0,0,0,.6);overflow:hidden}

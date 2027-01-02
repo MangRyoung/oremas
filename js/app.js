@@ -2344,7 +2344,7 @@
   </div>
   <div class="body"><div class="scene" id="scene"></div><div class="resizer" id="resizer" title="끌어서 채팅 창 너비 조절"></div>
    <div class="side" id="side"><div class="phone"><div class="pbar"><span>●●●</span><span class="ptime" id="pclock"></span></div><div class="ptitle"><span class="plogs">${ST.role === 'gm' ? '<button class="btn xs ghost plog" id="clearLog" title="로그 비우기">🧹<span class="plt"> 비우기</span></button>' : ''}<button class="btn xs ghost plog ${LOGPIN ? 'on' : ''}" id="pinLog" title="채팅 고정 — 켜 두면 새 글이 올라와도 맨 아래로 내려가지 않는다 (지난 글 읽을 때)">📌<span class="plt"> 고정</span></button><button class="btn xs ghost plog" id="saveLog" title="채팅 로그를 파일로 저장">💾<span class="plt"> 로그</span></button><button class="btn xs ghost plog ${alarm().sms ? '' : 'off'}" id="quickAlarm" title="알림 설정 — 채팅 · 문자(휴대폰) 알림 켜고 끄기 · 알림음">${alarm().sms ? '🔔' : '🔕'}<span class="plt"> 알림</span></button><button class="btn xs ghost plog" id="quickPhone" title="휴대폰 — 빨간 숫자는 안 읽은 문자">📱<span class="plt"> 휴대폰</span></button><button class="btn xs ghost plog" id="quickStand" title="스탠딩 설정 — 무대 스탠딩 · 컷인 크기 · 대사 연출">🧍<span class="plt"> 스탠딩</span></button><button class="btn xs ghost plog" id="chatPrefs" title="채팅 설정 — 글자 크기 · 내 글자색 · 닉네임 색">⚙<span class="plt"> 채팅 설정</span></button></span><span class="pname">${esc(r.name || r.id)}<small>${ST.role === 'gm' ? 'GM' : ST.role === 'seat' ? esc(ST.name) : '관전'} · 오레마스</small></span></div><div class="ctabs" id="ctabs"><button type="button" data-ch="s">세션</button><button type="button" data-ch="o">잡담<i class="cdot"></i></button></div><div class="log" id="log"></div>
-    <div class="inbox">${ST.role ? '<button type="button" class="spkpbtn" id="chatAs" title="누구로 말할지 (세션 탭) — 배틀 화면에서 말하면 그 사람 진영 쪽에 말풍선이 뜬다"></button>' : ''}<input type="text" id="chatIn" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${ST.role ? '메시지 · /r 1d100 · /w 이름 메시지' : '자리에 앉으면 말할 수 있다'}" ${ST.role ? '' : 'disabled'}><button class="btn" id="chatSend" ${ST.role ? '' : 'disabled'}>➤</button></div></div></div>
+    <div class="inbox">${ST.role ? '<button type="button" class="spkpbtn" id="chatAs" title="누구로 말할지 (세션 탭) — 배틀 화면에서 말하면 그 사람 진영 쪽에 말풍선이 뜬다"></button><button type="button" class="turnspk" id="chatTurn" hidden></button>' : ''}<input type="text" id="chatIn" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${ST.role ? '메시지 · /r 1d100 · /w 이름 메시지' : '자리에 앉으면 말할 수 있다'}" ${ST.role ? '' : 'disabled'}><button class="btn" id="chatSend" ${ST.role ? '' : 'disabled'}>➤</button></div></div></div>
   </div>
   <div class="mbar" id="mbar"><button data-m="scene" class="on"><i>🎭</i><span>무대</span></button><button data-m="chat"><i>💬</i><span>채팅</span><em id="mUnread" class="mbadge" style="display:none"></em></button><button data-m="phone"><i>📱</i><span>휴대폰</span></button><button data-m="top" title="맨 위로"><i>▲</i><span>맨 위</span></button><button data-m="menu"><i>☰</i><span>메뉴</span></button></div></div>`;
     /* 11-07 23:18 망령 「플레이어 링크 빼고 그 자리에 자리 칸 — 길어서 한 줄 밀린다」: 플레이어 링크는 자리 창(GM) · 방 설정의 자리 칸으로 */
@@ -3525,6 +3525,23 @@
       b.classList.toggle('new', (inTalk || b.dataset.ch !== CHAN.cur) && last[b.dataset.ch] > CHAN.seen[b.dataset.ch])
     );
   }
+  /* 01-03 망령 「여기에 배틀맵에선 현재턴인 포켓몬으로 바로 전환하는 버튼 추가해줘」: 배틀 탭에서 지금 차례인 포켓몬의 화자 키 (없으면 빈 글) */
+  function turnSpkKey() {
+    const B = window.OM_BATTLE_UI;
+    const m = VIEW === 'battle' && B && B.turnMon ? B.turnMon(ST.state.battle || {}) : null;
+    return m ? 'pm:' + (m.rid || m.id) : '';
+  }
+  function paintTurnSpk(key) {
+    const btn = $('#chatTurn');
+    btn.hidden = !key;
+    if (!key) return;
+    const c = window.OM_RP_UI.charOf(key);
+    const on = ST.chatAs === key;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on);
+    btn.title = on ? `지금 차례 「${c.name}」 — 말하는 중 (누르면 원래 화자로)` : `지금 차례 「${c.name}」 — 눌러서 이 포켓몬으로 말하기`;
+    btn.innerHTML = `<i style="${c.img ? `background-image:url('${cssu(c.img)}')` : ''}"></i><span>차례</span>`;
+  }
   /* GM 채팅 화자: RP 무대의 화자 목록(GM · NPC · PC · 포켓몬)을 그대로 쓴다. 열 때마다 목록을 새로 채운다 */
   function bindChatAs() {
     const s = $('#chatAs');
@@ -3547,6 +3564,20 @@
       if (!okKey(ST.chatAs)) ST.chatAs = def;
       if (R() && R().spkBtnFill) R().spkBtnFill(s, ST.chatAs);
       if (window.OM_TALK && window.OM_TALK.paintWho) window.OM_TALK.paintWho();
+      const turn = turnSpkKey();
+      paintTurnSpk(okKey(turn) ? turn : '');
+    };
+    const speak = k => {
+      ST.chatAs = k;
+      if (R().pushRecent) R().pushRecent(k);
+      fill();
+      document.querySelectorAll('[data-bspk-k]').forEach(b => b.classList.toggle('on', b.dataset.bspkK === k));
+      const i = $('#chatIn');
+      if (i) i.focus();
+    };
+    $('#chatTurn').onclick = () => {
+      const turn = turnSpkKey();
+      if (okKey(turn)) speak(ST.chatAs === turn ? def : turn);
     };
     fill();
     s._fill = fill;
@@ -3554,13 +3585,7 @@
       if (!R() || !R().openSpkPick) return;
       R().openSpkPick(s, {
         cur: ST.chatAs || def,
-        onPick: k => {
-          ST.chatAs = k;
-          if (R().pushRecent) R().pushRecent(k);
-          fill();
-          const i = $('#chatIn');
-          if (i) i.focus();
-        }
+        onPick: speak
       });
     };
   }
@@ -6249,6 +6274,44 @@
     }
   }
 
+  /* ── 조각 081_wild_uses.js — 야생의 『주인의 칙령』 · 『주인의 호령』 횟수 ── */
+  /* 01-03 망령 「2회로 맞추되 3~4회로 조정도 쉽게 해둬야하고」: 지시 창 · 던전 야생 탭에 같이 쓰는 단추 줄. 고른 값은 시트의 wildN (없으면 기본 2회) */
+  const WILD_USES_PICK = [1, 2, 3, 4];
+  function wildUsesHTML(t) {
+    const OD = window.OM_ORDERS;
+    if (ST.role !== 'gm' || !OD.wildOrders(t)) return '';
+    const now = OD.wildUses(t);
+    const btn = n =>
+      `<button type="button" class="${n === now ? 'on' : ''}" aria-pressed="${n === now}" data-wilduse="${n}" data-tid="${esc(t.id)}">${n}회</button>`;
+    return `<div class="wilduse" title="이 야생 무리가 한 배틀에 쓰는 횟수 (능력 · 회복은 같이 센다)"><span>칙령 · 호령</span>${WILD_USES_PICK.map(btn).join('')}</div>`;
+  }
+  /* 배틀 중이면 이미 쓴 만큼은 쓴 대로 두고 남은 횟수만 늘리고 줄인다 */
+  function wildShift(t, n) {
+    const OD = window.OM_ORDERS;
+    const next = OD.wildOrders(Object.assign({}, t, { wildN: n }));
+    const was = OD.fill(t, t.orderBase || 1);
+    for (const k in next.orderCount) {
+      const used = Math.max(0, (was[k] || 0) - (+(t.orderCount || {})[k] || 0));
+      next.orderCount[k] = Math.max(0, next.orderCount[k] - used);
+    }
+    return next;
+  }
+  async function setWildUses(tid, n) {
+    const ops = [];
+    const put = (base, kit) => Object.entries(Object.assign({ wildN: n }, kit)).forEach(([k, v]) => ops.push([[...base, tid, k], v]));
+    const sheet = (roster().trainers || {})[tid];
+    const fighter = (B().trainers || {})[tid];
+    if (sheet) put(['roster', 'trainers'], window.OM_ORDERS.wildOrders(Object.assign({}, sheet, { wildN: n })));
+    if (fighter) put(['battle', 'trainers'], wildShift(fighter, n));
+    if (await setMany(ops)) toast(`칙령 · 호령 ${n}회`);
+  }
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-wilduse]');
+    if (!btn) return;
+    e.preventDefault();
+    for (const x of btn.parentElement.children) x.classList.toggle('on', x === btn);
+    setWildUses(btn.dataset.tid, +btn.dataset.wilduse);
+  });
   /* ── 조각 08_encounter.js — 던전 조우 · 야생 배치 ── */
   /* ---------- 던전 조우 (10-26 망령: 「위치에 야생 포켓몬을 배치해서 곧바로 배틀 진입」) ----------
    일행 트레이너(좌)와 방에 둔 야생 무리(우, 시트의 GM 트레이너)로 배틀 칸을 새로 차린다. 같은 진영 일행은 한 팀(개인전 아님).
@@ -6315,6 +6378,7 @@
     const put = (tid, side) => {
       const t = JSON.parse(JSON.stringify(r.trainers[tid]));
       t.pids = twoPids(t);
+      Object.assign(t, window.OM_ORDERS.wildOrders(t));
       if (side === 'left') {
         const w = ((o.walk || {})[tid] || []).filter(id => (t.pids || []).includes(id) && r.mons[id]);
         t.pids = w.length ? w : (t.pids || []).filter(id => r.mons[id] && ((r.mons[id].hp || {}).cur ?? 1) > 0).slice(0, WN);
@@ -9059,6 +9123,7 @@
     carryOps,
     coBackOps,
     emptyBattleOps,
+    wildUsesHTML,
     loadFromRoster,
     encounter,
     loadMaker,

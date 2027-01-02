@@ -230,14 +230,19 @@
     const m = ent[a];
     return !!(m && m.size === '거대' && nx && i + 1 < mode(b) && !ent[nx]);
   }
+  /* 행동 순서의 지금 차례인 포켓몬 (순서가 나온 뒤부터 턴 종료 전까지) — 카드의 「▶ 차례」 · 채팅칸의 차례 단추가 같이 쓴다 */
+  function turnMon(b) {
+    const ph = +b.phase || 0;
+    const o = (b.order || [])[+b.orderIdx || 0];
+    return (ph >= 2 && ph < 5 && o && (b.mons || {})[o.mid]) || null;
+  }
   function bigCard(c, m, slot, span) {
     m = V(c, m);
     const full = canEdit(c, m);
     const cmd = cmdOf(c.b, m);
     /* 11-03 감우 (검토 8): 행동 순서의 지금 차례(orderIdx)인 카드는 노란 테두리(.now) + 「공격」 pri, 그 상대편 카드는 「피격 대기」 톤(.wait) */
     const ph = +c.b.phase || 0;
-    const o = (c.b.order || [])[+c.b.orderIdx || 0];
-    const nowM = ph >= 2 && ph < 5 && o ? (c.b.mons || {})[o.mid] : null;
+    const nowM = turnMon(c.b);
     const isNow = !!(nowM && nowM.id === m.id && m.hp.cur > 0);
     const isWait = !!(nowM && !isNow && ph === 3 && m.hp.cur > 0 && !sameT(nowM, m, c.b));
     const NMB = `${(!full && c.seat) || c.gm ? `<button class="btn xs ghost dexb" data-act="dex" data-mid="${m.id}" title="${esc(A().dexName(0, c.gm ? null : c.seat))} 정보 · 해석">${esc(A().dexName(1, c.gm ? null : c.seat))}</button>` : ''}${full && mode(c.b) >= 2 && m.hp.cur > 0 ? `<button class="btn xs ghost dexb" data-act="areaswap" data-mid="${m.id}" title="같은 편 다른 에리어와 자리 바꾸기 (사이드체인지 등)">⇄ 에리어</button>` : ''}${(!full && !!timeSeatTid(c, m) && (+c.b.phase || 0) === 0) || (c.gm && !full) ? `<button class="btn xs ghost dexb" data-act="time" data-mid="${m.id}" title="「타임」 — 상대 지시의 꼴 엿보기">타임</button>` : ''}`; /* 11-05 망령: 폰에선 도감·타입 단추를 타입 줄 오른쪽에 (이름 밑 한 줄을 따로 먹지 않게) */

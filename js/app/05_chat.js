@@ -86,6 +86,23 @@
       b.classList.toggle('new', (inTalk || b.dataset.ch !== CHAN.cur) && last[b.dataset.ch] > CHAN.seen[b.dataset.ch])
     );
   }
+  /* 01-03 망령 「여기에 배틀맵에선 현재턴인 포켓몬으로 바로 전환하는 버튼 추가해줘」: 배틀 탭에서 지금 차례인 포켓몬의 화자 키 (없으면 빈 글) */
+  function turnSpkKey() {
+    const B = window.OM_BATTLE_UI;
+    const m = VIEW === 'battle' && B && B.turnMon ? B.turnMon(ST.state.battle || {}) : null;
+    return m ? 'pm:' + (m.rid || m.id) : '';
+  }
+  function paintTurnSpk(key) {
+    const btn = $('#chatTurn');
+    btn.hidden = !key;
+    if (!key) return;
+    const c = window.OM_RP_UI.charOf(key);
+    const on = ST.chatAs === key;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on);
+    btn.title = on ? `지금 차례 「${c.name}」 — 말하는 중 (누르면 원래 화자로)` : `지금 차례 「${c.name}」 — 눌러서 이 포켓몬으로 말하기`;
+    btn.innerHTML = `<i style="${c.img ? `background-image:url('${cssu(c.img)}')` : ''}"></i><span>차례</span>`;
+  }
   /* GM 채팅 화자: RP 무대의 화자 목록(GM · NPC · PC · 포켓몬)을 그대로 쓴다. 열 때마다 목록을 새로 채운다 */
   function bindChatAs() {
     const s = $('#chatAs');
@@ -108,6 +125,20 @@
       if (!okKey(ST.chatAs)) ST.chatAs = def;
       if (R() && R().spkBtnFill) R().spkBtnFill(s, ST.chatAs);
       if (window.OM_TALK && window.OM_TALK.paintWho) window.OM_TALK.paintWho();
+      const turn = turnSpkKey();
+      paintTurnSpk(okKey(turn) ? turn : '');
+    };
+    const speak = k => {
+      ST.chatAs = k;
+      if (R().pushRecent) R().pushRecent(k);
+      fill();
+      document.querySelectorAll('[data-bspk-k]').forEach(b => b.classList.toggle('on', b.dataset.bspkK === k));
+      const i = $('#chatIn');
+      if (i) i.focus();
+    };
+    $('#chatTurn').onclick = () => {
+      const turn = turnSpkKey();
+      if (okKey(turn)) speak(ST.chatAs === turn ? def : turn);
     };
     fill();
     s._fill = fill;
@@ -115,13 +146,7 @@
       if (!R() || !R().openSpkPick) return;
       R().openSpkPick(s, {
         cur: ST.chatAs || def,
-        onPick: k => {
-          ST.chatAs = k;
-          if (R().pushRecent) R().pushRecent(k);
-          fill();
-          const i = $('#chatIn');
-          if (i) i.focus();
-        }
+        onPick: speak
       });
     };
   }

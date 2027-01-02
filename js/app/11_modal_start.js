@@ -124,6 +124,7 @@
     carryOps,
     coBackOps,
     emptyBattleOps,
+    wildUsesHTML,
     loadFromRoster,
     encounter,
     loadMaker,

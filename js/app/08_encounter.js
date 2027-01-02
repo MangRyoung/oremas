@@ -64,6 +64,7 @@
     const put = (tid, side) => {
       const t = JSON.parse(JSON.stringify(r.trainers[tid]));
       t.pids = twoPids(t);
+      Object.assign(t, window.OM_ORDERS.wildOrders(t));
       if (side === 'left') {
         const w = ((o.walk || {})[tid] || []).filter(id => (t.pids || []).includes(id) && r.mons[id]);
         t.pids = w.length ? w : (t.pids || []).filter(id => r.mons[id] && ((r.mons[id].hp || {}).cur ?? 1) > 0).slice(0, WN);

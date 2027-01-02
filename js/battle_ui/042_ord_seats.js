@@ -81,6 +81,7 @@
     const attr = kind === 'order' ? 'data-ord' : 'data-cmd';
     const chip = x => {
       const off = x.lock || x.left <= 0;
+      if (!off && preTag(x.name)) return preOrderChip(b, tid, kind, x);
       const mark = x.lock ? '' : ` ${attr}="${x.key}"`;
       return `<div class="oc ${!x.lock && on === x.key ? 'mine' : ''} ${off ? 'dis' : ''}"${mark}${orderTip(x.name)}><b>${esc(x.name)}</b>${orderUniqTag(x.name)}${sharedTag(x)}<small>${x.lock ? '묶으면 쓸 수 있음' : `남은 ${x.left}`}</small></div>`;
     };
@@ -111,10 +112,7 @@
   }
   /* 발동 창: 사람마다 한 칸 — 얼굴 · 이름 아래에 그 사람의 명령 · 지령. 다 쓴 것은 접어 둔다 */
   function seatFireCards(W) {
-    const KINDS = [
-      ['order', '명령 (4식)'],
-      ['command', '지령 (6령)']
-    ];
+    const KINDS = ['order', 'command'].map(kind => [kind, OO().kindHead(W.b.trainers[W.tid], kind)]);
     const cards = ordSeats(W.b, W.tid).map(seat => {
       const gone = [];
       const secs = KINDS.map(([kind, title]) => {

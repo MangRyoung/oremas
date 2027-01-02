@@ -1,6 +1,6 @@
 /* ---------- 던전 야생 한눈에 (01-02 망령 「던전쪽 소지품 소켓 같은 것도 볼 수 있나? 통솔점 총합이랑 프라이드도?」) ----------
    던전 관리 창의 방 편집 칸(roomHTML)과 「야생」 탭(dungeonHTML)이 쓴다. 포켓몬마다 프라이드 · 통솔점 · 소지품, 무리마다 합.
-   보여 주기만 한다 — 고치는 곳은 시트(「시트에서 고치기」 → openSheet). 소켓은 시트 탭과 같은 셈(OM_SHEET_UI.itemSock). */
+   보여 주기만 한다 — 고치는 곳은 시트(「시트에서 고치기」 → openSheet), 칙령 · 호령 횟수만 여기서(OM_APP.wildUsesHTML). 소켓은 시트 탭과 같은 셈(OM_SHEET_UI.itemSock). */
 'use strict';
 window.OM_DGWILD = (() => {
   const A = () => window.OM_APP;
@@ -37,7 +37,7 @@ window.OM_DGWILD = (() => {
     const name = room
       ? `<button type="button" data-e="selroom" data-v="${esc(room.id)}">${esc(room.n || '이름 없는 방')}</button>`
       : '<b>놓인 야생</b>';
-    return `<section class="dgwl"><header>${name}<div>${sums(wild)}</div></header><ul>${wild.mons.map(monRow).join('')}</ul><button type="button" class="btn sm" data-e="wsheet" data-v="${esc(tid)}">시트에서 고치기</button></section>`;
+    return `<section class="dgwl"><header>${name}<div>${sums(wild)}</div></header>${A().wildUsesHTML(wild.t)}<ul>${wild.mons.map(monRow).join('')}</ul><button type="button" class="btn sm" data-e="wsheet" data-v="${esc(tid)}">시트에서 고치기</button></section>`;
   }
   function roomHTML(tid) {
     const wild = wildOf(tid);

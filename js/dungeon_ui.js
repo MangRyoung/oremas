@@ -1997,7 +1997,7 @@ window.OM_DG_UI = (() => {
     tr.kind = 'npc';
     tr.wild = true;
     tr.src = 'sim';
-    tr.orderCount = {};
+    Object.assign(tr, window.OM_ORDERS.wildOrders(tr));
     tr.pids = [];
     const mons = {};
     w.mons.forEach((s0, i) => {
@@ -2106,7 +2106,7 @@ window.OM_DG_UI = (() => {
     tr.src = 'maker';
     tr.mkId = mk;
     if (mkpNorm(mkp).length) tr.mkp = mkpNorm(mkp);
-    tr.orderCount = {};
+    Object.assign(tr, window.OM_ORDERS.wildOrders(tr));
     tr.pids = [];
     if (did) tr.wdg = did;
     mons.slice(0, 6).forEach((x0, i) => {

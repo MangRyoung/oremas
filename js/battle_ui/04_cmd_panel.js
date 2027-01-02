@@ -275,8 +275,8 @@
        const all = [...x.pots, x.order ? pName(b, tid, 'order', x.order) : '', x.command ? pName(b, tid, 'command', x.command) : ''].filter(Boolean);
        return `<details class="cfold pregrp" data-fold="${tid}:pre" ${UIC.fold[tid + ':pre'] ? 'open' : ''}><summary>선행 입력 <small class="dim">전용 · 명령 · 지령 · 포텐셜</small><span class="fsum">${fsum(all)}</span></summary><div class="pregrpin">`;
      })()}<details class="cfold" data-fold="${tid}:sp" ${UIC.fold[tid + ':sp'] ? 'open' : ''}><summary>전용 포텐셜 <span class="tag ext">${esc(m.name)}</span><span class="fsum">${fsum(x.pots.filter(n => specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="note small">선행 입력 — 턴 중 「포텐셜 발동」에서 「선행 발동」</div><div class="pool">${potDecl(c, m, x, 'sp')}</div></details>
-     <details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>명령 <small class="dim">4식</small><span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">에리어 ${m.entry.toUpperCase()} ${esc(m.name)} 에 선행 입력 — 턴 중 「포텐셜 발동」에서 발동</div>${seatPool(b, tid, 'order', x.order)}${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
-     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>지령 <small class="dim">6령</small><span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}${seatPool(b, tid, 'command', x.command)}${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
+     ${A().wildUsesHTML(t)}<details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'order')}<span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">${orderNote(t, m)}</div>${seatPool(b, tid, 'order', x.order)}${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
+     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'command')}<span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}${seatPool(b, tid, 'command', x.command)}${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
      <details class="cfold" data-fold="${tid}:norm" ${UIC.fold[tid + ':norm'] ? 'open' : ''}><summary>일반 포텐셜 선행 입력<span class="fsum">${fsum(x.pots.filter(n => !specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="pool">${potDecl(c, m, x, 'norm')}</div></details>${window.matchMedia && matchMedia('(max-width:760px)').matches ? '</div></details>' : ''}
      ${tselRows(b, m.side, m, x.pots || [], x.ptg || {}, 'data-ptg')}${mselRows(b, m.side, m, x.pots || [], x.ptm || {}, 'data-ptm', tid)}
      ${(() => {
@@ -507,6 +507,7 @@
         A().toast(`${nm}은 한 턴에 하나만 — ${(c.b.mons[o[0]] || {}).name || '다른 포켓몬'}에 넣은 것을 먼저 뺀다`);
         return true;
       }; /* 10-26 망령: 4식 · 6령은 트레이너당 한 턴에 종류별 하나 */
+      bindPreOrders(blk, tid);
       blk.querySelectorAll('[data-ord]').forEach(
         el =>
           (el.onclick = () => {

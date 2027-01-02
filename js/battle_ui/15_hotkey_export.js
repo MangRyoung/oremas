@@ -609,6 +609,7 @@
     openHp,
     action,
     hotkey,
+    turnMon,
     logFx,
     hitBadge
   };

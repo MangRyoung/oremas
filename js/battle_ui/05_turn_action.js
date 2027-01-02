@@ -2417,8 +2417,8 @@
   async function fillWildAtStart(b) {
     const ops = [];
     for (const [tid, t] of Object.entries(b.trainers || {})) {
-      const full = window.OM_ORDERS && window.OM_ORDERS.wildFill ? window.OM_ORDERS.wildFill(t) : null;
-      if (full) ops.push([['battle', 'trainers', tid, 'orderCount'], full]);
+      if (t.orderPreset === 'wild' && Object.keys(t.orderCount || {}).length) continue;
+      for (const [k, v] of Object.entries(OO().wildOrders(t) || {})) ops.push([['battle', 'trainers', tid, k], v]);
     }
     if (ops.length) await A().setMany(ops);
   }

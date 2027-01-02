@@ -9909,10 +9909,15 @@ window.OM_RP_UI = (() => {
     const wild = tid => keysOf(tid, (T[tid] || {}).pids || []);
     const rooms = d.r || {};
     const at = rooms[d.at] || {};
+    /* 01-03 망령 「던전 탐사 중엔 보스도 스탠딩에 항상 고정 해놓자」: 심층부 방의 보스(와일드 보스)는 어느 방에 있든 화자 줄에. 같이 나오는 졸개는 그 방에 갔을 때 */
+    const mons = (A().ST.state.roster || {}).mons || {};
+    const bossRooms = Object.values(rooms).filter(r => r.t === 'boss' && r.e && r.e !== at.e);
+    const bosses = bossRooms.flatMap(r => wild(r.e)).filter(k => (mons[k.slice(3)] || {}).boss);
     const others = [...new Set(Object.values(rooms).map(r => r.e))].filter(tid => tid && tid !== at.e);
     return [
       { id: 'dgh', sep: '이 방', name: `⚠ 이 방의 야생 · ${at.n || '던전'}`, keys: wild(at.e) },
       { id: 'dgp', sep: '일행', name: '⛰ 탐사 일행 · 동행', keys: DU.party(d).flatMap(tid => keysOf(tid, dungeonMons(tid))) },
+      { id: 'dgb', sep: '보스', name: '♛ 이 던전의 보스', keys: bosses },
       { id: 'dgo', sep: '', name: '⛰ 다른 방의 야생', keys: others.flatMap(wild), fold: true }
     ].filter(s => s.keys.length);
   }

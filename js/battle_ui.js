@@ -3020,14 +3020,19 @@ window.OM_BATTLE_UI = (() => {
     const m = ent[a];
     return !!(m && m.size === '거대' && nx && i + 1 < mode(b) && !ent[nx]);
   }
+  /* 행동 순서의 지금 차례인 포켓몬 (순서가 나온 뒤부터 턴 종료 전까지) — 카드의 「▶ 차례」 · 채팅칸의 차례 단추가 같이 쓴다 */
+  function turnMon(b) {
+    const ph = +b.phase || 0;
+    const o = (b.order || [])[+b.orderIdx || 0];
+    return (ph >= 2 && ph < 5 && o && (b.mons || {})[o.mid]) || null;
+  }
   function bigCard(c, m, slot, span) {
     m = V(c, m);
     const full = canEdit(c, m);
     const cmd = cmdOf(c.b, m);
     /* 11-03 감우 (검토 8): 행동 순서의 지금 차례(orderIdx)인 카드는 노란 테두리(.now) + 「공격」 pri, 그 상대편 카드는 「피격 대기」 톤(.wait) */
     const ph = +c.b.phase || 0;
-    const o = (c.b.order || [])[+c.b.orderIdx || 0];
-    const nowM = ph >= 2 && ph < 5 && o ? (c.b.mons || {})[o.mid] : null;
+    const nowM = turnMon(c.b);
     const isNow = !!(nowM && nowM.id === m.id && m.hp.cur > 0);
     const isWait = !!(nowM && !isNow && ph === 3 && m.hp.cur > 0 && !sameT(nowM, m, c.b));
     const NMB = `${(!full && c.seat) || c.gm ? `<button class="btn xs ghost dexb" data-act="dex" data-mid="${m.id}" title="${esc(A().dexName(0, c.gm ? null : c.seat))} 정보 · 해석">${esc(A().dexName(1, c.gm ? null : c.seat))}</button>` : ''}${full && mode(c.b) >= 2 && m.hp.cur > 0 ? `<button class="btn xs ghost dexb" data-act="areaswap" data-mid="${m.id}" title="같은 편 다른 에리어와 자리 바꾸기 (사이드체인지 등)">⇄ 에리어</button>` : ''}${(!full && !!timeSeatTid(c, m) && (+c.b.phase || 0) === 0) || (c.gm && !full) ? `<button class="btn xs ghost dexb" data-act="time" data-mid="${m.id}" title="「타임」 — 상대 지시의 꼴 엿보기">타임</button>` : ''}`; /* 11-05 망령: 폰에선 도감·타입 단추를 타입 줄 오른쪽에 (이름 밑 한 줄을 따로 먹지 않게) */
@@ -4574,6 +4579,7 @@ window.OM_BATTLE_UI = (() => {
     const attr = kind === 'order' ? 'data-ord' : 'data-cmd';
     const chip = x => {
       const off = x.lock || x.left <= 0;
+      if (!off && preTag(x.name)) return preOrderChip(b, tid, kind, x);
       const mark = x.lock ? '' : ` ${attr}="${x.key}"`;
       return `<div class="oc ${!x.lock && on === x.key ? 'mine' : ''} ${off ? 'dis' : ''}"${mark}${orderTip(x.name)}><b>${esc(x.name)}</b>${orderUniqTag(x.name)}${sharedTag(x)}<small>${x.lock ? '묶으면 쓸 수 있음' : `남은 ${x.left}`}</small></div>`;
     };
@@ -4604,10 +4610,7 @@ window.OM_BATTLE_UI = (() => {
   }
   /* 발동 창: 사람마다 한 칸 — 얼굴 · 이름 아래에 그 사람의 명령 · 지령. 다 쓴 것은 접어 둔다 */
   function seatFireCards(W) {
-    const KINDS = [
-      ['order', '명령 (4식)'],
-      ['command', '지령 (6령)']
-    ];
+    const KINDS = ['order', 'command'].map(kind => [kind, OO().kindHead(W.b.trainers[W.tid], kind)]);
     const cards = ordSeats(W.b, W.tid).map(seat => {
       const gone = [];
       const secs = KINDS.map(([kind, title]) => {
@@ -4636,6 +4639,32 @@ window.OM_BATTLE_UI = (() => {
       const left = [...seat.order, ...seat.command].filter(x => x.left > 0);
       return `${seat.name} — ${left.map(x => `『${x.name}』 ${x.left}`).join(' · ') || '남은 것 없음'}`;
     });
+  }
+  /* ── 조각 043_pre_orders.js — 【사전】 명령(『주인의 칙령』)을 지시 창에서 바로 발동 ── */
+  /* 01-03 망령 「주인의 칙령은 사전이잖아 · 얘는 지시 창에서 발동해서 공개할 수 있게 해」: 선행 입력 칸이 아니라 누르면 그 자리에서 발동하고 채팅에 알린다 */
+  const firedNow = (b, tid, kind, key) => Object.values(((b.cmds || {})[tid] || {}).fired || {}).some(x => x && x[kind] === key);
+  function preOrderChip(b, tid, kind, x) {
+    const done = firedNow(b, tid, kind, x.key);
+    return `<button type="button" class="oc ofire ${done ? 'mine' : ''}" data-ofire="${x.key}" data-kind="${kind}" ${done ? 'disabled' : ''}${orderTip(x.name)}><b>${esc(x.name)}</b><small>${done ? '이번 턴 발동함' : '【사전】 눌러서 발동'} · 남은 ${x.left}</small></button>`;
+  }
+  function orderNote(t, m) {
+    const early = OO()
+      .orderKeys(t)
+      .every(k => preTag(OO().orderName(t, k)));
+    return early
+      ? '【사전】 — 누르면 아군 전체에 바로 발동하고 채팅에 공개된다'
+      : `에리어 ${m.entry.toUpperCase()} ${esc(m.name)} 에 선행 입력 — 턴 중 「포텐셜 발동」에서 발동`;
+  }
+  /* 아군 전체에 거는 것이라 받는 포켓몬을 고르지 않는다 — 4식 6령을 받을 수 있는 포켓몬을 앞세워 발동한다 */
+  function firePreOrder(tid, kind, key) {
+    const mine = allEntered(ctx().b)
+      .map(s => s.mon)
+      .filter(m => m.tid === tid && m.hp.cur > 0);
+    const m = mine.find(x => !noOrdWhy(x, kind)) || mine[0];
+    return m ? fireOrder(tid, m.id, kind, key, 'free') : A().toast('필드에 나온 포켓몬이 없다');
+  }
+  function bindPreOrders(box, tid) {
+    box.querySelectorAll('[data-ofire]').forEach(btn => (btn.onclick = () => firePreOrder(tid, btn.dataset.kind, btn.dataset.ofire)));
   }
   /* ── 조각 04_cmd_panel.js — 지시 입력 패널 · 배틀 저장 · 제한 시간 ── */
   /* ---------- 지시 입력 패널 ---------- */
@@ -4914,8 +4943,8 @@ window.OM_BATTLE_UI = (() => {
        const all = [...x.pots, x.order ? pName(b, tid, 'order', x.order) : '', x.command ? pName(b, tid, 'command', x.command) : ''].filter(Boolean);
        return `<details class="cfold pregrp" data-fold="${tid}:pre" ${UIC.fold[tid + ':pre'] ? 'open' : ''}><summary>선행 입력 <small class="dim">전용 · 명령 · 지령 · 포텐셜</small><span class="fsum">${fsum(all)}</span></summary><div class="pregrpin">`;
      })()}<details class="cfold" data-fold="${tid}:sp" ${UIC.fold[tid + ':sp'] ? 'open' : ''}><summary>전용 포텐셜 <span class="tag ext">${esc(m.name)}</span><span class="fsum">${fsum(x.pots.filter(n => specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="note small">선행 입력 — 턴 중 「포텐셜 발동」에서 「선행 발동」</div><div class="pool">${potDecl(c, m, x, 'sp')}</div></details>
-     <details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>명령 <small class="dim">4식</small><span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">에리어 ${m.entry.toUpperCase()} ${esc(m.name)} 에 선행 입력 — 턴 중 「포텐셜 발동」에서 발동</div>${seatPool(b, tid, 'order', x.order)}${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
-     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>지령 <small class="dim">6령</small><span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}${seatPool(b, tid, 'command', x.command)}${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
+     ${A().wildUsesHTML(t)}<details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'order')}<span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">${orderNote(t, m)}</div>${seatPool(b, tid, 'order', x.order)}${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
+     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'command')}<span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}${seatPool(b, tid, 'command', x.command)}${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
      <details class="cfold" data-fold="${tid}:norm" ${UIC.fold[tid + ':norm'] ? 'open' : ''}><summary>일반 포텐셜 선행 입력<span class="fsum">${fsum(x.pots.filter(n => !specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="pool">${potDecl(c, m, x, 'norm')}</div></details>${window.matchMedia && matchMedia('(max-width:760px)').matches ? '</div></details>' : ''}
      ${tselRows(b, m.side, m, x.pots || [], x.ptg || {}, 'data-ptg')}${mselRows(b, m.side, m, x.pots || [], x.ptm || {}, 'data-ptm', tid)}
      ${(() => {
@@ -5146,6 +5175,7 @@ window.OM_BATTLE_UI = (() => {
         A().toast(`${nm}은 한 턴에 하나만 — ${(c.b.mons[o[0]] || {}).name || '다른 포켓몬'}에 넣은 것을 먼저 뺀다`);
         return true;
       }; /* 10-26 망령: 4식 · 6령은 트레이너당 한 턴에 종류별 하나 */
+      bindPreOrders(blk, tid);
       blk.querySelectorAll('[data-ord]').forEach(
         el =>
           (el.onclick = () => {
@@ -8675,8 +8705,8 @@ window.OM_BATTLE_UI = (() => {
   async function fillWildAtStart(b) {
     const ops = [];
     for (const [tid, t] of Object.entries(b.trainers || {})) {
-      const full = window.OM_ORDERS && window.OM_ORDERS.wildFill ? window.OM_ORDERS.wildFill(t) : null;
-      if (full) ops.push([['battle', 'trainers', tid, 'orderCount'], full]);
+      if (t.orderPreset === 'wild' && Object.keys(t.orderCount || {}).length) continue;
+      for (const [k, v] of Object.entries(OO().wildOrders(t) || {})) ops.push([['battle', 'trainers', tid, k], v]);
     }
     if (ops.length) await A().setMany(ops);
   }
@@ -10829,6 +10859,7 @@ window.OM_BATTLE_UI = (() => {
         회복: '『지령』을 쓰지 않은 턴의 종료 때'
       };
       const mm = kind === 'command' && String(name).match(/^숙달(공격|특공|저격|방어|특방|회피|민첩|회복)지령$/);
+      const early = preTag(name);
       if (RW) {
         if (
           !(await askYes(
@@ -10843,10 +10874,12 @@ window.OM_BATTLE_UI = (() => {
       } else if (
         how === 'free' &&
         !(await askYes(
-          mm
-            ? `『${name}』 ② — ${MT[mm[1]]}에 【임의】로 쓸 수 있다.\n지금이 그때면 발동한다.`
-            : `${KN}은 지시 단계에서 선행 입력한 것을 「선행 발동」으로 쓰는 게 원칙이다.\n【임의】가 붙는 조건(6령 ② 등)일 때만 임의 발동한다. 그래도 지금 임의 발동할까?`,
-          mm ? '발동' : '임의 발동',
+          early
+            ? `『${name}』 【사전】 — 지금 발동해 모두에게 공개할까? 남은 횟수 1을 쓴다.`
+            : mm
+              ? `『${name}』 ② — ${MT[mm[1]]}에 【임의】로 쓸 수 있다.\n지금이 그때면 발동한다.`
+              : `${KN}은 지시 단계에서 선행 입력한 것을 「선행 발동」으로 쓰는 게 원칙이다.\n【임의】가 붙는 조건(6령 ② 등)일 때만 임의 발동한다. 그래도 지금 임의 발동할까?`,
+          mm || early ? '발동' : '임의 발동',
           '그만'
         ))
       )
@@ -10897,7 +10930,8 @@ window.OM_BATTLE_UI = (() => {
           if (o) t.orderCount[o] = Math.max(0, (+t.orderCount[o] || 0) - 1);
         }
       }
-      tag = (FBOR ? '【임의 · 일행 몫】' : '【임의】') + (RW ? ' ② 턴 종료' : '');
+      const when = preTag(name) ? '사전' : '임의';
+      tag = (FBOR ? `【${when} · 일행 몫】` : `【${when}】`) + (RW ? ' ② 턴 종료' : '');
     } else if (how === 'force') {
       if (!c.gm) return;
       tag = '【강제】';
@@ -11043,8 +11077,9 @@ window.OM_BATTLE_UI = (() => {
   } /* 11-18 「『결계』 · 『영창』이 발동했을 때」 계기 */
   /* 【사전】 태그: 지시 준비(페이즈 0)에도 쓸 수 있다 — 효과 글은 레디메이드 · 제작기 포텐셜 표에서 */
   function preTag(name) {
-    const t = ((FX() && FX().rm && FX().rm(name)) || {}).text || (((DB().maker || {}).pots || []).find(r => r[1] === name) || [])[2] || '';
-    return /【\s*사전\s*】/.test(String(t));
+    const ready = ((FX() && FX().rm && FX().rm(name)) || {}).text || '';
+    const row = (((DB().maker || {}).pots || []).find(r => r[1] === name) || [])[2] || '';
+    return /【\s*사전\s*】/.test(ready + row);
   }
   /* 맵툴 open_command 처럼 에리어(포켓몬) 하나씩 공개한다. 좌석은 자기 것만, GM 은 아무 것이나 */
   function revealed(b, tid, part) {
@@ -29146,6 +29181,7 @@ ${(() => {
     openHp,
     action,
     hotkey,
+    turnMon,
     logFx,
     hitBadge
   };

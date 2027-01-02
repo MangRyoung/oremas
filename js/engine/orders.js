@@ -140,16 +140,23 @@ window.OM_ORDERS = (() => {
   function commandName(t, key) {
     return nameOf('command', itemType(t, 'command', key), key) || key;
   }
-  /* 01-03 망령 「배소림은 4식 6령이라고 뜨고 왜?」: 십계 트레이너의 것은 4식 · 6령이 아니라 결계 · 영창 (명령 계열 2 · 지령 계열 3 · 4 · 5 · 8) */
-  const KIND_BY_FAM = { order: { 2: '결계' }, command: { 3: '영창', 4: '영창', 5: '영창', 8: '영창' } };
+  /* 01-03 망령 「배소림은 4식 6령이라고 뜨고 왜?」: 십계 트레이너의 것은 4식 · 6령이 아니라 결계 · 영창 (명령 계열 2 · 지령 계열 3 · 4 · 5 · 8).
+     야생은 칙령 · 호령 (명령 계열 3 · 지령 계열 7) */
+  const KIND_BY_FAM = { order: { 2: '결계', 3: '칙령' }, command: { 3: '영창', 4: '영창', 5: '영창', 7: '호령', 8: '영창' } };
   function kindName(t, kind) {
     const st = styles(t);
     return KIND_BY_FAM[kind][kind === 'order' ? st.tord : st.tc] || (kind === 'order' ? '4식' : '6령');
   }
+  /* 지시 입력 칸의 머리글: 「명령 4식」 · 「지령 6령」, 이름이 따로 있는 계열은 그 이름만. 한 팀으로 합쳤으면 여럿 것이 섞이니 공통 이름 */
+  function kindHead(t, kind) {
+    const name = (t.mates || []).length ? '' : KIND_BY_FAM[kind][kind === 'order' ? styles(t).tord : styles(t).tc];
+    if (name) return name;
+    return kind === 'order' ? '명령 <small class="dim">4식</small>' : '지령 <small class="dim">6령</small>';
+  }
   /* 좁은 칸에 쓰는 짧은 이름: 『잔의 영창』 → 잔 · 『특수결계』 → 특수 · 『숙달공격지령』 → 공격 */
   function shortName(t, kind, key) {
     const name = kind === 'order' ? orderName(t, key) : commandName(t, key);
-    const cut = name.replace(/(의 (영창|법계)|결계)$/, '');
+    const cut = name.replace(/^주인의 (호령 : )?|(의 (영창|법계)|결계)$/, '');
     return cut !== name ? cut : KO[sp(key)[0]] || name.slice(0, 3);
   }
   /* 쓰는 항목: 그 항목의 계열에 이름이 있는 것 (배틀 지시 입력 · 공개에서 쓴다) */
@@ -262,11 +269,13 @@ window.OM_ORDERS = (() => {
     const tc = presetTc(preset, ordRank(t));
     return make(t, isNaN(tc) ? 0 : tc, nn == null ? t.orderBase || 1 : nn, { preset, reset: true });
   }
-  /* 12-22 망령 「야생, 미궁, 칙령 호령 등은?」: 던전 야생 시트는 횟수 칸이 빈 채 배틀에 들어와 『주인의 칙령』 · 『주인의 호령』을 한 번도 못 썼다 —
-     지시 종류가 「야생」인데 횟수가 비어 있으면 기준 횟수로 채운 값 (아니면 null) */
-  function wildFill(t) {
-    if (!t || !t.wild || t.orderPreset !== 'wild' || Object.keys(t.orderCount || {}).length) return null;
-    return fill(t, t.orderBase || 1);
+  /* 01-03 망령 「야생인데 왜 호령/칙령이 아닌건데!!!!」 「횟수 두개로 해둬」: 야생 무리의 지시는 『주인의 칙령』 · 『주인의 호령』, 기본 2회(GM 이 고른 횟수는 t.wildN).
+     제작기에서 종류를 안 고른 야생 시트가 일반 명령 · 지령으로 뜨던 것 — 다른 종류를 일부러 고른 시트(협회 · 십계 · 직접)는 그대로 두고 null */
+  const WILD_USES = 2;
+  const wildUses = t => +t.wildN || WILD_USES;
+  function wildOrders(t) {
+    if (!t || !t.wild || (t.orderPreset != null && t.orderPreset !== 'wild')) return null;
+    return make(t, presetTc('wild'), wildUses(t), { preset: 'wild' });
   }
   /* 지시 랭크가 바뀌었을 때: 자동 종류면 세부 계열을 다시 고르고, 달라졌으면 다시 채운다. 바뀐 게 없으면 null */
   function resync(t) {
@@ -552,6 +561,7 @@ window.OM_ORDERS = (() => {
     itemType,
     nameOf,
     kindName,
+    kindHead,
     shortName,
     orderKeys,
     commandKeys,
@@ -564,7 +574,8 @@ window.OM_ORDERS = (() => {
     orderStyles,
     zeros,
     fill,
-    wildFill,
+    wildUses,
+    wildOrders,
     make,
     auto,
     resync,

@@ -819,6 +819,7 @@
         회복: '『지령』을 쓰지 않은 턴의 종료 때'
       };
       const mm = kind === 'command' && String(name).match(/^숙달(공격|특공|저격|방어|특방|회피|민첩|회복)지령$/);
+      const early = preTag(name);
       if (RW) {
         if (
           !(await askYes(
@@ -833,10 +834,12 @@
       } else if (
         how === 'free' &&
         !(await askYes(
-          mm
-            ? `『${name}』 ② — ${MT[mm[1]]}에 【임의】로 쓸 수 있다.\n지금이 그때면 발동한다.`
-            : `${KN}은 지시 단계에서 선행 입력한 것을 「선행 발동」으로 쓰는 게 원칙이다.\n【임의】가 붙는 조건(6령 ② 등)일 때만 임의 발동한다. 그래도 지금 임의 발동할까?`,
-          mm ? '발동' : '임의 발동',
+          early
+            ? `『${name}』 【사전】 — 지금 발동해 모두에게 공개할까? 남은 횟수 1을 쓴다.`
+            : mm
+              ? `『${name}』 ② — ${MT[mm[1]]}에 【임의】로 쓸 수 있다.\n지금이 그때면 발동한다.`
+              : `${KN}은 지시 단계에서 선행 입력한 것을 「선행 발동」으로 쓰는 게 원칙이다.\n【임의】가 붙는 조건(6령 ② 등)일 때만 임의 발동한다. 그래도 지금 임의 발동할까?`,
+          mm || early ? '발동' : '임의 발동',
           '그만'
         ))
       )
@@ -887,7 +890,8 @@
           if (o) t.orderCount[o] = Math.max(0, (+t.orderCount[o] || 0) - 1);
         }
       }
-      tag = (FBOR ? '【임의 · 일행 몫】' : '【임의】') + (RW ? ' ② 턴 종료' : '');
+      const when = preTag(name) ? '사전' : '임의';
+      tag = (FBOR ? `【${when} · 일행 몫】` : `【${when}】`) + (RW ? ' ② 턴 종료' : '');
     } else if (how === 'force') {
       if (!c.gm) return;
       tag = '【강제】';
@@ -1033,8 +1037,9 @@
   } /* 11-18 「『결계』 · 『영창』이 발동했을 때」 계기 */
   /* 【사전】 태그: 지시 준비(페이즈 0)에도 쓸 수 있다 — 효과 글은 레디메이드 · 제작기 포텐셜 표에서 */
   function preTag(name) {
-    const t = ((FX() && FX().rm && FX().rm(name)) || {}).text || (((DB().maker || {}).pots || []).find(r => r[1] === name) || [])[2] || '';
-    return /【\s*사전\s*】/.test(String(t));
+    const ready = ((FX() && FX().rm && FX().rm(name)) || {}).text || '';
+    const row = (((DB().maker || {}).pots || []).find(r => r[1] === name) || [])[2] || '';
+    return /【\s*사전\s*】/.test(ready + row);
   }
   /* 맵툴 open_command 처럼 에리어(포켓몬) 하나씩 공개한다. 좌석은 자기 것만, GM 은 아무 것이나 */
   function revealed(b, tid, part) {

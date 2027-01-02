@@ -2403,6 +2403,7 @@ window.OM_SHEET_UI = (() => {
     trainer.kind = 'npc';
     trainer.wild = true;
     if (old.wdg) trainer.wdg = old.wdg;
+    if (old.wildN) trainer.wildN = old.wildN;
     if (Array.isArray(old.mkp) && old.mkp.length) {
       const pick = old.mkp.map(id => mons.find(m => m && m.id === id)).filter(Boolean);
       mons.splice(0, mons.length, ...pick);
@@ -2526,6 +2527,7 @@ window.OM_SHEET_UI = (() => {
       } /* 10-28 미사그 대학: 각성체 대가로 뺀 항목도 0 회 */ else if (old && old.mkOrdSig) trainer.mkOrdSig = old.mkOrdSig;
       /* 1인 기준: 고르지 않은 항목은 0 회 */
     }
+    Object.assign(trainer, window.OM_ORDERS.wildOrders(trainer));
     if (!trainer.orderCount) Object.assign(trainer, window.OM_ORDERS.auto(trainer, 'assoc', 1));
     if (old) {
       if (old.image && !trainer.image) trainer.image = old.image;
