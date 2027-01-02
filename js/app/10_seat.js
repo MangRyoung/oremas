@@ -268,7 +268,11 @@
     const ro = (ST.state.roster || {}).trainers || {};
     const trs = Object.assign({}, ro, b.trainers || {});
     const seats = ST.state.seats || {};
-    const ids = Object.keys(trs);
+    const gmOnly = id => ST.role !== 'gm' && isNpcSeat(trs[id], id);
+    /* 01-03 망령 「공개 해둔게 아니면 목록에도 당연히 안뜨겠지?」: 시노비 방의 숨긴 NPC 는 방 상태에 아예 없다. 다른 방은 NPC 를 공개했다는 표시가 없으니
+      PL 에게는 아무도 안 앉은 NPC · 야생을 목록에서 뺀다 (내 자리 · 내 추가 파티는 그대로) */
+    const unseen = id => !sgRoom() && gmOnly(id) && !seats[id] && !(ST.seat && (id === ST.seat || id.startsWith(ST.seat + '~')));
+    const ids = Object.keys(trs).filter(id => !unseen(id));
     const free = Object.keys(seats).filter(id => !trs[id]);
     /* 11-07 망령 「한 플레이어가 파티 여러 개를 쓰기도 하니, 자기가 가진 자리를 쉽게 옮길 수 있어야」: 계정으로 앉은 PL 은 빈 자리로 스스로 옮긴다
     (서버 om_claim_seat 가 계정의 om_members.seat 를 새 자리로 바꾼다 = 예전 자리는 저절로 빈다). 링크 비밀값으로 앉은 자리는 서버가 자리마다 비밀값을 따로 쥐어서 옮기지 못한다 → GM 이 비워 준다 */
@@ -284,7 +288,6 @@
     const stKey = 'om_seatfold_' + ST.room;
     const FOLD = LS.get(stKey, {});
     const isWild = t => !!(t && (t.wild || /^야생\s*[·・]/.test(String(t.name || ''))));
-    const gmOnly = id => ST.role !== 'gm' && isNpcSeat(trs[id], id);
     const monImg = id => {
       const L = [...Object.values((ST.state.roster || {}).mons || {}), ...Object.values((ST.state.battle || {}).mons || {})];
       const x = L.find(q => q && q.tid === id && q.image);
