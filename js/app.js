@@ -7261,58 +7261,7 @@
     }
   }
 
-  /* ── 조각 10_seat.js — 좌석 · 파티 불러오기 ── */
-  /* ---------- 좌석 ---------- */
-  /* 관전자도 이름을 정해 접속자 칸에 보이게 */
-  function openNick() {
-    const isG = ST.role === 'gm';
-    const m = openModal(
-      `<div class="mhead"><h2>${isG ? 'GM 닉네임' : '내 이름'}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small muted">${isG ? 'GM 이 여럿일 때 접속자 칸 · 입력 중 표시 · 채팅에 「GM · 닉」으로 보인다.' : '접속자 칸과 입력 중 표시에 이 이름이 보인다. 자리에 앉으면 그 자리 이름을 따른다.'}</p><div class="row"><input type="text" id="nickIn" value="${esc(isG ? ST.gmNick || '' : ST.name || '')}" placeholder="닉네임" style="flex:1"><button class="btn pri" id="nickOk">저장</button></div>${!ST.role ? '<div class="row" style="margin-top:8px"><button class="btn sm" id="nickSeat">자리에 앉기</button></div>' : ST.role === 'seat' && !ST.asPlGm ? '<div class="row" style="margin-top:8px"><button class="btn sm" id="nickSeat">자리 옮기기</button></div>' : ''}`
-    );
-    const ok = async () => {
-      const n = $('#nickIn', m).value.trim();
-      if (isG) {
-        ST.gmNick = n;
-        LS.set('om_gmnick_' + ST.room, n);
-        closeModal();
-        presTrack();
-        drawPresence();
-        return toast(n ? `이제 「GM · ${n}」로 보인다` : 'GM 닉을 비웠다');
-      }
-      if (!n) return toast('이름을 적어 줘');
-      ST.name = n;
-      LS.set('om_name_' + ST.room, n);
-      if (ST.role === 'seat') {
-        const info = LS.get('om_seat_' + ST.room, null);
-        if (String(ST.secret).startsWith('u:')) {
-          try {
-            await DBS().claimSeat(ST.room, ST.seat, ST.secret, n);
-          } catch (e) {}
-        } else if (info) {
-          info.name = n;
-          LS.set('om_seat_' + ST.room, info);
-          try {
-            await DBS().claimSeat(ST.room, ST.seat, ST.secret, n);
-          } catch (e) {}
-        }
-      }
-      closeModal();
-      presTrack();
-      drawPresence();
-      renderRoom();
-      toast(`이제 「${n}」로 보인다`);
-    };
-    $('#nickOk', m).onclick = ok;
-    $('#nickIn', m).onkeydown = e => {
-      if (e.key === 'Enter' && !e.isComposing) ok();
-    };
-    const ns = $('#nickSeat', m);
-    if (ns)
-      ns.onclick = () => {
-        closeModal();
-        openSeatPicker();
-      };
-  }
+  /* ── 조각 101_log_save.js — 로그 저장(거르기 · HTML · 세션 노트로 보내기) ── */
   /* 로그 저장: 방의 전체 로그를 HTML(아바타 · 그림 · 배틀 카드 · 날짜 구분) 또는 TXT 로. 설정은 om_logsave 에 기억 */
   async function fetchAllLog() {
     const out = [];
@@ -7728,6 +7677,7 @@
       return c.battle;
     });
   }
+  /* ── 조각 102_log_window.js — 로그 저장 창 ── */
   function openSaveLog() {
     const o = logSaveCfg();
     const ck = (id, l, on) =>
@@ -8035,6 +7985,58 @@
       closeModal();
       toast(`구역 ${n}개를 따로 저장했다`);
     };
+  }
+  /* ── 조각 10_seat.js — 좌석 · 파티 불러오기 ── */
+  /* ---------- 좌석 ---------- */
+  /* 관전자도 이름을 정해 접속자 칸에 보이게 */
+  function openNick() {
+    const isG = ST.role === 'gm';
+    const m = openModal(
+      `<div class="mhead"><h2>${isG ? 'GM 닉네임' : '내 이름'}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small muted">${isG ? 'GM 이 여럿일 때 접속자 칸 · 입력 중 표시 · 채팅에 「GM · 닉」으로 보인다.' : '접속자 칸과 입력 중 표시에 이 이름이 보인다. 자리에 앉으면 그 자리 이름을 따른다.'}</p><div class="row"><input type="text" id="nickIn" value="${esc(isG ? ST.gmNick || '' : ST.name || '')}" placeholder="닉네임" style="flex:1"><button class="btn pri" id="nickOk">저장</button></div>${!ST.role ? '<div class="row" style="margin-top:8px"><button class="btn sm" id="nickSeat">자리에 앉기</button></div>' : ST.role === 'seat' && !ST.asPlGm ? '<div class="row" style="margin-top:8px"><button class="btn sm" id="nickSeat">자리 옮기기</button></div>' : ''}`
+    );
+    const ok = async () => {
+      const n = $('#nickIn', m).value.trim();
+      if (isG) {
+        ST.gmNick = n;
+        LS.set('om_gmnick_' + ST.room, n);
+        closeModal();
+        presTrack();
+        drawPresence();
+        return toast(n ? `이제 「GM · ${n}」로 보인다` : 'GM 닉을 비웠다');
+      }
+      if (!n) return toast('이름을 적어 줘');
+      ST.name = n;
+      LS.set('om_name_' + ST.room, n);
+      if (ST.role === 'seat') {
+        const info = LS.get('om_seat_' + ST.room, null);
+        if (String(ST.secret).startsWith('u:')) {
+          try {
+            await DBS().claimSeat(ST.room, ST.seat, ST.secret, n);
+          } catch (e) {}
+        } else if (info) {
+          info.name = n;
+          LS.set('om_seat_' + ST.room, info);
+          try {
+            await DBS().claimSeat(ST.room, ST.seat, ST.secret, n);
+          } catch (e) {}
+        }
+      }
+      closeModal();
+      presTrack();
+      drawPresence();
+      renderRoom();
+      toast(`이제 「${n}」로 보인다`);
+    };
+    $('#nickOk', m).onclick = ok;
+    $('#nickIn', m).onkeydown = e => {
+      if (e.key === 'Enter' && !e.isComposing) ok();
+    };
+    const ns = $('#nickSeat', m);
+    if (ns)
+      ns.onclick = () => {
+        closeModal();
+        openSeatPicker();
+      };
   }
   /* 로그 비우기 (GM): 「화면 비우기」는 모두의 채팅 창에서 지금까지를 숨긴다 (기록은 남아 로그 저장으로 받을 수 있다). 「완전히 지우기」는 서버에서 지운다 */
   /* 구역별 비우기: 최근 구역부터. 숨기기는 rp.logHide (되돌릴 수 있음), 지우기는 서버에서 그 구역 줄만 (om_log_clear_range) */
