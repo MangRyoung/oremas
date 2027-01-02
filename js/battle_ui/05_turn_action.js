@@ -900,21 +900,8 @@
         return A().unloadTrainer(d.tid);
       case 'co':
         return openCo(d.tid);
-      case 'copick': {
-        const b = c.b;
-        const ids = (((b.sides || {})[d.side] || {}).trainers || []).filter(t => coBtn(c, t));
-        const md = A().openModal(
-          `<div class="mhead"><h2>함께 지시 — 트레이너 고르기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="mmenu">${ids.map(t => `<button class="btn" data-cop="${t}">${esc(((b.trainers || {})[t] || {}).name || t)}</button>`).join('')}</div>`
-        );
-        md.querySelectorAll('[data-cop]').forEach(
-          x =>
-            (x.onclick = () => {
-              A().closeModal();
-              openCo(x.dataset.cop);
-            })
-        );
-        return;
-      }
+      case 'copick':
+        return openCo((((c.b.sides || {})[d.side] || {}).trainers || []).find(t => coBtn(c, t)));
       case 'solo':
         return toggleSolo(d.tid);
       case 'dexmgr': {
@@ -2487,7 +2474,13 @@
     } /* 선발 전원이 나온 뒤 등장 효과 (스피드 순) · 11-09 감우 54: 【등장 (선발)】 도 이때 */
     try {
       const DK = window.OM_DECK_UI;
-      if (DK && DK.beat) await DK.beat('battle', Object.keys(ctx().b.trainers || {}));
+      if (DK && DK.beat) {
+        const fighters = Object.entries(ctx().b.trainers || {}).filter(([, t]) => t);
+        await DK.beat(
+          'battle',
+          fighters.flatMap(([id, t]) => [id, ...(t.mates || []).map(x => x.id)])
+        );
+      }
     } catch (e) {
       console.warn(e);
     } /* 11-01 은열쇠: 배틀 시작에 덱 설정 「배틀 시작에 n장」 */
@@ -3510,30 +3503,51 @@
     if (await A().set(['battle', 'trainers', tid, 'solo'], on ? true : null))
       A().sysLog(`${t.name} — ${on ? '개인전 (같은 진영과도 정보를 나누지 않고 서로 적)' : '같은 팀으로 (진영과 정보 공유)'}`, 'battle');
   }
-  /* 함께 지시할 좌석 고르기 — 트레이너 주인과 GM 만. 트레이너 시트에 적는다 */
+  /* 함께 지시하기 창 — 트레이너 주인과 GM 만. 01-02 망령 「이것도 고치고」: 이름 단추만 있던 고르기 창과 자리 고르기 창을 하나로.
+     위 = 따로 선 같은 진영을 한 팀으로 묶기(GM) · 아래 = 이 트레이너의 지시를 같이 만질 플레이어(시트의 co). 이 배틀에 나온 사람을 먼저, 나머지 자리는 접어 둔다 */
   function openCo(tid) {
     const c = ctx();
     if (!c.gm && tid !== c.seat) return;
-    const R = ((c.ST.state.roster || {}).trainers || {})[tid];
+    const RT = (c.ST.state.roster || {}).trainers || {};
+    const BT = c.b.trainers || {};
+    const R = RT[tid];
     if (!R) return A().toast('시트에 있는 트레이너만 함께 지시할 수 있다');
-    const seats = Object.entries(c.ST.state.seats || {}).filter(([k]) => k !== tid);
+    const side = ['left', 'right'].find(s => (((c.b.sides || {})[s] || {}).trainers || []).includes(tid));
+    const team = (((c.b.sides || {})[side] || {}).trainers || []).filter(t => BT[t]);
+    const face = t => `<i style="${t && t.image ? `background-image:url('${cssu(t.image)}')` : ''}"></i>`;
+    const canBind = c.gm && team.length > 1 && !team.some(t => BT[t].solo);
+    const bind = canBind
+      ? `<section class="cow-team"><div class="cow-faces">${team.map(t => `<span>${face(BT[t])}<b>${esc(BT[t].name)}</b></span>`).join('')}</div>
+    <div class="cow-go"><p>지시 창 · 4식 6령 · 고유를 함께 쓴다. HP · 상태 · 나와 있는 자리는 그대로이고, 이번 턴에 적어 둔 지시는 다시 적는다.</p><button class="btn pri" data-cobind ${+c.b.phase ? 'disabled' : ''}>${+c.b.phase ? '지시 준비 때 묶을 수 있다' : '한 팀으로 묶기'}</button></div></section>`
+      : '';
+    const who = team.filter(t => coBtn(c, t));
+    const tabs =
+      who.length > 1
+        ? `<div class="cow-tabs">${who.map(t => `<button type="button" data-cop="${t}" aria-pressed="${t === tid}">${face(BT[t])}${esc(BT[t].name)}</button>`).join('')}</div>`
+        : '';
     const on = new Set(coOf(c, tid));
-    const md = A()
-      .openModal(`<div class="mhead"><h2>함께 지시하기 — ${esc(R.name || tid)}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   <div class="small dim" style="margin-bottom:10px">고른 플레이어는 이 트레이너의 지시 창을 같이 보고 고치고, 준비 완료 · 지시 공개 · 포켓몬 조작(HP · 공격 · 교대 …)도 함께 한다. 누가 저장하면 같이 보는 화면에 바로 불러온다.</div>
-   <div class="cosel">${
-     seats.length
-       ? seats
-           .map(([k, v]) => {
-             const tn = (((c.ST.state.roster || {}).trainers || {})[k] || {}).name;
-             return `<label class="coseat"><input type="checkbox" value="${esc(k)}" ${on.has(k) ? 'checked' : ''}><b>${esc((v && v.name) || k)}</b>${tn ? `<small>${esc(tn)}</small>` : ''}</label>`;
-           })
-           .join('')
-       : '<div class="dim">자리에 앉은 다른 플레이어가 없다</div>'
-   }</div>
-   <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn pri" data-cosave>저장</button></div>`);
+    const near = new Set(Object.values(BT).flatMap(t => (t ? [t.id, ...(t.mates || []).map(x => x.id)] : [])));
+    const seats = Object.entries(c.ST.state.seats || {}).filter(([k]) => k !== tid);
+    const seatHtml = ([k, v]) =>
+      `<label class="cow-seat"><input type="checkbox" value="${esc(k)}" ${on.has(k) ? 'checked' : ''}>${face(RT[k])}<span><b>${esc((RT[k] || {}).name || k)}</b><small>${esc((v && v.name) || '')}</small></span></label>`;
+    const first = seats.filter(([k]) => near.has(k) || on.has(k));
+    const rest = seats.filter(x => !first.includes(x));
+    const md = A().openModal(`<div class="mhead"><h2>함께 지시하기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+   ${bind}<section class="cow-sec"><h3>${canBind ? '묶지 않고 지시만 같이 하기' : `${esc(R.name || tid)} 지시를 같이 할 플레이어`}</h3>${tabs}
+    <p>고른 플레이어는 <b>${esc(R.name || tid)}</b> 의 지시 창 · 준비 완료 · 포켓몬 조작을 함께 한다.</p>
+    <div class="cow-seats">${first.map(seatHtml).join('') || '<p>이 배틀에 나온 다른 플레이어가 없다</p>'}</div>
+    ${rest.length ? `<details class="cow-more"><summary>다른 자리 ${rest.length}명</summary><div class="cow-seats">${rest.map(seatHtml).join('')}</div></details>` : ''}
+    <div class="cow-foot"><button class="btn ${canBind ? '' : 'pri'}" data-cosave>저장</button></div></section>`);
+    md.classList.add('cowin');
+    md.querySelectorAll('[data-cop]').forEach(x => (x.onclick = () => openCo(x.dataset.cop)));
+    const go = md.querySelector('[data-cobind]');
+    if (go)
+      go.onclick = () => {
+        A().closeModal();
+        A().bindSide(side);
+      };
     md.querySelector('[data-cosave]').onclick = async () => {
-      const pick = [...md.querySelectorAll('.cosel input:checked')].map(i => i.value);
+      const pick = [...md.querySelectorAll('.cow-seat input:checked')].map(i => i.value);
       const before = coOf(ctx(), tid);
       const r = await A().set(['roster', 'trainers', tid, 'co'], pick.length ? pick : null);
       if (r === false) return;

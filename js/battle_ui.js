@@ -1123,9 +1123,8 @@ window.OM_BATTLE_UI = (() => {
    ${benchRow(c, 'left', ready)}
    <div class="fieldcol ${f.stage && f.stage.name ? 'staged' : ''} ${fieldBg(f).cls}" style="${fieldBg(f).st}">${window.OM_STAGE_UI ? window.OM_STAGE_UI.chip(c, f) : ''}${areaGrid(c)}${fieldStrip(c, f)}</div>
    ${benchRow(c, 'right', ready)}
-  </div>
-  ${orderBox(c)}
-  ${sameCmd ? '<form id="cmdForm" class="cmdpanel"></form>' : cmdH}`;
+   <div class="cmdcol">${orderBox(c)}${sameCmd ? '<form id="cmdForm" class="cmdpanel"></form>' : cmdH}</div>
+  </div>`;
     if (sameCmd) {
       const ph = $('#cmdForm', el);
       if (ph) ph.replaceWith(oldForm);
@@ -1133,6 +1132,7 @@ window.OM_BATTLE_UI = (() => {
       const nf = $('#cmdForm', el);
       if (nf) nf._h = cmdH;
     }
+    fitCmdCol(el);
     stickyWatch(el);
     el.querySelectorAll('[data-phase]').forEach(bt => (bt.onclick = () => setPhase(+bt.dataset.phase)));
     el.querySelectorAll('[data-tstepb]').forEach(
@@ -1229,6 +1229,19 @@ window.OM_BATTLE_UI = (() => {
     },
     true
   );
+  /* 01-02 망령 「던전/혹은 3인조 배틀 등에서 PC측이 너무 길어지면 지시 입력창이 한참 밑에 가버리네」: 벤치가 전장보다 길면 그 벤치는 옆에 세워 두고
+     지시 입력은 전장 바로 밑에 놓는다. 짧은 쪽 벤치 아래까지는 넓게 쓴다 (app.css .cmdcol) */
+  function fitCmdCol(el) {
+    const st = $('.stadium', el);
+    if (!st) return;
+    st.classList.remove('longL', 'longR');
+    const end = x => $(x, st).getBoundingClientRect().bottom;
+    const field = end('.fieldcol') + 40;
+    const long = ['left', 'right'].map(s => end('.bcol.' + s) > field);
+    st.classList.toggle('longL', long[0]);
+    st.classList.toggle('longR', long[1]);
+  }
+  addEventListener('resize', () => fitCmdCol(document));
   /* 폰: 지시 입력 칸이 화면 밖이면 아래에 「지시 입력」 버튼을 띄워 바로 내려간다 */
   let FAB = null,
     FABIO = null;
@@ -2454,7 +2467,7 @@ window.OM_BATTLE_UI = (() => {
       return co.length === 1
         ? coBtn(c, co[0]).replace('>함께 지시</button>', '>👥 함께</button>')
         : co.length > 1
-          ? `<button class="btn xs ghost" data-act="copick" data-side="${side}" title="여러 플레이어가 한 트레이너의 지시 창 · 조작권을 함께 쓴다 — 트레이너를 고른다">👥 함께</button>`
+          ? `<button class="btn xs ${c.gm && !ids.some(tid => trs[tid].solo) ? 'pri' : 'ghost'}" data-act="copick" data-side="${side}" title="따로 선 트레이너들을 한 팀으로 묶거나, 지시 창 · 조작권을 나눠 준다">👥 함께</button>`
           : '';
     })()}${canLoad(c) && !simSide(b, side) ? (c.gm ? `<button class="btn xs" data-act="addpick" data-side="${side}" title="이 진영에 파티를 불러오거나, 지원 폴더에서 포켓몬만 부른다">+ 추가 ▾</button>` : `<button class="btn xs" data-act="load" data-side="${side}" title="${c.mgr ? '이 진영에 파티를 불러온다' : '내 자리로 파티를 불러온다 (불러온 사람이 지시)'}">+ 파티</button>`) : ''}</div>${(() => {
       /* 10-21 망령: 좌측 벤치 아래 줄 — 왼쪽 필드 전개, 오른쪽(+ 파티 밑) 동시 내밀기 · 내밀기 실행 */
@@ -2469,7 +2482,10 @@ window.OM_BATTLE_UI = (() => {
           ? `<button class="btn xs ghost" data-act="stx" data-tid="${ids[0]}" title="PT 요약 — 포켓몬 · 소지품 착용 · 소지품 소켓">요약</button>`
           : '';
       const ob = ids.length === 1 ? outBtn(c, ids[0]) : '';
-      return sm || cb || sb || ob ? `<div class="shead2">${cb}${sb}${ob}<span class="sp"></span>${sm}</div>` : '';
+      const many = ids.length === 1 && ((trs[ids[0]] || {}).mates || []).length;
+      return sm || cb || sb || ob
+        ? `${many && cb ? `<div class="shead3">${cb}</div>` : ''}<div class="shead2">${many ? '' : cb}${sb}${ob}<span class="sp"></span>${sm}</div>`
+        : '';
     })()}${items || '<div class="aempty small">트레이너 없음' + (canLoad(c) ? ` — <button class="btn xs pri" data-act="load" data-side="${side}">+ 파티 불러오기</button>` : ' — 진행하는 사람이 파티를 불러온다') + '</div>'}${sidePanel(c, side, ready)}</div>`;
   }
   /* 벤치 아래 빈 곳: 그 진영이 입력해 둔 지시 현황. 내 트레이너(GM 은 볼 수 있는 것 전부)는 편집 중인 지시를, 남의 것은 공개된 만큼만 */
@@ -2479,7 +2495,16 @@ window.OM_BATTLE_UI = (() => {
     if (!(c.gm || tid === c.seat || ownT(c, tid))) return '';
     return `<button class="btn xs ghost" data-act="unload" data-tid="${tid}" title="이 트레이너와 파티만 배틀에서 뺀다 — 시트는 그대로 남는다">나가기</button>`;
   }
+  /* 함께 지시로 합친 트레이너는 사람마다 카드가 따로다 — GM 은 모두, 플레이어는 제 것만 */
   function cardBtn(c, tid) {
+    const mates = ((c.b.trainers || {})[tid] || {}).mates || [];
+    if (!mates.length) return cardBtn1(c, tid);
+    return [tid, ...mates.map(x => x.id)]
+      .filter(id => c.gm || id === c.seat)
+      .map(id => cardBtn1(c, id, ((c.ST.state.roster || {}).trainers || {})[id]))
+      .join('');
+  }
+  function cardBtn1(c, tid, who) {
     {
       const R3 = window.OM_SK3R;
       const own = c.gm || tid === c.seat || ownT(c, tid);
@@ -2488,7 +2513,7 @@ window.OM_BATTLE_UI = (() => {
         const n = R3.heldOf
           ? R3.heldOf(tid)
           : null; /* 11-04 19:46 망령 「카드 눌렀을 때 UI 는 지금 룰적으로 — 큰 창 · 코스트 필요 없다」: 은열쇠 네 칸 작은 창 */
-        return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="sk3one" data-tid="${tid}" title="은열쇠 카드 — 체크 · 던전 · 배틀 · 예비 (배틀 카드는 자기 포켓몬에게만)">🗝 카드 <b>${n == null ? '-' : n + '/4'}</b></button>`;
+        return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="sk3one" data-tid="${tid}" title="은열쇠 카드 — 체크 · 던전 · 배틀 · 예비 (배틀 카드는 자기 포켓몬에게만)">🗝 ${esc((who && who.name) || '카드')} <b>${n == null ? '-' : n + '/4'}</b></button>`;
       }
     }
     const D = window.OM_DECK_UI;
@@ -2496,7 +2521,7 @@ window.OM_BATTLE_UI = (() => {
     const own = c.gm || tid === c.seat || ownT(c, tid);
     if (!own) return '';
     const n = D.handCount(tid);
-    return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="cards" data-tid="${tid}" title="손패에서 카드를 쓴다 · 무덤(버린 카드)에서 되돌리기도 여기서">🃏 카드 <b>${n}</b></button>`;
+    return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="cards" data-tid="${tid}" title="손패에서 카드를 쓴다 · 무덤(버린 카드)에서 되돌리기도 여기서">🃏 ${esc((who && who.name) || '카드')} <b>${n}</b></button>`;
   }
   function sidePanel(c, side, ready) {
     const b = c.b;
@@ -6995,21 +7020,8 @@ window.OM_BATTLE_UI = (() => {
         return A().unloadTrainer(d.tid);
       case 'co':
         return openCo(d.tid);
-      case 'copick': {
-        const b = c.b;
-        const ids = (((b.sides || {})[d.side] || {}).trainers || []).filter(t => coBtn(c, t));
-        const md = A().openModal(
-          `<div class="mhead"><h2>함께 지시 — 트레이너 고르기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="mmenu">${ids.map(t => `<button class="btn" data-cop="${t}">${esc(((b.trainers || {})[t] || {}).name || t)}</button>`).join('')}</div>`
-        );
-        md.querySelectorAll('[data-cop]').forEach(
-          x =>
-            (x.onclick = () => {
-              A().closeModal();
-              openCo(x.dataset.cop);
-            })
-        );
-        return;
-      }
+      case 'copick':
+        return openCo((((c.b.sides || {})[d.side] || {}).trainers || []).find(t => coBtn(c, t)));
       case 'solo':
         return toggleSolo(d.tid);
       case 'dexmgr': {
@@ -8582,7 +8594,13 @@ window.OM_BATTLE_UI = (() => {
     } /* 선발 전원이 나온 뒤 등장 효과 (스피드 순) · 11-09 감우 54: 【등장 (선발)】 도 이때 */
     try {
       const DK = window.OM_DECK_UI;
-      if (DK && DK.beat) await DK.beat('battle', Object.keys(ctx().b.trainers || {}));
+      if (DK && DK.beat) {
+        const fighters = Object.entries(ctx().b.trainers || {}).filter(([, t]) => t);
+        await DK.beat(
+          'battle',
+          fighters.flatMap(([id, t]) => [id, ...(t.mates || []).map(x => x.id)])
+        );
+      }
     } catch (e) {
       console.warn(e);
     } /* 11-01 은열쇠: 배틀 시작에 덱 설정 「배틀 시작에 n장」 */
@@ -9605,30 +9623,51 @@ window.OM_BATTLE_UI = (() => {
     if (await A().set(['battle', 'trainers', tid, 'solo'], on ? true : null))
       A().sysLog(`${t.name} — ${on ? '개인전 (같은 진영과도 정보를 나누지 않고 서로 적)' : '같은 팀으로 (진영과 정보 공유)'}`, 'battle');
   }
-  /* 함께 지시할 좌석 고르기 — 트레이너 주인과 GM 만. 트레이너 시트에 적는다 */
+  /* 함께 지시하기 창 — 트레이너 주인과 GM 만. 01-02 망령 「이것도 고치고」: 이름 단추만 있던 고르기 창과 자리 고르기 창을 하나로.
+     위 = 따로 선 같은 진영을 한 팀으로 묶기(GM) · 아래 = 이 트레이너의 지시를 같이 만질 플레이어(시트의 co). 이 배틀에 나온 사람을 먼저, 나머지 자리는 접어 둔다 */
   function openCo(tid) {
     const c = ctx();
     if (!c.gm && tid !== c.seat) return;
-    const R = ((c.ST.state.roster || {}).trainers || {})[tid];
+    const RT = (c.ST.state.roster || {}).trainers || {};
+    const BT = c.b.trainers || {};
+    const R = RT[tid];
     if (!R) return A().toast('시트에 있는 트레이너만 함께 지시할 수 있다');
-    const seats = Object.entries(c.ST.state.seats || {}).filter(([k]) => k !== tid);
+    const side = ['left', 'right'].find(s => (((c.b.sides || {})[s] || {}).trainers || []).includes(tid));
+    const team = (((c.b.sides || {})[side] || {}).trainers || []).filter(t => BT[t]);
+    const face = t => `<i style="${t && t.image ? `background-image:url('${cssu(t.image)}')` : ''}"></i>`;
+    const canBind = c.gm && team.length > 1 && !team.some(t => BT[t].solo);
+    const bind = canBind
+      ? `<section class="cow-team"><div class="cow-faces">${team.map(t => `<span>${face(BT[t])}<b>${esc(BT[t].name)}</b></span>`).join('')}</div>
+    <div class="cow-go"><p>지시 창 · 4식 6령 · 고유를 함께 쓴다. HP · 상태 · 나와 있는 자리는 그대로이고, 이번 턴에 적어 둔 지시는 다시 적는다.</p><button class="btn pri" data-cobind ${+c.b.phase ? 'disabled' : ''}>${+c.b.phase ? '지시 준비 때 묶을 수 있다' : '한 팀으로 묶기'}</button></div></section>`
+      : '';
+    const who = team.filter(t => coBtn(c, t));
+    const tabs =
+      who.length > 1
+        ? `<div class="cow-tabs">${who.map(t => `<button type="button" data-cop="${t}" aria-pressed="${t === tid}">${face(BT[t])}${esc(BT[t].name)}</button>`).join('')}</div>`
+        : '';
     const on = new Set(coOf(c, tid));
-    const md = A()
-      .openModal(`<div class="mhead"><h2>함께 지시하기 — ${esc(R.name || tid)}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   <div class="small dim" style="margin-bottom:10px">고른 플레이어는 이 트레이너의 지시 창을 같이 보고 고치고, 준비 완료 · 지시 공개 · 포켓몬 조작(HP · 공격 · 교대 …)도 함께 한다. 누가 저장하면 같이 보는 화면에 바로 불러온다.</div>
-   <div class="cosel">${
-     seats.length
-       ? seats
-           .map(([k, v]) => {
-             const tn = (((c.ST.state.roster || {}).trainers || {})[k] || {}).name;
-             return `<label class="coseat"><input type="checkbox" value="${esc(k)}" ${on.has(k) ? 'checked' : ''}><b>${esc((v && v.name) || k)}</b>${tn ? `<small>${esc(tn)}</small>` : ''}</label>`;
-           })
-           .join('')
-       : '<div class="dim">자리에 앉은 다른 플레이어가 없다</div>'
-   }</div>
-   <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn pri" data-cosave>저장</button></div>`);
+    const near = new Set(Object.values(BT).flatMap(t => (t ? [t.id, ...(t.mates || []).map(x => x.id)] : [])));
+    const seats = Object.entries(c.ST.state.seats || {}).filter(([k]) => k !== tid);
+    const seatHtml = ([k, v]) =>
+      `<label class="cow-seat"><input type="checkbox" value="${esc(k)}" ${on.has(k) ? 'checked' : ''}>${face(RT[k])}<span><b>${esc((RT[k] || {}).name || k)}</b><small>${esc((v && v.name) || '')}</small></span></label>`;
+    const first = seats.filter(([k]) => near.has(k) || on.has(k));
+    const rest = seats.filter(x => !first.includes(x));
+    const md = A().openModal(`<div class="mhead"><h2>함께 지시하기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+   ${bind}<section class="cow-sec"><h3>${canBind ? '묶지 않고 지시만 같이 하기' : `${esc(R.name || tid)} 지시를 같이 할 플레이어`}</h3>${tabs}
+    <p>고른 플레이어는 <b>${esc(R.name || tid)}</b> 의 지시 창 · 준비 완료 · 포켓몬 조작을 함께 한다.</p>
+    <div class="cow-seats">${first.map(seatHtml).join('') || '<p>이 배틀에 나온 다른 플레이어가 없다</p>'}</div>
+    ${rest.length ? `<details class="cow-more"><summary>다른 자리 ${rest.length}명</summary><div class="cow-seats">${rest.map(seatHtml).join('')}</div></details>` : ''}
+    <div class="cow-foot"><button class="btn ${canBind ? '' : 'pri'}" data-cosave>저장</button></div></section>`);
+    md.classList.add('cowin');
+    md.querySelectorAll('[data-cop]').forEach(x => (x.onclick = () => openCo(x.dataset.cop)));
+    const go = md.querySelector('[data-cobind]');
+    if (go)
+      go.onclick = () => {
+        A().closeModal();
+        A().bindSide(side);
+      };
     md.querySelector('[data-cosave]').onclick = async () => {
-      const pick = [...md.querySelectorAll('.cosel input:checked')].map(i => i.value);
+      const pick = [...md.querySelectorAll('.cow-seat input:checked')].map(i => i.value);
       const before = coOf(ctx(), tid);
       const r = await A().set(['roster', 'trainers', tid, 'co'], pick.length ? pick : null);
       if (r === false) return;
@@ -22475,6 +22514,8 @@ window.OM_BATTLE_UI = (() => {
       return {
         img: t ? teamImgOf(t) || trainerImg(t) : '',
         img2: T[1] && !teamImgOf(t) ? trainerImg(T[1]) : '',
+        /* 01-02 망령 「아까 배틀 시작할 때 안달루시아만 얼굴 안 떴던데」: 그림 자리가 둘뿐이라 세 번째 사람이 빠졌다 */
+        img3: T[2] && !teamImgOf(t) ? trainerImg(T[2]) : '',
         t: T.length > 1 ? T.map(x => x.name).join(solo ? ' · ' : ' & ') : t ? t.name : '',
         sub: '',
         solo,

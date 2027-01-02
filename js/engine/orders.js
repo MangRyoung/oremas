@@ -404,6 +404,7 @@ window.OM_ORDERS = (() => {
       ck: []
     };
     const n = co.length + 1;
+    const from = {};
     for (const kind of ['order', 'command']) {
       const P = kind === 'order' ? 'order_' : 'command_';
       const hk = (kind === 'order' ? orderKeys : commandKeys)(h);
@@ -416,16 +417,45 @@ window.OM_ORDERS = (() => {
         if (hn.has(nm)) {
           const hk2 = hn.get(nm);
           const had = +hc[P + hk2] || 0;
+          if (v > 0) from[P + k] = P + hk2;
           hc[P + hk2] = mergeCapped(had, v);
           if (cuts && hc[P + hk2] < had + v) cuts.push({ name: nm, sum: had + v, to: hc[P + hk2] });
         } else if (v > 0) {
           (kind === 'order' ? ent.ok : ent.ck).push(k);
+          from[P + k] = P + k + '@' + n;
           hc[P + k + '@' + n] = v;
         }
       }
     }
     if (ent.ok.length || ent.ck.length) co.push(ent);
-    return { orderCount: hc, coOrd: co };
+    const was = h.coFrom || [{ id: h.srcTid || h.id, had: h.orderCount || {}, from: null }];
+    return { orderCount: hc, coOrd: co, coFrom: was.concat([{ id: g.srcTid || g.id, had: gc, from }]) };
+  }
+  /* 01-02 망령 「던전 배틀에서 불려왔을 때 함께 지시하기」: 합친 4식 · 6령을 배틀 뒤 제 주인에게 되돌린다 — 돌려줌 {트레이너 id: 남은 횟수}.
+     같은 이름을 합친 칸은 누구 것을 썼는지 알 수 없으니 합친 차례(맨 앞 사람부터)로 뺀다. 상한 2개에 걸려 잘린 몫은 쓴 것이 아니다 */
+  function unmerge(t) {
+    const out = {};
+    const spent = {};
+    for (const { id, had, from } of t.coFrom || []) {
+      out[id] = Object.assign({}, had);
+      for (const k of Object.keys(from || had)) {
+        const at = from ? from[k] : k;
+        if (!/^(order|command)_/.test(k) || (!from && k.includes('@'))) continue;
+        (spent[at] = spent[at] || []).push({ id, k, v: +had[k] || 0 });
+      }
+    }
+    for (const [at, L] of Object.entries(spent)) {
+      const start = L.reduce((n, x) => (n === null ? x.v : mergeCapped(n, x.v)), null);
+      let used = start - Math.max(0, +(t.orderCount || {})[at] || 0);
+      if (used < 0) out[L[0].id][L[0].k] = L[0].v - used;
+      for (const x of L) {
+        if (used <= 0) break;
+        const take = Math.min(used, x.v);
+        out[x.id][x.k] = x.v - take;
+        used -= take;
+      }
+    }
+    return out;
   }
   /* 합칠 때 상한에 걸려 잘리는 것들 — 고르기 창의 경고 · 합류 로그가 쓴다 */
   function mergeCuts(h, g, mode) {
@@ -487,6 +517,7 @@ window.OM_ORDERS = (() => {
   }
   return {
     merge,
+    unmerge,
     mergeCuts,
     cutsText,
     chips,

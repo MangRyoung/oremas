@@ -139,6 +139,8 @@
       per.forEach(x => {
         if (x[i]) lw.push(x[i]);
       });
+    /* 01-02 망령 「던전 배틀에서 불려왔을 때 함께 지시하기 설정 안되있어? 왜 안묶여 있어」: 일행이 둘 이상이면 처음부터 한 팀 */
+    if (L.length > 1) joinInBattle(nb, L);
     const rw = [];
     R.forEach(tid =>
       put(tid, 'right').forEach(m => {
@@ -179,6 +181,7 @@
       ]))
     )
       return false;
+    if (L.length > 1) await joinAfter(L[0], ((b0.trainers || {})[L[0]] || {}).coAdd);
     await set(['scene'], 'battle'); /* 11-07: 지난 배틀의 준비 표시가 남아 지시 창이 잠기던 것 */
     if (ALF > 0) sysLog(`⚠ 경계도 · 던전 기믹 — 야생 Lv +${ALF} (조우 때 자동)`, 'battle');
     if (FE) {

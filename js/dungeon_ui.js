@@ -3685,6 +3685,10 @@ window.OM_DG_UI = (() => {
         for (const tid of ((b.sides || {}).left || {}).trainers || []) {
           const bt = (b.trainers || {})[tid];
           if (!bt || !bt.orderCount) continue;
+          if (bt.coFrom) {
+            ops.push(...A().unjoinOps(bt));
+            continue;
+          }
           const id = RT[tid] ? tid : bt.srcTid && RT[bt.srcTid] ? bt.srcTid : '';
           if (!id || seen.has(id)) continue;
           seen.add(id);

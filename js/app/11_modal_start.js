@@ -118,6 +118,8 @@
     openLoadParty,
     openTeamPor,
     canTeamPor,
+    bindSide,
+    unjoinOps,
     loadFromRoster,
     encounter,
     loadMaker,

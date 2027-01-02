@@ -5496,6 +5496,97 @@
     const cuts = OD.mergeCuts(h, g, mode);
     return cuts.length ? `<div class="mgwarn">⚠ 같은 4식 · 지령은 합쳐서 2개까지 — ${esc(OD.cutsText(cuts))}</div>` : '';
   }
+  /* 배틀 트레이너 H 에 g 를 합친다 (사본 H 만 고친다 — 포켓몬은 부르는 쪽에서). gT = 4식 6령을 채운 g · ord = host | guest | both. 돌려줌: 상한 2개에 걸려 잘린 4식 6령 */
+  function joinTrainer(H, g, gT, ord) {
+    const gSeat = (ST.state.seats || {})[g.id] ? g.id : '';
+    H.mates = (H.mates || []).concat([{ id: g.id, name: g.name, image: g.image || '', seat: gSeat, misag: gT.misag || null }]);
+    H.name0 = H.name0 || H.name;
+    H.name = [H.name0, ...H.mates.map(x => x.name)].join(' & ');
+    H.ranks0 = H.ranks0 || Object.assign({}, H.ranks || {});
+    H.ranks = bestRanks(H.ranks, gT.ranks);
+    const have = new Set((H.unique || []).map(u => u && u.name));
+    H.unique = (H.unique || []).concat(
+      (g.unique || [])
+        .filter(u => u && u.name)
+        .map(u => {
+          const o = JSON.parse(JSON.stringify(u));
+          if (have.has(o.name)) o.name = o.name + ' (' + g.name + ')';
+          o.from = g.name;
+          return o;
+        })
+    );
+    if (g.uUses) H.uUses = Object.assign({}, g.uUses, H.uUses || {});
+    const teamPor = String(((roster().trainers || {})[H.id] || {}).teamPor || '');
+    if (teamPor) {
+      H.image0 = H.image0 || H.image || '';
+      H.image = teamPor;
+      H.teamPor = teamPor;
+    }
+    const ordCuts = window.OM_ORDERS.mergeCuts(H, gT, ord);
+    const ordFull = mergedOrdFull(H, gT, ord);
+    Object.assign(H, window.OM_ORDERS.merge(H, gT, ord));
+    H.ordFull = ordFull;
+    return ordCuts;
+  }
+  /* 01-02 망령 「던전 배틀에서 불려왔을 때 함께 지시하기 설정 안되있어? 왜 안묶여 있어」: 배틀 b(사본)에 이미 선 트레이너 여럿을 맨 앞 사람에게 모은다.
+     포켓몬은 나와 있는 자리 · HP · 상태 그대로 주인(otid)만 적는다 */
+  function joinInBattle(b, ids) {
+    const H = b.trainers[ids[0]];
+    const ownMons = tid =>
+      Object.values(b.mons)
+        .filter(m => m.tid === tid)
+        .sort((x, y) => (x.slot || 0) - (y.slot || 0));
+    const fired = Object.assign({}, ((b.cmds || {})[H.id] || {}).fired);
+    for (const id of ids.slice(1)) {
+      const g = b.trainers[id];
+      const base = ownMons(H.id).length;
+      ownMons(id).forEach((m, i) => Object.assign(m, { otid: m.otid || id, oname: m.oname || g.name, tid: H.id, slot: base + i }));
+      H.pids = [...new Set([...(H.pids || []), ...(g.pids || [])])];
+      joinTrainer(H, g, g, 'both');
+      for (const [mid, x] of Object.entries(((b.cmds || {})[id] || {}).fired || {})) fired[mid] = Object.assign({}, fired[mid], x);
+      delete b.trainers[id];
+      if (b.cmds) delete b.cmds[id];
+      for (const s of Object.values(b.sides)) s.trainers = s.trainers.filter(x => x !== id);
+    }
+    if (Object.keys(fired).length) b.cmds[H.id] = Object.assign({}, b.cmds[H.id], { fired });
+    return H;
+  }
+  /* 합친 뒤: 손님 좌석에게 지시 권한(시트의 co)을 주고 그림을 한 장으로. coAdd = 이 배틀 때문에 준 좌석 — 던전으로 돌아갈 때 거둔다(unjoinOps) */
+  async function joinAfter(hostId, was) {
+    const H = (B().trainers || {})[hostId];
+    const co = ((roster().trainers || {})[hostId] || {}).co || [];
+    const seats = H.mates.map(x => x.seat).filter(Boolean);
+    const coAdd = seats.filter(s => !co.includes(s) || (was || []).includes(s));
+    await setMany([
+      [['battle', 'trainers', hostId, 'coAdd'], coAdd],
+      [['roster', 'trainers', hostId, 'co'], [...new Set([...co, ...seats])]]
+    ]);
+    if (!H.teamPor) mergePor(hostId, [H.image0 || H.image || '', ...H.mates.map(x => x.image || '')]);
+  }
+  /* 함께 지시하기 창의 「한 팀으로 묶기」 (GM): 이미 차린 배틀에서 따로 선 같은 진영 트레이너를 합친다. 지시를 적는 단계에서만 — 턴이 돌아가는 중에 주인이 바뀌면 순서표와 어긋난다 */
+  async function bindSide(side) {
+    if (ST.role !== 'gm') return;
+    if (+B().phase) return toast('턴이 진행 중이다 — 다음 지시 입력 때 묶을 수 있다');
+    const ids = ((B().sides || {})[side] || {}).trainers.filter(id => B().trainers[id]);
+    if (ids.length < 2) return;
+    const b0 = B();
+    const nb = JSON.parse(JSON.stringify(b0));
+    const H = joinInBattle(nb, ids);
+    await setMany([...diffOps(['battle'], b0, nb, 3), [['ready'], {}]]);
+    await joinAfter(H.id);
+    sysLog(`【함께 지시하기】 ${H.name} — 한 팀으로 묶었다. 이번 턴 지시는 같이 쓰는 지시 창에 다시 적는다`, 'battle');
+    renderScene();
+  }
+  /* 던전으로 돌아갈 때 쓸 쓰기 묶음: 합친 배틀 트레이너 t 의 4식 6령 남은 횟수를 시트의 제 주인에게, 이 배틀 때문에 준 지시 권한은 거둔다 */
+  function unjoinOps(t) {
+    const RT = roster().trainers || {};
+    const ops = Object.entries(window.OM_ORDERS.unmerge(t))
+      .filter(([id]) => RT[id])
+      .map(([id, left]) => [['roster', 'trainers', id, 'orderCount'], Object.assign({}, RT[id].orderCount || {}, left)]);
+    const co = (RT[t.id] || {}).co || [];
+    if ((t.coAdd || []).length) ops.push([['roster', 'trainers', t.id, 'co'], co.filter(s => !t.coAdd.includes(s))]);
+    return ops;
+  }
   async function mergeInto(hostId, g, mons, ord, gT) {
     const b0 = JSON.parse(JSON.stringify(B())),
       nb = JSON.parse(JSON.stringify(b0));
@@ -5518,35 +5609,8 @@
       nb.mons[mon.id] = mon;
     });
     H.pids = (H.pids || []).concat(mons.map(x => x.id));
-    const seats = ST.state.seats || {};
-    const gSeat = seats[g.id] ? g.id : '';
-    H.mates = (H.mates || []).concat([{ id: g.id, name: g.name, image: g.image || '', seat: gSeat, misag: (gT || g).misag || null }]);
-    H.name0 = H.name0 || H.name;
-    H.name = [H.name0, ...H.mates.map(x => x.name)].join(' & ');
-    H.ranks0 = H.ranks0 || Object.assign({}, H.ranks || {});
-    H.ranks = bestRanks(H.ranks, (gT || g).ranks);
-    const have = new Set((H.unique || []).map(u => u && u.name));
-    H.unique = (H.unique || []).concat(
-      (g.unique || [])
-        .filter(u => u && u.name)
-        .map(u => {
-          const o = JSON.parse(JSON.stringify(u));
-          if (have.has(o.name)) o.name = o.name + ' (' + g.name + ')';
-          o.from = g.name;
-          return o;
-        })
-    );
-    if (g.uUses) H.uUses = Object.assign({}, g.uUses, H.uUses || {});
-    const teamPor = String(((roster().trainers || {})[hostId] || {}).teamPor || '');
-    if (teamPor) {
-      H.image0 = H.image0 || H.image || '';
-      H.image = teamPor;
-      H.teamPor = teamPor;
-    }
-    const ordCuts = window.OM_ORDERS.mergeCuts(H, gT || g, ord);
-    const ordFull = mergedOrdFull(H, gT || g, ord);
-    Object.assign(H, window.OM_ORDERS.merge(H, gT || g, ord));
-    H.ordFull = ordFull;
+    const gSeat = (ST.state.seats || {})[g.id] ? g.id : '';
+    const ordCuts = joinTrainer(H, g, gT || g, ord);
     let ops = diffOps(['battle'], b0, nb, 3);
     const rk = { trainers: 0, sides: 1, mons: 2 };
     if (ST.role !== 'gm') ops = ops.filter(o => o[0][1] in rk);
@@ -6257,6 +6321,8 @@
       per.forEach(x => {
         if (x[i]) lw.push(x[i]);
       });
+    /* 01-02 망령 「던전 배틀에서 불려왔을 때 함께 지시하기 설정 안되있어? 왜 안묶여 있어」: 일행이 둘 이상이면 처음부터 한 팀 */
+    if (L.length > 1) joinInBattle(nb, L);
     const rw = [];
     R.forEach(tid =>
       put(tid, 'right').forEach(m => {
@@ -6297,6 +6363,7 @@
       ]))
     )
       return false;
+    if (L.length > 1) await joinAfter(L[0], ((b0.trainers || {})[L[0]] || {}).coAdd);
     await set(['scene'], 'battle'); /* 11-07: 지난 배틀의 준비 표시가 남아 지시 창이 잠기던 것 */
     if (ALF > 0) sysLog(`⚠ 경계도 · 던전 기믹 — 야생 Lv +${ALF} (조우 때 자동)`, 'battle');
     if (FE) {
@@ -8917,6 +8984,8 @@
     openLoadParty,
     openTeamPor,
     canTeamPor,
+    bindSide,
+    unjoinOps,
     loadFromRoster,
     encounter,
     loadMaker,

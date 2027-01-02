@@ -126,9 +126,8 @@
    ${benchRow(c, 'left', ready)}
    <div class="fieldcol ${f.stage && f.stage.name ? 'staged' : ''} ${fieldBg(f).cls}" style="${fieldBg(f).st}">${window.OM_STAGE_UI ? window.OM_STAGE_UI.chip(c, f) : ''}${areaGrid(c)}${fieldStrip(c, f)}</div>
    ${benchRow(c, 'right', ready)}
-  </div>
-  ${orderBox(c)}
-  ${sameCmd ? '<form id="cmdForm" class="cmdpanel"></form>' : cmdH}`;
+   <div class="cmdcol">${orderBox(c)}${sameCmd ? '<form id="cmdForm" class="cmdpanel"></form>' : cmdH}</div>
+  </div>`;
     if (sameCmd) {
       const ph = $('#cmdForm', el);
       if (ph) ph.replaceWith(oldForm);
@@ -136,6 +135,7 @@
       const nf = $('#cmdForm', el);
       if (nf) nf._h = cmdH;
     }
+    fitCmdCol(el);
     stickyWatch(el);
     el.querySelectorAll('[data-phase]').forEach(bt => (bt.onclick = () => setPhase(+bt.dataset.phase)));
     el.querySelectorAll('[data-tstepb]').forEach(
@@ -232,6 +232,19 @@
     },
     true
   );
+  /* 01-02 망령 「던전/혹은 3인조 배틀 등에서 PC측이 너무 길어지면 지시 입력창이 한참 밑에 가버리네」: 벤치가 전장보다 길면 그 벤치는 옆에 세워 두고
+     지시 입력은 전장 바로 밑에 놓는다. 짧은 쪽 벤치 아래까지는 넓게 쓴다 (app.css .cmdcol) */
+  function fitCmdCol(el) {
+    const st = $('.stadium', el);
+    if (!st) return;
+    st.classList.remove('longL', 'longR');
+    const end = x => $(x, st).getBoundingClientRect().bottom;
+    const field = end('.fieldcol') + 40;
+    const long = ['left', 'right'].map(s => end('.bcol.' + s) > field);
+    st.classList.toggle('longL', long[0]);
+    st.classList.toggle('longR', long[1]);
+  }
+  addEventListener('resize', () => fitCmdCol(document));
   /* 폰: 지시 입력 칸이 화면 밖이면 아래에 「지시 입력」 버튼을 띄워 바로 내려간다 */
   let FAB = null,
     FABIO = null;
@@ -1457,7 +1470,7 @@
       return co.length === 1
         ? coBtn(c, co[0]).replace('>함께 지시</button>', '>👥 함께</button>')
         : co.length > 1
-          ? `<button class="btn xs ghost" data-act="copick" data-side="${side}" title="여러 플레이어가 한 트레이너의 지시 창 · 조작권을 함께 쓴다 — 트레이너를 고른다">👥 함께</button>`
+          ? `<button class="btn xs ${c.gm && !ids.some(tid => trs[tid].solo) ? 'pri' : 'ghost'}" data-act="copick" data-side="${side}" title="따로 선 트레이너들을 한 팀으로 묶거나, 지시 창 · 조작권을 나눠 준다">👥 함께</button>`
           : '';
     })()}${canLoad(c) && !simSide(b, side) ? (c.gm ? `<button class="btn xs" data-act="addpick" data-side="${side}" title="이 진영에 파티를 불러오거나, 지원 폴더에서 포켓몬만 부른다">+ 추가 ▾</button>` : `<button class="btn xs" data-act="load" data-side="${side}" title="${c.mgr ? '이 진영에 파티를 불러온다' : '내 자리로 파티를 불러온다 (불러온 사람이 지시)'}">+ 파티</button>`) : ''}</div>${(() => {
       /* 10-21 망령: 좌측 벤치 아래 줄 — 왼쪽 필드 전개, 오른쪽(+ 파티 밑) 동시 내밀기 · 내밀기 실행 */
@@ -1472,7 +1485,10 @@
           ? `<button class="btn xs ghost" data-act="stx" data-tid="${ids[0]}" title="PT 요약 — 포켓몬 · 소지품 착용 · 소지품 소켓">요약</button>`
           : '';
       const ob = ids.length === 1 ? outBtn(c, ids[0]) : '';
-      return sm || cb || sb || ob ? `<div class="shead2">${cb}${sb}${ob}<span class="sp"></span>${sm}</div>` : '';
+      const many = ids.length === 1 && ((trs[ids[0]] || {}).mates || []).length;
+      return sm || cb || sb || ob
+        ? `${many && cb ? `<div class="shead3">${cb}</div>` : ''}<div class="shead2">${many ? '' : cb}${sb}${ob}<span class="sp"></span>${sm}</div>`
+        : '';
     })()}${items || '<div class="aempty small">트레이너 없음' + (canLoad(c) ? ` — <button class="btn xs pri" data-act="load" data-side="${side}">+ 파티 불러오기</button>` : ' — 진행하는 사람이 파티를 불러온다') + '</div>'}${sidePanel(c, side, ready)}</div>`;
   }
   /* 벤치 아래 빈 곳: 그 진영이 입력해 둔 지시 현황. 내 트레이너(GM 은 볼 수 있는 것 전부)는 편집 중인 지시를, 남의 것은 공개된 만큼만 */
@@ -1482,7 +1498,16 @@
     if (!(c.gm || tid === c.seat || ownT(c, tid))) return '';
     return `<button class="btn xs ghost" data-act="unload" data-tid="${tid}" title="이 트레이너와 파티만 배틀에서 뺀다 — 시트는 그대로 남는다">나가기</button>`;
   }
+  /* 함께 지시로 합친 트레이너는 사람마다 카드가 따로다 — GM 은 모두, 플레이어는 제 것만 */
   function cardBtn(c, tid) {
+    const mates = ((c.b.trainers || {})[tid] || {}).mates || [];
+    if (!mates.length) return cardBtn1(c, tid);
+    return [tid, ...mates.map(x => x.id)]
+      .filter(id => c.gm || id === c.seat)
+      .map(id => cardBtn1(c, id, ((c.ST.state.roster || {}).trainers || {})[id]))
+      .join('');
+  }
+  function cardBtn1(c, tid, who) {
     {
       const R3 = window.OM_SK3R;
       const own = c.gm || tid === c.seat || ownT(c, tid);
@@ -1491,7 +1516,7 @@
         const n = R3.heldOf
           ? R3.heldOf(tid)
           : null; /* 11-04 19:46 망령 「카드 눌렀을 때 UI 는 지금 룰적으로 — 큰 창 · 코스트 필요 없다」: 은열쇠 네 칸 작은 창 */
-        return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="sk3one" data-tid="${tid}" title="은열쇠 카드 — 체크 · 던전 · 배틀 · 예비 (배틀 카드는 자기 포켓몬에게만)">🗝 카드 <b>${n == null ? '-' : n + '/4'}</b></button>`;
+        return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="sk3one" data-tid="${tid}" title="은열쇠 카드 — 체크 · 던전 · 배틀 · 예비 (배틀 카드는 자기 포켓몬에게만)">🗝 ${esc((who && who.name) || '카드')} <b>${n == null ? '-' : n + '/4'}</b></button>`;
       }
     }
     const D = window.OM_DECK_UI;
@@ -1499,7 +1524,7 @@
     const own = c.gm || tid === c.seat || ownT(c, tid);
     if (!own) return '';
     const n = D.handCount(tid);
-    return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="cards" data-tid="${tid}" title="손패에서 카드를 쓴다 · 무덤(버린 카드)에서 되돌리기도 여기서">🃏 카드 <b>${n}</b></button>`;
+    return `<button class="btn xs ghost cardtg ${n ? '' : 'none'}" data-act="cards" data-tid="${tid}" title="손패에서 카드를 쓴다 · 무덤(버린 카드)에서 되돌리기도 여기서">🃏 ${esc((who && who.name) || '카드')} <b>${n}</b></button>`;
   }
   function sidePanel(c, side, ready) {
     const b = c.b;

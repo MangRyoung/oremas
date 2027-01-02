@@ -4461,6 +4461,8 @@
       return {
         img: t ? teamImgOf(t) || trainerImg(t) : '',
         img2: T[1] && !teamImgOf(t) ? trainerImg(T[1]) : '',
+        /* 01-02 망령 「아까 배틀 시작할 때 안달루시아만 얼굴 안 떴던데」: 그림 자리가 둘뿐이라 세 번째 사람이 빠졌다 */
+        img3: T[2] && !teamImgOf(t) ? trainerImg(T[2]) : '',
         t: T.length > 1 ? T.map(x => x.name).join(solo ? ' · ' : ' & ') : t ? t.name : '',
         sub: '',
         solo,

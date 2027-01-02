@@ -351,7 +351,7 @@ window.OM_CUTIN = (() => {
     const rows = multi
       ? S.parts.map(P => `<div class="v3-brow">${P.t ? `<small>${esc(P.t)}</small>` : ''}<div class="v3-balls">${ballRow(P)}</div></div>`).join('')
       : `<div class="v3-balls">${balls}</div>`;
-    return `<div class="v3-pane ${L ? 'v3-L' : 'v3-R'}${multi ? ' v3-multi' : ''}"><div class="v3-bg"></div><div class="v3-lines"></div><div class="v3-por${S.img ? '' : ' none'}"${S.img ? ` style="background-image:url('${cssu(S.img)}')"` : ''}></div>${S.img2 ? `<div class="v3-por v3-por2" style="background-image:url('${cssu(S.img2)}')"></div>` : ''}
+    return `<div class="v3-pane ${L ? 'v3-L' : 'v3-R'}${multi ? ' v3-multi' : ''}${S.img3 ? ' v3-trio' : ''}"><div class="v3-bg"></div><div class="v3-lines"></div><div class="v3-por${S.img ? '' : ' none'}"${S.img ? ` style="background-image:url('${cssu(S.img)}')"` : ''}></div>${[S.img2, S.img3].map((u, i) => (u ? `<div class="v3-por v3-por${i + 2}" style="background-image:url('${cssu(u)}')"></div>` : '')).join('')}
    <div class="v3-plate"><div class="v3-side">${S.solo ? 'FREE FOR ALL' : L ? 'PLAYER' : 'RIVAL'}</div><div class="v3-nm">${esc(S.p ? '《' + S.p + '》' : S.t || '???')}</div>${rk ? `<div class="v3-rk">${rk}</div>` : ''}${rows}</div></div>`;
   }
   function vsLocal(D) {

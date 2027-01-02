@@ -183,7 +183,10 @@ window.OM_SK3FX = (() => {
       case '해석': {
         const b = ST().state.battle || {};
         const DX = window.OM_DEX_UI;
-        const mine = Object.values(b.mons || {}).filter(m => m && (m.tid === tid || ((b.trainers || {})[m.tid] || {}).srcTid === tid));
+        /* 함께 지시로 합친 배틀이면 포켓몬의 tid 는 맨 앞 사람이다 — 데려온 사람(otid)도 본다 */
+        const mine = Object.values(b.mons || {}).filter(
+          m => m && (m.tid === tid || m.otid === tid || ((b.trainers || {})[m.tid] || {}).srcTid === tid)
+        );
         const side = (mine[0] || {}).side;
         const foes = Object.values(b.mons || {}).filter(m => m && side && m.side !== side);
         if (!b.started && !foes.length) {
