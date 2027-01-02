@@ -5031,10 +5031,6 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .memon .mepills{flex:none}
 .memon.comp{border-color:var(--yel2);background:color-mix(in srgb,var(--yel2) 16%,transparent)}
 .memon.ko{opacity:.6}.memon.ko .mhpt{color:var(--red)!important}
-html[data-vt="mm"] .memon{background:rgba(20,16,12,.06);border-color:rgba(20,16,12,.22)}
-html[data-vt="mm"] .memon.comp{background:rgba(207,174,110,.28);border-color:#b8913f}
-html[data-vt="mm"] .memon .mhp{background:rgba(20,16,12,.18)}
-html[data-vt="mm"] .memon .medet{border-color:rgba(20,16,12,.4)}
 @media (max-width:760px){
  .mebar .memons{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));width:100%;overflow:visible}
  .mecheck .mcks{grid-template-columns:repeat(auto-fill,minmax(80px,1fr));flex:1;min-width:0}

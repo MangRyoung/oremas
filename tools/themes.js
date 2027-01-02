@@ -91,6 +91,24 @@ const COLORS = Object.keys(KITS.p5).filter(name => typeof KITS.p5[name] === 'str
 const root = key => `html[data-vt="${key}"]`;
 const colorVars = (kit, flip) => COLORS.map(name => `--t-${name}:${tone(kit[name], flip)}`).join(';');
 
+/* 세션 노트의 종이 판(인물 카드 · 학생증 · 서류철): 어느 테마에서나 같은 종이 색이라 밝은 테마에서는 통째로 되돌린다(세션 노트 css/vtheme.css) — 그 안의 단추도 보일 색 그대로 */
+const PAPER_PIECES = '.enti.ew,.enti.el,.idcard,.pccard,.entcard,.card.entd,.ux-sec,.mkr,.pmc.u';
+const PAPER_INK =
+  '--t-ink:#1a140d;--t-ink2:#4a3f30;--t-mute:#7a6a50;--t-line:#c9b994;--t-line2:#a8936a;--t-panel:#efe6d2;--t-panel2:#e9dfc8;--t-field:#f7f0e0;--t-hover:rgba(110,16,25,.1);--t-blue:#1f4f86;--t-yel:#7a5410;--t-ok:#2b6b3c;--t-bad:#a3182a;--t-accText:#8f1a26';
+/* 꾸밈 「대학」의 종이 판은 제 모양을 쓴다 (특정도를 올리지 않게 :where) */
+const NOT_PAPER = `:where(:not(html[data-skin="univ"] :is(${PAPER_PIECES})))`;
+/* 밝은 테마에서 그림 글자(🔔 📁 🎲 …)가 든 단추는 뒤집히면 빛깔이 바뀐다 → 단추째 되돌리고 보일 색을 그대로 준다.
+   이미 통째로 되돌린 종이 판 안에 있는 것은 뺀다 (두 번 되돌리지 않게) */
+const EMOJI_PIECES = '.top .btn,.top .bell,.phone .ptitle .btn,.prpslot .plog,.mebtns .btn,.rpbtns .btn,.btn.rpemo,.spk.folder i,.visb';
+const TURNED = ':is(.enti.eid,.cb-sizer,.cb-dossier,.shelf,.shelfm,.rpstage.hasbg)';
+/* 화면 가득 덮는 연출(VS · 경고 · 컷인 · 진화): 밝은 테마에서도 제 빛깔로 — 전에는 검은 몬스터볼 · 분홍 경고가 됐다 */
+const SHOWS = '.c2,.v3,.r3,.cutov,.phov,.dg-cut';
+const PICTURES = ':is(img,[style*="url("],[style*="background"])';
+function emojiPieces() {
+  const outside = `:where(:not(${TURNED} *,html[data-skin="univ"] :is(${PAPER_PIECES}) *))`;
+  const pieces = `${EMOJI_PIECES},${SHOWS}`.split(',').map(one => `html[data-lt] ${one}${outside}`);
+  return [`${pieces.join(',')}{filter:invert(1) hue-rotate(180deg)}`, `${pieces.map(one => `${one} ${PICTURES}`).join(',')}{filter:none!important}`];
+}
 /* 기본 화면(css/app.css)의 색 변수를 테마 값에 잇는다 — 따로 적지 않은 칸은 이걸로 따라온다 */
 function variables(key, kit) {
   const S = root(key);
@@ -102,7 +120,9 @@ function variables(key, kit) {
   const straight = kit.slant ? '' : ';--skew:0deg;--cut:none;--slant:none;--ci-font:var(--t-head)';
   const type = kit.light ? `;--font:${key === 'wh' ? PRETENDARD : "'Noto Sans KR',system-ui,sans-serif"}!important;--head:var(--t-head)!important;--lab:var(--t-btn)!important` : '';
   const out = [`${S}{${own};${base}${straight}${type}}`];
-  if (kit.light) out.push(`${S} .rpstage.hasbg{${colorVars(kit, false)};--t-seal:${tone(kit.seal || kit.acc, false)};${base}}`);
+  const shown = `${colorVars(kit, false)};--t-seal:${tone(kit.seal || kit.acc, false)};${base}`;
+  if (kit.light) out.push(`${S} :is(.rpstage.hasbg,.shelf,.d4win-b iframe,${EMOJI_PIECES},${SHOWS}){${shown}}`);
+  out.push(`${S} .enti.eid${key === 'mm' ? '.big' : ''},${S}[data-skin="univ"] :is(${PAPER_PIECES}){${shown};${PAPER_INK}}`);
   return out;
 }
 
@@ -140,10 +160,57 @@ function accentInk(dir) {
   });
   return [...new Set(found)];
 }
+/* 01-02 망령 「전체적으로 더 개선할 부분들은 다 검토해」: 바탕 css 에 박아 둔 검정 · 회색 · 흰 칸은 미사그에서는 차갑게, 밝은 테마에서는 회색 · 새까맣게 뜬다
+   → 검은 칸은 판 색, 흰 칸(검은 글씨)은 종이 색, 무채색 테두리는 선 색, 딱딱한 그림자는 없앤다.
+   :where 로 특정도를 올리지 않아 「고른 것(.on)」 같은 더 자세한 규칙은 그대로 이긴다 */
+const PLAIN_FILES = ['app.css', 'sg.css', 'dg_party.css', 'notes.css', 'ux.css', 'blue.css', 'dungeon.css', 'mindmap.css', 'acct.css'];
+/* 제 모양이 정해진 것: 무대 · 대사창 · 컷인 · 말풍선 · 휴대폰 · 포켓몬 카드 · 기술 카드 · 튜토리얼 · 단서 카드 */
+const OWN_LOOK =
+  /data-|#_|^(from|to)$|%$|@|::|\.(rpstage|stand|dname|dtext|dlg|lcover|mon\b|p-|vs-|ev-|cutov|c2|v3|r3|ci-|npcut|npslot|seal|stfx|evo|bsay|bsm|bsvn|msg|bub|ph-|sp-|phin|pot|skcut|gd-|gc|clc|clbx|clz|dg-|dgcl|rpclue|hc-|htr|hm\b|hallshot|toast|btn|dc\b|dcb|ivc|ivt|pk\b|dkc|obj|bcard|mapempty|sg[a-z]|memon|emo|spcut)|#toast|^(input|select)/;
+const GREY = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const last = (body, pattern) => [...body.matchAll(pattern)].pop();
+function shadeOf(hex) {
+  if (!GREY.test(hex)) return '';
+  const rgb = hexRgb(hex.length === 4 ? '#' + [...hex.slice(1)].map(one => one + one).join('') : hex);
+  const [low, high] = [Math.min(...rgb), Math.max(...rgb)];
+  if (high - low > 14) return '';
+  if (high <= 0x12) return 'field';
+  if (high <= 0x38) return 'panel2';
+  return low >= 0xe8 ? 'paper' : 'grey';
+}
+/* 칸을 칠한 색 하나 — 어두운 회색끼리 잇는 그라데이션도 어두운 칸으로 친다 */
+function fillOf(body) {
+  const flat = last(body, /background(?:-color)?:\s*(#[0-9a-f]{3,6})\s*(!important)?\s*(?:;|$)/gi);
+  if (flat) return { shade: shadeOf(flat[1]), strong: flat[2] ? '!important' : '', name: 'background-color' };
+  const blend = last(body, /background:\s*(linear-gradient\([^()]*\))\s*(!important)?\s*(?:;|$)/gi);
+  const dark = blend && (blend[1].match(/#[0-9a-f]{3,6}\b|rgba?|var|transparent/gi) || []).every(one => ['field', 'panel2'].includes(shadeOf(one)));
+  return { shade: dark ? 'panel2' : '', strong: dark && blend[2] ? '!important' : '', name: 'background' };
+}
+function plainBoxes(dir) {
+  const all = [];
+  const straight = [];
+  eachRule(
+    dir,
+    (selectors, body) => {
+      const mine = selectors.filter(one => one && !OWN_LOOK.test(one));
+      if (!mine.length) return;
+      const { shade, strong, name } = fillOf(body);
+      const darkInk = /(^|[;{\s])color:\s*#(000|111|1a1a1a)\b/.test(body);
+      if (shade === 'field' || shade === 'panel2') all.push([mine, `${name}:var(--t-${shade})${strong}`]);
+      if (shade === 'paper' && darkInk) all.push([mine, `background-color:var(--t-paper)${strong};color:var(--t-paperInk)${strong}`]);
+      const edges = [...body.matchAll(/(border(?:-(?:top|right|bottom|left))?):\s*[\d.]+px\s+\w+\s+(#[0-9a-f]{3,6})\s*(!important)?/gi)].filter(edge => shadeOf(edge[2]));
+      const lines = edges.map(edge => `${edge[1]}-color:var(--t-line2)${edge[3] || ''}`);
+      if (/box-shadow:\s*-?\d+px\s+-?\d+px\s+0\s+(#|var\(--red)/.test(body)) lines.push('box-shadow:none');
+      if (lines.length) straight.push([mine, lines.join(';')]);
+    },
+    PLAIN_FILES
+  );
+  return { all, straight };
+}
 const MADE = ['themes.css', 'chaldea.css', 'vtheme.css'];
-function eachRule(dir, visit) {
+function eachRule(dir, visit, only) {
   const cssDir = path.join(dir, 'css');
-  for (const file of fs.readdirSync(cssDir).filter(name => name.endsWith('.css') && !MADE.includes(name))) {
+  for (const file of fs.readdirSync(cssDir).filter(name => name.endsWith('.css') && !MADE.includes(name) && (!only || only.includes(name)))) {
     const text = fs.readFileSync(path.join(cssDir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const [, selectors, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) visit(selectors.split(',').map(x => x.trim()), body);
   }
@@ -153,7 +220,7 @@ function eachRule(dir, visit) {
 const parts = () => `
 /* 바탕 · 글 */
 &{background:var(--t-bg)!important}
-& body{background-color:var(--t-bg)!important;color:var(--t-ink)!important;font-family:var(--font)!important}
+& body{display:flow-root;background-color:var(--t-bg)!important;color:var(--t-ink)!important;font-family:var(--font)!important}
 & :is(h1,h2,h3,h4){letter-spacing:0}
 & ::selection{background:var(--t-acc);color:var(--t-accInk)}
 & ::-webkit-scrollbar{width:10px;height:10px}
@@ -209,9 +276,12 @@ const parts = () => `
 & ::placeholder{color:var(--t-mute)!important;opacity:1}
 & :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--t-acc)}
 & a{color:var(--t-blue)}
+& .pf input[type=range]::-webkit-slider-thumb{background:var(--t-bub);border:2px solid var(--t-acc);box-shadow:none}
+& .pf input[type=range]::-moz-range-thumb{background:var(--t-bub);border:2px solid var(--t-acc);box-shadow:none}
+& .pf-sw input:checked+i::after{background:var(--t-accInk)}
 
 /* 판 · 창 · 꼬리표 */
-& .card,& .modal,& .rpbox{background:var(--t-panel)!important;color:var(--t-ink);border:1px solid var(--t-line)!important;border-radius:var(--t-rp)!important;outline:0!important;clip-path:none!important;box-shadow:none!important}
+& .card${NOT_PAPER},& .modal,& .rpbox{background:var(--t-panel)!important;color:var(--t-ink);border:1px solid var(--t-line)!important;border-radius:var(--t-rp)!important;outline:0!important;clip-path:none!important;box-shadow:none!important}
 & .modal{border-color:var(--t-line2)!important;box-shadow:0 18px 50px var(--t-shade)!important}
 & .card h2::before{background:var(--t-acc);transform:none}
 & :is(.tag,.badge){transform:none!important;border-radius:var(--t-r);font-family:var(--t-btn)}
@@ -253,7 +323,7 @@ const parts = () => `
 & .phone :is(.pbar,.ptitle){background:var(--t-paper)!important;color:var(--t-paperInk)!important;border:0!important;clip-path:none!important}
 & .phone .ptitle{font-family:var(--t-head)!important;font-weight:var(--t-hw)!important;font-size:19px!important;padding:2px 16px 9px!important}
 & .phone .ptitle :is(small,.pname){color:inherit!important;text-shadow:none!important;font-weight:inherit!important}
-& .phone .ptitle .btn{background:transparent!important;color:inherit!important;border:1px solid transparent!important;padding:3px 5px!important}
+& .phone .ptitle .btn{background:transparent!important;color:var(--t-paperInk)!important;border:1px solid transparent!important;padding:3px 5px!important}
 & .phone .ptitle .btn:hover{border-color:currentColor!important}
 & .phone .prprow{background:transparent;border-bottom:1px solid var(--t-line)}
 &:not(#_) .prpslot .plog{background:transparent!important;color:var(--t-ink2)!important;border:1px solid var(--t-line)!important;border-radius:var(--t-r)!important;box-shadow:none!important}
@@ -279,6 +349,18 @@ const parts = () => `
 & .msg.narr .bub${PLAIN}{color:var(--t-bubMute)}
 & .msg.me.narr .bub${PLAIN}{color:var(--t-accInk)}
 & .msg .time{color:var(--t-mute)}
+
+/* 자료 탭 (세션 노트) */
+&:not(#_) .shelf-h{--sg:var(--t-yel)}
+&:not(#_) .shelf-h :is(.shelf-btn,.shelf-all){color:var(--t-yel)}
+& .bp-meta{background:var(--t-panel);border-color:var(--t-line2)}
+& .entkinds button{border-radius:var(--t-r);color:var(--t-ink2)}
+& .entkinds button.on{background:var(--t-acc);color:var(--t-accInk)}
+& .entkinds button.on .kdot{background:var(--t-accInk)}
+& .entbar{border-bottom-color:var(--t-line2)}
+& .entidle h4{font-family:var(--t-head);font-weight:var(--t-hw)}
+& .rpbox>h4 b{color:var(--t-accText)!important}
+& .pccard.on${NOT_PAPER}{border-color:var(--t-acc)!important;outline-color:var(--t-acc)!important;box-shadow:0 0 0 1px var(--t-acc)!important}
 
 /* 시트 */
 & .ttabs{border-bottom-color:var(--t-line2)}
@@ -396,18 +478,22 @@ const parts = () => `
 & :is(.favrail,.favbox,.ntc-pop,.mapwrap){background:var(--t-panel2);border-color:var(--t-line)}
 & .empty{border-color:var(--t-line2);color:var(--t-mute);background:transparent}
 & :is(.toolbar h2,.entsec>h3,.card h3,.rpbox h4,.pcsheet .hero h2){font-family:var(--t-head);font-weight:var(--t-hw);color:var(--t-ink)}
-& :is(.pccard,.entcard){background:var(--t-panel);border-color:var(--t-line)}
-& .pccard.on{border-color:var(--t-acc);box-shadow:none}
+& :is(.pccard,.entcard)${NOT_PAPER}{background:var(--t-panel);border-color:var(--t-line)}
 & .entcard.on{outline-color:var(--t-acc)}
 & .cday.today .dn{background:var(--t-acc);color:var(--t-accInk)}
 & :is(.nowcard,.nextsess){background:var(--t-panel);border-color:var(--t-line2)}
 & #toast{background:var(--t-ink);color:var(--t-bg);border:0;box-shadow:0 8px 24px var(--t-shade);border-radius:var(--t-r);font-family:var(--t-btn)}
 
-/* 밝은 테마의 글씨 */
-html[data-lt] *{-webkit-text-stroke:0!important;font-synthesis-weight:none;text-shadow:none!important}
+/* 밝은 테마의 글씨 · 체크 칸(브라우저가 그리는 칸은 어두운 쪽으로 두어야 뒤집혀 밝게 보인다) */
+html[data-lt]{color-scheme:dark}
+html[data-lt] *:where(:not(.c2 *,.v3 *,.r3 *,.cutov *,.phov *,.dg-cut *)){-webkit-text-stroke:0!important;font-synthesis-weight:none;text-shadow:none!important}
 html[data-lt] :is(b,strong){font-weight:700!important}
 html[data-lt] :is(.tag,label,summary,th){font-weight:500!important}
 
+@media (min-width:761px) and (max-width:1400px){
+& #sceneTabs button,& .tabs button{font-size:15px!important;padding:6px 9px!important}
+& .top .name,& .top h1{font-size:19px!important}
+}
 @media (max-width:760px){
 & .top .name{font-size:18px!important}
 & .daytag b{font-size:21px!important}
@@ -418,14 +504,19 @@ const PLAIN = ':not([style*="background"])';
 
 /* P5 예고장: 검정 · 흰 종이 · 빨강. 기울기는 방 이름 · 화면 고르기 · 으뜸 단추 모서리에만, 읽는 글은 모두 반듯하게 */
 const motifP5 = () => `
-& body{background:linear-gradient(112deg,#0c0b0d 0 84%,transparent 84.1%) 0 0/100% 900px no-repeat,radial-gradient(circle,#5d0813 0 1.6px,transparent 2px) 0 0/10px 10px,#150406!important}
+& body{background:linear-gradient(112deg,#0c0b0d 0 84%,transparent 84.1%) 0 0/100% 900px no-repeat,linear-gradient(#0c0b0d,#0c0b0d) 0 900px/100% 100% no-repeat,radial-gradient(circle,#5d0813 0 1.6px,transparent 2px) 0 0/10px 10px,#150406!important}
 & .top{border-bottom:3px solid var(--t-acc)!important}
-& .top .name,& .top h1{font-size:25px!important;transform:skewX(-8deg)!important;background:linear-gradient(transparent 60%,var(--t-acc) 60% 90%,transparent 90%)!important;padding:0 6px!important}
+& .top .name,& .top h1{transform:skewX(-8deg)!important;background:linear-gradient(transparent 60%,var(--t-acc) 60% 90%,transparent 90%)!important;padding:0 6px!important}
+@media (min-width:1401px){
+& .top .name,& .top h1{font-size:25px!important}
+& #sceneTabs button,& .tabs button{font-size:17px!important}
+}
 & .badge.gm{clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);padding:1px 10px}
-& #sceneTabs button,& .tabs button{font-size:17px!important;color:var(--t-ink2)!important;transform:skewX(-10deg)!important}
+& #sceneTabs button,& .tabs button{color:var(--t-ink2)!important;transform:skewX(-10deg)!important}
 & #sceneTabs button.on,& .tabs button.on{background:#fff!important;color:#000!important;box-shadow:4px 4px 0 var(--t-acc)!important}
 & .btn.pri,& #rpsend,& .lgok{clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)!important}
-& .lobby .brand,& .lhead h1{display:inline-block;transform:skewX(-8deg)!important;background:linear-gradient(transparent 62%,var(--t-acc) 62% 92%,transparent 92%)!important;padding:0 10px!important}
+& .lobby .brand,& .lhead h1{display:block;width:fit-content;transform:skewX(-8deg)!important;background:linear-gradient(transparent 62%,var(--t-acc) 62% 92%,transparent 92%) 0 0/100% 1.08em no-repeat!important;padding:0 10px!important}
+& .lobby .brand small{background:var(--t-bg);padding:4px 0 4px 10px}
 & .daytag{transform:skewX(-8deg)!important;padding-left:18px!important}
 & .daytag b{font-family:Anton,var(--t-head)!important;font-size:30px!important}
 & .stagetags .bgname{transform:skewX(-8deg)!important;border-left:6px solid var(--t-acc)!important}
@@ -460,6 +551,24 @@ const motifMm = () => `
 & .spk.on i,& .hpm.on .hpmi{border-color:var(--t-acc2)!important}
 & .sheet :is(h3,h4){border-bottom-color:var(--t-line2)}
 & .campcard .cvr{filter:sepia(.4)}
+/* 자료 탭의 인물: 아치 창 앞에 선 스탠디 — 신분증 글은 누르면 나오는 상세에 있다. 이름이 한눈에 서게 창 · 이름판만 남긴다 */
+& .entsplit .entgrid.eg-id{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:20px 16px;padding-top:8px}
+& .enti.eid:not(.big){background:none;border-radius:0;overflow:visible;box-shadow:none;color:var(--t-ink);padding:0}
+& .enti.eid:not(.big) .eid-h,& .enti.eid:not(.big) :is(.eid-bar,.eid-l,.eid-no,.eid-seal){display:none}
+& .enti.eid:not(.big) .eid-b{flex-direction:column;gap:0;padding:0}
+& .enti.eid:not(.big) .eid-p{width:auto;height:218px;margin:0 9px;border-radius:999px 999px 0 0;border:1px solid var(--t-acc2);border-bottom:0;outline:1px solid var(--t-line2);outline-offset:4px;box-shadow:inset 0 0 0 5px #120e0b;filter:none;background-color:#2b211a;background-position:50% 12%}
+& .enti.eid:not(.big) .eid-p.noimg{background:radial-gradient(at 50% 30%,#4a3622,#1a130d 75%);color:var(--t-acc2);font-size:54px}
+& .enti.eid:not(.big) .eid-f{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 10px 8px;text-align:center;background:linear-gradient(#2c2119,#1b140f);border:1px solid var(--t-line2);border-top:2px solid var(--t-acc2)}
+& .enti.eid:not(.big) .eid-n{font-size:17px;color:var(--t-ink);font-weight:700}
+& .enti.eid:not(.big) .eid-v{border:0;max-width:100%;font-size:12.5px;color:var(--t-mute)}
+& .enti.eid:not(.big) .eid-v:nth-of-type(n+5){display:none}
+& .enti.eid:not(.big) .eid-ft{margin:0;padding:6px 0 0;border:0;min-height:0;justify-content:center;flex-wrap:wrap}
+& .enti.eid:not(.big) .eid-tg{flex:0 1 auto;justify-content:center;max-height:22px}
+& .enti.eid:not(.big) .eid-tg em{background:transparent;border-color:var(--t-line2);color:var(--t-ink2)}
+& .enti.eid:not(.big) .eid-ft .lki{color:var(--t-ink2)}
+& .enti.eid:not(.big):hover .eid-p{border-color:#f0d9a2;box-shadow:inset 0 0 0 5px #120e0b,0 0 26px rgba(207,174,110,.28)}
+& .enti.eid:not(.big).on .eid-f{background:var(--t-acc);border-color:var(--t-acc2)}
+& .enti.eid:not(.big).on .eid-v{color:var(--t-accInk)}
 `;
 /* 화이트 맑은 종이: 흰 종이 · 얇은 선 · 또렷한 파랑 하나 */
 const motifWh = c => `
@@ -484,6 +593,7 @@ function inkHills() {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 240" preserveAspectRatio="none">${hill(far, ink(0.07))}${hill(near, ink(0.12))}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
+/* 12-15 망령 「시노비 웹툴 ui」: 배경을 아직 안 깐 RP 무대는 흰 빈칸 대신 붉은 해와 먹 산 */
 const motifSg = c => `
 & body{background:${inkHills()} 50% 100%/100% 200px no-repeat,repeating-linear-gradient(3deg,${c('#8c7b62/0.05')} 0 1px,transparent 1px 7px),repeating-linear-gradient(92deg,${c('#8c7b62/0.045')} 0 1px,transparent 1px 11px),var(--t-bg)!important;min-height:100vh}
 & .top{border-bottom:2px solid var(--t-ink)!important}
@@ -500,6 +610,7 @@ const motifSg = c => `
 & .daytag .phase{background:#b3261e!important;color:#faf5ea!important}
 & .stagetags .bgname{background:#1f1913!important;color:#faf5ea!important}
 & .hsock .hsbar i{background:var(--t-seal)}
+& .rpstage:not(.hasbg){background:${inkHills()} 50% 100%/100% 45% no-repeat,radial-gradient(circle at 78% 30%,${c('#b3261e/0.8')} 0 42px,transparent 43px),var(--t-stage)}
 & .sheet h3::before{content:'';display:inline-block;width:7px;height:7px;margin-right:8px;background:var(--t-seal);vertical-align:3px}
 `;
 const MOTIFS = { p5: motifP5, mm: motifMm, wh: motifWh, sg: motifSg };
@@ -511,10 +622,13 @@ function build(dir) {
   const STRAIGHT = `html:is(${straight.map(key => `[data-vt="${key}"]`).join(',')})`;
   const out = [...FONTS, '/* ⚠ 만들어지는 파일 — 화면 테마 넷. 웹툴 저장소의 tools/themes.js 가 만든다 (직접 고치지 않는다) */'];
   for (const [key, kit] of Object.entries(KITS)) out.push(...variables(key, kit));
+  const plain = plainBoxes(dir);
+  const plainRules = (rules, scopeTo) => rules.map(([selectors, body]) => `${selectors.map(one => `:where(${scopeTo}) ${one}`).join(',')}{${body}}`);
+  out.push(...plainRules(plain.all, KIT_ALL), ...plainRules(plain.straight, STRAIGHT));
   out.push(...onAccent(dir).map(one => `${KIT_ALL} ${one}{color:var(--t-accInk)!important}`));
   out.push(...accentInk(dir).map(one => `${KIT_ALL} ${one}{color:var(--t-accText)}`));
   out.push(...straighten(dir).map(([one, left]) => `${STRAIGHT} ${one}{transform:${left}!important}`));
-  out.push(scope(parts(), KIT_ALL));
+  out.push(scope(parts(), KIT_ALL), ...emojiPieces());
   for (const [key, kit] of Object.entries(KITS)) out.push(`/* ${key} */`, scope(MOTIFS[key](color => tone(color, kit.light)), root(key)));
   fs.writeFileSync(path.join(dir, 'css/themes.css'), out.join('\n') + '\n');
   console.log(dir, '→ css/themes.css');
