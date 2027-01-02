@@ -11,8 +11,18 @@
   }
   /* 4식 · 십계 · 지령의 효과 글: 레디메이드 글, 비어 있으면 제작기 포텐셜 표 (발동 로그와 같은 글) */
   const orderRow = name => potRowOf(name) || potRowOf(String(name).replace(/[!！]$/, '')) || potRowOf(name + '!') || [];
+  /* 01-03 망령 「효과도 엉망으로 뜨고」: 『주인의 호령』 글은 「아래의 효과 중 하나」라 고르지 않은 줄까지 같이 보였다 — 굵게 표시된 줄이 고른 효과이니 그 줄만 남긴다 */
+  function pickedEff(text) {
+    const picked = [...String(text || '').matchAll(/<b>\s*(・[\s\S]*?)<\/b>/g)].map(x => x[1].trim());
+    if (!picked.length || !/효과 중 하나를/.test(text)) return text;
+    const head = text
+      .split(/(?:<b>\s*)?・/)[0]
+      .trim()
+      .replace('효과 중 하나를', '효과를');
+    return [head, ...picked].join('\n');
+  }
   function orderEff(name) {
-    return (FX() && FX().rm && (FX().rm(name) || {}).text) || orderRow(name)[2] || '';
+    return pickedEff((FX() && FX().rm && (FX().rm(name) || {}).text) || orderRow(name)[2] || '');
   }
   const ORDER_KIND = {
     '4식': '명령 · 4식',

@@ -760,6 +760,15 @@
       group.find(other => other !== me && on[other] && +((f.objects || {})[side] || {})[on[other].o] > 0 && turn < on[other].t + on[other].n) || ''
     );
   }
+  /* 01-03 망령 「효과도 엉망으로 뜨고」: 지시 이름은 머리줄에 이미 있으니 빼고, 배율이 모두 같은 능력은 한데 묶는다
+     (「공격 ×1.5 · 방어 ×1.5 · …」 → 「공격 · 방어 · … 모두 ×1.5」) */
+  function orderFxLine(line, name) {
+    const text = String(line).replace(` 「${name}」 `, ' — ');
+    return text.replace(/[가-힣]+ ×[\d.]+(?: · [가-힣]+ ×[\d.]+)+/, run => {
+      const parts = run.split(' · ').map(x => x.split(' ×'));
+      return parts.every(x => x[1] === parts[0][1]) ? `${parts.map(x => x[0]).join(' · ')} 모두 ×${parts[0][1]}` : run;
+    });
+  }
   async function fireOrder(tid, mid, kind, key, how) {
     const c = ctx();
     const b0 = snap(c.b),
@@ -785,7 +794,7 @@
       );
       {
         const why = how === 'force' ? '' : noOrdWhy(m, kind);
-        if (why) return A().toast(`⚠ ${m.name} — ${KN}을 받을 수 없다 (${why}). 꼭 써야 하면 「강제」로`);
+        if (why) return A().toast(`⚠ ${m.name} — ${ordWord(m, kind)}을 받을 수 없다 (${why}). 꼭 써야 하면 「강제」로`);
       }
       {
         const xs = (((b.cmds || {})[tid] || {}).mons || {})[mid];
@@ -975,7 +984,7 @@
       const a = FX().rm(name) || FX().rm(String(name).replace(/\s*[:：]\s*/, ' / '));
       if (a && a.ops && a.ops.length && !a.manual) {
         const r = await FX().run(a.ops, uiCtx(b, m, name, m.entry));
-        fx.push(...r.lines);
+        fx.push(...r.lines.map(line => orderFxLine(line, name)));
       }
     }
     if (!fx.length && !(CH && CH.all))

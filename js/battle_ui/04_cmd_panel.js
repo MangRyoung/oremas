@@ -275,8 +275,8 @@
        const all = [...x.pots, x.order ? pName(b, tid, 'order', x.order) : '', x.command ? pName(b, tid, 'command', x.command) : ''].filter(Boolean);
        return `<details class="cfold pregrp" data-fold="${tid}:pre" ${UIC.fold[tid + ':pre'] ? 'open' : ''}><summary>선행 입력 <small class="dim">전용 · 명령 · 지령 · 포텐셜</small><span class="fsum">${fsum(all)}</span></summary><div class="pregrpin">`;
      })()}<details class="cfold" data-fold="${tid}:sp" ${UIC.fold[tid + ':sp'] ? 'open' : ''}><summary>전용 포텐셜 <span class="tag ext">${esc(m.name)}</span><span class="fsum">${fsum(x.pots.filter(n => specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="note small">선행 입력 — 턴 중 「포텐셜 발동」에서 「선행 발동」</div><div class="pool">${potDecl(c, m, x, 'sp')}</div></details>
-     ${A().wildUsesHTML(t)}<details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'order')}<span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">${orderNote(t, m)}</div>${seatPool(b, tid, 'order', x.order)}${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
-     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'command')}<span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}${seatPool(b, tid, 'command', x.command)}${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
+     ${A().wildUsesHTML(t)}<details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'order')}<span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdLine(m, 'order')}<div class="note small">${orderNote(t, m)}</div>${seatPool(b, tid, 'order', x.order)}${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
+     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'command')}<span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdLine(m, 'command')}${seatPool(b, tid, 'command', x.command)}${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
      <details class="cfold" data-fold="${tid}:norm" ${UIC.fold[tid + ':norm'] ? 'open' : ''}><summary>일반 포텐셜 선행 입력<span class="fsum">${fsum(x.pots.filter(n => !specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="pool">${potDecl(c, m, x, 'norm')}</div></details>${window.matchMedia && matchMedia('(max-width:760px)').matches ? '</div></details>' : ''}
      ${tselRows(b, m.side, m, x.pots || [], x.ptg || {}, 'data-ptg')}${mselRows(b, m.side, m, x.pots || [], x.ptm || {}, 'data-ptm', tid)}
      ${(() => {
@@ -480,13 +480,13 @@
             rerenderCmd();
           })
       );
-      const noOrdGate = () => {
+      const noOrdGate = kind => {
         const mm = c.b.mons[mid];
-        const why = noOrdWhy(mm);
-        const wk = mid + ':' + (+c.b.turn || 0);
+        const why = noOrdWhy(mm, kind);
+        const wk = mid + ':' + kind + ':' + (+c.b.turn || 0);
         if (!why || NOORD_W[wk]) return false;
         NOORD_W[wk] = 1;
-        A().toast(`⚠ ${mm.name} — 4식 6령을 받을 수 없다 (${why}). 그래도 넣으려면 한 번 더 누른다`);
+        A().toast(`⚠ ${mm.name} — ${ordWord(mm, kind)}을 받을 수 없다 (${why}). 그래도 넣으려면 한 번 더 누른다`);
         return true;
       };
       /* 11-15 14:16 망령 「교대하는 대상에게 4식 6령은 기본적으로 입력이나 발동할 수 없다 (숙달 지령은 임의 타이밍이 있다)」: 교대를 지시한 포켓몬에 넣으려 하면 경고 — 한 번 더 누르면 넣는다(바로잡기용) */
@@ -513,7 +513,7 @@
           (el.onclick = () => {
             if (el.classList.contains('dis')) return;
             if (x.order !== el.dataset.ord && oneOf('order', '4식(명령)')) return;
-            if (x.order !== el.dataset.ord && (noOrdGate() || swGate())) return;
+            if (x.order !== el.dataset.ord && (noOrdGate('order') || swGate())) return;
             x.order = x.order === el.dataset.ord ? '' : el.dataset.ord;
             rerenderCmd();
           })
@@ -523,7 +523,7 @@
           (el.onclick = () => {
             if (el.classList.contains('dis')) return;
             if (x.command !== el.dataset.cmd && oneOf('command', '6령(지령)')) return;
-            if (x.command !== el.dataset.cmd && (noOrdGate() || swGate())) return;
+            if (x.command !== el.dataset.cmd && (noOrdGate('command') || swGate())) return;
             x.command = x.command === el.dataset.cmd ? '' : el.dataset.cmd;
             rerenderCmd();
           })
@@ -1013,26 +1013,33 @@
     };
     draw();
   }
-  /* ---------- 11-03 감우: 지시 입력 제한 시간 — battle.deadline (ms). 띠의 숫자 칸(#bdl)만 1초마다 갱신, 시간이 지나면 진행 권한에게 「행동 없음으로 두고 진행」 ---------- */
-  function dlHtml(c, b) {
-    const dl = +b.deadline || 0;
-    if (!dl || (+b.phase || 0) !== 0) return '';
-    const left = dl - Date.now();
-    if (left > 0) {
-      const s = Math.ceil(left / 1000);
-      return `<span class="bdlt ${s <= 30 ? 'hot' : ''}" title="지시 입력 제한 시간">⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`;
-    }
-    return `<span class="bdlt over">⏱ 시간 종료</span>${c.mgr ? `<button class="btn xs pri" data-act="dlgo" title="아직 준비 완료가 아닌 자리는 행동 없음으로 두고 턴을 개시한다">준비 안 된 자리를 행동 없음으로 두고 진행</button>` : ''}`;
+  /* ---------- 11-03 감우: 지시 입력 제한 시간 — battle.deadline (ms). 1초마다 숫자 칸만 갱신, 시간이 지나면 진행 권한에게 「행동 없음으로 두고 진행」 ----------
+    01-03 망령 「초시계를 스크롤과 상관없이 보이게」: 숫자는 조작판이 아니라 늘 떠 있는 맨 위 띠(#bdlTop)에. 조작판(#bdl)에는 시간이 끝난 뒤의 진행 단추만 */
+  const dlLeft = b => (+b.deadline && (+b.phase || 0) === 0 ? +b.deadline - Date.now() : null);
+  function dlClock(b) {
+    const left = dlLeft(b);
+    if (left == null) return '';
+    if (left <= 0) return '<span class="bdlt over" title="지시 입력 제한 시간">⏱ 종료</span>';
+    const s = Math.ceil(left / 1000);
+    return `<span class="bdlt ${s <= 30 ? 'hot' : ''}" title="지시 입력 제한 시간">⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`;
   }
-  function dlTick() {
-    const el = document.getElementById('bdl');
-    if (!el) return;
-    const c = ctx();
-    const h = dlHtml(c, c.b);
-    if (el._h === h) return;
+  function dlHtml(c, b) {
+    const left = dlLeft(b);
+    if (left == null || left > 0 || !c.mgr) return '';
+    return '<button class="btn xs pri" data-act="dlgo" title="아직 준비 완료가 아닌 자리는 행동 없음으로 두고 턴을 개시한다">준비 안 된 자리를 행동 없음으로 두고 진행</button>';
+  }
+  function dlPut(id, h) {
+    const el = document.getElementById(id);
+    if (!el || el._h === h) return;
     el.innerHTML = h;
     el._h = h;
     el.querySelectorAll('[data-act]').forEach(bt => (bt.onclick = () => action(bt.dataset)));
+  }
+  function dlTick() {
+    const c = ctx();
+    const b = (c && c.b) || {};
+    dlPut('bdlTop', dlClock(b));
+    dlPut('bdl', dlHtml(c, b));
   }
   setInterval(() => {
     try {

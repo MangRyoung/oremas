@@ -2721,8 +2721,18 @@ window.OM_BATTLE_UI = (() => {
   }
   /* 4식 · 십계 · 지령의 효과 글: 레디메이드 글, 비어 있으면 제작기 포텐셜 표 (발동 로그와 같은 글) */
   const orderRow = name => potRowOf(name) || potRowOf(String(name).replace(/[!！]$/, '')) || potRowOf(name + '!') || [];
+  /* 01-03 망령 「효과도 엉망으로 뜨고」: 『주인의 호령』 글은 「아래의 효과 중 하나」라 고르지 않은 줄까지 같이 보였다 — 굵게 표시된 줄이 고른 효과이니 그 줄만 남긴다 */
+  function pickedEff(text) {
+    const picked = [...String(text || '').matchAll(/<b>\s*(・[\s\S]*?)<\/b>/g)].map(x => x[1].trim());
+    if (!picked.length || !/효과 중 하나를/.test(text)) return text;
+    const head = text
+      .split(/(?:<b>\s*)?・/)[0]
+      .trim()
+      .replace('효과 중 하나를', '효과를');
+    return [head, ...picked].join('\n');
+  }
   function orderEff(name) {
-    return (FX() && FX().rm && (FX().rm(name) || {}).text) || orderRow(name)[2] || '';
+    return pickedEff((FX() && FX().rm && (FX().rm(name) || {}).text) || orderRow(name)[2] || '');
   }
   const ORDER_KIND = {
     '4식': '명령 · 4식',
@@ -3498,12 +3508,31 @@ window.OM_BATTLE_UI = (() => {
     const p = potSrc(m).find(x => x && NO4_RE.test(String(x.eff || '')) && live.some(e => e.name === x.name));
     return p ? `『${p.name}』 ②` : '';
   }
+  /* 01-03 망령 「호령 · 칙령은 올타 제약에서 빼기」: 『올드 타입』이 못 받는 것은 트레이너의 4식 · 6령 — 야생 무리의 『주인의 칙령』 · 『주인의 호령』은 받는다.
+     대신 호령은 글대로 『보스』에게 걸리지 않는다 (회복을 아군 전체로 넓히는 포텐셜이 있으면 고른 하나가 아니라 전체라 막지 않는다).
+     kind 가 없으면 둘 다 야생 것일 때만 */
+  const WILD_BOSS_RE = /^(와일드 보스|디멘션 보스)$/;
+  const isBossMon = m => potSrc(m).some(p => p && WILD_BOSS_RE.test(String(p.name || '').trim()));
+  function isWildOrd(m, kind) {
+    const t = ((ctx().b || {}).trainers || {})[m.tid];
+    if (!t) return false;
+    const st = OO().styles(t);
+    const edict = st.tord === 3,
+      call = st.tc === 7;
+    return kind === 'order' ? edict : kind === 'command' ? call : edict && call;
+  }
+  function callBossWhy(m) {
+    const b = ctx().b || {};
+    return isBossMon(m) && !horyeongRule(b.mons, b.trainers[m.tid]).wide ? '『보스』' : '';
+  }
   function noOrdWhy(m, kind) {
     if (!m) return '';
     const why = [];
+    const wildOrd = isWildOrd(m, kind);
+    if (wildOrd && kind === 'command' && callBossWhy(m)) why.push(callBossWhy(m));
     if (kind === 'order' && noOrd4Why(m)) why.push(noOrd4Why(m));
     const old = (m.pots || []).some(p => p && /분류/.test(p.kind || '') && /^(올드 타입|리전 폼)$/.test(String(p.name || '').trim()));
-    /* 11-15 14:16 망령 「리전 폼도 막아」 — 『리전 폼』 = 별도의 형태를 띈 『올드 타입』 */ if (m.noOrd != null ? m.noOrd : old)
+    /* 11-15 14:16 망령 「리전 폼도 막아」 — 『리전 폼』 = 별도의 형태를 띈 『올드 타입』 */ if (!wildOrd && (m.noOrd != null ? m.noOrd : old))
       why.push(m.noOrd == null ? '올드 타입' : '시트 체크');
     const st = m.states || {};
     const db = (DB().states || {}).st || {};
@@ -3518,6 +3547,11 @@ window.OM_BATTLE_UI = (() => {
     ];
     for (const k of ['Thrash', 'Recharge', ...semi]) if (st[k]) why.push((db[k] || {}).ko || k);
     return why.join(' · ');
+  }
+  const ordWord = (m, kind) => (isWildOrd(m, kind) ? `『주인의 ${kind === 'order' ? '칙령' : '호령'}』` : '4식 · 6령');
+  function noOrdLine(m, kind) {
+    const why = noOrdWhy(m, kind);
+    return why ? `<div class="small noordw">⚠ ${ordWord(m, kind)} 불가 — ${esc(why)}</div>` : '';
   }
   const NOORD_W = {},
     THR_PICK = {};
@@ -4947,8 +4981,8 @@ window.OM_BATTLE_UI = (() => {
        const all = [...x.pots, x.order ? pName(b, tid, 'order', x.order) : '', x.command ? pName(b, tid, 'command', x.command) : ''].filter(Boolean);
        return `<details class="cfold pregrp" data-fold="${tid}:pre" ${UIC.fold[tid + ':pre'] ? 'open' : ''}><summary>선행 입력 <small class="dim">전용 · 명령 · 지령 · 포텐셜</small><span class="fsum">${fsum(all)}</span></summary><div class="pregrpin">`;
      })()}<details class="cfold" data-fold="${tid}:sp" ${UIC.fold[tid + ':sp'] ? 'open' : ''}><summary>전용 포텐셜 <span class="tag ext">${esc(m.name)}</span><span class="fsum">${fsum(x.pots.filter(n => specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="note small">선행 입력 — 턴 중 「포텐셜 발동」에서 「선행 발동」</div><div class="pool">${potDecl(c, m, x, 'sp')}</div></details>
-     ${A().wildUsesHTML(t)}<details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'order')}<span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">${orderNote(t, m)}</div>${seatPool(b, tid, 'order', x.order)}${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
-     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'command')}<span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}${seatPool(b, tid, 'command', x.command)}${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
+     ${A().wildUsesHTML(t)}<details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'order')}<span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdLine(m, 'order')}<div class="note small">${orderNote(t, m)}</div>${seatPool(b, tid, 'order', x.order)}${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
+     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>${window.OM_ORDERS.kindHead(t, 'command')}<span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdLine(m, 'command')}${seatPool(b, tid, 'command', x.command)}${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
      <details class="cfold" data-fold="${tid}:norm" ${UIC.fold[tid + ':norm'] ? 'open' : ''}><summary>일반 포텐셜 선행 입력<span class="fsum">${fsum(x.pots.filter(n => !specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="pool">${potDecl(c, m, x, 'norm')}</div></details>${window.matchMedia && matchMedia('(max-width:760px)').matches ? '</div></details>' : ''}
      ${tselRows(b, m.side, m, x.pots || [], x.ptg || {}, 'data-ptg')}${mselRows(b, m.side, m, x.pots || [], x.ptm || {}, 'data-ptm', tid)}
      ${(() => {
@@ -5152,13 +5186,13 @@ window.OM_BATTLE_UI = (() => {
             rerenderCmd();
           })
       );
-      const noOrdGate = () => {
+      const noOrdGate = kind => {
         const mm = c.b.mons[mid];
-        const why = noOrdWhy(mm);
-        const wk = mid + ':' + (+c.b.turn || 0);
+        const why = noOrdWhy(mm, kind);
+        const wk = mid + ':' + kind + ':' + (+c.b.turn || 0);
         if (!why || NOORD_W[wk]) return false;
         NOORD_W[wk] = 1;
-        A().toast(`⚠ ${mm.name} — 4식 6령을 받을 수 없다 (${why}). 그래도 넣으려면 한 번 더 누른다`);
+        A().toast(`⚠ ${mm.name} — ${ordWord(mm, kind)}을 받을 수 없다 (${why}). 그래도 넣으려면 한 번 더 누른다`);
         return true;
       };
       /* 11-15 14:16 망령 「교대하는 대상에게 4식 6령은 기본적으로 입력이나 발동할 수 없다 (숙달 지령은 임의 타이밍이 있다)」: 교대를 지시한 포켓몬에 넣으려 하면 경고 — 한 번 더 누르면 넣는다(바로잡기용) */
@@ -5185,7 +5219,7 @@ window.OM_BATTLE_UI = (() => {
           (el.onclick = () => {
             if (el.classList.contains('dis')) return;
             if (x.order !== el.dataset.ord && oneOf('order', '4식(명령)')) return;
-            if (x.order !== el.dataset.ord && (noOrdGate() || swGate())) return;
+            if (x.order !== el.dataset.ord && (noOrdGate('order') || swGate())) return;
             x.order = x.order === el.dataset.ord ? '' : el.dataset.ord;
             rerenderCmd();
           })
@@ -5195,7 +5229,7 @@ window.OM_BATTLE_UI = (() => {
           (el.onclick = () => {
             if (el.classList.contains('dis')) return;
             if (x.command !== el.dataset.cmd && oneOf('command', '6령(지령)')) return;
-            if (x.command !== el.dataset.cmd && (noOrdGate() || swGate())) return;
+            if (x.command !== el.dataset.cmd && (noOrdGate('command') || swGate())) return;
             x.command = x.command === el.dataset.cmd ? '' : el.dataset.cmd;
             rerenderCmd();
           })
@@ -5685,26 +5719,33 @@ window.OM_BATTLE_UI = (() => {
     };
     draw();
   }
-  /* ---------- 11-03 감우: 지시 입력 제한 시간 — battle.deadline (ms). 띠의 숫자 칸(#bdl)만 1초마다 갱신, 시간이 지나면 진행 권한에게 「행동 없음으로 두고 진행」 ---------- */
-  function dlHtml(c, b) {
-    const dl = +b.deadline || 0;
-    if (!dl || (+b.phase || 0) !== 0) return '';
-    const left = dl - Date.now();
-    if (left > 0) {
-      const s = Math.ceil(left / 1000);
-      return `<span class="bdlt ${s <= 30 ? 'hot' : ''}" title="지시 입력 제한 시간">⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`;
-    }
-    return `<span class="bdlt over">⏱ 시간 종료</span>${c.mgr ? `<button class="btn xs pri" data-act="dlgo" title="아직 준비 완료가 아닌 자리는 행동 없음으로 두고 턴을 개시한다">준비 안 된 자리를 행동 없음으로 두고 진행</button>` : ''}`;
+  /* ---------- 11-03 감우: 지시 입력 제한 시간 — battle.deadline (ms). 1초마다 숫자 칸만 갱신, 시간이 지나면 진행 권한에게 「행동 없음으로 두고 진행」 ----------
+    01-03 망령 「초시계를 스크롤과 상관없이 보이게」: 숫자는 조작판이 아니라 늘 떠 있는 맨 위 띠(#bdlTop)에. 조작판(#bdl)에는 시간이 끝난 뒤의 진행 단추만 */
+  const dlLeft = b => (+b.deadline && (+b.phase || 0) === 0 ? +b.deadline - Date.now() : null);
+  function dlClock(b) {
+    const left = dlLeft(b);
+    if (left == null) return '';
+    if (left <= 0) return '<span class="bdlt over" title="지시 입력 제한 시간">⏱ 종료</span>';
+    const s = Math.ceil(left / 1000);
+    return `<span class="bdlt ${s <= 30 ? 'hot' : ''}" title="지시 입력 제한 시간">⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`;
   }
-  function dlTick() {
-    const el = document.getElementById('bdl');
-    if (!el) return;
-    const c = ctx();
-    const h = dlHtml(c, c.b);
-    if (el._h === h) return;
+  function dlHtml(c, b) {
+    const left = dlLeft(b);
+    if (left == null || left > 0 || !c.mgr) return '';
+    return '<button class="btn xs pri" data-act="dlgo" title="아직 준비 완료가 아닌 자리는 행동 없음으로 두고 턴을 개시한다">준비 안 된 자리를 행동 없음으로 두고 진행</button>';
+  }
+  function dlPut(id, h) {
+    const el = document.getElementById(id);
+    if (!el || el._h === h) return;
     el.innerHTML = h;
     el._h = h;
     el.querySelectorAll('[data-act]').forEach(bt => (bt.onclick = () => action(bt.dataset)));
+  }
+  function dlTick() {
+    const c = ctx();
+    const b = (c && c.b) || {};
+    dlPut('bdlTop', dlClock(b));
+    dlPut('bdl', dlHtml(c, b));
   }
   setInterval(() => {
     try {
@@ -10804,6 +10845,15 @@ window.OM_BATTLE_UI = (() => {
       group.find(other => other !== me && on[other] && +((f.objects || {})[side] || {})[on[other].o] > 0 && turn < on[other].t + on[other].n) || ''
     );
   }
+  /* 01-03 망령 「효과도 엉망으로 뜨고」: 지시 이름은 머리줄에 이미 있으니 빼고, 배율이 모두 같은 능력은 한데 묶는다
+     (「공격 ×1.5 · 방어 ×1.5 · …」 → 「공격 · 방어 · … 모두 ×1.5」) */
+  function orderFxLine(line, name) {
+    const text = String(line).replace(` 「${name}」 `, ' — ');
+    return text.replace(/[가-힣]+ ×[\d.]+(?: · [가-힣]+ ×[\d.]+)+/, run => {
+      const parts = run.split(' · ').map(x => x.split(' ×'));
+      return parts.every(x => x[1] === parts[0][1]) ? `${parts.map(x => x[0]).join(' · ')} 모두 ×${parts[0][1]}` : run;
+    });
+  }
   async function fireOrder(tid, mid, kind, key, how) {
     const c = ctx();
     const b0 = snap(c.b),
@@ -10829,7 +10879,7 @@ window.OM_BATTLE_UI = (() => {
       );
       {
         const why = how === 'force' ? '' : noOrdWhy(m, kind);
-        if (why) return A().toast(`⚠ ${m.name} — ${KN}을 받을 수 없다 (${why}). 꼭 써야 하면 「강제」로`);
+        if (why) return A().toast(`⚠ ${m.name} — ${ordWord(m, kind)}을 받을 수 없다 (${why}). 꼭 써야 하면 「강제」로`);
       }
       {
         const xs = (((b.cmds || {})[tid] || {}).mons || {})[mid];
@@ -11019,7 +11069,7 @@ window.OM_BATTLE_UI = (() => {
       const a = FX().rm(name) || FX().rm(String(name).replace(/\s*[:：]\s*/, ' / '));
       if (a && a.ops && a.ops.length && !a.manual) {
         const r = await FX().run(a.ops, uiCtx(b, m, name, m.entry));
-        fx.push(...r.lines);
+        fx.push(...r.lines.map(line => orderFxLine(line, name)));
       }
     }
     if (!fx.length && !(CH && CH.all))
@@ -16479,6 +16529,19 @@ window.OM_BATTLE_UI = (() => {
     if (/위에/.test(r[2]) && !grd(m)) return '';
     return r[3].trim();
   }
+  /* 01-03 망령 「실드차지 랜드차지류 자동화 되있는거지?」: 「「방어 : A+」 이상일 때 기술의 위력을 강화(1.5배)한다」 — 쓰는 쪽의 그 능력 등급을 본다.
+     「대상이 「…」 이상일 때」는 대상 몫이라 여기서 읽지 않는다 */
+  function gradePow(m, e) {
+    const r = e.match(
+      /(대상이\s*)?「(HP|공격|방어|특공|특방|스피드)\s*:\s*([A-Z]{1,3}[+-]?)」\s*(이상|이하)일 때 기술의 위력을 강화\((\d+(?:\.\d+)?)배\)/
+    );
+    if (!r || r[1]) return null;
+    const own = (m.ranks || [])[GR_IDX[r[2]]];
+    const cur = gradeVal(own),
+      lim = gradeVal(r[3]);
+    if (cur == null || lim == null || (r[4] === '이상' ? cur < lim : cur > lim)) return null;
+    return { mul: +r[5], why: `「${r[2]} : ${own}」 — 위력 ×${r[5]}` };
+  }
   function wxTerrPow(b, m, mv) {
     const e = String((mv && mv.eff) || '');
     const f = fieldOf(b) || {};
@@ -16523,6 +16586,13 @@ window.OM_BATTLE_UI = (() => {
       if (r && FT && r[1].trim() === FT) {
         mul *= 0.5;
         why.push(`「${FT}」 — 위력 반감`);
+      }
+    }
+    {
+      const g = gradePow(m, e);
+      if (g) {
+        mul *= g.mul;
+        why.push(g.why);
       }
     }
     {
@@ -21158,6 +21228,7 @@ window.OM_BATTLE_UI = (() => {
   const GR_IDX = { HP: 0, 공격: 1, 방어: 2, 특공: 3, 특방: 4, 스피드: 5 };
   function gradeVal(g) {
     g = String(g || '').trim();
+    if (g === 'EX') return 99;
     const base = S().strip ? S().strip(g) : g.replace(/[+-]$/, '');
     const i = (S().RANKS || ['E', 'D', 'C', 'B', 'A', 'AA', 'AAA', 'S']).indexOf(base);
     if (i < 0) return null;

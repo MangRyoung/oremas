@@ -704,12 +704,31 @@
     const p = potSrc(m).find(x => x && NO4_RE.test(String(x.eff || '')) && live.some(e => e.name === x.name));
     return p ? `『${p.name}』 ②` : '';
   }
+  /* 01-03 망령 「호령 · 칙령은 올타 제약에서 빼기」: 『올드 타입』이 못 받는 것은 트레이너의 4식 · 6령 — 야생 무리의 『주인의 칙령』 · 『주인의 호령』은 받는다.
+     대신 호령은 글대로 『보스』에게 걸리지 않는다 (회복을 아군 전체로 넓히는 포텐셜이 있으면 고른 하나가 아니라 전체라 막지 않는다).
+     kind 가 없으면 둘 다 야생 것일 때만 */
+  const WILD_BOSS_RE = /^(와일드 보스|디멘션 보스)$/;
+  const isBossMon = m => potSrc(m).some(p => p && WILD_BOSS_RE.test(String(p.name || '').trim()));
+  function isWildOrd(m, kind) {
+    const t = ((ctx().b || {}).trainers || {})[m.tid];
+    if (!t) return false;
+    const st = OO().styles(t);
+    const edict = st.tord === 3,
+      call = st.tc === 7;
+    return kind === 'order' ? edict : kind === 'command' ? call : edict && call;
+  }
+  function callBossWhy(m) {
+    const b = ctx().b || {};
+    return isBossMon(m) && !horyeongRule(b.mons, b.trainers[m.tid]).wide ? '『보스』' : '';
+  }
   function noOrdWhy(m, kind) {
     if (!m) return '';
     const why = [];
+    const wildOrd = isWildOrd(m, kind);
+    if (wildOrd && kind === 'command' && callBossWhy(m)) why.push(callBossWhy(m));
     if (kind === 'order' && noOrd4Why(m)) why.push(noOrd4Why(m));
     const old = (m.pots || []).some(p => p && /분류/.test(p.kind || '') && /^(올드 타입|리전 폼)$/.test(String(p.name || '').trim()));
-    /* 11-15 14:16 망령 「리전 폼도 막아」 — 『리전 폼』 = 별도의 형태를 띈 『올드 타입』 */ if (m.noOrd != null ? m.noOrd : old)
+    /* 11-15 14:16 망령 「리전 폼도 막아」 — 『리전 폼』 = 별도의 형태를 띈 『올드 타입』 */ if (!wildOrd && (m.noOrd != null ? m.noOrd : old))
       why.push(m.noOrd == null ? '올드 타입' : '시트 체크');
     const st = m.states || {};
     const db = (DB().states || {}).st || {};
@@ -724,6 +743,11 @@
     ];
     for (const k of ['Thrash', 'Recharge', ...semi]) if (st[k]) why.push((db[k] || {}).ko || k);
     return why.join(' · ');
+  }
+  const ordWord = (m, kind) => (isWildOrd(m, kind) ? `『주인의 ${kind === 'order' ? '칙령' : '호령'}』` : '4식 · 6령');
+  function noOrdLine(m, kind) {
+    const why = noOrdWhy(m, kind);
+    return why ? `<div class="small noordw">⚠ ${ordWord(m, kind)} 불가 — ${esc(why)}</div>` : '';
   }
   const NOORD_W = {},
     THR_PICK = {};

@@ -192,6 +192,19 @@
     if (/위에/.test(r[2]) && !grd(m)) return '';
     return r[3].trim();
   }
+  /* 01-03 망령 「실드차지 랜드차지류 자동화 되있는거지?」: 「「방어 : A+」 이상일 때 기술의 위력을 강화(1.5배)한다」 — 쓰는 쪽의 그 능력 등급을 본다.
+     「대상이 「…」 이상일 때」는 대상 몫이라 여기서 읽지 않는다 */
+  function gradePow(m, e) {
+    const r = e.match(
+      /(대상이\s*)?「(HP|공격|방어|특공|특방|스피드)\s*:\s*([A-Z]{1,3}[+-]?)」\s*(이상|이하)일 때 기술의 위력을 강화\((\d+(?:\.\d+)?)배\)/
+    );
+    if (!r || r[1]) return null;
+    const own = (m.ranks || [])[GR_IDX[r[2]]];
+    const cur = gradeVal(own),
+      lim = gradeVal(r[3]);
+    if (cur == null || lim == null || (r[4] === '이상' ? cur < lim : cur > lim)) return null;
+    return { mul: +r[5], why: `「${r[2]} : ${own}」 — 위력 ×${r[5]}` };
+  }
   function wxTerrPow(b, m, mv) {
     const e = String((mv && mv.eff) || '');
     const f = fieldOf(b) || {};
@@ -236,6 +249,13 @@
       if (r && FT && r[1].trim() === FT) {
         mul *= 0.5;
         why.push(`「${FT}」 — 위력 반감`);
+      }
+    }
+    {
+      const g = gradePow(m, e);
+      if (g) {
+        mul *= g.mul;
+        why.push(g.why);
       }
     }
     {

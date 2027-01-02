@@ -2964,6 +2964,7 @@
   const GR_IDX = { HP: 0, 공격: 1, 방어: 2, 특공: 3, 특방: 4, 스피드: 5 };
   function gradeVal(g) {
     g = String(g || '').trim();
+    if (g === 'EX') return 99;
     const base = S().strip ? S().strip(g) : g.replace(/[+-]$/, '');
     const i = (S().RANKS || ['E', 'D', 'C', 'B', 'A', 'AA', 'AAA', 'S']).indexOf(base);
     if (i < 0) return null;
