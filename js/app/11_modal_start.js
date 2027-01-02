@@ -75,6 +75,8 @@
     cycleTwo,
     teamOf,
     teamPicks,
+    mainOut,
+    mainOutText,
     sitsOut,
     setTeam,
     setOrderKind,

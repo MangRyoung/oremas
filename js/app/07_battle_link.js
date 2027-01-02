@@ -693,23 +693,45 @@
     const base = (t.pickN || {})[pickSlot(t, twoPids(t).length)] || t.twoPick0 || t.twoPick;
     return base ? { o: [...(base.o || [])], c: [...(base.c || [])] } : null;
   }
-  /* 단추 한 번에 한 칸씩: 6체 → 2체(각성체만) → 2체(서브 ① 로 교체) → 2체(서브 ② 로 교체) → 6체 */
+  /* 01-02 파편 「메인 빠지는 예외적인 경우라 전위 안 빠짐」 · 망령 「경고만 울리고 할 수 있겐 해둬」: 메인 각성체(각성 (대가) = awaken 'free')도 뺄 수 있고, 막지 않고 알리기만 한다.
+     mainOut = 그 편성에서 빠진 메인의 id (미참여거나 메인이 들어 있으면 빈 글) */
+  function mainOut(t, ids) {
+    const ms = roster().mons || {};
+    if (!ids.length) return '';
+    return ((t && t.pids) || []).find(id => ms[id] && ms[id].awaken === 'free' && !ids.includes(id)) || '';
+  }
+  const mainOutText = id => josa(`메인 각성체 ${roster().mons[id].name}이(가) 빠진 편성이다. 예외로 허락된 경우만 쓴다`);
+  /* 메인 대신 서브를 데려가는 2체. 휴대폰에서 직접 짠 편성과 같은 꼴(team)로 적힌다 */
+  function noMainPids(t, sub) {
+    const ms = roster().mons || {};
+    return (t.pids || []).filter(id => ms[id] && (id === sub || (ms[id].awaken && ms[id].awaken !== 'free')));
+  }
+  function noMainSubs(t) {
+    return twoSubs(t).filter(id => noMainPids(t, id).length === 2 && mainOut(t, noMainPids(t, id)));
+  }
+  /* 단추 한 번에 한 칸씩: 6체 → 2체(각성체만) → 2체(보조 각성체를 서브 ① · ② 로 교체) → 2체(메인을 서브 ① · ② 로 교체) → 6체 */
   function twoNext(t) {
-    const S = twoSubs(t);
-    if (teamOf(t)) return { on: false, sub: '' };
+    const off = { on: false, sub: '' };
+    const team = teamOf(t);
+    const swaps = noMainSubs(t).map(sub => ({ on: true, sub, noMain: true }));
+    if (team) {
+      const now = swaps.findIndex(x => noMainPids(t, x.sub).join() === team.join());
+      return (now >= 0 && swaps[now + 1]) || off;
+    }
     if (!t.two) return { on: true, sub: '' };
+    const S = twoSubs(t);
     const k = S.indexOf(t.twoSub);
-    return k + 1 < S.length ? { on: true, sub: S[k + 1] } : { on: false, sub: '' };
+    return k + 1 < S.length ? { on: true, sub: S[k + 1] } : swaps[0] || off;
   }
   function twoLabel(t) {
     const team = teamOf(t);
-    if (team) return team.length ? `${team.length}체` : '미참여';
+    if (team) return team.length ? `${team.length}체${mainOut(t, team) ? ' · 메인 없이' : ''}` : '미참여';
     if (!t.two) return t.pids && t.pids.length > 6 ? `${t.pids.length}체` : '6체';
     const m = t.twoSub && (roster().mons || {})[t.twoSub];
     return m ? `2체 · 서브 ${m.name}` : '2체';
   }
   const TWO_TITLE =
-    '미사그 대학: 누를 때마다 6체 → 2체(각성체만) → 2체(서브 각성체 대신 서브) 차례로. 4식 · 6령은 제작기 「2체 기준」에서 고른 것. 휴대폰 「파티」에서 직접 짠 편성이면 누를 때 전부로 돌아간다';
+    '미사그 대학: 누를 때마다 6체 → 2체(각성체만) → 2체(서브 각성체 대신 서브) → 2체(메인 대신 서브) 차례로. 4식 · 6령은 제작기 「2체 기준」에서 고른 것. 휴대폰 「파티」에서 직접 짠 편성이면 누를 때 전부로 돌아간다';
   /* 12-21 슬라임 「2체 뽑기는 여전히 각성체만 됨」: 「서브」 표시가 생기기 전에 불러온 방 시트에는 서브가 없다 —
      서브가 하나도 없으면 제작기에서 서브 표시만 받아 와 방 시트에 적는다(시트의 다른 값은 그대로) */
   async function pullSubs(tid) {
@@ -735,7 +757,7 @@
     if (noSub && (ST.role === 'gm' || tid === ST.seat)) await pullSubs(tid);
     const t = roster().trainers[tid];
     const n = twoNext(t);
-    const ok = await setTwo(tid, n.on, n.sub);
+    const ok = n.noMain ? await setNoMain(tid, n.sub) : await setTwo(tid, n.on, n.sub);
     if (ok && t.two && !teamOf(t) && !n.on && !twoSubs(t).length)
       toast(`${t.name} — 6체 기준 · 제작기에서 「서브」로 체크한 포켓몬이 없어 서브 교체는 건너뛰었다`);
     return ok;
@@ -778,6 +800,15 @@
     }
     return !!v;
   }
+  async function setNoMain(tid, sub) {
+    const t = roster().trainers[tid];
+    if (!ownTrainer(tid)) return false;
+    const team = noMainPids(t, sub);
+    if (!(await saveTeam(tid, Object.assign({}, t, { two: true, twoSub: '', team })))) return false;
+    toast(`⚠ ${t.name} — ${mainOutText(mainOut(t, team))}`);
+    renderScene();
+    return true;
+  }
   function ownTrainer(tid) {
     if (ST.role === 'gm' || tid === ST.seat) return true;
     toast('내 트레이너만 바꿀 수 있다');
@@ -812,7 +843,8 @@
     if (!(await saveTeam(tid, next))) return false;
     const what = team.length ? `${team.length}체 편성 (${team.map(id => roster().mons[id].name).join(' · ')})` : '미참여';
     sysLog(`${t.name} — ${what}`, 'battle');
-    toast(`${t.name} — ${team.length ? team.length + '체로 정했다' : '이번엔 미참여'}`);
+    const out = mainOut(t, team);
+    toast(out ? `⚠ ${t.name} — ${mainOutText(out)}` : `${t.name} — ${team.length ? team.length + '체로 정했다' : '이번엔 미참여'}`);
     renderScene();
     return true;
   }

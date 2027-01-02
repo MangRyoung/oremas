@@ -125,7 +125,11 @@ window.OM_PHTEAM = (() => {
       .join('');
     return `<section class="pht-sec"><h4>데려갈 포켓몬 <b>${D.team.length}<small> / ${ids.length}체</small></b></h4>
    ${ids.length ? `<div class="pht-seg">${quick}</div><div class="pht-mons">${ids.map(tile).join('')}</div>` : '<p class="pht-none">시트에 포켓몬이 없다</p>'}
-   ${D.team.length ? '' : '<p class="pht-note">아무도 안 데려간다. 배틀 불러오기와 던전 조우에서 빠지고, 파티 공용 4식 · 6령에도 안 낀다.</p>'}${battleNote(t)}</section>`;
+   ${D.team.length ? '' : '<p class="pht-note">아무도 안 데려간다. 배틀 불러오기와 던전 조우에서 빠지고, 파티 공용 4식 · 6령에도 안 낀다.</p>'}${mainNote(t)}${battleNote(t)}</section>`;
+  }
+  function mainNote(t) {
+    const out = A().mainOut(t, D.team);
+    return out ? `<p class="pht-note warn">⚠ ${esc(A().mainOutText(out))}</p>` : '';
   }
   /* 배틀에는 불러올 때의 사본이 올라가 있어 편성을 바꿔도 그대로다 */
   function battleNote(t) {

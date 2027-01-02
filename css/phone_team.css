@@ -10,6 +10,7 @@ html:not(#_) .phone-modal .pht h4 b,html:not(#_) .phone-modal .pht h5 b{font-fam
 html:not(#_) .phone-modal .pht h4 small,html:not(#_) .phone-modal .pht h5 small{font-size:12px;font-weight:500;color:var(--pm)}
 html:not(#_) .phone-modal .pht h5{display:flex;align-items:baseline;gap:8px;margin:12px 0 6px;font-family:inherit;font-size:13px;font-weight:600;line-height:1.3;color:var(--pt)}
 html:not(#_) .phone-modal .pht-note,html:not(#_) .phone-modal .pht-none{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--pm)}
+html:not(#_) .phone-modal .pht-note.warn{color:#ffb340;font-weight:700}
 
 /* 한 줄 고르기 (체수 · 지령 종류) */
 html:not(#_) .phone-modal .pht-seg{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--pp)}

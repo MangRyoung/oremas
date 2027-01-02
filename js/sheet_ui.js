@@ -1036,9 +1036,15 @@ window.OM_SHEET_UI = (() => {
       .filter(m => m.sub && !m.awaken)
       .map(m => ({ name: m.name, sum: sockSum([...aw, m]) }))
       .sort((x, y) => y.sum.used - x.sum.used)[0];
+    /* 지금 2체 · 3체로 짜 둔 편성이 있으면 그 줄은 실제로 데려갈 포켓몬으로 센다 */
+    const going = t.two || A().teamOf(t) ? A().twoPids(t) : [];
+    const team = mons.filter(m => going.includes(m.id));
+    const picked = (n, lab, caps) =>
+      going.length === n && team.length === n ? row(lab, `지금 편성 (${team.map(m => m.name).join(' · ')})`, sockSum(team), caps) : null;
     return [
-      row('2체', aw.length ? '각성체' : '각성체가 아직 없다', aw.length ? sockSum(aw) : null, SOCK_CAP1),
-      row('3체', three ? `각성체 + 서브 ${three.name}` : '제작기에서 서브를 고르면 센다', three ? three.sum : null, SOCK_CAP3),
+      picked(2, '2체', SOCK_CAP1) || row('2체', aw.length ? '각성체' : '각성체가 아직 없다', aw.length ? sockSum(aw) : null, SOCK_CAP1),
+      picked(3, '3체', SOCK_CAP3) ||
+        row('3체', three ? `각성체 + 서브 ${three.name}` : '제작기에서 서브를 고르면 센다', three ? three.sum : null, SOCK_CAP3),
       { lab: '6체', used: whole.used, cap: whole.cap, over: whole.over, tip: whole.tip }
     ];
   }
