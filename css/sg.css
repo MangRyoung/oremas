@@ -334,7 +334,7 @@ details.sgb-mods[open]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;fl
 .sgb-card.hen>b em{background:none;color:inherit;font-size:18px;min-width:0;padding:0}
 .sgb-card.hen>b small{margin-left:auto;font-weight:400;font-size:11px;color:var(--mute,#888)}
 .sgb-card.hen>span{-webkit-line-clamp:5}
-/* 밝은 테마가 단추 글꼴 · 굵기를 !important 로 누르므로(tools/theme_light.js lightType) 특기표 칸은 그보다 세게: 본문 글꼴 · 보통 굵기, 가진 특기만 굵게 */
+/* 밝은 테마가 단추 글꼴 · 굵기를 !important 로 누르므로(tools/themes.js) 특기표 칸은 그보다 세게: 본문 글꼴 · 보통 굵기, 가진 특기만 굵게 */
 .sgb-skills button[data-skill][data-skill]{font-family:var(--font,inherit)!important;font-weight:400!important}
 .sgb-skills button[data-skill][data-skill].own{font-weight:700!important}
 .sgb-item.none{opacity:.55}
