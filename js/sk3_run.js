@@ -129,15 +129,17 @@ window.OM_SK3R = (() => {
         s.on = p.v ? 1 : 0;
         lines.push(`세 칸 규칙 ${s.on ? '켬 — 부상 단계가 나빠지면 4식 · 6령 대신 카드 1장을 버린다' : '끔'}`);
         break;
+      /* 01-02 망령 「PL도 시트대로 채우기 할 수 있게 해둬」: 플레이어는 자기 칸만. 부상으로 버려야 할 장수는 GM 이 채울 때만 지운다 · 되살아난 카드 수를 기록에 남긴다 */
       case 'fill': {
-        if (!isGm) return { err: 'GM 만' };
         const ids = (p.tids || []).filter(id => trs()[id]);
         if (!ids.length) return { err: '채울 사람이 없다' };
+        if (!ids.every(own)) return { err: '자기 칸만' };
+        const spent = ids.reduce((n, id) => n + K.filter(([k]) => slot(id, k) && !slot(id, k).on).length, 0);
         for (const id of ids) {
           s.h[id] = fromSheet(id);
-          delete s.owe[id];
+          if (isGm) delete s.owe[id];
         }
-        lines.push(`시트대로 채움 — ${ids.map(nm).join(' · ')}`);
+        lines.push(`시트대로 채움 — ${ids.map(nm).join(' · ')}${spent ? ` (쓴 카드 ${spent}장도 되돌아옴)` : ''}`);
         break;
       }
       case 'add': {
@@ -350,6 +352,8 @@ window.OM_SK3R = (() => {
 
   /* ---------- 창 ---------- */
   const V = { open: false, pick: null, hash: '' };
+  const fillBtn = tid =>
+    `<button class="btn xs" data-s3="refresh" data-t="${esc(tid)}" title="시트의 네 칸대로 다시 채운다 — 쓴 카드도 되돌아온다">시트대로 채우기</button>`;
   function rowHTML(tid) {
     const s = S3();
     const h = (s.h || {})[tid] || {};
@@ -371,14 +375,14 @@ window.OM_SK3R = (() => {
               : '';
       return `<div class="s3c k-${k}${on ? '' : ' off'}"><span class="s3k">${lab}${x && x.from ? ` <small>← ${esc(x.from === tid ? '내 예비' : nm(x.from))}</small>` : ''}</span>${x ? `<button type="button" class="s3card" data-s3v="${esc(x.n)}">${card(x.n, {})}${on ? '' : `<em class="s3st">${x.mv ? '예비로 보냄' : '버림'}</em>`}</button>` : `<div class="s3card empty">${k === 'r' ? '비어 있음' : '빈 칸'}</div>`}${btns}</div>`;
     };
-    return `<div class="s3row${tid === ST().seat ? ' me' : ''}"><div class="s3who"><b>${esc(nm(tid))}</b><span class="s3inj i${inj}">${STEP[inj]}</span><span class="small dim">${K.filter(([k]) => (h[k] || {}).on).length} / 4장</span>${owe ? `<span class="s3owe">⚠ ${owe}장 버려야 함</span>` : ''}${gm() ? `<span class="sp"></span><button class="btn xs ghost" data-s3="refresh" data-t="${esc(tid)}" title="시트의 네 칸대로 다시">시트대로</button><button class="btn xs ghost" data-s3="remove" data-t="${esc(tid)}" title="이 사람을 카드 창에서 뺀다">빼기</button>` : ''}</div>
+    return `<div class="s3row${tid === ST().seat ? ' me' : ''}"><div class="s3who"><b>${esc(nm(tid))}</b><span class="s3inj i${inj}">${STEP[inj]}</span><span class="small dim">${K.filter(([k]) => (h[k] || {}).on).length} / 4장</span>${owe ? `<span class="s3owe">⚠ ${owe}장 버려야 함</span>` : ''}${mine ? `<span class="sp"></span>${fillBtn(tid)}` : ''}${gm() ? `<button class="btn xs ghost" data-s3="remove" data-t="${esc(tid)}" title="이 사람을 카드 창에서 뺀다">빼기</button>` : ''}</div>
    <div class="s3cells">${K.map(cell).join('')}</div></div>`;
   }
   /* 11-04 19:46 망령 「(배틀 칸) 카드 눌렀을 때 UI 는 지금 룰로 — 큰 창 · 코스트 필요 없다」: 한 사람 칸만 보는 작은 창 (openOne) */
   function oneHTML(tid) {
     const s = S3();
     const inn = !!(s.h || {})[tid];
-    return `${inn ? rowHTML(tid) : `<p class="dim" style="margin:10px 0">${esc(nm(tid))} — 아직 카드 칸이 없다 (GM 이 🗝 카드 창에서 「시트대로 채우기」)</p>`}<div class="small dim" style="margin-top:6px">배틀 카드는 자기 포켓몬에게만 · 쓰면 버림 · 부상 한 단계마다 1장 버림 · 전체 창은 「🗝 전체」</div>`;
+    return `${inn ? rowHTML(tid) : `<p class="dim" style="margin:10px 0">${esc(nm(tid))} — 아직 카드 칸이 없다 ${gm() || tid === ST().seat ? fillBtn(tid) : ''}</p>`}<div class="small dim" style="margin-top:6px">배틀 카드는 자기 포켓몬에게만 · 쓰면 버림 · 부상 한 단계마다 1장 버림 · 전체 창은 「🗝 전체」</div>`;
   }
   function bodyHTML() {
     if (V.only) return oneHTML(V.only);
@@ -396,7 +400,9 @@ window.OM_SK3R = (() => {
     <button class="btn sm pri" data-s3="fill" title="던전 일행(없으면 네 칸이 있는 PL 시트)을 시트의 네 칸대로 채운다 — 던전에 들어설 때">시트대로 채우기</button>
     <select data-s3add><option value="">＋ 참가자</option>${others.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select>
     ${ids.length ? '<button class="btn sm ghost" data-s3="clear">모두 비우기</button>' : ''}</div>`
-      : '';
+      : T[ST().seat] && !ids.includes(ST().seat)
+        ? `<div class="s3top"><span>내 카드 칸이 아직 비어 있다</span>${fillBtn(ST().seat)}</div>`
+        : '';
     const res = `<div class="s3res"><b>예비 덱</b> <span class="small">일행 예비 칸 ${R.length}장 — 체크 ${cnt('c')} · 던전 ${cnt('d')} · 배틀 ${cnt('b')}</span>${R.length ? `<span class="small dim"> · ${R.map(x => `「${esc(x.n)}」(${esc(nm(x.tid))})`).join(' ')}</span>` : ''}</div>`;
     const rule = `<details class="s3rule"><summary class="small">규칙 한눈에</summary><ul class="small">
     <li>트레이너마다 <b>체크 · 던전 · 배틀 한 장씩 + 예비 한 장</b>. 일행의 예비 칸을 모은 것이 예비 덱.</li>
@@ -408,7 +414,7 @@ window.OM_SK3R = (() => {
     const view = ids.length
       ? `<button class="btn sm ghost s3size" data-s3="size" title="카드를 누르면 크게 볼 수 있다">${small() ? '▣ 카드 크게' : '▦ 카드 작게 (한 화면에 여럿)'}</button>`
       : '';
-    return `${top}${view}${rule}<div class="s3rows">${ids.length ? ids.map(rowHTML).join('') : `<p class="dim" style="margin:14px 0">${G ? '아직 참가자가 없다 — 「시트대로 채우기」를 누르면 던전 일행(없으면 네 칸이 있는 PL 시트)을 시트의 네 칸대로 채운다.' : 'GM 이 아직 카드를 나눠 주지 않았다.'}</p>`}</div>
+    return `${top}${view}${rule}<div class="s3rows">${ids.length ? ids.map(rowHTML).join('') : `<p class="dim" style="margin:14px 0">${G ? '아직 참가자가 없다 — 「시트대로 채우기」를 누르면 던전 일행(없으면 네 칸이 있는 PL 시트)을 시트의 네 칸대로 채운다.' : '아직 카드를 채운 사람이 없다.'}</p>`}</div>
    ${ids.length ? res : ''}${log.length ? `<div class="s3log"><b class="small">기록</b>${log.map(x => `<div class="small"><span class="dim">${new Date(x.at).toTimeString().slice(0, 5)}</span> ${esc(x.t)}</div>`).join('')}</div>` : ''}`;
   }
   /* 12-23 망령 「진행 좀 편해진거야? — 그것도 보고 개선할거 해둬」: 카드가 커서 한 화면에 한 사람만 보였다 —

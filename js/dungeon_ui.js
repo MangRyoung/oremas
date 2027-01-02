@@ -391,7 +391,7 @@ window.OM_DG_UI = (() => {
     const R3 = window.OM_SK3R;
     if (R3 && R3.usesSlots(tid)) {
       const n = R3.heldOf(tid);
-      const tip = `은열쇠 카드 (체크 · 던전 · 배틀 · 예비)\n${n == null ? '아직 나눠 받지 않았다 — GM 이 은열쇠 카드 창에서 「시트대로 채우기」' : `들고 있는 것 ${n} / 4장`}`;
+      const tip = `은열쇠 카드 (체크 · 던전 · 배틀 · 예비)\n${n == null ? '아직 채우지 않았다 — 은열쇠 카드 창에서 「시트대로 채우기」' : `들고 있는 것 ${n} / 4장`}`;
       const body = `🗝<b>${n == null ? '-' : n}</b>`;
       return me
         ? `<button type="button" class="dgpt-card-b${n ? '' : ' none'}" data-dgcard="${H(tid)}" title="${H(tip)}">${body}</button>`
@@ -868,13 +868,14 @@ window.OM_DG_UI = (() => {
   };
   /* 커서를 올리면 뜨는 설명 (js/tip.js OM_TIP — data-th 가 제목) */
   const say = (name, text) => `data-th="${H(name)}" title="${H(text)}"`;
-  /* → {top: 장소 · 경계도 · 기척, cmd: 누르는 것(방 이벤트 · 이어진 길 · GM 줄)} */
+  /* → {top: 장소 · 경계도 · 기척 · 방 이벤트(01-02 망령 「체크랑 경계도랑 왜 띄워놨어」), cmd: 이어진 길 · GM 줄} */
   function rpHudHTML(d) {
     const r = R(d)[d.at],
       isGm = gm();
     const e = encLive(r, isGm) ? encOf(r) : null;
+    const foes = e && e.t ? e.ms.map(m => m.name).join(' · ') || e.t.name : '';
     const enc = e
-      ? `<div class="dgrp-enc${r.eh ? ' hid' : ''}"><b>⚠ 야생 포켓몬의 기척</b>${isGm ? `<small>${e.t ? H(e.ms.map(m => m.name).join(' · ') || e.t.name) : '(시트에 없는 무리)'}${r.eh ? ' · 플레이어에게 숨김' : ''}</small><button type="button" data-rpdg="enc">⚔ 배틀</button>` : ''}</div>`
+      ? `<div class="dgrp-enc${r.eh ? ' hid' : ''}"><b>⚠ 야생 포켓몬의 기척</b>${isGm ? `<small>${H(foes || '(시트에 없는 무리)')}${r.eh ? ' · 플레이어에게 숨김' : ''}</small>${isNarrow() ? '<button type="button" data-rpdg="enc">⚔ 배틀</button>' : ''}` : ''}</div>`
       : '';
     const ev = [];
     if (r && r.cl && (r.cs || isGm))
@@ -896,7 +897,7 @@ window.OM_DG_UI = (() => {
     if (!isGm && allSeen(d).length)
       ev.push(`<button type="button" data-rpdg="all" ${say('던전 효과', '공개된 미궁 포텐셜 · 필드 효과를 본다.')}>⛰ 던전 효과</button>`);
     const evH = ev.length ? `<div class="dgrp-ev">${ev.join('')}</div>` : '';
-    return { top: hudHTML(d, false) + enc, cmd: evH + exitsHTML(d, isGm) + (isGm && r ? gmRowHTML(d, r, !!e) : '') };
+    return { top: hudHTML(d, false) + enc + evH, cmd: exitsHTML(d, isGm) + (isGm && r ? gmRowHTML(d, r, foes) : '') };
   }
   /* 12-23 망령 「진행 좀 편해진거야? — 그것도 보고 개선할거 해둬」: GM 이 방을 처리하려고 던전 탭을 오가지 않게 —
      무대 HUD 맨 아래에 GM 줄(방 메모 · 클리어 · 주변 밝히기 · 배틀 무대로 · 경계도). 경계도 단추들은 「경계 ▾」 를 눌러야 펴진다(줄이 길어지지 않게). PL 화면에는 없다 */
@@ -909,7 +910,7 @@ window.OM_DG_UI = (() => {
     ['al', '-5', '', '−5', '경계도를 조금 내린다.']
   ];
   /* 01-02 망령 「GM 명령어도 좀 아래로 배치해서 스탠딩 안가리게 · 뭐가 무슨 기능인지 커서 올리면 설명」: 무대 왼쪽 아래에 세로로, 단추마다 설명 */
-  function gmRowHTML(d, r, hasEnc) {
+  function gmRowHTML(d, r, foes) {
     const memo = String(r.m || '').trim();
     const B = (a, v, w, txt, tip, cls) =>
       `<button type="button" data-rpdg="act" data-a="${a}" data-v="${H(v)}" data-w="${H(w)}" class="${cls || ''}" ${say(txt, tip)}>${txt}</button>`;
@@ -925,9 +926,10 @@ window.OM_DG_UI = (() => {
       nbrs(d, d.at).some(id => !R(d)[id].s)
         ? B('nav', '', '', '📡 주변 밝히기', '이 방과 이어진 안개 속 방을 플레이어 지도에 드러낸다. 일행은 움직이지 않는다.')
         : '',
-      hasEnc
-        ? ''
-        : B('enc', 'battle', '', '⚔ 배틀 무대로', '모두의 화면을 배틀 탭으로 넘긴다. 야생은 불러오지 않으니 상대는 배틀 탭에서 직접 올린다.'),
+      /* 01-02 망령 「배틀 무대로는 몬스터 배치해둔 방이면 곧바로 세팅되게」: 야생을 둔 방에서는 이 단추가 조우 배틀을 차린다 (act 의 enc · battle) */
+      foes
+        ? B('enc', 'battle', '', '⚔ 배틀 무대로', `이 방에 둔 야생과 일행을 배틀에 올리고 모두의 화면을 배틀로 넘긴다.\n상대: ${foes}`)
+        : B('enc', 'battle', '', '⚔ 배틀 무대로', '이 방에는 둔 야생이 없다(또는 이미 처리했다). 화면만 배틀 탭으로 넘기니 상대는 직접 올린다.'),
       has.mqs || has.fes
         ? `<button type="button" data-rpdg="all" ${say('던전 효과', '미궁 포텐셜(야생 쪽 고유)과 필드 효과를 보고, 플레이어에게 공개하거나 숨긴다.')}>⛰ 던전 효과${shut ? ' · 비공개 ' + shut : ''}</button>`
         : '',
@@ -1734,6 +1736,8 @@ window.OM_DG_UI = (() => {
       }
       if (v === 'wild') return startEnc(d);
       if (v === 'battle') {
+        const e = encLive(r, true) && encOf(r);
+        if (e && e.t) return startEnc(d);
         notice(head + '⚔ 조우! 배틀을 시작한다.');
         await A().set(['scene'], 'battle');
         try {

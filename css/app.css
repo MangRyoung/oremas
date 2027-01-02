@@ -5183,6 +5183,7 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .skbkc{display:flex;flex-wrap:wrap;gap:6px}
 .skbkc .skhc{min-height:44px;width:auto;min-width:80px;padding:4px 8px;position:relative;cursor:pointer}
 .skbkc .skhc em{position:static;align-self:flex-start;margin-top:2px}
+.skbkc .skhc:is([data-bk3],[data-s3open]){--hc:var(--yel2,#f0c84a)}.skbkc .skhc:is([data-bk3],[data-s3open]) em{background:none;color:inherit;padding:0;opacity:.85}.skbkc .skhc:disabled{opacity:.45;cursor:not-allowed;transform:none}
 
 /* ---------- 11-02 망령 「좌우 분리」 (방 토글 rp.dsplit) — 말풍선은 말하는 스탠딩 바로 옆(js 가 left 를 정함), 가운데 자리는 안 쓰고 좌우를 조금 안쪽으로 ---------- */
 @media (min-width:761px){
