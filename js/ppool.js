@@ -294,10 +294,10 @@ window.OM_PPOOL = (() => {
       ? `<div class="pp-mix">나가 있는 사람: ${names(s.members)}${away}</div>`
       : '<div class="pp-mix">4식 · 6령은 같이 배틀이나 던전에 나간 사람끼리만 합쳐진다</div>';
   }
-  /* 파티 한 덩어리 전부 (opt.only = 'ord' | 'mon') */
+  /* 파티 한 덩어리 전부 (opt.only = 'ord' | 'mon' · opt.here = 나가 있는 사람만 — 01-02 망령 「구경은 왜 뜨는데」: 던전에서 연 창에 코드만 같은 셰리가 끼었다) */
   function html(code, opt) {
     opt = opt || {};
-    const s = stat(code, opt.me);
+    const s = Object.assign({}, stat(code, opt.me), opt.here ? { away: [] } : null);
     if (!s.n) return '<div class="pp-empty">이 방 코드의 파티원이 없다</div>';
     return `<div class="pp">${opt.only === 'mon' ? '' : mixHTML(s) + ordHTML(s, 'order') + ordHTML(s, 'command')}${opt.only === 'ord' ? '' : monHTML(s)}</div>`;
   }

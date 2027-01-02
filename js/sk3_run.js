@@ -344,6 +344,9 @@ window.OM_SK3R = (() => {
     return `${nm(tid)} — 은열쇠 카드 ${n}장 버려야 한다 (본인이 고른다 · 🗝 카드 창)`;
   }
   const ruleOn = () => !!S3().on;
+  /* 01-02 카렌 「체크를 눌러서 뜬 창 아래의 은열쇠가 시트 칸과 다르다」: 규칙을 안 켠 방이라 예전 임시 덱의 손패가 나왔다 —
+     시트에 네 칸을 짜 둔 사람은 규칙을 켜기 전에도 예전 덱 대신 이 창을 쓴다 */
+  const usesSlots = tid => ruleOn() || Object.values((trs()[tid] || {}).sk3 || {}).some(Boolean);
 
   /* ---------- 창 ---------- */
   const V = { open: false, pick: null, hash: '' };
@@ -618,5 +621,5 @@ window.OM_SK3R = (() => {
       };
     startDraw();
   }
-  return { open, openOne, heldOf, absorb, onInjury, ruleOn, run, members };
+  return { open, openOne, heldOf, absorb, onInjury, ruleOn, usesSlots, run, members };
 })();

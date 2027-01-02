@@ -2689,7 +2689,7 @@ ${penFields('fail', X)}</div></div>
     <div class="skres2"><span class="skstat" style="border-bottom-color:${STEPC[k.inj]}"><small>상태</small><b>${STEP[k.inj]}</b></span><span class="skstat"><small>묘수</small><b>${mm ? mm - k.myosu + '/' + mm : '—'}</b></span><span class="skstat"><small>초상 능력</small><b>${sm ? sm - k.sup + '/' + sm : '—'}</b></span>${tough(t) ? '<span class="skstat"><small>강인함</small><b>○</b></span>' : ''}</div></div>
    ${k.inj === 1 ? `<div class="small ${tough(t) ? 'dim' : 'warn'}" style="margin:4px 0">부상 — ${tough(t) ? '강인함으로 판정 패널티 없음' : '모든 판정 −' + C.injPen}</div>` : k.inj === 2 ? '<div class="small warn" style="margin:4px 0">중상 — 모든 판정 불리 (두 번 굴려 낮은 값)</div>' : ''}
    ${compCard}
-   ${s3on() ? ekHtml(tid, O, free, mine, repR) : bkHtml(tid, O, free, mine, repR)}
+   ${s3on() ? ekHtml(tid, O, free, mine, repR) : R3() && R3().usesSlots(tid) ? s3OffHtml(t) : bkHtml(tid, O, free, mine, repR)}
    ${`
    <div class="skcard ${free ? '' : 'hit'}"><div class="skoffer">${free ? freeHead(tid, O, O0, mine) : `<div class="skot">${esc(O.label || '스킬 체크')}</div><div class="skos">${offerSummary(O)}</div>${penLine(O.pen)}${isRep(O) && (O.ids || []).length > 1 ? `<div class="skwho2 rep"><b>${WHO_KO[O.who]}</b> ${rr ? `— 대표 ${esc(rn)} 가 굴렸다` : O.who === 'rand' ? `— ${esc(pickN(O))} 이(가) 뽑혔다 · 그 사람만 굴리고 결과가 모두의 결과` : '— 대상 중 먼저 굴린 한 명의 결과가 모두의 결과 · 실패 대가도 그 사람에게 한 번'}</div>` : (O.ids || []).length > 1 ? '<div class="skwho2"><b>다같이</b> — 대상 모두가 한 번씩 굴린다</div>' : ''}`}${O.npc ? '' : ladder(free && mine ? mine.target : O.target, mine ? mine.total : repR && !repR.pend ? repR.total : null, mine ? mine.ri : repR && !repR.pend ? repR.ri : null)}</div>
     ${
@@ -2858,6 +2858,7 @@ ${penFields('fail', X)}</div></div>
     };
     bindHand();
     md.querySelectorAll('[data-cover]').forEach(b => (b.onclick = () => cover(b.dataset.cover, b.dataset.mid)));
+    md.querySelectorAll('[data-s3open]').forEach(b => (b.onclick = () => R3().open()));
     md.querySelectorAll('[data-ek]').forEach(b => (b.onclick = () => ekGive(tid, O, b.dataset.ek, ($('#sk_ekto', md) || {}).value || tid)));
     md.querySelectorAll('[data-calm]').forEach(b => (b.onclick = () => calmReroll(tid, b.dataset.calm)));
     md.querySelectorAll('[data-muri]').forEach(b => (b.onclick = () => muriTake(b.dataset.muri, b.dataset.by)));
@@ -2935,6 +2936,11 @@ ${penFields('fail', X)}</div></div>
     );
     A().closeModal();
     setTimeout(() => openPlayer(tid), 250);
+  }
+  /* 시트에 네 칸은 있는데 방에서 아직 세 칸 규칙을 안 켰을 때 (sk3_run usesSlots) */
+  function s3OffHtml(t) {
+    const names = Object.values(t.sk3).filter(Boolean);
+    return `<div class="skcard skbkbox"><div class="sec" style="margin:0">🗝 은열쇠 <span class="note">시트: ${names.map(n => `『${esc(n)}』`).join(' ')}</span></div><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small dim">아직 나눠 받지 않았다 — GM 이 은열쇠 카드 창에서 「세 칸 규칙」을 켜고 「시트대로 채우기」를 누르면 쓸 수 있다</span>${gm() ? '<button type="button" class="btn xs pri" data-s3open>🗝 카드 창 열기</button>' : ''}</div></div>`;
   }
   /* ----- 11-05 은열쇠 세 칸 효과 카드 칸 (굴리기 전) ----- */
   function ekHtml(tid, O, free, mine, repR) {

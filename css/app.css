@@ -4459,24 +4459,33 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .rpstage .dgrp-pt .dgpt-tog{display:block;width:100%;text-align:left;font:700 11px/1 var(--head);letter-spacing:.14em;padding:5px 8px;background:transparent;border:0;color:var(--dg-acc,#f0c84a);cursor:pointer}
 .rpstage .dgrp-pt.min{width:auto}.rpstage .dgrp-pt.min .dgpt-body{display:none}
 .dgpt-body{padding:0 8px 7px;display:flex;flex-direction:column;gap:6px;max-height:38vh;overflow:auto}
-.dgpt-row{display:flex;flex-direction:column;gap:4px}.dgpt-row.mine{cursor:pointer}
-.dgpt-row.mine:hover .dgpt-h b{text-decoration:underline}
-.dgpt-h{display:flex;align-items:center;gap:6px;font-size:12px}.dgpt-h b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
-.dgpt-balls{display:flex;gap:2px;margin-left:auto}
-.dgpt-balls i{width:9px;height:9px;border-radius:50%;background:linear-gradient(#e3101f 0 45%,#111 45% 55%,#f2f2f2 55%);border:1px solid #000}
-.dgpt-balls i.hurt{background:linear-gradient(#ff9a2f 0 45%,#111 45% 55%,#f2f2f2 55%)}
-.dgpt-balls i.ko{background:#555;opacity:.6}
-.dgpt-balls i.w{outline:2px solid var(--dg-acc,#f0c84a);outline-offset:0}
-.dgpt-walk{display:flex;flex-direction:column;gap:3px}
-.dgpt-mon{display:flex;align-items:center;gap:6px}.dgpt-mon.ko{opacity:.5}
+/* 일행 한 사람 = 얼굴 · 이름 · 손패 / 편성 · 동행 → 4식 6령 → 데려온 포켓몬 칸 (01-02 망령 「캐릭터도 안나오고 카드는 제멋대로고」) */
+.dgpt-row{display:flex;flex-direction:column;gap:5px;padding-top:7px;border-top:1px solid rgba(255,255,255,.14)}.dgpt-row.mine{cursor:pointer}
+.dgpt-row:first-child{padding-top:0;border-top:0}
+.dgpt-row.mine:hover .dgpt-who>b{text-decoration:underline}
+.dgpt-h{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:center}
+.dgpt-face{grid-row:1/3;width:40px;height:40px;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:#1b1f2a 50% 0/cover no-repeat;color:#eef2fa;font-size:17px;font-weight:700}
+.dgpt-who{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;line-height:1.25}
+.dgpt-who>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dgpt-tags{display:flex;align-items:center;gap:4px;min-width:0}
+.dgpt-tags button{flex:none;box-sizing:border-box;height:19px;margin:0;padding:0 7px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-size:10.5px;line-height:1;white-space:nowrap;cursor:pointer}
+.dgpt-tags .dgpt-two{opacity:.65}.dgpt-tags .dgpt-two.on{opacity:1;font-weight:700;background:color-mix(in srgb,currentColor 14%,transparent)}.dgpt-tags .dgpt-two[disabled]{cursor:default}
+.dgpt-tags .dgpt-add{border-style:dashed;font-weight:700;opacity:.8}.dgpt-tags .dgpt-add.has{border-style:solid;border-color:var(--dg-acc,#f0c84a);opacity:1}
+.dgpt-walk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.dgpt-mon{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 5px;align-items:center;min-width:0;padding:4px;border:1px solid rgba(255,255,255,.14);border-radius:7px;background:rgba(255,255,255,.05)}.dgpt-mon.ko{opacity:.5}
+.dgpt-mon.w{border-color:var(--dg-acc,#f0c84a);background:rgba(240,200,74,.1)}
+.dgpt-it{grid-column:1/-1;display:flex;align-items:center;gap:3px;min-width:0;font-size:10.5px;line-height:16px}
+.dgpt-it em{min-width:0;overflow:hidden;font-style:normal;text-overflow:ellipsis;white-space:nowrap;opacity:.85}
+.dgpt-it .iico{flex:none;width:16px;height:16px;margin:0;object-fit:contain}
+.dgpt-rest{display:flex;flex-wrap:wrap;gap:4px}
+.dgpt-rest .dgpt-img{cursor:pointer}.dgpt-rest .hurt{border-color:#ff9a2f}.dgpt-rest .ko{filter:grayscale(1);opacity:.5}
+.dgpt-card-b{display:inline-flex;align-items:center;justify-content:center;gap:3px;flex:none;box-sizing:border-box;min-width:38px;height:20px;padding:0 6px;border:1px solid var(--dg-acc,#f0c84a);border-radius:4px;background:rgba(0,0,0,.35);color:inherit;font-size:11px;line-height:1;cursor:pointer}.dgpt-card-b b{color:var(--dg-acc,#f0c84a)}.dgpt-card-b.none{border-color:rgba(255,255,255,.3)}.dgpt-card-b.none b{color:#999}.dgpt-card-b.ro{cursor:default;border-style:dashed}.dgpt-card-b:hover:not(.ro){background:rgba(240,200,74,.18)}
 .dgpt-img{width:32px;height:32px;flex:none;border-radius:6px;background:#1b1f2a center/cover no-repeat;border:1px solid rgba(255,255,255,.2)}
 .dgpt-mi{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.25}
 .dgpt-mi b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dgpt-mi small{font-size:10px;opacity:.8}
 .dgpt-hp{display:block;height:5px;background:#2a2f3c;border-radius:3px;overflow:hidden;margin:2px 0 1px}
 .dgpt-hp i{display:block;height:100%;background:#3ee07a}.dgpt-hp.mid i{background:#ffc93a}.dgpt-hp.low i{background:#ff4d5e}
-.dgpt-add{align-self:flex-start;font-weight:700;font-size:11px;line-height:1;padding:4px 8px;background:transparent;border:1px dashed rgba(255,255,255,.4);color:inherit;cursor:pointer}
-.dgpt-card-b{display:inline-flex;align-items:center;gap:2px;flex:none;font-size:11px;line-height:1;padding:3px 6px;background:rgba(0,0,0,.35);border:1px solid var(--dg-acc,#f0c84a);color:inherit;cursor:pointer;border-radius:4px}.dgpt-card-b b{color:var(--dg-acc,#f0c84a)}.dgpt-card-b.empty{border-color:rgba(255,255,255,.3)}.dgpt-card-b.empty b{color:#999}.dgpt-card-b.ro{cursor:default;border-style:dashed}.dgpt-card-b:hover:not(.ro){background:rgba(240,200,74,.18)}
 .dgpt-ord{display:flex;flex-wrap:wrap;gap:2px 3px;align-items:center;font-size:10px;line-height:1.2}.dgpt-ord i{font-style:normal;font-weight:800;font-size:9px;padding:1px 4px;background:#e3101f;color:#fff;border-radius:2px;margin-right:1px}.dgpt-ord i.c{background:#2f6fe0;margin-left:4px}.dgpt-ord span{padding:1px 4px;background:rgba(255,255,255,.08);border-radius:2px;white-space:nowrap}.dgpt-ord span b{margin-left:2px;color:var(--dg-acc,#f0c84a)}.dgpt-ord span.z{opacity:.4}.dgpt-ord span.z b{color:inherit}
 .dgpt-empty{font-size:11px;opacity:.75;padding:2px 0}
 .dgpt-card .dgpt-list{display:flex;flex-direction:column;gap:8px;margin:4px 0}
@@ -4492,16 +4501,12 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .dgwk-n{font:900 18px/1 var(--head);color:var(--yel2,#f0c84a);min-width:18px;text-align:center}
 .dg-ret{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;font:700 14px/1 var(--head);letter-spacing:.04em;padding:11px 16px;background:#0b0d14;color:var(--yel2,#f0c84a);border:2px solid var(--yel2,#f0c84a);box-shadow:4px 4px 0 #000;cursor:pointer;transform:skewX(-6deg)}
 .dg-ret:hover{background:var(--yel2,#f0c84a);color:#000}
-@media(max-width:760px){.rpstage .dgrp-pt{width:min(210px,100%)}.dgpt-body{max-height:26vh}.dgpt-img{width:26px;height:26px}.rpstage .dgrp-enc{font-size:12px;padding:4px 8px}.dg-ret{bottom:calc(66px + env(safe-area-inset-bottom));font-size:12px;padding:9px 12px}}
+@media(max-width:760px){.rpstage .dgrp-pt{width:min(210px,100%)}.dgpt-body{max-height:26vh}.dgpt-img{width:28px;height:28px}.rpstage .dgrp-enc{font-size:12px;padding:4px 8px}.dg-ret{bottom:calc(66px + env(safe-area-inset-bottom));font-size:12px;padding:9px 12px}}
 /* 왼쪽 위 칸이 대사 상자를 덮지 않게 (rpSync 가 --dlgh 를 잰다) · 동행 둘은 가로로 */
 .rpstage .dgrp-hud{max-height:calc(100% - var(--dlgh,30%) - 22px);min-height:0}
 .rpstage .dgrp-hud>*{flex:none}
 .rpstage .dgrp-hud>.dgrp-pt{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .rpstage .dgrp-pt .dgpt-body{flex:1;min-height:0;max-height:none}
-.rpstage .dgrp-pt .dgpt-walk{flex-direction:row;gap:6px}
-.rpstage .dgrp-pt .dgpt-mon{flex:1 1 0;min-width:0;gap:4px}
-.rpstage .dgrp-pt .dgpt-img{width:26px;height:26px}
-.rpstage .dgrp-pt .dgpt-add{align-self:center;flex:none}
 @media(max-width:760px){.rpstage .dgrp-hud{max-height:calc(100% - var(--dlgh,34%) - 14px)}}
 .dg-ret{left:50%;translate:-50% 0}
 .dg-ed label.dg-chk{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;flex-wrap:wrap}
@@ -4679,8 +4684,9 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .trainer .tn .tnmini{padding:1px 6px;font-size:10px;min-height:0;line-height:1.4}
 .cardtg b{color:var(--yel,#ffd12e);margin-left:2px}.cardtg.none b{color:#999}
 /* 10-26 망령: PT 칸을 오른쪽 지도 아래로 (왼쪽 스탠딩 · 대사창과 겹치던 것) — 지도 + PT 를 한 줄기로 쌓고, 대사창 위에서 멈춘다 */
-.rpstage .dgrp-dock{display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 58px - var(--dlgh,30%) - 10px)}
+.rpstage .dgrp-dock{display:flex;flex-direction:column;gap:8px;max-height:calc(100% - max(58px,var(--btnb,0px) + 6px) - var(--dockb,30%))}
 .rpstage .dgrp-dock>.dg-map3d{flex:none}
+@media (min-width:761px){.rpstage .dgrp-dock:not(.big)>.dg-map3d{max-height:var(--maph,200px)}}
 .rpstage .dgrp-dock .dgrp-ptw{min-height:0;display:flex;flex-direction:column}
 .rpstage .dgrp-dock .dgrp-ptw:empty{display:none}
 .rpstage .dgrp-dock .dgrp-pt{width:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
@@ -4750,13 +4756,13 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .dgme-rk span em{font-style:normal;font-family:var(--mono,monospace);min-width:22px;text-align:center}
 .dgme-rk span.up em{color:var(--ok,#3ee0a1)}.dgme-rk span.dn em{color:var(--red,#ff4a5a)}
 /* 10-26 망령: PT 의 4식/6령 — 합계 + 작은 칩 목록, 칩을 누르면 발동 · 회복 */
-.dgpt-ord.mini{display:flex;flex-direction:column;gap:2px;font-size:9px}
+.dgpt-ord.mini{display:flex;flex-flow:row wrap;gap:3px 10px;font-size:10.5px}
 .dgpt-ord.mini>div{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
-.dgpt-ord.mini i{font-size:9px;padding:0 4px;margin-left:0}
+.dgpt-ord.mini i{min-width:34px;box-sizing:border-box;font-size:10px;padding:1px 4px;margin-left:0;text-align:center}
 .dgpt-ord.mini i b{margin-left:2px;color:#fff}
 .dgpt-ord.mini{cursor:pointer;border-radius:3px}
 .dgpt-ord.mini:hover{outline:1px solid var(--dg-acc,#f0c84a);outline-offset:1px}
-.dgpt-ord.mini span{padding:0 3px;font-size:9px}
+.dgpt-ord.mini span{padding:1px 4px;font-size:10.5px}
 
 .dgoe{display:flex;flex-direction:column;gap:10px;min-width:min(380px,86vw)}
 .dgoe-n b{font-size:28px}
@@ -4960,7 +4966,7 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .pp-hp{display:flex;align-items:center;gap:6px}.pp-hp .mono{font-size:11px;color:var(--fg2);white-space:nowrap;font-family:var(--mono,monospace)}
 .pp-bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.pp-bar i{display:block;height:100%;background:#3ccf6e}
 .pp-bar.yel i{background:#f0c84a}.pp-bar.red i{background:var(--red2)}.pp-bar.dead i{background:transparent}
-.pp-item{font-size:10.5px;color:var(--mute)}.pp-item::before{content:'🎒 '}
+.pp-item{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--mute)}.pp-item:not(:has(.iico))::before{content:'🎒 '}.pp-item .iico{flex:none;width:18px;height:18px;margin:0;object-fit:contain}
 /* 휴대폰 「파티」 화면 */
 .ph-pp{display:flex;gap:6px;padding:6px 12px 4px;font-size:12px}.ph-pp span{flex:1;padding:4px 6px;border:1px solid rgba(255,255,255,.18);border-radius:4px;background:rgba(255,255,255,.04);text-align:center;white-space:nowrap}.ph-pp b{font-family:var(--mono,monospace);font-size:14px;margin:0 2px;color:var(--yel2)}.ph-pp b.z{color:#ff6b6b}
 .ph-ptab{display:flex;gap:4px;padding:4px 12px}.ph-ptab button{flex:1;font:inherit;font-size:12px;padding:5px 0;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:transparent;color:inherit;cursor:pointer}.ph-ptab button.on{background:var(--yel2);color:#111;border-color:var(--yel2);font-weight:700}
@@ -6343,6 +6349,12 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .dg-ed-side input,.dg-ed-side select,.dg-ed-side textarea,.dg-ed-meta input,.dg-ed-meta select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 .dg-ed-side .dg-ed-row{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
 @media(min-width:761px){.dg-ed-grid{grid-template-columns:minmax(0,1fr) 300px}}
+/* 무대 왼쪽 아래: 누르는 것(방 이벤트 · 이어진 길 · GM) 을 세로로 — 가운데 인물을 가리지 않게 (01-02 망령, 높이는 dungeon_ui rpFit 이 --cmdb 로) */
+.rpstage .dgrp-cmd{position:absolute;left:12px;bottom:var(--cmdb,12px);z-index:5;display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:190px;pointer-events:none}
+.rpstage .dgrp-cmd:empty{display:none}
+.rpstage .dgrp-cmd .dgrp-ev{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:5px}
+.rpstage .dgrp-al{display:flex;flex-wrap:wrap;gap:5px}
+.dg-all-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.dg-all-h>b{flex:1;min-width:0}
 /* 12-23: 던전 무대의 「이어진 길」 줄 (GM = 눌러 이동 · PL = 보기만) */
 .rpstage .dgrp-ex{align-items:center}.rpstage .dgrp-ex>small{font-size:11px;font-weight:700;color:#cfd6e4;text-shadow:0 1px 2px #000;letter-spacing:.06em}
 .rpstage .dgrp-ex button,.rpstage .dgrp-ex .dgex-t{font-weight:700;font-size:12px;line-height:1;padding:6px 10px;background:rgba(6,8,14,.86);color:#eef2fa;border:1px solid var(--c,rgba(255,255,255,.28));border-left-width:4px;box-shadow:2px 2px 0 #000;transform:skewX(-6deg)}

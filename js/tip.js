@@ -7,6 +7,7 @@
 window.OM_TIP = (() => {
   const WAIT = 130;
   const AREA = '#scene, .modalbg';
+  const DUNGEON = '.rpstage .dgrp';
   const esc = s =>
     String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -120,11 +121,11 @@ window.OM_TIP = (() => {
     if (now) now.el.setAttribute('title', now.text);
     now = null;
   }
-  /* 배틀맵이 떠 있을 때의 화면과 그 위에 뜬 창에서만 */
+  /* 배틀맵이 떠 있을 때의 화면과 그 위에 뜬 창 · RP 무대의 던전 칸(01-02 망령 「커서 올리면 설명」)에서만 */
   function targetOf(e) {
-    if (e.pointerType !== 'mouse' || !e.target.closest || !document.querySelector('#scene .fgrid')) return null;
+    if (e.pointerType !== 'mouse' || !e.target.closest) return null;
     const el = e.target.closest('[title], [data-th]');
-    return el && el.closest(AREA) ? el : null;
+    return el && el.closest(document.querySelector('#scene .fgrid') ? AREA : DUNGEON) ? el : null;
   }
   /* 12-29 망령 「툴팁이 싫을 수도 있으니 토글로 끄고 킬 수 있게 하자」: 내 설정 「배틀맵 툴팁」 (js/prefs_ui.js, 이 브라우저에만).
      끄면 설명 칸(data-th)은 브라우저 기본 말풍선도 안 뜬다. 단추의 짧은 title 은 예전처럼 브라우저가 띄운다 */

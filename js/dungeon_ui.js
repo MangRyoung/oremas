@@ -171,7 +171,7 @@ window.OM_DG_UI = (() => {
     const draw = () => {
       const el = md.querySelector('#dgPl');
       if (!el) return;
-      el.innerHTML = `<div class="mhead"><h2>파티 현황 <small class="dim">${H(code)}</small></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>${PP().html(code)}`;
+      el.innerHTML = `<div class="mhead"><h2>파티 현황 <small class="dim">${H(code)}</small></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>${PP().html(code, { here: 1 })}`;
     };
     DG.ppDraw = draw;
     draw();
@@ -199,45 +199,61 @@ window.OM_DG_UI = (() => {
     const P = tPids(t);
     return (Array.isArray(t.walk) ? t.walk : []).filter(id => ms[id] && P.includes(id));
   }
-  function ptHTML(d) {
-    const ids = party(d),
-      tr = RO().trainers || {},
+  /* 01-02 망령 「캐릭터도 안나오고 카드는 제멋대로고 동행 이미지도 안뜨고 소지도 안뜨고」: 던전 동행(walk)을 안 골랐으면 스킬 체크 동행(comp)을 보인다 —
+     스킬 체크 쪽 compOf 가 거꾸로 walk 를 빌려 쓰는 것과 짝. 조우 때 나가는 순서는 walkOf 그대로 */
+  function companyOf(tid) {
+    const w = walkOf(tid);
+    if (w.length || !SKU()) return w;
+    const ms = RO().mons || {};
+    const P = tPids((RO().trainers || {})[tid]);
+    return SKU()
+      .tsk(tid)
+      .comp.filter(id => ms[id] && P.includes(id));
+  }
+  const itemsOf = m => [m, ...(m.items2 || [])].map(x => x.item).filter(n => n && n !== '-');
+  const bgOf = src => (src ? `background-image:url('${cssu(src)}')` : '');
+  const PT_FULL = 3; /* 이보다 많이 데려왔으면 동행만 큰 칸, 나머지는 작은 그림 */
+  function ptMonHTML(id, on) {
+    const m = RO().mons[id],
+      h = monHp(m),
+      p = h.c / h.mx,
+      st = Object.keys(m.sheetStates || {}).filter(k => k !== 'Dead' && m.sheetStates[k]);
+    const rkt = rkTxt(m);
+    const items = itemsOf(m);
+    const sub = `${h.dead ? '빈사' : h.c + '/' + h.mx}${st.length ? ' · ' + st.map(stKo).join(' ') : ''}${rkt ? ' · ' + rkt : ''}`;
+    const tip = `${m.name}${on ? ' (동행)' : ''}\n${sub}${items.length ? '\n소지품: ' + items.join(' · ') : ''}`;
+    const it = items.length ? `<span class="dgpt-it">${MK_ITEMICON.html(items[0])}<em>${H(items.join(' · '))}</em></span>` : '';
+    return `<div class="dgpt-mon${h.dead ? ' ko' : ''}${on ? ' w' : ''}" data-pm="${H(id)}" title="${H(tip)}"><span class="dgpt-img" style="${bgOf(m.image)}"></span><span class="dgpt-mi"><b>${H(m.name)}</b><span class="dgpt-hp ${p <= 0.25 ? 'low' : p <= 0.5 ? 'mid' : ''}"><i style="width:${Math.round(p * 100)}%"></i></span><small>${H(sub)}</small></span>${it}</div>`;
+  }
+  function ptMiniHTML(id) {
+    const m = RO().mons[id],
+      h = monHp(m);
+    return `<span class="dgpt-img${h.dead ? ' ko' : h.c < h.mx ? ' hurt' : ''}" data-pm="${H(id)}" style="${bgOf(m.image)}" title="${H(`${m.name}\n${h.dead ? '빈사' : h.c + '/' + h.mx}`)}"></span>`;
+  }
+  function ptRowHTML(tid, n) {
+    const t = RO().trainers[tid],
       ms = RO().mons || {},
-      n = WN(d);
+      pids = tPids(t).filter(id => ms[id]),
+      w = companyOf(tid),
+      me = canWalk(tid);
+    const two =
+      A().twoAble && A().twoAble(t)
+        ? `<button type="button" class="dgpt-two${t.two || A().teamOf(t) ? ' on' : ''}" ${me ? `data-dgtwo="${H(tid)}"` : 'disabled'} title="${H(A().TWO_TITLE)}">${t.two && t.twoSub ? '2체·서브' : H(A().twoLabel(t))}</button>`
+        : '';
+    const src = A().portraitOf(t.name, t.image);
+    const face = `<span class="dgpt-face" style="${bgOf(src)}">${src ? '' : H((t.name || '?').slice(0, 1))}</span>`;
+    const pick =
+      me && !A().sitsOut(t)
+        ? `<button type="button" class="dgpt-add${w.length ? ' has' : ''}" data-walk="${H(tid)}" title="눌러서 동행 포켓몬 고르기 (최대 ${n}체)">${w.length ? `동행 ${w.length}` : '＋ 동행'}</button>`
+        : '';
+    const big = pids.length > PT_FULL ? w : [...w, ...pids.filter(id => !w.includes(id))];
+    const small = pids.filter(id => !big.includes(id));
+    return `<div class="dgpt-row${me ? ' mine' : ''}" ${me ? `data-walk="${H(tid)}"` : ''}><div class="dgpt-h">${face}<div class="dgpt-who"><b title="${H(t.name || '')}">${H(t.name || '')}</b>${cardChip(tid, me)}</div><div class="dgpt-tags">${two}${pick}</div></div>${ordHTML(tid)}${big.length ? `<div class="dgpt-walk">${big.map(id => ptMonHTML(id, w.includes(id))).join('')}</div>` : ''}${small.length ? `<div class="dgpt-rest">${small.map(ptMiniHTML).join('')}</div>` : ''}</div>`;
+  }
+  function ptHTML(d) {
+    const ids = party(d);
     if (!ids.length) return gm() ? '<div class="dgpt-empty">일행이 없다 — 던전 탭 「일행 편성」에서 고른다</div>' : '';
-    return (
-      poolHTML(d) +
-      ids
-        .map(tid => {
-          const t = tr[tid],
-            pids = tPids(t).filter(id => ms[id]),
-            w = walkOf(tid),
-            me = canWalk(tid);
-          const two =
-            A().twoAble && A().twoAble(t)
-              ? `<button type="button" class="dgpt-two${t.two || A().teamOf(t) ? ' on' : ''}" ${me ? `data-dgtwo="${H(tid)}"` : 'disabled'} title="${H(A().TWO_TITLE)}">${t.two && t.twoSub ? '2체·서브' : H(A().twoLabel(t))}</button>`
-              : '';
-          const balls = pids
-            .map(id => {
-              const h = monHp(ms[id]);
-              return `<i class="${h.dead ? 'ko' : h.c < h.mx ? 'hurt' : ''}${w.includes(id) ? ' w' : ''}" title="${H(ms[id].name)} ${h.c}/${h.mx}"></i>`;
-            })
-            .join('');
-          const chips = w
-            .map(id => {
-              const m = ms[id],
-                h = monHp(m),
-                p = h.c / h.mx,
-                st = Object.keys(m.sheetStates || {}).filter(k => k !== 'Dead' && m.sheetStates[k]);
-              const rkt = rkTxt(m);
-              return `<div class="dgpt-mon${h.dead ? ' ko' : ''}" data-pm="${H(id)}" title="눌러서 HP · 상태 · 랭크 고치기"><span class="dgpt-img" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></span><span class="dgpt-mi"><b>${H(m.name)}</b><span class="dgpt-hp ${p <= 0.25 ? 'low' : p <= 0.5 ? 'mid' : ''}"><i style="width:${Math.round(p * 100)}%"></i></span><small>${h.dead ? '빈사' : h.c + '/' + h.mx}${st.length ? ' · ' + H(st.map(stKo).join(' ')) : ''}${rkt ? ' · ' + H(rkt) : ''}</small></span></div>`;
-            })
-            .join('');
-          const add = me && w.length < n && !A().sitsOut(t) ? `<button type="button" class="dgpt-add" data-walk="${H(tid)}">＋ 동행</button>` : '';
-          return `<div class="dgpt-row${me ? ' mine' : ''}" ${me ? `data-walk="${H(tid)}" title="눌러서 동행 포켓몬 고르기 (최대 ${n}체)"` : ''}><div class="dgpt-h"><b>${H(t.name || '')}</b>${two}${cardChip(tid, me)}<span class="dgpt-balls">${balls}</span></div>${ordHTML(tid)}${chips || add ? `<div class="dgpt-walk">${chips}${add}</div>` : ''}</div>`;
-        })
-        .join('')
-    );
+    return poolHTML(d) + ids.map(tid => ptRowHTML(tid, WN(d))).join('');
   }
   /* 10-26 망령: 던전에서도 손패 카드 · 4식 6령 남은 횟수.
     횟수는 배틀에 올라가 있으면 배틀 쪽(쓴 만큼 줄어든 것), 아니면 시트 쪽. 0 인 칸은 흐리게. */
@@ -372,17 +388,28 @@ window.OM_DG_UI = (() => {
     });
   }
   function cardChip(tid, me) {
+    const R3 = window.OM_SK3R;
+    if (R3 && R3.usesSlots(tid)) {
+      const n = R3.heldOf(tid);
+      const tip = `은열쇠 카드 (체크 · 던전 · 배틀 · 예비)\n${n == null ? '아직 나눠 받지 않았다 — GM 이 은열쇠 카드 창에서 「시트대로 채우기」' : `들고 있는 것 ${n} / 4장`}`;
+      const body = `🗝<b>${n == null ? '-' : n}</b>`;
+      return me
+        ? `<button type="button" class="dgpt-card-b${n ? '' : ' none'}" data-dgcard="${H(tid)}" title="${H(tip)}">${body}</button>`
+        : `<span class="dgpt-card-b ro${n ? '' : ' none'}" title="${H(tip)}">${body}</span>`;
+    }
     const D = window.OM_DECK_UI;
     if (!D || !D.handCount) return '';
     const n = D.handCount(tid);
     return me
-      ? `<button type="button" class="dgpt-card-b${n ? '' : ' empty'}" data-dgcard="${H(tid)}" title="손패에서 카드를 쓴다 (던전 · 배틀 밖)">🃏<b>${n}</b></button>`
+      ? `<button type="button" class="dgpt-card-b${n ? '' : ' none'}" data-dgcard="${H(tid)}" title="손패에서 카드를 쓴다 (던전 · 배틀 밖)">🃏<b>${n}</b></button>`
       : n
         ? `<span class="dgpt-card-b ro" title="손패 ${n}장">🃏<b>${n}</b></span>`
         : '';
   }
   /* 카드 쓰기: 구문이 있는 카드는 동행 포켓몬 중 하나를 기준으로 (배틀 밖이라 구문은 효과 글로만 남는다) */
   function useCard(tid) {
+    const R3 = window.OM_SK3R;
+    if (R3 && R3.usesSlots(tid)) return R3.openOne(tid);
     const D = window.OM_DECK_UI;
     if (!D) return;
     D.battleHand(tid, { where: 'dungeon' });
@@ -678,25 +705,63 @@ window.OM_DG_UI = (() => {
     return `<div class="dg-dt-row"><span class="dg-dt-ic" style="background:${t.c}">${t.ic}</span><div class="dg-dt-body"><b>${H(r.n || '')}</b> <small>${t.k}${id === d.st ? ' · 시작' : ''}${isGm && !r.s ? ' · 안개' : ''}</small>${marks.map(x => `<span class="dg-chip">${x}</span>`).join('')}${isGm && r.m ? `<p>${H(r.m)}</p>` : ''}</div></div>`;
   }
   /* 12-05 망령 「던전 칸에서 미궁(고유)랑 필드 효과 못 보는 거 불편해」: 던전 전체에 걸리는 『미궁 포텐셜』(야생 쪽 고유) · 필드 효과 — GM 만 (상세 창 · 던전 안 옆 칸) */
-  function allHTML(d) {
-    const mq = ((d && d.mq) || []).filter(q => q && q.name);
-    const fe = d && feNorm(d.fe);
-    if (!mq.length && !fe) return '';
-    const mqH = mq.length
-      ? `<div class="dg-ev-box"><b>『미궁 포텐셜』 <small>야생 쪽 고유</small></b>${mq.map(q => `<small><b>『${H(q.name)}』</b> ${H(q.eff || '')}</small>`).join('')}</div>`
+  /* 01-02 망령 「필드 효과와 야생 고유는 공개 어떻게 함?」: 둘을 따로 공개한다 — d.mqs · d.fes = 공개함. 공개 전에는 플레이어 화면 어디에도 안 나온다 */
+  const ALL_KIND = { mqs: '미궁 포텐셜', fes: '필드 효과' };
+  const mqOf = d => ((d && d.mq) || []).filter(q => q && q.name);
+  const feTitle = fe => `《${FE_K[fe.type || 0]}/${fe.name}》`;
+  const allHas = d => ({ mqs: mqOf(d).length > 0, fes: !!(d && feNorm(d.fe)) });
+  /* 이 화면의 사람이 볼 수 있는 것: GM 은 전부, 플레이어는 공개한 것만 */
+  function allSeen(d) {
+    const has = allHas(d);
+    return Object.keys(ALL_KIND).filter(k => has[k] && (gm() || d[k]));
+  }
+  const openBtn = (d, k) =>
+    gm()
+      ? `<button type="button" class="btn xs ${d[k] ? 'ghost' : 'pri'}" data-dgopen="${k}" data-did="${H(d.id)}" title="${d[k] ? '플레이어 화면에서 다시 숨긴다' : `${ALL_KIND[k]}의 이름과 효과를 플레이어에게 보이고 채팅에도 알린다`}">${d[k] ? '숨기기' : '👁 공개'}</button>`
       : '';
-    const feEff = fe
-      ? String(fe.eff || '')
+  function allHTML(d) {
+    const seen = allSeen(d);
+    if (!seen.length) return '';
+    const head = (k, t) => `<div class="dg-all-h"><b>${t}</b>${gm() && d[k] ? '<span class="dg-chip on">공개함</span>' : ''}${openBtn(d, k)}</div>`;
+    const mqH = seen.includes('mqs')
+      ? `<div class="dg-ev-box">${head('mqs', '『미궁 포텐셜』 <small>야생 쪽 고유</small>')}${mqOf(d)
+          .map(q => `<small><b>『${H(q.name)}』</b> ${H(q.eff || '')}</small>`)
+          .join('')}</div>`
+      : '';
+    const fe = seen.includes('fes') && feNorm(d.fe);
+    const feH = fe
+      ? `<div class="dg-ev-box">${head('fes', `⛰ 필드 효과 · ${H(feTitle(fe))}`)}<small>${fe.count > 0 ? fe.count + '턴' : '무한'}${fe.loc ? ' · ' + H(fe.loc) : ''} · 조우 배틀 시작 때 야생 쪽이 전개</small>${String(
+          fe.eff || ''
+        )
           .split('\n')
           .filter(z => z.trim())
           .map(z => `<small>${H(z)}</small>`)
-          .join('')
+          .join('')}</div>`
       : '';
-    const feH = fe
-      ? `<div class="dg-ev-box"><b>⛰ 필드 효과 · 《${H(FE_K[fe.type || 0])}/${H(fe.name)}》</b><small>${fe.count > 0 ? fe.count + '턴' : '무한'}${fe.loc ? ' · ' + H(fe.loc) : ''} · 조우 배틀 시작 때 야생 쪽이 전개</small>${feEff}</div>`
-      : '';
-    return `<div class="dg-all">${mqH}${feH}</div>`;
+    return `<div class="dg-all" data-dgall="${H(d.id)}">${mqH}${feH}</div>`;
   }
+  const allById = id => Object.assign({}, all()[id], { id });
+  async function allOpen(did, k) {
+    const d = allById(did);
+    const on = !d[k];
+    if (!gm() || !(await upd({ [P0(did) + k]: on ? 1 : null }))) return;
+    if (!on) return A().toast(`플레이어에게 숨겼다 — ${ALL_KIND[k]}`);
+    const L = k === 'mqs' ? mqOf(d).map(q => `『${q.name}』 ${q.eff || ''}`) : [`${feTitle(feNorm(d.fe))} ${feNorm(d.fe).eff || ''}`];
+    notice(`[${d.n || '던전'}] 👁 ${ALL_KIND[k]} 공개\n${L.join('\n')}`);
+  }
+  function openAll(d) {
+    A().openModal(
+      `<div class="mhead"><h2>던전 효과 <small class="dim">${H(d.n || '던전')}</small></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="dg">${allHTML(d)}</div>`
+    );
+  }
+  /* 공개 단추는 던전 탭 · 상세 창 · 무대의 「던전 효과」 창에 같이 나온다 */
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-dgopen]');
+    if (!b) return;
+    const did = b.dataset.did;
+    await allOpen(did, b.dataset.dgopen);
+    document.querySelectorAll('.modalbg [data-dgall]').forEach(x => (x.outerHTML = allHTML(allById(did))));
+  });
   function openDetail(id) {
     const d = all()[id];
     if (!d) return;
@@ -715,7 +780,7 @@ window.OM_DG_UI = (() => {
       .map(x => `<span class="dg-chip">${x}</span>`)
       .join('');
     A().openModal(
-      `<div class="mhead"><h2>${H(d.n || '이름 없는 던전')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="dg dg-dt"><div>${chips}</div>${isGm ? allHTML(d) : ''}${rooms.length ? detailMapSVG(d, rooms) : ''}<div class="dg-dt-list">${rooms.map(([rid, r]) => detailRowHTML(rid, r, d, isGm)).join('') || '<p class="small dim">아직 공개된 방이 없다.</p>'}</div>${hidden ? `<p class="small dim">안개 속 방 ${hidden}개 — 들어가거나 GM 이 공개하면 보인다.</p>` : ''}</div>`
+      `<div class="mhead"><h2>${H(d.n || '이름 없는 던전')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="dg dg-dt"><div>${chips}</div>${allHTML(allById(id))}${rooms.length ? detailMapSVG(d, rooms) : ''}<div class="dg-dt-list">${rooms.map(([rid, r]) => detailRowHTML(rid, r, d, isGm)).join('') || '<p class="small dim">아직 공개된 방이 없다.</p>'}</div>${hidden ? `<p class="small dim">안개 속 방 ${hidden}개 — 들어가거나 GM 이 공개하면 보인다.</p>` : ''}</div>`
     );
   }
   function idleHTML() {
@@ -801,6 +866,9 @@ window.OM_DG_UI = (() => {
       return false;
     }
   };
+  /* 커서를 올리면 뜨는 설명 (js/tip.js OM_TIP — data-th 가 제목) */
+  const say = (name, text) => `data-th="${H(name)}" title="${H(text)}"`;
+  /* → {top: 장소 · 경계도 · 기척, cmd: 누르는 것(방 이벤트 · 이어진 길 · GM 줄)} */
   function rpHudHTML(d) {
     const r = R(d)[d.at],
       isGm = gm();
@@ -811,46 +879,66 @@ window.OM_DG_UI = (() => {
     const ev = [];
     if (r && r.cl && (r.cs || isGm))
       ev.push(
-        `<button type="button" data-rpdg="clue" class="${r.cs ? '' : 'gmo'}">🔍 ${r.cs ? '단서 보기' : '단서 공개'}${r.cl.t ? ' · ' + H(r.cl.t) : ''}</button>`
+        `<button type="button" data-rpdg="clue" class="${r.cs ? '' : 'gmo'}" ${say(r.cs ? '단서 보기' : '단서 공개', r.cs ? '공개한 단서 카드를 다시 띄운다.' : '이 방의 단서 카드를 모두의 화면에 띄운다. 누르기 전에는 GM 만 안다.')}>🔍 ${r.cs ? '단서 보기' : '단서 공개'}${r.cl.t ? ' · ' + H(r.cl.t) : ''}</button>`
       );
     if (r && r.sk && isGm)
       ev.push(
-        `<button type="button" data-rpdg="sk" class="gmo" title="${H(skSum(r.sk))}">🎲 체크 · ${H(r.sk.label || r.sk.name || r.sk.stat)}</button>`
+        `<button type="button" data-rpdg="sk" class="gmo" ${say('스킬 체크 제시', `이 방에 넣어 둔 체크를 일행에게 내민다.\n${skSum(r.sk)}`)}>🎲 체크 · ${H(r.sk.label || r.sk.name || r.sk.stat)}</button>`
       );
     if (isSafe(r)) {
       const k = rkOf(r);
       ev.push(
         isGm
-          ? `<button type="button" data-rpdg="rest" ${r.ru && !r.rmany ? 'disabled' : ''}>☗ ${k[1]}${r.ru && !r.rmany ? ' (쉼)' : ''}</button>`
+          ? `<button type="button" data-rpdg="rest" ${say('휴식', '휴식 단계를 고르는 창을 연다. 일행의 HP · 상태 · 횟수가 회복된다.')} ${r.ru && !r.rmany ? 'disabled' : ''}>☗ ${k[1]}${r.ru && !r.rmany ? ' (쉼)' : ''}</button>`
           : `<span class="dgev-t">☗ 휴식처 · ${k[1]}${r.ru && !r.rmany ? ' (이미 쉼)' : ''}</span>`
       );
     }
+    if (!isGm && allSeen(d).length)
+      ev.push(`<button type="button" data-rpdg="all" ${say('던전 효과', '공개된 미궁 포텐셜 · 필드 효과를 본다.')}>⛰ 던전 효과</button>`);
     const evH = ev.length ? `<div class="dgrp-ev">${ev.join('')}</div>` : '';
-    return hudHTML(d, false) + enc + evH + exitsHTML(d, isGm) + (isGm && r ? gmRowHTML(d, r, !!e) : '');
+    return { top: hudHTML(d, false) + enc, cmd: evH + exitsHTML(d, isGm) + (isGm && r ? gmRowHTML(d, r, !!e) : '') };
   }
   /* 12-23 망령 「진행 좀 편해진거야? — 그것도 보고 개선할거 해둬」: GM 이 방을 처리하려고 던전 탭을 오가지 않게 —
      무대 HUD 맨 아래에 GM 줄(방 메모 · 클리어 · 주변 밝히기 · 배틀 무대로 · 경계도). 경계도 단추들은 「경계 ▾」 를 눌러야 펴진다(줄이 길어지지 않게). PL 화면에는 없다 */
   const MEMO_CUT = 34;
   const AL_BTNS = [
-    ['enc', 'spot', '', '들켰다 +10'],
-    ['al', '20', '발각', '발각 +20'],
-    ['al', '-10', '몰래 통과', '몰래 −10'],
-    ['al', '5', '', '+5'],
-    ['al', '-5', '', '−5']
+    ['enc', 'spot', '', '들켰다 +10', '야생에게 들켰을 때. 경계도 +10 과 함께 채팅에 「들켰다!」를 알린다.'],
+    ['al', '20', '발각', '발각 +20', '완전히 발각됐을 때. 경계도 +20.'],
+    ['al', '-10', '몰래 통과', '몰래 −10', '들키지 않고 지나갔을 때. 경계도 −10.'],
+    ['al', '5', '', '+5', '경계도를 조금 올린다.'],
+    ['al', '-5', '', '−5', '경계도를 조금 내린다.']
   ];
+  /* 01-02 망령 「GM 명령어도 좀 아래로 배치해서 스탠딩 안가리게 · 뭐가 무슨 기능인지 커서 올리면 설명」: 무대 왼쪽 아래에 세로로, 단추마다 설명 */
   function gmRowHTML(d, r, hasEnc) {
     const memo = String(r.m || '').trim();
-    const B = (a, v, w, txt, cls) =>
-      `<button type="button" data-rpdg="act" data-a="${a}" data-v="${H(v)}" data-w="${H(w)}" class="${cls || ''}">${txt}</button>`;
+    const B = (a, v, w, txt, tip, cls) =>
+      `<button type="button" data-rpdg="act" data-a="${a}" data-v="${H(v)}" data-w="${H(w)}" class="${cls || ''}" ${say(txt, tip)}>${txt}</button>`;
+    const has = allHas(d);
+    const shut = Object.keys(ALL_KIND).filter(k => has[k] && !d[k]).length;
     const L = [
-      memo ? `<span class="dgev-m" title="${H(memo)}">✎ ${H(memo.length > MEMO_CUT ? memo.slice(0, MEMO_CUT) + '…' : memo)}</span>` : '',
-      B('clear', d.at, '', r.c ? '✓ 클리어함 (취소)' : '✓ 클리어', r.c ? 'on' : ''),
-      nbrs(d, d.at).some(id => !R(d)[id].s) ? B('nav', '', '', '📡 주변 밝히기') : '',
-      hasEnc ? '' : B('enc', 'battle', '', '⚔ 배틀 무대로'),
-      alOn(d) ? `<button type="button" data-rpdg="altog" class="${DG.gmAl ? 'on' : ''}">⚠ 경계 ${DG.gmAl ? '▾' : '▸'}</button>` : ''
+      memo
+        ? `<span class="dgev-m" ${say('방 메모 (GM 만 보인다)', memo)}>✎ ${H(memo.length > MEMO_CUT ? memo.slice(0, MEMO_CUT) + '…' : memo)}</span>`
+        : '',
+      r.c
+        ? B('clear', d.at, '', '✓ 클리어함', '이 방을 처리한 것으로 표시해 뒀다. 다시 누르면 취소.', 'on')
+        : B('clear', d.at, '', '✓ 클리어', '이 방을 처리한 것으로 표시한다. 지도에 ✓ 가 붙고 야생의 기척이 사라진다.'),
+      nbrs(d, d.at).some(id => !R(d)[id].s)
+        ? B('nav', '', '', '📡 주변 밝히기', '이 방과 이어진 안개 속 방을 플레이어 지도에 드러낸다. 일행은 움직이지 않는다.')
+        : '',
+      hasEnc
+        ? ''
+        : B('enc', 'battle', '', '⚔ 배틀 무대로', '모두의 화면을 배틀 탭으로 넘긴다. 야생은 불러오지 않으니 상대는 배틀 탭에서 직접 올린다.'),
+      has.mqs || has.fes
+        ? `<button type="button" data-rpdg="all" ${say('던전 효과', '미궁 포텐셜(야생 쪽 고유)과 필드 효과를 보고, 플레이어에게 공개하거나 숨긴다.')}>⛰ 던전 효과${shut ? ' · 비공개 ' + shut : ''}</button>`
+        : '',
+      alOn(d)
+        ? `<button type="button" data-rpdg="altog" class="${DG.gmAl ? 'on' : ''}" ${say('경계도 조절', '경계도를 올리고 내리는 단추를 펴거나 접는다. 100% 가 되면 강제 퇴출.')}>⚠ 경계 ${DG.gmAl ? '▾' : '▸'}</button>`
+        : ''
     ];
-    const al = alOn(d) && DG.gmAl ? AL_BTNS.map(x => B(x[0], x[1], x[2], x[3], 'al')).join('') : '';
-    return `<div class="dgrp-ev dgrp-gm"><small>GM</small>${L.join('')}${al}</div>`;
+    const al = alOn(d) && DG.gmAl ? `<div class="dgrp-al">${AL_BTNS.map(x => B(...x, 'al')).join('')}</div>` : '';
+    /* 휴대폰은 단추 줄이 무대를 다 덮어 파티 칸이 눌리니 접어 둔다 */
+    if (!isNarrow()) return `<div class="dgrp-ev dgrp-gm"><small>GM</small>${L.join('')}${al}</div>`;
+    return `<div class="dgrp-ev dgrp-gm"><button type="button" data-rpdg="gmfold" class="${DG.gmOpen ? 'on' : ''}">GM 단추 ${DG.gmOpen ? '▾' : '▸'}</button>${DG.gmOpen ? L.join('') + al : ''}</div>`;
   }
   /* 12-23 망령 「던전 진행 ui · 조작」: 무대에서 바로 이동 — 지금 방에서 이어진 길을 줄로 보여 준다.
      GM 은 눌러서 일행을 옮긴다(잘못 누르지 않게 두 번: 한 번 누르면 「한 번 더」, 3초 안에 다시 누르면 이동). PL 에게는 어디로 이어지는지만, 안개 속 방은 「？」 */
@@ -864,7 +952,7 @@ window.OM_DG_UI = (() => {
         known = isGm || !!r.s;
       const txt = `${known ? t.ic : '？'} ${H(known ? r.n || t.k : '아직 모르는 곳')}${r.c ? ' ✓' : ''}`;
       if (!isGm) return `<span class="dgex-t${known ? '' : ' fog'}" style="--c:${known ? t.c : '#7d8698'}">${txt}</span>`;
-      return `<button type="button" data-rpdg="go" data-v="${H(id)}" class="${r.s ? '' : 'fog'}${goArmed(id) ? ' arm' : ''}" style="--c:${t.c}" title="${H(t.k)}${r.s ? '' : ' · 안개 속 (처음 가는 방)'} — 두 번 누르면 일행 이동">${goArmed(id) ? '▶ 한 번 더 누르면 이동' : txt}</button>`;
+      return `<button type="button" data-rpdg="go" data-v="${H(id)}" class="${r.s ? '' : 'fog'}${goArmed(id) ? ' arm' : ''}" style="--c:${t.c}" ${say(`${r.n || t.k}(으)로 이동`, `${t.k}${r.s ? '' : ' · 안개 속 (처음 가는 방)'}\n두 번 누르면 일행이 옮겨 간다.`)}>${goArmed(id) ? '▶ 한 번 더 누르면 이동' : txt}</button>`;
     });
     return L.length ? `<div class="dgrp-ev dgrp-ex"><small>이어진 길</small>${L.join('')}</div>` : '';
   }
@@ -1026,9 +1114,17 @@ window.OM_DG_UI = (() => {
         DG.gmAl = !DG.gmAl;
         return rpSync(stage);
       }
+      if (b.dataset.rpdg === 'gmfold') {
+        DG.gmOpen = !DG.gmOpen;
+        return rpSync(stage);
+      }
       if (b.dataset.rpdg === 'enc') {
         const dd = cur();
         if (dd) startEnc(dd);
+      }
+      if (b.dataset.rpdg === 'all') {
+        const dd = cur();
+        if (dd) openAll(dd);
       }
       if (b.dataset.rpdg === 'clue') {
         const dd = cur();
@@ -1056,6 +1152,13 @@ window.OM_DG_UI = (() => {
       hud.className = 'dgrp dgrp-hud';
       stage.append(hud);
       hud.addEventListener('click', hudClick);
+    }
+    let cmd = stage.querySelector(':scope>.dgrp-cmd');
+    if (!cmd) {
+      cmd = document.createElement('div');
+      cmd.className = 'dgrp dgrp-cmd';
+      stage.append(cmd);
+      cmd.addEventListener('click', hudClick);
     }
     let dock = stage.querySelector(':scope>.dgrp-dock');
     if (!dock) {
@@ -1112,7 +1215,10 @@ window.OM_DG_UI = (() => {
       });
     }
     paintFrame(bg.querySelector('.dg-planes'), d, RPH);
-    setH(hud, rpHudHTML(d));
+    /* 휴대폰은 HUD 가 이미 왼쪽 아래에 있으니 그 안에 이어 붙인다 */
+    const hh = rpHudHTML(d);
+    setH(hud, isNarrow() ? hh.top + hh.cmd : hh.top);
+    setH(cmd, isNarrow() ? '' : hh.cmd);
     /* 10-26 망령: 폰에선 PT 칸을 지도 밑이 아니라 무대 왼쪽 위로 (지도는 오른쪽 위, 위치 · 안정도 · 체크는 왼쪽 아래) */
     {
       const host = isNarrow() ? stage : dock;
@@ -1147,8 +1253,40 @@ window.OM_DG_UI = (() => {
       }
       stage.style.setProperty('--dlgh', h + 'px');
     }
+    rpFit(stage);
     if (!dock.classList.contains('min')) paintMap(dock, d, gm(), RPH, true);
     clueSync(stage, d);
+  }
+  /* 대사창이 옆 칸에 조금 걸쳐 있으면 두 칸 사이로 밀어 넣는다 (많이 밀면 얼굴을 가리니 그만큼은 두고 칸이 위로 비킨다) */
+  const LANE_MAX = 90;
+  function laneIn(dl, D, left, right) {
+    const dx = D.left < left + 8 ? left + 8 - D.left : D.right > right - 8 ? right - 8 - D.right : 0;
+    if (!dx || Math.abs(dx) > LANE_MAX) return;
+    dl.style.left = Math.round(dl.offsetLeft + dx) + 'px';
+    dl.style.right = 'auto';
+  }
+  /* 01-02 망령 「아래로 배치해서」: 왼쪽 단추 · 오른쪽 지도/파티 칸은 대사창과 옆으로 안 겹치면 무대 바닥까지 쓰고, 겹치면 대사창 위에서 멈춘다.
+     low = 대사창 자리를 잡기 전 — 셋이 나란히 들어갈 폭이면 먼저 바닥으로 내려 말풍선이 그 사이로 들어오게 한다 (rp_ui 02_stage) */
+  function rpFit(stage, low) {
+    const cmd = stage.querySelector(':scope>.dgrp-cmd'),
+      dock = stage.querySelector(':scope>.dgrp-dock'),
+      dl = stage.querySelector('#dlg');
+    if (!cmd || !dock) return;
+    const S = stage.getBoundingClientRect(),
+      spot = () => (dl && dl.style.display !== 'none' && dl.offsetWidth ? dl.getBoundingClientRect() : null);
+    let D = spot();
+    const roomy = !D || cmd.offsetWidth + dock.offsetWidth + D.width + 56 <= S.width;
+    /* 낮은 무대에서는 지도를 줄여 파티 칸에 자리를 내준다 */
+    stage.style.setProperty('--maph', Math.round(Math.max(110, Math.min(200, S.height * 0.3))) + 'px');
+    const set = (k, el) => {
+      const q = el.getBoundingClientRect();
+      D = spot();
+      const clear = low ? roomy : !D || D.right + 6 <= q.left || D.left - 6 >= q.right;
+      stage.style.setProperty(k, (clear ? 12 : Math.round(S.bottom - D.top) + 12) + 'px');
+    };
+    if (!low && roomy && D && !isNarrow()) laneIn(dl, D, cmd.getBoundingClientRect().right, dock.getBoundingClientRect().left);
+    set('--cmdb', cmd);
+    set('--dockb', dock);
   }
   /* 단서 카드: GM 이 공개하면 모두에게(dg.clue), 플레이어는 「단서 보기」로 다시 연다(내 화면만). GM 의 ✕ 는 모두의 화면에서 내린다 */
   function clueSync(stage, d) {
@@ -1312,7 +1450,7 @@ window.OM_DG_UI = (() => {
        ? `<div class="dg-mini-meter" style="--p:${al / 100};--lc:${LVC[lv]}"></div><p><b style="color:${LVC[lv]}">경계도 ${al}% · ${LV[lv][1]}</b> — ${LV[lv][3]}</p>
    ${isGm ? `<div class="dg-acts"><button class="btn sm" data-a="al" data-v="20" data-w="발각">발각 +20</button><button class="btn sm" data-a="al" data-v="10" data-w="소란·도주">소란 +10</button><button class="btn sm" data-a="al" data-v="-10" data-w="몰래 통과">몰래 통과 −10</button><button class="btn sm ghost" data-a="al" data-v="5" data-w="">+5</button><button class="btn sm ghost" data-a="al" data-v="-5" data-w="">−5</button></div>${lv === 3 ? '<div class="dg-acts"><button class="btn sm danger" data-a="kick">강제 퇴출 처리 (던전에서 나가기)</button></div>' : ''}` : ''}`
        : ''
-   }${isGm ? allHTML(d) : ''}</div>`;
+   }${allHTML(d)}</div>`;
     const ptc = `<div class="dg-card dgpt-card"><h4>일행 <small>PARTY · 동행 ${WN(d)}체</small></h4><div class="dgpt-list">${ptHTML(d) || '<p class="small dim">일행이 없다</p>'}</div>${isGm ? '<div class="dg-acts"><button class="btn sm" data-a="ptset">일행 편성</button></div>' : ''}<p class="dg-help">트레이너 줄을 누르면 동행 포켓몬을 고른다 (본인 · GM). HP · 상태는 시트 값.</p></div>`;
     const e = r && isGm ? encOf(r) : null;
     const encH = e
@@ -3270,12 +3408,6 @@ window.OM_DG_UI = (() => {
     });
     if (ok && (+(d.gx || {}).foe || 0)) await upd({ [P0(d.id) + 'gx/foe']: 0 });
   }
-  {
-    const st = document.createElement('style');
-    st.textContent =
-      '.dgpt-two{font:inherit;font-size:11px;line-height:1;padding:3px 7px;margin:0 4px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;opacity:.65;cursor:pointer}.dgpt-two.on{opacity:1;font-weight:700;background:color-mix(in srgb,currentColor 14%,transparent)}.dgpt-two[disabled]{cursor:default}';
-    document.head.appendChild(st);
-  }
   /* 10-30: 일행 줄의 「6체 / 2체」 칩 — 줄을 누르면 열리는 동행 고르기보다 먼저 받는다 */
   document.addEventListener(
     'click',
@@ -3590,6 +3722,7 @@ window.OM_DG_UI = (() => {
     gimNorm,
     render,
     rpSync,
+    rpFit,
     onState,
     on,
     cur,

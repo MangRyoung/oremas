@@ -973,7 +973,10 @@ window.OM_RP_UI = (() => {
       }
     } /* 좌우 분리: 가운데 자리 → 빈 쪽 */
     try {
-      if (window.OM_DG_UI) window.OM_DG_UI.rpSync($('#rpstage', el));
+      if (window.OM_DG_UI) {
+        window.OM_DG_UI.rpSync($('#rpstage', el));
+        window.OM_DG_UI.rpFit($('#rpstage', el), true);
+      }
     } catch (e) {
       console.warn('dungeon', e);
     } /* 10-26: 던전 PT 칸 높이(--dlgh)가 rpSync 에서 정해진 뒤에 말풍선 자리를 잡는다 — 먼저 잡으면 PT 를 피하느라 왼쪽에 떴다가 다음 그리기에 오른쪽으로 튀었다 */
@@ -1007,8 +1010,10 @@ window.OM_RP_UI = (() => {
             return B > dr.top - 18 && T < dr.bottom ? { left: L, right: R } : null;
           };
           const hr = vo(stg.querySelector(':scope>.dgrp-hud')),
+            cr = vo(stg.querySelector(':scope>.dgrp-cmd')),
             kr = vo(stg.querySelector(':scope>.dgrp-dock'));
           if (hr) lo = Math.max(lo, hr.right - sr.left + 8);
+          if (cr) lo = Math.max(lo, cr.right - sr.left + 8);
           if (kr) hi = Math.min(hi, kr.left - sr.left - 8);
           let x = cx - w / 2;
           if (hi - lo >= w) x = Math.max(lo, Math.min(hi - w, x));
@@ -1126,6 +1131,13 @@ window.OM_RP_UI = (() => {
         dlg.style.left = '';
         dlg.style.right = '';
       }
+    }
+    /* 대사창 자리가 정해진 뒤(그림이 늦게 떠 옮겨진 뒤에도) 던전 칸 높이를 맞춘다 */
+    if (window.OM_DG_UI) {
+      const fit = () => $('#rpstage', el) && window.OM_DG_UI.rpFit($('#rpstage', el));
+      fit();
+      setTimeout(fit, 180);
+      setTimeout(fit, 640);
     }
     /* 무대 아래: 칸마다 바뀐 것만 다시 그린다 — 대사 입력칸은 그대로 두어야 치는 중에 끊기지 않는다 (한글 조합·포커스 유지) */
     const barH = `${
