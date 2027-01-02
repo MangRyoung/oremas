@@ -2573,7 +2573,7 @@
       L.push(`${m.name} 「배턴터치」 — 랭크·상태를 다음 포켓몬에게 넘긴다`);
     }
     /* 효과(배율 출처 포함)를 먼저 풀고 나서 랭크·배율을 비운다 — 순서가 바뀌면 배율이 역으로 나뉘어 0.75 같은 값이 남는다 */
-    if (FX() && FX().release) L.push(...FX().release(nb, m));
+    L.push(...leaveField(nb, m));
     L.push(...volReset(m, true));
     m.entry = '';
     return L;

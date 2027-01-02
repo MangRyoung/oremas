@@ -107,6 +107,36 @@
     }
     return { mons: o };
   };
+  /* 01-02 망령 「유일은 붙이고」(『엠페러』): 【유일】이라 겹치지 않고 기다리던 같은 이름의 다른 주인이 필드에 있으면, 상대에게 걸려 있던 효과를 그 주인이 이어받는다.
+    left = 떠난 포켓몬이 걸어 뒀던 기록(holds) — 옮겨 거는 것은 fx 의 reAura 에 그 효과 하나만 보여 줘서 한다 */
+  function uniqHeir(nb, m, name) {
+    const bare = x => String(x || '').replace(/[『』\s]/g, '');
+    const ready = (x, p) => !/【등장/.test(p.eff) || (x.fxDone || {})[p.name];
+    const holds = x =>
+      potSrc(x).some(p => p && !p.ph && bare(p.name) === bare(name) && /【유일】/.test(p.eff || '') && !potOffWhy(x, p.name) && ready(x, p));
+    return Object.values(nb.mons).find(x => x && x.id !== m.id && x.entry && x.hp.cur > 0 && sameT(x, m, nb) && holds(x));
+  }
+  function uniqTakeOver(nb, m, left) {
+    const L = [];
+    for (const h of left) {
+      const target = nb.mons[h.mid];
+      const heir = target && target.entry && target.hp.cur > 0 && uniqHeir(nb, m, h.name);
+      if (!heir) continue;
+      const key = String(h.key).replace(' ← ' + m.name, ' ← ' + heir.name);
+      const seed = Object.assign({}, h, { mid: '', key, e: Object.assign({}, h.e, { key }) });
+      const stand = Object.assign({}, heir, { holds: [seed], pots: [], ability: '', excl: null });
+      L.push(...FX().reAura(Object.assign({}, nb, { mons: { [heir.id]: stand } }), target));
+      heir.holds = (heir.holds || []).concat(stand.holds.filter(x => x.mid));
+    }
+    return L;
+  }
+  /* 필드를 떠나는 포켓몬(교대 · 퇴장 · 빈사)이 걸어 둔 「있는 한」 효과를 풀고, 이어받을 주인이 있으면 넘긴다 */
+  function leaveField(nb, m) {
+    if (!FX() || !FX().release) return [];
+    const left = (m.holds || []).filter(h => h.uq && h.list && h.e && h.rel === 'enemy');
+    const L = FX().release(nb, m);
+    return L.concat(uniqTakeOver(nb, m, left));
+  }
   /* 10-23 망령: 쓰러진 포켓몬이 다른 포켓몬에게 건 포텐셜 · 특성 효과(옵저버 …)와 「필드 위에 있는 한」 효과도 퇴장처럼 푼다 */
   function faintSweep(nb0, nb) {
     const L = [];
@@ -117,7 +147,7 @@
       if (!o || !o.entry || !m || m.entry || m.hp.cur > 0) continue;
       m.koA = o.entry;
       /* 11-09 감우 56: 쓰러진 자리 (【퇴장 (빈사)】의 정면 · 다음 등장) */ L.push(...auraOff(nb, m).L);
-      if (FX().release) L.push(...FX().release(nb, m));
+      L.push(...leaveField(nb, m));
     }
     return L;
   }
@@ -126,7 +156,7 @@
       nb = snap(nb0);
     const m = nb.mons[mid];
     if (!m || m.hp.cur > 0 || !FX()) return;
-    const L = [...auraOff(nb, m).L, ...(FX().release ? FX().release(nb, m) : [])];
+    const L = [...auraOff(nb, m).L, ...leaveField(nb, m)];
     if (!L.length) return;
     if (await A().setMany(A().diffOps(['battle'], nb0, nb, 3))) A().sysLog(L.join('\n'), 'battle');
   }

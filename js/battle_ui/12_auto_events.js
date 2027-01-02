@@ -3318,7 +3318,8 @@
         const nq = String(name)
           .replace(/[『』]/g, '')
           .trim();
-        if (JSON.stringify(cur.fx || {}).includes(nq + ' ← ' + x.name)) continue;
+        /* 01-02 『엠페러』 【유일】: 다른 주인에게서 이미 받고 있으면 빈 알림도 남기지 않는다 */
+        if (JSON.stringify(cur.fx || {}).includes(nq + ' ← ' + (/【유일】/.test(etx) ? '' : x.name))) continue;
         await fireAuto(x.id, kind, name, {
           quiet: true,
           noRoll: true,
