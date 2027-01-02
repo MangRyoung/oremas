@@ -2943,8 +2943,8 @@ ${penFields('fail', X)}</div></div>
     const names = Object.values(t.sk3).filter(Boolean);
     return `<div class="skcard skbkbox"><div class="sec" style="margin:0">🗝 은열쇠 <span class="note">시트: ${names.map(n => `『${esc(n)}』`).join(' ')}</span></div><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small dim">아직 나눠 받지 않았다 — 은열쇠 카드 창에서 「시트대로 채우기」를 누르고, GM 이 「세 칸 규칙」을 켜면 쓸 수 있다</span><button type="button" class="btn xs pri" data-s3open>🗝 카드 창 열기</button></div></div>`;
   }
-  /* 은열쇠 구문의 「목표12」(난관 계산)는 숫자가 아니라 「어려움 이상」이라는 뜻 — 난이도 숫자가 바뀌어도 같다 */
-  const needsHard = e => /목표12/.test(e.arg || '');
+  /* 01-03 망령 「목표 어려움 이런걸로 하는게 낫잖아」: 은열쇠 구문 「목표어려움」(난관 계산) = 「어려움」 이상 체크에만. 「목표12」 는 카드 DB 의 옛 표기 */
+  const needsHard = e => /목표\s*(어려움|12)/.test(e.arg || '');
   /* 11-05 은열쇠 스킬 칸 효과 카드: 이 체크에서 굴리기 전에 쓸 수 있는가 */
   function ekOk(e, O) {
     if (!e) return false;
