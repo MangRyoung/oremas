@@ -45,7 +45,7 @@
     }
     const c = charOf(key);
     if (!c) return { key, name: key.replace(/^(npc|as|pm):/, ''), sub: '', av: '', kind: '' };
-    let sub = c.kind === 'pm' ? '포켓몬' : c.kind === 'pc' ? 'PC' : c.foe ? '적' : '인물';
+    let sub = c.kind === 'pm' ? '포켓몬' : c.kind === 'pc' ? trainerLabel(c.id) : c.foe ? '적' : '인물';
     if (c.kind === 'pm') {
       const t = ((ST.state.roster || {}).trainers || {})[c.tid];
       if (t) sub = '포켓몬 · ' + t.name;

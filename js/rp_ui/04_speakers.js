@@ -183,6 +183,19 @@
     bind();
     setTimeout(() => $('#ex_name', md) && $('#ex_name', md).focus(), 30);
   }
+  /* 01-02 망령 「얘 왜 PC로 가있냐」: 시트가 있으면 모두 PC 로 적던 것을 시트 탭의 분류(trCls)대로. 거기서 못 정하면 시트 종류(NPC 가 아니면 PC).
+    화자의 kind 「pc」 는 「시트가 있는 트레이너」 라는 뜻으로 그대로 쓴다 — 화면에 적는 이름만 여기서 */
+  const TRAINER_CLS = { pc: 'PC', guest: '객원', pvp: 'PVP', npc: 'NPC' };
+  function trainerCls(id) {
+    const ST = A().ST;
+    const roster = ST.state.roster || {};
+    const t = (roster.trainers || {})[id];
+    if (!t) return '';
+    const SH = window.OM_SHEET_UI;
+    const cls = SH && SH.trCls ? SH.trCls({ r: roster, ST, gm: gm() }, id) : '';
+    return cls || (t.kind === 'npc' ? 'npc' : 'pc');
+  }
+  const trainerLabel = id => TRAINER_CLS[trainerCls(id)] || 'PC';
   function allSpeakers() {
     const ST = A().ST;
     const out = [{ key: 'gm', name: 'GM (나레이션)' }];
@@ -193,7 +206,8 @@
     }
     for (const x of extrasList())
       if (!out.some(o => o.key === 'npc:' + x.name) && !trNames.has(x.name)) out.push({ key: 'npc:' + x.name, name: x.name, kind: 'npc', extra: 1 });
-    for (const t of Object.values((ST.state.roster || {}).trainers || {})) out.push({ key: 'as:' + t.name, name: t.name + ' (PC)', kind: 'pc' });
+    for (const [id, t] of Object.entries((ST.state.roster || {}).trainers || {}))
+      out.push({ key: 'as:' + t.name, name: `${t.name} (${trainerLabel(id)})`, kind: 'pc' });
     for (const m of Object.values((ST.state.roster || {}).mons || {})) {
       const t = ((ST.state.roster || {}).trainers || {})[m.tid];
       out.push({ key: 'pm:' + m.id, name: m.name + (t ? ' · ' + t.name : ''), kind: 'pm' });
@@ -215,8 +229,14 @@
     이미 다른 폴더에 넣어 둔 칩·숨긴 칩은 건드리지 않는다 (손으로 정리한 건 그대로). 돌려줌: 옮긴 칩 수 */
   /* 12-07 망령 「개선할 건 개선해」: 묶을 폴더 찾는 차례 — 트레이너 칩이 이미 들어 있는 폴더(손으로 넣은 것도) → 전에 묶기로 만든 폴더(tid)
     → 그 포켓몬이 들어 있는 폴더. 트레이너를 「교사진」 에 넣어 두면 빠진 포켓몬도 「교사진」 으로 간다(포켓몬만 든 이름 폴더가 따로 생기지 않게) */
+  /* 01-02 망령 「자리에 제대로 돌려놔」: 관계도 인물일 때 넣어 둔 폴더(npc:이름)가 있으면 시트를 가져와도 그 폴더에 */
   function trainerFolder(C, keys, fOf, tid) {
-    return fOf(keys[0]) || Object.keys(C.folders).find(x => C.folders[x].tid === tid) || keys.slice(1).map(fOf).find(Boolean);
+    return (
+      fOf(keys[0]) ||
+      fOf(keys[0].replace(/^as:/, 'npc:')) ||
+      Object.keys(C.folders).find(x => C.folders[x].tid === tid) ||
+      keys.slice(1).map(fOf).find(Boolean)
+    );
   }
   function folderTrainer(C, t) {
     const ST = A().ST;

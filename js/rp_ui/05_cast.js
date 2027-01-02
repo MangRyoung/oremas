@@ -24,9 +24,12 @@
         const c = charOf(x.key) || {};
         const node = x.kind === 'npc' ? Object.values(g).find(n => n.name === c.name) : null;
         const fid = fOf(x.key);
+        const cls = x.kind === 'pc' ? trainerCls(c.id) : '';
         return {
           key: x.key,
           kind: x.kind,
+          grp: cls === 'npc' ? 'npc' : x.kind,
+          tag: TRAINER_CLS[cls] || PPK[x.kind] || '',
           name: c.name || x.name,
           sub: x.kind === 'pm' ? String(x.name).replace(/^.*? · /, '') : '',
           c,
@@ -99,19 +102,19 @@
     const q = PP.q.trim().toLowerCase();
     const cnt = { all: L.length, npc: 0, pc: 0, pm: 0, hid: 0 };
     L.forEach(x => {
-      cnt[x.kind] = (cnt[x.kind] || 0) + 1;
+      cnt[x.grp] = (cnt[x.grp] || 0) + 1;
       if (x.hid) cnt.hid++;
     });
     const vis = L.filter(
       x =>
-        (PP.f === 'all' ? true : PP.f === 'hid' ? x.hid : x.kind === PP.f) &&
+        (PP.f === 'all' ? true : PP.f === 'hid' ? x.hid : x.grp === PP.f) &&
         (!q || x.name.toLowerCase().includes(q) || x.sub.toLowerCase().includes(q) || (x.fname || '').toLowerCase().includes(q))
     );
     if (PP.sel && PP.sel !== 'new' && !L.some(x => x.key === PP.sel)) PP.sel = '';
     const card = x => {
       const av = x.c.img || '';
       const st = (x.c.stands || []).length;
-      return `<div role="button" tabindex="0" draggable="true" class="ppc ${PP.sel === x.key ? 'on' : ''} ${x.hid ? 'hid' : ''} ${PP.multi.has(x.key) ? 'pick' : ''}" data-pp="${esc(x.key)}">${ppThumb(standSrc(x.c) || av, 'ppst', x.name)}${ppThumb(av, 'ppth', x.name)}<span class="ppn"><b>${esc(x.name)}</b><small><em class="ppk k-${x.kind}">${PPK[x.kind] || ''}</em>${[x.sub ? esc(x.sub) : '', x.fname ? '📁 ' + esc(x.fname) : '', st ? `표정 ${st}` : ''].filter(Boolean).join(' · ')}</small></span>${x.hid ? '<span class="pphid" title="화자 칸에서 숨김">🙈</span>' : ''}</div>`;
+      return `<div role="button" tabindex="0" draggable="true" class="ppc ${PP.sel === x.key ? 'on' : ''} ${x.hid ? 'hid' : ''} ${PP.multi.has(x.key) ? 'pick' : ''}" data-pp="${esc(x.key)}">${ppThumb(standSrc(x.c) || av, 'ppst', x.name)}${ppThumb(av, 'ppth', x.name)}<span class="ppn"><b>${esc(x.name)}</b><small><em class="ppk k-${x.grp}">${x.tag}</em>${[x.sub ? esc(x.sub) : '', x.fname ? '📁 ' + esc(x.fname) : '', st ? `표정 ${st}` : ''].filter(Boolean).join(' · ')}</small></span>${x.hid ? '<span class="pphid" title="화자 칸에서 숨김">🙈</span>' : ''}</div>`;
     };
     const chip = (k, n) => `<button type="button" class="chip ${PP.f === k ? 'on' : ''}" data-ppf="${k}">${n} <small>${cnt[k] || 0}</small></button>`;
     const md = A()
@@ -719,12 +722,12 @@
       : '';
     const SO = window.OM_STANDS;
     const strip = `<div data-offilter>${SO.filterBar(st, +c.active || 0)}<div class="ppstrip big">${st.length ? portT : ''}${st.map((s, i) => `<div role="button" tabindex="0" class="ppsti ${i === (+c.active || 0) && !portOn(c) ? 'on' : ''}" ${SO.itemAttr(st, +c.active || 0, i)} data-pps="${i}" title="눌러서 이 표정으로">${ppThumb(s.src, 'ppsth')}<small>${esc(s.label || '표정 ' + (i + 1))}</small></div>`).join('') || '<span class="small dim">스탠딩이 없다 — 초상으로 선다</span>'}</div></div>`;
-    return `<div class="ppdh">${ppThumb(standSrc(c) || c.img, 'ppbig', x.name)}<div><b>${esc(x.name)}</b><span class="small dim"><em class="ppk k-${x.kind}">${PPK[x.kind]}</em>${x.sub ? esc(x.sub) + ' · ' : ''}${st.length ? '표정 ' + st.length + '장' : '스탠딩 없음'}</span></div></div>
+    return `<div class="ppdh">${ppThumb(standSrc(c) || c.img, 'ppbig', x.name)}<div><b>${esc(x.name)}</b><span class="small dim"><em class="ppk k-${x.grp}">${x.tag}</em>${x.sub ? esc(x.sub) + ' · ' : ''}${st.length ? '표정 ' + st.length + '장' : '스탠딩 없음'}</span></div></div>
    <div class="ppform">${
      npc
        ? `<label class="ppf"><span>이름</span><input type="text" id="pe_name" value="${esc(x.name)}" autocomplete="off"></label>
     <div class="ppimgs one"><div class="ppimg"><span class="pplab">초상</span><div class="row" style="gap:10px;align-items:stretch;flex-wrap:nowrap"><div class="pppv por" id="pe_pv">${c.img ? `<img src="${esc(node.img || c.img)}" alt="">` : '<span>없음</span>'}</div><div style="flex:1;display:flex;flex-direction:column;gap:6px;min-width:0">${dzHtml('pe_idz', '초상 바꾸기', '끌어 놓기 · 클릭 · Ctrl+V')}<input type="text" id="pe_img" value="${esc(node.img || '')}" placeholder="그림 주소 (비우면 같은 이름 초상)"></div></div></div></div>`
-       : `<div class="small dim" style="margin-bottom:6px">${x.kind === 'pc' ? 'PC' : '포켓몬'}의 이름 · 그림은 캐릭터 시트에서 고친다.</div>`
+       : `<div class="small dim" style="margin-bottom:6px">${x.tag}의 이름 · 그림은 캐릭터 시트에서 고친다.</div>`
    }
     <div class="ppf ppt"><span>스탠딩</span><div style="flex:1;min-width:0">${strip}<div class="row" style="margin-top:6px;gap:6px"><button class="btn sm" data-ppd="stands">✎ 표정 · 스탠딩 편집</button>${npc ? '<div class="updz mini" id="pe_sdz"><b>스탠딩 더하기</b><span>끌어 놓기 · 여러 장</span><input type="file" accept="image/*" multiple hidden></div>' : ''}</div></div></div>
     <label class="ppf"><span>폴더</span>${ppFolderSel('pe_f', x.fid)}</label>
