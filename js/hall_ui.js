@@ -2,7 +2,7 @@
    끝난 배틀을 남기는 곳. 「배틀 비우기」 · 「결과 정리」 때 등록할지 묻고, 등록하면 마무리 시점 요약 + 승패 + 간략 로그를 남긴다.
    목록에서 한 판을 누르면 요약 · 간략 로그 · 코멘트, PNG 복사 · 저장.
    저장: 방 상태가 아니라 om_hall 표 (supabase/patch_2026-10-27_전당.sql) — 방 상태는 바뀔 때마다 통째로 쓰고 실시간으로 나가니 쌓이는 기록은 따로 둔다.
-     head = {t 제목, r 'left'|'right'|'draw'|'', mode, turn, sides:{left|right:{tr:[{n,img}], mons:[{n,img,lv,hp,mx,st[],it,on,dead}]}}, fld[], by, at0}
+     head = {t 제목, r 'left'|'right'|'draw'|'', mode [판 크기, 갈래 'play'|'pvp'] (예전 기록은 판 크기만), turn, sides:{left|right:{tr:[{n,img}], mons:[{n,img,lv,hp,mx,st[],it,on,dead}]}}, fld[], by, at0}
      log  = 'g:' + gzip(JSON [[턴, 글]…]) 의 base64 (안 되는 브라우저는 'j:' + JSON) — 목록에서는 안 읽고 한 판을 열 때만
      그림은 주소(http)만 남긴다 — base64 그림은 버린다 */
 'use strict';
@@ -159,6 +159,46 @@ window.OM_HALL_UI = (() => {
       .slice(0, 6);
     return Object.assign({ sides, mode: +b.mode || 1, turn: +b.turn || 0, fld, at0: +b.at0 || 0 }, b.pvp ? { pvp: 1 } : {});
   } /* 11-03: PVP 설정이었는지 한 칸 */
+  /* 01-03 망령 「전당에 분류 따로 만들어야 할 듯. 플에서 한 배틀 결과 기록하게. PVP랑은 별개로」: 기록마다 갈래(플레이 · PVP).
+     서버 목록(om_hall_list)은 정해진 칸만 주므로 그대로 내려오는 mode 칸에 판 크기와 같이 적는다 — DB 를 고치지 않아도 된다 */
+  const KINDS = [
+    ['play', '플레이'],
+    ['pvp', 'PVP']
+  ];
+  const sizeOf = h => +[].concat(h.mode)[0] || 1;
+  /* 갈래를 안 적은 예전 기록: 야생 · NPC 가 낀 판은 플레이, 아니면 PVP */
+  function kindGuess(h) {
+    const npc = new Set(
+      Object.values((ST().state.roster || {}).trainers || {})
+        .filter(t => t && (t.wild || t.kind === 'npc'))
+        .map(t => t.name)
+    );
+    const names = SIDES.flatMap(s => (((h.sides || {})[s] || {}).tr || []).map(t => t.n));
+    return names.some(n => npc.has(n) || /^야생/.test(n)) ? 'play' : 'pvp';
+  }
+  const kindOf = h => (Array.isArray(h.mode) && h.mode[1]) || kindGuess(h);
+  const kindName = h => KINDS.find(([k]) => k === kindOf(h))[1];
+  const kindChoice = (name, now) =>
+    KINDS.map(
+      ([k, n]) =>
+        `<label class="btn sm ${now === k ? 'pri' : 'ghost'}"><input type="radio" name="${name}" value="${k}" ${now === k ? 'checked' : ''} hidden>${n}</label>`
+    ).join('');
+  /* 지금 배틀의 갈래: 던전 조우는 플레이, PVP 설정이 켜져 있으면 PVP, 나머지는 나온 사람으로 */
+  const kindNow = (b, h) => (b.dg ? 'play' : b.pvp ? 'pvp' : kindGuess(h));
+  /* 고르기 단추(승패 · 갈래): 고른 것만 색을 채운다 */
+  function choiceBind(md, name, then) {
+    const all = [...md.querySelectorAll(`input[name=${name}]`)];
+    all.forEach(el =>
+      el.addEventListener('change', () => {
+        for (const x of all) {
+          x.parentElement.classList.toggle('pri', x.checked);
+          x.parentElement.classList.toggle('ghost', !x.checked);
+        }
+        if (then) then(el.value);
+      })
+    );
+  }
+  const choiceOf = (md, name) => (md.querySelector(`input[name=${name}]:checked`) || {}).value || '';
   function alive(sd) {
     return (sd.mons || []).filter(m => !m.dead).length;
   }
@@ -281,6 +321,7 @@ window.OM_HALL_UI = (() => {
          `<label class="btn sm ${g === k ? 'pri' : 'ghost'}"><input type="radio" name="hl_r" value="${k}" ${g === k ? 'checked' : ''} hidden>${esc(n)}</label>`
      )
      .join('')}</div></div>
+   <div class="hall-fl"><span>갈래</span><div class="hall-res">${kindChoice('hl_k', kindNow(b, h))}</div></div>
    <label class="hall-fl top"><span>코멘트</span><textarea id="hl_c" rows="3" maxlength="4000" placeholder="(선택) 첫 코멘트 — 여러 줄 가능"></textarea></label>${asSel('hl_as', h) ? `<div class="hall-fl"><span></span>${asSel('hl_as', h)}</div>` : ''}
    <div class="hallprev">${sumHtml(Object.assign({}, h, { t: '', r: g }), true)}</div>
    <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><span class="sp"></span>${opt.clear ? '<button class="btn" data-hx="skip">등록 안 하고 비우기</button><button class="btn pri" data-hx="save">등록하고 비우기</button>' : '<button class="btn" data-hx="skip">건너뛰기</button><button class="btn pri" data-hx="save">전당에 등록</button>'}</div>`);
@@ -298,18 +339,10 @@ window.OM_HALL_UI = (() => {
           end('cancel');
         }
       }).observe(document.body, { childList: true }); /* 바깥을 눌러 닫음 = 취소 */
-      md.querySelectorAll('input[name=hl_r]').forEach(
-        r =>
-          (r.onchange = () => {
-            md.querySelectorAll('.hall-res label').forEach(l => {
-              const on = l.querySelector('input').checked;
-              l.classList.toggle('pri', on);
-              l.classList.toggle('ghost', !on);
-            });
-            const p = $('.hallprev', md);
-            if (p) p.innerHTML = sumHtml(Object.assign({}, h, { t: '', r: r.value }), true);
-          })
-      );
+      choiceBind(md, 'hl_r', r => {
+        $('.hallprev', md).innerHTML = sumHtml(Object.assign({}, h, { t: '', r }), true);
+      });
+      choiceBind(md, 'hl_k');
       md.querySelectorAll('[data-hx]').forEach(
         bt =>
           (bt.onclick = async () => {
@@ -322,8 +355,9 @@ window.OM_HALL_UI = (() => {
             bt.textContent = '남기는 중…';
             try {
               const id = rnd();
-              const r = (md.querySelector('input[name=hl_r]:checked') || {}).value || '';
-              const head = Object.assign(h, { t: $('#hl_t', md).value.trim().slice(0, 80) || def, r, by: myName(h) });
+              const r = choiceOf(md, 'hl_r');
+              const mode = [sizeOf(h), choiceOf(md, 'hl_k')];
+              const head = Object.assign(h, { mode, t: $('#hl_t', md).value.trim().slice(0, 80) || def, r, by: myName(h) });
               const log = await packFit(await battleLog(b));
               await DBS().hall.put(ST().room, ST().secret, id, head, log);
               const c = $('#hl_c', md).value.trim();
@@ -337,7 +371,7 @@ window.OM_HALL_UI = (() => {
               LIST = null;
               END = false;
               ping();
-              A().sysLog(`🏆 전당에 남겼다 — ${head.t} (${resTxt(head)} · 턴 ${head.turn})`, 'battle');
+              A().sysLog(`🏆 전당 「${kindName(head)}」에 남겼다 — ${head.t} (${resTxt(head)} · 턴 ${head.turn})`, 'battle');
               A().closeModal();
               end('saved');
             } catch (e) {
@@ -368,7 +402,7 @@ window.OM_HALL_UI = (() => {
   function sumHtml(h, mini) {
     return `<div class="hsum ${mini ? 'mini' : ''}">${h.t ? `<div class="hsumt"><b>${esc(h.t)}</b><span class="hres ${h.r || 'none'}">${esc(resTxt(h))}</span></div>` : ''}
   <div class="hvs">${sideHtml(h, 'left')}<div class="hvsx">VS</div>${sideHtml(h, 'right')}</div>
-  <div class="small dim hmeta">${[h.mode >= 3 ? '트리플' : h.mode === 2 ? '더블' : '싱글', h.pvp ? 'PVP (도감 공개)' : '', h.turn ? '턴 ' + h.turn + '에 마무리' : '', ...(h.fld || [])].filter(Boolean).map(esc).join(' · ')}</div></div>`;
+  <div class="small dim hmeta">${[kindName(h), sizeOf(h) >= 3 ? '트리플' : sizeOf(h) === 2 ? '더블' : '싱글', h.pvp ? '도감 공개' : '', h.turn ? '턴 ' + h.turn + '에 마무리' : '', ...(h.fld || [])].filter(Boolean).map(esc).join(' · ')}</div></div>`;
   }
 
   /* ----- 목록 ----- */
@@ -380,6 +414,7 @@ window.OM_HALL_UI = (() => {
     ERRM = '',
     Q = '',
     RF = '',
+    KF = '',
     END = false;
   /* 12-01 망령 「아까 있던 배틀 전당 날아갔다는데 — 과거 기록들이 날아갔는데?」: 기록은 DB 에 그대로였고, 화면이 다른 방에서 읽어 둔 목록(LIST)을 그대로 보여 준 것 —
     목록이 어느 방 것인지(LIST_ROOM) 적어 두고, 방이 바뀌었으면 버리고 다시 읽는다. 읽는 사이 방이 바뀐 응답도 버린다 */
@@ -392,6 +427,7 @@ window.OM_HALL_UI = (() => {
     END = false;
     Q = '';
     RF = '';
+    KF = localStorage.getItem('om_hall_kind') || '';
   }
   function ping() {
     try {
@@ -440,7 +476,7 @@ window.OM_HALL_UI = (() => {
         l = h.r && h.r !== 'draw' && h.r !== s;
       return `<span class="hrs ${s} ${w ? 'win' : ''} ${l ? 'lose' : ''}"><b>${esc(trNames(sd))}</b><i>${cnt(sd)}</i>${w ? '<em>WIN</em>' : '<em class="no"></em>'}</span>`;
     };
-    return `<div class="hrow ${h.r || 'none'}" data-id="${esc(x.id)}" role="button" tabindex="0" title="${esc(fmtT(x.at))}${h.by ? ' · ' + esc(h.by) : ''}"><span class="hrd">${dShort(x.at)}</span><b class="hrt">${esc(h.t || '(제목 없음)')}</b><span class="hrvs">${side('left')}<span class="hrx">vs</span>${side('right')}</span><span class="hrm">${h.r === 'draw' ? '<span class="hdraw">무승부</span>' : ''}${h.turn ? 'T' + h.turn : ''}${x.ncm ? ` · 💬${x.ncm}` : ''}</span></div>`;
+    return `<div class="hrow ${h.r || 'none'}" data-id="${esc(x.id)}" role="button" tabindex="0" title="${esc(fmtT(x.at))}${h.by ? ' · ' + esc(h.by) : ''}"><span class="hrd">${dShort(x.at)}</span><b class="hrt"><i class="hrk ${kindOf(h)}">${kindName(h)}</i>${esc(h.t || '(제목 없음)')}</b><span class="hrvs">${side('left')}<span class="hrx">vs</span>${side('right')}</span><span class="hrm">${h.r === 'draw' ? '<span class="hdraw">무승부</span>' : ''}${h.turn ? 'T' + h.turn : ''}${x.ncm ? ` · 💬${x.ncm}` : ''}</span></div>`;
   }
   function render(el) {
     roomGuard();
@@ -454,6 +490,7 @@ window.OM_HALL_UI = (() => {
     const q = Q.trim().toLowerCase();
     const shown = LIST.filter(x => {
       const h = x.head || {};
+      if (KF && kindOf(h) !== KF) return false;
       if (RF && (RF === 'none' ? h.r : h.r !== RF)) return false;
       if (!q) return true;
       return [
@@ -467,11 +504,12 @@ window.OM_HALL_UI = (() => {
         .toLowerCase()
         .includes(q);
     });
-    if ((q || RF) && !END && !LOADING) setTimeout(() => load(true), 0); /* 찾을 때는 남은 판도 다 읽어 와서 찾는다 */
+    if ((q || RF || KF) && !END && !LOADING) setTimeout(() => load(true), 0); /* 찾을 때는 남은 판도 다 읽어 와서 찾는다 */
     el.innerHTML = `<div class="hall rpt">
    <div class="rpthead"><div><div class="small dim">HALL OF FAME</div><h2>🏆 전당</h2></div><span class="chip">${LIST.length}${END ? '' : '+'}판</span><span class="sp"></span>
     <input type="search" id="hallQ" placeholder="트레이너 · 포켓몬 · 제목" value="${esc(Q)}"><button class="btn sm ghost" data-h="re" title="다시 불러오기">새로</button></div>
    ${ERRM === 'nofn' ? `<div class="card hallwarn"><b>전당 표가 아직 없다.</b> GM 이 Supabase SQL 편집기에서 <span class="mono">supabase/patch_2026-10-27_전당.sql</span> 을 한 번 돌리면 쓸 수 있다.</div>` : ERRM ? `<div class="card hallwarn">불러오지 못했다: ${esc(ERRM)}</div>` : ''}
+   <nav class="hall-kinds" aria-label="갈래">${[['', '전체'], ...KINDS].map(([k, n]) => `<button type="button" data-kf="${k}" aria-pressed="${KF === k}">${n}<small>${LIST.filter(x => !k || kindOf(x.head || {}) === k).length}</small></button>`).join('')}</nav>
    <div class="row rptfilt">${[
      ['', '전부'],
      ['left', '좌측 승'],
@@ -486,7 +524,7 @@ window.OM_HALL_UI = (() => {
        ? `<div class="hrows">${shown.map(rowHtml).join('')}</div>`
        : `<div class="empty">${LIST.length ? (LOADING ? '찾는 중…' : '조건에 맞는 기록이 없다') : '아직 전당에 남긴 배틀이 없다. 배틀 화면의 「배틀 비우기」나 「결과 정리」 때 남길 수 있다.'}</div>`
    }
-   ${!END && !q && !RF && LIST.length ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn sm" data-h="more">${LOADING ? '불러오는 중…' : '더 보기'}</button></div>` : ''}</div>`;
+   ${!END && !q && !RF && !KF && LIST.length ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn sm" data-h="more">${LOADING ? '불러오는 중…' : '더 보기'}</button></div>` : ''}</div>`;
     const qi = $('#hallQ', el);
     if (qi)
       qi.oninput = () => {
@@ -511,6 +549,13 @@ window.OM_HALL_UI = (() => {
           RF = b.dataset.rf;
           render(el);
         })
+    );
+    el.querySelectorAll('[data-kf]').forEach(b =>
+      b.addEventListener('click', () => {
+        KF = b.dataset.kf;
+        localStorage.setItem('om_hall_kind', KF);
+        render(el);
+      })
     );
     const re = el.querySelector('[data-h="re"]');
     if (re)
@@ -544,7 +589,7 @@ window.OM_HALL_UI = (() => {
     const cmHtml = c =>
       `<div class="hcm" data-ci="${esc(c.i)}"><b>${esc(c.by || '?')}</b> <span class="small dim">${fmtT(c.at)}</span>${mine(c.w) ? '<button class="btn xs ghost danger hcmdel" title="지우기">×</button>' : ''}<div>${esc(c.t)}</div></div>`;
     const md = A()
-      .openModal(`<div class="mhead"><h2>🏆 전당</h2><span class="sp"></span>${canEd ? '<button class="btn sm" data-ho="edt" title="제목 · 승패 고치기 · 기록 지우기">✎ 편집</button>' : ''}${(ST().role === 'gm' || ST().role === 'seat') && DBS().bbs && DBS().bbs.dcHall ? '<button class="btn sm" data-ho="dc" title="요약 · 코멘트를 그림으로 만들어 디스코드 전당 스레드에 올린다 (GM 이 설정 「디스코드」 탭에서 정한 곳)">디코로</button>' : ''}<button class="btn sm" data-ho="copy" title="요약 · 코멘트를 그림으로 클립보드에">PNG 복사</button><button class="btn sm" data-ho="save">PNG 저장</button><button class="btn ghost" data-x>닫기</button></div>
+      .openModal(`<div class="mhead"><h2>🏆 전당</h2><span class="sp"></span>${canEd ? '<button class="btn sm" data-ho="edt" title="제목 · 승패 · 갈래 고치기 · 기록 지우기">✎ 편집</button>' : ''}${(ST().role === 'gm' || ST().role === 'seat') && DBS().bbs && DBS().bbs.dcHall ? '<button class="btn sm" data-ho="dc" title="요약 · 코멘트를 그림으로 만들어 디스코드 전당 스레드에 올린다 (GM 이 설정 「디스코드」 탭에서 정한 곳)">디코로</button>' : ''}<button class="btn sm" data-ho="copy" title="요약 · 코멘트를 그림으로 클립보드에">PNG 복사</button><button class="btn sm" data-ho="save">PNG 저장</button><button class="btn ghost" data-x>닫기</button></div>
    ${
      canEd
        ? `<div class="hedit" id="hEd" hidden><label class="hall-fl"><span>제목</span><input type="text" id="hEdT" maxlength="80" value="${esc(h.t || '')}"></label><label class="hall-fl"><span>승패</span><select id="hEdR">${[
@@ -556,7 +601,7 @@ window.OM_HALL_UI = (() => {
            .map(([k, n]) => `<option value="${k}" ${(h.r || '') === k ? 'selected' : ''}>${esc(n)}</option>`)
            .join(
              ''
-           )}</select></label><div class="row" style="gap:6px"><button class="btn sm ghost danger" data-ho="del">기록 지우기</button><span class="sp"></span><button class="btn sm ghost" data-ho="edt">그만두기</button><button class="btn sm pri" data-ho="ed">저장</button></div></div>`
+           )}</select></label><div class="hall-fl"><span>갈래</span><div class="hall-res">${kindChoice('hEdK', kindOf(h))}</div></div><div class="row" style="gap:6px"><button class="btn sm ghost danger" data-ho="del">기록 지우기</button><span class="sp"></span><button class="btn sm ghost" data-ho="edt">그만두기</button><button class="btn sm pri" data-ho="ed">저장</button></div></div>`
        : ''
    }
    <div class="hallshot"><div class="hshot-h"><span>HALL OF FAME</span><span class="sp"></span><span>${esc(fmtT(x.at))}${h.by ? ' · ' + esc(h.by) : ''}</span></div>${sumHtml(h, false)}<div class="hcms" id="hcms">${(x.cm || []).map(cmHtml).join('')}</div></div>
@@ -564,6 +609,7 @@ window.OM_HALL_UI = (() => {
    <details class="hlog" id="hlog"><summary>배틀 로그 (간략) <span class="small dim">${x.log ? Math.max(1, Math.round(x.log.length / 1024)) + 'KB' : '없음'}</span></summary><div class="hlogb" id="hlogb"><div class="small dim">펼치면 불러온다</div></div></details>`);
     md.classList.add('hallmodal');
     asBind(md, 'hcmAs');
+    choiceBind(md, 'hEdK');
     const showLog = async () => {
       if (lines) return lines;
       const box = $('#hlogb', md);
@@ -663,7 +709,11 @@ window.OM_HALL_UI = (() => {
           if (k === 'copy' || k === 'save') return shot(md, h, k, $('#hlogpng', md).checked ? await showLog() : null);
           if (k === 'dc') return sendDc(md, h, b, $('#hlogpng', md).checked ? await showLog() : null);
           if (k === 'ed') {
-            const nh = Object.assign({}, h, { r: $('#hEdR', md).value, t: $('#hEdT', md).value.trim().slice(0, 80) || h.t });
+            const nh = Object.assign({}, h, {
+              r: $('#hEdR', md).value,
+              t: $('#hEdT', md).value.trim().slice(0, 80) || h.t,
+              mode: [sizeOf(h), choiceOf(md, 'hEdK')]
+            });
             try {
               await DBS().hall.put(ST().room, ST().secret, id, nh, null);
               LIST = null;
