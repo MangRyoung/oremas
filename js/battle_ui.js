@@ -7048,23 +7048,7 @@ window.OM_BATTLE_UI = (() => {
         /* 10-27 망령: 시합이 있었으면 전당에 남길지 묻는 창이 비우기 확인을 겸한다 */ await clearBattleLog(b);
         CMD = {};
         for (const k in FAINT_SEEN) delete FAINT_SEEN[k];
-        /* 11-07 망령 「준비 완료 안 눌렀는데 준비 해제가 뜬다」: 비울 때 준비 표시도 같이 */ return A().setMany([
-          [
-            ['battle'],
-            {
-              turn: 0,
-              phase: 0,
-              mode: mode(b),
-              sides: { left: { trainers: [] }, right: { trainers: [] } },
-              trainers: {},
-              mons: {},
-              field: {},
-              cmds: {},
-              order: []
-            }
-          ],
-          [['ready'], {}]
-        ]);
+        return A().setMany(A().emptyBattleOps(b));
       case 'iv':
         return A().openHatch(d.tid);
       /* 11-03 감우: 제한 시간 · 체크포인트 · 저장 */
@@ -15611,7 +15595,7 @@ window.OM_BATTLE_UI = (() => {
     const md = A().openModal(`<div class="mhead"><h2>배틀 결과 정리</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
    ${UNDO && UNDO.ops ? `<div class="row small" style="gap:8px;margin-bottom:8px;padding:6px 8px;border:1px dashed var(--line);flex-wrap:wrap"><span>지난 결과 정리 <b>${esc(new Date(UNDO.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</b> · ${esc((UNDO.names || []).join(', ')).slice(0, 120)}</span><span class="sp"></span><button class="btn sm" id="rsundo" title="그 결과 정리 바로 전의 HP · 상태 · 포텐셜 횟수 · 소지품 · 랭크로 시트를 되돌린다">↶ 되돌리기</button></div>` : ''}
    <div class="small dim" style="margin-bottom:6px">체크한 것만 시트(로스터)에 돌려준다. 다음에 파티를 불러오면 이 HP·상태로 시작한다.</div>
-   <div class="row small" style="gap:12px;margin-bottom:8px"><label><input type="checkbox" data-rk="hp" checked> HP</label><label><input type="checkbox" data-rk="st" checked> 빈사·상태 이상</label><label><input type="checkbox" data-rk="uses" checked> 포텐셜 횟수</label><label><input type="checkbox" data-rk="item" checked> 쓴 소지품</label></div>
+   <div class="row small" style="gap:12px;margin-bottom:8px"><label><input type="checkbox" data-rk="hp" checked> HP</label><label><input type="checkbox" data-rk="st" checked> 빈사·상태 이상</label>${b.dg ? '<label title="던전에서는 휴식 전까지 쓴 횟수가 이어진다"><input type="checkbox" data-rk="uses" checked disabled> 4식 6령 · 【N/시】 횟수</label>' : '<label><input type="checkbox" data-rk="uses" checked> 포텐셜 횟수</label>'}<label><input type="checkbox" data-rk="item" checked> 쓴 소지품</label></div>
    <table class="t"><tr><th>포켓몬</th><th>HP</th><th>상태</th><th>포텐셜 횟수</th><th>소지품</th></tr>${rows.map(x => x.html).join('')}</table>
    <div class="row" style="margin-top:10px"><label class="small"><input type="checkbox" id="rsclear"> 반영한 뒤 배틀 비우기</label><span class="sp"></span><button class="btn" data-x>취소</button><button class="btn pri" id="rsgo">시트에 반영</button></div>`);
     $('#rsgo', md).onclick = async () => {
@@ -15671,6 +15655,7 @@ window.OM_BATTLE_UI = (() => {
         L.push(`${(m.form0 || {}).name || m.name}: ${bits.join(' · ') || '반영'}`);
       }
       if (!ops.length) return A().toast('반영할 것이 없다');
+      ops.push(...A().carryOps(b));
       A().closeModal();
       /* 11-05 망령 「정리 잘못 눌렀을 수도 있으니 되돌리기도」: 고치기 바로 전 값을 resultUndo 에 남긴다 (배틀을 비워도 남게 방 맨 위) */
       {
@@ -15704,23 +15689,7 @@ window.OM_BATTLE_UI = (() => {
       } /* 10-27 망령: 결과 정리 때도 전당에 남길지 */
       if ($('#rsclear', md).checked) {
         CMD = {};
-        await A().setMany([
-          [
-            ['battle'],
-            {
-              turn: 0,
-              phase: 0,
-              mode: mode(b),
-              sides: { left: { trainers: [] }, right: { trainers: [] } },
-              trainers: {},
-              mons: {},
-              field: {},
-              cmds: {},
-              order: []
-            }
-          ],
-          [['ready'], {}]
-        ]);
+        await A().setMany(A().emptyBattleOps(b));
       }
     };
     {

@@ -1053,6 +1053,70 @@ window.OM_SKILL_UI = (() => {
   }
 
   /* ===== 휴식 ===== */
+  /* 01-03 망령 「던전 배틀 중에선 휴식하기전엔 포켓몬의 1/시도 회복안되는걸로」: 쓴 【N/시】 — 포켓몬(포텐셜 potUses · 특성 abUses). 배틀 중이면 배틀 쪽 값 */
+  function monUses(mid) {
+    const m = bmOf(mid) || mons()[mid];
+    const maxOf = A().perMatchMax;
+    const pots = [...(m.pots || []), m.excl, ...(m.exclX || [])].filter(Boolean);
+    const out = [];
+    for (const [name, left] of Object.entries(m.potUses || {})) {
+      const max = maxOf((pots.find(p => p.name === name) || {}).eff) || +left + 1;
+      if (+left < max) out.push({ key: 'potUses', name, left: +left, max });
+    }
+    for (const [name, left] of Object.entries(m.abUses || {})) {
+      const max = maxOf(m.abilityEff) || +left + 1;
+      if (+left < max) out.push({ key: 'abUses', name, left: +left, max });
+    }
+    return out;
+  }
+  /* 쓴 【N/시】 — 트레이너의 고유. 시합 중이면 배틀 트레이너(함께 지시로 합친 사람) 쪽 칸 */
+  function uniqUses(tid) {
+    const bid = bTrOf(tid);
+    const t = bid ? liveB().trainers[bid] : trs()[tid] || {};
+    const P = bid ? ['battle', 'trainers', bid, 'uUses'] : ['roster', 'trainers', tid, 'uUses'];
+    return (t.unique || [])
+      .filter(u => u && (!bid || A().uniqHome(t, u).tid === tid) && (t.uUses || {})[u.name] != null)
+      .map(u => ({ path: [...P, u.name], left: +t.uUses[u.name], max: A().perMatchMax(u.eff) }))
+      .filter(x => x.left < x.max);
+  }
+  /* 가득 차면 칸을 지운다 — 남은 횟수 칸이 없으면 안 쓴 것 */
+  function giveUse(x, u, add) {
+    const uses = Object.assign({}, x[u.key], { [u.name]: u.left + add });
+    if (u.left + add >= u.max) delete uses[u.name];
+    if (Object.keys(uses).length) x[u.key] = uses;
+    else delete x[u.key];
+  }
+  async function giveMonUse(mid, key, name) {
+    const u = monUses(mid).find(x => x.key === key && x.name === name);
+    if (u) await putMon(mid, x => giveUse(x, u, 1));
+    return u;
+  }
+  /* 휴식 R 만큼 되돌린다: 'all' = 전부 · 숫자 = 트레이너당 합쳐서 그만큼 */
+  async function refillUses(tid, R, lines) {
+    const budget = v => (v === 'all' ? Infinity : Math.max(0, +v || 0));
+    let left = budget(R.pot_pk_n);
+    let done = 0;
+    for (const m of Object.values(mons()).filter(m => m.tid === tid)) {
+      const gets = [];
+      for (const u of monUses(m.id)) {
+        const add = Math.min(left, u.max - u.left);
+        if (add > 0) gets.push([u, add]);
+        left -= add;
+        done += add;
+      }
+      if (gets.length) await putMon(m.id, x => gets.forEach(([u, add]) => giveUse(x, u, add)));
+    }
+    if (done) lines.push(`포켓몬 【N/시】 +${done}`);
+    left = budget(R.pot_tr_n);
+    done = 0;
+    for (const u of uniqUses(tid)) {
+      const add = Math.min(left, u.max - u.left);
+      if (add > 0) await A().set(u.path, add < u.max - u.left ? u.left + add : null);
+      left -= add;
+      done += add;
+    }
+    if (done) lines.push(`고유 횟수 +${done}`);
+  }
   async function applyRest(kind, tids, opt) {
     opt = opt || {};
     if (kind === 'short') kind = 'mid'; /* 11-12 03:31 망령 「짧은 휴식 없애기」: 옛 「짧은 휴식」(방 · 기믹 · 시뮬 던전)은 중간 휴식으로 */
@@ -1137,32 +1201,12 @@ window.OM_SKILL_UI = (() => {
             }
           }
           tidyST(x, b);
-          if (R.pot_pk_n === 'all' && x.potUses) delete x.potUses;
         });
         if (rev) lines.push(`${m.name} 부활`);
         else if (heal > 0) lines.push(`${m.name} HP +${heal}`);
         if (cured.length) lines.push(`${m.name} 「${cured.join('」「')}」 해제`);
       }
-      if (R.pot_pk_n !== 'all' && +R.pot_pk_n > 0) {
-        let n = +R.pot_pk_n;
-        for (const m of Object.values(bmons()).filter(m => m.tid === tid)) {
-          if (n <= 0) break;
-          const u = Object.assign({}, m.potUses || {});
-          let ch = false;
-          for (const nm in u) {
-            if (n <= 0) break;
-            const src = [...(m.pots || []), m.excl, ...(m.exclX || [])].find(p => p && p.name === nm);
-            const max = +(String((src || {}).eff || '').match(/【(\d+)\/시】/) || [0, 0])[1];
-            if (+u[nm] < max) {
-              u[nm] = +u[nm] + 1;
-              n--;
-              ch = true;
-            }
-          }
-          if (ch) await A().set(['battle', 'mons', m.id, 'potUses'], u);
-        }
-        if (+R.pot_pk_n - n) lines.push(`전용 포텐셜 횟수 +${+R.pot_pk_n - n}`);
-      }
+      await refillUses(tid, R, lines);
       /* 10-31 망령 「휴식이 2체에서 안 고른 6령까지 채운다」: 가득 값 = ordMax (2체면 고른 것만). 배틀 밖(던전 휴식처)이면 시트 쪽을 채운다 */
       const bid = bTrOf(tid);
       if (R.ord_n && R.ord_n !== '0' && bid && ordDone.has(bid)) lines.push(`4식 6령은 ${bt[bid].name || ''} 와(과) 같이`);
@@ -1962,7 +2006,7 @@ ${penFields('fail', X)}</div></div>
           : ''
       }
       ${tg('cure_ab', '상태 이상 치유', '독 · 화상 · 마비 · 잠듦 · 얼음 등')}${tg('cure_sp', '상태 변화 치유', '혼란 · 랭크 외 일시 효과 등')}
-      ${nsel('pot_pk_n', '전용 포텐셜 횟수 회복', '배틀에 있는 소지 포켓몬 (개수면 트레이너당 합계)')}</div>
+      ${nsel('pot_pk_n', '포켓몬 【N/시】 회복', '포텐셜 · 전용 · 특성 (개수면 트레이너당 합계)')}</div>
      <div><div class="sec">트레이너</div>${nsel('ord_n', '4식 6령 회복', '전부 = 제작한 값으로 (트레이너마다)')}<div class="skrow on"><div style="flex:1"><b>파티 4식 · 6령 회복</b><small>일행 전체에서 합쳐 n 개</small></div>4식 <input type="number" class="n xs" data-restp="ord_po" value="${+R.ord_po || 0}" min="0" max="9"> 6령 <input type="number" class="n xs" data-restp="ord_pc" value="${+R.ord_pc || 0}" min="0" max="9"></div>${nsel('pot_tr_n', '고유 포텐셜 횟수 회복', '횟수 제한이 있는 고유 포텐셜')}
       ${tg('inou', '초상 능력 횟수 회복', '능력 A 이상의 특화')}
       ${amt('card_n', '은열쇠 카드 뽑기', [
@@ -3694,6 +3738,8 @@ ${penFields('fail', X)}</div></div>
     pending,
     applyRest,
     restCfg,
+    monUses,
+    giveMonUse,
     KINDS,
     tsk,
     cfg,

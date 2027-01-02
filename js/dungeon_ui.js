@@ -3357,6 +3357,14 @@ window.OM_DG_UI = (() => {
     return d.min >= 1000 || !d.min ? 1000 : +d.max > +d.min && +d.max < 1000 ? +d.min + Math.floor(Math.random() * (+d.max - +d.min + 1)) : +d.min;
   }
   const ST2 = () => window.OM_STATS;
+  /* 01-03 망령 「휴식하기전엔 포켓몬의 1/시도 회복안되는걸로」: 쓴 【N/시】 와 남은 횟수. GM 은 눌러서 한 번씩 되돌린다 */
+  function usedSec(mid) {
+    const used = SKU().monUses(mid);
+    if (!used.length) return '';
+    const chip = u =>
+      `<button type="button" class="dgw-b sm" data-me-use="${H(u.name)}" data-uk="${u.key}" ${gm() ? 'title="한 번 되돌린다"' : 'disabled'}>${H(u.name)} <b>${u.left} / ${u.max}</b></button>`;
+    return `<section class="dgw-sec"><div class="dgw-h"><b>쓴 【N/시】</b><small>휴식 전까지 회복되지 않는다</small></div><div class="dgme-use">${used.map(chip).join('')}</div></section>`;
+  }
   /* 01-02 망령 「이것도 개선 좀 해 이게 꼬라지가 모야」: 큰 그림 · 실제로 깎이는 HP · 랭크를 얹은 능력치 · 특성과 소지품까지 한 창에서 */
   function monEdit(mid) {
     const m0 = (RO().mons || {})[mid];
@@ -3396,6 +3404,7 @@ window.OM_DG_UI = (() => {
    <section class="dgw-sec"><div class="dgw-h"><b>상태 이상</b><small>누르면 걸리고 다시 누르면 풀린다</small></div><div class="dgme-st">${ME_ST.map(([k, n]) => `<button type="button" class="st-${k}${ss[k] ? ' on' : ''}" data-me-st="${k}" aria-pressed="${!!ss[k]}">${n}</button>`).join('')}</div></section>
    <section class="dgw-sec"><div class="dgw-h"><b>랭크</b><small>다음 배틀까지 이어진다</small><button type="button" class="dgw-b sm" data-me-rk="reset" ${anyRk ? '' : 'disabled'}>모두 0으로</button></div><div class="dgme-rks">${ME_RK.map(rkBtn).join('')}</div></section>
    ${info.length ? `<section class="dgw-sec dgme-info">${info.map(([a, b, eff]) => `<div><small>${a}</small><b>${b}</b>${eff ? `<p>${H(eff)}</p>` : ''}</div>`).join('')}</section>` : ''}
+   ${usedSec(mid)}
    <footer class="dgw-foot"><span>HP 가득, 상태와 랭크 풀림</span>${h.dead ? `<button type="button" class="dgw-b" data-me-heal="revive">HP ${cut(4)} 로 일으키기</button>` : ''}<button type="button" class="dgw-b go" data-me-heal="full">전부 회복</button></footer>`;
     };
     const log = line =>
@@ -3413,12 +3422,15 @@ window.OM_DG_UI = (() => {
     };
     draw();
     md.addEventListener('click', async e => {
-      const b = e.target.closest('[data-me-hp],[data-me-st],[data-me-rk],[data-me-heal]');
+      const b = e.target.closest('[data-me-hp],[data-me-st],[data-me-rk],[data-me-heal],[data-me-use]');
       if (!b) return;
       const m = RO().mons[mid];
       if (!m) return;
       const h = monHp(m);
-      if (b.dataset.meHp) {
+      if (b.dataset.meUse) {
+        const u = await SKU().giveMonUse(mid, b.dataset.uk, b.dataset.meUse);
+        if (u) log(`『${u.name}』 횟수 +1 (${u.left + 1}/${u.max})`);
+      } else if (b.dataset.meHp) {
         const v = b.dataset.meHp;
         if (v === 'set') await setHp(+(md.querySelector('#dgMeHp') || {}).value || 0, '직접');
         else {
@@ -3615,7 +3627,7 @@ window.OM_DG_UI = (() => {
   }
   /* 10-31 망령 개수: 「9. 결과 정리를 했는데도 『결과 정리 먼저』」 — battle.resultAt(battle_ui 결과 정리)로 이미 했는지 본다.
     「4. 배틀 승/패 경계도를 전투마다」 — 방 r.aw(이김) · r.alo(짐), 없으면 던전 d.aw · d.alo. 이김/짐/올리지 않음을 고르고 수치를 고칠 수 있다.
-    「4식 · 6령」 — 배틀에서 쓴 횟수(배틀 쪽 사본)를 시트에 돌려 적고 배틀을 done 으로 (파티 현황 · 체크 · 휴식이 시트 쪽을 본다) */
+    「4식 · 6령」 · 【N/시】 — 배틀에서 쓴 횟수(배틀 쪽 사본)를 시트에 돌려 적고(app carryOps) 배틀을 done 으로 (파티 현황 · 체크 · 휴식이 시트 쪽을 본다) */
   /* 10-31 망령 「예전 던전도 지면 +10」: 방 값 → 던전 값 → 시뮬 자동 생성 던전(d.src)이면 시뮬 규칙 기본값(이기면 +5 · 보스방 0 · 지면 +10) → 0 */
   const isAuto = d => !!(d && d.src && (d.src.tier || d.src.seed));
   const awOf = (d, r) => r.aw ?? (r.t === 'boss' ? 0 : (d.aw ?? (isAuto(d) ? 5 : 0))),
@@ -3682,32 +3694,8 @@ window.OM_DG_UI = (() => {
       const clr = m.querySelector('#dgRetClr').checked;
       const an = num ? Math.round(+num.value || 0) : 0;
       A().closeModal();
-      /* 배틀에서 쓴 4식 · 6령 → 시트 */ {
-        const RT = RO().trainers || {};
-        const ops = [];
-        const seen = new Set();
-        for (const tid of ((b.sides || {}).left || {}).trainers || []) {
-          const bt = (b.trainers || {})[tid];
-          if (!bt || !bt.orderCount) continue;
-          if (bt.coFrom) {
-            ops.push(...A().unjoinOps(bt));
-            continue;
-          }
-          const id = RT[tid] ? tid : bt.srcTid && RT[bt.srcTid] ? bt.srcTid : '';
-          if (!id || seen.has(id)) continue;
-          seen.add(id);
-          const oc = Object.assign({}, RT[id].orderCount || {});
-          let ch = false;
-          for (const [k, v] of Object.entries(bt.orderCount))
-            if (/^(order|command)_/.test(k) && !/@/.test(k) && (+oc[k] || 0) !== (+v || 0)) {
-              oc[k] = Math.max(0, +v || 0);
-              ch = true;
-            }
-          if (ch) ops.push([['roster', 'trainers', id, 'orderCount'], oc]);
-        }
-        ops.push([['battle', 'done'], 1]);
-        await A().setMany(ops);
-      }
+      const now = ST().state.battle || b;
+      await A().setMany([...A().carryOps(now), ...A().coBackOps(now), [['battle', 'done'], 1]]);
       if (clr && R(d)[rid0]) await upd({ [P0(d.id) + 'r/' + rid0 + '/c']: 1 });
       /* 11-05 망령 「배틀이 끝나면 숨돌리기 하나 줘」: 결과 정리 뒤(시트 HP 기준) · 휴식 경계도 −10 은 없음 · 경계도 30 미만이면 한 단계 위(세이프룸과 같음) */
       {

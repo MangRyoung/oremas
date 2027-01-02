@@ -429,17 +429,19 @@
     H.ranks0 = H.ranks0 || Object.assign({}, H.ranks || {});
     H.ranks = bestRanks(H.ranks, gT.ranks);
     const have = new Set((H.unique || []).map(u => u && u.name));
+    const uses = {};
     H.unique = (H.unique || []).concat(
       (g.unique || [])
         .filter(u => u && u.name)
         .map(u => {
           const o = JSON.parse(JSON.stringify(u));
           if (have.has(o.name)) o.name = o.name + ' (' + g.name + ')';
+          if ((g.uUses || {})[u.name] != null) uses[o.name] = g.uUses[u.name];
           o.from = g.name;
           return o;
         })
     );
-    if (g.uUses) H.uUses = Object.assign({}, g.uUses, H.uUses || {});
+    if (g.uUses) H.uUses = Object.assign(uses, H.uUses || {});
     const teamPor = String(((roster().trainers || {})[H.id] || {}).teamPor || '');
     if (teamPor) {
       H.image0 = H.image0 || H.image || '';
@@ -475,7 +477,7 @@
     if (Object.keys(fired).length) b.cmds[H.id] = Object.assign({}, b.cmds[H.id], { fired });
     return H;
   }
-  /* 합친 뒤: 손님 좌석에게 지시 권한(시트의 co)을 주고 그림을 한 장으로. coAdd = 이 배틀 때문에 준 좌석 — 던전으로 돌아갈 때 거둔다(unjoinOps) */
+  /* 합친 뒤: 손님 좌석에게 지시 권한(시트의 co)을 주고 그림을 한 장으로. coAdd = 이 배틀 때문에 준 좌석 — 배틀을 비우거나 던전으로 돌아갈 때 거둔다(coBackOps) */
   async function joinAfter(hostId, was) {
     const H = (B().trainers || {})[hostId];
     const co = ((roster().trainers || {})[hostId] || {}).co || [];
@@ -500,16 +502,6 @@
     await joinAfter(H.id);
     sysLog(`【함께 지시하기】 ${H.name} — 한 팀으로 묶었다. 이번 턴 지시는 같이 쓰는 지시 창에 다시 적는다`, 'battle');
     renderScene();
-  }
-  /* 던전으로 돌아갈 때 쓸 쓰기 묶음: 합친 배틀 트레이너 t 의 4식 6령 남은 횟수를 시트의 제 주인에게, 이 배틀 때문에 준 지시 권한은 거둔다 */
-  function unjoinOps(t) {
-    const RT = roster().trainers || {};
-    const ops = Object.entries(window.OM_ORDERS.unmerge(t))
-      .filter(([id]) => RT[id])
-      .map(([id, left]) => [['roster', 'trainers', id, 'orderCount'], Object.assign({}, RT[id].orderCount || {}, left)]);
-    const co = (RT[t.id] || {}).co || [];
-    if ((t.coAdd || []).length) ops.push([['roster', 'trainers', t.id, 'co'], co.filter(s => !t.coAdd.includes(s))]);
-    return ops;
   }
   async function mergeInto(hostId, g, mons, ord, gT) {
     const b0 = JSON.parse(JSON.stringify(B())),

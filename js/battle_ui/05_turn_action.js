@@ -790,23 +790,7 @@
         /* 10-27 망령: 시합이 있었으면 전당에 남길지 묻는 창이 비우기 확인을 겸한다 */ await clearBattleLog(b);
         CMD = {};
         for (const k in FAINT_SEEN) delete FAINT_SEEN[k];
-        /* 11-07 망령 「준비 완료 안 눌렀는데 준비 해제가 뜬다」: 비울 때 준비 표시도 같이 */ return A().setMany([
-          [
-            ['battle'],
-            {
-              turn: 0,
-              phase: 0,
-              mode: mode(b),
-              sides: { left: { trainers: [] }, right: { trainers: [] } },
-              trainers: {},
-              mons: {},
-              field: {},
-              cmds: {},
-              order: []
-            }
-          ],
-          [['ready'], {}]
-        ]);
+        return A().setMany(A().emptyBattleOps(b));
       case 'iv':
         return A().openHatch(d.tid);
       /* 11-03 감우: 제한 시간 · 체크포인트 · 저장 */

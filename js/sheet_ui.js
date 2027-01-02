@@ -1150,6 +1150,15 @@ window.OM_SHEET_UI = (() => {
   </div>`
     );
   }
+  /* 01-03 망령 「휴식하기전엔 포켓몬의 1/시도 회복안되는걸로」: 던전 배틀에서 쓴 고유의 남은 횟수 (app carryOps 가 적는다) */
+  function uniqLeft(t) {
+    const left = Object.entries(t.uUses || {});
+    if (!left.length) return '';
+    const fill = canEdit(ctx(), t.id)
+      ? '<span class="sp"></span><button class="btn xs" data-act="uqfill" title="고유 횟수를 가득 채운다">채우기</button>'
+      : '';
+    return `<div class="row small" style="gap:4px;margin-top:6px"><span class="dim">남은 횟수 ${left.map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</span>${fill}</div>`;
+  }
   /* 10-21 망령: 캐릭터 탭 보기 — 자질 카드 (랭크 누르면 고르기 · 설명 누르면 그 자리에서 고치기) · 고유 포텐셜 카드 · 메모 */
   const RK_LIST = ['E', 'D', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+', 'AA-', 'AA', 'AA+', 'AAA', 'S'];
   function charView(t, d) {
@@ -1170,7 +1179,7 @@ window.OM_SHEET_UI = (() => {
         return `<div class="tqc" style="--rc:${rc(r)}"><div class="tqh"><span>${k}</span>${k === '육성' ? `<small>기본 Lv ${S().baseLevel(r)}<br>알까기 ${S().hatchCount(t)}회</small>` : ''}<span class="sp"></span><b class="tqr${QE ? ' on' : ''}" ${QE ? `data-trk="${k}" title="눌러서 랭크 바꾸기"` : ''}>${esc(r)}</b></div><div class="tqd">${ie('te:detail_' + k, esc(d[k] || ''), '눌러서 설명 쓰기')}</div></div>`;
       })
       .join('')}</div>
-    <div class="sh" style="margin-top:14px">고유 포텐셜 ${U.filter(u => !(u && u.mc)).length}${QE ? '<span class="sp"></span><button class="btn xs" data-act="adduniq">＋ 고유 포텐셜</button>' : ''}</div>
+    <div class="sh" style="margin-top:14px">고유 포텐셜 ${U.filter(u => !(u && u.mc)).length}${QE ? '<span class="sp"></span><button class="btn xs" data-act="adduniq">＋ 고유 포텐셜</button>' : ''}</div>${uniqLeft(t)}
     ${U.length ? `<div class="potl">${U.map(uc).join('')}</div>` : '<div class="dim small">없음</div>'}</div>
    ${bioSec(t)}`;
   }
@@ -1247,11 +1256,12 @@ window.OM_SHEET_UI = (() => {
     ${(() => {
       const ss = m.sheetStates || {};
       const ks = Object.keys(ss).filter(k => ss[k]);
-      const pu = Object.keys(m.potUses || {});
+      const uses = Object.assign({}, m.potUses, m.abUses);
+      const pu = Object.keys(uses);
       const tired = ks.length || pu.length || sheetHp < m.hp.max;
       if (!tired) return '';
       const ko = k => (k === 'Dead' ? '빈사' : (((DB().states || {}).st || {})[k] || {}).ko || k);
-      return `<div class="row small" style="gap:4px;margin-top:6px;flex-wrap:wrap">${ks.map(k => `<span class="rk" ${k === 'Dead' ? 'style="background:var(--red);color:#fff"' : ''}>${esc(ko(k))}</span>`).join('')}${pu.length ? `<span class="dim">포텐셜 횟수 ${pu.map(k => esc(k) + ' ' + m.potUses[k]).join(' · ')}</span>` : ''}<span class="sp"></span>${E ? '<button class="btn xs" data-act="pheal" title="HP 가득 · 상태 이상·빈사 풀기 · 포텐셜 횟수 채우기">🏥 회복</button>' : ''}</div>`;
+      return `<div class="row small" style="gap:4px;margin-top:6px;flex-wrap:wrap">${ks.map(k => `<span class="rk" ${k === 'Dead' ? 'style="background:var(--red);color:#fff"' : ''}>${esc(ko(k))}</span>`).join('')}${pu.length ? `<span class="dim">【N/시】 남은 횟수 ${pu.map(k => esc(k) + ' ' + uses[k]).join(' · ')}</span>` : ''}<span class="sp"></span>${E ? '<button class="btn xs" data-act="pheal" title="HP 가득 · 상태 이상·빈사 풀기 · 포텐셜 횟수 채우기">🏥 회복</button>' : ''}</div>`;
     })()}
     ${
       E
@@ -2065,6 +2075,12 @@ window.OM_SHEET_UI = (() => {
         UI.tid = '';
         A().renderScene();
         return;
+      case 'uqfill': {
+        if (!t || !canEdit(c, t.id)) return;
+        await A().set(['roster', 'trainers', t.id, 'uUses'], null);
+        A().toast(`${t.name} — 고유 횟수를 채웠다`);
+        return;
+      }
       case 'pheal': {
         const m = c.r.mons[UI.mid];
         if (!m || !canEdit(c, m.tid)) return;
@@ -2072,6 +2088,7 @@ window.OM_SHEET_UI = (() => {
         nm.sheetHp = nm.hp.max;
         delete nm.sheetStates;
         delete nm.potUses;
+        delete nm.abUses;
         await putMon(UI.mid, m, nm);
         A().toast(`${m.name} 회복 — HP 가득 · 상태 풀림 · 포텐셜 횟수 채움`);
         return;
@@ -2454,7 +2471,7 @@ window.OM_SHEET_UI = (() => {
     const twins = old ? [] : Object.values(r.trainers).filter(x => x && x.id !== trainer.id && (x.mkId || x.id) === tdoc.id && x.priv != null);
     trainer.priv = old && old.priv != null ? !!old.priv : twins.length ? twins.some(x => x.priv) : mkPriv;
     if (old) {
-      for (const k of ['orderStyle', 'commandStyle', 'orderCount', 'orderBase', 'orderPreset', 'orderType', 'dexName'])
+      for (const k of ['orderStyle', 'commandStyle', 'orderCount', 'orderBase', 'orderPreset', 'orderType', 'dexName', 'uUses'])
         if (old[k] != null) trainer[k] = old[k];
       trainer.memo = old.memo;
       if (!(trainer.sps || []).length && Array.isArray(old.sps) && old.sps.length) trainer.sps = old.sps;
@@ -2569,6 +2586,7 @@ window.OM_SHEET_UI = (() => {
         /* 10-28 망령: 가득이었으면 새 최대 HP 로 가득 (개체값 · 레벨이 바뀌면 옛 최대치에 머물러 HP 가 깎인 듯 보였다) */ if (om.sheetStates)
           m.sheetStates = om.sheetStates;
         if (om.potUses) m.potUses = om.potUses;
+        if (om.abUses) m.abUses = om.abUses;
         /* 10-26 제보: 제작기에서 분배 레벨 · 노력치를 바꿔도 방의 옛 값이 남던 것 — 제작기 값이 지난번 가져온 값과 같을 때만 방에서 고친 값을 지킨다 */ if (
           om.mkDist != null &&
           String(om.mkDist) === String(m.mkDist)

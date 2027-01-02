@@ -305,3 +305,13 @@ html:not(#_) .dgw .gmk-foot{margin-top:0}
 .dgwl-sum{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}
 .dgwl-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start;gap:12px;margin-top:12px}
 .dgwl-none{font-size:13px;color:var(--fg2)}
+/* 01-03 쓴 【N/시】 — 이름이 길어 칸 너비를 글에 맞춘다 */
+.dgme-use {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dgme-use .dgw-b:disabled {
+  opacity: 1;
+  cursor: default;
+}
