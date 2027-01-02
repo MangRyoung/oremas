@@ -50,17 +50,16 @@
      목표값은 남은 분야의 특기에서만 센다(마비로 막힌 특기도 뺀다) */
   /* 12-01 18:59 망령 「특기가 하나도 없으면 난이도 12라고 쳐둬」: 쓸 수 있는 특기가 하나도 없으면(안 가졌거나, 잃은 분야 · 봉인으로 다 막혔거나) 목표값 12 —
      전에는 목표값을 못 구해 손으로 묻는 창이 떴다(시트를 못 읽은 것처럼 보였음) */
-  const NO_SKILL_GOAL = { value: 12, by: '', d: 0, none: true };
   function targetOf(id, skill) {
     const sheet = sheetOf(id);
     if (!sheet || !X()) return null;
-    const gaps = skillGaps(sheet);
     const c = charOf(id) || {};
     const locked = lockedOf(c, 'skill_lock');
-    /* 에너미로 만든 시트(flat)의 생명력은 분야에 매이지 않는다(규칙 25.01) — 분야를 잃어도 특기는 그대로 쓴다 */
-    const fieldLost = k => !sheet.flat && !c.yoma && X().POS[k] && (c.life || {})[FIELDS[X().POS[k][1]]] === false;
-    const usable = (sheet.skills || []).filter(k => !locked.includes(k) && !fieldLost(k));
-    return usable.length ? X().target(skill, usable, gaps, sheet.wrap) : NO_SKILL_GOAL;
+    /* 잃은 분야를 빼는 규칙은 세션 노트 시트와 한 벌(sg_db usableSkills). 요마화 중에는 생명력과 상관없이 다 쓴다 */
+    const usable = X()
+      .usableSkills(sheet, c.yoma ? {} : c.life)
+      .filter(k => !locked.includes(k));
+    return usable.length ? X().target(skill, usable, skillGaps(sheet), sheet.wrap) : X().NO_SKILL_GOAL;
   }
   /* 12-01 망령 「스페셜치도 좀 정할 수 있음 좋겠네 그거 건드리는 인법이 의외로 많기도 하고」: 닌자마다 스페셜치(special · 기본 12)를 행동 창에서 정하고,
      인법을 쓸 때는 그 값에 자동화 구문(스페셜11 · 스페셜-1)을 얹은 값을 칸에서 다시 고칠 수 있다 */
