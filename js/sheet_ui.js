@@ -435,11 +435,12 @@ window.OM_SHEET_UI = (() => {
     });
     UI.syncIds = syncIds;
     let lastF = null;
-    el.innerHTML = `<div class="sheet">
+    /* 01-02 망령 「시트 탭의 폴더 · 사람 이름 단추가 아홉 줄이나 쌓인다」: 넓은 화면에서는 왼쪽 목록(.shlist) 한 줄로 세우고 시트는 오른쪽(.shmain). 좁은 화면은 전처럼 위에서 옆으로 넘긴다 (css/layout.css) */
+    el.innerHTML = `<div class="sheet"><aside class="shlist${F === '*' ? '' : ' picked'}">
    ${clsOn ? clsRowHTML(c, idsAll, clsPick) : ''}
    ${
      folds.length
-       ? `<div class="tfolds">${fchip('*', '전체', ids.length)}${folds
+       ? `<div class="tfolds foldchips">${fchip('*', '전체', ids.length)}${folds
            .map(f => fchip(f, f, ids.filter(id => foldOf(trs[id]) === f).length))
            .join('')}${nUn ? fchip('', '미분류', nUn) : ''}</div>`
        : ''
@@ -451,19 +452,19 @@ window.OM_SHEET_UI = (() => {
        const cl = !!CL[fk];
        const sep =
          F === '*' && folds.length && f !== lastF
-           ? `<button type="button" class="tfsep${cl ? ' cl' : ''}" data-tfcl="${esc(fk)}" title="${cl ? '펼치기' : '접기'}">${cl ? '▸' : '▾'} ${esc(fk)}${cl ? ` <span class="n">${shown.filter(x => gk(foldOf(trs[x])) === fk).length}</span>` : ''}</button>`
+           ? `<button type="button" class="tfsep${cl ? ' cl' : ''}" data-tfcl="${esc(fk)}"${c.gm && fk !== '미분류' ? ' draggable="true"' : ''} title="${cl ? '펼치기' : '접기'}">${cl ? '▸' : '▾'} ${esc(fk)}${cl ? ` <span class="n">${shown.filter(x => gk(foldOf(trs[x])) === fk).length}</span>` : ''}</button>`
            : '';
        lastF = f;
        if (cl && id !== UI.tid) return sep;
        return (
          sep +
-         `<button class="ttab ${id === UI.tid ? 'on' : ''}" data-tid="${id}" ${c.gm ? 'draggable="true"' : ''}>${trs[id].priv ? '<span class="tlock" title="비공개 — 주인과 GM 만 본다">🔒</span>' : ''}${esc(tabName(c, id))}${id === c.seat ? ' <span class="tag me">ME</span>' : ''}</button>`
+         `<button class="ttab ${id === UI.tid ? 'on' : ''}" data-tid="${id}" ${c.gm ? 'draggable="true"' : ''}>${tabFace(trs[id])}${trs[id].priv ? '<span class="tlock" title="비공개 — 주인과 GM 만 본다">🔒</span>' : ''}${esc(tabName(c, id))}${id === c.seat ? ' <span class="tag me">ME</span>' : ''}</button>`
        );
      })
      .join('')}
-    <span class="sp"></span>${c.gm ? `<button class="btn sm" data-act="import">제작기에서 가져오기</button>${syncIds.length ? `<button class="btn sm ghost" data-act="syncall" title="${F === '*' ? '이 방의' : '이 폴더의'} 제작기 트레이너 ${syncIds.length}명을 한꺼번에 다시 읽는다 (야생 · 방에서 만든 시트는 빼고) — 바뀌는 것을 한 창에 보여 주고 「적용」을 눌러야 쓴다">${syncLabel(syncIds, trs)}</button>` : ''}<button class="btn sm ghost" data-act="newtr">+ 새 트레이너</button><button class="btn sm ghost" data-act="sfolders" title="트레이너 탭을 폴더로 묶는다">폴더 정리</button><button class="btn sm ghost" data-act="restmgr" title="쓰지 않는 트레이너를 방 상태에서 빼 맡겨 둔다 — 입장 · 새로고침이 가벼워진다">휴면 보관함</button>` : c.seat ? `<button class="btn sm ${trs[c.seat] ? 'ghost' : 'pri'}" data-act="import" title="제작기에 있는 내 트레이너를 내 자리로 가져온다">${trs[c.seat] ? '내 파티 다시 불러오기' : '내 파티 불러오기'}</button>` : ''}</div>
+    <span class="sp"></span><span class="shtools">${c.gm ? `<button class="btn sm" data-act="import">제작기에서 가져오기</button>${syncIds.length ? `<button class="btn sm ghost" data-act="syncall" title="${F === '*' ? '이 방의' : '이 폴더의'} 제작기 트레이너 ${syncIds.length}명을 한꺼번에 다시 읽는다 (야생 · 방에서 만든 시트는 빼고) — 바뀌는 것을 한 창에 보여 주고 「적용」을 눌러야 쓴다">${syncLabel(syncIds, trs)}</button>` : ''}<button class="btn sm ghost" data-act="newtr">+ 새 트레이너</button><button class="btn sm ghost" data-act="sfolders" title="트레이너 탭을 폴더로 묶는다">폴더 정리</button><button class="btn sm ghost" data-act="restmgr" title="쓰지 않는 트레이너를 방 상태에서 빼 맡겨 둔다 — 입장 · 새로고침이 가벼워진다">휴면 보관함</button>` : c.seat ? `<button class="btn sm ${trs[c.seat] ? 'ghost' : 'pri'}" data-act="import" title="제작기에 있는 내 트레이너를 내 자리로 가져온다">${trs[c.seat] ? '내 파티 다시 불러오기' : '내 파티 불러오기'}</button>` : ''}</span></div></aside><div class="shmain">
    ${t ? trainerView(c, t) : '<div class="empty">아직 트레이너가 없다.' + (c.gm ? ' 「제작기에서 가져오기」로 시작한다.' : c.seat ? ' 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. 남의 시트는 휴대폰 연락처에서 같은 방 코드로 들어와야 보인다.' : ' 자리에 앉은 뒤 「내 파티 불러오기」.') + '</div>'}
-  </div>`;
+  </div></div>`;
     el.querySelectorAll('.ttab').forEach(
       b =>
         (b.onclick = () => {
@@ -481,53 +482,7 @@ window.OM_SHEET_UI = (() => {
     );
     el.querySelectorAll('.hsock').forEach(b => (b.onclick = () => A().toast(String(b.title || '').replace(/\n/g, ' · '))));
     if (clsOn) clsBind(el, c);
-    el.querySelectorAll('[data-tfold]').forEach(b => {
-      b.onclick = () => {
-        setFold(b.dataset.tfold);
-        UI.mid = '';
-        A().renderScene();
-      };
-      if (!c.gm || b.dataset.tfold === '*') return;
-      b.ondragover = e => {
-        if ([...e.dataTransfer.types].includes('text/om-tid')) {
-          e.preventDefault();
-          b.classList.add('drop');
-        }
-      };
-      b.ondragleave = () => b.classList.remove('drop');
-      b.ondragstart = e => {
-        e.dataTransfer.setData('text/om-fold', b.dataset.tfold);
-        e.dataTransfer.effectAllowed = 'move';
-      };
-      b.ondragover = e => {
-        const ty = [...e.dataTransfer.types];
-        if (ty.includes('text/om-tid') || ty.includes('text/om-fold')) {
-          e.preventDefault();
-          b.classList.add('drop');
-        }
-      };
-      b.ondrop = async e => {
-        e.preventDefault();
-        b.classList.remove('drop');
-        const fd = e.dataTransfer.getData('text/om-fold');
-        if (fd) {
-          if (fd === b.dataset.tfold || !b.dataset.tfold) return;
-          const cur = [...el.querySelectorAll('.tfolds [data-tfold]')].map(x => x.dataset.tfold).filter(v => v !== '*' && v !== '');
-          const L = cur.filter(v => v !== fd);
-          const at = L.indexOf(b.dataset.tfold);
-          const r = b.getBoundingClientRect();
-          L.splice(e.clientX > r.left + r.width / 2 ? at + 1 : at, 0, fd);
-          await A().set(['roster', 'sfo'], [...L, ...FO.filter(f => !L.includes(f))]);
-          A().renderScene();
-          return;
-        }
-        const id = e.dataTransfer.getData('text/om-tid');
-        if (!id || !trs[id]) return;
-        await A().set(['roster', 'trainers', id, 'sfold'], b.dataset.tfold);
-        A().toast(`${trs[id].name} → ${b.dataset.tfold || '미분류'}`);
-        A().renderScene();
-      };
-    });
+    bindFolders(el, c, trs, FO);
     if (c.gm)
       el.querySelectorAll('.ttab[draggable]').forEach(
         b =>
@@ -575,6 +530,57 @@ window.OM_SHEET_UI = (() => {
     bindAuto(el, c);
     bindEdits(el, c);
     bindQuick(el, c);
+  }
+  /* 왼쪽 목록의 이름 앞 작은 얼굴 (좁은 화면의 이름 탭에서는 css 로 감춘다) */
+  const tabFace = t => `<i class="tface"${t.image ? ` style="background-image:url('${cssu(t.image)}')"` : ''}></i>`;
+  /* 폴더 칩(data-tfold) · 왼쪽 목록의 폴더 이름(data-tfcl): 시트 탭을 놓으면 그 폴더로, 폴더끼리 끌면 순서 바꾸기 (GM) */
+  function bindFolders(el, c, trs, order) {
+    el.querySelectorAll('[data-tfold]').forEach(
+      b =>
+        (b.onclick = () => {
+          setFold(b.dataset.tfold);
+          UI.mid = '';
+          A().renderScene();
+        })
+    );
+    if (!c.gm) return;
+    el.querySelectorAll('[data-tfold],[data-tfcl]').forEach(b => {
+      const own = b.dataset.tfold;
+      const folder = own !== undefined ? own : b.dataset.tfcl === '미분류' ? '' : b.dataset.tfcl;
+      if (folder === '*') return;
+      b.ondragstart = e => {
+        e.dataTransfer.setData('text/om-fold', folder);
+        e.dataTransfer.effectAllowed = 'move';
+      };
+      b.ondragover = e => {
+        const ty = [...e.dataTransfer.types];
+        if (!ty.includes('text/om-tid') && !ty.includes('text/om-fold')) return;
+        e.preventDefault();
+        b.classList.add('drop');
+      };
+      b.ondragleave = () => b.classList.remove('drop');
+      b.ondrop = async e => {
+        e.preventDefault();
+        b.classList.remove('drop');
+        const moved = e.dataTransfer.getData('text/om-fold');
+        if (moved) return moveFolder(el, e, b, moved, folder, order);
+        const id = e.dataTransfer.getData('text/om-tid');
+        if (!id || !trs[id]) return;
+        await A().set(['roster', 'trainers', id, 'sfold'], folder);
+        A().toast(`${trs[id].name} → ${folder || '미분류'}`);
+        A().renderScene();
+      };
+    });
+  }
+  /* 폴더 순서 바꾸기(roster.sfo). 놓인 자리의 앞 · 뒤는 칩이면 좌우, 왼쪽 목록이면 위아래로 본다 */
+  async function moveFolder(el, e, target, from, to, saved) {
+    if (from === to || !to) return;
+    const r = target.getBoundingClientRect();
+    const after = target.dataset.tfold !== undefined ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+    const names = [...el.querySelectorAll('.foldchips [data-tfold]')].map(x => x.dataset.tfold).filter(v => v !== '*' && v !== '' && v !== from);
+    names.splice(names.indexOf(to) + (after ? 1 : 0), 0, from);
+    await A().set(['roster', 'sfo'], [...names, ...saved.filter(f => !names.includes(f))]);
+    A().renderScene();
   }
   /* 시트 탭의 「파일 올리기」 · 「그림 바꾸기」: 고른 그림을 방 저장소에 올려 트레이너 · 포켓몬 그림으로 */
   async function upRosterImage(c, kind, id, f) {

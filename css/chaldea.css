@@ -178,3 +178,12 @@ html[data-vt="cd"] .msg.me .bub{color:#06121f;font-weight:500;box-shadow:2px 2px
 html[data-vt="cd"] .msg.me .bub .who{color:#0b3a66;font-weight:700}
 html[data-vt="cd"] .msg.me.narr .bub{color:#0d2f52}
 html[data-vt="cd"] .msg.me .bub a{color:#06306b}
+/* 01-02 망령 「전체적으로 더 개선할 부분들은 다 검토해」: 시트 포켓몬의 노란 판 · 흰 카드(P5 시절 색)를 칼데아의 남색 판으로 */
+html[data-vt="cd"] .pportrait{background:#0b2036;border:1px solid #3a5f86;color:#dcecff}
+html[data-vt="cd"] .pportrait :is(.pph,.ppname,.dim,.note){color:#a9c4e2}
+html[data-vt="cd"] .ppfacts>div{background:#071526}
+html[data-vt="cd"] .pportrait .ppst{background:transparent;border:1px solid #2b4a6c}
+html[data-vt="cd"] .pcard{background:#0d2440;color:#e6f2ff;border:1px solid #3a5f86}
+html[data-vt="cd"] .pcard .pl{color:#8fb0d2}
+html[data-vt="cd"] .pcard.on{border-color:var(--red);outline-color:var(--red)}
+html[data-vt="cd"] :is(.pcard,.pview .pportrait) .btn{color:#dcecff;border-color:#3a5f86}
