@@ -81,7 +81,7 @@
    "check": {
     "label": "암호로 적힌 서가 번호를 푼다",
     "stat": "지시",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -143,7 +143,7 @@
    "check": {
     "label": "속삭이는 책의 정체를 쫓는다",
     "stat": "능력",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {
@@ -174,7 +174,7 @@
    "check": {
     "label": "책벌레 떼에서 상한 장서를 가려낸다",
     "stat": "육성",
-    "target": 10,
+    "target": 9,
     "hint": "type:노말",
     "pen": {
      "fail": {
@@ -235,7 +235,7 @@
    "check": {
     "label": "겁먹은 야생을 서가 밖으로 달랜다",
     "stat": "육성",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -266,7 +266,7 @@
    "check": {
     "label": "촛불 하나로 함께 길을 찾는다",
     "stat": "통솔",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {

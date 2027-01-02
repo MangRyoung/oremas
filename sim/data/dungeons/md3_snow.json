@@ -84,7 +84,7 @@
    "check": {
     "label": "얼음판의 두께를 읽는다",
     "stat": "지시",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {
@@ -121,7 +121,7 @@
    "check": {
     "label": "얼어붙은 다리를 함께 건넌다",
     "stat": "통솔",
-    "target": 10,
+    "target": 9,
     "hint": "type:얼음",
     "pen": {
      "fail": {
@@ -161,7 +161,7 @@
    "check": {
     "label": "얼어붙은 장비 상자를 깬다",
     "stat": "능력",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -200,7 +200,7 @@
    "check": {
     "label": "눈 아래 먹이를 찾는다",
     "stat": "육성",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {
@@ -289,7 +289,7 @@
    "check": {
     "label": "화이트아웃 속 대열을 지킨다",
     "stat": "통솔",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {

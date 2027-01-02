@@ -84,7 +84,7 @@
    "check": {
     "label": "쓰러진 나무를 치운다",
     "stat": "능력",
-    "target": 10,
+    "target": 9,
     "hint": "type:풀",
     "pen": {
      "fail": {
@@ -145,7 +145,7 @@
    "check": {
     "label": "독초와 약초를 가려낸다",
     "stat": "육성",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -182,7 +182,7 @@
    "check": {
     "label": "늪을 함께 건넌다",
     "stat": "통솔",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -221,7 +221,7 @@
    "check": {
     "label": "덩굴의 매듭을 푼다",
     "stat": "지시",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {
@@ -291,7 +291,7 @@
    "check": {
     "label": "안개 속에서 대열을 지킨다",
     "stat": "통솔",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {

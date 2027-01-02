@@ -1,6 +1,6 @@
 /* ---------- 스킬 체크 v4 (10-29 망령 「다 뜯어 고치자」 · 룰북 「스킬 체크」 장) ----------
    판정: 2d6 + 트레이너 자질(D 0 · C 1 · B 2 · A 3 · AA 4) + 포켓몬 종족값 랭크(59 이하 0 · 60 1 · 90 2 · 110 3 · 140 4) + 적합(최대 +3) ± 상황 ≥ 목표치.
-   목표치 쉬움 8 · 보통 10 · 어려움 12 · 매우 어려움 15. 결과 실패 · 성공 · 대성공(6·6 또는 목표 + cfg.crit). 1·1 은 언제나 실패.
+   목표치 쉬움 7 · 보통 9 · 어려움 11 · 매우 어려움 14 (01-03 부터 — 표 TIER). 결과 실패 · 성공 · 대성공(6·6 또는 목표 + cfg.crit). 1·1 은 언제나 실패.
    보정은 ± 숫자와 두 번 굴리기(2d6 을 두 번, 합이 높은/낮은 쪽)만. 대결 판정: 상대도 2d6 + 보정, 동점은 막는 쪽.
    포켓몬: RP 장면 = 동행(트레이너마다 1체, 통솔 A 이상 2체) · 던전 · 배틀 = 필드(배틀 중이면 에리어에 나온 포켓몬, 아니면 지정한 cfg.fieldMax 체). 없으면 혼자.
    적합: GM 이 제시한 타입 +1 · 기술 또는 특성 +1 · 기타(GM 인정) +1.
@@ -30,13 +30,12 @@ window.OM_SKILL_UI = (() => {
   const BASE = ['HP', '공격', '방어', '특공', '특방', '스피드'];
   const BASE_HINT = ['꾸준히 하는 지구력', '물리적인 파괴력', '물리적인 방어력', '계산력 · 지능', '정신력 · 멘탈리티', '순간의 민첩성'];
   const BASE_OF = { 지시: 3, 육성: 1, 통솔: 4, 능력: 3 }; /* 예전 제시(종족값 없음)를 열 때 기본 짝 */
-  const DIFF = [
-    [8, '쉬움'],
-    [10, '보통'],
-    [12, '어려움'],
-    [15, '매우 어려움']
-  ];
-  const TIER = { easy: 8, normal: 10, hard: 12, vhard: 15 };
+  /* 01-03 망령 「난이도 판정 기본적으로 1씩 줄이자. 좀 높단 의견들이 있네」: 8 · 10 · 12 · 15 → 7 · 9 · 11 · 14.
+    난이도의 숫자는 여기 한 곳 — 방 체크 · 예시는 난이도 이름(auto)을 들고 다니고, 읽을 때 이 표의 값이 된다(upOffer) */
+  const TIER = { easy: 7, normal: 9, hard: 11, vhard: 14 };
+  const TIER_KO = { easy: '쉬움', normal: '보통', hard: '어려움', vhard: '매우 어려움' };
+  const DIFF = Object.keys(TIER).map(k => [TIER[k], TIER_KO[k], k]);
+  const diffName = k => `${TIER_KO[k]} ${TIER[k]}`;
   const NPC = [
     [0, '없음'],
     [1, '일반인', 0],
@@ -103,56 +102,98 @@ window.OM_SKILL_UI = (() => {
   /* 체크 제시 예시 (자주 쓰는 모양). 「저장」으로 내 것을 더할 수 있다 */
   const EX = [
     {
-      name: '고대 문자 해독 (지시 + 특공 · 어려움 12)',
-      o: { v: 4, label: '고대 문자를 해독한다', stat: '지시', base: 3, target: 12, fit: { types: ['에스퍼'], moves: ['사이코키네시스'], abil: [] } }
+      name: `고대 문자 해독 (지시 + 특공 · ${diffName('hard')})`,
+      o: {
+        v: 4,
+        label: '고대 문자를 해독한다',
+        stat: '지시',
+        base: 3,
+        target: TIER.hard,
+        auto: 'hard',
+        fit: { types: ['에스퍼'], moves: ['사이코키네시스'], abil: [] }
+      }
     },
     {
-      name: '설득 · 교섭 (통솔 + 특방 · 보통 10)',
-      o: { v: 4, label: '설득 · 교섭', stat: '통솔', base: 4, target: 10, fit: { types: ['페어리'], moves: [], abil: [] } }
+      name: `설득 · 교섭 (통솔 + 특방 · ${diffName('normal')})`,
+      o: { v: 4, label: '설득 · 교섭', stat: '통솔', base: 4, target: TIER.normal, auto: 'normal', fit: { types: ['페어리'], moves: [], abil: [] } }
     },
     {
       name: '기로 누르기 (통솔 + 공격 · 대결)',
-      o: { v: 4, label: '깡패 트레이너를 기로 누른다', stat: '통솔', base: 1, target: 10, npc: 2, fit: { types: ['악'], moves: [], abil: ['위협'] } }
+      o: {
+        v: 4,
+        label: '깡패 트레이너를 기로 누른다',
+        stat: '통솔',
+        base: 1,
+        target: TIER.normal,
+        npc: 2,
+        fit: { types: ['악'], moves: [], abil: ['위협'] }
+      }
     },
     {
-      name: '추격대 따돌리기 (육성 + 스피드 · 보통 10)',
-      o: { v: 4, label: '추격대를 따돌린다', stat: '육성', base: 5, target: 10, fit: { types: ['비행'], moves: ['고속이동'], abil: [] } }
+      name: `추격대 따돌리기 (육성 + 스피드 · ${diffName('normal')})`,
+      o: {
+        v: 4,
+        label: '추격대를 따돌린다',
+        stat: '육성',
+        base: 5,
+        target: TIER.normal,
+        auto: 'normal',
+        fit: { types: ['비행'], moves: ['고속이동'], abil: [] }
+      }
     },
     {
-      name: '무너지는 바위 받치기 (육성 + 방어 · 어려움 12)',
+      name: `무너지는 바위 받치기 (육성 + 방어 · ${diffName('hard')})`,
       o: {
         v: 4,
         label: '무너지는 바위를 받친다',
         stat: '육성',
         base: 2,
-        target: 12,
+        target: TIER.hard,
+        auto: 'hard',
         fit: { types: ['바위'], moves: ['철벽'], abil: [] },
         pen: { fail: { dmg: '1/4', memo: '바위에 깔린다' } }
       }
     },
     {
-      name: '밤새 입구 지키기 (육성 + HP · 보통 10)',
-      o: { v: 4, label: '밤새 입구를 지킨다', stat: '육성', base: 0, target: 10, fit: { types: ['노말'], moves: ['잠자기'], abil: [] } }
+      name: `밤새 입구 지키기 (육성 + HP · ${diffName('normal')})`,
+      o: {
+        v: 4,
+        label: '밤새 입구를 지킨다',
+        stat: '육성',
+        base: 0,
+        target: TIER.normal,
+        auto: 'normal',
+        fit: { types: ['노말'], moves: ['잠자기'], abil: [] }
+      }
     },
     {
-      name: '잠입 (지시 + 스피드 · 어려움 12 · 불리)',
+      name: `잠입 (지시 + 스피드 · ${diffName('hard')} · 불리)`,
       o: {
         v: 4,
         label: '들키지 않고 잠입',
         stat: '지시',
         base: 5,
-        target: 12,
+        target: TIER.hard,
+        auto: 'hard',
         pm: -1,
         fit: { types: ['고스트', '악'], moves: [], abil: [] },
         pen: { fail: { al: 10, memo: '경계 강화' } }
       }
     },
     {
-      name: '철문 비틀기 (능력 + 공격 · 어려움 12)',
-      o: { v: 4, label: '잠긴 철문을 비튼다', stat: '능력', base: 1, target: 12, fit: { types: ['격투'], moves: ['바위깨기'], abil: [] } }
+      name: `철문 비틀기 (능력 + 공격 · ${diffName('hard')})`,
+      o: {
+        v: 4,
+        label: '잠긴 철문을 비튼다',
+        stat: '능력',
+        base: 1,
+        target: TIER.hard,
+        auto: 'hard',
+        fit: { types: ['격투'], moves: ['바위깨기'], abil: [] }
+      }
     },
     {
-      name: '기억 더듬기 (지시 · 트레이너만 · 대표 1명 · 보통 10)',
+      name: `기억 더듬기 (지시 · 트레이너만 · 대표 1명 · ${diffName('normal')})`,
       o: {
         v: 4,
         label: '예전에 본 문양을 떠올린다',
@@ -160,7 +201,8 @@ window.OM_SKILL_UI = (() => {
         base: 3,
         scene: 'solo',
         who: 'rep',
-        target: 10,
+        target: TIER.normal,
+        auto: 'normal',
         fit: { types: [], moves: [], abil: [], etc: '이 지방 출신' }
       }
     }
@@ -557,7 +599,7 @@ window.OM_SKILL_UI = (() => {
     if (k.inj === 1 && +C.injPen && !ekIgn) parts.push([tough(t) ? '부상 (강인함으로 무시)' : '부상', tough(t) ? 0 : -+C.injPen]);
     if (ek) {
       if (ek.code === '체크+1') parts.push([`카드 「${ek.n}」${ekIgn ? ' · 부상 패널티 무시' : ''}`, ekIgn ? 2 : 1]);
-      else if (ek.code === '체크+2') parts.push([`카드 「${ek.n}」`, /목표12/.test(ek.arg || '') && !O.npc && +O.target < 12 ? 0 : 2]);
+      else if (ek.code === '체크+2') parts.push([`카드 「${ek.n}」`, needsHard(ek) && !O.npc && +O.target < TIER.hard ? 0 : 2]);
       else if (ek.code === '종족값바꾸기' && ch.how === 'mon') {
         const m = mons()[ch.mid];
         if (m) {
@@ -664,19 +706,23 @@ window.OM_SKILL_UI = (() => {
     const t = TIER[tier];
     return t ? { target: t, tier, p: null, inb: true, who: '', die: '2d6', how: '' } : null;
   }
-  /* 예전(v3) 제시 모양을 v4 로: 목표 5 · 7 · 9 · 11 → 8 · 10 · 12 · 15, 주사위 단계 → ± 1, 종족값은 자질에 맞는 기본 짝 */
+  /* 예전(v3) 제시 모양을 v4 로: 목표 5 · 7 · 9 · 11 → 쉬움 · 보통 · 어려움 · 매우 어려움, 주사위 단계 → ± 1, 종족값은 자질에 맞는 기본 짝.
+    난이도 이름(auto)이 있는 체크는 적힌 숫자 대신 지금 표(TIER)의 값 — 예전 숫자로 저장된 던전 방도 새 값으로 보이고 굴린다 */
   function upOffer(o) {
     o = Object.assign({}, o || {});
-    if (+o.v >= 4) return o;
-    const T3 = { 5: 8, 7: 10, 9: 12, 11: 15 };
-    o.target = T3[+o.target] || (+o.target || 7) + 3;
+    if (!(+o.v >= 4)) fromV3(o);
+    if (TIER[o.auto] && !o.npc) o.target = TIER[o.auto];
+    return o;
+  }
+  function fromV3(o) {
+    const T3 = { 5: TIER.easy, 7: TIER.normal, 9: TIER.hard, 11: TIER.vhard };
+    o.target = T3[+o.target] || (+o.target || 7) + 2;
     if (+o.step) o.pm = (+o.pm || 0) * 0 + (+o.step > 0 ? 1 : -1);
     else o.pm = 0;
     delete o.step;
     if (o.base == null) o.base = BASE_OF[o.stat] ?? 3;
     if (o.pen && o.pen.cost) delete o.pen.cost;
     o.v = 4;
-    return o;
   }
 
   /* ===== 패널티 묶음 ===== */
@@ -1380,7 +1426,7 @@ window.OM_SKILL_UI = (() => {
     stat: '지시',
     base: 3,
     scene: 'rp',
-    target: 10,
+    target: TIER.normal,
     npc: 0,
     npcMod: 2,
     npcDef: 'npc',
@@ -1489,7 +1535,7 @@ ${penFields('fail', X)}</div></div>
     F.stat = segVal(md, 'stat') || '지시';
     F.base = +segVal(md, 'base') || 0;
     F.scene = segVal(md, 'scene') || 'rp';
-    F.target = +$('#so_target', md).value || 10;
+    F.target = +$('#so_target', md).value || TIER.normal;
     F.npc = +segVal(md, 'npc') || 0;
     F.npcMod = +($('#so_npcmod', md) || {}).value || 0;
     F.npcDef = segVal(md, 'npcdef') || 'npc';
@@ -1537,7 +1583,7 @@ ${penFields('fail', X)}</div></div>
       base: o.base ?? 3,
       scene: SCN[o.scene] ? o.scene : 'rp',
       who: whoN(o.who),
-      target: +o.target || 10,
+      target: +o.target || TIER.normal,
       auto: '',
       npc: +o.npc || 0,
       npcMod: o.npcMod != null ? +o.npcMod : ((NPC.find(x => x[0] === +o.npc) || [])[2] ?? 2),
@@ -1561,7 +1607,7 @@ ${penFields('fail', X)}</div></div>
       scene: SCN[o.scene] ? o.scene : 'rp',
       who: whoN(o.who),
       ...(o.who === 'rand' && ids && ids.length ? { pick: ids[Math.floor(Math.random() * ids.length)] } : {}),
-      target: +o.target || 10,
+      target: +o.target || TIER.normal,
       auto: o.auto || '',
       npc: npc ? (npc[0] === 9 ? '상대' : npc[1]) : '',
       npcMod: npc ? +o.npcMod || 0 : 0,
@@ -1644,11 +1690,10 @@ ${penFields('fail', X)}</div></div>
     return out;
   }
 
-  /* 던전 방에 둔 체크 → 제시할 값 (장면 기본 = 필드 · 자동 난이도는 목표치로) */
+  /* 던전 방에 둔 체크 → 제시할 값 (장면 기본 = 필드) */
   function roomOffer(o0) {
     const u = upOffer(o0);
     if (!u.scene) u.scene = 'field';
-    if (TIER[u.auto] && !+u.npc) u.target = TIER[u.auto];
     return u;
   }
   /* 체크 하나의 대가 · 이득을 글로 (던전 「스킬 체크 제시」 창) */
@@ -2262,7 +2307,7 @@ ${penFields('fail', X)}</div></div>
 
   /* ----- 10-24 망령: 예시 관리 창 — 체크 제시 예시 · 패널티 예시를 한 번에 보고 고친다 ----- */
   function exSum(o) {
-    return offerSummary(Object.assign({ stat: '지시', target: 10 }, upOffer(o || {}), { npc: '' }));
+    return offerSummary(Object.assign({ stat: '지시', target: TIER.normal }, upOffer(o || {}), { npc: '' }));
   }
   function openExMgr(tab) {
     tab = tab === 'pen' ? 'pen' : 'check';
@@ -2464,7 +2509,7 @@ ${penFields('fail', X)}</div></div>
   function freeOffer(tid) {
     return Object.assign(
       { id: 'free', free: 1, v: 4, label: '자유 판정', scene: 'rp', fit: {}, pen: {}, ids: [tid], npc: '' },
-      { stat: '지시', base: 3, target: 10, pm: 0, twice: 0, fitN: 0, noStep: 0 },
+      { stat: '지시', base: 3, target: TIER.normal, pm: 0, twice: 0, fitN: 0, noStep: 0 },
       FREE[tid] || {}
     );
   }
@@ -2483,12 +2528,10 @@ ${penFields('fail', X)}</div></div>
          )}</label><label>종족값 ${sel(
            'base',
            BASE.map((x, i) => [i, x])
-         )}</label><label>목표 ${sel('target', [
-           [8, '쉬움 8'],
-           [10, '보통 10'],
-           [12, '어려움 12'],
-           [15, '매우 어려움 15']
-         ])}</label><label>두 번 굴리기 ${sel('twice', [
+         )}</label><label>목표 ${sel(
+           'target',
+           DIFF.map(([v, n]) => [v, `${n} ${v}`])
+         )}</label><label>두 번 굴리기 ${sel('twice', [
            [0, '없음'],
            [1, '유리 (높은 값)'],
            [-1, '불리 (낮은 값)']
@@ -2869,10 +2912,12 @@ ${penFields('fail', X)}</div></div>
     const names = Object.values(t.sk3).filter(Boolean);
     return `<div class="skcard skbkbox"><div class="sec" style="margin:0">🗝 은열쇠 <span class="note">시트: ${names.map(n => `『${esc(n)}』`).join(' ')}</span></div><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small dim">아직 나눠 받지 않았다 — 은열쇠 카드 창에서 「시트대로 채우기」를 누르고, GM 이 「세 칸 규칙」을 켜면 쓸 수 있다</span><button type="button" class="btn xs pri" data-s3open>🗝 카드 창 열기</button></div></div>`;
   }
+  /* 은열쇠 구문의 「목표12」(난관 계산)는 숫자가 아니라 「어려움 이상」이라는 뜻 — 난이도 숫자가 바뀌어도 같다 */
+  const needsHard = e => /목표12/.test(e.arg || '');
   /* 11-05 은열쇠 스킬 칸 효과 카드: 이 체크에서 굴리기 전에 쓸 수 있는가 */
   function ekOk(e, O) {
     if (!e) return false;
-    if (e.code === '체크+2' && /목표12/.test(e.arg || '')) return !O.npc && +O.target >= 12;
+    if (e.code === '체크+2' && needsHard(e)) return !O.npc && +O.target >= TIER.hard;
     if ((e.code === '종족값바꾸기' || e.code === '동료포켓몬') && O.scene === 'solo') return false;
     return EK_PRE.includes(e.code);
   }
@@ -3365,10 +3410,8 @@ ${penFields('fail', X)}</div></div>
     } catch (e) {}
     return true;
   }
-  const sumOf = o => offerSummary(Object.assign({ stat: '지시', target: 10 }, upOffer(o || {}), { npc: '' }));
-  const BAND = Object.fromEntries(
-    Object.entries(TIER).map(([k, v]) => [k, [v, v, ['쉬움', '보통', '어려움', '매우 어려움'][['easy', 'normal', 'hard', 'vhard'].indexOf(k)]]])
-  );
+  const sumOf = o => offerSummary(Object.assign({ stat: '지시', target: TIER.normal }, upOffer(o || {}), { npc: '' }));
+  const BAND = Object.fromEntries(Object.entries(TIER).map(([k, v]) => [k, [v, v, TIER_KO[k]]]));
   /* 10-29 망령 「채팅의 스킬 체크 카드 가시성이 엉망」: 【스킬 체크】 로그 글을 읽어 카드로 — 자질 · 장면 칩, 큰 목표치, 실패하면 줄, 대상은 얼굴 칩.
     글만 읽으니 예전 로그도 같은 모양. 대상 id 는 새 로그의 skIds(같은 이름 둘 대비), 없으면 이름으로 찾는다 */
   function logCard(d) {

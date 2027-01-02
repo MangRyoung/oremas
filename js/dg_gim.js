@@ -115,14 +115,14 @@ window.OM_DG_GIM = (() => {
       { n: '물때', memo: '물이 차오른다', on: 'room', every: 3, unless: { flag: '물길 지도' }, fx: [{ k: 'al', v: 10 }] }
     ],
     [
-      '잠긴 문 — 지시 15 로 피하기 · 못 피하면 상태 +1',
+      '잠긴 문 — 지시 14 로 피하기 · 못 피하면 상태 +1',
       {
         n: '잠긴 문',
         memo: '굳게 잠긴 문',
         on: 'room',
         where: ['trap'],
         to: 'lead',
-        save: { stat: '지시', target: 15 },
+        save: { stat: '지시', target: 14 },
         unless: { flag: '출입 카드' },
         fx: [{ k: 'step', v: 1 }]
       }
@@ -599,7 +599,7 @@ window.OM_DG_GIM = (() => {
     <div class="gmk-lab">어느 방 <small>(아무것도 안 고르면 모든 방)</small></div><div class="gmk-chips">${tyk.map(([k, n]) => `<button class="chip ${W.has(k) ? 'on' : ''}" data-gw="${H(k)}">${H(n)}</button>`).join('')}<span class="gmk-sep"></span>${rooms.map(r => `<button class="chip ${W.has(r.id) ? 'on' : ''}" data-gw="${H(r.id)}" title="${H(r.id)}">${H(r.n)}</button>`).join('')}</div></fieldset>
    <fieldset><legend>누구에게 · 효과</legend><label>대상${sel('data-gf="to"', TO, g.to)}</label><div class="gmk-fxl">${(g.fx || []).map(fxRow).join('') || '<p class="dim small">효과가 없다 — 아래에서 더하기</p>'}</div>
     <div class="row" style="gap:6px;align-items:center"><select data-gfx-new><option value="">＋ 효과 더하기</option>${FX.map(x => `<option value="${x[0]}">${x[2] === 't' ? '👤 대상마다' : '⛰ 일행 한 번'} · ${H(x[1])}</option>`).join('')}</select><small class="dim">👤 = 대상 트레이너마다 · ⛰ = 일행에 한 번</small></div></fieldset>
-   <fieldset><legend>피하기 · 면제</legend><div class="gmk-g3"><label>피하는 체크${sel('data-gf="sv_stat"', [['', '없음'], ...QUAL.map(q => [q, q])], g.save ? g.save.stat : '')}</label><label>목표<input type="number" class="n" min="2" max="20" data-gf="sv_t" value="${H(g.save ? g.save.target : 12)}"></label><label>이 타입 동행이면 면제${sel('data-gf="un_type"', [['', '없음'], ...TYPES.map(t => [t, t])], (g.unless || {}).type || '')}</label><label>이 표식이면 꺼짐<input type="text" list="gmFlags" data-gf="un_flag" value="${H((g.unless || {}).flag || '')}" placeholder="예: 냉각 장치"></label></div>
+   <fieldset><legend>피하기 · 면제</legend><div class="gmk-g3"><label>피하는 체크${sel('data-gf="sv_stat"', [['', '없음'], ...QUAL.map(q => [q, q])], g.save ? g.save.stat : '')}</label><label>목표<input type="number" class="n" min="2" max="20" data-gf="sv_t" value="${H(g.save ? g.save.target : 11)}"></label><label>이 타입 동행이면 면제${sel('data-gf="un_type"', [['', '없음'], ...TYPES.map(t => [t, t])], (g.unless || {}).type || '')}</label><label>이 표식이면 꺼짐<input type="text" list="gmFlags" data-gf="un_flag" value="${H((g.unless || {}).flag || '')}" placeholder="예: 냉각 장치"></label></div>
     <p class="dg-help" style="margin:2px 0 0">피하는 체크가 있으면 걸릴 때 GM 에게 「피했다 / 못 피했다」를 묻는다. 표식은 곁방의 「보상 표식」(방 편집)에서 얻는다.</p></fieldset>
    <datalist id="gmFlags">${fls.map(f => `<option value="${H(f)}">`).join('')}</datalist></div>`;
   }
@@ -782,11 +782,11 @@ window.OM_DG_GIM = (() => {
               else delete g[f];
             } else if (f === 'to') g.to = v;
             else if (f === 'sv_stat') {
-              if (v) g.save = { stat: v, target: +(g.save || {}).target || 12 };
+              if (v) g.save = { stat: v, target: +(g.save || {}).target || 11 };
               else delete g.save;
               draw();
             } else if (f === 'sv_t') {
-              if (g.save) g.save.target = clamp(Math.round(+v || 12), 2, 20);
+              if (g.save) g.save.target = clamp(Math.round(+v || 11), 2, 20);
             } else if (f === 'un_type' || f === 'un_flag') {
               g.unless = g.unless || {};
               const kk = f === 'un_type' ? 'type' : 'flag';

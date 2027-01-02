@@ -82,7 +82,7 @@
    "check": {
     "label": "무너지는 묘실을 함께 빠져나간다",
     "stat": "통솔",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -144,7 +144,7 @@
    "check": {
     "label": "묘실 문 장치의 순서를 맞춘다",
     "stat": "지시",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -175,7 +175,7 @@
    "check": {
     "label": "봉인된 석관 뚜껑을 민다",
     "stat": "능력",
-    "target": 12,
+    "target": 11,
     "hint": "type:노말",
     "pen": {
      "fail": {
@@ -254,7 +254,7 @@
    "check": {
     "label": "흐느끼는 소리의 정체를 쫓는다",
     "stat": "능력",
-    "target": 10,
+    "target": 9,
     "hint": "type:악",
     "pen": {
      "fail": {
@@ -296,7 +296,7 @@
    "check": {
     "label": "짙은 안개 속에서 대열을 지킨다",
     "stat": "통솔",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {

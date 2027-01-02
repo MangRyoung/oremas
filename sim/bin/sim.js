@@ -68,8 +68,8 @@ const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
     return;
   }
   if (cmd === 'check') {
-    /* 10-29 v4: 트레이너 자질 × 포켓몬 종족값 랭크 → 목표 8 · 10 · 12 · 15 성공률 */ const S = require('../lib/skill.js');
-    const T = [8, 10, 12, 15];
+    /* 10-29 v4: 트레이너 자질 × 포켓몬 종족값 랭크 → 난이도별 목표 성공률 */ const S = require('../lib/skill.js');
+    const T = Object.values(S.TIER);
     for (const mon of [null, 0, 1, 2, 3, 4]) {
       console.log(`\n[${mon == null ? '혼자' : '포켓몬 종족값 ' + ['D 이하', 'C', 'B', 'A', 'AA'][mon]}]  성공 / 대성공 (%)`);
       console.log('자질\t' + T.map(t => `목표 ${t}`).join('\t'));

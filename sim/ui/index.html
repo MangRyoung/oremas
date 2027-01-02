@@ -549,18 +549,18 @@ const REST = {
   long: '긴 휴식 (전부 회복 · 트레이너 2단계)'
 }; /* 10-29: 자동 생성 던전 규칙(10-28 휴식 표) + 룰북 상태 회복 */
 const TGT = [
-  [8, '쉬움 8'],
-  [10, '보통 10'],
-  [12, '어려움 12'],
-  [15, '매우 어려움 15']
-]; /* 11-02: v4 목표 (전엔 v3 5 · 7 · 9 · 11 이 남아 있었다) */
+  [7, '쉬움 7'],
+  [9, '보통 9'],
+  [11, '어려움 11'],
+  [14, '매우 어려움 14']
+]; /* 11-02: v4 목표 (전엔 v3 5 · 7 · 9 · 11 이 남아 있었다) · 01-03: 1씩 낮춤 (lib/skill.js TIER 와 같은 값) */
 const BASEN = ['HP', '공격', '방어', '특공', '특방', '스피드'],
   BASE_OF = { 지시: 3, 육성: 1, 통솔: 4, 능력: 3 };
 /* 11-02: 옛 v3 체크(목표 5~11 · step · hint · mode)를 v4 꼴로 (lib/skill.js up 과 같은 셈) — 던전 탭이 v4 칸으로만 고친다 */
 function ckUp(ck) {
   if (!ck || +ck.v >= 4) return ck;
-  const T3 = { 5: 8, 7: 10, 9: 12, 11: 15 };
-  ck.target = T3[+ck.target] || (+ck.target || 7) + 3;
+  const T3 = { 5: 7, 7: 9, 9: 11, 11: 14 };
+  ck.target = T3[+ck.target] || (+ck.target || 7) + 2;
   ck.pm = +ck.step ? (+ck.step > 0 ? 1 : -1) : 0;
   delete ck.step;
   delete ck.mode;
@@ -1661,7 +1661,7 @@ function renderDg() {
             label: '',
             stat: '지시',
             base: 3,
-            target: 10,
+            target: 9,
             fit: { types: [], moves: [], abil: [] },
             pen: { fail: { al: 10 } },
             gainCrit: { al: -10, memo: '대성공 — 기척을 지웠다' }
@@ -1738,7 +1738,7 @@ function mapSVG() {
 const TGTN = v => {
   v = +v;
   return v <= 8 ? '쉬움' : v <= 10 ? '보통' : v <= 12 ? '어려움' : '매우 어려움';
-}; /* 10-29 v4 목표 8 · 10 · 12 · 15 */
+}; /* 목표 7 · 9 · 11 · 14 (01-03) — 예전 8 · 10 · 12 · 15 로 저장된 던전도 같은 이름으로 */
 const FITKO = c => {
   const F = c && c.fit;
   if (F && ((F.types || []).length || (F.moves || []).length || (F.abil || []).length || (F.etcMons || []).length))

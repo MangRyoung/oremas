@@ -83,7 +83,7 @@
    "check": {
     "label": "낙석을 막아 선다",
     "stat": "능력",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -141,7 +141,7 @@
    "check": {
     "label": "다친 포켓몬을 응급 처치한다",
     "stat": "육성",
-    "target": 12,
+    "target": 11,
     "hint": "type:땅",
     "pen": {
      "fail": {
@@ -180,7 +180,7 @@
    "check": {
     "label": "물길을 함께 건넌다",
     "stat": "통솔",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {
@@ -218,7 +218,7 @@
    "check": {
     "label": "무너질 바위를 읽는다",
     "stat": "지시",
-    "target": 15,
+    "target": 14,
     "hint": "any",
     "pen": {
      "fail": {
@@ -256,7 +256,7 @@
    "check": {
     "label": "어둠 속 기척을 읽는다",
     "stat": "능력",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {

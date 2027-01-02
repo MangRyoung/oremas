@@ -1,6 +1,6 @@
 /* 던전 진행기 — 던전(data/dungeons/*.json)의 방을 차례로 지나며 스킬 체크 · 야생 조우 · 휴식을 돌리고, 일행 상태를 끝까지 추적한다.
    던전: {id, name, wn 동행 수(기본 2), rooms:[{id, t 종류, name, check:{…}, enc:{pack, boss?}, rest:'breath'|'short'|'long'}], path:[방 id 순서]}
-   체크 (10-29 v4, lib/skill.js): {v:4, label, stat 지시|육성|통솔|능력, base 종족값 칸(0 HP~5 스피드), target 8|10|12|15, pm ±, twice ±1, fit:{types, moves, abil, etcMons}, noStep,
+   체크 (10-29 v4, lib/skill.js): {v:4, label, stat 지시|육성|통솔|능력, base 종족값 칸(0 HP~5 스피드), target(lib/skill.js TIER), pm ±, twice ±1, fit:{types, moves, abil, etcMons}, noStep,
           (옛 v3 체크 target 5|7|9|11 · step · hint 는 skill.js up 이 v4 로 바꾼다)
           pen:{fail:{dmg:'1/4', st:'Poison', rk:{speed:-1}, oo:1, oc:1, al, memo}}, gain:{…} 성공 보상 · gainCrit:{…} 대성공 이득 (생성기 기본 = 경계도 −10)}
    일행 정책(policy): who 'best'(그 자질 주사위가 가장 큰 사람) | 'round'(돌아가며) · cover 'never' | 'fail'(실패를 받침, 'always' 도 같음 — v4 엔 대가가 없다) · partner 'match'(조건 맞는 안 지친 포켓몬) | 'any' | 'none'
@@ -191,7 +191,7 @@ const CARD = {
   b_eye: { n: '관찰안', ic: ['지시'], v: 1, eff: '' },
   /* 11-05 고친 안 시험용 (card_value --keys) */
   v_base7: { n: '숙련된 기초 (눈 7 이하)', ic: ['육성'], v: 4, eff: 'pre', pre: 'auto7' },
-  v_base10t: { n: '숙련된 기초 (목표 10 이하 체크만)', ic: ['육성'], v: 4, eff: 'pre', pre: 'auto10t' },
+  v_base10t: { n: '숙련된 기초 (보통 이하 체크만)', ic: ['육성'], v: 4, eff: 'pre', pre: 'auto10t' },
   v_calm: { n: '침착한 대처 (실패 · 펌블 다시)', ic: ['지시'], v: 2, eff: 'fumble2' },
   v_adv: { n: '역경 (+1 · 내가 부상 이상이면 +2)', ic: ['육성'], v: 3, eff: 'pre', pre: 'adv2' },
   v_coop: { n: '협력 (동료 포켓몬 + 적합 +1)', ic: ['통솔'], v: 3, eff: 'pre', pre: 'coop2' },
@@ -743,7 +743,7 @@ async function run(W, dg, parties, opt) {
           cardRec.push(CARD[c.k].n);
         }
       }
-      if ((trapish || (adj.keyTrap != null && +adj.keyTrap === 0 && q.target >= 12)) && pOk(q) < 0.75) {
+      if ((trapish || (adj.keyTrap != null && +adj.keyTrap === 0 && q.target >= SK.TIER.hard)) && pOk(q) < 0.75) {
         const c = cFind('autopass');
         if (c) {
           cUse(c.P, c.k);
@@ -786,7 +786,7 @@ async function run(W, dg, parties, opt) {
           const C = CARD[k];
           if (C.eff !== 'plus') continue;
           if (C.stat && C.stat !== ck.stat) continue;
-          if (C.only15 && target < 15) continue;
+          if (C.only15 && target < SK.TIER.vhard) continue;
           if (C.deckLe != null && Q.cd.pile.length > C.deckLe) continue;
           if (C.injGe != null && Math.max(...party.map(X => X.inj || 0)) < C.injGe) continue;
           /* 11-02 2차: 역경 = 일행 누구든 부상 이상 */ if (C.risk && pOk(Object.assign({}, q, { bonus: (q.bonus || 0) + C.plus })) < 0.7) continue;
@@ -825,7 +825,7 @@ async function run(W, dg, parties, opt) {
             q2 = Object.assign({}, q, { bonus: (q.bonus || 0) + 2 });
             risk = 1;
           } else if (C.pre === 'hard2') {
-            if (target < 12) continue;
+            if (target < SK.TIER.hard) continue;
             q2 = Object.assign({}, q, { bonus: (q.bonus || 0) + 2 });
           } else if (C.pre === 'focus') {
             if (!q.m) continue;
@@ -887,7 +887,7 @@ async function run(W, dg, parties, opt) {
             if (q.target - SK.modOf(q) > 7) continue;
             p2 = 1;
           } else if (C.pre === 'auto10t') {
-            if (target > 10 || q.target - SK.modOf(q) > 10) continue;
+            if (target > SK.TIER.normal || q.target - SK.modOf(q) > 10) continue;
             p2 = 1;
           } else if (C.pre === 'adv2') {
             q2 = Object.assign({}, q, { bonus: (q.bonus || 0) + (Q.inj >= 1 ? 2 : 1) });
@@ -2010,8 +2010,8 @@ async function run(W, dg, parties, opt) {
     endRoom,
     rooms: ev.filter(e => e.k === 'room').length,
     checks: {
-      n15: checks.filter(c => c.target >= 15).length,
-      ok15: checks.filter(c => c.target >= 15 && c.ri >= 3).length,
+      n15: checks.filter(c => c.target >= SK.TIER.vhard).length,
+      ok15: checks.filter(c => c.target >= SK.TIER.vhard && c.ri >= 3).length,
       n: checks.length,
       ok: checks.filter(c => c.ri >= 3).length,
       crit: checks.filter(c => c.ri === 4).length,

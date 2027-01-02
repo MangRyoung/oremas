@@ -1,13 +1,17 @@
 /* 스킬 체크 v4 — 룰북 「스킬 체크」 장 · 오레마스 js/skill_ui.js 와 같은 규칙을 순수 함수로 (10-29 망령 「다 뜯어 고치자」).
    2d6 + 트레이너 자질(D 0 · C 1 · B 2 · A 3 · AA 4) + 포켓몬 종족값 랭크(59 이하 0 · 60 1 · 90 2 · 110 3 · 140 4) + 적합(최대 +3) ± 보정 ≥ 목표치
-   목표치 쉬움 8 · 보통 10 · 어려움 12 · 매우 어려움 15. 1·1 은 언제나 실패, 6·6 은 언제나 대성공, 목표 + crit(기본 4) 이상도 대성공.
+   목표치 쉬움 7 · 보통 9 · 어려움 11 · 매우 어려움 14 (01-03 부터 — 표 TIER). 1·1 은 언제나 실패, 6·6 은 언제나 대성공, 목표 + crit(기본 4) 이상도 대성공.
    두 번 굴리기: 2d6 을 두 번, 합이 높은(1)/낮은(−1) 쪽. 부상 = 판정 −1 (육성 A 이상 강인함은 무시) · 중상 = 불리(두 번 굴리기 한 칸 아래).
    초상 능력(능력 A 이상, 휴식 사이 A 1 · AA 2): 포켓몬 없이 2d6 + 자질 × 2.
    결과 번호는 예전 다섯 칸을 그대로 쓴다: 1 실패 · 3 성공 · 4 대성공 (0 대실패 · 2 대가는 이제 나오지 않는다 — 보고서 칸 호환) */
 'use strict';
 const LAD = { E: 0, D: 0, C: 1, B: 2, A: 3, AA: 4, AAA: 4, S: 4 };
 const RES = ['대실패', '실패', '대가를 치르고 성공', '성공', '대성공'];
-const TIER = { easy: 8, normal: 10, hard: 12, vhard: 15 };
+/* 01-03 망령 「난이도 판정 기본적으로 1씩 줄이자」: 8 · 10 · 12 · 15 → 7 · 9 · 11 · 14. 시뮬의 난이도 숫자는 여기 한 곳(gen · autogen · checkgen · dungeon 이 읽는다) */
+const TIER = { easy: 7, normal: 9, hard: 11, vhard: 14 };
+const TIER_KO = { easy: '쉬움', normal: '보통', hard: '어려움', vhard: '매우 어려움' };
+/* 목표 숫자 → 난이도 이름. 사이 숫자는 위 칸으로 쳐서, 예전 숫자(8 · 10 · 12 · 15)로 저장된 던전도 제 난이도로 읽힌다 */
+const tierOf = t => (+t <= TIER.easy + 1 ? 'easy' : +t <= TIER.normal + 1 ? 'normal' : +t <= TIER.hard + 1 ? 'hard' : 'vhard');
 const BASE = ['HP', '공격', '방어', '특공', '특방', '스피드'];
 const BASE_OF = { 지시: 3, 육성: 1, 통솔: 4, 능력: 3 };
 const strip = s =>
@@ -19,12 +23,12 @@ const baseLv = v => {
   v = +v || 0;
   return v >= 140 ? 4 : v >= 110 ? 3 : v >= 90 ? 2 : v >= 60 ? 1 : 0;
 };
-/* 예전(v3) 체크를 v4 로: 목표 5 · 7 · 9 · 11 → 8 · 10 · 12 · 15, 주사위 단계 → ±1, 타입 조건(hint) → 적합 타입 */
+/* 예전(v3) 체크를 v4 로: 목표 5 · 7 · 9 · 11 → 쉬움 · 보통 · 어려움 · 매우 어려움, 주사위 단계 → ±1, 타입 조건(hint) → 적합 타입 */
 function up(ck) {
   ck = Object.assign({}, ck || {});
   if (+ck.v >= 4) return ck;
-  const T3 = { 5: 8, 7: 10, 9: 12, 11: 15 };
-  ck.target = T3[+ck.target] || (+ck.target || 7) + 3;
+  const T3 = { 5: TIER.easy, 7: TIER.normal, 9: TIER.hard, 11: TIER.vhard };
+  ck.target = T3[+ck.target] || (+ck.target || 7) + 2;
   ck.pm = +ck.step ? (+ck.step > 0 ? 1 : -1) : 0;
   delete ck.step;
   if (ck.base == null) ck.base = BASE_OF[ck.stat] ?? 3;
@@ -148,4 +152,4 @@ function monFit(m, ck) {
   if (em.length && (em.includes(m.name) || em.includes(m.species) || em.includes(m.speciesKo))) why.push('기타');
   return { mon: baseLv((m.base || [])[ck.base]), fit: Math.min(3, why.length), why };
 }
-module.exports = { LAD, RES, TIER, BASE, TYPE_KO, lv, strip, baseLv, up, modOf, judge, roll, dist, summary, monFit };
+module.exports = { LAD, RES, TIER, TIER_KO, tierOf, BASE, TYPE_KO, lv, strip, baseLv, up, modOf, judge, roll, dist, summary, monFit };

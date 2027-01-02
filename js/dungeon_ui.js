@@ -708,7 +708,8 @@ window.OM_DG_UI = (() => {
     const out = [];
     if (r.e || r.w || r.mk)
       out.push(`조우${r.e ? ' · ' + H(((RO().trainers || {})[r.e] || {}).name || '') : ''}${r.eh ? ' (숨김)' : ''}${r.c ? ' — 끝남' : ''}`);
-    if (r.sk) out.push(`스킬 체크 · ${H(r.sk.label || r.sk.name || r.sk.stat || '')} 목표 ${+r.sk.target || '?'}`);
+    if (r.sk)
+      out.push(`스킬 체크 · ${H(r.sk.label || r.sk.name || r.sk.stat || '')} 목표 ${+(SKU() && SKU().up ? SKU().up(r.sk) : r.sk).target || '?'}`);
     if (r.cl) out.push(`단서 · ${H(r.cl.t || '')}`);
     if (r.rw) out.push(`보상 · ${H(r.rw.memo || r.rw.flag || '')}`);
     if (r.rk) out.push('휴식');
@@ -2636,12 +2637,9 @@ window.OM_DG_UI = (() => {
      const sk = r.sk && K && K.up ? K.up(r.sk) : r.sk;
      return `<div class="dg-ed-ev"><b>🎲 스킬 체크</b><select data-dgk="pick"><option value="">${sk ? '— 다른 예시로 바꾸기 —' : '— 없음 —'}</option>${L.map(p => `<option value="${H(p.id)}">${H(p.name)}</option>`).join('')}<option value="new">+ 직접 만들기</option></select>${
        sk
-         ? `<div class="dg-ed-row"><label>내용<input data-dgk="label" value="${H(sk.label || '')}" placeholder="예: 잠긴 문을 연다"></label><label>능력<select data-dgk="stat">${['지시', '육성', '통솔', '능력'].map(x => `<option ${x === sk.stat ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>종족값<select data-dgk="base">${['HP', '공격', '방어', '특공', '특방', '스피드'].map((x, i) => `<option value="${i}" ${i === +(sk.base ?? 3) ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>목표<input type="number" min="2" max="20" data-dgk="target" value="${+sk.target || 10}"></label><label title="난이도 이름으로 목표를 정한다 (쉬움 8 · 보통 10 · 어려움 12 · 매우 어려움 15)">난이도<select data-dgk="auto">${[
+         ? `<div class="dg-ed-row"><label>내용<input data-dgk="label" value="${H(sk.label || '')}" placeholder="예: 잠긴 문을 연다"></label><label>능력<select data-dgk="stat">${['지시', '육성', '통솔', '능력'].map(x => `<option ${x === sk.stat ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>종족값<select data-dgk="base">${['HP', '공격', '방어', '특공', '특방', '스피드'].map((x, i) => `<option value="${i}" ${i === +(sk.base ?? 3) ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>목표<input type="number" min="2" max="20" data-dgk="target" value="${+sk.target || 9}"></label><label title="난이도 이름으로 목표를 정한다">난이도<select data-dgk="auto">${[
              ['', '직접 (목표 칸)'],
-             ['easy', '쉬움 8'],
-             ['normal', '보통 10'],
-             ['hard', '어려움 12'],
-             ['vhard', '매우 어려움 15']
+             ...(K ? K.DIFF : []).map(([v, n, k]) => [k, `${n} ${v}`])
            ]
              .map(([v, n]) => `<option value="${v}" ${(sk.auto || '') === v ? 'selected' : ''}>${n}</option>`)
              .join(
@@ -2800,7 +2798,7 @@ window.OM_DG_UI = (() => {
           if (f === 'pick') {
             if (!i.value) return;
             let o;
-            if (i.value === 'new') o = { v: 4, label: '', stat: '지시', base: 3, target: 10 };
+            if (i.value === 'new') o = { v: 4, label: '', stat: '지시', base: 3, auto: 'normal', target: SKU() ? SKU().TIER.normal : 9 };
             else {
               const P = (SKU() && SKU().presetList ? SKU().presetList() : []).find(x => x.id === i.value);
               if (!P) return;
@@ -2812,8 +2810,10 @@ window.OM_DG_UI = (() => {
           let sk = Object.assign({}, R(d)[DG.edSel].sk || {});
           if (SKU() && SKU().up) sk = SKU().up(sk);
           if (f === 'base') sk.base = Math.max(0, Math.min(5, +i.value || 0));
-          else if (f === 'target') sk.target = Math.max(2, Math.min(20, +i.value || 10));
-          else if (f === 'auto') {
+          else if (f === 'target') {
+            sk.target = Math.max(2, Math.min(20, +i.value || 9));
+            delete sk.auto;
+          } else if (f === 'auto') {
             if (i.value) sk.auto = i.value;
             else delete sk.auto;
           } else sk[f] = i.value.trim().slice(0, 60);

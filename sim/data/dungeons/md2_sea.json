@@ -82,7 +82,7 @@
    "check": {
     "label": "상한 해산물을 가려낸다",
     "stat": "육성",
-    "target": 12,
+    "target": 11,
     "hint": "type:비행",
     "pen": {
      "fail": {
@@ -142,7 +142,7 @@
    "check": {
     "label": "물때를 읽어 길을 고른다",
     "stat": "지시",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -180,7 +180,7 @@
    "check": {
     "label": "녹슨 문을 비튼다",
     "stat": "능력",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -269,7 +269,7 @@
    "check": {
     "label": "소용돌이를 거슬러 헤엄친다",
     "stat": "능력",
-    "target": 10,
+    "target": 9,
     "hint": "type:비행",
     "pen": {
      "fail": {
@@ -321,7 +321,7 @@
    "check": {
     "label": "그물에 걸린 포켓몬을 풀어 준다",
     "stat": "육성",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {

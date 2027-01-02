@@ -1,4 +1,4 @@
-/* 스킬 체크 생성기 (10-28 망령 「스킬 체크 생성기도 로직을 짜고 검토」). 10-29 v4: 목표 = 난이도 고정(BAND, 쉬움 8 · 보통 10 · 어려움 12 · 매우 어려움 15), 굴림 = 2d6 + 자질 + 필드 포켓몬 종족값 랭크 + 적합,
+/* 스킬 체크 생성기 (10-28 망령 「스킬 체크 생성기도 로직을 짜고 검토」). 10-29 v4: 목표 = 난이도 고정(BAND = lib/skill.js TIER), 굴림 = 2d6 + 자질 + 필드 포켓몬 종족값 랭크 + 적합,
    대가 없음 · 대성공 이득 gainCrit(경계도 −10). 아래 1)~5) 는 v3(주사위 · 목표 7 · 9) 때 설명 — 「누가 굴릴지」 고르기 · 자질 고루 · 타입 조건 고르기는 그대로 쓴다.
    지금 던전 생성기(gen.js)는 목표치를 7 · 9 로 번갈아 박고 자질 · 타입 조건을 무작위로 고른다 → 같은 체크라도 일행에 따라 성공률이 20~95% 로 갈린다.
    여기서는 「누가 굴릴지」까지 셈해서 목표치를 고른다:
@@ -15,7 +15,7 @@ const SK = require('./skill.js'),
   BT = require('./battle.js'),
   G = require('./gen.js');
 const STATS = ['지시', '육성', '통솔', '능력'];
-const BAND = { easy: 8, normal: 10, hard: 12, vhard: 15 }; /* 10-29 v4: 난이도 = 고정 목표치 (룰북 쉬움 8 · 보통 10 · 어려움 12 · 매우 어려움 15) */
+const BAND = SK.TIER; /* 10-29 v4: 난이도 = 고정 목표치 (룰북 · lib/skill.js TIER) */
 const TYPE_KO = SK.TYPE_KO;
 /* 일행 읽기: parties=[{trainer, mons}] → [{name, ranks, mons}] — 동행 wn 체(파트너 먼저, dungeon.makeParty 와 같다) */
 function partyInfo(parties, wn, fieldMax) {
@@ -55,7 +55,7 @@ const odds = (r, target) => {
 };
 /* 목표치: 난이도 그대로 (band = 목표치 숫자. 예전처럼 [하한, 상한] 확률 띠를 주면 띠 가운데에 가장 가까운 v4 목표치) */
 function pickTarget(rng, r, band) {
-  const T = [8, 10, 12, 15];
+  const T = Object.values(SK.TIER);
   if (typeof band === 'number') {
     const o = odds(r, band);
     return { t: band, o, inb: true, d: 0 };
@@ -150,7 +150,7 @@ function makeOld(parties, o) {
   for (let i = 0; i < n; i++) {
     const stat = sts[i % 4];
     const hint = i === typed ? 'type:' + TY[Math.floor(rng() * TY.length)] : 'any';
-    const target = [10, 12][i % 2];
+    const target = [SK.TIER.normal, SK.TIER.hard][i % 2];
     const r = roller(info, stat, hint);
     const ob = odds(r, target);
     out.push({ stat, target, hint, odds: { who: r.P.name, partner: r.partner, okPlus: +ob.okPlus.toFixed(2) } });

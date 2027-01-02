@@ -2,7 +2,7 @@
    목적: 「던전 랜덤 생성 가이드라인」과 「스킬 체크 기준점」을 숫자로 맞추기 (10-27 망령: 3인 × 2체 기준, 쉬움 승률 8할 · 보통 6할 · 어려움 3할).
    난이도: easy = 보스방 4체 · 레이드 2 / normal = 4체 · 레이드 3 / hard = 6체 · 레이드 3 (레이드는 배리어식).
    knobs: battles 일반 배틀 수 · foes 배틀당 야생 수 · lv 일반 야생 레벨 가감 · bossLv 보스방 레벨 가감 · rest 보스 앞 휴식(none|breath|short|long)
-          checks 스킬 체크 수 · tgt 목표치 묶음 — 11-02 'v4mix' 보통 · 어려움 · 매우 어려움 섞기(MIX, mixUp 1 = 한 칸 위 비율) / 10-29 v4: 'tier' 난이도 목표(쉬움 8 · 보통 10 · 어려움 12) / 'tierUp' 한 칸 위(10 · 12 · 15). 옛 v3 묶음('low' 5·7 / 'mid' 7·9 / 'high' 9·11 / 'mix' 7·7·9·9…)은 실행 때 skill.js up 이 v4 로 바꾼다
+          checks 스킬 체크 수 · tgt 목표치 묶음 — 11-02 'v4mix' 보통 · 어려움 · 매우 어려움 섞기(MIX, mixUp 1 = 한 칸 위 비율) / 10-29 v4: 'tier' 난이도 목표(lib/skill.js TIER) / 'tierUp' 한 칸 위. 옛 v3 묶음('low' 5·7 / 'mid' 7·9 / 'high' 9·11 / 'mix' 7·7·9·9…)은 실행 때 skill.js up 이 v4 로 바꾼다
           critAl 대성공 이득 = 경계도 −critAl (기본 10) · pen 패널티 세기('light'|'mid'|'heavy') · hintTyped 타입 조건 체크 수
    야생 풀: POOL (스냅샷 NPC 포켓몬 — 트레이너 id + 순번). 보스는 BOSS 에서, 호위 · 일반 야생은 POOL 에서 겹치지 않게 뽑는다. */
 'use strict';
@@ -47,16 +47,16 @@ const SRC = ([t, i]) =>
       ? { db: i }
       : { trainer: t, pick: [i] }; /* 풀 항목 → mix 항목. ['dex', 이름, 이름] = 도감 야생 · ['db', id, 이름] = 야생 DB(data/wild/db.json) */
 const TGT = { low: [5, 7], mid: [7, 9], high: [9, 11], mix: [7, 9] };
-/* 10-29 스킬 체크 v4: 룰북 목표치 쉬움 8 · 보통 10 · 어려움 12 · 매우 어려움 15 — 던전 난이도 = 체크 난이도, 빡센 길 · 어려운 길은 한 칸 위 (checkgen.js BAND 와 같다) */
-const V4 = { easy: 8, normal: 10, hard: 12 },
-  V4UP = { 8: 10, 10: 12, 12: 15, 15: 15 };
+/* 10-29 스킬 체크 v4: 룰북 목표치(lib/skill.js TIER) — 던전 난이도 = 체크 난이도, 빡센 길 · 어려운 길은 한 칸 위 (checkgen.js BAND 와 같다) */
+const V4 = { easy: SK.TIER.easy, normal: SK.TIER.normal, hard: SK.TIER.hard },
+  V4UP = { [SK.TIER.easy]: SK.TIER.normal, [SK.TIER.normal]: SK.TIER.hard, [SK.TIER.hard]: SK.TIER.vhard, [SK.TIER.vhard]: SK.TIER.vhard };
 /* 11-02 망령 「쉬움은 테스트로 내는 의미가 거~의 없어 · 보통/어려움 위주에 매우 어려움을 좀 섞는 느낌」 — 체크 목표를 던전 난이도 하나로 두지 않고 섞는다.
-   MIX[난이도] = 보통(10) · 어려움(12) · 매우 어려움(15) 비율. 쉬움(8) 체크는 내지 않는다. 빡센 길 · 어려운 길은 한 칸 위 비율(MIXUP).
-   목표 15 는 「매우 어려움」 체크로만 나온다(11-02 망령 — 전엔 어려움 던전 빡센 길이 체크 전부를 15 로 올렸다) */
-const MIX_T = [10, 12, 15],
+   MIX[난이도] = 보통 · 어려움 · 매우 어려움 비율. 쉬움 체크는 내지 않는다. 빡센 길 · 어려운 길은 한 칸 위 비율(MIXUP).
+   매우 어려움은 이 비율로만 나온다(11-02 망령 — 전엔 어려움 던전 빡센 길이 체크 전부를 매우 어려움으로 올렸다) */
+const MIX_T = [SK.TIER.normal, SK.TIER.hard, SK.TIER.vhard],
   MIX = { easy: [6, 3, 1], normal: [4, 4, 2], hard: [2, 5, 3], hardUp: [1, 5, 4] },
   MIXUP = { easy: 'normal', normal: 'hard', hard: 'hardUp' };
-/* 11-02 망령 「어렵다고 매우 어려움 체크만 마구 내면 안 돼. 매우 어려움은 뚫기 어려우니까」 — 매우 어려움(15)은 한 길에 1개까지(어려움 던전 빡센 길만 2개). 넘친 것은 어려움(12)으로 */
+/* 11-02 망령 「어렵다고 매우 어려움 체크만 마구 내면 안 돼. 매우 어려움은 뚫기 어려우니까」 — 매우 어려움은 한 길에 1개까지(어려움 던전 빡센 길만 2개). 넘친 것은 어려움으로 */
 const CAP15 = { easy: 1, normal: 1, hard: 1, hardUp: 2 };
 /* n 개 체크에 비율대로 목표를 나눠 준다 — 큰 나머지 순(같으면 무작위), 순서는 섞는다 */
 function mixTargets(w, n, rng, cap) {
@@ -76,7 +76,7 @@ function mixTargets(w, n, rng, cap) {
   });
   if (cap != null) {
     let k = 0;
-    for (let i = 0; i < L.length; i++) if (L[i] === 15 && ++k > cap) L[i] = 12;
+    for (let i = 0; i < L.length; i++) if (L[i] === SK.TIER.vhard && ++k > cap) L[i] = SK.TIER.hard;
   }
   for (let i = L.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -339,7 +339,7 @@ function make(tier, knobs, seed) {
   if (k.rest && k.rest !== 'none') restRoom.rest = k.rest;
   const c2 = nextCheck();
   if (c2) {
-    if (+c2.target === 15) c2.target = 12;
+    if (+c2.target === SK.TIER.vhard) c2.target = SK.TIER.hard;
     restRoom.check = c2;
   }
   /* 11-04 망령 「난이도 15는 육성형이 있는데도 그럼 문제가 조금」: 쉼터 체크(덤 · 실패 대가가 큼)는 매우 어려움(15)을 내지 않고 어려움(12)까지 */ if (

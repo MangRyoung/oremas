@@ -3,7 +3,7 @@
      generate({tier, seed, theme, knobs, wild, boss, name})  → 시뮬 던전 JSON (dungeon.run 으로 그대로 돌린다. dg.rules = 던전 규칙값)
      toWebtool(dg, names)                                    → 웹툴 던전 탭 꼴 {n,o,a,al,st,wn,r:{rid:{n,t,x,y,sk,rk,m}},l}
    가이드라인(records/feedback.md 「10-27 저녁 개정」, docs/던전_자동생성.md):
-     공통  야생 · 보스 Lv +5 (10-28 03:50) · 체크 3~5 (10-29 v4: 목표 = 난이도 쉬움 8 · 보통 10 · 어려움 12, 빡센 길 · 어려운 길이면 한 칸 위 10 · 12 · 15 · 타입 조건 1개, 자질 넷 고루, 대가 없음)
+     공통  야생 · 보스 Lv +5 (10-28 03:50) · 체크 3~5 (10-29 v4: 목표 = 난이도(lib/skill.js TIER), 빡센 길 · 어려운 길이면 한 칸 위 · 타입 조건 1개, 자질 넷 고루, 대가 없음)
            · 보스 앞 짧은 휴식 하나(RULES: 전원 HP 1/4 · 빈사 HP 1 · 상태 회복 · 파티 4식 1 · 6령 1)
            경계도: 체크 실패 +20(빡센 길 +45) · 대성공 −10 · 일반 배틀 이기면 +5 · 지면 +10(10-31, 방마다 enc.alWin · alLose) · 30 → 야생 Lv +5 · 70 → +10 · 100 → 자동 실패
      쉬움  보스방 4체 · 레이드 2 · 사전 배틀 0~1 (목표 8할)
@@ -20,7 +20,7 @@ const COMMON = {
     3, 4, 5
   ] /* 10-28 01:48 망령: 체크 수 3~5 무작위(전 난이도). 11-02 망령 「방 갯수는 조금씩 더 늘려도」 → 4~6. 11-02 14시 망령 「방이 또 너무 많다 · 8~12개」 → 다시 3~5 (방 수는 generate 가 ROOMS 로 맞춘다) */,
   tgt: 'v4mix',
-  /* 11-02 망령: 체크 목표를 보통 · 어려움 · 매우 어려움 섞기(gen.js MIX — 쉬움 던전 6:3:1 · 보통 4:4:2 · 어려움 2:5:3), 쉬움(8) 체크 없음 */ pen: 'alert',
+  /* 11-02 망령: 체크 목표를 보통 · 어려움 · 매우 어려움 섞기(gen.js MIX — 쉬움 던전 6:3:1 · 보통 4:4:2 · 어려움 2:5:3), 쉬움 체크 없음 */ pen: 'alert',
   alCost: 10,
   alFail: 10 /* 11-02 망령: 체크 실패 경계도 +20 → +10 (객원 2체 × 3명으로 재 보니 경계도 30↑ 이 88~98% 판 · 퇴출 22~45%) */ /* 10-29 v4: 체크 목표 = 난이도(쉬움 8 · 보통 10 · 어려움 12, gen.js V4) — 전엔 7 · 9 섞기(실행 때 10 · 12) */ /* 10-28 03:23 망령: 경계도 완화(옛 15 · 30) */,
   rest: 'short',
@@ -798,17 +798,18 @@ function generate1(o) {
   /* 11-02 매우 어려움(15) 상한: 다른 길 체크는 donor 던전에서 와서 따로 섞였다 → 어느 길로 가도 15 가 상한(CAP15)을 넘지 않게, 넘는 다른 길 체크는 12 로 */
   {
     const cap = G.CAP15[knobs.mixUp ? G.MIXUP[tier] : tier];
+    const { hard, vhard } = require('./skill.js').TIER;
     if (cap != null) {
-      const n15 = ids => ids.map(id => dg.rooms.find(r => r.id === id)).filter(r => r && r.check && +r.check.target === 15).length;
+      const n15 = ids => ids.map(id => dg.rooms.find(r => r.id === id)).filter(r => r && r.check && +r.check.target === vhard).length;
       const mainN = n15(dg.rooms.filter(r => !r.side && !r.alt).map(r => r.id));
       for (const g of dg.branches) {
         const segN = n15(g.main);
         let room = cap - (mainN - segN);
         for (const id of g.alt) {
           const r = dg.rooms.find(x => x.id === id);
-          if (r && r.check && +r.check.target === 15) {
+          if (r && r.check && +r.check.target === vhard) {
             if (room > 0) room--;
-            else r.check.target = 12;
+            else r.check.target = hard;
           }
         }
       }
@@ -1039,7 +1040,7 @@ function toWebtool(dg, names) {
     if (x.check) {
       const c0 = x.check;
       const u = require('./skill.js').up(c0);
-      /* 10-29 v4: 웹툴 스킬 체크 v4 모양 (자질 + 종족값 · 적합 타입 · 목표 8~15) */ o.sk = {
+      /* 10-29 v4: 웹툴 스킬 체크 v4 모양 (자질 + 종족값 · 적합 타입 · 목표 = 난이도) */ o.sk = {
         v: 4,
         label: c0.label,
         stat: c0.stat,
@@ -1048,7 +1049,7 @@ function toWebtool(dg, names) {
         target: +u.target,
         fit: u.fit,
         name: c0.label,
-        auto: { 8: 'easy', 10: 'normal', 12: 'hard', 15: 'vhard' }[+u.target] || (dg.gen && dg.gen.tier)
+        auto: require('./skill.js').tierOf(u.target)
       };
       /* 11-01: auto 는 이 체크의 목표에 맞는 난이도 — 웹툴은 auto 가 있으면 목표를 TIER[auto] 로 덮어쓴다(skill_ui bestOdds · 제시). 전엔 던전 난이도를 실어서 빡센 길 체크(10 · 12 · 15)가 웹툴에선 8 · 10 · 12 로 나갔다 */ if (
         u.pm
@@ -1065,10 +1066,10 @@ function toWebtool(dg, names) {
       };
       if (c0.noStep) o.sk.noStep = 1;
       if (u.fit && u.fit.etcMons) o.sk.fit = Object.assign({}, u.fit, { etc: u.fit.etc || 'GM 인정: ' + u.fit.etcMons.join(' · ') });
-      const TN = { 8: '쉬움', 10: '보통', 12: '어려움', 15: '매우 어려움' };
+      const { TIER, TIER_KO: TN } = require('./skill.js');
       const ft = (u.fit && u.fit.types) || []; /* 10-29 v4: 메모도 sk 와 같은 목표 · 적합 (전엔 옛 목표 7 · 9 와 「대가」 줄) */
       memo.push(
-        `🎲 ${c0.stat} + ${require('./skill.js').BASE[u.base] || ''} · ${TN[+u.target] || ''} ${u.target} · 적합 ${ft.length ? '타입 ' + ft.join('/') : '아무 포켓몬'}`
+        `🎲 ${c0.stat} + ${require('./skill.js').BASE[u.base] || ''} · ${TN[o.sk.auto]} ${TIER[o.sk.auto]} · 적합 ${ft.length ? '타입 ' + ft.join('/') : '아무 포켓몬'}`
       );
       memo.push(`  실패: 트레이너 상태 한 단계${c0.noStep ? ' 없음' : ''} · ${PEN_KO(c0.pen && c0.pen.fail)}`);
       if (c0.gainCrit) memo.push(`  대성공: ${PEN_KO(c0.gainCrit)}`);

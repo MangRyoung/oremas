@@ -83,7 +83,7 @@
    "check": {
     "label": "봉인된 문을 연다",
     "stat": "능력",
-    "target": 12,
+    "target": 11,
     "hint": "type:악",
     "pen": {
      "fail": {
@@ -143,7 +143,7 @@
    "check": {
     "label": "거울 장치의 각도를 맞춘다",
     "stat": "지시",
-    "target": 10,
+    "target": 9,
     "hint": "any",
     "pen": {
      "fail": {
@@ -181,7 +181,7 @@
    "check": {
     "label": "겁먹은 야생 포켓몬을 달랜다",
     "stat": "육성",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {
@@ -251,7 +251,7 @@
    "check": {
     "label": "곰팡이 독을 가려낸다",
     "stat": "육성",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {
@@ -323,7 +323,7 @@
    "check": {
     "label": "어둠 속에서 대열을 지킨다",
     "stat": "통솔",
-    "target": 12,
+    "target": 11,
     "hint": "any",
     "pen": {
      "fail": {
@@ -494,7 +494,7 @@
   "alLowRest": 1,
   "alB50": 5
  },
- "note": "자동 생성 · 보통 · 씨앗 122515 · 테마 폐가. 사전 배틀 1 · 체크 3 · 보스방 4체 · 레이드 배틀 : 3 · 지도 갈림길 2 · 구불길 + 곁방 1 · 야생 Lv +5 · 어려운 길(체크 목표 12).",
+ "note": "자동 생성 · 보통 · 씨앗 122515 · 테마 폐가. 사전 배틀 1 · 체크 3 · 보스방 4체 · 레이드 배틀 : 3 · 지도 갈림길 2 · 구불길 + 곁방 1 · 야생 Lv +5 · 어려운 길(체크 목표 11).",
  "intro": "캠퍼스 서쪽 숲 속, 문을 닫은 지 이십 년 된 교직원 관사. 마지막 사감이 떠난 뒤로 밤마다 불이 켜졌다 꺼진다. 지하 예배실에는 둠캣모르가 사감의 열쇠 꾸러미를 지키고 앉아 있다.",
  "art": {
   "look": "1.2::abandoned old two-story faculty residence house of a university, ordinary house-sized rooms, dusty late victorian interior, wooden floorboards, faded wallpaper, old furniture under white sheets, moonlight through torn curtains, quiet melancholic and nostalgic, not scary::, -1::cathedral, church nave, huge hall, vaulted ceiling, gothic arches::, "
