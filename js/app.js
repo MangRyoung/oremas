@@ -8339,6 +8339,15 @@
       toast('닌자를 불러오지 못했다: ' + e.message + ' — GM 에게 「닌자 불러오기」를 부탁하자');
     }
   }
+  /* 01-03 망령 「NPC 자리에도 PL이 앉을 수 있게 되는데 이거 수정하는 게 좋을 거 같네요」: 앉기 단추는 GM 이거나 NPC 가 아닌 자리에만.
+    시노비 방의 NPC = 불러올 때 「우측」이 된 닌자, 그 밖의 방 = 시트 탭의 분류(trCls — 야생 포함, 객원 · PVP 는 앉을 수 있다) */
+  function isNpcSeat(t, id) {
+    if (!t) return false;
+    if (sgRoom()) return t.side === 'right';
+    const SH = window.OM_SHEET_UI;
+    const cls = SH && SH.trCls ? SH.trCls({ r: ST.state.roster || {}, ST, gm: ST.role === 'gm' }, id) : '';
+    return !!t.wild || (cls || t.kind) === 'npc';
+  }
   /* 12-15 망령 「웹툴에서도 전체적으로 ui 개선」: 자리 고르기 창 — 긴 안내는 「앉는 법」 접기(아직 자리가 없는 PL 은 펼쳐서), 자리는 넓은 칸에 초상 크게(css .seatbd) */
   function openSeatPicker() {
     const b = B();
@@ -8357,10 +8366,11 @@
     const own = new Set(multi ? ST.mySeats : []);
     if (isPl && ST.seat) own.add(ST.seat);
     const myOwn = id => isPl && own.has(id) && id !== ST.seat; /* 「추가 파티로 함께 불러오기」 트레이너(X~2 …) = 이미 내 자리 것 */
-    /* 11-07 23:23 망령 「자리도 초상 뜨게 · 화자 정리처럼 폴더로」: 칸 = 내 자리 · 앉은 자리 · 빈 자리 · 야생 · 파티 없는 자리. 칸 머리를 누르면 접힘(이 브라우저 · 방마다, 야생은 처음부터 접힘) */
+    /* 11-07 23:23 망령 「자리도 초상 뜨게 · 화자 정리처럼 폴더로」: 칸 = 내 자리 · 앉은 자리 · 빈 자리 · NPC · 야생 · 파티 없는 자리. 칸 머리를 누르면 접힘(이 브라우저 · 방마다, 야생은 처음부터 접힘) */
     const stKey = 'om_seatfold_' + ST.room;
     const FOLD = LS.get(stKey, {});
     const isWild = t => !!(t && (t.wild || /^야생\s*[·・]/.test(String(t.name || ''))));
+    const gmOnly = id => ST.role !== 'gm' && isNpcSeat(trs[id], id);
     const monImg = id => {
       const L = [...Object.values((ST.state.roster || {}).mons || {}), ...Object.values((ST.state.battle || {}).mons || {})];
       const x = L.find(q => q && q.tid === id && q.image);
@@ -8397,7 +8407,9 @@
               : '앉은 사람: ' + esc(o.name)
             : isPl && myX(id)
               ? '내 추가 파티'
-              : '빈 자리';
+              : gmOnly(id)
+                ? 'GM 이 다루는 자리'
+                : '빈 자리';
       const ownAct = myOwn(id)
         ? `<button class="btn xs pri" data-use="${id}">이 자리로</button><button class="btn xs ghost" data-leave="${id}">일어나기</button>`
         : mine && own.size > 1
@@ -8407,7 +8419,7 @@
         ? ownAct + (ST.role === 'gm' && o ? `<button class="btn xs ghost danger" data-free="${id}">비우기</button>` : '')
         : isFree
           ? `${mine ? '<span class="badge seat">나</span>' : ''}${ST.role === 'gm' ? `<button class="btn xs ghost danger" data-free="${id}">비우기</button>` : ''}`
-          : `${mine ? '<span class="badge seat">나</span>' : o ? '' : isPl ? (canMove && !myX(id) ? `<button class="btn xs pri" data-move="${id}" title="지금 자리를 비우고 여기로 옮긴다">${multi ? '옮기기' : '여기로 옮기기'}</button>${multi ? `<button class="btn xs" data-more="${id}" title="지금 자리는 그대로 두고 이 자리에도 앉는다">＋ 앉기</button>` : ''}` : '') : `<button class="btn xs pri" data-seat="${id}">앉기</button>`}${ST.role === 'gm' && o ? `<button class="btn xs ghost danger" data-free="${id}">비우기</button>` : ''}`;
+          : `${mine ? '<span class="badge seat">나</span>' : o || gmOnly(id) ? '' : isPl ? (canMove && !myX(id) ? `<button class="btn xs pri" data-move="${id}" title="지금 자리를 비우고 여기로 옮긴다">${multi ? '옮기기' : '여기로 옮기기'}</button>${multi ? `<button class="btn xs" data-more="${id}" title="지금 자리는 그대로 두고 이 자리에도 앉는다">＋ 앉기</button>` : ''}` : '') : `<button class="btn xs pri" data-seat="${id}">앉기</button>`}${ST.role === 'gm' && o ? `<button class="btn xs ghost danger" data-free="${id}">비우기</button>` : ''}`;
       return `<div class="sgt seatt${mine ? ' sel' : ''}" data-q="${esc(nm + ' ' + ((o && o.name) || ''))}">${ST.role === 'gm' && o ? `<input type="checkbox" class="fsel" data-fsel="${id}"${isFree ? ' data-nop="1"' : ''} title="여러 자리 한 번에 비우기">` : ''}<i style="${im ? `background-image:url('${cssu(im)}')` : ''}">${
         im
           ? ''
@@ -8434,7 +8446,14 @@
         id: 'open',
         name: '빈 자리',
         ico: '◌',
-        L: gIds(id => !seats[id] && ST.seat !== id && !(isPl && myX(id)) && !isWild(trs[id])).map(id => [id, 0])
+        L: gIds(id => !seats[id] && ST.seat !== id && !(isPl && myX(id)) && !isWild(trs[id]) && !isNpcSeat(trs[id], id)).map(id => [id, 0])
+      },
+      {
+        id: 'npc',
+        name: 'NPC',
+        ico: '🎭',
+        L: gIds(id => !seats[id] && ST.seat !== id && !(isPl && myX(id)) && !isWild(trs[id]) && isNpcSeat(trs[id], id)).map(id => [id, 0]),
+        fold: ST.role === 'gm' ? 0 : 1
       },
       { id: 'wild', name: '야생', ico: '🌿', L: gIds(id => isWild(trs[id]) && ST.seat !== id).map(id => [id, 0]), fold: 1 },
       { id: 'nop', name: '파티 없는 자리', ico: '·', L: free.filter(id => ST.seat !== id && !myOwn(id)).map(id => [id, 1]) }
