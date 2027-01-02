@@ -524,6 +524,8 @@ window.OM_DG_UI = (() => {
     }
     return `<text class="nm${fog ? ' fogged' : ''}" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${L.map((t, i) => `<tspan x="${x.toFixed(1)}" dy="${i ? '1.15em' : 0}">${H(t)}</tspan>`).join('')}</text>`;
   }
+  /* 01-02 망령 「미니맵 길이 더 선명하게 · 안개 컬러랑 거의 같아서」: 푸른 안개와 갈리게 따뜻한 밝은 색 + 어두운 테두리 */
+  const ROAD = { fill: '#f0cf7a', line: '#1a1208' };
   function mapBuild(d, isGm) {
     const rs = R(d),
       at = d.at,
@@ -561,14 +563,14 @@ window.OM_DG_UI = (() => {
       const sh = strip([A1[0] + 6, A1[1] + 6], [B1[0] + 6, B1[1] + 6], 15, 0),
         tp = strip(A1, B1, 14, 4);
       sh.concat(tp).forEach(add);
-      let fill = '#26304a';
+      let fill = ROAD.fill;
       if (stub) {
         const p1 = P(A1[0], A1[1]),
           p2 = P(B1[0], B1[1]);
-        defs += `<linearGradient id="dgS${i}" gradientUnits="userSpaceOnUse" x1="${p1[0].toFixed(1)}" y1="${p1[1].toFixed(1)}" x2="${p2[0].toFixed(1)}" y2="${p2[1].toFixed(1)}"><stop offset="0" stop-color="#2c3756"/><stop offset=".55" stop-color="#2c3756"/><stop offset="1" stop-color="#2c3756" stop-opacity="0"/></linearGradient>`;
+        defs += `<linearGradient id="dgS${i}" gradientUnits="userSpaceOnUse" x1="${p1[0].toFixed(1)}" y1="${p1[1].toFixed(1)}" x2="${p2[0].toFixed(1)}" y2="${p2[1].toFixed(1)}"><stop offset="0" stop-color="${ROAD.fill}"/><stop offset=".55" stop-color="${ROAD.fill}"/><stop offset="1" stop-color="${ROAD.fill}" stop-opacity="0"/></linearGradient>`;
         fill = `url(#dgS${i})`;
       }
-      cor += `<polygon points="${pts(sh)}" fill="#000" opacity=".45"/><polygon points="${pts(tp)}" fill="${fill}" stroke="${stub ? 'none' : 'rgba(140,170,230,.35)'}" stroke-width="1.5"/>`;
+      cor += `<polygon points="${pts(sh)}" fill="#000" opacity=".45"/><polygon points="${pts(tp)}" fill="${fill}" stroke="${stub ? 'none' : ROAD.line}" stroke-width="3"/>`;
     });
     ids
       .sort((a, b) => uv(a)[0] + uv(a)[1] - (uv(b)[0] + uv(b)[1]))
@@ -1267,7 +1269,8 @@ window.OM_DG_UI = (() => {
     dl.style.left = Math.round(dl.offsetLeft + dx) + 'px';
     dl.style.right = 'auto';
   }
-  /* 01-02 망령 「아래로 배치해서」: 왼쪽 단추 · 오른쪽 지도/파티 칸은 대사창과 옆으로 안 겹치면 무대 바닥까지 쓰고, 겹치면 대사창 위에서 멈춘다.
+  /* 01-02 망령 「아래 도구도 좀 따라 올라오라고」: 왼쪽 단추(길 · GM)는 장소 · 경계도 바로 밑에 이어 붙인다 — 대사창이나 바닥에 걸리면 단추를 가로로 늘어놓는다(tight).
+     오른쪽 지도/파티 칸은 대사창과 옆으로 안 겹치면 무대 바닥까지 쓰고, 겹치면 대사창 위에서 멈춘다.
      low = 대사창 자리를 잡기 전 — 셋이 나란히 들어갈 폭이면 먼저 바닥으로 내려 말풍선이 그 사이로 들어오게 한다 (rp_ui 02_stage) */
   function rpFit(stage, low) {
     const cmd = stage.querySelector(':scope>.dgrp-cmd'),
@@ -1280,15 +1283,25 @@ window.OM_DG_UI = (() => {
     const roomy = !D || cmd.offsetWidth + dock.offsetWidth + D.width + 56 <= S.width;
     /* 낮은 무대에서는 지도를 줄여 파티 칸에 자리를 내준다 */
     stage.style.setProperty('--maph', Math.round(Math.max(110, Math.min(200, S.height * 0.3))) + 'px');
-    const set = (k, el) => {
+    const floorOf = el => {
       const q = el.getBoundingClientRect();
       D = spot();
       const clear = low ? roomy : !D || D.right + 6 <= q.left || D.left - 6 >= q.right;
-      stage.style.setProperty(k, (clear ? 12 : Math.round(S.bottom - D.top) + 12) + 'px');
+      return clear ? 12 : Math.round(S.bottom - D.top) + 12;
     };
+    const hud = stage.querySelector(':scope>.dgrp-hud');
+    cmd.classList.remove('tight');
+    const put = (top, left) => {
+      stage.style.setProperty('--cmdt', top + 'px');
+      stage.style.setProperty('--cmdl', left + 'px');
+    };
+    if (hud) put(hud.offsetTop + hud.offsetHeight + 12, 12);
     if (!low && roomy && D && !isNarrow()) laneIn(dl, D, cmd.getBoundingClientRect().right, dock.getBoundingClientRect().left);
-    set('--cmdb', cmd);
-    set('--dockb', dock);
+    const over = () => cmd.offsetTop + cmd.offsetHeight + floorOf(cmd) > stage.clientHeight;
+    cmd.classList.toggle('tight', over());
+    /* 무대가 아주 낮으면 경계도 옆으로 */
+    if (hud && over()) put(12, hud.offsetLeft + hud.offsetWidth + 12);
+    stage.style.setProperty('--dockb', floorOf(dock) + 'px');
   }
   /* 단서 카드: GM 이 공개하면 모두에게(dg.clue), 플레이어는 「단서 보기」로 다시 연다(내 화면만). GM 의 ✕ 는 모두의 화면에서 내린다 */
   function clueSync(stage, d) {
@@ -1346,9 +1359,12 @@ window.OM_DG_UI = (() => {
       } catch (e) {}
     }
   }
-  /* 10-31 망령 「5. 대표 한 명만 체크해서 한 번만 오르는 거야」: 던전 방 체크는 일행 중 대표 한 명이 한 번 굴린다 (실패해도 단계 · 경계도 · 패널티는 한 번).
-    GM 이 대표를 고른다 — 각자 가장 좋은 성공률 순으로 보여 주고, 맨 위(가장 높은 사람)가 기본 */
-  async function skOffer(d, rid) {
+  /* 10-31 망령 「5. 대표 한 명만 체크해서 한 번만 오르는 거야」: 던전 방 체크는 일행 중 대표 한 명이 한 번 굴리는 것이 기본 (실패해도 단계 · 경계도 · 패널티는 한 번).
+    01-02 망령 「ui도 개선 · 대표가 아니라 전원으로 치환하는 버튼 · 이미지나 정보도 더 · 이미 정해진 체크여도 수정해서 제시」: 방 그림 · 얼굴 · 짝 포켓몬 · 계산을 보여 주고, 그 자리에서 내용을 고친다 (방에 저장된 체크는 그대로) */
+  const SK_STATS = ['지시', '육성', '통솔', '능력'];
+  const SK_BASES = ['HP', '공격', '방어', '특공', '특방', '스피드'];
+  const sgn = n => (n < 0 ? '−' + -n : '+' + n);
+  function skOffer(d, rid) {
     const r = R(d)[rid];
     if (!r || !r.sk || !gm()) return;
     const K = SKU();
@@ -1357,36 +1373,64 @@ window.OM_DG_UI = (() => {
     const L = party(d).filter(t => T[t]);
     if (!L.length) return A().toast('체크를 받을 일행이 없다');
     const by = `${d.n || '던전'} · ${r.n || ty(r.t).k}`;
-    const go = async id => {
-      if (await K.present(Object.assign({}, r.sk, { who: 'rep' }), [id], `${by} · 대표 ${(T[id] || {}).name || ''}`))
-        A().toast(`스킬 체크를 제시했다 — 대표 ${(T[id] || {}).name || ''}`);
-    };
-    /* 11-01 망령 「스킬 체크 — 트레이너만 · 대표 1명 / 전원」: 대표 고르기는 대표 1명(who:rep) 제시 · 「일행 전원에게」는 일행 모두에게 내밀고 먼저 굴린 한 명이 대표 */
-    const goAll = async () => {
-      if (await K.present(Object.assign({}, r.sk, { who: 'rep' }), L, `${by} · 대표 1명`))
-        A().toast('스킬 체크를 제시했다 — 일행 중 먼저 굴린 한 명이 대표');
-    };
-    if (L.length === 1) return go(L[0]);
-    const rows = L.map(t => ({ t, b: K.bestOdds ? K.bestOdds(t, r.sk) : null })).sort((a, b) => ((b.b || {}).ok ?? -1) - ((a.b || {}).ok ?? -1));
+    const o = K.roomOffer(r.sk);
+    o.label = o.label || o.name || '스킬 체크';
+    const opt = (v, now, txt) => `<option value="${H(v)}" ${String(v) === String(now) ? 'selected' : ''}>${H(txt)}</option>`;
+    const solo = o.scene === 'solo';
+    const fields = `<label class="wide">내용<input type="text" data-f="label" value="${H(o.label)}"></label>
+      <label>자질<select data-f="stat">${SK_STATS.map(x => opt(x, o.stat, x)).join('')}</select></label>
+      ${solo ? '' : `<label>종족값<select data-f="base">${SK_BASES.map((x, i) => opt(i, o.base, x)).join('')}</select></label>`}
+      ${+o.npc ? '' : `<label>목표<input type="number" data-f="target" min="2" max="30" value="${+o.target}"></label>`}
+      <label>보정<select data-f="pm">${[-2, -1, 0, 1, 2].map(x => opt(x, +o.pm || 0, x ? sgn(x) : '없음')).join('')}</select></label>
+      <button type="button" class="btn sm" data-of="more" title="적합 · 대결 판정 · 두 번 굴리기 · 실패 대가까지 고치는 큰 창을 이 체크로 채워 연다">자세히 고치기</button>`;
+    const m = A().openModal(`<div class="mhead"><h2>🎲 스킬 체크 제시</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+   <div class="dgof"><div class="dgof-top">${r.b ? `<span class="dgof-bg" style="${bgOf(r.b)}"></span>` : ''}<div><small>${H(by)}</small><b data-of="label"></b><span data-of="sum"></span>${r.m ? `<span class="dgof-memo">✎ ${H(r.m)}</span>` : ''}</div></div>
+   <div class="dgof-ed">${fields}</div>
+   <div class="sec" style="margin:0">대표 한 명을 골라 제시 <span class="note">누르면 바로 나간다 · 실패 대가는 그 사람에게 한 번</span></div>
+   <div class="dgof-list"></div>
+   <div class="sec" style="margin:0">일행 ${L.length}명에게 제시</div>
+   <div class="dgof-go"><button type="button" class="btn" data-of="first"><b>대표 1명</b><small>먼저 굴린 한 명의 결과가 모두의 결과</small></button><button type="button" class="btn" data-of="all"><b>전원 굴림</b><small>모두 각자 굴리고, 실패한 사람마다 대가를 받는다</small></button></div></div>`);
     const pc = v => (v == null ? '—' : Math.round(v * 100) + '%');
-    const m = A()
-      .openModal(`<div class="mhead"><h2>🎲 대표 고르기 <span class="small dim">${H(r.sk.label || r.sk.name || '스킬 체크')}</span></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small dim" style="margin:0 0 8px">던전 체크는 일행 중 <b>한 명</b>이 대표로 한 번 굴린다. 실패하면 대표의 상태 단계 · 경계도 · 패널티가 한 번만 붙는다.</p>
-   <div style="display:flex;flex-direction:column;gap:6px">${rows.map((x, i) => `<button class="btn ${i ? '' : 'pri'}" data-rep="${H(x.t)}" style="display:flex;gap:10px;align-items:center;text-align:left"><b style="flex:1">${H(T[x.t].name || x.t)}${i ? '' : ' <small>(추천)</small>'}</b><span class="small">${x.b ? H(x.b.name) + ' · ' : ''}성공 <b>${pc(x.b && x.b.ok)}</b></span></button>`).join('')}<button class="btn ghost" data-repall="1" title="일행 모두에게 내밀고, 먼저 굴린 한 명의 결과를 모두의 결과로">일행 전원에게 제시 — 먼저 굴린 한 명이 대표</button></div>`);
-    {
-      const ba = m.querySelector('[data-repall]');
-      if (ba)
-        ba.onclick = () => {
-          A().closeModal();
-          goAll();
-        };
-    }
-    m.querySelectorAll('[data-rep]').forEach(
-      b =>
-        (b.onclick = () => {
-          A().closeModal();
-          go(b.dataset.rep);
-        })
-    );
+    const cardHTML = ({ t, b }, i) => {
+      const x = T[t];
+      const mon = b && b.mid ? RO().mons[b.mid] : null;
+      const inj = K.tsk(t).inj;
+      const parts = b ? b.parts.map(([n, v]) => `${n} ${sgn(v)}`).join(' · ') : '';
+      return `<button type="button" class="dgof-c${i ? '' : ' best'}" data-rep="${H(t)}"><span class="dgof-face" style="${bgOf(x.image)}"></span><span class="dgof-who"><b>${H(x.name || t)}</b><small class="${inj ? 'warn' : ''}">${H(K.STEP[inj])}${i ? '' : ' · 추천'}</small></span>
+      <span class="dgof-odds"><b>${pc(b && b.ok)}</b><small>대성공 ${pc(b && b.crit)}</small></span>
+      <span class="dgof-mon">${mon ? `<i style="${bgOf(mon.image)}"></i>` : ''}<span><b>${H(b ? b.name : '굴릴 수 없다')}</b><small>2d6${b ? sgn(b.mod) : ''}${parts ? ' = ' + H(parts) : ''}</small></span></span></button>`;
+    };
+    const paint = () => {
+      const S = K.stakesOf(o);
+      setH(m.querySelector('[data-of=label]'), H(o.label || '스킬 체크'));
+      setH(
+        m.querySelector('[data-of=sum]'),
+        `${H(K.sumOf(Object.assign({}, o, { who: 'all' })))}<br>실패하면 ${H(S.fail)}${S.win ? ' · ' + H(S.win) : ''}`
+      );
+      const rows = L.map(t => ({ t, b: K.bestOdds(t, o) })).sort((x, y) => ((y.b || {}).ok ?? -1) - ((x.b || {}).ok ?? -1));
+      setH(m.querySelector('.dgof-list'), rows.map(cardHTML).join(''));
+    };
+    const send = async (who, ids, tail) => {
+      A().closeModal();
+      if (await K.present(Object.assign({}, o, { who }), ids, `${by} · ${tail}`)) A().toast(`스킬 체크를 제시했다 — ${tail}`);
+    };
+    m.addEventListener('input', e => {
+      const f = e.target.dataset.f;
+      if (!f) return;
+      o[f] = f === 'label' || f === 'stat' ? e.target.value : +e.target.value || 0;
+      if (f === 'target') o.auto = '';
+      paint();
+    });
+    m.addEventListener('click', e => {
+      const c = e.target.closest('[data-rep],button[data-of]');
+      if (!c) return;
+      if (c.dataset.rep) return send('rep', [c.dataset.rep], `대표 ${T[c.dataset.rep].name || ''}`);
+      if (c.dataset.of === 'first') return send('rep', L, '대표 1명');
+      if (c.dataset.of === 'all') return send('all', L, '전원 굴림');
+      A().closeModal();
+      K.openWith(Object.assign({}, o, { who: 'rep' }), L, by);
+    });
+    paint();
   }
   /* 11-12 03:31 망령 휴식 개편 — 휴식 방 · 배틀 뒤 숨돌리기가 같이 쓴다:
     · 고요(경계도 30 미만): 숨돌리기의 HP 회복이 트레이너마다 1체 → 전원 1/4 (예전 「한 단계 위」 대신)

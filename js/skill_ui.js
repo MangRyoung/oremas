@@ -1572,6 +1572,7 @@ ${penFields('fail', X)}</div></div>
   }
   function loadPreset(o) {
     o = upOffer(o);
+    F.from = null;
     Object.assign(F, {
       noStep: +o.noStep ? 1 : noStepDef(),
       label: o.label || '',
@@ -1686,16 +1687,37 @@ ${penFields('fail', X)}</div></div>
     return out;
   }
 
+  /* 던전 방에 둔 체크 → 제시할 값 (장면 기본 = 필드 · 자동 난이도는 목표치로) */
+  function roomOffer(o0) {
+    const u = upOffer(o0);
+    if (!u.scene) u.scene = 'field';
+    if (TIER[u.auto] && !+u.npc) u.target = TIER[u.auto];
+    return u;
+  }
+  /* 체크 하나의 대가 · 이득을 글로 (던전 「스킬 체크 제시」 창) */
+  function stakesOf(o0) {
+    const o = mkOffer(roomOffer(o0), []);
+    const pen = penHas(o.pen.fail) ? penTxt(o.pen.fail) : '';
+    const win = [o.gain && ['성공', o.gain], o.gainCrit && ['대성공', o.gainCrit]]
+      .filter(Boolean)
+      .map(([k, g]) => `${k} ${[+g.al ? '경계도 ' + sgn(+g.al) : '', g.memo].filter(Boolean).join(' · ')}`);
+    return { fail: [o.noStep ? '상태 단계 그대로' : '상태 단계 +1', pen].filter(Boolean).join(' · '), win: win.join(' / ') };
+  }
+  /* 01-02 망령 「이미 정해진 체크여도 수정해서 제시할 수 있어야」: 방의 체크를 GM 제시 폼에 채워 연다 — 적합 · 대결 · 실패 대가까지 고친다. from = 폼에 칸이 없는 것(방 이름 · 성공 보상)으로, 한 번 제시하면 비운다 */
+  function openWith(o0, ids, by) {
+    const o = roomOffer(o0);
+    loadPreset(o);
+    F.ids = ids.slice();
+    F.from = { by, ...gainOf(o) };
+    openGm('offer');
+  }
   /* 10-31 망령 「던전 체크는 대표 한 명만 굴려 한 번만 오른다」: 대표를 고를 때 보여 줄 각자 가장 좋은 성공률 */
   function bestOdds(tid, o0) {
     try {
-      const u = upOffer(o0 || {});
-      if (!(o0 || {}).scene) u.scene = 'field';
-      if (TIER[u.auto] && !+u.npc) u.target = TIER[u.auto];
-      const O = mkOffer(u, [tid]);
+      const O = mkOffer(roomOffer(o0), [tid]);
       let b = null;
       for (const x of optionsOf(tid, O)) if (!b || x.o.ok > b.o.ok) b = x;
-      return b ? { ok: b.o.ok, name: b.name } : null;
+      return b ? { ok: b.o.ok, crit: b.o.crit, name: b.name, mid: b.mid || '', mod: b.c.mod, parts: b.c.parts } : null;
     } catch (e) {
       return null;
     }
@@ -2253,13 +2275,15 @@ ${penFields('fail', X)}</div></div>
           grabOffer(md);
           const ids = F.ids;
           if (!ids.length) return A().toast('대상을 골라 줘');
-          const o = mkOffer(presetOf(), ids);
+          const from = F.from || {};
+          const o = mkOffer({ ...presetOf(), ...gainOf(from) }, ids);
+          F.from = null;
           A().closeModal();
           const old = (st().offer || {}).id;
           await A().set(['skill', 'offer'], o);
           markClosed(old);
           await A().set(['skill', 'res'], {});
-          A().sysLog(offerLog(o), 'battle', { skIds: o.ids, skOid: o.id });
+          A().sysLog(offerLog(o, from.by), 'battle', { skIds: o.ids, skOid: o.id });
           try {
             window.OM_RP_UI && window.OM_RP_UI.playSe('Ping2');
           } catch (e) {}
@@ -3516,10 +3540,7 @@ ${penFields('fail', X)}</div></div>
       A().toast('체크를 받을 트레이너가 없다');
       return false;
     }
-    const u = upOffer(o0 || {});
-    if (!(o0 || {}).scene) u.scene = 'field';
-    if (TIER[u.auto] && !+u.npc) u.target = TIER[u.auto];
-    const o = mkOffer(u, ids);
+    const o = mkOffer(roomOffer(o0), ids);
     const old = (st().offer || {}).id;
     await A().set(['skill', 'offer'], o);
     markClosed(old);
@@ -3675,6 +3696,9 @@ ${penFields('fail', X)}</div></div>
     applyPenalty,
     putMon,
     bestOdds,
+    roomOffer,
+    stakesOf,
+    openWith,
     setComp,
     logCard,
     rollCard,
