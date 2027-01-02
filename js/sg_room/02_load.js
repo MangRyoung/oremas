@@ -135,6 +135,37 @@
     const x = (await sheetList()).find(y => y.id === id && !y.npc);
     return x ? ninjaOf(x) : null;
   }
+  /* 01-03 망령 「PC들 묶어서 시나리오별로」: 노트 도안의 묶음(cast — 규칙은 노트 js/sg_db.js castOf)으로 불러올 닌자를 거른다.
+     처음에는 이 방에서 쓰는 도안(battle.sg.plan)의 닌자만. 도안을 못 읽으면(GM 비밀구가 없음 · 아직 없음) 전처럼 모두 보인다 */
+  async function loadGroups(list) {
+    const all = await loadPlans().catch(() => []);
+    const plans = all.map(d => Object.assign({}, d.data, { id: d.id }));
+    const idsOf = npc => list.filter(x => x.npc === npc).map(x => x.id);
+    return plans.map((plan, i) => ({
+      id: plan.id,
+      name: plan.title || `제목 없는 시나리오 ${i + 1}`,
+      ids: X()
+        .castOf(plans, plan, 'sgpc', idsOf(false))
+        .concat(X().castOf(plans, plan, 'sgnpc', idsOf(true)))
+    }));
+  }
+  function loadGroupHtml(groups) {
+    if (!groups.length) return '';
+    const options = groups
+      .map(g => `<option value="${esc(g.id)}" ${g.id === meta().plan ? 'selected' : ''}>${esc(g.name)} (${g.ids.length}명)</option>`)
+      .join('');
+    return `<label class="sgb-actline"><span class="small">시나리오</span><select data-loadgroup><option value="">모두 보기</option>${options}</select></label>`;
+  }
+  /* 안 보이는 줄은 체크도 풀어, 보이는 것만 불러오게 한다 */
+  function showGroup(m, groups, have) {
+    const group = groups.find(g => g.id === m.querySelector('[data-loadgroup]').value);
+    for (const row of m.querySelectorAll('.sgb-load .sgb-pick')) {
+      const box = row.querySelector('input');
+      const shown = !group || group.ids.includes(box.value);
+      row.style.display = shown ? '' : 'none';
+      box.checked = shown && !have.has(box.value);
+    }
+  }
   async function openLoad() {
     let list;
     try {
@@ -143,6 +174,7 @@
       return A().toast(e.message);
     }
     if (!list.length) return A().toast('세션 노트에 닌자 시트가 없어요');
+    const groups = await loadGroups(list);
     const hid = await hiddenNinjas().catch(() => ({}));
     const have = new Set(
       chars()
@@ -151,9 +183,13 @@
     );
     const haveTag = id => (hid[id] ? ' · 숨겨 둠' : have.has(id) ? ' · 이미 있음' : '');
     const m = A().openModal(
-      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 상태이상을 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 상태이상이 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수 제한)도 처음으로 돌아가요.</div><div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${haveTag(x.id)}</small></label>`).join('')}</div><label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="sgbLoadHide" checked> 방에 없는 NPC 는 PL 에게 숨긴 채로 불러오기</label><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
+      `<h3>닌자 불러오기</h3><div class="small muted" style="margin-bottom:8px">세션 노트의 닌자 시트에서 이름 · 그림 · 생명력 · 상태이상을 받아요. 이미 있는 닌자는 다시 받으면 생명력 · 상태이상이 시트 값으로 돌아가요. 불러오면 오의를 쓴 횟수(횟수 제한)도 처음으로 돌아가요.</div>${loadGroupHtml(groups)}<div class="sgb-load">${list.map(x => `<label class="sgb-pick"><input type="checkbox" value="${esc(x.id)}" ${have.has(x.id) ? '' : 'checked'}><span class="sgb-face" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><b>${esc(x.name)}</b><small class="muted">${x.npc ? esc(x.sheet.kind || 'NPC') : 'PC'}${haveTag(x.id)}</small></label>`).join('')}</div><label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="sgbLoadHide" checked> 방에 없는 NPC 는 PL 에게 숨긴 채로 불러오기</label><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x>닫기</button><button class="btn pri" id="sgbLoadGo">불러오기</button></div>`
     );
     m.querySelector('[data-x]').onclick = () => A().closeModal();
+    if (groups.length) {
+      m.querySelector('[data-loadgroup]').onchange = () => showGroup(m, groups, have);
+      showGroup(m, groups, have);
+    }
     m.querySelector('#sgbLoadGo').onclick = async () => {
       const ids = [...m.querySelectorAll('.sgb-load input:checked')].map(i => i.value);
       const picked = list.filter(y => ids.includes(y.id));
