@@ -1,6 +1,6 @@
   /* ── 조각 13_logcard.js — 채팅 카드 · 시트 탭 ── */
   const head = (card, sub, title) =>
-    `<header>${card.name ? ART().ring({ name: card.name, img: card.img, hp: 1, hpMax: 1, markMax: 0 }) : ''}<div><small>${esc(sub)}</small><b>${esc(title)}</b></div></header>`;
+    `<header>${card.name ? ART().ring({ name: card.name, img: card.img, sp: card.sp, hp: 1, hpMax: 1, markMax: 0 }) : ''}<div><small>${esc(sub)}</small><b>${esc(title)}</b></div></header>`;
   const CARDS = {
     roll: card => head(card, card.name, card.roll.label) + rollHtml(card.roll),
     talent: card =>
@@ -22,7 +22,7 @@
     hit: card =>
       head(card, `${card.name} · ${card.kind}공격${card.el ? ` · ${card.el}` : ''}`, card.skill) +
       rollHtml(card.roll) +
-      `<ul class="kgr-hits">${card.to.map(row => `<li class="${row.hit ? 'hit' : 'miss'} ${card.heal ? 'heal' : ''}">${ART().ring({ name: row.name, img: row.img, hp: row.down ? 0 : 1, hpMax: 1, markMax: 0 })}<span>${esc(row.name)}<small>${esc(row.text)}${row.weak ? ' · 약점' : ''}${row.down ? ' · 전투불능' : ''}</small></span>${row.hit ? `<b>${row.dmg}</b>` : ''}</li>`).join('')}</ul>`
+      `<ul class="kgr-hits">${card.to.map(row => `<li class="${row.hit ? 'hit' : 'miss'} ${card.heal ? 'heal' : ''}">${ART().ring({ name: row.name, img: row.img, sp: row.sp, hp: row.down ? 0 : 1, hpMax: 1, markMax: 0 })}<span>${esc(row.name)}<small>${esc(row.text)}${row.weak ? ' · 약점' : ''}${row.down ? ' · 전투불능' : ''}</small></span>${row.hit ? `<b>${row.dmg}</b>` : ''}</li>`).join('')}</ul>`
   };
   /* 채팅의 카드(data.kgj). 자료를 아직 못 받았으면 글로만 나온다 */
   function logCard(data) {

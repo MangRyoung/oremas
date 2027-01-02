@@ -636,7 +636,7 @@ window.OM_KG_UI = (() => {
   function openMap() {
     const map = mapOf();
     const modal = A().openModal(
-      `<div class="kgr-win"><h3>전투지대</h3><div class="kgr-form"><label><small>가로</small><input type="number" min="6" max="20" value="${map.w}" data-k="w"></label><label><small>세로</small><input type="number" min="4" max="14" value="${map.h}" data-k="h"></label><label class="wide"><small>배경 그림 주소</small><input type="text" value="${esc(map.bg || '')}" data-k="bg" placeholder="비우면 영문 바닥"></label><label class="wide"><small>또는 파일</small><input type="file" accept="image/*" data-file></label></div><div class="kgr-foot"><button class="btn ghost" data-rock>장애물 놓기</button><span class="kgr-sp"></span><button class="btn ghost" data-x>닫기</button><button class="btn pri" data-go>바꾸기</button></div></div>`
+      `<div class="kgr-win"><h3>전투지대</h3><div class="kgr-form"><label><small>가로</small><input type="number" min="6" max="20" value="${map.w}" data-k="w"></label><label><small>세로</small><input type="number" min="4" max="14" value="${map.h}" data-k="h"></label><label class="wide"><small>배경 그림 주소</small><input type="text" value="${esc(map.bg || '')}" data-k="bg" placeholder="비우면 영문 바닥"></label></div><div class="kgr-foot"><label class="btn ghost">배경 그림 올리기<input type="file" accept="image/*" hidden data-file></label><button class="btn ghost" data-rock>장애물 놓기</button><span class="kgr-sp"></span><button class="btn ghost" data-x>닫기</button><button class="btn pri" data-go>바꾸기</button></div></div>`
     );
     const field = key => modal.querySelector(`[data-k="${key}"]`);
     modal.querySelector('[data-file]').onchange = async e => {
@@ -1326,6 +1326,7 @@ window.OM_KG_UI = (() => {
       t: 'hit',
       name: by.name,
       img: by.img,
+      sp: by.sp,
       skill: now.name,
       kind: now.kind,
       el: now.el,
@@ -1334,6 +1335,7 @@ window.OM_KG_UI = (() => {
       to: rows.map(row => ({
         name: row.c.name,
         img: row.c.img,
+        sp: row.c.sp,
         text: row.result.text,
         hit: row.result.hit,
         dmg: row.dmg,
@@ -1456,15 +1458,16 @@ window.OM_KG_UI = (() => {
         );
       } else if (hit('go') != null) {
         who = box.querySelector('.kgr-text').value.trim();
+        const n = feelsOf(c).length + 1;
         A().closeModal();
         A().set(path(id, 'feel'), feelsOf(c).concat({ who, emo }));
-        return log(`${c.name} — ${who}에게 감정을 맺음${emo ? ` 「${emo}」` : ''} (${feelsOf(c).length + 1}번째)`, {
+        return log(`${c.name} — ${who}에게 감정을 맺음${emo ? ` 「${emo}」` : ''} (${n}번째)`, {
           t: 'feel',
           name: c.name,
           img: c.img,
           who,
           emo,
-          n: feelsOf(c).length
+          n
         });
       } else return;
       draw();
@@ -1874,7 +1877,7 @@ window.OM_KG_UI = (() => {
 
   /* ── 조각 13_logcard.js — 채팅 카드 · 시트 탭 ── */
   const head = (card, sub, title) =>
-    `<header>${card.name ? ART().ring({ name: card.name, img: card.img, hp: 1, hpMax: 1, markMax: 0 }) : ''}<div><small>${esc(sub)}</small><b>${esc(title)}</b></div></header>`;
+    `<header>${card.name ? ART().ring({ name: card.name, img: card.img, sp: card.sp, hp: 1, hpMax: 1, markMax: 0 }) : ''}<div><small>${esc(sub)}</small><b>${esc(title)}</b></div></header>`;
   const CARDS = {
     roll: card => head(card, card.name, card.roll.label) + rollHtml(card.roll),
     talent: card =>
@@ -1896,7 +1899,7 @@ window.OM_KG_UI = (() => {
     hit: card =>
       head(card, `${card.name} · ${card.kind}공격${card.el ? ` · ${card.el}` : ''}`, card.skill) +
       rollHtml(card.roll) +
-      `<ul class="kgr-hits">${card.to.map(row => `<li class="${row.hit ? 'hit' : 'miss'} ${card.heal ? 'heal' : ''}">${ART().ring({ name: row.name, img: row.img, hp: row.down ? 0 : 1, hpMax: 1, markMax: 0 })}<span>${esc(row.name)}<small>${esc(row.text)}${row.weak ? ' · 약점' : ''}${row.down ? ' · 전투불능' : ''}</small></span>${row.hit ? `<b>${row.dmg}</b>` : ''}</li>`).join('')}</ul>`
+      `<ul class="kgr-hits">${card.to.map(row => `<li class="${row.hit ? 'hit' : 'miss'} ${card.heal ? 'heal' : ''}">${ART().ring({ name: row.name, img: row.img, sp: row.sp, hp: row.down ? 0 : 1, hpMax: 1, markMax: 0 })}<span>${esc(row.name)}<small>${esc(row.text)}${row.weak ? ' · 약점' : ''}${row.down ? ' · 전투불능' : ''}</small></span>${row.hit ? `<b>${row.dmg}</b>` : ''}</li>`).join('')}</ul>`
   };
   /* 채팅의 카드(data.kgj). 자료를 아직 못 받았으면 글로만 나온다 */
   function logCard(data) {

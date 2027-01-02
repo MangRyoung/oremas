@@ -111,15 +111,16 @@
         );
       } else if (hit('go') != null) {
         who = box.querySelector('.kgr-text').value.trim();
+        const n = feelsOf(c).length + 1;
         A().closeModal();
         A().set(path(id, 'feel'), feelsOf(c).concat({ who, emo }));
-        return log(`${c.name} — ${who}에게 감정을 맺음${emo ? ` 「${emo}」` : ''} (${feelsOf(c).length + 1}번째)`, {
+        return log(`${c.name} — ${who}에게 감정을 맺음${emo ? ` 「${emo}」` : ''} (${n}번째)`, {
           t: 'feel',
           name: c.name,
           img: c.img,
           who,
           emo,
-          n: feelsOf(c).length
+          n
         });
       } else return;
       draw();

@@ -111,7 +111,7 @@
   function openMap() {
     const map = mapOf();
     const modal = A().openModal(
-      `<div class="kgr-win"><h3>전투지대</h3><div class="kgr-form"><label><small>가로</small><input type="number" min="6" max="20" value="${map.w}" data-k="w"></label><label><small>세로</small><input type="number" min="4" max="14" value="${map.h}" data-k="h"></label><label class="wide"><small>배경 그림 주소</small><input type="text" value="${esc(map.bg || '')}" data-k="bg" placeholder="비우면 영문 바닥"></label><label class="wide"><small>또는 파일</small><input type="file" accept="image/*" data-file></label></div><div class="kgr-foot"><button class="btn ghost" data-rock>장애물 놓기</button><span class="kgr-sp"></span><button class="btn ghost" data-x>닫기</button><button class="btn pri" data-go>바꾸기</button></div></div>`
+      `<div class="kgr-win"><h3>전투지대</h3><div class="kgr-form"><label><small>가로</small><input type="number" min="6" max="20" value="${map.w}" data-k="w"></label><label><small>세로</small><input type="number" min="4" max="14" value="${map.h}" data-k="h"></label><label class="wide"><small>배경 그림 주소</small><input type="text" value="${esc(map.bg || '')}" data-k="bg" placeholder="비우면 영문 바닥"></label></div><div class="kgr-foot"><label class="btn ghost">배경 그림 올리기<input type="file" accept="image/*" hidden data-file></label><button class="btn ghost" data-rock>장애물 놓기</button><span class="kgr-sp"></span><button class="btn ghost" data-x>닫기</button><button class="btn pri" data-go>바꾸기</button></div></div>`
     );
     const field = key => modal.querySelector(`[data-k="${key}"]`);
     modal.querySelector('[data-file]').onchange = async e => {

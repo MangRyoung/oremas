@@ -284,6 +284,7 @@
       t: 'hit',
       name: by.name,
       img: by.img,
+      sp: by.sp,
       skill: now.name,
       kind: now.kind,
       el: now.el,
@@ -292,6 +293,7 @@
       to: rows.map(row => ({
         name: row.c.name,
         img: row.c.img,
+        sp: row.c.sp,
         text: row.result.text,
         hit: row.result.hit,
         dmg: row.dmg,
