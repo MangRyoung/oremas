@@ -109,6 +109,38 @@
     const ui = window.OM_MKH_UI;
     return ui && ui.foes ? ui.foes().map(foe => 'npc:' + foe.name) : [];
   }
+  /* 01-02 망령 「배틀 중 즐겨찾기처럼 던전 탐사중엔 거기에 해당하는 동행 포켓몬과 던전이 우선도 높게」: 탐사 중이면 지금 방의 야생 · 일행과 동행 포켓몬이 앞, 나머지 방의 야생은 접히는 칸.
+     야생 폴더는 화자 칸에서 숨겨 두므로(04_speakers folderTrainer) 탐사 중에는 여기가 야생을 고르는 자리다 */
+  const PARTY_FEW = 3; /* 2체 · 3체 편성이면 데려온 포켓몬 전부, 여섯이면 고른 동행만 */
+  function dungeonMons(tid) {
+    const t = ((A().ST.state.roster || {}).trainers || {})[tid];
+    const all = t ? A().twoPids(t) : [];
+    return [...new Set([...window.OM_DG_UI.companyOf(tid), ...(all.length <= PARTY_FEW ? all : [])])];
+  }
+  function dungeonSpkSecs(have) {
+    const DU = window.OM_DG_UI;
+    const d = DU && DU.cur && DU.cur();
+    if (!d) return [];
+    const T = (A().ST.state.roster || {}).trainers || {};
+    const keysOf = (tid, mids) => (T[tid] ? ['as:' + T[tid].name, ...mids.map(id => 'pm:' + id)].filter(k => have.has(k)) : []);
+    const wild = tid => keysOf(tid, (T[tid] || {}).pids || []);
+    const rooms = d.r || {};
+    const at = rooms[d.at] || {};
+    const others = [...new Set(Object.values(rooms).map(r => r.e))].filter(tid => tid && tid !== at.e);
+    return [
+      { id: 'dgh', sep: '이 방', name: `⚠ 이 방의 야생 · ${at.n || '던전'}`, keys: wild(at.e) },
+      { id: 'dgp', sep: '일행', name: '⛰ 탐사 일행 · 동행', keys: DU.party(d).flatMap(tid => keysOf(tid, dungeonMons(tid))) },
+      { id: 'dgo', sep: '', name: '⛰ 다른 방의 야생', keys: others.flatMap(wild), fold: true }
+    ].filter(s => s.keys.length);
+  }
+  /* 플레이어: 던전 탐사 중이면 자기 동행 포켓몬을 앞으로 (나 → 동행 → 나머지) */
+  function companyFirst(list, keyOf) {
+    const DU = window.OM_DG_UI;
+    const seat = A().ST.seat;
+    const mine = DU && DU.cur && DU.cur() && seat ? dungeonMons(seat).map(id => 'pm:' + id) : [];
+    const rank = x => (keyOf(x) === 'me' ? 0 : mine.includes(keyOf(x)) ? 1 : 2);
+    return mine.length ? list.slice().sort((a, b) => rank(a) - rank(b)) : list;
+  }
   function pickSections() {
     const ST = A().ST;
     if (!gm()) {
@@ -119,7 +151,7 @@
           .map(m => 'pm:' + m.id)
       ];
       const bs = battleSpkKeys(new Set(keys));
-      return { secs: [{ id: 'mine', name: '내 캐릭터', keys }], field: bs.field };
+      return { secs: [{ id: 'mine', name: '내 캐릭터', keys: companyFirst(keys, k => k) }], field: bs.field };
     }
     const all = allSpeakers();
     const have = new Set(all.map(x => x.key));
@@ -128,8 +160,11 @@
     const bs = battleSpkKeys(have);
     if (bs.front.length || bs.bench.length) secs.push({ id: 'bat', name: '⚔ 배틀 중', keys: bs.front.concat(bs.bench) });
     if ((bs.foes || []).length) secs.push({ id: 'foe', name: '👹 판 위의 적', keys: bs.foes });
+    const dgs = dungeonSpkSecs(have);
+    secs.push(...dgs.filter(s => !s.fold));
     const rc = recentSpk().filter(k => have.has(k));
     if (rc.length) secs.push({ id: 'rec', name: '🕘 최근', keys: rc });
+    secs.push(...dgs.filter(s => s.fold));
     const inF = new Set();
     const fids = [];
     for (const k of C.order || []) if (String(k).startsWith('f:') && C.folders[k.slice(2)]) fids.push(k.slice(2));

@@ -3882,6 +3882,7 @@ window.OM_DG_UI = (() => {
     nameOf,
     party,
     walkOf,
+    companyOf,
     startEnc,
     alAdd,
     dgNorm,

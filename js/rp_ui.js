@@ -1144,7 +1144,7 @@ window.OM_RP_UI = (() => {
       gm()
         ? spkBarHtml(speakers)
         : speakers.length > 1
-          ? `<div class="spkbar">${speakers
+          ? `<div class="spkbar">${companyFirst(speakers, x => x.key)
               .map(x => {
                 const c = x.key === 'me' ? charOf(ST.seat) : charOf(x.key);
                 const av = c ? standSrc(c) || c.img : '';
@@ -2546,7 +2546,12 @@ window.OM_RP_UI = (() => {
     const tools = SPK_TOOLS.open
       ? `<button class="spk add" data-rp="people" title="인물 — 새 인물 추가 · 모든 인물 · PC · 포켓몬의 이름 · 초상 · 스탠딩 · 메모 · 폴더"><i>👥</i><span>인물</span></button><button class="spk add" data-rp="extra" title="엑스트라 — 실루엣(젊은 남성 · 중년 여성 · 아이 …)을 골라 그 자리에서 이름 붙여 쓰기"><i>👤</i><span>엑스트라</span></button><button class="spk add" data-rp="spkedit" title="고른 인물의 표정·스탠딩"><i>✎</i><span>표정</span></button><button class="spk add" data-rp="spkmgr" title="화자 정리: 숨기기 · 폴더 이름 · 순서"><i>☰</i><span>정리</span></button><span class="spkdrop" data-fnew title="칩을 여기 끌어다 놓으면 새 폴더가 생긴다">＋📁</span>`
       : '';
-    return `<div class="spkbar top" data-fzone="">${chipOf('gm')}${opened}<button class="spk add spktools ${SPK_TOOLS.open ? 'on' : ''}" data-rp="spktools" title="${SPK_TOOLS.open ? '관리 버튼 접기' : '인물 · 엑스트라 · 표정 · 정리 · 새 폴더 펼치기'}"><i>${SPK_TOOLS.open ? '‹' : '⋯'}</i><span>${SPK_TOOLS.open ? '접기' : '관리'}</span></button>${tools}${top}</div>${sub}`;
+    /* 01-02 망령 「왔다갔다 불편하다」: 탐사 중이면 지금 방의 야생과 일행 · 동행 포켓몬을 GM 칩 바로 옆에 */
+    const dungeon = dungeonSpkSecs(new Set(speakers.map(x => x.key)))
+      .filter(s => s.sep)
+      .map(s => `<span class="bspk-sep">${s.sep}</span>${s.keys.map(chipOf).join('')}`)
+      .join('');
+    return `<div class="spkbar top" data-fzone="">${chipOf('gm')}${dungeon}${dungeon ? '<span class="bspk-sep">전체</span>' : ''}${opened}<button class="spk add spktools ${SPK_TOOLS.open ? 'on' : ''}" data-rp="spktools" title="${SPK_TOOLS.open ? '관리 버튼 접기' : '인물 · 엑스트라 · 표정 · 정리 · 새 폴더 펼치기'}"><i>${SPK_TOOLS.open ? '‹' : '⋯'}</i><span>${SPK_TOOLS.open ? '접기' : '관리'}</span></button>${tools}${top}</div>${sub}`;
   }
   /* 끌어서 순서 바꾸기 · 폴더에 넣기 (GM) */
   function bindSpkDrag(el) {
@@ -9877,6 +9882,38 @@ window.OM_RP_UI = (() => {
     const ui = window.OM_MKH_UI;
     return ui && ui.foes ? ui.foes().map(foe => 'npc:' + foe.name) : [];
   }
+  /* 01-02 망령 「배틀 중 즐겨찾기처럼 던전 탐사중엔 거기에 해당하는 동행 포켓몬과 던전이 우선도 높게」: 탐사 중이면 지금 방의 야생 · 일행과 동행 포켓몬이 앞, 나머지 방의 야생은 접히는 칸.
+     야생 폴더는 화자 칸에서 숨겨 두므로(04_speakers folderTrainer) 탐사 중에는 여기가 야생을 고르는 자리다 */
+  const PARTY_FEW = 3; /* 2체 · 3체 편성이면 데려온 포켓몬 전부, 여섯이면 고른 동행만 */
+  function dungeonMons(tid) {
+    const t = ((A().ST.state.roster || {}).trainers || {})[tid];
+    const all = t ? A().twoPids(t) : [];
+    return [...new Set([...window.OM_DG_UI.companyOf(tid), ...(all.length <= PARTY_FEW ? all : [])])];
+  }
+  function dungeonSpkSecs(have) {
+    const DU = window.OM_DG_UI;
+    const d = DU && DU.cur && DU.cur();
+    if (!d) return [];
+    const T = (A().ST.state.roster || {}).trainers || {};
+    const keysOf = (tid, mids) => (T[tid] ? ['as:' + T[tid].name, ...mids.map(id => 'pm:' + id)].filter(k => have.has(k)) : []);
+    const wild = tid => keysOf(tid, (T[tid] || {}).pids || []);
+    const rooms = d.r || {};
+    const at = rooms[d.at] || {};
+    const others = [...new Set(Object.values(rooms).map(r => r.e))].filter(tid => tid && tid !== at.e);
+    return [
+      { id: 'dgh', sep: '이 방', name: `⚠ 이 방의 야생 · ${at.n || '던전'}`, keys: wild(at.e) },
+      { id: 'dgp', sep: '일행', name: '⛰ 탐사 일행 · 동행', keys: DU.party(d).flatMap(tid => keysOf(tid, dungeonMons(tid))) },
+      { id: 'dgo', sep: '', name: '⛰ 다른 방의 야생', keys: others.flatMap(wild), fold: true }
+    ].filter(s => s.keys.length);
+  }
+  /* 플레이어: 던전 탐사 중이면 자기 동행 포켓몬을 앞으로 (나 → 동행 → 나머지) */
+  function companyFirst(list, keyOf) {
+    const DU = window.OM_DG_UI;
+    const seat = A().ST.seat;
+    const mine = DU && DU.cur && DU.cur() && seat ? dungeonMons(seat).map(id => 'pm:' + id) : [];
+    const rank = x => (keyOf(x) === 'me' ? 0 : mine.includes(keyOf(x)) ? 1 : 2);
+    return mine.length ? list.slice().sort((a, b) => rank(a) - rank(b)) : list;
+  }
   function pickSections() {
     const ST = A().ST;
     if (!gm()) {
@@ -9887,7 +9924,7 @@ window.OM_RP_UI = (() => {
           .map(m => 'pm:' + m.id)
       ];
       const bs = battleSpkKeys(new Set(keys));
-      return { secs: [{ id: 'mine', name: '내 캐릭터', keys }], field: bs.field };
+      return { secs: [{ id: 'mine', name: '내 캐릭터', keys: companyFirst(keys, k => k) }], field: bs.field };
     }
     const all = allSpeakers();
     const have = new Set(all.map(x => x.key));
@@ -9896,8 +9933,11 @@ window.OM_RP_UI = (() => {
     const bs = battleSpkKeys(have);
     if (bs.front.length || bs.bench.length) secs.push({ id: 'bat', name: '⚔ 배틀 중', keys: bs.front.concat(bs.bench) });
     if ((bs.foes || []).length) secs.push({ id: 'foe', name: '👹 판 위의 적', keys: bs.foes });
+    const dgs = dungeonSpkSecs(have);
+    secs.push(...dgs.filter(s => !s.fold));
     const rc = recentSpk().filter(k => have.has(k));
     if (rc.length) secs.push({ id: 'rec', name: '🕘 최근', keys: rc });
+    secs.push(...dgs.filter(s => s.fold));
     const inF = new Set();
     const fids = [];
     for (const k of C.order || []) if (String(k).startsWith('f:') && C.folders[k.slice(2)]) fids.push(k.slice(2));

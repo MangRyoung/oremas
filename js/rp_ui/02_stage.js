@@ -424,7 +424,7 @@
       gm()
         ? spkBarHtml(speakers)
         : speakers.length > 1
-          ? `<div class="spkbar">${speakers
+          ? `<div class="spkbar">${companyFirst(speakers, x => x.key)
               .map(x => {
                 const c = x.key === 'me' ? charOf(ST.seat) : charOf(x.key);
                 const av = c ? standSrc(c) || c.img : '';

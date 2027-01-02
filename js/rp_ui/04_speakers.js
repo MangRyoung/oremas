@@ -427,7 +427,12 @@
     const tools = SPK_TOOLS.open
       ? `<button class="spk add" data-rp="people" title="인물 — 새 인물 추가 · 모든 인물 · PC · 포켓몬의 이름 · 초상 · 스탠딩 · 메모 · 폴더"><i>👥</i><span>인물</span></button><button class="spk add" data-rp="extra" title="엑스트라 — 실루엣(젊은 남성 · 중년 여성 · 아이 …)을 골라 그 자리에서 이름 붙여 쓰기"><i>👤</i><span>엑스트라</span></button><button class="spk add" data-rp="spkedit" title="고른 인물의 표정·스탠딩"><i>✎</i><span>표정</span></button><button class="spk add" data-rp="spkmgr" title="화자 정리: 숨기기 · 폴더 이름 · 순서"><i>☰</i><span>정리</span></button><span class="spkdrop" data-fnew title="칩을 여기 끌어다 놓으면 새 폴더가 생긴다">＋📁</span>`
       : '';
-    return `<div class="spkbar top" data-fzone="">${chipOf('gm')}${opened}<button class="spk add spktools ${SPK_TOOLS.open ? 'on' : ''}" data-rp="spktools" title="${SPK_TOOLS.open ? '관리 버튼 접기' : '인물 · 엑스트라 · 표정 · 정리 · 새 폴더 펼치기'}"><i>${SPK_TOOLS.open ? '‹' : '⋯'}</i><span>${SPK_TOOLS.open ? '접기' : '관리'}</span></button>${tools}${top}</div>${sub}`;
+    /* 01-02 망령 「왔다갔다 불편하다」: 탐사 중이면 지금 방의 야생과 일행 · 동행 포켓몬을 GM 칩 바로 옆에 */
+    const dungeon = dungeonSpkSecs(new Set(speakers.map(x => x.key)))
+      .filter(s => s.sep)
+      .map(s => `<span class="bspk-sep">${s.sep}</span>${s.keys.map(chipOf).join('')}`)
+      .join('');
+    return `<div class="spkbar top" data-fzone="">${chipOf('gm')}${dungeon}${dungeon ? '<span class="bspk-sep">전체</span>' : ''}${opened}<button class="spk add spktools ${SPK_TOOLS.open ? 'on' : ''}" data-rp="spktools" title="${SPK_TOOLS.open ? '관리 버튼 접기' : '인물 · 엑스트라 · 표정 · 정리 · 새 폴더 펼치기'}"><i>${SPK_TOOLS.open ? '‹' : '⋯'}</i><span>${SPK_TOOLS.open ? '접기' : '관리'}</span></button>${tools}${top}</div>${sub}`;
   }
   /* 끌어서 순서 바꾸기 · 폴더에 넣기 (GM) */
   function bindSpkDrag(el) {
