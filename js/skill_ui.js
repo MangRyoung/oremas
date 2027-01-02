@@ -2672,7 +2672,7 @@ ${penFields('fail', X)}</div></div>
   }
   /* 10-29 망령 「굴림 창에 손패 · 카드 쓰기 · 무덤 확인 · 가져오기」 — 덱의 손패 화면(battleHand)을 그대로 연다 */
   /* 01-02 망령 「원래 이 아래로 해서 덱이 보여야 하는데 없어졌군요우」: 네 칸을 쓰는 사람은 예전 덱 손패 자리에 지금 든 네 칸을 카드 그림으로 본다.
-     PL 「굴림에 바치기가 안 뜬다」: 제시된 체크면 카드 밑에서 바로 바친다 — 배틀 칸 말고, 아이콘이 맞는 것만. 결과를 보고 붙여도 된다. O = 제시(자유 판정이면 없음) */
+     PL 「굴림에 바치기가 안 뜬다 · 효과 카드 칸에 텍스트로만 뜬다」: 제시된 체크면 카드 밑에서 바로 효과로 쓰거나(스킬 칸, 굴리기 전) 바친다(배틀 칸 말고, 아이콘이 맞는 것, 결과를 보고도). O = 제시(자유 판정이면 없음) */
   const SLOT_KO = { c: '체크', d: '던전', b: '배틀', r: '예비' };
   const slotBox = body =>
     `<div class="skcard"><div class="row"><div class="sec" style="margin:0">🗝 은열쇠</div><span class="sp"></span><button type="button" class="btn xs" data-s3open>카드 창 열기</button></div>${body}</div>`;
@@ -2684,31 +2684,50 @@ ${penFields('fail', X)}</div></div>
     if (!held.length) return slotBox('<div class="small dim">든 카드가 없다</div>');
     if (!window.OM_SK3.db()) return slotBox('<div class="small dim">카드를 읽는 중…</div>');
     const T = trs();
-    const res = id => (O && ((st().res || {})[id] || {}).offerId === O.id ? st().res[id] : {});
+    const res = id => (O && ((st().res || {})[id] || {}).offerId === O.id ? st().res[id] : null);
     const roller = O && repRoller(O);
-    const targets = O ? (roller ? [roller] : O.ids || []).filter(id => T[id] && !bk3For(id, O) && !res(id).bk3) : [];
-    const note = !O
-      ? ''
-      : !targets.length
-        ? '이 판정에는 이미 1장을 바쳤다'
-        : `바치기: ${esc(O.stat)} 또는 ★ 아이콘이면 +1 · 굴린 뒤에도 된다 · 판정 하나에 1장 · 바치면 버림`;
+    const targets = O ? (roller ? [roller] : O.ids || []).filter(id => T[id]) : [];
+    const canBk = targets.some(id => bk3Open(id, O));
+    const canEk = targets.some(id => !res(id) && !ekFor(id, O));
+    const used = targets
+      .flatMap(id => [
+        [id, ekFor(id, O), '효과'],
+        [id, bk3For(id, O) || (res(id) || {}).bk3, '바침']
+      ])
+      .filter(([, g]) => g)
+      .map(([id, g, how]) => `<span class="skbk">${esc(T[id].name)} ← ${how} 『${esc(g.n)}』</span>`)
+      .join('');
+    const note =
+      canBk || canEk ? `판정 하나에 효과 1장 · 바치기 1장 · 낸 카드는 버린다 · 바치기(${esc(O.stat)} · ★ 아이콘, +1)는 굴린 뒤에도 된다` : '';
     const pick =
       targets.length > 1
-        ? `<label class="small">누구의 판정에 <select id="sk_bk3to">${targets.map(id => `<option value="${esc(id)}" ${id === tid ? 'selected' : ''}>${esc(T[id].name)}</option>`).join('')}</select></label>`
-        : `<input type="hidden" id="sk_bk3to" value="${esc(targets[0] || '')}">`;
-    const give = (k, n) => {
-      if (!targets.length) return '';
-      if (k === 'b') return '<span class="small dim">배틀에서만</span>';
-      if (!bk3Fit(n, O.stat)) return '<span class="small dim">아이콘이 다름</span>';
-      return `<button type="button" class="btn sm pri" data-bk3="${k}" data-by="${esc(by)}">바치기 +1</button>`;
+        ? `<label class="small">누구의 판정에 <select id="sk_slotto">${targets.map(id => `<option value="${esc(id)}" ${id === tid ? 'selected' : ''}>${esc(T[id].name)}</option>`).join('')}</select></label>`
+        : `<input type="hidden" id="sk_slotto" value="${esc(targets[0] || '')}">`;
+    const acts = (k, n) => {
+      const e = k === 'c' && canEk ? s3of(n) : null;
+      const L = [
+        e && ekOk(e, O) ? `<button type="button" class="btn sm" data-ek="${esc(by)}" title="${esc(e.raw)}">효과 쓰기</button>` : '',
+        canBk && k !== 'b' && bk3Fit(n, O.stat)
+          ? `<button type="button" class="btn sm pri" data-bk3="${k}" data-by="${esc(by)}">바치기 +1</button>`
+          : ''
+      ].join('');
+      if (L || !(canBk || canEk)) return L;
+      return `<span class="small dim">${k === 'b' ? '배틀에서만' : '아이콘이 다름'}</span>`;
     };
     const cards = held
       .map(
         ([k, x]) =>
-          `<div class="skslot"><small>${SLOT_KO[k]}</small><button type="button" class="skhc2" data-slotbig="${esc(x.n)}" title="${esc(x.n)} — 크게 보기">${window.OM_SK3.cardHtml(x.n, { cls: 'skc-mini' })}</button>${give(k, x.n)}</div>`
+          `<div class="skslot"><small>${SLOT_KO[k]}</small><button type="button" class="skhc2" data-slotbig="${esc(x.n)}" title="${esc(x.n)} — 크게 보기">${window.OM_SK3.cardHtml(x.n, { cls: 'skc-mini' })}</button>${acts(k, x.n)}</div>`
       )
       .join('');
-    return slotBox(`<div class="small dim" style="margin-top:4px">${note}</div>${targets.length ? pick : ''}<div class="skslots">${cards}</div>`);
+    return slotBox(
+      `${note ? `<div class="small dim" style="margin-top:4px">${note}</div>` : ''}${used ? `<div class="skbkl">${used}</div>` : ''}${note ? pick : ''}<div class="skslots">${cards}</div>`
+    );
+  }
+  /* 그 판정에 아직 바칠 수 있나 (굴리기 전 bk3 · 굴린 뒤 결과의 bk3) */
+  function bk3Open(id, O) {
+    const r = (st().res || {})[id] || {};
+    return !bk3For(id, O) && !(r.offerId === O.id && r.bk3);
   }
   function handHtml(tid) {
     const D = window.OM_DECK_UI;
@@ -2752,7 +2771,7 @@ ${penFields('fail', X)}</div></div>
     <div class="skres2"><span class="skstat" style="border-bottom-color:${STEPC[k.inj]}"><small>상태</small><b>${STEP[k.inj]}</b></span><span class="skstat"><small>묘수</small><b>${mm ? mm - k.myosu + '/' + mm : '—'}</b></span><span class="skstat"><small>초상 능력</small><b>${sm ? sm - k.sup + '/' + sm : '—'}</b></span>${tough(t) ? '<span class="skstat"><small>강인함</small><b>○</b></span>' : ''}</div></div>
    ${k.inj === 1 ? `<div class="small ${tough(t) ? 'dim' : 'warn'}" style="margin:4px 0">부상 — ${tough(t) ? '강인함으로 판정 패널티 없음' : '모든 판정 −' + C.injPen}</div>` : k.inj === 2 ? '<div class="small warn" style="margin:4px 0">중상 — 모든 판정 불리 (두 번 굴려 낮은 값)</div>' : ''}
    ${compCard}
-   ${s3on() ? ekHtml(tid, O, free, mine, repR) : R3() && R3().usesSlots(tid) ? s3OffHtml(t) : bkHtml(tid, O, free, mine, repR)}
+   ${s3on() ? '' : R3() && R3().usesSlots(tid) ? s3OffHtml(t) : bkHtml(tid, O, free, mine, repR)}
    ${`
    <div class="skcard ${free ? '' : 'hit'}"><div class="skoffer">${free ? freeHead(tid, O, O0, mine) : `<div class="skot">${esc(O.label || '스킬 체크')}</div><div class="skos">${offerSummary(O)}</div>${penLine(O.pen)}${isRep(O) && (O.ids || []).length > 1 ? `<div class="skwho2 rep"><b>${WHO_KO[O.who]}</b> ${rr ? `— 대표 ${esc(rn)} 가 굴렸다` : O.who === 'rand' ? `— ${esc(pickN(O))} 이(가) 뽑혔다 · 그 사람만 굴리고 결과가 모두의 결과` : '— 대상 중 먼저 굴린 한 명의 결과가 모두의 결과 · 실패 대가도 그 사람에게 한 번'}</div>` : (O.ids || []).length > 1 ? '<div class="skwho2"><b>다같이</b> — 대상 모두가 한 번씩 굴린다</div>' : ''}`}${O.npc ? '' : ladder(free && mine ? mine.target : O.target, mine ? mine.total : repR && !repR.pend ? repR.total : null, mine ? mine.ri : repR && !repR.pend ? repR.ri : null)}</div>
     ${
@@ -2923,11 +2942,13 @@ ${penFields('fail', X)}</div></div>
     md.querySelectorAll('[data-cover]').forEach(b => (b.onclick = () => cover(b.dataset.cover, b.dataset.mid)));
     const slots = $('#sk_hand', md);
     slots.addEventListener('click', e => {
-      const b = e.target.closest('[data-bk3],[data-slotbig],[data-s3open]');
+      const b = e.target.closest('[data-bk3],[data-ek],[data-slotbig],[data-s3open]');
       if (!b) return;
       if (b.dataset.slotbig) return window.OM_SK3.big(b.dataset.slotbig, () => openPlayer(tid));
-      if (!b.dataset.bk3) return R3().open();
-      const to = $('#sk_bk3to', md).value;
+      if (b.hasAttribute('data-s3open')) return R3().open();
+      const to = $('#sk_slotto', md).value;
+      if (b.dataset.ek) return ekGive(tid, O, b.dataset.ek, to);
+      if (!bk3Open(to, O)) return A().toast('그 판정에는 이미 1장을 바쳤다');
       slots.querySelectorAll('[data-bk3]').forEach(x => (x.disabled = true));
       bk3Commit(tid, b.dataset.by, b.dataset.bk3, to);
     });
@@ -2936,7 +2957,6 @@ ${penFields('fail', X)}</div></div>
         if (md.isConnected && window.OM_SK3.db()) slots.innerHTML = slotHandHtml(tid, free ? null : O);
       });
     md.querySelectorAll('.skbkbox [data-s3open]').forEach(b => (b.onclick = () => R3().open()));
-    md.querySelectorAll('[data-ek]').forEach(b => (b.onclick = () => ekGive(tid, O, b.dataset.ek, ($('#sk_ekto', md) || {}).value || tid)));
     md.querySelectorAll('[data-calm]').forEach(b => (b.onclick = () => calmReroll(tid, b.dataset.calm)));
     md.querySelectorAll('[data-muri]').forEach(b => (b.onclick = () => muriTake(b.dataset.muri, b.dataset.by)));
     md.querySelectorAll('[data-bk]').forEach(b => (b.onclick = () => bkGive(tid, O, b.dataset.bk, ($('#sk_bkto', md) || {}).value || '')));
@@ -3019,57 +3039,12 @@ ${penFields('fail', X)}</div></div>
     const names = Object.values(t.sk3).filter(Boolean);
     return `<div class="skcard skbkbox"><div class="sec" style="margin:0">🗝 은열쇠 <span class="note">시트: ${names.map(n => `『${esc(n)}』`).join(' ')}</span></div><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small dim">아직 나눠 받지 않았다 — 은열쇠 카드 창에서 「시트대로 채우기」를 누르고, GM 이 「세 칸 규칙」을 켜면 쓸 수 있다</span><button type="button" class="btn xs pri" data-s3open>🗝 카드 창 열기</button></div></div>`;
   }
-  /* ----- 11-05 은열쇠 세 칸 효과 카드 칸 (굴리기 전) ----- */
-  function ekHtml(tid, O, free, mine, repR) {
-    if (free || !O) return '';
-    const T = trs();
-    const R = R3();
-    const mem = (R && R.members && R.members()) || [];
-    const targets = (O.ids || []).filter(id => T[id] && !(((st().res || {})[id] || {}).offerId === O.id));
-    const got = to => ekFor(to, O);
-    const nm = to => (to === tid ? '나' : (T[to] || {}).name || '?');
-    const holders = (gm() ? mem : [me()].filter(Boolean)).filter(id => s3card(id, 'c'));
-    const ok = (code, arg) => {
-      if (code === '체크+2' && /목표12/.test(arg || '')) return !O.npc && +O.target >= 12;
-      if ((code === '종족값바꾸기' || code === '동료포켓몬') && O.scene === 'solo') return false;
-      return EK_PRE.includes(code);
-    };
-    const cards = holders
-      .map(id => {
-        const x = s3card(id, 'c');
-        const e = s3of(x.n);
-        return e && ok(e.code, e.arg) ? { id, n: x.n, e } : null;
-      })
-      .filter(Boolean);
-    const list = targets
-      .map(to => {
-        const g = got(to);
-        return g
-          ? `<span class="skbk">${esc(nm(to))} ← 『${esc(g.n)}』${g.by !== to ? ' <small>(' + esc((T[g.by] || {}).name || '') + ')</small>' : ''}</span>`
-          : '';
-      })
-      .join('');
-    const b3 = targets
-      .map(to => {
-        const g = bk3For(to, O);
-        return g
-          ? `<span class="skbk">${esc(nm(to))} ← 바침 『${esc(g.n)}』 ${bk3Fit(g.n, O.stat) ? '<b>+1</b>' : '<small>(아이콘이 안 맞아 +0)</small>'}</span>`
-          : '';
-      })
-      .join('');
-    let act = '';
-    const done = !!(mine || repR);
-    if (done) act = '<span class="small dim">이미 굴렸다 — 결과 아래에서 「침착한 대처」</span>';
-    else if (!targets.length) act = '<span class="small dim">굴릴 사람이 없다</span>';
-    else if (!cards.length) act = '<span class="small dim">지금 쓸 수 있는 스킬 칸 효과 카드가 없다</span>';
-    else {
-      const sel =
-        targets.length > 1
-          ? `<select id="sk_ekto">${targets.map(to => `<option value="${esc(to)}" ${to === tid ? 'selected' : ''} ${got(to) ? 'disabled' : ''}>${esc(nm(to))}${got(to) ? ' (이미 1장)' : ''}</option>`).join('')}</select>`
-          : `<input type="hidden" id="sk_ekto" value="${esc(targets[0])}"><span class="small">→ ${esc(nm(targets[0]))}</span>`;
-      act = `${sel}<span class="skbkc">${cards.map(c => `<button type="button" class="skhc" data-ek="${esc(c.id)}" title="${esc(c.e.raw)}"><b>${esc(c.n)}</b>${c.id !== me() ? `<em>${esc((T[c.id] || {}).name || '')}</em>` : ''}</button>`).join('')}</span>`;
-    }
-    return `<div class="skcard skbkbox"><div class="sec" style="margin:0">🗝 효과 카드 <span class="note">스킬 칸 · 굴리기 전에 · 판정 하나에 1장 (누가 내든) · 쓰면 버림 · 바치기는 맨 아래 은열쇠에서</span></div>${list || b3 ? `<div class="skbkl">${list}${b3}</div>` : ''}<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${act}</div></div>`;
+  /* 11-05 은열쇠 스킬 칸 효과 카드: 이 체크에서 굴리기 전에 쓸 수 있는가 */
+  function ekOk(e, O) {
+    if (!e) return false;
+    if (e.code === '체크+2' && /목표12/.test(e.arg || '')) return !O.npc && +O.target >= 12;
+    if ((e.code === '종족값바꾸기' || e.code === '동료포켓몬') && O.scene === 'solo') return false;
+    return EK_PRE.includes(e.code);
   }
   /* 좌석의 바치기는 GM 화면이 처리한다(sk3_run run) — 카드가 버려질 때까지 잠깐 기다렸다가 창을 다시 그린다 */
   const BK3_WAIT = { step: 250, tries: 20 };

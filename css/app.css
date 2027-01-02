@@ -5176,7 +5176,7 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .dic{display:inline-block;margin-right:4px;padding:0 5px;border-radius:3px;background:rgba(255,255,255,.9);color:#222;font-size:inherit;font-weight:800;letter-spacing:0}
 .hc-type .dic{background:#fff;color:var(--hc);font:800 10px/1 inherit;letter-spacing:.04em;padding:4px 8px;border-radius:2px;box-shadow:0 2px 4px rgba(0,0,0,.35);text-shadow:none;margin-right:4px}
 .ho-big .hc-type .dic{font-size:13px;padding:5px 10px}
-.skbkbox .skbkl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.skbkl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .skbk{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:12px;background:color-mix(in srgb,var(--acc,#4573c4) 14%,transparent);font-size:12px}
 .skbk b{color:var(--acc,#4573c4)}
 .skbk small{opacity:.75}
@@ -6398,6 +6398,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 /* 01-02 체크 창 아래 은열쇠 네 칸 */
 .skslots{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
 .skslot{display:flex;flex-direction:column;align-items:center;gap:3px;width:124px}
+.skslot .btn{width:112px}
 .skslot>small{font-size:12px;color:var(--mute)}
 @media(max-width:760px){.skslots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.skslot{width:auto}}
 /* 01-02 던전 「스킬 체크 제시」 창 */
