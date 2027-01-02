@@ -5183,7 +5183,6 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .skbkc{display:flex;flex-wrap:wrap;gap:6px}
 .skbkc .skhc{min-height:44px;width:auto;min-width:80px;padding:4px 8px;position:relative;cursor:pointer}
 .skbkc .skhc em{position:static;align-self:flex-start;margin-top:2px}
-.skbkc .skhc:is([data-bk3],[data-s3open]){--hc:var(--yel2,#f0c84a)}.skbkc .skhc:is([data-bk3],[data-s3open]) em{background:none;color:inherit;padding:0;opacity:.85}.skbkc .skhc:disabled{opacity:.45;cursor:not-allowed;transform:none}
 
 /* ---------- 11-02 망령 「좌우 분리」 (방 토글 rp.dsplit) — 말풍선은 말하는 스탠딩 바로 옆(js 가 left 를 정함), 가운데 자리는 안 쓰고 좌우를 조금 안쪽으로 ---------- */
 @media (min-width:761px){
@@ -6396,6 +6395,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 #omTip dd{margin:0;color:var(--fg2)}
 .mef.ordl b{color:var(--fg)}
 .fireff{padding:0 10px 6px;white-space:pre-wrap}
+/* 01-02 체크 창 아래 은열쇠 네 칸 */
+.skslots{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.skslot{display:flex;flex-direction:column;align-items:center;gap:3px;width:124px}
+.skslot>small{font-size:12px;color:var(--mute)}
+@media(max-width:760px){.skslots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.skslot{width:auto}}
 /* 01-02 던전 「스킬 체크 제시」 창 */
 .dgof{display:flex;flex-direction:column;gap:12px}
 .dgof-top{display:flex;gap:14px;align-items:stretch;border:1px solid var(--line2);background:var(--panel2)}

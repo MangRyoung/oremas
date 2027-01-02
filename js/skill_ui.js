@@ -2671,15 +2671,44 @@ ${penFields('fail', X)}</div></div>
    }`;
   }
   /* 10-29 망령 「굴림 창에 손패 · 카드 쓰기 · 무덤 확인 · 가져오기」 — 덱의 손패 화면(battleHand)을 그대로 연다 */
-  /* 01-02 망령 「스킬체크 눌러서 뜬 창에 있는 은열쇠는 그대로 · 덱은 갱신되었고」: 네 칸을 쓰는 사람에게는 예전 덱의 손패 대신 지금 든 네 칸을 보여 준다 (제시된 체크에서는 바치기 줄이 그 자리) */
+  /* 01-02 망령 「원래 이 아래로 해서 덱이 보여야 하는데 없어졌군요우」: 네 칸을 쓰는 사람은 예전 덱 손패 자리에 지금 든 네 칸을 카드 그림으로 본다.
+     PL 「굴림에 바치기가 안 뜬다」: 제시된 체크면 카드 밑에서 바로 바친다 — 배틀 칸 말고, 아이콘이 맞는 것만. 결과를 보고 붙여도 된다. O = 제시(자유 판정이면 없음) */
   const SLOT_KO = { c: '체크', d: '던전', b: '배틀', r: '예비' };
-  function slotHandHtml(tid) {
-    const cards = Object.keys(SLOT_KO)
-      .map(k => [k, s3card(tid, k)])
-      .filter(([, x]) => x)
-      .map(([k, x]) => `<button type="button" class="skhc" data-s3open><b>${esc(x.n)}</b><em>${SLOT_KO[k]}</em></button>`)
+  const slotBox = body =>
+    `<div class="skcard"><div class="row"><div class="sec" style="margin:0">🗝 은열쇠</div><span class="sp"></span><button type="button" class="btn xs" data-s3open>카드 창 열기</button></div>${body}</div>`;
+  function slotHandHtml(tid, O) {
+    const by = gm() ? tid : me();
+    const held = Object.keys(SLOT_KO)
+      .map(k => [k, s3card(by, k)])
+      .filter(([, x]) => x);
+    if (!held.length) return slotBox('<div class="small dim">든 카드가 없다</div>');
+    if (!window.OM_SK3.db()) return slotBox('<div class="small dim">카드를 읽는 중…</div>');
+    const T = trs();
+    const res = id => (O && ((st().res || {})[id] || {}).offerId === O.id ? st().res[id] : {});
+    const roller = O && repRoller(O);
+    const targets = O ? (roller ? [roller] : O.ids || []).filter(id => T[id] && !bk3For(id, O) && !res(id).bk3) : [];
+    const note = !O
+      ? ''
+      : !targets.length
+        ? '이 판정에는 이미 1장을 바쳤다'
+        : `바치기: ${esc(O.stat)} 또는 ★ 아이콘이면 +1 · 굴린 뒤에도 된다 · 판정 하나에 1장 · 바치면 버림`;
+    const pick =
+      targets.length > 1
+        ? `<label class="small">누구의 판정에 <select id="sk_bk3to">${targets.map(id => `<option value="${esc(id)}" ${id === tid ? 'selected' : ''}>${esc(T[id].name)}</option>`).join('')}</select></label>`
+        : `<input type="hidden" id="sk_bk3to" value="${esc(targets[0] || '')}">`;
+    const give = (k, n) => {
+      if (!targets.length) return '';
+      if (k === 'b') return '<span class="small dim">배틀에서만</span>';
+      if (!bk3Fit(n, O.stat)) return '<span class="small dim">아이콘이 다름</span>';
+      return `<button type="button" class="btn sm pri" data-bk3="${k}" data-by="${esc(by)}">바치기 +1</button>`;
+    };
+    const cards = held
+      .map(
+        ([k, x]) =>
+          `<div class="skslot"><small>${SLOT_KO[k]}</small><button type="button" class="skhc2" data-slotbig="${esc(x.n)}" title="${esc(x.n)} — 크게 보기">${window.OM_SK3.cardHtml(x.n, { cls: 'skc-mini' })}</button>${give(k, x.n)}</div>`
+      )
       .join('');
-    return `<div class="skcard"><div class="sec" style="margin:0">🗝 은열쇠 <span class="note">누르면 카드 창에서 쓰거나 바친다</span></div><div class="skbkc" style="margin-top:6px">${cards || '<span class="small dim">든 카드가 없다</span>'}</div></div>`;
+    return slotBox(`<div class="small dim" style="margin-top:4px">${note}</div>${targets.length ? pick : ''}<div class="skslots">${cards}</div>`);
   }
   function handHtml(tid) {
     const D = window.OM_DECK_UI;
@@ -2764,7 +2793,7 @@ ${penFields('fail', X)}</div></div>
                 })()
     }
    </div>`}
-   <div id="sk_hand">${R3() && R3().usesSlots(tid) ? (free && s3on() ? slotHandHtml(tid) : '') : handHtml(tid)}</div>
+   <div id="sk_hand">${R3() && R3().usesSlots(tid) ? (s3on() ? slotHandHtml(tid, free ? null : O) : '') : handHtml(tid)}</div>
    ${free ? '' : coverHtml(tid, O, K)}${free || !s3on() ? '' : muriHtml(tid, O, K)}</div>`);
     md.classList.add('wide');
     const sel = md.querySelector('#monpick');
@@ -2892,16 +2921,21 @@ ${penFields('fail', X)}</div></div>
     };
     bindHand();
     md.querySelectorAll('[data-cover]').forEach(b => (b.onclick = () => cover(b.dataset.cover, b.dataset.mid)));
-    md.querySelectorAll('[data-bk3]').forEach(
-      b =>
-        (b.onclick = () => {
-          const to = $('#sk_bk3to', md).value;
-          md.querySelectorAll('[data-bk3]').forEach(x => (x.disabled = true));
-          bk3Commit(tid, b.dataset.by, b.dataset.bk3, to);
-        })
-    );
-    if ($('[data-bk3wait]', md)) window.OM_SK3.ready().then(() => md.isConnected && window.OM_SK3.db() && openPlayer(tid));
-    md.querySelectorAll('[data-s3open]').forEach(b => (b.onclick = () => R3().open()));
+    const slots = $('#sk_hand', md);
+    slots.addEventListener('click', e => {
+      const b = e.target.closest('[data-bk3],[data-slotbig],[data-s3open]');
+      if (!b) return;
+      if (b.dataset.slotbig) return window.OM_SK3.big(b.dataset.slotbig, () => openPlayer(tid));
+      if (!b.dataset.bk3) return R3().open();
+      const to = $('#sk_bk3to', md).value;
+      slots.querySelectorAll('[data-bk3]').forEach(x => (x.disabled = true));
+      bk3Commit(tid, b.dataset.by, b.dataset.bk3, to);
+    });
+    if (s3on() && !window.OM_SK3.db())
+      window.OM_SK3.ready().then(() => {
+        if (md.isConnected && window.OM_SK3.db()) slots.innerHTML = slotHandHtml(tid, free ? null : O);
+      });
+    md.querySelectorAll('.skbkbox [data-s3open]').forEach(b => (b.onclick = () => R3().open()));
     md.querySelectorAll('[data-ek]').forEach(b => (b.onclick = () => ekGive(tid, O, b.dataset.ek, ($('#sk_ekto', md) || {}).value || tid)));
     md.querySelectorAll('[data-calm]').forEach(b => (b.onclick = () => calmReroll(tid, b.dataset.calm)));
     md.querySelectorAll('[data-muri]').forEach(b => (b.onclick = () => muriTake(b.dataset.muri, b.dataset.by)));
@@ -3035,32 +3069,7 @@ ${penFields('fail', X)}</div></div>
           : `<input type="hidden" id="sk_ekto" value="${esc(targets[0])}"><span class="small">→ ${esc(nm(targets[0]))}</span>`;
       act = `${sel}<span class="skbkc">${cards.map(c => `<button type="button" class="skhc" data-ek="${esc(c.id)}" title="${esc(c.e.raw)}"><b>${esc(c.n)}</b>${c.id !== me() ? `<em>${esc((T[c.id] || {}).name || '')}</em>` : ''}</button>`).join('')}</span>`;
     }
-    return `<div class="skcard skbkbox"><div class="sec" style="margin:0">🗝 효과 카드 <span class="note">스킬 칸 · 굴리기 전에 · 판정 하나에 1장 (누가 내든) · 쓰면 버림</span></div>${list || b3 ? `<div class="skbkl">${list}${b3}</div>` : ''}<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${act}</div>${bk3Html(gm() ? tid : me(), tid, O)}</div>`;
-  }
-  /* 01-02 PL 「여전히 굴림에 바치기는 안 뜨는듯」: 카드 창까지 가지 않고 체크 창에서 바친다 — 배틀 칸 말고 든 카드 전부, 아이콘이 맞는 것만 누를 수 있다. 결과를 보고 붙여도 된다 */
-  const BK3_SLOTS = ['c', 'd', 'r'];
-  function bk3Html(by, tid, O) {
-    const held = BK3_SLOTS.map(k => ({ k, x: s3card(by, k) })).filter(y => y.x);
-    const T = trs();
-    const rolled = id => ((st().res || {})[id] || {}).offerId === O.id;
-    const roller = repRoller(O);
-    const targets = (roller ? [roller] : O.ids || []).filter(id => T[id] && !bk3For(id, O) && !(rolled(id) && st().res[id].bk3));
-    const head = `<div class="sec" style="margin:10px 0 0">바치기 <span class="note">${esc(O.stat)} 또는 ★ 아이콘 = +1 · 굴린 뒤에 붙여도 된다 · 판정 하나에 1장 · 바치면 버림</span></div>`;
-    const say = t => `${head}<div class="small dim" style="margin-top:6px">${t}</div>`;
-    if (!held.length) return say('바칠 카드가 없다');
-    if (!targets.length) return say('이 판정에는 이미 1장을 바쳤다');
-    if (!window.OM_SK3.db()) return `<div data-bk3wait>${say('카드 정보를 읽는 중…')}</div>`;
-    const sel =
-      targets.length > 1
-        ? `<select id="sk_bk3to" title="누구의 판정에 바칠까">${targets.map(id => `<option value="${esc(id)}" ${id === tid ? 'selected' : ''}>${esc(T[id].name)}</option>`).join('')}</select>`
-        : `<input type="hidden" id="sk_bk3to" value="${esc(targets[0])}"><span class="small">→ ${esc(T[targets[0]].name)}</span>`;
-    const cards = held
-      .map(({ k, x }) => {
-        const fit = bk3Fit(x.n, O.stat);
-        return `<button type="button" class="skhc" data-bk3="${k}" data-by="${esc(by)}" ${fit ? '' : 'disabled'} title="${fit ? '바치면 +1, 카드는 버린다' : `아이콘이 ${esc(O.stat)} 와 안 맞는다`}"><b>${esc(x.n)}</b><em>${esc(icOfCard(x.n).join(' · ') || '아이콘 없음')}${fit ? ' +1' : ''}</em></button>`;
-      })
-      .join('');
-    return `${head}<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${sel}<span class="skbkc">${cards}</span></div>`;
+    return `<div class="skcard skbkbox"><div class="sec" style="margin:0">🗝 효과 카드 <span class="note">스킬 칸 · 굴리기 전에 · 판정 하나에 1장 (누가 내든) · 쓰면 버림 · 바치기는 맨 아래 은열쇠에서</span></div>${list || b3 ? `<div class="skbkl">${list}${b3}</div>` : ''}<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${act}</div></div>`;
   }
   /* 좌석의 바치기는 GM 화면이 처리한다(sk3_run run) — 카드가 버려질 때까지 잠깐 기다렸다가 창을 다시 그린다 */
   const BK3_WAIT = { step: 250, tries: 20 };
