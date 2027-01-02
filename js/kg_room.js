@@ -116,7 +116,7 @@ window.OM_KG_UI = (() => {
   }
   function loadRow(x) {
     const here = !!charOf(x.id);
-    const face = ART().ring({ name: x.name, img: x.image, hp: 1, hpMax: 1, mark: 0, markMax: 0 });
+    const face = ART().ring({ name: x.name, img: x.image, sp: x.foe && x.data.row.sp, hp: 1, hpMax: 1, mark: 0, markMax: 0 });
     const sub = x.foe
       ? `${x.data.row.boss ? '보스 · ' : ''}${x.data.row.sp} · 레벨 ${x.data.row.lv}`
       : `${x.data.kg.race || '종족 없음'} · 레벨 ${x.data.kg.lv}`;

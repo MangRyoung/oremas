@@ -478,17 +478,20 @@ html .kgr-law b{font-family:var(--head,inherit);font-weight:400;font-size:17px;c
   .kgr-rail{gap:8px 12px}
 }
 @container kgr (max-width:600px){
-  .kgr-main{flex:none;min-height:0;grid-template-rows:auto 300px}
-  .kgr-field{overflow-x:auto;place-items:center start}
+  .kgr-main{flex:none;min-height:0;grid-template-rows:auto auto}
+  .kgr-field{container-type:inline-size;overflow:auto hidden;scrollbar-width:thin;place-items:center start}
   .kgr-map{--cell:max(34px,calc((100cqw - var(--side)) / var(--w)))}
   .kgr-hand{grid-template-columns:minmax(0,1fr);height:auto;gap:12px}
   .kgr-cards{height:216px}
   .kgr-order{order:5;flex-basis:100%;overflow-x:auto;padding:5px 2px}
-  .kgr-over,.kgr-over.up{position:fixed;inset:auto 0 calc(58px + env(safe-area-inset-bottom));z-index:30;max-height:72dvh}
   .kgr-def{grid-template-columns:minmax(0,1fr) auto}
   .kgr-def header{grid-column:1/-1}
   .kgr-steps li{padding:5px 9px}
   .kgr-tk>span:not(.kga-ring){font-size:9.5px;max-width:190%}
+}
+/* 겨루기 무대가 아래 띠 위로 올라오는 것은 휴대폰에서만 — 채팅이 옆에 있는 창에서는 판 안에 */
+@media (max-width:760px){
+  .kgr-over,.kgr-over.up{position:fixed;inset:auto 0 calc(58px + env(safe-area-inset-bottom));z-index:30;max-height:72dvh}
 }
 @media (max-width:640px){
   .kgr-settle{grid-template-columns:minmax(0,1fr)}
