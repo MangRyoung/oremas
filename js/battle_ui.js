@@ -14744,7 +14744,7 @@ window.OM_BATTLE_UI = (() => {
     }
     /* 12-28: 특성이 그대로인 폼체인지는 걸린 것을 남긴다(군신 「3턴 동안」 …). 메가진화는 【등장】부터 다시 거니 푼다 */
     if (oldAb !== ((f && f.ability) || o.ability) || (f && f.kind === '메가진화') || typeByTrait(m)) formDrop(m, oldAb, b);
-    for (const key of ['typesOrig', 'typesBy', 'typeUntil', 'typesPrev', 'typesTrait', 'abilityTy']) delete m[key];
+    for (const key of ['typesOrig', 'typesBy', 'typeUntil', 'typesPrev', 'typesTrait', 'abilityTy', 'abilityFx']) delete m[key];
     delete m.abilityOrig;
     /* 폼마다 바뀌는 포텐셜 칸 (종족·속별 등): 원래 목록에서 같은 칸(slot)을 갈아 끼운다. 빠지는 포텐셜의 발동 효과는 푼다 */
     const potsBefore = (m.pots || []).map(p => p.name);
