@@ -76,8 +76,5 @@
     const b = c.b;
     const t = (b.trainers || {})[tid];
     if (!t || !(ownT(c, tid) || (c.gm && !fairOff(c, tid)))) return '';
-    const rows = ['order', 'command'].flatMap(kind =>
-      pKeys(b, tid, kind).map(k => `『${pName(b, tid, kind, k)}』 남은 ${pN(b, tid, kind + '_' + k)}`)
-    );
-    return rows.length ? tipAt(`지시 ${(t.ranks || {})['지시'] || '-'}`, '쓸 수 있는 명령 · 지령', rows.join('\n')) : '';
+    return tipAt(`지시 ${(t.ranks || {})['지시'] || '-'}`, '쓸 수 있는 명령 · 지령', seatTipLines(b, tid).join('\n'));
   }

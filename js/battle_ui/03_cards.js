@@ -248,7 +248,7 @@
      return o && m.entry
        ? `<span class="rk" style="background:#6b2230;color:#ffd6dc" title="각성체 대가 A-2 — ${esc(mainOffText(o.aw))} 아군의 역할이 전부 무효">역할 무효 (A-2)</span>`
        : '';
-   })()}${illuChip(c, m, full)}${rankChips(m)}${stateChips(m)}${flagChips(m)}${
+   })()}${illuChip(c, m, full)}${rankChips(m)}${weatherChip(c, m)}${stateChips(m)}${flagChips(m)}${
      FX()
        ? FX()
            .chips(m)

@@ -332,25 +332,7 @@
      };
      return `${U.length ? `<div class="sec">고유 포텐셜 <span class="note">${esc(t.name)} · 대상 ${esc(m.name)} (에리어 ${m.entry.toUpperCase()})</span></div><div class="firelist">${U.map(x => row('uq', x)).join('')}</div>` : ''}${E.length ? `<div class="sec">전용 포텐셜 <span class="note">${esc(m.name)}</span></div><div class="firelist">${E.map(x => row('ex', x)).join('')}</div>` : ''}`;
    })()}
-   ${[
-     ['order', '명령 (4식)', pKeys(b, tid, 'order'), k => pName(b, tid, 'order', k)],
-     ['command', '지령 (6령)', pKeys(b, tid, 'command'), k => pName(b, tid, 'command', k)]
-   ]
-     .map(
-       ([kind, title, keys, nm]) =>
-         `<div class="sec">${title}</div><div class="firelist">${
-           keys
-             .map(k => {
-               const ck = (kind === 'order' ? 'order_' : 'command_') + k;
-               const n = pN(b, tid, ck);
-               const done = fired[kind] === k;
-               return `<div class="firerow ${n > 0 ? 'has' : 'zero'} ${done ? 'done' : ''}" data-fk="${k}" data-kind="${kind}"${orderTip(nm(k))}><b class="fnm">『${esc(nm(k))}』</b>${orderUniqTag(nm(k))}${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))} 몫</i>` : ''}<span class="fcnt">남은 <b>${n}</b></span><span class="sp"></span>
-     <button class="btn sm pri" data-fire="pre" data-kind="${kind}" data-k="${k}" hidden>선행 발동</button><button class="btn sm" data-fire="free" data-kind="${kind}" data-k="${k}" ${n > 0 && (ph >= 1 || preTag(nm(k)) || rinneOK(b, tid, k, kind)) ? '' : 'disabled'} title="남은 횟수 1을 써서 바로 발동${preTag(nm(k)) ? ' · 【사전】 — 지시 준비 중에도' : ''}${rinneOK(b, tid, k, kind) ? ' · ② — 지난 턴 종료에 【임의】' : ''}">${rinneOK(b, tid, k, kind) ? '임의 발동 ②' : '임의 발동'}</button>${c.gm ? `<button class="btn sm ghost" data-fire="force" data-kind="${kind}" data-k="${k}" title="횟수·입력과 상관없이 발동">강제</button>` : ''}</div><div class="small dim fireff">${esc(plainEff(orderEff(nm(k))))}</div>`;
-             })
-             .join('') || '<div class="small dim">쓰는 항목이 없다</div>'
-         }</div>`
-     )
-     .join('')}
+   ${seatFireCards({ b, tid, gm: c.gm, ph, fired })}
    <div class="small dim" style="margin-top:8px">선행 발동 : 지시 입력에서 선행 입력한 것을 그 순간 발동 (턴 개시 때 횟수를 깎았다) · 임의 발동 : 남은 횟수 1을 써서 지금 발동 · 강제 : GM 이 횟수와 상관없이</div>`);
     md.querySelectorAll('[data-ftab]').forEach(
       el =>
@@ -391,7 +373,7 @@
           const bt = md.querySelector(`[data-fire="pre"][data-kind="${kind}"][data-k="${k}"]`);
           if (bt && ph >= 1 && fired[kind] !== k) bt.hidden = false;
           const row = md.querySelector(`.firerow[data-kind="${kind}"][data-fk="${k}"]`);
-          if (row) row.classList.add('pre');
+          if (row) seatPreUp(row);
         }
         const fp = fired.pot || {};
         for (const [sk, list] of [
@@ -417,6 +399,7 @@
             if (!k || of[kind] === k) continue;
             const bt = md.querySelector(`[data-fire="pre"][data-kind="${kind}"][data-k="${k}"]`);
             if (bt && ph >= 1 && bt.hidden) {
+              seatPreUp(bt.closest('.firerow'));
               bt.hidden = false;
               bt.textContent = '선행 발동 → ' + om.name;
             }

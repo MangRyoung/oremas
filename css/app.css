@@ -6465,3 +6465,24 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .cow-more summary{padding:6px 0;color:var(--fg2);font-size:13px;cursor:pointer}
 .cow-foot{display:flex;justify-content:flex-end}
 @media (max-width:560px){.cow-go{flex-direction:column;align-items:stretch}.cow-faces i{height:90px}}
+/* 01-02 망령 「여러명일 땐 각자 이미지에 뭐 들고 있는지로 나눠줘야지」: 4식 · 지령을 얼굴별 칸으로 (js/battle_ui/042_ord_seats.js) */
+.oseat-f{display:block;flex:none;width:52px;height:52px;border-radius:8px;background:var(--panel2) 50% 8%/cover no-repeat}
+.oseats{display:flex;flex-direction:column}
+.oseat{display:flex;gap:12px;padding:8px 10px}
+.oseat+.oseat{border-top:1px solid var(--line)}
+.oseat-h{flex:none;width:64px;text-align:center}
+.oseat-h .oseat-f{margin:0 auto 4px}
+.oseat-h b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oseat-b{flex:1;min-width:0;align-self:center}
+.oseat-gone{display:block;margin-top:6px;font-size:11.5px;color:var(--mute);word-break:keep-all}
+.oseat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;gap:12px;margin-top:12px}
+.oseat-card{min-width:0;padding:12px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2)}
+.oseat-card header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.oseat-card header .oseat-f{width:64px;height:64px;background-color:var(--panel)}
+.oseat-card header b{display:block;font-size:16px;color:var(--fg)}
+.oseat-card header small{font-size:12px;color:var(--mute)}
+.oseat-card .firerow{flex-wrap:wrap}
+.oseat-card .firerow b{min-width:0}
+.oseat-old{margin-top:10px}
+.oseat-old summary{padding:4px 0 8px;font-size:12.5px;color:var(--fg2);cursor:pointer}
+@media (max-width:760px){.modal:has(.oseat-cards) .mhead h2{min-width:0;font-size:18px;white-space:normal}}

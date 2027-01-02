@@ -198,6 +198,20 @@
             : 1;
     return { v, wt };
   };
+  /* 01-03 망령 「모래바람 특방 1.5배 카드에 안뜨는데 되있는거야?」: 대미지에는 들어가던 날씨 방어 배율을 카드의 칩으로도 보인다.
+     상대 것은 타입이 드러났을 때만(칩이 타입을 알려 주지 않게), 만능우산은 내 것일 때만 살핀다(상대 소지품을 알려 주지 않게) */
+  function weatherChip(c, m) {
+    const mine = canEdit(c, m);
+    const seen = Object.assign({}, m, mine ? {} : { types: seenTypes(c, m).types });
+    if (mine && UMB(m)) return '';
+    return ['defense', 'specialdefense']
+      .map(stat => {
+        const { v, wt } = wxDefMul(c.b, seen, stat);
+        const tip = () => tipAt(`${STAT_KO[stat]} ×${v}`, '날씨', `「${wt}」 — 대미지 계산에 저절로 들어간다`);
+        return v === 1 ? '' : `<span class="rk up"${tip()}>${wt} ${STAT_KO[stat]}×${v}</span>`;
+      })
+      .join('');
+  }
   /* ---------- 효과 엔진 연결: 포텐셜·특성·소지품의 자동화를 UI(대상 고르기·확인·선택)와 함께 돌린다 ---------- */
   /* 10-24 제보 (킬링 에이스): 진행자 화면에서 상대 포켓몬의 효과를 돌릴 때, 고르기 · 대상 · 조건 확인 창이 진행자에게 떴다.
     그 포켓몬 주인(자리 플레이어 · 없으면 GM)에게 battle.asks[id] 로 물어보고 답(ans)을 기다린다. 2분 안에 답이 없으면 여기서 고른다 */

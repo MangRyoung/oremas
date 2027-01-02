@@ -2786,10 +2786,7 @@ window.OM_BATTLE_UI = (() => {
     const b = c.b;
     const t = (b.trainers || {})[tid];
     if (!t || !(ownT(c, tid) || (c.gm && !fairOff(c, tid)))) return '';
-    const rows = ['order', 'command'].flatMap(kind =>
-      pKeys(b, tid, kind).map(k => `『${pName(b, tid, kind, k)}』 남은 ${pN(b, tid, kind + '_' + k)}`)
-    );
-    return rows.length ? tipAt(`지시 ${(t.ranks || {})['지시'] || '-'}`, '쓸 수 있는 명령 · 지령', rows.join('\n')) : '';
+    return tipAt(`지시 ${(t.ranks || {})['지시'] || '-'}`, '쓸 수 있는 명령 · 지령', seatTipLines(b, tid).join('\n'));
   }
   /* ── 조각 03_cards.js — 로그 카드 연출 · 포텐셜 줄 · 지시 상자 ── */
   /* ---------- 11-03 감우 (검토 6 · 7): 로그를 보고 카드 연출. rp_ui autoSe 가 로그마다 한 번 부른다 (소리 설정이 꺼져 있어도 연출은 나온다) ----------
@@ -3041,7 +3038,7 @@ window.OM_BATTLE_UI = (() => {
      return o && m.entry
        ? `<span class="rk" style="background:#6b2230;color:#ffd6dc" title="각성체 대가 A-2 — ${esc(mainOffText(o.aw))} 아군의 역할이 전부 무효">역할 무효 (A-2)</span>`
        : '';
-   })()}${illuChip(c, m, full)}${rankChips(m)}${stateChips(m)}${flagChips(m)}${
+   })()}${illuChip(c, m, full)}${rankChips(m)}${weatherChip(c, m)}${stateChips(m)}${flagChips(m)}${
      FX()
        ? FX()
            .chips(m)
@@ -4494,6 +4491,152 @@ window.OM_BATTLE_UI = (() => {
     return { 40: '가장 먼저', 30: '상대보다 먼저', 20: '일반', 10: '상대보다 나중에', 0: '가장 나중에' }[v] || '순서 ' + v;
   }
 
+  /* ── 조각 042_ord_seats.js — 4식 · 지령을 사람별(얼굴 · 이름)로 나눠 보이기: 지시 창 · 발동 창 · 「지시」 말풍선 ── */
+  /* 01-02 망령 「여러명일 땐 각자 이미지에 뭐 들고 있는지로 나눠줘야지」 · 「지령창이 … 셰리 거 지령이 아직도 섞여있는 느낌」:
+     함께 지시로 묶인 사람은 저마다 제 얼굴 칸에 제 이름의 4식 · 지령만 보인다. 여기서는 보이기만 한다 — 쓰는 열쇠와 깎는 법은 그대로다 */
+  function seatPeople(t) {
+    const mates = (t.mates || []).filter(Boolean);
+    if (!mates.length) return [{ name: t.name, img: trainerImg(t) }];
+    const first = t.name0 || String(t.name || '').split(' & ')[0];
+    return [first, ...mates.map(x => x.name)].map(name => firerOf(t, name));
+  }
+  /* 묶을 때 들고 온 것: 열쇠(order_endure · command_speed@1) → [{ who 사람 차례, left 그 사람 몫으로 남은 수 }]. 같은 이름이라 한데 센 것도 사람별로 가른다 */
+  function seatShares(t, people) {
+    const shares = new Map();
+    const from = t.coFrom || [];
+    if (from.length !== people.length) return shares;
+    const left = OO().unmerge(t);
+    from.forEach((x, who) => {
+      for (const own of Object.keys(x.had || {})) {
+        const ck = x.from ? x.from[own] : own;
+        if (!ck || own.includes('@') || !(+x.had[own] > 0)) continue;
+        if (!shares.has(ck)) shares.set(ck, []);
+        shares.get(ck).push({ who, left: +(left[x.id] || {})[own] || 0 });
+      }
+    });
+    return shares;
+  }
+  /* 그 열쇠의 남은 수를 사람별로 — 들고 온 사람이 없거나 더 얹어 준 몫은 열쇠의 주인(@ 가 없으면 맨 처음 사람) 것 */
+  function seatSplit(t, people, held, key, count) {
+    const owner = Math.max(
+      0,
+      people.findIndex(p => p.name === ordOwner(t, key))
+    );
+    const out = new Map();
+    let rest = count;
+    for (const x of held || []) {
+      const n = Math.min(rest, x.left);
+      out.set(x.who, n);
+      rest -= n;
+    }
+    if (rest > 0 || !out.size) out.set(owner, (out.get(owner) || 0) + rest);
+    return out;
+  }
+  /* 한 트레이너 칸의 사람들 [{ name, img, order: [{ key, name, left, shared }], command: […] }] */
+  function seatsOf(t) {
+    const people = seatPeople(t).map(p => ({ name: p.name, img: p.img, order: [], command: [] }));
+    const shares = seatShares(t, people);
+    const keys = { order: OO().orderKeys(t), command: OO().commandKeys(t) };
+    const nameOf = { order: OO().orderName, command: OO().commandName };
+    for (const kind of ['order', 'command'])
+      for (const key of keys[kind]) {
+        const ck = `${kind}_${key}`;
+        const count = Math.max(0, +(t.orderCount || {})[ck] || 0);
+        const split = seatSplit(t, people, shares.get(ck), key, count);
+        for (const [who, left] of split) people[who][kind].push({ key, name: nameOf[kind](t, key), left, shared: split.size > 1 });
+      }
+    return people;
+  }
+  /* 지시 창 · 발동 창에 늘어놓을 사람들. 한 팀으로 안 묶인 던전 일행은 뒤에 붙인다 — 제 이름으로 보이고, 내 것과 같은 이름일 때만 바로 빌려 쓴다(lock 이면 묶어야 쓴다) */
+  function ordSeats(b, tid) {
+    const mine = seatsOf((b.trainers || {})[tid] || {});
+    const ownName = (kind, key) => (kind === 'order' ? OO().orderName : OO().commandName)(b.trainers[tid], key);
+    for (const mate of pMates(b, tid))
+      for (const seat of seatsOf(b.trainers[mate])) {
+        for (const kind of ['order', 'command'])
+          seat[kind] = seat[kind]
+            .filter(x => x.left > 0)
+            .map(x => Object.assign(x, { lock: x.key.includes('@') || ownName(kind, x.key) !== x.name }));
+        mine.push(Object.assign(seat, { apart: true }));
+      }
+    return mine;
+  }
+  const seatFace = seat => `<i class="oseat-f" style="${seat.img ? `background-image:url('${cssu(seat.img)}')` : ''}"></i>`;
+  const LOCK_WHY = '「👥 함께」에서 한 팀으로 묶으면 쓸 수 있다';
+  const sharedTag = x => (x.shared ? '<i class="oown" title="같은 이름이라 여럿의 몫을 함께 센다">공용</i>' : '');
+  /* 남은 것과 다 쓴 것 · 없는 것을 가른다. 고른 것(on)은 다 썼어도 남은 쪽에 둔다 */
+  function seatSort(items, on) {
+    const live = items.filter(x => x.left > 0 || (on && x.key === on));
+    return { live, gone: items.filter(x => !live.includes(x)) };
+  }
+  /* 지시 창의 한 갈래(명령 · 지령): 사람마다 얼굴 + 칩. on = 고른 열쇠 */
+  function seatPool(b, tid, kind, on) {
+    const attr = kind === 'order' ? 'data-ord' : 'data-cmd';
+    const chip = x => {
+      const off = x.lock || x.left <= 0;
+      const mark = x.lock ? '' : ` ${attr}="${x.key}"`;
+      return `<div class="oc ${!x.lock && on === x.key ? 'mine' : ''} ${off ? 'dis' : ''}"${mark}${orderTip(x.name)}><b>${esc(x.name)}</b>${orderUniqTag(x.name)}${sharedTag(x)}<small>${x.lock ? '묶으면 쓸 수 있음' : `남은 ${x.left}`}</small></div>`;
+    };
+    const seats = ordSeats(b, tid);
+    const rows = seats.map(seat => {
+      const { live, gone } = seatSort(seat[kind], on);
+      const pool = live.map(chip).join('') || '<span class="dim small">남은 것이 없다</span>';
+      const used = gone.length ? `<small class="oseat-gone">다 썼거나 안 고른 것: ${gone.map(x => esc(x.name)).join(' · ')}</small>` : '';
+      const head = seats.length > 1 ? `<div class="oseat-h">${seatFace(seat)}<b>${esc(seat.name)}</b></div>` : '';
+      return `<div class="oseat">${head}<div class="oseat-b"><div class="pool">${pool}</div>${used}</div></div>`;
+    });
+    return `<div class="oseats">${rows.join('')}</div>`;
+  }
+  /* 발동 창의 한 줄: 이름 · 남은 수 · 단추 · 효과 글 */
+  function seatFireRow(W, kind, x) {
+    const { b, tid, gm, ph, fired } = W;
+    const again = !x.lock && rinneOK(b, tid, x.key, kind);
+    const open = !x.lock && x.left > 0 && (ph >= 1 || preTag(x.name) || again);
+    const why = x.lock
+      ? LOCK_WHY
+      : `남은 횟수 1을 써서 바로 발동${preTag(x.name) ? ' · 【사전】 — 지시 준비 중에도' : ''}${again ? ' · ② — 지난 턴 종료에 【임의】' : ''}`;
+    const at = `data-kind="${kind}" data-k="${x.key}"`;
+    const cls = `${x.left > 0 ? 'has' : 'zero'} ${!x.lock && fired[kind] === x.key ? 'done' : ''}`;
+    const buttons = x.lock
+      ? `<small class="dim" title="${LOCK_WHY}">묶으면 쓸 수 있음</small>`
+      : `<button class="btn sm pri" data-fire="pre" ${at} hidden>선행 발동</button><button class="btn sm" data-fire="free" ${at} ${open ? '' : 'disabled'} title="${why}">${again ? '임의 발동 ②' : '임의 발동'}</button>${gm ? `<button class="btn sm ghost" data-fire="force" ${at} title="횟수·입력과 상관없이 발동">강제</button>` : ''}`;
+    return `<div class="oseat-it"><div class="firerow ${cls}" ${x.lock ? '' : `data-fk="${x.key}" data-kind="${kind}"`}${orderTip(x.name)}><b class="fnm">『${esc(x.name)}』</b>${orderUniqTag(x.name)}${sharedTag(x)}<span class="fcnt">남은 <b>${x.left}</b></span><span class="sp"></span>${buttons}</div><div class="small dim fireff">${esc(plainEff(orderEff(x.name)))}</div></div>`;
+  }
+  /* 발동 창: 사람마다 한 칸 — 얼굴 · 이름 아래에 그 사람의 명령 · 지령. 다 쓴 것은 접어 둔다 */
+  function seatFireCards(W) {
+    const KINDS = [
+      ['order', '명령 (4식)'],
+      ['command', '지령 (6령)']
+    ];
+    const cards = ordSeats(W.b, W.tid).map(seat => {
+      const gone = [];
+      const secs = KINDS.map(([kind, title]) => {
+        const S = seatSort(seat[kind], W.fired[kind]);
+        gone.push(...S.gone.map(x => seatFireRow(W, kind, x)));
+        return S.live.length ? `<div class="sec">${title}</div><div class="firelist">${S.live.map(x => seatFireRow(W, kind, x)).join('')}</div>` : '';
+      });
+      const body = secs.join('') || '<p class="dim small">남은 명령 · 지령이 없다</p>';
+      const fold = gone.length
+        ? `<details class="oseat-old"><summary>다 썼거나 안 고른 것 ${gone.length}</summary><div class="firelist">${gone.join('')}</div></details>`
+        : '';
+      const total = [...seat.order, ...seat.command].reduce((n, x) => n + x.left, 0);
+      return `<section class="oseat-card"><header>${seatFace(seat)}<div><b>${esc(seat.name)}</b><small>남은 명령 · 지령 ${total}${seat.apart ? ' · 아직 한 팀으로 안 묶임' : ''}</small></div></header>${body}${fold}</section>`;
+    });
+    return `<div class="oseat-cards">${cards.join('')}</div>`;
+  }
+  /* 선행 입력한 줄이 접힌 칸에 있으면(턴 개시에 횟수를 깎아 0 이 된 것) 접힌 칸 앞으로 꺼낸다 */
+  function seatPreUp(row) {
+    row.classList.add('pre');
+    const fold = row.closest('.oseat-old');
+    if (fold) fold.before(row.closest('.oseat-it'));
+  }
+  /* 「지시」 말풍선의 줄: 사람마다 남은 것만 */
+  function seatTipLines(b, tid) {
+    return ordSeats(b, tid).map(seat => {
+      const left = [...seat.order, ...seat.command].filter(x => x.left > 0);
+      return `${seat.name} — ${left.map(x => `『${x.name}』 ${x.left}`).join(' · ') || '남은 것 없음'}`;
+    });
+  }
   /* ── 조각 04_cmd_panel.js — 지시 입력 패널 · 배틀 저장 · 제한 시간 ── */
   /* ---------- 지시 입력 패널 ---------- */
   let CMD = {}; /* 편집 중인 내 지시 {tid:{mons:{},order:{},command:{},detail,turn}} */
@@ -4683,13 +4826,6 @@ window.OM_BATTLE_UI = (() => {
         });
         const x = cur.mons[m.id];
         const bench = Object.values(b.mons || {}).filter(mm => mm.tid === tid && !mm.entry && mm.hp.cur > 0);
-        /* 11-04: 던전 배틀은 일행 몫까지 합친 종류 · 횟수 (pKeys · pN) */ const OKEYS = pKeys(b, tid, 'order');
-        const CKEYS = pKeys(b, tid, 'command');
-        const oNames = OKEYS.map(k => pName(b, tid, 'order', k));
-        const cNames = CKEYS.map(k => pName(b, tid, 'command', k));
-        const cnt = {};
-        for (const k of OKEYS) cnt['order_' + k] = pN(b, tid, 'order_' + k);
-        for (const k of CKEYS) cnt['command_' + k] = pN(b, tid, 'command_' + k);
         const summ = mons
           .map(mm => {
             const xx = cur.mons[mm.id];
@@ -4778,8 +4914,8 @@ window.OM_BATTLE_UI = (() => {
        const all = [...x.pots, x.order ? pName(b, tid, 'order', x.order) : '', x.command ? pName(b, tid, 'command', x.command) : ''].filter(Boolean);
        return `<details class="cfold pregrp" data-fold="${tid}:pre" ${UIC.fold[tid + ':pre'] ? 'open' : ''}><summary>선행 입력 <small class="dim">전용 · 명령 · 지령 · 포텐셜</small><span class="fsum">${fsum(all)}</span></summary><div class="pregrpin">`;
      })()}<details class="cfold" data-fold="${tid}:sp" ${UIC.fold[tid + ':sp'] ? 'open' : ''}><summary>전용 포텐셜 <span class="tag ext">${esc(m.name)}</span><span class="fsum">${fsum(x.pots.filter(n => specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="note small">선행 입력 — 턴 중 「포텐셜 발동」에서 「선행 발동」</div><div class="pool">${potDecl(c, m, x, 'sp')}</div></details>
-     <details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>명령 <small class="dim">4식</small><span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">에리어 ${m.entry.toUpperCase()} ${esc(m.name)} 에 선행 입력 — 턴 중 「포텐셜 발동」에서 발동</div><div class="pool">${OKEYS.map((k, i) => (oNames[i] ? `<div class="oc ${x.order === k ? 'mine' : ''} ${(cnt['order_' + k] ?? 0) <= 0 ? 'dis' : ''}" data-ord="${k}"${orderTip(oNames[i])}><b>${esc(oNames[i])}</b>${orderUniqTag(oNames[i])}${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))}</i>` : ''}${pLend(b, tid, 'order_' + k) ? '<i class="oown">일행 몫</i>' : ''}<small>남은 ${cnt['order_' + k] ?? 0}</small></div>` : '')).join('') || '<span class="dim small">쓸 수 있는 명령이 없다</span>'}</div>${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
-     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>지령 <small class="dim">6령</small><span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="pool">${CKEYS.map((k, i) => (cNames[i] ? `<div class="oc ${x.command === k ? 'mine' : ''} ${(cnt['command_' + k] ?? 0) <= 0 ? 'dis' : ''}" data-cmd="${k}"${orderTip(cNames[i])}><b>${esc(cNames[i])}</b>${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))}</i>` : ''}${pLend(b, tid, 'command_' + k) ? '<i class="oown">일행 몫</i>' : ''}<small>남은 ${cnt['command_' + k] ?? 0}</small></div>` : '')).join('') || '<span class="dim small">쓸 수 있는 지령이 없다</span>'}</div>${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
+     <details class="cfold" data-fold="${tid}:ord" ${UIC.fold[tid + ':ord'] ? 'open' : ''}><summary>명령 <small class="dim">4식</small><span class="fsum">${fsum(x.order ? [pName(b, tid, 'order', x.order)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}<div class="note small">에리어 ${m.entry.toUpperCase()} ${esc(m.name)} 에 선행 입력 — 턴 중 「포텐셜 발동」에서 발동</div>${seatPool(b, tid, 'order', x.order)}${orderLine(x.order && pName(b, tid, 'order', x.order))}</details>
+     <details class="cfold" data-fold="${tid}:cmd" ${UIC.fold[tid + ':cmd'] ? 'open' : ''}><summary>지령 <small class="dim">6령</small><span class="fsum">${fsum(x.command ? [pName(b, tid, 'command', x.command)] : [])}</span></summary>${noOrdWhy(m) ? `<div class="small noordw">⚠ 4식 6령 불가 — ${esc(noOrdWhy(m))}</div>` : ''}${seatPool(b, tid, 'command', x.command)}${orderLine(x.command && pName(b, tid, 'command', x.command))}</details>
      <details class="cfold" data-fold="${tid}:norm" ${UIC.fold[tid + ':norm'] ? 'open' : ''}><summary>일반 포텐셜 선행 입력<span class="fsum">${fsum(x.pots.filter(n => !specialPots(m).some(s => s.p.name === n)))}</span></summary><div class="pool">${potDecl(c, m, x, 'norm')}</div></details>${window.matchMedia && matchMedia('(max-width:760px)').matches ? '</div></details>' : ''}
      ${tselRows(b, m.side, m, x.pots || [], x.ptg || {}, 'data-ptg')}${mselRows(b, m.side, m, x.pots || [], x.ptm || {}, 'data-ptm', tid)}
      ${(() => {
@@ -10222,25 +10358,7 @@ window.OM_BATTLE_UI = (() => {
      };
      return `${U.length ? `<div class="sec">고유 포텐셜 <span class="note">${esc(t.name)} · 대상 ${esc(m.name)} (에리어 ${m.entry.toUpperCase()})</span></div><div class="firelist">${U.map(x => row('uq', x)).join('')}</div>` : ''}${E.length ? `<div class="sec">전용 포텐셜 <span class="note">${esc(m.name)}</span></div><div class="firelist">${E.map(x => row('ex', x)).join('')}</div>` : ''}`;
    })()}
-   ${[
-     ['order', '명령 (4식)', pKeys(b, tid, 'order'), k => pName(b, tid, 'order', k)],
-     ['command', '지령 (6령)', pKeys(b, tid, 'command'), k => pName(b, tid, 'command', k)]
-   ]
-     .map(
-       ([kind, title, keys, nm]) =>
-         `<div class="sec">${title}</div><div class="firelist">${
-           keys
-             .map(k => {
-               const ck = (kind === 'order' ? 'order_' : 'command_') + k;
-               const n = pN(b, tid, ck);
-               const done = fired[kind] === k;
-               return `<div class="firerow ${n > 0 ? 'has' : 'zero'} ${done ? 'done' : ''}" data-fk="${k}" data-kind="${kind}"${orderTip(nm(k))}><b class="fnm">『${esc(nm(k))}』</b>${orderUniqTag(nm(k))}${OO().ownerOf(t, k) ? `<i class="oown">${esc(OO().ownerOf(t, k))} 몫</i>` : ''}<span class="fcnt">남은 <b>${n}</b></span><span class="sp"></span>
-     <button class="btn sm pri" data-fire="pre" data-kind="${kind}" data-k="${k}" hidden>선행 발동</button><button class="btn sm" data-fire="free" data-kind="${kind}" data-k="${k}" ${n > 0 && (ph >= 1 || preTag(nm(k)) || rinneOK(b, tid, k, kind)) ? '' : 'disabled'} title="남은 횟수 1을 써서 바로 발동${preTag(nm(k)) ? ' · 【사전】 — 지시 준비 중에도' : ''}${rinneOK(b, tid, k, kind) ? ' · ② — 지난 턴 종료에 【임의】' : ''}">${rinneOK(b, tid, k, kind) ? '임의 발동 ②' : '임의 발동'}</button>${c.gm ? `<button class="btn sm ghost" data-fire="force" data-kind="${kind}" data-k="${k}" title="횟수·입력과 상관없이 발동">강제</button>` : ''}</div><div class="small dim fireff">${esc(plainEff(orderEff(nm(k))))}</div>`;
-             })
-             .join('') || '<div class="small dim">쓰는 항목이 없다</div>'
-         }</div>`
-     )
-     .join('')}
+   ${seatFireCards({ b, tid, gm: c.gm, ph, fired })}
    <div class="small dim" style="margin-top:8px">선행 발동 : 지시 입력에서 선행 입력한 것을 그 순간 발동 (턴 개시 때 횟수를 깎았다) · 임의 발동 : 남은 횟수 1을 써서 지금 발동 · 강제 : GM 이 횟수와 상관없이</div>`);
     md.querySelectorAll('[data-ftab]').forEach(
       el =>
@@ -10281,7 +10399,7 @@ window.OM_BATTLE_UI = (() => {
           const bt = md.querySelector(`[data-fire="pre"][data-kind="${kind}"][data-k="${k}"]`);
           if (bt && ph >= 1 && fired[kind] !== k) bt.hidden = false;
           const row = md.querySelector(`.firerow[data-kind="${kind}"][data-fk="${k}"]`);
-          if (row) row.classList.add('pre');
+          if (row) seatPreUp(row);
         }
         const fp = fired.pot || {};
         for (const [sk, list] of [
@@ -10307,6 +10425,7 @@ window.OM_BATTLE_UI = (() => {
             if (!k || of[kind] === k) continue;
             const bt = md.querySelector(`[data-fire="pre"][data-kind="${kind}"][data-k="${k}"]`);
             if (bt && ph >= 1 && bt.hidden) {
+              seatPreUp(bt.closest('.firerow'));
               bt.hidden = false;
               bt.textContent = '선행 발동 → ' + om.name;
             }
@@ -17185,6 +17304,20 @@ window.OM_BATTLE_UI = (() => {
             : 1;
     return { v, wt };
   };
+  /* 01-03 망령 「모래바람 특방 1.5배 카드에 안뜨는데 되있는거야?」: 대미지에는 들어가던 날씨 방어 배율을 카드의 칩으로도 보인다.
+     상대 것은 타입이 드러났을 때만(칩이 타입을 알려 주지 않게), 만능우산은 내 것일 때만 살핀다(상대 소지품을 알려 주지 않게) */
+  function weatherChip(c, m) {
+    const mine = canEdit(c, m);
+    const seen = Object.assign({}, m, mine ? {} : { types: seenTypes(c, m).types });
+    if (mine && UMB(m)) return '';
+    return ['defense', 'specialdefense']
+      .map(stat => {
+        const { v, wt } = wxDefMul(c.b, seen, stat);
+        const tip = () => tipAt(`${STAT_KO[stat]} ×${v}`, '날씨', `「${wt}」 — 대미지 계산에 저절로 들어간다`);
+        return v === 1 ? '' : `<span class="rk up"${tip()}>${wt} ${STAT_KO[stat]}×${v}</span>`;
+      })
+      .join('');
+  }
   /* ---------- 효과 엔진 연결: 포텐셜·특성·소지품의 자동화를 UI(대상 고르기·확인·선택)와 함께 돌린다 ---------- */
   /* 10-24 제보 (킬링 에이스): 진행자 화면에서 상대 포켓몬의 효과를 돌릴 때, 고르기 · 대상 · 조건 확인 창이 진행자에게 떴다.
     그 포켓몬 주인(자리 플레이어 · 없으면 GM)에게 battle.asks[id] 로 물어보고 답(ans)을 기다린다. 2분 안에 답이 없으면 여기서 고른다 */
