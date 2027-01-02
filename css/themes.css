@@ -707,7 +707,7 @@ html:not([data-vt="cd"]) .card h2::before{background:var(--t-acc);transform:none
 html:not([data-vt="cd"]) :is(.tag,.badge){transform:none!important;border-radius:var(--t-r);font-family:var(--t-btn)}
 html:not([data-vt="cd"]) :is(.tag,.badge)>*{transform:none!important}
 html:not([data-vt="cd"]) .tag{background:var(--t-panel2);border-color:var(--t-line2);color:var(--t-ink2)}
-html:not([data-vt="cd"]) .tag.me{background:var(--t-acc);border-color:var(--t-acc);color:var(--t-accInk)}
+html:not([data-vt="cd"]) .tag:is(.me,.acgm){background:var(--t-acc);border-color:var(--t-acc);color:var(--t-accInk)}
 html:not([data-vt="cd"]) .tag.ok{background:var(--t-paper);border-color:var(--t-line2);color:var(--t-paperInk)}
 html:not([data-vt="cd"]) .chip{background:var(--t-panel2);border:1px solid var(--t-line);border-radius:var(--t-r);color:var(--t-ink2);transform:none}
 html:not([data-vt="cd"]) .chip.on{background:var(--t-acc);border-color:var(--t-acc);color:var(--t-accInk)}
@@ -891,10 +891,6 @@ html:not([data-vt="cd"]) .visb{border-color:var(--t-line2);color:var(--t-ink2);b
 html:not([data-vt="cd"]) .visb.gm{border-color:var(--t-bad);color:var(--t-bad)}
 html:not([data-vt="cd"]) .mhead{border-bottom:1px solid var(--t-line2)}
 html:not([data-vt="cd"]) :is(table.t,table.poll) th{background:var(--t-panel2);color:var(--t-ink2)}
-html:not([data-vt="cd"]) .campcard{background:var(--t-panel);color:var(--t-ink);border:1px solid var(--t-line);border-radius:var(--t-rp);outline:0;box-shadow:none;transform:none}
-html:not([data-vt="cd"]) .campcard:hover{border-color:var(--t-acc);box-shadow:none}
-html:not([data-vt="cd"]) .campcard b{font-family:var(--t-head);font-weight:var(--t-hw)}
-html:not([data-vt="cd"]) .newcamp{background:var(--t-panel2);border:1px solid var(--t-line);border-radius:var(--t-rp)}
 html:not([data-vt="cd"]) :is(.favrail,.favbox,.ntc-pop,.mapwrap){background:var(--t-panel2);border-color:var(--t-line)}
 html:not([data-vt="cd"]) .empty{border-color:var(--t-line2);color:var(--t-mute);background:transparent}
 html:not([data-vt="cd"]) :is(.toolbar h2,.entsec>h3,.card h3,.rpbox h4,.pcsheet .hero h2){font-family:var(--t-head);font-weight:var(--t-hw);color:var(--t-ink)}
@@ -948,7 +944,6 @@ html[data-vt="p5"] .stab.on{background:var(--t-acc)!important;color:#fff!importa
 html[data-vt="p5"] .sheet h3,html[data-vt="p5"] .card h2,html[data-vt="p5"] .entsec>h3{text-transform:none}
 html[data-vt="p5"] .sheet h3{border-bottom:2px solid #fff}
 html[data-vt="p5"] .sheet h3::before{content:'';display:inline-block;width:10px;height:15px;margin-right:8px;background:var(--t-acc);transform:skewX(-12deg);vertical-align:-1px}
-html[data-vt="p5"] .campcard{border-left:4px solid var(--t-acc)}
 html[data-vt="p5"] .rpstage.hasbg{box-shadow:0 0 0 1px #000,0 0 0 2px var(--t-line2)!important}
 /* mm */
 html[data-vt="mm"] body{background:radial-gradient(900px 420px at 50% -60px,rgba(214,152,70,.2),transparent 72%),repeating-linear-gradient(90deg,rgba(0,0,0,.32) 0 1px,rgba(255,220,160,.018) 1px 3px,transparent 3px 118px),#120e0b!important}
@@ -957,7 +952,7 @@ html[data-vt="mm"] .top .name,html[data-vt="mm"] .top h1,html[data-vt="mm"] .lob
 html[data-vt="mm"] #sceneTabs button,html[data-vt="mm"] .tabs button{border-radius:0!important;border-bottom:2px solid transparent!important}
 html[data-vt="mm"] #sceneTabs button.on,html[data-vt="mm"] .tabs button.on{background:radial-gradient(60% 90% at 50% 100%,rgba(224,164,82,.36),transparent)!important;color:#f7e6c2!important;border-bottom-color:var(--t-acc2)!important}
 html[data-vt="mm"] .btn.pri,html[data-vt="mm"] #rpsend,html[data-vt="mm"] .lgok{border-color:var(--t-line2)!important;box-shadow:inset 0 0 0 1px rgba(207,174,110,.3)!important}
-html[data-vt="mm"] :is(.phone,.sheet .hero,.modal,.lobby .card,.campcard){border-color:var(--t-line2)!important;outline:1px solid var(--t-line)!important;outline-offset:-5px}
+html[data-vt="mm"] :is(.phone,.sheet .hero,.modal,.lobby .card){border-color:var(--t-line2)!important;outline:1px solid var(--t-line)!important;outline-offset:-5px}
 html[data-vt="mm"] .daytag{outline:1px solid #8a7145;outline-offset:-4px;padding:7px 15px!important}
 html[data-vt="mm"] .stagetags .bgname{border-left:3px solid var(--t-acc2)!important;color:var(--t-acc2)!important}
 html[data-vt="mm"] .phone .ptitle{border-bottom:3px double #8a7145!important}
@@ -966,7 +961,6 @@ html[data-vt="mm"] .sheet .hero{background:radial-gradient(520px 240px at 12% 0,
 html[data-vt="mm"] .spk.on,html[data-vt="mm"] .pcard.on{border-color:var(--t-acc2)!important;box-shadow:inset 0 -3px 0 var(--t-acc2)!important}
 html[data-vt="mm"] .spk.on i,html[data-vt="mm"] .hpm.on .hpmi{border-color:var(--t-acc2)!important}
 html[data-vt="mm"] .sheet :is(h3,h4){border-bottom-color:var(--t-line2)}
-html[data-vt="mm"] .campcard .cvr{filter:sepia(.4)}
 /* 자료 탭의 인물: 아치 창 앞에 선 스탠디 — 신분증 글은 누르면 나오는 상세에 있다. 이름이 한눈에 서게 창 · 이름판만 남긴다 */
 html[data-vt="mm"] .entsplit .entgrid.eg-id{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:20px 16px;padding-top:8px}
 html[data-vt="mm"] .enti.eid:not(.big){background:none;border-radius:0;overflow:visible;box-shadow:none;color:var(--t-ink);padding:0}
@@ -988,7 +982,7 @@ html[data-vt="mm"] .enti.eid:not(.big).on .eid-v{color:var(--t-accInk)}
 /* wh */
 html[data-vt="wh"] body{background:linear-gradient(rgba(0,0,0,1),transparent 420px),var(--t-bg)!important}
 html[data-vt="wh"] .top{box-shadow:0 1px 6px rgba(198,214,248,0.07)!important}
-html[data-vt="wh"] :is(.card,.phone,.campcard,.sheet .hero,.mebar){box-shadow:0 1px 3px rgba(198,214,248,0.08)!important}
+html[data-vt="wh"] :is(.card,.phone,.sheet .hero,.mebar){box-shadow:0 1px 3px rgba(198,214,248,0.08)!important}
 html[data-vt="wh"] .phone .ptitle{border-bottom:1px solid var(--t-line)!important}
 html[data-vt="wh"] .badge.gm,html[data-vt="wh"] :is(.tag,.chip){border-radius:99px}
 html[data-vt="wh"] .tag{background:var(--t-paper);border-color:transparent;color:var(--t-paperInk)}
@@ -1003,7 +997,7 @@ html[data-vt="sg"] .top{border-bottom:2px solid var(--t-ink)!important}
 html[data-vt="sg"] .badge.gm{background:var(--t-seal)!important;border-radius:2px!important}
 html[data-vt="sg"] #sceneTabs button,html[data-vt="sg"] .tabs button{border-radius:0!important;border-bottom:3px solid transparent!important}
 html[data-vt="sg"] #sceneTabs button.on,html[data-vt="sg"] .tabs button.on{background:linear-gradient(var(--t-seal),var(--t-seal)) calc(100% - 3px) 5px/6px 6px no-repeat!important;color:var(--t-ink)!important;border-bottom-color:var(--t-ink)!important}
-html[data-vt="sg"] :is(.card,.modal,.campcard,.sheet .hero,.phone){border-top:2px solid var(--t-ink)!important}
+html[data-vt="sg"] :is(.card,.modal,.sheet .hero,.phone){border-top:2px solid var(--t-ink)!important}
 html[data-vt="sg"] .phone .ptitle{border-bottom:1px solid var(--t-line2)!important}
 html[data-vt="sg"] .ctabs button.on,html[data-vt="sg"] .stab.on,html[data-vt="sg"] .lgtabs button.on{border-bottom-color:var(--t-seal)!important}
 html[data-vt="sg"] .spk.on,html[data-vt="sg"] .pcard.on{border-color:var(--t-ink)!important;box-shadow:inset 0 -3px 0 var(--t-seal)!important}

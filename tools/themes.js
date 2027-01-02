@@ -287,7 +287,7 @@ const parts = () => `
 & :is(.tag,.badge){transform:none!important;border-radius:var(--t-r);font-family:var(--t-btn)}
 & :is(.tag,.badge)>*{transform:none!important}
 & .tag{background:var(--t-panel2);border-color:var(--t-line2);color:var(--t-ink2)}
-& .tag.me{background:var(--t-acc);border-color:var(--t-acc);color:var(--t-accInk)}
+& .tag:is(.me,.acgm){background:var(--t-acc);border-color:var(--t-acc);color:var(--t-accInk)}
 & .tag.ok{background:var(--t-paper);border-color:var(--t-line2);color:var(--t-paperInk)}
 & .chip{background:var(--t-panel2);border:1px solid var(--t-line);border-radius:var(--t-r);color:var(--t-ink2);transform:none}
 & .chip.on{background:var(--t-acc);border-color:var(--t-acc);color:var(--t-accInk)}
@@ -471,10 +471,6 @@ const parts = () => `
 & .visb.gm{border-color:var(--t-bad);color:var(--t-bad)}
 & .mhead{border-bottom:1px solid var(--t-line2)}
 & :is(table.t,table.poll) th{background:var(--t-panel2);color:var(--t-ink2)}
-& .campcard{background:var(--t-panel);color:var(--t-ink);border:1px solid var(--t-line);border-radius:var(--t-rp);outline:0;box-shadow:none;transform:none}
-& .campcard:hover{border-color:var(--t-acc);box-shadow:none}
-& .campcard b{font-family:var(--t-head);font-weight:var(--t-hw)}
-& .newcamp{background:var(--t-panel2);border:1px solid var(--t-line);border-radius:var(--t-rp)}
 & :is(.favrail,.favbox,.ntc-pop,.mapwrap){background:var(--t-panel2);border-color:var(--t-line)}
 & .empty{border-color:var(--t-line2);color:var(--t-mute);background:transparent}
 & :is(.toolbar h2,.entsec>h3,.card h3,.rpbox h4,.pcsheet .hero h2){font-family:var(--t-head);font-weight:var(--t-hw);color:var(--t-ink)}
@@ -530,7 +526,6 @@ const motifP5 = () => `
 & .sheet h3,& .card h2,& .entsec>h3{text-transform:none}
 & .sheet h3{border-bottom:2px solid #fff}
 & .sheet h3::before{content:'';display:inline-block;width:10px;height:15px;margin-right:8px;background:var(--t-acc);transform:skewX(-12deg);vertical-align:-1px}
-& .campcard{border-left:4px solid var(--t-acc)}
 & .rpstage.hasbg{box-shadow:0 0 0 1px #000,0 0 0 2px var(--t-line2)!important}
 `;
 /* 미사그 심야 도서관: 호두나무 책장 · 등불 · 놋쇠 두 줄 테 · 크림 종이 표 · 포도주색은 누르는 것에만 */
@@ -541,7 +536,7 @@ const motifMm = () => `
 & #sceneTabs button,& .tabs button{border-radius:0!important;border-bottom:2px solid transparent!important}
 & #sceneTabs button.on,& .tabs button.on{background:radial-gradient(60% 90% at 50% 100%,rgba(224,164,82,.36),transparent)!important;color:#f7e6c2!important;border-bottom-color:var(--t-acc2)!important}
 & .btn.pri,& #rpsend,& .lgok{border-color:var(--t-line2)!important;box-shadow:inset 0 0 0 1px rgba(207,174,110,.3)!important}
-& :is(.phone,.sheet .hero,.modal,.lobby .card,.campcard){border-color:var(--t-line2)!important;outline:1px solid var(--t-line)!important;outline-offset:-5px}
+& :is(.phone,.sheet .hero,.modal,.lobby .card){border-color:var(--t-line2)!important;outline:1px solid var(--t-line)!important;outline-offset:-5px}
 & .daytag{outline:1px solid #8a7145;outline-offset:-4px;padding:7px 15px!important}
 & .stagetags .bgname{border-left:3px solid var(--t-acc2)!important;color:var(--t-acc2)!important}
 & .phone .ptitle{border-bottom:3px double #8a7145!important}
@@ -550,7 +545,6 @@ const motifMm = () => `
 & .spk.on,& .pcard.on{border-color:var(--t-acc2)!important;box-shadow:inset 0 -3px 0 var(--t-acc2)!important}
 & .spk.on i,& .hpm.on .hpmi{border-color:var(--t-acc2)!important}
 & .sheet :is(h3,h4){border-bottom-color:var(--t-line2)}
-& .campcard .cvr{filter:sepia(.4)}
 /* 자료 탭의 인물: 아치 창 앞에 선 스탠디 — 신분증 글은 누르면 나오는 상세에 있다. 이름이 한눈에 서게 창 · 이름판만 남긴다 */
 & .entsplit .entgrid.eg-id{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:20px 16px;padding-top:8px}
 & .enti.eid:not(.big){background:none;border-radius:0;overflow:visible;box-shadow:none;color:var(--t-ink);padding:0}
@@ -574,7 +568,7 @@ const motifMm = () => `
 const motifWh = c => `
 & body{background:linear-gradient(${c('#ffffff')},transparent 420px),var(--t-bg)!important}
 & .top{box-shadow:0 1px 6px ${c('#1b2b4d/0.07')}!important}
-& :is(.card,.phone,.campcard,.sheet .hero,.mebar){box-shadow:0 1px 3px ${c('#1b2b4d/0.08')}!important}
+& :is(.card,.phone,.sheet .hero,.mebar){box-shadow:0 1px 3px ${c('#1b2b4d/0.08')}!important}
 & .phone .ptitle{border-bottom:1px solid var(--t-line)!important}
 & .badge.gm,& :is(.tag,.chip){border-radius:99px}
 & .tag{background:var(--t-paper);border-color:transparent;color:var(--t-paperInk)}
@@ -600,7 +594,7 @@ const motifSg = c => `
 & .badge.gm{background:var(--t-seal)!important;border-radius:2px!important}
 & #sceneTabs button,& .tabs button{border-radius:0!important;border-bottom:3px solid transparent!important}
 & #sceneTabs button.on,& .tabs button.on{background:linear-gradient(var(--t-seal),var(--t-seal)) calc(100% - 3px) 5px/6px 6px no-repeat!important;color:var(--t-ink)!important;border-bottom-color:var(--t-ink)!important}
-& :is(.card,.modal,.campcard,.sheet .hero,.phone){border-top:2px solid var(--t-ink)!important}
+& :is(.card,.modal,.sheet .hero,.phone){border-top:2px solid var(--t-ink)!important}
 & .phone .ptitle{border-bottom:1px solid var(--t-line2)!important}
 & .ctabs button.on,& .stab.on,& .lgtabs button.on{border-bottom-color:var(--t-seal)!important}
 & .spk.on,& .pcard.on{border-color:var(--t-ink)!important;box-shadow:inset 0 -3px 0 var(--t-seal)!important}
