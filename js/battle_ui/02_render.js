@@ -67,7 +67,10 @@
     const ordOn = (b.order || []).length && (+b.phase || 0) >= 2 && (+b.phase || 0) < 5;
     const oi = Math.min((+b.orderIdx || 0) + 1, (b.order || []).length);
     const pvpChip = b.pvp ? '<span class="chip pvpc" title="PVP 모드 — 양쪽 도감 · 벤치가 모두에게 공개된다">PVP</span>' : '';
-    const sticky = `<div class="bsticky" id="bsticky"><span class="bstk"><b>TURN ${b.turn || 0}</b><i>${esc(phN)}</i></span>${pvpChip}${c.mgr ? `<button class="btn xs pri" data-act="progress" title="다음 단계로">턴 진행 ▶${nxt ? ' ' + esc(nxt) : ''}</button>` : ''}${ordOn ? (c.mgr ? `<button class="btn xs" data-act="onext" title="행동 순서의 다음 차례">다음 행동 ▶ <small>${oi}/${(b.order || []).length}</small></button>` : `<span class="chip" title="행동 순서">행동 ${oi}/${(b.order || []).length}</span>`) : ''}<span class="bstf ${c.mgr ? 'clickable' : ''}" ${c.mgr ? 'data-act="field" title="날씨 · 필드 · 룸"' : ''}>${chips.length ? chips.map(x => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="dim small">날씨·필드 없음</span>'}</span><span class="sp"></span>${canRewind(c) ? `<button class="btn xs ghost" data-act="rewind" title="이 턴의 턴 개시 직후로 되돌린다">↶ 되돌리기</button>` : ''}</div>`;
+    const stg = (b.field || {}).stage;
+    const stageChip =
+      stg && stg.name ? `<span class="chip" data-act="stage" title="${esc(plainEff(stg.eff))}" style="cursor:pointer">${esc(stg.name)}</span>` : '';
+    const sticky = `<div class="bsticky" id="bsticky"><span class="bstk"><b>TURN ${b.turn || 0}</b><i>${esc(phN)}</i></span>${pvpChip}${c.mgr ? `<button class="btn xs pri" data-act="progress" title="다음 단계로">턴 진행 ▶${nxt ? ' ' + esc(nxt) : ''}</button>` : ''}${ordOn ? (c.mgr ? `<button class="btn xs" data-act="onext" title="행동 순서의 다음 차례">다음 행동 ▶ <small>${oi}/${(b.order || []).length}</small></button>` : `<span class="chip" title="행동 순서">행동 ${oi}/${(b.order || []).length}</span>`) : ''}<span class="bstf ${c.mgr ? 'clickable' : ''}" ${c.mgr ? 'data-act="field" title="날씨 · 필드 · 룸"' : ''}>${chips.length ? chips.map(x => `<span class="chip">${esc(x)}</span>`).join('') : stageChip ? '' : '<span class="dim small">날씨·필드 없음</span>'}</span>${stageChip}<span class="sp"></span>${canRewind(c) ? `<button class="btn xs ghost" data-act="rewind" title="이 턴의 턴 개시 직후로 되돌린다">↶ 되돌리기</button>` : ''}</div>`;
     el.innerHTML = `${sticky}<div class="bstat ${BFOLD.open ? '' : 'fold'}">
    <div class="turn ${c.mgr ? 'clickable' : ''}" ${c.mgr ? 'data-act="turnset" title="눌러서 턴 번호 조정"' : ''}><span class="tlab">TURN</span><span class="tnum">${b.turn || 0}</span></div>${!c.mgr && (c.gm || (c.role === 'seat' && c.seat)) ? `<button class="btn sm ghost aihandb" data-aihand title="AI 에게 맡기기 — 지침 주소 · 이 방 · 정해 둔 것을 한 번에 복사해 아무 AI 대화창에 붙여 넣어요${c.gm ? '' : ' (PL: 내 트레이너 지시 · 대사)'} (js/ai_ui.js)">🤖 AI</button>` : ''}
    <span class="phnow">${esc((phases.find(([p]) => p === (+b.phase || 0)) || [, ''])[1])}${(+b.phase || 0) === 1 && b.tstep ? (+b.tstep === 1 ? ' · 교대' : ' · 포텐셜 발동') : ''}</span>${pvpChip}<span id="bdl" class="bdl">${dlHtml(c, b)}</span><button class="btn sm ghost bfold" data-bfold title="조작판 펼치기 · 접기">${BFOLD.open ? '접기 ▴' : '펼치기 ▾'}</button>
@@ -121,7 +124,7 @@
   ${revealStrip(c, ready)}${endPanel(c)}
   <div class="stadium">
    ${benchRow(c, 'left', ready)}
-   <div class="fieldcol ${f.stage && f.stage.name ? 'staged' : ''} ${fieldBg(f).cls}" style="${fieldBg(f).st}">${areaGrid(c)}${window.OM_STAGE_UI ? window.OM_STAGE_UI.chip(c, f) : ''}${fieldStrip(c, f)}</div>
+   <div class="fieldcol ${f.stage && f.stage.name ? 'staged' : ''} ${fieldBg(f).cls}" style="${fieldBg(f).st}">${window.OM_STAGE_UI ? window.OM_STAGE_UI.chip(c, f) : ''}${areaGrid(c)}${fieldStrip(c, f)}</div>
    ${benchRow(c, 'right', ready)}
   </div>
   ${orderBox(c)}

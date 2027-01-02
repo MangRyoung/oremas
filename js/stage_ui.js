@@ -228,13 +228,17 @@ window.OM_STAGE_UI = (() => {
     return owners().some(o => o.tid === ST().seat && o.fields.length);
   }
 
-  /* ----- 필드 띠의 칩 · 무대 배경 ----- */
+  /* ----- 필드 띠의 칩 · 무대 배경 -----
+     01-02 망령 「창 눌러서 봐야하면 가시성이 너무 안좋잖아」: 이름만 있던 띠에 효과 글을 바로 적고, 판 맨 위에 둔다 (02_render) */
+  const nameOf = s => keyOf(s).slice(KINDS[kindOf(s)].length + 1);
   function chip(c, f) {
     const s = f && f.stage;
     if (!s || !s.name) return '';
     const k = kindOf(s);
     const col = tcol(s.color);
-    return `<div class="stbar ${KIND_CLS[k]}" data-act="stage" title="눌러서 필드 효과 보기" style="--sc:${esc(col.bg || '#5fd38d')}"><span class="stgb ${KIND_CLS[k]}">${KINDS[k]}</span><b>《${esc(keyOf(s))}》</b>${s.h ? `<small class="sth" title="${esc(H_KO[+s.h])}">${esc(hLine(s, c && c.b))}</small>` : ''}${s.loc ? `<small>${esc(s.loc)}</small>` : ''}<span class="sp"></span>${s.owner ? `<small>주인 ${esc(s.owner)}</small>` : ''}<em>${s.count >= 1000 || !s.count ? '∞' : s.count + 'T'}</em></div>`;
+    const left = s.count >= 1000 || !s.count ? '무한' : s.count + '턴';
+    const facts = [s.h ? hLine(s, c && c.b) : '', s.loc, s.owner ? '주인 ' + s.owner : '', left].filter(Boolean);
+    return `<div class="stbar" data-act="stage" title="눌러서 크게 보기" style="--sc:${esc(col.bg || '#5fd38d')}"><div class="stbar-h"><span class="stgb ${KIND_CLS[k]}">${KINDS[k]}</span><b>${esc(nameOf(s))}</b><small>${esc(facts.join(' · '))}</small></div>${s.eff ? `<p>${esc(effLines(s.eff).join('\n'))}</p>` : ''}</div>`;
   }
   function bgStyle(f) {
     const s = f && f.stage;
@@ -256,35 +260,27 @@ window.OM_STAGE_UI = (() => {
     const k = kindOf(s);
     const col = tcol(s.color);
     const u = bgSrc(s.img);
-    const md = A()
-      .openModal(`<div class="mhead"><h2>《${esc(keyOf(s))}》</h2><span class="stgb ${KIND_CLS[k]}">${KINDS[k]}</span><span class="sp"></span>${canReset(s) ? '<button class="btn sm ghost danger" id="stx">필드 걷기</button>' : ''}<button class="btn ghost" data-x>닫기</button></div>
-   <div class="stinfo">${u ? `<div class="stimg" style="background-image:url('${cssu(u)}')"></div>` : ''}
-    <div class="sthd" style="background:${esc(col.bg)};color:${esc(col.fg)}">◆《${esc(keyOf(s))}》의 필드 효과</div>
+    const autos = Object.keys(s.auto || {}).filter(x => x !== 'who');
+    const facts = [
+      ['남은 턴', s.count >= 1000 || !s.count ? '무한' : s.count + '턴'],
+      ['주인', s.owner],
+      ['지역', s.loc],
+      ['H', s.h ? hLine(s).replace(/^H /, '') : '']
+    ].filter(x => x[1]);
+    const force = canForce(s)
+      ? `<details><summary>강제 발동 <small>조건 · 확률을 건너뛴다</small></summary><div class="row">${autos.map(x => `<button class="btn sm" data-stf="${x}">${FA_NM[x]}</button>`).join('')}</div></details>`
+      : '';
+    const md = A().openModal(`<div class="stinfo" style="--sc:${esc(col.bg)}">
+    <div class="sthd${u ? ' pic' : ''}"${u ? ` style="background-image:url('${cssu(u)}')"` : ''}><span><small>${KINDS[k]} 전개 중</small><h2>${esc(nameOf(s))}</h2></span><button class="btn ghost" data-x>닫기</button></div>
     <ul class="steff">${
       effLines(s.eff)
         .map(l => `<li>${esc(l)}</li>`)
         .join('') || '<li class="dim">효과 글 없음</li>'
     }</ul>
-    <div class="small"><b>지역</b> ${esc(s.loc || '-')} · <b>남은 턴</b> ${s.count >= 1000 || !s.count ? '무한' : s.count + '턴'}${s.owner ? ` · <b>주인</b> ${esc(s.owner)}` : ''}${s.h ? ` · <b>H</b> ${esc(hLine(s).replace(/^H /, ''))}` : ''}</div>
-    ${
-      s.auto
-        ? `<div class="stauto" style="margin-top:10px;padding-top:8px;border-top:1px dashed #8886"><div class="small"><b>⚙ 자동화 구문</b> ${Object.keys(
-            s.auto
-          )
-            .filter(k => k !== 'who')
-            .map(k => FA_NM[k])
-            .join(' · ')}</div>${
-            canForce(s)
-              ? `<div class="row small" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="dim">${gm() ? 'GM' : '주인'} — 강제 발동 (조건 · 확률을 건너뛴다):</span>${Object.keys(
-                  s.auto
-                )
-                  .filter(k => k !== 'who')
-                  .map(k => `<button class="btn xs" data-stf="${k}">${FA_NM[k]}</button>`)
-                  .join('')}</div>`
-              : ''
-          }</div>`
-        : ''
-    }</div>`);
+    <dl>${facts.map(([a, v]) => `<div><dt>${a}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    ${autos.length ? `<div class="stauto"><span>자동으로 처리됨 · ${autos.map(x => FA_NM[x]).join(' · ')}</span>${force}</div>` : ''}
+    ${canReset(s) ? '<div class="row"><span class="sp"></span><button class="btn sm ghost danger" id="stx">필드 걷기</button></div>' : ''}</div>`);
+    md.classList.add('stwin');
     /* 11-09 망령 「혹시 모를 에러나 몇몇 효과를 대비해 강제로 발동도」: 칸마다 강제 발동 — 등장 · 소지품 소모는 포켓몬을 고른다 */
     md.querySelectorAll('[data-stf]').forEach(
       bt =>
