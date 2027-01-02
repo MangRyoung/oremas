@@ -281,3 +281,27 @@ html:not(#_) .dgw .gmk-foot{margin-top:0}
  html:not(#_) .dgrt-ms{gap:6px 10px}
  html:not(#_) .dgw .dg-dt-list{grid-template-columns:1fr}
 }
+/* 01-02 망령 「던전쪽 소지품 소켓 같은 것도 볼 수 있나? 통솔점 총합이랑 프라이드도?」: 야생 한눈에 (js/dg_wild.js) */
+.dgwl{display:flex;flex-direction:column;gap:10px;min-width:0;padding:12px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2)}
+.dgwl header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 14px}
+.dgwl header>:is(b,button){padding:0;border:0;background:none;color:var(--fg);font:inherit;font-size:15px;font-weight:700;text-align:left}
+.dgwl header>button{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.dgwl header div{display:flex;flex-wrap:wrap;gap:2px 12px}
+.dgwl header div,.dgwl-sum{font-size:12.5px;color:var(--fg2)}
+.dgwl header div b,.dgwl-sum b{color:var(--yel2)}
+.dgwl .over,.dgwl .over b{color:var(--red2,var(--red))}
+.dgwl ul{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.dgwl li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:2px 10px;align-items:center}
+.dgwl li>i{grid-row:1/3;align-self:start;width:40px;height:40px;border-radius:8px;background:var(--panel) 50% 15%/cover no-repeat}
+.dgwl li div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.dgwl li b{font-size:13.5px;color:var(--fg)}
+.dgwl li em{margin-left:6px;font-style:normal;font-size:11px;color:var(--yel2)}
+.dgwl li small{font-size:12px;color:var(--mute)}
+.dgwl li p{display:flex;flex-wrap:wrap;gap:2px 10px;margin:0;font-size:12.5px;color:var(--fg2)}
+.dgwl li p span{display:inline-flex;align-items:center;gap:4px}
+.dgwl li p .none{color:var(--mute)}
+.dgwl li .iico{width:18px;height:18px;margin:0;object-fit:contain}
+.dgwl>.btn{align-self:flex-start}
+.dgwl-sum{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}
+.dgwl-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start;gap:12px;margin-top:12px}
+.dgwl-none{font-size:13px;color:var(--fg2)}

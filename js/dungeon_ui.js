@@ -2653,7 +2653,7 @@ window.OM_DG_UI = (() => {
        })
        .join(
          ''
-       )}</select></label>${r.e ? `<label class="dg-chk"><input type="checkbox" data-dge="eh" ${r.eh ? 'checked' : ''}> 플레이어 지도에 「!」 숨기기 (기습)</label>` : ''}${r.w && !r.e ? `<div class="dg-acts"><button class="btn sm pri" data-e="wmake" title="시뮬레이터가 보낸 야생 설계로 시트 탭에 야생 트레이너를 만들어 이 방에 배치">야생 시트 만들기 · ${r.w.mons.length}체 (${H(r.w.mons.map(m => m.name).join(', '))})</button></div>` : ''}${r.e || r.w || r.t === 'battle' || r.t === 'boss' ? `<div class="dg-ed-row" title="10-31: 이 방 전투가 끝나고 던전으로 돌아갈 때 오르는 경계도 (비우면 던전 기본값)"><label>이기면 경계도 +<input type="number" data-dga="aw" value="${r.aw ?? ''}" placeholder="${awOf(d, r)}" style="width:64px"></label><label>지면 +<input type="number" data-dga="alo" value="${r.alo ?? ''}" placeholder="${aloOf(d, r)}" style="width:64px"></label></div>` : ''}<p class="dg-help" style="margin:0">야생 무리는 <b>시트</b> 탭 「+ 새 트레이너」(이름 예: 야생 · 터빈실)에 포켓몬을 넣거나 제작기에서 가져와 만든다. 플레이 중 이 방에서 「⚔ 야생 조우」를 누르면 일행 VS 이 무리로 배틀이 차려진다.</p>`;
+       )}</select></label>${r.e ? window.OM_DGWILD.roomHTML(r.e) : ''}${r.e ? `<label class="dg-chk"><input type="checkbox" data-dge="eh" ${r.eh ? 'checked' : ''}> 플레이어 지도에 「!」 숨기기 (기습)</label>` : ''}${r.w && !r.e ? `<div class="dg-acts"><button class="btn sm pri" data-e="wmake" title="시뮬레이터가 보낸 야생 설계로 시트 탭에 야생 트레이너를 만들어 이 방에 배치">야생 시트 만들기 · ${r.w.mons.length}체 (${H(r.w.mons.map(m => m.name).join(', '))})</button></div>` : ''}${r.e || r.w || r.t === 'battle' || r.t === 'boss' ? `<div class="dg-ed-row" title="10-31: 이 방 전투가 끝나고 던전으로 돌아갈 때 오르는 경계도 (비우면 던전 기본값)"><label>이기면 경계도 +<input type="number" data-dga="aw" value="${r.aw ?? ''}" placeholder="${awOf(d, r)}" style="width:64px"></label><label>지면 +<input type="number" data-dga="alo" value="${r.alo ?? ''}" placeholder="${aloOf(d, r)}" style="width:64px"></label></div>` : ''}<p class="dg-help" style="margin:0">야생 무리는 <b>시트</b> 탭 「+ 새 트레이너」(이름 예: 야생 · 터빈실)에 포켓몬을 넣거나 제작기에서 가져와 만든다. 플레이 중 이 방에서 「⚔ 야생 조우」를 누르면 일행 VS 이 무리로 배틀이 차려진다.</p>`;
    })()}
    ${(() => {
      const K = SKU();
@@ -2681,6 +2681,7 @@ window.OM_DG_UI = (() => {
    <label>배경 그림 주소<input data-dgr="b" value="${H(r.b || '')}" placeholder="https://… (비우면 종류에 맞는 입체 공간)"></label>
    <div class="dg-acts"><label class="btn sm">그림 올리기<input type="file" accept="image/*" data-e="img" hidden></label>${r.b ? '<button class="btn sm" data-e="imgdel">배경 빼기</button>' : ''}<button class="btn sm" data-e="start" ${d.st === DG.edSel ? 'disabled' : ''}>시작 방으로</button><button class="btn sm" data-e="seen">${r.s ? '안개로 숨기기' : '미리 공개'}</button><button class="btn sm" data-e="rdup" title="이 방과 같은 방을 옆에 하나 더 (야생 배치 · 단서는 빼고)">방 복제</button><button class="btn sm danger" data-e="rdel">방 삭제</button></div></div>`
       : `<div class="dg-ed-side"><b>사용법</b><p class="dg-help" style="margin:0">• <b>배치 · 이동</b>: 빈 곳을 누르면 방 추가(고른 방에 통로로 이어 붙는다), 방을 끌어 옮기기, 누르면 편집.<br>• <b>통로 연결</b>: 방 두 개를 차례로 누르면 통로가 생기고, 다시 누르면 끊긴다.<br>• START 표시가 있는 방이 입구.<br>• 흐린 방은 안개 속(플레이어에게 안 보임). 일행이 들어가면 저절로 공개된다.<br>• 플레이 화면에서는 이 배치가 입체 지도로 보인다.</p></div>`;
+    if (DG.edTab === 'wild') return head + top + edTabsHTML(d) + window.OM_DGWILD.dungeonHTML(d);
     if (DG.edTab === 'info') return head + top + edTabsHTML(d) + info;
     if (DG.edTab === 'fe') return head + top + edTabsHTML(d) + feEdHTML(d);
     return head + top + edTabsHTML(d) + edCheckHTML(d) + tool + `<div class="dg-ed-grid"><div>${edSVG(d)}</div>${sideHTML}</div>`;
@@ -2688,6 +2689,7 @@ window.OM_DG_UI = (() => {
   /* 12-23 망령 「던전도 지금 제작부터 진행까지 ui나 조작이 좀 별로던데 싹 개선해」: 던전 관리 창을 탭으로 — 지도 · 방이 먼저 보이고(예전엔 정보 · 필드 효과를 지나 내려가야 지도), 기믹 창은 탭 줄에서 연다 */
   const ED_TABS = [
     ['map', '🗺 지도 · 방'],
+    ['wild', '🐾 야생'],
     ['info', '📋 던전 정보'],
     ['fe', '⛰ 필드 효과']
   ];
@@ -3064,7 +3066,9 @@ window.OM_DG_UI = (() => {
       DG.edTab = b.dataset.v;
       return edDraw();
     }
+    if (k === 'wsheet') return window.OM_DGWILD.openSheet(b.dataset.v);
     if (k === 'selroom') {
+      DG.edTab = 'map';
       DG.edSel = b.dataset.v;
       return edDraw();
     }

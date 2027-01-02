@@ -3448,6 +3448,7 @@ window.OM_SHEET_UI = (() => {
     render,
     UI,
     sockOfTeam,
+    itemSock,
     importTrainer,
     prepTrainer,
     commitTrainer,
