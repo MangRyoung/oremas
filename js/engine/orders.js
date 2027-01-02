@@ -140,6 +140,18 @@ window.OM_ORDERS = (() => {
   function commandName(t, key) {
     return nameOf('command', itemType(t, 'command', key), key) || key;
   }
+  /* 01-03 망령 「배소림은 4식 6령이라고 뜨고 왜?」: 십계 트레이너의 것은 4식 · 6령이 아니라 결계 · 영창 (명령 계열 2 · 지령 계열 3 · 4 · 5 · 8) */
+  const KIND_BY_FAM = { order: { 2: '결계' }, command: { 3: '영창', 4: '영창', 5: '영창', 8: '영창' } };
+  function kindName(t, kind) {
+    const st = styles(t);
+    return KIND_BY_FAM[kind][kind === 'order' ? st.tord : st.tc] || (kind === 'order' ? '4식' : '6령');
+  }
+  /* 좁은 칸에 쓰는 짧은 이름: 『잔의 영창』 → 잔 · 『특수결계』 → 특수 · 『숙달공격지령』 → 공격 */
+  function shortName(t, kind, key) {
+    const name = kind === 'order' ? orderName(t, key) : commandName(t, key);
+    const cut = name.replace(/(의 (영창|법계)|결계)$/, '');
+    return cut !== name ? cut : KO[sp(key)[0]] || name.slice(0, 3);
+  }
   /* 쓰는 항목: 그 항목의 계열에 이름이 있는 것 (배틀 지시 입력 · 공개에서 쓴다) */
   function coKeys(t, kind) {
     const out = [];
@@ -539,6 +551,8 @@ window.OM_ORDERS = (() => {
     presetName,
     itemType,
     nameOf,
+    kindName,
+    shortName,
     orderKeys,
     commandKeys,
     orderNames,

@@ -257,7 +257,7 @@ window.OM_PPOOL = (() => {
     return `<div class="pp-sec ${kind === 'order' ? 'o' : 'c'}"><div class="pp-h"><b>각자의 ${lab}</b></div><div class="pp-list">${rows.join('') || `<div class="pp-empty">아직 ${lab}이 없다 — 제작기 시트의 지시 체계</div>`}</div></div>`;
   }
   function ordHTML(s, kind) {
-    const lab = kind === 'order' ? '4식' : '6령';
+    const lab = [...new Set(s.members.map(tid => OO().kindName(RT()[tid] || {}, kind)))].join(' · ');
     if (!s.mix) return ownHTML(s, kind, lab);
     const L = group(s, kind);
     const left = kind === 'order' ? s.o : s.c,

@@ -318,7 +318,7 @@ window.OM_DG_UI = (() => {
           if (!nm) return '';
           const v = +cnt[(kind === 'order' ? 'order_' : 'command_') + k] || 0;
           n += v;
-          return `<span class="${v ? '' : 'z'}" title="${H(nm)} 남은 ${v}">${H((OD.KO || {})[String(k).split('@')[0]] || String(nm).slice(0, 3))}${String(k).includes('@') ? '<sup>+</sup>' : ''}<b>${v}</b></span>`;
+          return `<span class="${v ? '' : 'z'}" title="${H(nm)} 남은 ${v}">${H(OD.shortName(t, kind, k))}${String(k).includes('@') ? '<sup>+</sup>' : ''}<b>${v}</b></span>`;
         })
         .join('');
       return { h, n };
@@ -326,7 +326,7 @@ window.OM_DG_UI = (() => {
     const o = one('order'),
       c = one('command');
     if (!o.h && !c.h) return '';
-    return `<div class="dgpt-ord mini" data-ordm="${H(tid)}" title="눌러서 4식 · 6령 관리 (발동 · 회복)">${o.h ? `<div><i>4식 <b>${o.n}</b></i>${o.h}</div>` : ''}${c.h ? `<div><i class="c">6령 <b>${c.n}</b></i>${c.h}</div>` : ''}</div>`;
+    return `<div class="dgpt-ord mini" data-ordm="${H(tid)}" title="눌러서 ${OD.kindName(t, 'order')} · ${OD.kindName(t, 'command')} 관리 (발동 · 회복)">${o.h ? `<div><i>${OD.kindName(t, 'order')} <b>${o.n}</b></i>${o.h}</div>` : ''}${c.h ? `<div><i class="c">${OD.kindName(t, 'command')} <b>${c.n}</b></i>${c.h}</div>` : ''}</div>`;
   }
   /* 4식 · 6령 관리창 (10-26 망령): PT 의 4식/6령 줄을 누르면 그 트레이너의 전체 목록 — 줄마다 발동(−1) · 회복(+1), 위에 전부 가득.
     배틀에 올라가 있으면 배틀 쪽 횟수, 아니면 시트 쪽. 발동은 횟수만 줄이고 로그 — 효과는 손으로 */
@@ -368,6 +368,7 @@ window.OM_DG_UI = (() => {
     };
     const draw = () => {
       const { t, P } = src();
+      const names = [OD.kindName(t, 'order'), OD.kindName(t, 'command')];
       const sec = (kind, lab) => {
         const L = rows(t, kind);
         if (!L.length) return '';
@@ -376,7 +377,7 @@ window.OM_DG_UI = (() => {
         return `<section class="dgw-sec dgoe-${kind}"><div class="dgw-h"><b>${lab}</b><span class="dgoe-n">${sv}<small> / ${sm}</small></span><button type="button" class="dgw-b sm" data-oe="all" data-k="${kind}" ${sv < sm ? '' : 'disabled'}>전부 채우기</button></div>${L.map(rowHTML).join('')}</section>`;
       };
       md.querySelector('#dgOe').innerHTML =
-        `${winHead(`${t.name || ''} · ${P[0] === 'roster' ? '탐사 중' : '배틀 중'}`, '4식 · 6령')}<div class="dgoe">${sec('order', '4식')}${sec('command', '6령')}</div><p class="dgw-note">발동은 횟수만 줄이고 채팅에 남긴다. 효과는 직접 적용한다.</p>`;
+        `${winHead(`${t.name || ''} · ${P[0] === 'roster' ? '탐사 중' : '배틀 중'}`, names.join(' · '))}<div class="dgoe">${sec('order', names[0])}${sec('command', names[1])}</div><p class="dgw-note">발동은 횟수만 줄이고 채팅에 남긴다. 효과는 직접 적용한다.</p>`;
     };
     draw();
     md.addEventListener('click', async e => {
@@ -386,7 +387,7 @@ window.OM_DG_UI = (() => {
       const cnt = Object.assign({}, t.orderCount || {});
       const F = full(t);
       let line = '',
-        tag = b.dataset.k === 'order' ? '4식' : '6령';
+        tag = OD.kindName(t, b.dataset.k || 'order');
       if (b.dataset.oe === 'all') {
         const pre = b.dataset.k === 'order' ? 'order_' : 'command_';
         for (const x in F) if (x.startsWith(pre)) cnt[x] = F[x];
@@ -405,7 +406,7 @@ window.OM_DG_UI = (() => {
           /* 최대치가 0 인 칸(아직 못 쓰는 명령)은 회복해도 0 */ cnt[key] = Math.min(mx, v + 1);
           line = `『${nm}』 회복 +1 · 남은 ${cnt[key]}`;
         }
-        tag = kind === 'order' ? '4식' : '6령';
+        tag = OD.kindName(t, kind);
       }
       await A().set(P, cnt);
       A().sysLog(`【${tag}】 ${t.name || ''} ${line}${P[0] === 'roster' ? ' (탐사 중)' : ''}`, 'battle');

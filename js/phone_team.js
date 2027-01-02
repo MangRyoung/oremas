@@ -159,7 +159,7 @@ window.OM_PHTEAM = (() => {
         : `<span class="pht-ord on">${body}</span>`;
     };
     const cnt = picks ? `<b>${D.picks[n][kind].length}<small> / ${wanted(t, n, kind)}개</small></b>` : '';
-    return `<h5>${kind === 'o' ? '4식' : '6령'} ${cnt}</h5><div class="pht-ords">${L.map(chip).join('') || '<span class="pht-none">이 종류에는 없다</span>'}</div>`;
+    return `<h5>${OD().kindName(t, kind === 'o' ? 'order' : 'command')} ${cnt}</h5><div class="pht-ords">${L.map(chip).join('') || '<span class="pht-none">이 종류에는 없다</span>'}</div>`;
   }
   /* 야생은 던전 야생 시트의 것이라 지금 쓰는 중일 때만 보인다 */
   const kindsFor = t => OD().PRESETS.filter(([p]) => p !== 'wild' || t.orderPreset === 'wild');
