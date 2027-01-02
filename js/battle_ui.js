@@ -7164,6 +7164,20 @@ window.OM_BATTLE_UI = (() => {
       '기다린다'
     );
   }
+  function forgetBattle() {
+    CMD = {};
+    for (const k in FAINT_SEEN) delete FAINT_SEEN[k];
+  }
+  /* 배틀 비우기. 던전 배틀이면 먼저 「던전으로 돌아가기」 창(클리어 · 숨돌리기 · 경계도)을 거쳐 비운다 (dungeon_ui retOpen) */
+  async function emptyBattle() {
+    const b = ctx().b;
+    if (b.dg) {
+      await A().ensure('dungeon');
+      if (window.OM_DG_UI.retOpen(true, forgetBattle)) return;
+    }
+    forgetBattle();
+    await A().setMany(A().emptyBattleOps(b));
+  }
   async function action(d, val) {
     const c = ctx();
     const b = c.b;
@@ -7197,9 +7211,7 @@ window.OM_BATTLE_UI = (() => {
           } else if (!confirm('배틀 상태를 전부 비울까? (좌석은 남는다)')) return;
         }
         /* 10-27 망령: 시합이 있었으면 전당에 남길지 묻는 창이 비우기 확인을 겸한다 */ await clearBattleLog(b);
-        CMD = {};
-        for (const k in FAINT_SEEN) delete FAINT_SEEN[k];
-        return A().setMany(A().emptyBattleOps(b));
+        return emptyBattle();
       case 'iv':
         return A().openHatch(d.tid);
       /* 11-03 감우: 제한 시간 · 체크포인트 · 저장 */
@@ -15856,10 +15868,7 @@ window.OM_BATTLE_UI = (() => {
         const nb = ctx().b;
         if (HL && HL.worth(nb)) await HL.offer(nb, {});
       } /* 10-27 망령: 결과 정리 때도 전당에 남길지 */
-      if ($('#rsclear', md).checked) {
-        CMD = {};
-        await A().setMany(A().emptyBattleOps(b));
-      }
+      if ($('#rsclear', md).checked) await emptyBattle();
     };
     {
       const ub = $('#rsundo', md);
@@ -17292,8 +17301,8 @@ window.OM_BATTLE_UI = (() => {
     return `<div class="bcard scard" style="--tc:${col};--tf:${tf}"><div class="fch">${head}</div><div class="scb">${rows}</div>${off.length ? `<div class="scfoot">${offL}</div>` : ''}${by}</div>`;
   }
 
-  /* 11-28 망령 「배틀 맵에서 곧바로 휴식 처리를 할 수 있는 기능 없어?」: 배틀 단추 줄 「휴식」 — 스킬 체크 「휴식」 탭과 같은 단계(OM_SKILL_UI.applyRest)를
-     배틀에 선 트레이너(빌려 쓴 파티는 시트 쪽 · 함께 지시 파티 포함)에게 바로 건다. 배틀 중이면 applyRest 가 배틀 쪽 HP · 상태 · 4식 6령을 고친다 */
+  /* 11-28 망령 「배틀 맵에서 곧바로 휴식 처리를 할 수 있는 기능 없어?」: 배틀 단추 줄 「휴식」 — 휴식 창(rest_ui.js)을
+     배틀에 선 트레이너(빌려 쓴 파티는 시트 쪽 · 함께 지시 파티 포함)에게 연다. 배틀 중이면 applyRest 가 배틀 쪽 HP · 상태 · 4식 6령을 고친다 */
   function battleRosterIds(b) {
     const R = (A().ST.state.roster || {}).trainers || {};
     const out = new Set();
@@ -17307,27 +17316,9 @@ window.OM_BATTLE_UI = (() => {
   }
   function openRest() {
     const c = ctx();
-    const K = window.OM_SKILL_UI;
     if (!c.mgr) return;
-    if (!K || !K.applyRest) return A().toast('휴식 기능을 불러오지 못했다');
-    const ids = battleRosterIds(c.b);
-    const R = (A().ST.state.roster || {}).trainers || {};
-    const names = ids.map(id => (R[id] || {}).name || id);
-    const md = A().openModal(
-      `<div class="mhead"><h2>휴식</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-  <div class="small dim" style="margin-bottom:8px">단계 내용은 스킬 체크 「휴식」 탭 설정 그대로 · 대상 ${ids.length ? esc(names.join(' · ')) : '<b>배틀에 선 트레이너 없음</b>'}</div>
-  <label class="small" style="display:block;margin-bottom:10px"><input type="checkbox" id="brAll"> 배틀에 없는 로스터 트레이너까지 모두</label>
-  <div class="row" style="gap:8px;flex-wrap:wrap">${K.KINDS.map(k => `<button class="btn" data-brk="${k[0]}">${esc(k[1])} <small class="dim">${esc(k[2])}</small></button>`).join('')}</div>`
-    );
-    md.querySelectorAll('[data-brk]').forEach(
-      bt =>
-        (bt.onclick = async () => {
-          const all = md.querySelector('#brAll').checked;
-          if (!all && !ids.length) return A().toast('배틀에 선 트레이너가 없다');
-          A().closeModal();
-          await K.applyRest(bt.dataset.brk, all ? null : ids, { by: '배틀' });
-        })
-    );
+    const all = Object.keys((A().ST.state.roster || {}).trainers || {});
+    window.OM_RESTUI.start({ ids: battleRosterIds(c.b), all, by: '배틀', kind: 'breath', mgr: 1 });
   }
   /* ---------- 필드 (GM) ---------- */
   const fcMan = s => ({

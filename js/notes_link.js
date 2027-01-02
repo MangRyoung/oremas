@@ -667,20 +667,20 @@ window.OM_NOTES = (() => {
     }
     return { camp: L.id, secret, name: L.name };
   }
-  /* 01-03 망령 「경계도 … 세션 노트 쪽에서도 관련 설정 건들기 쉽게」: 모든 던전에 거는 경계도 규칙은 캠페인 설정의 alr(글 한 줄 — dg_alrule.js).
-     getAlr = 지금 글(이어진 캠페인이 없으면 null), putAlr = 적고 그 글을 돌려준다(못 적으면 null — 이 방에만 남는다) */
-  async function getAlr() {
+  /* 01-03 망령 「경계도 … 세션 노트 쪽에서도 관련 설정 건들기 쉽게」: 모든 던전에 거는 규칙은 캠페인 설정에 글 한 줄로 — 경계도 alr(dg_alrule.js) · 휴식 restr(rest_rule.js).
+     getRule = 지금 글(이어진 캠페인이 없으면 null), putRule = 적고 그 글을 돌려준다(못 적으면 null — 이 방에만 남는다) */
+  async function getRule(key) {
     const L = await linked(true);
-    return L ? String((L.data || {}).alr || '') : null;
+    return L ? String((L.data || {})[key] || '') : null;
   }
-  async function putAlr(own) {
+  async function putRule(key, own) {
     const L = await linked();
     const secret = L && secOf(L.id);
     if (!secret) return null;
     const text = own ? JSON.stringify(own) : '';
     try {
-      await S().ntCampPatch(L.id, secret, { alr: text || null });
-      L.data = Object.assign({}, L.data, { alr: text });
+      await S().ntCampPatch(L.id, secret, { [key]: text || null });
+      L.data = Object.assign({}, L.data, { [key]: text });
       return text;
     } catch (e) {
       A().toast('세션 노트에는 못 적었다: ' + e.message);
@@ -2166,8 +2166,8 @@ window.OM_NOTES = (() => {
     pick,
     NOTES_URL,
     linked,
-    getAlr,
-    putAlr,
+    getRule,
+    putRule,
     menu,
     afterOpen,
     topBtn,

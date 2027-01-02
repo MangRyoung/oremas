@@ -1518,10 +1518,7 @@ window.OM_PHONE_UI = (() => {
    <div class="ph-slot">${canWrite() ? `<select id="cs_slot">${SLOTS.map(s => `<option ${s === (c.phase || '') ? 'selected' : ''}>${s}</option>`).join('')}</select><select id="cs_kind">${KINDS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select><select id="cs_who" ${partners.length ? '' : 'disabled'}><option value="">${partners.length ? '누구와' : '(관계 없음)'}</option>${partners.map(p => `<option>${esc(p.name)}</option>`).join('')}</select><input type="text" id="cs_note" placeholder="단서, 약속, 일정…">` : ''}
     <div class="ph-log">${log.map((x, i) => `<div class="ph-logrow"><b>${esc(x.slot)}</b><span>${esc((KINDS.find(z => z[0] === x.kind) || [])[1] || x.kind)}${x.who ? ' · ' + esc(x.who) : ''}</span>${x.note ? `<small>${esc(x.note)}</small>` : ''}${canWrite() ? `<button class="btn xs ghost" data-ph="caldel" data-i="${i}">✕</button>` : ''}</div>`).join('') || '<div class="ph-empty small">오늘 기록이 없다</div>'}</div></div>
    <div class="ph-sec">가장 좋아하는 것으로 회복 <span class="sp"></span><span class="small dim">${k.inj >= 3 ? '빈사' : k.inj >= 2 ? '중상' : k.inj === 1 ? '부상' : '건강'}${tired ? ' · 지침 ' + tired : ''}</span></div>
-   <div class="ph-rest">${RESTS.map(([kd, n, full]) => {
-     const R = K ? K.restCfg(kd) : {};
-     return `<button class="btn sm ${kd === 'long' ? 'pri' : ''}" data-ph="rest" data-k="${kd}" ${canWrite() ? '' : 'disabled'} title="${esc(full)} — HP ${esc(R.hp || '0')}${+R.revive ? ' · 부활' : ''}${+R.cure_ab ? ' · 상태 이상 치유' : ''}${+R.inj_n ? ' · 부상 ' + R.inj_n + '단계' : ''}">${n}</button>`;
-   }).join('')}</div>
+   <div class="ph-rest">${RESTS.map(([kd, n, full]) => `<button class="btn sm ${kd === 'long' ? 'pri' : ''}" data-ph="rest" data-k="${kd}" ${canWrite() ? '' : 'disabled'} title="${esc(full)} — ${K ? esc(window.OM_RESTUI.brief(kd)) : ''}">${n}</button>`).join('')}</div>
    <div class="small dim" style="padding:0 12px 6px">단계 내용은 GM 의 스킬 체크 「휴식」 탭에서 정한다 · 나와 내 포켓몬에게만</div>
    <div class="ph-sec">메모</div><div class="ph-memo"><textarea id="cs_memo" rows="4" placeholder="단서, 약속, 일정…" ${canWrite() ? '' : 'readonly'}>${esc(pd.memo || '')}</textarea>${canWrite() ? '<button class="btn xs" data-ph="memosave">저장</button>' : ''}</div>
    <div class="ph-foot"><button class="btn sm" data-ph="callog" style="width:100%">📅 일상 전체 보기 (학업 · 개인 시간 · 노가다)</button></div>`;
@@ -1922,8 +1919,7 @@ window.OM_PHONE_UI = (() => {
             const nm = RESTS.find(x => x[0] === kd);
             if (!confirm(`「${nm[1]} (${nm[2]})」 회복을 할까? — ${t ? t.name : ''} 와 소지 포켓몬`)) return;
             A().closeModal();
-            await K.applyRest(kd, [PH.tid], { by: (t ? t.name : '') + ' · 휴대폰' });
-            return open('cal');
+            return window.OM_RESTUI.solo(kd, PH.tid, (t ? t.name : '') + ' · 휴대폰', () => open('cal'));
           }
         })
     );

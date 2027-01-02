@@ -755,6 +755,20 @@
       '기다린다'
     );
   }
+  function forgetBattle() {
+    CMD = {};
+    for (const k in FAINT_SEEN) delete FAINT_SEEN[k];
+  }
+  /* 배틀 비우기. 던전 배틀이면 먼저 「던전으로 돌아가기」 창(클리어 · 숨돌리기 · 경계도)을 거쳐 비운다 (dungeon_ui retOpen) */
+  async function emptyBattle() {
+    const b = ctx().b;
+    if (b.dg) {
+      await A().ensure('dungeon');
+      if (window.OM_DG_UI.retOpen(true, forgetBattle)) return;
+    }
+    forgetBattle();
+    await A().setMany(A().emptyBattleOps(b));
+  }
   async function action(d, val) {
     const c = ctx();
     const b = c.b;
@@ -788,9 +802,7 @@
           } else if (!confirm('배틀 상태를 전부 비울까? (좌석은 남는다)')) return;
         }
         /* 10-27 망령: 시합이 있었으면 전당에 남길지 묻는 창이 비우기 확인을 겸한다 */ await clearBattleLog(b);
-        CMD = {};
-        for (const k in FAINT_SEEN) delete FAINT_SEEN[k];
-        return A().setMany(A().emptyBattleOps(b));
+        return emptyBattle();
       case 'iv':
         return A().openHatch(d.tid);
       /* 11-03 감우: 제한 시간 · 체크포인트 · 저장 */

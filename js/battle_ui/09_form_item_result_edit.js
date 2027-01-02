@@ -820,10 +820,7 @@
         const nb = ctx().b;
         if (HL && HL.worth(nb)) await HL.offer(nb, {});
       } /* 10-27 망령: 결과 정리 때도 전당에 남길지 */
-      if ($('#rsclear', md).checked) {
-        CMD = {};
-        await A().setMany(A().emptyBattleOps(b));
-      }
+      if ($('#rsclear', md).checked) await emptyBattle();
     };
     {
       const ub = $('#rsundo', md);

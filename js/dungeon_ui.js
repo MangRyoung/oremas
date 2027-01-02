@@ -1463,17 +1463,17 @@ window.OM_DG_UI = (() => {
     const level = rule.lv[AR.lvOf(rule, al)];
     return level.calm ? level.name : '';
   };
-  async function restGo(d, rk, ids, by) {
+  /* picks · want = 일행이 휴식 창에서 고른 요소들 · 누구 것을 채울지 (rest_ui.js) */
+  async function restGo(d, rk, ids, by, picks, want) {
     const K = SKU();
     if (!K || !K.applyRest) return;
-    if (rk === 'short') rk = 'mid';
     const dd = cur() || d;
-    const opt = { by, did: d.id };
+    const opt = { by, picks, want, one: 1 };
     const a0 = clamp(+dd.al || 0, 0, 100);
     const calm = alOn(d) && calmAt(dd, a0);
     if (rk === 'breath' && calm) {
-      opt.over = { hp_one: 0 };
-      opt.note = `경계도 ${a0}% — ${calm}: 숨돌리기 HP 회복이 일행 전원 1/4`;
+      opt.over = { one: '0' };
+      opt.note = `경계도 ${a0}% — ${calm}: 숨돌리기 HP 회복이 일행 전원`;
     }
     const RH = dd.revHalf;
     if (RH && rk === 'breath') opt.revOne = { tid: RH.tid || '', f: RH.f || '3/4' };
@@ -1481,83 +1481,42 @@ window.OM_DG_UI = (() => {
     await K.applyRest(rk, ids, opt);
     if (opt.revOne && opt.revOne.used) await upd({ [P0(d.id) + 'revHalf']: null });
   }
-  /* 휴식 한 단계가 무엇을 얼마나 되돌리는지 (스킬 체크 창 「휴식」 탭 설정 그대로 읽는다) */
-  function restLines(c) {
-    const amt = v => (v === 'full' ? '가득' : v);
-    const n = v => (v === 'all' ? '전부' : +v > 0 ? '+' + v : '');
-    const out = [];
-    if (c.hp && c.hp !== '0') out.push(`${+c.hp_one ? '트레이너마다 가장 다친 1체' : '모두'} HP ${amt(c.hp)}`);
-    if (+c.revive) out.push(c.revive_hp === 'full' ? '빈사도 HP 가득 일어남' : `빈사는 HP ${c.revive_hp}로 일어남`);
-    const cure = [+c.cure_ab && '상태 이상', +c.cure_sp && '상태 변화'].filter(Boolean);
-    if (cure.length) out.push(`${cure.join(' · ')} 치유`);
-    if (+c.inj_n) out.push(`트레이너 부상 ${c.inj_n}단계 회복`);
-    if (n(c.ord_n)) out.push(`4식 · 6령 ${n(c.ord_n)}`);
-    else if (+c.ord_po || +c.ord_pc) out.push(`파티 4식 +${+c.ord_po || 0} · 6령 +${+c.ord_pc || 0}`);
-    if (n(c.pot_pk_n) || n(c.pot_tr_n)) out.push(`포텐셜 횟수 ${n(c.pot_pk_n) || n(c.pot_tr_n)}`);
-    if (+c.inou) out.push('초상 능력 횟수');
-    if (c.card_n === 'reset') out.push('카드를 섞고 다시 뽑기');
-    else if (+c.card_n > 0) out.push(`카드 ${c.card_n}장`);
-    return out;
-  }
-  function restWhoHTML(tid) {
-    const t = RO().trainers[tid] || {};
-    const ms = RO().mons || {};
-    const mons = tPids(t).filter(id => ms[id]);
-    return `<div class="dgrs-who"><span class="dgw-face" style="${bgOf(A().portraitOf(t.name, t.image))}"></span><div><b>${H(t.name || '')}</b>${mons
-      .slice(0, 6)
-      .map(id => {
-        const h = monHp(ms[id]);
-        return `<span class="dgrs-m${h.dead ? ' ko' : ''}"><small>${H(ms[id].name)}</small>${hpBar(h)}<small>${h.dead ? '빈사' : Math.round((h.c / h.mx) * 100) + '%'}</small></span>`;
-      })
-      .join('')}</div></div>`;
-  }
-  async function restHere(d, rid) {
+  /* 휴식처: 무엇을 얼마나 쉬는지는 휴식 창(rest_ui.js)이 정하고, 끝나면 restDone 이 던전의 뒷일을 한다 */
+  function restHere(d, rid) {
     const r = R(d)[rid];
     if (!r || !gm()) return;
-    const K = SKU();
-    if (!K || !K.applyRest) return A().toast('휴식 기능을 불러오지 못했다');
     if (r.ru && !r.rmany) return A().toast('이 휴식처에서는 이미 쉬었다');
-    const k = rkOf(r),
-      L = party(d);
-    if (!L.length) return A().toast('쉴 일행이 없다');
-    const al = alOn(d);
-    const calm = al && calmAt(d, clamp(+d.al || 0, 0, 100));
-    const alRest = alRule(d).rest;
-    const card = ([kind, name, sub]) => {
-      const own = kind === k[0];
-      const c = Object.assign(K.restCfg(kind), kind === 'breath' && calm ? { hp_one: 0 } : null);
-      const tail = al && kind !== 'long' && alRest ? `경계도 ${AR.sgn(alRest)}` : '';
-      return `<button type="button" class="dgrs-c${own ? ' on' : ''}" data-rk="${kind}"><b>${name}</b><small>${own ? '이 휴식처의 단계' : sub}</small><ul>${restLines(
-        c
-      )
-        .map(x => `<li>${H(x)}</li>`)
-        .join('')}</ul>${tail ? `<em>${tail}</em>` : ''}</button>`;
-    };
-    const m = openWin(
-      'dgw-wide',
-      `<div class="dgw">${winHead(`${d.n || '던전'} · ${r.n || '세이프룸'}`, '휴식')}
-   <div class="dgrs-pt">${L.map(restWhoHTML).join('')}</div>
-   <div class="dgrs">${RKO.map(card).join('')}</div>
-   <p class="dgw-note">단계를 누르면 일행 ${L.length}명이 바로 쉰다.${r.rmany ? '' : ' 이 휴식처는 한 번만 쓸 수 있다.'} 회복하는 양은 스킬 체크 창 「휴식」 탭에서 바꾼다.</p></div>`
-    );
-    m.querySelectorAll('[data-rk]').forEach(
-      b =>
-        (b.onclick = async () => {
-          A().closeModal();
-          let rk = b.dataset.rk;
-          /* 11-04 망령 「30 이하일 때 보너스는 회복 단계를 올려 주자」 · 휴식 경계도 −10 */ {
-            const gx = await gimEvent('rest', { rid });
-            if (gx.restDown) {
-              const OR = ['breath', 'mid', 'long'];
-              const i = OR.indexOf(rk === 'short' ? 'mid' : rk);
-              if (i >= 0) rk = OR[clamp(i - gx.restDown, 0, OR.length - 1)];
-            }
-          }
-          await restGo(d, rk, L, `${d.n || '던전'} · ${r.n || '세이프룸'}`);
-          if (alOn(d) && rk !== 'long') await alAdd(alRest, '휴식');
-          if (!r.rmany) await upd({ [P0(d.id) + 'r/' + rid + '/ru']: 1 });
-        })
-    );
+    const alRest = alOn(d) ? alRule(d).rest : 0;
+    window.OM_RESTUI.start({
+      ids: party(d),
+      by: `${d.n || '던전'} · ${r.n || '세이프룸'}`,
+      kind: rkOf(r)[0],
+      where: '이 휴식처의 단계',
+      calm: alOn(d) && !!calmAt(d, clamp(+d.al || 0, 0, 100)),
+      tail: kind => (kind !== 'long' && alRest ? `경계도 ${AR.sgn(alRest)}` : ''),
+      dg: { did: d.id, rid, after: 'room' }
+    });
+  }
+  /* 11-04 망령: 던전 기믹이 휴식을 몇 단계 낮추면 그 단계에서 고를 수 있는 것만, 그 단계의 개수까지 */
+  async function restLower(rk, rid, picks) {
+    const gx = await gimEvent('rest', { rid });
+    if (!gx.restDown) return { rk, picks };
+    const ladder = ['breath', 'mid', 'long'];
+    const low = ladder[clamp(ladder.indexOf(rk) - gx.restDown, 0, ladder.length - 1)];
+    const RR = window.OM_RESTRULE;
+    const stage = SKU().restStage(low);
+    const can = RR.listOf(stage, 'pick').map(x => x.k);
+    return { rk: low, picks: picks.filter(k => can.includes(k)).slice(0, RR.need(stage)) };
+  }
+  /* 휴식이 정해졌을 때 (rest_ui 가 부른다). a.dg.after = room 휴식처 · battle 배틀 뒤 숨돌리기(경계도 · 쉼 표시 없음) */
+  async function restDone(a, picks, want) {
+    const { did, rid, after } = a.dg;
+    const d = all()[did] && Object.assign({}, all()[did], { id: did });
+    if (!d || after !== 'room') return restGo(d || { id: did }, a.kind, a.ids, a.by, picks, want);
+    const got = await restLower(a.kind, rid, picks);
+    await restGo(d, got.rk, a.ids, a.by, got.picks, want);
+    if (alOn(d) && got.rk !== 'long') await alAdd(alRule(d).rest, '휴식');
+    if (!(R(d)[rid] || {}).rmany) await upd({ [P0(did) + 'r/' + rid + '/ru']: 1 });
   }
   function side(d, isGm, al, lv) {
     const rs = R(d),
@@ -3639,7 +3598,7 @@ window.OM_DG_UI = (() => {
       el.className = 'dg-ret';
       el.textContent = '⛩ 던전으로 돌아가기';
       el.title = '배틀을 마치고 던전 방으로 (결과 정리 · 클리어 표시)';
-      el.onclick = retOpen;
+      el.onclick = () => retOpen();
       document.body.append(el);
     }
   }
@@ -3654,14 +3613,14 @@ window.OM_DG_UI = (() => {
   async function alSave(where, own, did) {
     if (where === 'one') return upd({ [P0(did) + 'alr']: own });
     const N = window.OM_NOTES;
-    const sent = N && N.putAlr ? await N.putAlr(own) : null;
+    const sent = N && N.putRule ? await N.putRule('alr', own) : null;
     return upd(sent == null ? { alr: own } : { alr: own, alrNt: sent });
   }
   /* 세션 노트 설정에서 「모든 던전」 규칙을 고쳤으면 받아 온다 — 지난번에 본 글(alrNt)과 달라졌을 때만 쓴다 */
   async function alPull() {
     const N = window.OM_NOTES;
-    if (!gm() || !N || !N.getAlr) return;
-    const text = await N.getAlr();
+    if (!gm() || !N || !N.getRule) return;
+    const text = await N.getRule('alr');
     if (text == null || text === (D0().alrNt || '')) return;
     await upd({ alr: AR.clean(text), alrNt: text });
   }
@@ -3692,10 +3651,12 @@ window.OM_DG_UI = (() => {
     });
     alPull();
   }
-  function retOpen() {
+  /* 01-03 망령 「야생 배틀 클리어할 때 정리하고 전당보내고 배틀 비우기 해버리면 숨돌리기 처리가 안되는 것 같은데」:
+     던전 배틀을 비우려 하면 battle_ui 가 비우기 대신 이 창을 연다(clear — 돌아가면서 배틀도 비운다, onEmpty = 배틀 쪽 뒷정리). 창을 열었으면 true */
+  function retOpen(clear, onEmpty) {
     const d = cur(),
       b = ST().state.battle || {};
-    if (!d || !b.dg) return;
+    if (!gm() || !d || !b.dg || b.dg.did !== d.id || (clear && !b.started)) return false;
     const rid0 = b.dg.rid,
       r = R(d)[rid0] || {};
     const MS = Object.values(b.mons || {});
@@ -3706,6 +3667,7 @@ window.OM_DG_UI = (() => {
       lose = !win && mine.length > 0 && mine.every(dead);
     const res = !!b.resultAt;
     const al = alOn(d);
+    const al0 = clamp(+d.al || 0, 0, 100); /* 숨돌리기의 「고요」는 이긴 · 진 값을 더하기 전 경계도로 */
     const aw = awOf(d, r),
       alo = aloOf(d, r);
     const pick = win ? 'w' : lose ? 'l' : 'n';
@@ -3728,9 +3690,9 @@ window.OM_DG_UI = (() => {
    <div class="dgrt ${pick}"><b>${head}</b><small>${win || lose ? '' : '도망 · 포획 · 중단이면 이대로 돌아가도 된다. '}${res ? '결과 정리를 마쳐서 HP 와 상태가 시트에 남았다.' : 'HP 와 상태를 시트에 남기려면 결과 정리를 먼저 한다.'}</small>
     <div class="dgrt-ms"><div>${mine.map(monChip).join('')}</div><div>${foes.map(monChip).join('')}</div></div></div>
    ${check('dgRetClr', win, false, `「${H(name)}」 클리어 표시`, '이 방의 야생 기척을 없앤다')}
-   ${check('dgRetBr', (win || lose) && r.t !== 'boss', !res, '배틀 뒤 숨돌리기', res ? restLines(SKU().restCfg('breath')).join(' · ') : '결과 정리를 한 뒤에 쓸 수 있다')}
+   ${check('dgRetBr', (win || lose) && r.t !== 'boss', !res, '배틀 뒤 숨돌리기', res ? window.OM_RESTUI.brief('breath') : '결과 정리를 한 뒤에 쓸 수 있다')}
    ${al ? `<section class="dgw-sec"><div class="dgw-h"><b>경계도</b><small>지금 ${clamp(+d.al || 0, 0, 100)}%</small></div><div class="dgrt-al">${AL_OPT.map(([v, x, a]) => `<button type="button" data-ral="${v}"><b>${x}</b><small>${a ? sgn(a) : '변화 없음'}</small></button>`).join('')}<label>올릴 값<input type="number" id="dgRetAlN"></label></div></section>` : ''}
-   <footer class="dgw-foot"><span></span><button type="button" class="dgw-b${res ? '' : ' go'}" id="dgRetRes">${res ? '결과 정리 다시' : '결과 정리 먼저'}</button><button type="button" class="dgw-b${res ? ' go' : ''}" id="dgRetGo">던전으로</button></footer></div>`
+   <footer class="dgw-foot"><span></span>${clear ? '<button type="button" class="dgw-b" id="dgRetRaw">던전 처리 없이 비우기</button>' : ''}<button type="button" class="dgw-b${res ? '' : ' go'}" id="dgRetRes">${res ? '결과 정리 다시' : '결과 정리 먼저'}</button><button type="button" class="dgw-b${res ? ' go' : ''}" id="dgRetGo">${clear ? '비우고 던전으로' : '던전으로'}</button></footer></div>`
     );
     const num = m.querySelector('#dgRetAlN');
     let ak = al ? pick : 'n';
@@ -3744,45 +3706,51 @@ window.OM_DG_UI = (() => {
       alPick(ak);
       m.querySelectorAll('[data-ral]').forEach(b => (b.onclick = () => alPick(b.dataset.ral)));
     }
+    if (clear)
+      m.querySelector('#dgRetRaw').onclick = async () => {
+        A().closeModal();
+        onEmpty();
+        await A().setMany(A().emptyBattleOps(b));
+      };
     m.querySelector('#dgRetRes').onclick = () => {
       A().closeModal();
       try {
         window.OM_BATTLE_UI.action({ act: 'result' });
       } catch (e) {}
+      const then = document.getElementById('rsclear');
+      if (clear && then) then.checked = true; /* 비우려던 길이면 정리한 뒤 이 창으로 다시 온다 */
     };
     m.querySelector('#dgRetGo').onclick = async () => {
       const clr = m.querySelector('#dgRetClr').checked;
       const an = num ? Math.round(+num.value || 0) : 0;
+      const breath = m.querySelector('#dgRetBr').checked && res;
       A().closeModal();
       const now = ST().state.battle || b;
-      await A().setMany([...A().carryOps(now), ...A().coBackOps(now), [['battle', 'done'], 1]]);
+      if (clear) onEmpty();
+      await A().setMany([...A().carryOps(now), ...(clear ? A().emptyBattleOps(now) : [...A().coBackOps(now), [['battle', 'done'], 1]])]);
       if (clr && R(d)[rid0]) await upd({ [P0(d.id) + 'r/' + rid0 + '/c']: 1 });
-      /* 11-05 망령 「배틀이 끝나면 숨돌리기 하나 줘」: 결과 정리 뒤(시트 HP 기준) · 휴식 경계도 −10 은 없음 · 경계도 30 미만이면 한 단계 위(세이프룸과 같음) */
-      {
-        const br = m.querySelector('#dgRetBr');
-        if (br && br.checked && res) {
-          const K = SKU();
-          if (K && K.applyRest) {
-            try {
-              await restGo(d, 'breath', party(d), `${d.n || '던전'} · 배틀 뒤`);
-            } catch (e) {
-              console.warn('배틀 뒤 숨돌리기', e);
-            }
-          }
-        }
-      }
       if (al && ak !== 'n' && an) await alAdd(an, ak === 'w' ? '배틀 승리' : '배틀 패배');
       if (ak === 'w' || ak === 'l')
         try {
           await gimEvent(ak === 'w' ? 'win' : 'lose', {});
         } catch (e) {}
-      await A().set(['battle', 'dg'], null);
+      if (!clear) await A().set(['battle', 'dg'], null);
       await A().set(['scene'], 'rp');
       notice(`⛩ ${ro(d.n || '던전')} 돌아왔다${clr ? ` — 「${r.n || ty(r.t).k}」 클리어` : ''}`);
       try {
         A().goView('rp');
       } catch (e) {}
+      /* 11-05 망령 「배틀이 끝나면 숨돌리기 하나 줘」: 결과 정리 뒤(시트 HP 기준) · 휴식 경계도 −10 은 없음 · 경계도 30 미만이면 한 단계 위(세이프룸과 같음) */
+      if (breath)
+        await window.OM_RESTUI.begin({
+          kind: 'breath',
+          ids: party(d),
+          by: `${d.n || '던전'} · 배틀 뒤`,
+          dg: { did: d.id, rid: rid0, after: 'battle' },
+          calm: alOn(d) && !!calmAt(d, al0)
+        });
     };
+    return true;
   }
 
   /* 지도 연계 (10-26 망령): 지도 장소에 던전을 걸어 두고 그 핀에서 바로 진입 — rp_ui 의 지도 메뉴가 부른다 */
@@ -3959,6 +3927,8 @@ window.OM_DG_UI = (() => {
     wildDrop,
     alFoe,
     gimEvent,
+    retOpen,
+    restDone,
     gimNorm,
     render,
     rpSync,

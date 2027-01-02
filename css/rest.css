@@ -1,0 +1,122 @@
+/* 휴식 창 (js/rest_ui.js) — 단계 고르기 · 함께 고르기 · 늘 보이는 단추. 던전 창(dg_win.css)과 같은 결, 빛깔은 테마 것 */
+html:not(#_) :is(.rst,#restPill){--da:var(--yel2,#f0c84a);--soft:color-mix(in srgb,var(--fg) 6%,transparent);--edge:color-mix(in srgb,var(--fg) 16%,transparent);font-synthesis:none}
+html:not(#_) .modal.rst-modal{width:min(960px,100%);padding:0;overflow:auto}
+html:not(#_) .rst{display:flex;flex-direction:column;gap:14px;padding:18px 20px 20px;color:var(--fg);font-size:14px;line-height:1.5}
+html:not(#_) .rst.rst-tab{padding:4px 0 0}
+html:not(#_) .rst :is(button,h2,h3,p,b,small,span,em,i,label,q,strong,summary){letter-spacing:normal;word-spacing:normal;text-transform:none;text-shadow:none;font-style:normal}
+html:not(#_) .rst :is(p,h3,ul){margin:0}
+html:not(#_) .rst [hidden]{display:none}
+html:not(#_) .rst button:focus-visible{outline:2px solid var(--da);outline-offset:2px}
+html:not(#_) .rst-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0;padding:0;border:0;background:none}
+html:not(#_) .rst-top small{display:block;margin-bottom:2px;font-size:12.5px;font-weight:600;color:var(--da)}
+html:not(#_) .rst-top h2{margin:0;padding:0;border:0;background:none;color:var(--fg);font-size:22px;line-height:1.3;word-break:keep-all}
+html:not(#_) .rst-x{flex:none;width:40px;height:40px;margin:-6px -8px 0 0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:17px;opacity:.7;cursor:pointer}
+html:not(#_) .rst-x:hover{background:var(--soft);opacity:1}
+html:not(#_) .rst-b{min-height:42px;padding:0 18px;border:1px solid var(--edge);border-radius:10px;background:var(--soft);color:var(--fg);font:600 14px/1.2 inherit;font-family:inherit;white-space:nowrap;cursor:pointer}
+html:not(#_) .rst-b:hover{border-color:var(--da)}
+html:not(#_) .rst-b.on{border-color:var(--da);color:var(--da)}
+html:not(#_) .rst-b.go{border-color:var(--da);background:var(--da);color:#111}
+html:not(#_) .rst-b:disabled{opacity:.35;cursor:default}
+html:not(#_) .rst-foot{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;gap:10px;margin:0 -20px -20px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--edge);background:linear-gradient(var(--panel),var(--panel)),var(--bg2,#141414)}
+html:not(#_) .rst-foot>span{flex:1;min-width:0;font-size:13px;color:var(--fg2);word-break:keep-all}
+html:not(#_) .rst-ck{display:flex;align-items:center;gap:9px;font-size:13.5px;cursor:pointer}
+html:not(#_) .rst-ck input{width:18px;height:18px;margin:0;accent-color:var(--da)}
+
+/* 일행 */
+html:not(#_) .rst-pt{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 16px}
+html:not(#_) .rst-who{display:flex;gap:12px;min-width:0}
+html:not(#_) .rst-who>div{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+html:not(#_) .rst-who>div>b{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:15px}
+html:not(#_) .rst-who b small{padding:1px 7px;border-radius:6px;background:var(--edge);font-size:11.5px;font-weight:600}
+html:not(#_) .rst-who b small.ok{background:#2f9e62;color:#fff}
+html:not(#_) .rst-who b small.inj{background:#b9482f;color:#fff}
+html:not(#_) .rst-face{display:flex;flex:0 0 56px;align-items:center;justify-content:center;height:68px;border-radius:10px;background:var(--soft) top center/cover no-repeat;font-size:20px;font-weight:700}
+html:not(#_) .rst-face.xs{flex-basis:26px;width:26px;height:26px;border-radius:50%;font-size:12px}
+html:not(#_) .rst-face.gm{background:var(--da);color:#111;font-size:10.5px}
+html:not(#_) .rst-mon{display:grid;grid-template-columns:minmax(0,1fr) 64px 36px;gap:0 6px;align-items:center}
+html:not(#_) .rst-mon small{overflow:hidden;font-size:12.5px;color:var(--fg2);text-overflow:ellipsis;white-space:nowrap}
+html:not(#_) .rst-mon small.st{grid-column:1/-1;color:#e5834a}
+html:not(#_) .rst-mon em{font-size:12.5px;text-align:right}
+html:not(#_) .rst-mon.ko{color:#e5686c}
+html:not(#_) .rst-hp{display:block;height:7px;overflow:hidden;border-radius:4px;background:var(--edge)}
+html:not(#_) .rst-hp i{display:block;height:100%;border-radius:4px;background:#3fb573}
+html:not(#_) .rst-hp.mid i{background:#e0a52e}
+html:not(#_) .rst-hp.low i{background:#dd4f4f}
+html:not(#_) .rst-who q{align-self:flex-start;margin-top:3px;padding:5px 10px;border-radius:3px 10px 10px 10px;background:var(--edge);font-size:13px;quotes:none;word-break:break-word}
+
+/* GM: 단계 고르기 */
+html:not(#_) .rst-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+html:not(#_) .rst-k{display:flex;flex-direction:column;gap:2px;padding:14px;border:2px solid var(--edge);border-radius:14px;background:var(--soft);color:var(--fg);font-family:inherit;font-size:13px;line-height:1.45;text-align:left;cursor:pointer}
+html:not(#_) .rst-k:hover{border-color:var(--da)}
+html:not(#_) .rst-k[aria-pressed=true]{border-color:var(--da);box-shadow:inset 0 0 0 1px var(--da)}
+html:not(#_) .rst-k>b{font-size:17px}
+html:not(#_) .rst-k>small{font-size:12.5px;color:var(--mute)}
+html:not(#_) .rst-k[aria-pressed=true]>small{color:var(--da)}
+html:not(#_) .rst-k ul{display:flex;flex-direction:column;gap:3px;margin:8px 0 0;padding:0 0 0 15px;word-break:keep-all}
+html:not(#_) .rst-k strong{margin-top:10px;font-size:13px;color:var(--da)}
+html:not(#_) .rst-k ul.rst-pk{flex-flow:row wrap;gap:4px;margin-top:5px;padding:0;list-style:none}
+html:not(#_) .rst-k ul.rst-pk li{padding:1px 8px;border-radius:6px;background:var(--edge);font-size:12px}
+html:not(#_) .rst-k ul.rst-pk li::before{content:none}
+html:not(#_) .rst-k em{margin-top:auto;padding-top:10px;color:var(--fg2)}
+html:not(#_) .rst-edit>summary{padding:8px 0;font-size:14px;font-weight:600;cursor:pointer}
+html:not(#_) .rst-edit[open]>summary{margin-bottom:6px}
+html:not(#_) .rst-tabtop{display:flex;align-items:center;gap:14px}
+html:not(#_) .rst-tabtop p{flex:1;font-size:13px;color:var(--fg2);word-break:keep-all}
+
+/* 함께 고르기 */
+html:not(#_) .rst-say{display:flex;gap:8px;margin:0}
+html:not(#_) .rst-say input{flex:1;min-width:0;height:42px;min-height:0;margin:0;padding:0 13px;border:1px solid var(--edge);border-radius:10px;background:transparent;box-shadow:none;color:var(--fg);font-family:inherit;font-size:14px}
+html:not(#_) .rst-base{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px}
+html:not(#_) .rst-base:empty,html:not(#_) .rst-shares:empty{display:none}
+html:not(#_) .rst-base span{padding:3px 10px;border-radius:7px;background:var(--soft)}
+html:not(#_) .rst h3{padding:0;border:0;background:none;color:var(--fg);font-size:16px;font-weight:600;line-height:1.4}
+html:not(#_) .rst-cnt b{font-size:21px;color:var(--da)}
+html:not(#_) .rst-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+html:not(#_) .rst-opt{display:flex;flex-direction:column;gap:3px;min-width:0;padding:11px 13px;border:2px solid var(--edge);border-radius:12px;background:var(--soft);color:var(--fg);font-family:inherit;font-size:13px;line-height:1.45;text-align:left;cursor:pointer}
+html:not(#_) .rst-opt:hover:enabled{border-color:var(--da)}
+html:not(#_) .rst-opt[aria-pressed=true]{border-color:var(--da);background:color-mix(in srgb,var(--da) 16%,transparent)}
+html:not(#_) .rst-opt:disabled{cursor:default}
+html:not(#_) .rst-opt:disabled[aria-pressed=false]{opacity:.5}
+html:not(#_) .rst-opt>span{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px}
+html:not(#_) .rst-opt b{font-size:15px;word-break:keep-all}
+html:not(#_) .rst-opt p{word-break:keep-all}
+html:not(#_) .rst-opt small{margin-top:auto;padding-top:3px;font-size:12.5px;color:var(--fg2)}
+html:not(#_) .rst-shares{display:flex;flex-direction:column;gap:12px}
+html:not(#_) .rst-share{padding:11px 13px 13px;border-radius:12px;background:var(--soft)}
+html:not(#_) .rst-share h3{margin-bottom:8px;font-size:15px}
+html:not(#_) .rst-share h3 small{font-size:12.5px;font-weight:400;color:var(--fg2);word-break:keep-all}
+html:not(#_) .rst-share>div{display:flex;flex-wrap:wrap;gap:7px}
+html:not(#_) .rst-chip{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 11px 4px 7px;border:1px solid var(--edge);border-radius:10px;background:transparent;color:var(--fg);font-family:inherit;line-height:1.3;text-align:left;cursor:pointer}
+html:not(#_) .rst-chip:disabled{cursor:default}
+html:not(#_) .rst-chip:hover:enabled{border-color:var(--da)}
+html:not(#_) .rst-chip.auto{border-style:dashed;border-color:var(--da)}
+html:not(#_) .rst-chip.on{border-color:var(--da);background:color-mix(in srgb,var(--da) 18%,transparent)}
+html:not(#_) .rst-chip :is(b,small){display:block}
+html:not(#_) .rst-chip b{font-size:13.5px}
+html:not(#_) .rst-chip small{font-size:12px;color:var(--fg2)}
+html:not(#_) .rst-chip em{font-size:13px;font-weight:700;color:var(--da);white-space:nowrap}
+
+/* 논의가 열려 있는 동안 어느 탭에서나 보이는 단추 */
+html:not(#_) #restPill{position:fixed;left:50%;top:calc(var(--rst-top,58px) + env(safe-area-inset-top,0px));z-index:61;display:flex;align-items:center;gap:10px;min-height:42px;margin:0;padding:0 18px;border:2px solid var(--da);border-radius:21px;background:var(--bg2,#141414);box-shadow:0 4px 16px rgba(0,0,0,.45);color:var(--fg);font-family:inherit;white-space:nowrap;translate:-50% 0;cursor:pointer}
+/* 창을 열어 둔 동안에는 창 위에 겹치지 않게 숨는다 — 「던전으로 돌아가기」 단추도 */
+body:has(.modalbg) :is(#restPill,.dg-ret):not(#_){display:none}
+html:not(#_) #restPill b{font-size:14.5px}
+html:not(#_) #restPill small{font-size:13px;color:var(--da)}
+html:not(#_) #restPill.hot{background:var(--da);color:#111}
+html:not(#_) #restPill.hot small{color:#111}
+
+@media(max-width:760px){
+ html:not(#_) .rst{gap:12px;padding:14px 14px 16px}
+ html:not(#_) .rst-kinds{grid-template-columns:1fr}
+ html:not(#_) .rst-k[aria-pressed=false]{padding:10px 14px}
+ html:not(#_) .rst-k[aria-pressed=false]>:not(b,small){display:none}
+ html:not(#_) .rst-opts{grid-template-columns:1fr 1fr;gap:8px}
+ html:not(#_) .rst-opt{padding:9px 10px}
+ html:not(#_) .rst-pt{grid-template-columns:1fr}
+ html:not(#_) .rst-face:not(.xs){flex-basis:44px;height:54px}
+ html:not(#_) .rst-foot{flex-wrap:wrap;margin:0 -14px -16px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+ html:not(#_) .rst-foot>span{flex:1 1 100%}
+ html:not(#_) .rst-foot>.rst-b{flex:1;padding:0 8px}
+ html:not(#_) .rst-tabtop{flex-wrap:wrap}
+ html:not(#_) .rst-tabtop p{flex:1 1 100%}
+}

@@ -1,0 +1,48 @@
+/* 휴식 회복 요소 고치는 칸 (js/rest_rule.js) — 웹툴 · 세션 노트가 같이 쓴다. 칸 이름은 모두 rr- */
+html:not(#_) .rr{--rl:var(--edge,var(--line2,var(--line,#555)));--rd:var(--fg2,var(--mute,inherit));--ra:var(--da,var(--yel2,var(--acc,#f0c84a)));display:block;container-type:inline-size;font-size:13px;line-height:1.45;color:var(--fg,inherit)}
+html:not(#_) .rr *{box-sizing:border-box}
+html:not(#_) .rr :is(button,b,small,p,span,output){letter-spacing:normal;text-transform:none;text-shadow:none;font-style:normal}
+html:not(#_) .rr button{min-height:0;border:1px solid var(--rl);background:transparent;color:inherit;font-family:inherit;cursor:pointer}
+html:not(#_) .rr button:focus-visible{outline:2px solid var(--ra);outline-offset:1px}
+html:not(#_) .rr nav{display:none;gap:6px;margin:0 0 10px;padding:0;border:0;background:none}
+html:not(#_) .rr nav button{flex:1;padding:9px 4px;border-radius:9px;font-size:13.5px;font-weight:600}
+html:not(#_) .rr nav button[aria-pressed=true]{border-color:var(--ra);box-shadow:inset 0 0 0 1px var(--ra)}
+html:not(#_) .rr .rr-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+html:not(#_) .rr section{min-width:0;margin:0;padding:12px 13px 6px;border:1px solid var(--rl);border-radius:12px;background:none}
+html:not(#_) .rr header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-height:40px;margin:0;padding:0;border:0;background:none}
+html:not(#_) .rr header :is(b,small){display:block}
+html:not(#_) .rr header b{font-size:16px}
+html:not(#_) .rr header small{font-size:12px;color:var(--rd)}
+html:not(#_) .rr header button{flex:none;padding:4px 9px;border-radius:7px;font-size:12px}
+html:not(#_) .rr [hidden]{display:none}
+html:not(#_) .rr .rr-n{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:14px;font-weight:600}
+html:not(#_) .rr .rr-s{display:inline-flex;align-items:center;border:1px solid var(--rl);border-radius:8px;overflow:hidden}
+html:not(#_) .rr .rr-s button{width:36px;height:34px;padding:0;border:0;border-radius:0;font-size:17px;line-height:1}
+html:not(#_) .rr .rr-s output{min-width:34px;font-size:16px;font-weight:700;text-align:center}
+html:not(#_) .rr .rr-n.mod .rr-s{border-color:#ffb02e;box-shadow:0 0 0 1px #ffb02e}
+html:not(#_) .rr p{min-height:38px;margin:5px 0 4px;font-size:12.5px;color:var(--rd);word-break:keep-all}
+html:not(#_) .rr p.warn{color:#e5834a}
+html:not(#_) .rr ul{margin:0;padding:0;list-style:none}
+html:not(#_) .rr li{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--rl) 60%,transparent)}
+html:not(#_) .rr li::before{content:none}
+html:not(#_) .rr li>b{flex:1 1 112px;min-width:0;font-size:13.5px;word-break:keep-all}
+html:not(#_) .rr li.mod>b::after{content:'';display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:#ffb02e;vertical-align:2px}
+html:not(#_) .rr li[data-on=off]>b{opacity:.55}
+html:not(#_) .rr .rr-m{display:inline-flex;flex:none;border:1px solid var(--rl);border-radius:8px;overflow:hidden}
+html:not(#_) .rr .rr-m button{padding:6px 8px;border:0;border-radius:0;font-size:12px;white-space:nowrap;color:var(--rd)}
+html:not(#_) .rr .rr-m button+button{border-left:1px solid var(--rl)}
+html:not(#_) .rr .rr-m button[aria-pressed=true]{background:color-mix(in srgb,var(--fg,currentColor) 16%,transparent);color:var(--fg,inherit);font-weight:700}
+html:not(#_) .rr .rr-m button[data-rr-mode=pick][aria-pressed=true]{background:var(--ra);color:#111}
+html:not(#_) .rr .rr-f{display:flex;flex:1 1 100%;flex-wrap:wrap;gap:6px}
+html:not(#_) .rr li[data-on=off] .rr-f{display:none}
+html:not(#_) .rr .rr-f>*{flex:1 1 110px;min-width:0;width:auto;height:34px;min-height:0;margin:0;padding:0 8px;border:1px solid var(--rl);border-radius:8px;background-color:transparent;box-shadow:none;color:var(--fg,inherit);font-family:inherit;font-size:13px}
+html:not(#_) .rr .rr-f option{background:var(--bg2,#1b1b1f);color:var(--fg,#eee)}
+@container (max-width:760px){
+ html:not(#_) .rr nav{display:flex}
+ html:not(#_) .rr .rr-g{grid-template-columns:1fr}
+ html:not(#_) .rr section{display:none}
+ html:not(#_) .rr[data-rr-on=long] [data-rr-st=long],html:not(#_) .rr[data-rr-on=mid] [data-rr-st=mid],html:not(#_) .rr[data-rr-on=breath] [data-rr-st=breath]{display:block}
+ html:not(#_) .rr p{min-height:0}
+ html:not(#_) .rr .rr-m button{padding:9px 11px;font-size:13px}
+ html:not(#_) .rr .rr-f>*{height:40px;font-size:14px}
+}

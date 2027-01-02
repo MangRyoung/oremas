@@ -12,7 +12,7 @@
    장면(offer.scene): rp = 동행 포켓몬 · field = 필드 포켓몬 · solo = 트레이너만 (11-01) — 포켓몬 없이 2d6 + 자질(± 상황 · GM 이 인정한 「기타」 적합 +1). 종족값 · 타입 · 기술 · 특성 적합 없음, 커버 없음. 초상 능력은 그대로.
    누가 굴리나(offer.who, 11-01): all = 전원 각자 (기본 · 예전 제시) · rep = 대표 1명 — 대상 중 누구든 한 명(또는 GM 이 그 사람 대신)이 먼저 굴리면 그 결과가 모두의 결과.
          다른 사람은 굴리지 못하고 「대표 ○○ 가 굴렸다」를 본다. 실패 단계 · 패널티 · 경계도는 굴린 대표에게만 한 번. 던전 방 체크(대표 고르기 · 일행 전원에게 대표 1명)는 rep.
-   상태: state.skill = {cfg, rest:{long,mid,short,breath}, presets:[], penPresets:[], offer, trainers:{tid:{myosu,sup,inj 0~3,comp:[mid]}}, res:{tid:{...}}, hist:[]} */
+   상태: state.skill = {cfg, rest:{long,mid,breath 기본과 다른 칸만 — rest_rule.js}, restAsk 휴식 논의(rest_ui.js), presets:[], penPresets:[], offer, trainers:{tid:{myosu,sup,inj 0~3,comp:[mid]}}, res:{tid:{...}}, hist:[]} */
 'use strict';
 window.OM_SKILL_UI = (() => {
   const A = () => window.OM_APP,
@@ -100,82 +100,6 @@ window.OM_SKILL_UI = (() => {
     stepFail: 1,
     cards: { deck: '', c1: '', c2: '', c3: '' }
   };
-  const KINDS = [
-    ['long', '긴 휴식', '대대적'],
-    ['mid', '중간 휴식', '반쯤'],
-    ['breath', '숨돌리기', '가벼움']
-  ]; /* 11-12 03:31 망령: 짧은 휴식 없앰 (옛 short 는 applyRest 가 mid 로) */ /* 10-28 망령: 중간 휴식 추가 */
-  /* inou = 초상 능력 횟수 회복 · inj_n = 상태 단계 회복 (10-29 망령: 긴 2 · 중간 · 짧은 1 · 숨돌리기 0 → 11-12 03:28 짧은 0) · 숨돌리기는 11-12 부터 빈사를 일으키지 않는다 (revive 0) */
-  const REST0 = {
-    long: {
-      hp: 'full',
-      revive: 1,
-      revive_hp: 'full',
-      cure_ab: 1,
-      cure_sp: 1,
-      pot_pk_n: 'all',
-      ord_n: 'all',
-      pot_tr_n: 'all',
-      inou: 1,
-      inj_n: 2,
-      key_n: '0',
-      card_n: 'reset'
-    },
-    /* 10-28 망령 「짧은 휴식이 저 정도고 긴 휴식이 전부면 중간 휴식은 적절하게」 — 전원 HP 1/2 · 빈사는 HP 1/4 · 상태 회복 · 파티 4식 2 · 6령 3 · 포텐셜 1씩 */
-    mid: {
-      hp: '1/2',
-      hp_one: 0,
-      revive: 1,
-      revive_hp: '1/4',
-      cure_ab: 1,
-      cure_sp: 1,
-      pot_pk_n: '1',
-      ord_n: '0',
-      ord_po: 2,
-      ord_pc: 3,
-      pot_tr_n: '1',
-      inou: 1,
-      inj_n: 1,
-      key_n: '0',
-      card_n: '2'
-    },
-    /* 10-28 망령(시뮬 맞춤): 짧은 휴식 = 전원 HP 1/4 · 빈사는 HP 1 · 상태 회복 · 파티 전체 4식 1 · 6령 1 / 11-05 03:11 망령 「짧은 휴식에 상태 이상을 빼자」: 상태 이상(독 · 화상 · 마비 · 잠듦 · 얼음)은 고치지 않는다 — 은열쇠 「정화」 몫. 상태 변화는 그대로 고침 */
-    short: {
-      hp: '1/4',
-      hp_one: 1,
-      revive: 1,
-      revive_hp: '1',
-      cure_ab: 0,
-      cure_sp: 1,
-      pot_pk_n: '0',
-      ord_n: '0',
-      ord_po: 1,
-      ord_pc: 1,
-      pot_tr_n: '0',
-      inou: 1,
-      inj_n: 0,
-      key_n: '0',
-      card_n: '0'
-    } /* 11-12 03:28 망령: 짧은 휴식 = 트레이너마다 가장 다친 1체 HP 1/4 · 상태 단계 회복 없음 (「붕대와 진통제」 · 「기운 북돋우기」 몫을 뺏지 않게) */,
-    /* 10-28 22시 망령: 숨돌리기 = 가장 다친 1체 HP 1/4 + 파티 6령 1 / 11-05 03:30 트레이너마다 가장 다친 1체 · 던전 배틀이 끝나면 숨돌리기 (dungeon_ui 돌아가기 창) / 11-05 03:16 망령 「숨돌리기에 6령을 주지 말고, 대신 부활 HP 1」: 6령 없음 · 빈사는 HP 1 로 */
-    breath: {
-      hp: '1/4',
-      hp_one: 1,
-      revive: 1,
-      revive_hp: '1',
-      cure_ab: 0,
-      cure_sp: 0,
-      pot_pk_n: '0',
-      ord_n: '0',
-      ord_po: 0,
-      ord_pc: 0,
-      pot_tr_n: '0',
-      inou: 0,
-      inj_n: 0,
-      key_n: '0',
-      card_n: '0'
-    }
-  }; /* 11-01 은열쇠: card_n = 휴식 박자 드로우 (긴 = 손패 · 버린 카드를 섞고 다시 · 중간 2 · 짧은 1 · 숨돌리기 0). key_n(예전 은열쇠 자원)은 끔 */
   /* 체크 제시 예시 (자주 쓰는 모양). 「저장」으로 내 것을 더할 수 있다 */
   const EX = [
     {
@@ -259,12 +183,12 @@ window.OM_SKILL_UI = (() => {
   ];
   const d6 = () => 1 + Math.floor(Math.random() * 6);
   const st = () => A().ST.state.skill || {};
+  const RR = () => window.OM_RESTRULE;
   const cfg = () => {
     const c = Object.assign({}, CFG0, st().cfg || {});
     c.cards = Object.assign({}, CFG0.cards, c.cards || {});
     return c;
   };
-  const restCfg = k => Object.assign({}, REST0[k] || REST0.long, (st().rest || {})[k] || {});
   const trs = () => Object.assign({}, (A().ST.state.roster || {}).trainers || {});
   const mons = () => (A().ST.state.roster || {}).mons || {};
   const bmons = () => {
@@ -1054,6 +978,16 @@ window.OM_SKILL_UI = (() => {
   }
 
   /* ===== 휴식 ===== */
+  /* 지금 몸 상태 (배틀 중이면 배틀 쪽): {c 남은 HP, mx, dead, ab 걸린 상태 이상, sp 상태 변화} */
+  function vitals(mid) {
+    const b = bmOf(mid);
+    const m = b || mons()[mid];
+    const c = HP(m, !!b);
+    const S0 = (b ? m.states : m.sheetStates) || {};
+    const on = Object.keys(S0).filter(k => S0[k] && k !== 'Dead');
+    const abn = k => !!(sdb()[k] || {}).abn;
+    return { c: Math.max(0, c), mx: m.hp.max, dead: c <= 0 || !!S0.Dead, ab: on.filter(abn).map(stKo), sp: on.filter(k => !abn(k)).map(stKo) };
+  }
   /* 01-03 망령 「던전 배틀 중에선 휴식하기전엔 포켓몬의 1/시도 회복안되는걸로」: 쓴 【N/시】 — 포켓몬(포텐셜 potUses · 특성 abUses). 배틀 중이면 배틀 쪽 값 */
   function monUses(mid) {
     const m = bmOf(mid) || mons()[mid];
@@ -1092,41 +1026,79 @@ window.OM_SKILL_UI = (() => {
     if (u) await putMon(mid, x => giveUse(x, u, 1));
     return u;
   }
-  /* 휴식 R 만큼 되돌린다: 'all' = 전부 · 숫자 = 트레이너당 합쳐서 그만큼 */
-  async function refillUses(tid, R, lines) {
-    const budget = v => (v === 'all' ? Infinity : Math.max(0, +v || 0));
-    let left = budget(R.pot_pk_n);
-    let done = 0;
-    for (const m of Object.values(mons()).filter(m => m.tid === tid)) {
-      const gets = [];
-      for (const u of monUses(m.id)) {
-        const add = Math.min(left, u.max - u.left);
-        if (add > 0) gets.push([u, add]);
-        left -= add;
-        done += add;
-      }
-      if (gets.length) await putMon(m.id, x => gets.forEach(([u, add]) => giveUse(x, u, add)));
-    }
-    if (done) lines.push(`포켓몬 【N/시】 +${done}`);
-    left = budget(R.pot_tr_n);
-    done = 0;
-    for (const u of uniqUses(tid)) {
-      const add = Math.min(left, u.max - u.left);
-      if (add > 0) await A().set(u.path, add < u.max - u.left ? u.left + add : null);
-      left -= add;
-      done += add;
-    }
-    if (done) lines.push(`고유 횟수 +${done}`);
+  /* 01-03 망령 「전부 카이에게 들어갔어요 · 이것도 이러면 안되니까」: 휴식으로 채울 수 있는 것들 [{id, tid, who 몫을 세는 임자, by 화면에 적을 임자, name, left, max}].
+    o4 · o6 = 일행의 4식 · 6령 (함께 지시로 합쳤으면 한 번만), pk = 포켓몬의 【N/시】, tr = 트레이너의 고유 */
+  const ordItems = (ids, kind) =>
+    window.OM_PPOOL.itemsFor(ids)
+      .filter(x => x.kind === kind)
+      .map(x => Object.assign({}, x, { id: `${x.tid}|${x.key}`, who: x.by }));
+  const monItems = tid =>
+    Object.values(mons())
+      .filter(m => m.tid === tid)
+      .flatMap(m => monUses(m.id).map(u => Object.assign({}, u, { id: `${m.id}|${u.key}|${u.name}`, tid, mid: m.id, who: m.id, by: m.name })));
+  const uniqItems = tid => uniqUses(tid).map(u => Object.assign({}, u, { id: `${tid}|${u.name}`, tid, who: tid, by: (trs()[tid] || {}).name || '' }));
+  const FILL = {
+    o4: ids => ordItems(ids, 'order'),
+    o6: ids => ordItems(ids, 'command'),
+    pk: ids => ids.flatMap(monItems),
+    tr: ids => ids.flatMap(uniqItems)
+  };
+  const fillables = (k, ids) => FILL[k](ids).filter(x => x.left < x.max);
+  /* 몫 n 을 나눈다: 고른 것(want = {id: 몇 개}) 먼저, 정하지 않은 몫은 가장 덜 받은 사람부터 골고루. 4식 · 6령은 일행이 한 몫, 포텐셜 · 고유는 트레이너마다 한 몫 */
+  function planFill(k, ids, n, want) {
+    const party = k === 'o4' || k === 'o6';
+    const items = fillables(k, ids).map(x => Object.assign({}, x, { add: 0 }));
+    const spent = {};
+    const perWho = {};
+    const purse = x => (party ? 'party' : x.tid);
+    const can = x => x.left + x.add < x.max && (spent[purse(x)] || 0) < n;
+    const give = x => {
+      x.add++;
+      spent[purse(x)] = (spent[purse(x)] || 0) + 1;
+      perWho[x.who] = (perWho[x.who] || 0) + 1;
+    };
+    for (const x of items) for (let i = +(want || {})[x.id] || 0; i > 0 && can(x); i--) give(x);
+    const missing = x => x.max - x.left - x.add;
+    for (let open = items.filter(can); open.length; open = items.filter(can))
+      give(open.sort((a, b) => (perWho[a.who] || 0) - (perWho[b.who] || 0) || missing(b) - missing(a))[0]);
+    return items.filter(x => x.add);
   }
+  const fillWord = list => list.map(x => `${x.by} ${x.name} +${x.add}`).join(' · ');
+  async function fillOrders(k, ids, n, want) {
+    const list = planFill(k, ids, n, want);
+    const homes = new Map();
+    for (const x of list) homes.set(x.at.join('/'), [...(homes.get(x.at.join('/')) || []), x]);
+    for (const own of homes.values()) {
+      const src = own[0].at.reduce((o, key) => (o || {})[key], A().ST.state) || {};
+      const next = Object.assign({}, src.orderCount || {});
+      for (const x of own) next[`${x.kind}_${x.key}`] = x.left + x.add;
+      await A().set([...own[0].at, 'orderCount'], next);
+    }
+    return list;
+  }
+  const budget = v => (v === 'all' ? Infinity : Math.max(0, +v || 0));
+  /* 휴식 R 만큼 한 트레이너의 횟수를 되돌린다: 'all' = 전부 · 숫자 = 트레이너당 합쳐서 그만큼. want = 일행이 고른 것 (planFill) */
+  async function refillUses(tid, R, lines, want) {
+    const pk = planFill('pk', [tid], budget(R.pot_pk_n), want.pk);
+    for (const mid of new Set(pk.map(x => x.mid))) await putMon(mid, m => pk.filter(x => x.mid === mid).forEach(x => giveUse(m, x, x.add)));
+    if (pk.length) lines.push(`포켓몬 【N/시】 ${fillWord(pk)}`);
+    const tr = planFill('tr', [tid], budget(R.pot_tr_n), want.tr);
+    for (const x of tr) await A().set(x.path, x.left + x.add < x.max ? x.left + x.add : null);
+    if (tr.length) lines.push(`고유 ${tr.map(x => `「${x.name}」 +${x.add}`).join(' · ')}`);
+  }
+  /* 이 단계의 휴식 규칙 (js/rest_rule.js — 고친 칸은 skill.rest) */
+  const restStage = kind => RR().of(st().rest)[RR().fix(kind)];
+  /* opt = {by 누가 · 어디서, over 이번만 바꿀 칸, picks 일행이 고른 요소들, want 무엇을 채울지 {o4|o6|pk|tr: {id: 몇 개}}, one 쉬는 사람을 한 일행으로, revOne, note} */
   async function applyRest(kind, tids, opt) {
     opt = opt || {};
-    if (kind === 'short') kind = 'mid'; /* 11-12 03:31 망령 「짧은 휴식 없애기」: 옛 「짧은 휴식」(방 · 기믹 · 시뮬 던전)은 중간 휴식으로 */
-    const R = Object.assign(restCfg(kind), opt.over || {}); /* opt.over = 이번만 바꿀 칸 (고요: 숨돌리기 HP 전원 — hp_one 0) */
+    kind = RR().fix(kind); /* 11-12 03:31 망령 「짧은 휴식 없애기」: 옛 「짧은 휴식」(방 · 기믹 · 시뮬 던전)은 중간 휴식으로 */
+    const R = RR().engine(Object.assign(restStage(kind), opt.over || {}), opt.picks);
+    const want = opt.want || {};
     const RV1 = opt.revOne && +R.revive ? opt.revOne : null;
     let rv1Done = false;
     /* opt.revOne = {f, tid} — 「붕대와 진통제」: 이번 휴식에서 일어나는 포켓몬 1체를 HP f 로 (그 카드를 쓴 트레이너 몫 먼저) */ const T = trs();
     const ids = (tids && tids.length ? tids : Object.keys(T)).filter(id => T[id]);
-    const kn = (KINDS.find(k => k[0] === kind) || [])[1] || kind;
+    const kn = RR().nameOf(kind);
     const L = [];
     const SD = sdb();
     const bt = (liveB() || {}).trainers || {};
@@ -1207,31 +1179,20 @@ window.OM_SKILL_UI = (() => {
         else if (heal > 0) lines.push(`${m.name} HP +${heal}`);
         if (cured.length) lines.push(`${m.name} 「${cured.join('」「')}」 해제`);
       }
-      await refillUses(tid, R, lines);
+      await refillUses(tid, R, lines, want);
       /* 10-31 망령 「휴식이 2체에서 안 고른 6령까지 채운다」: 가득 값 = ordMax (2체면 고른 것만). 배틀 밖(던전 휴식처)이면 시트 쪽을 채운다 */
       const bid = bTrOf(tid);
-      if (R.ord_n && R.ord_n !== '0' && bid && ordDone.has(bid)) lines.push(`4식 6령은 ${bt[bid].name || ''} 와(과) 같이`);
-      else if (R.ord_n && R.ord_n !== '0') {
+      if (R.ord_n === 'all' && bid && ordDone.has(bid)) lines.push(`4식 6령은 ${bt[bid].name || ''} 와(과) 같이`);
+      else if (R.ord_n === 'all') {
         const inB = !!bid;
         if (inB) ordDone.add(bid);
         const src0 = inB ? bt[bid] : t;
         const nt = JSON.parse(JSON.stringify(src0));
         nt.orderCount = nt.orderCount || {};
         const MX = ordMax(inB ? bid : tid, src0);
-        if (R.ord_n === 'all') {
-          for (const kk of Object.keys(Object.assign({}, MX, nt.orderCount)))
-            if (/^(order|command)_/.test(kk)) nt.orderCount[kk] = Math.max(0, +MX[kk] || 0);
-          lines.push('4식 6령 전부 회복');
-        } else {
-          let n = +R.ord_n;
-          for (const kk of Object.keys(MX).sort()) {
-            while (n > 0 && (+nt.orderCount[kk] || 0) < (+MX[kk] || 0)) {
-              nt.orderCount[kk] = (+nt.orderCount[kk] || 0) + 1;
-              n--;
-            }
-          }
-          lines.push(`4식 6령 +${+R.ord_n - n}`);
-        }
+        for (const kk of Object.keys(Object.assign({}, MX, nt.orderCount)))
+          if (/^(order|command)_/.test(kk)) nt.orderCount[kk] = Math.max(0, +MX[kk] || 0);
+        lines.push('4식 6령 전부 회복');
         if (inB) await A().setDiff(['battle', 'trainers', bid], bt[bid], nt, 2);
         else await A().set(['roster', 'trainers', tid, 'orderCount'], nt.orderCount);
       }
@@ -1247,76 +1208,23 @@ window.OM_SKILL_UI = (() => {
       L.push(`${t.name}: ${lines.join(' · ') || '변화 없음'}`);
     }
     /* 10-28: ord_po · ord_pc = 파티 전체에서 4식 · 6령을 n 개 회복 (배틀 중이면 배틀 쪽, 아니면 시트 쪽). 제작한 값(가득)까지만 */
-    if (+R.ord_po > 0 || +R.ord_pc > 0) {
-      const B = A().ST.state.battle || {};
-      const LP = [];
+    if (R.ord_po || R.ord_pc) {
       const groups = new Map();
       for (const tid of ids) {
-        const key = poolKey(tid);
-        const owner = bTrOf(tid) || tid;
-        const G = groups.get(key) || [];
-        if (!G.includes(owner)) G.push(owner);
-        groups.set(key, G);
+        const key = opt.one ? '*' : poolKey(tid);
+        groups.set(key, [...(groups.get(key) || []), tid]);
       }
-      const partyOrd = async (owners, pre, n0, lab) => {
-        let n = n0;
-        for (const tid of owners) {
-          if (n <= 0) break;
-          const bT = (B.trainers || {})[tid];
-          const inB = !!(bT && bT.orderCount && B.started && !B.done);
-          const src = inB ? bT : T[tid];
-          if (!src) continue;
-          const FL = ordMax(tid, src);
-          const cnt = Object.assign({}, src.orderCount || {});
-          let ch = 0;
-          for (const kk of Object.keys(FL)
-            .filter(k => k.startsWith(pre))
-            .sort()) {
-            while (n > 0 && (+cnt[kk] || 0) < (+FL[kk] || 0)) {
-              cnt[kk] = (+cnt[kk] || 0) + 1;
-              n--;
-              ch++;
-            }
-          }
-          if (ch) {
-            await A().set(inB ? ['battle', 'trainers', tid, 'orderCount'] : ['roster', 'trainers', tid, 'orderCount'], cnt);
-            LP.push(`${src.name || ''} ${lab} +${ch}`);
-          }
-        }
-      };
-      for (const [pre, n0, lab] of [
-        ['order_', +R.ord_po || 0, '4식'],
-        ['command_', +R.ord_pc || 0, '6령']
-      ])
-        for (const owners of groups.values()) await partyOrd(owners, pre, n0, lab);
-      if (LP.length) L.push('파티: ' + LP.join(' · '));
-    }
-    /* 10-29 망령: 은열쇠 회복 — 덱 자원 「은열쇠」 (덱은 GM 화면만 쓴다) */
-    if (R.key_n && R.key_n !== '0') {
-      const D = A().ST.state.deck2;
-      const LK = [];
-      if (!gm()) LK.push('은열쇠 회복은 GM 화면에서');
-      else if (D && D.decks) {
-        for (const [did, dk] of Object.entries(D.decks)) {
-          const res = (dk.res || []).find(r => r.n === '은열쇠');
-          if (!res) continue;
-          const rv = JSON.parse(JSON.stringify(dk.rv || {}));
-          let ch = false;
-          for (const tid of ids) {
-            if (!rv[tid]) continue;
-            const cur = +rv[tid]['은열쇠'] || 0;
-            const mx = +res.m || 0;
-            const to = R.key_n === 'all' ? mx || cur : Math.min(mx || 1e9, cur + (+R.key_n || 0));
-            if (to > cur) {
-              rv[tid]['은열쇠'] = to;
-              ch = true;
-              LK.push(`${T[tid].name} ${cur} → ${to}`);
-            }
-          }
-          if (ch) await A().setDiff(['deck2', 'decks', did, 'rv'], dk.rv || {}, rv, 2);
+      const LP = [];
+      for (const own of groups.values()) {
+        for (const [k, n, lab] of [
+          ['o4', R.ord_po, '4식'],
+          ['o6', R.ord_pc, '6령']
+        ]) {
+          const list = n ? await fillOrders(k, own, n, want[k]) : [];
+          if (list.length) LP.push(`${lab} — ${fillWord(list)}`);
         }
       }
-      if (LK.length) L.push('은열쇠: ' + LK.join(' · '));
+      if (LP.length) L.push(...LP);
     }
     /* 11-01 은열쇠: 휴식 박자 드로우 — 덱 설정 「시작 손패」 · 「덱이 바닥나 섞으면 +1」을 따른다 */
     if (R.card_n && String(R.card_n) !== '0') {
@@ -1334,6 +1242,11 @@ window.OM_SKILL_UI = (() => {
           ? `🗝 「붕대와 진통제」 — ${RV1.used} 을(를) HP ${RV1.f} 로 일으켰다`
           : `🗝 「붕대와 진통제」 — 일으킬 빈사 포켓몬이 없어 다음 숨돌리기까지 남겨 둔다`
       );
+    if (R.memo.length) L.push('직접 처리: ' + R.memo.join(' · '));
+    const chosen = RR()
+      .listOf(restStage(kind), 'pick')
+      .filter(x => (opt.picks || []).includes(x.k));
+    if (chosen.length) L.unshift('일행이 고른 것: ' + chosen.map(x => x.n).join(' · '));
     if (opt.note) L.unshift(opt.note);
     const txt = `【휴식】 ${kn}${opt.by ? ' · ' + opt.by : ''}\n${L.join('\n')}`;
     A().sysLog(txt, 'battle', {});
@@ -1477,7 +1390,6 @@ window.OM_SKILL_UI = (() => {
     pen: { fail: PEN0() },
     ids: null,
     penOpen: false,
-    restKind: 'long',
     auto: '',
     who: 'all'
   }; /* 11-01 망령 「스킬 체크 — 트레이너만 · 대표 1명 / 전원」: who = all 전원 각자 · rep 대표 1명, 장면 seg 에 solo(트레이너만) */
@@ -1963,71 +1875,6 @@ ${penFields('fail', X)}</div></div>
        }) || '<div class="dim small">로스터에 트레이너가 없다</div>'
      }</div>
      <div class="row" style="margin-top:10px;gap:6px"><button class="btn pri" data-sk="healall" title="상태 단계가 있는 트레이너 모두 한 단계씩 회복 (빈사 → 중상 → 부상 → 건강)">모두 한 단계 회복</button><button class="btn" data-sk="keybase" title="은열쇠 덱 손패를 각자 저장한 「기본 손패」로 · 코스트를 처음 값으로 (기본 손패가 없는 사람은 손패 그대로)">은열쇠 시작 상태로</button><button class="btn" data-sk="scene" title="빈사인 트레이너를 중상으로 되돌린다">장면 끝 (빈사 → 중상)</button><button class="btn ghost" data-sk="session" title="묘수 · 초상 능력 · 상태 단계 모두 초기화">세션 시작 (전부 초기화)</button><span class="sp"></span><span class="small dim">휴식은 「휴식」 탭에서 단계별로</span></div></div>`;
-    const restTab = (() => {
-      const kind = F.restKind || 'long';
-      const R = restCfg(kind);
-      const kn = KINDS.find(k => k[0] === kind);
-      const tg = (k, lab, sub) =>
-        `<label class="skrow tog ${+R[k] ? 'on' : ''}"><input type="checkbox" data-rest="${k}" ${+R[k] ? 'checked' : ''} hidden><i class="sw"></i><div><b>${lab}</b>${sub ? `<small>${sub}</small>` : ''}</div></label>`;
-      const amt = (k, lab, list) =>
-        `<div class="fr"><span class="lbl">${lab}</span>${seg('rest_' + k, list, list.some(o => String(o[0]) === String(R[k])) ? String(R[k]) : 'x')}<input type="text" class="n xs" data-restv="${k}" value="${list.some(o => String(o[0]) === String(R[k])) ? '' : esc(R[k])}" placeholder="직접"></div>`;
-      const nsel = (k, lab, sub) => {
-        const v = String(R[k] == null ? 'all' : R[k]);
-        const isN = v !== 'all' && v !== '0';
-        return `<div class="skrow on"><div style="flex:1"><b>${lab}</b>${sub ? `<small>${sub}</small>` : ''}</div>${seg(
-          'rest_' + k,
-          [
-            ['0', '안 함'],
-            ['all', '전부'],
-            ['n', '개수']
-          ],
-          isN ? 'n' : v
-        )}<input type="number" class="n xs" data-restn="${k}" value="${isN ? esc(v) : ''}" placeholder="개" style="${isN ? '' : 'visibility:hidden'}"></div>`;
-      };
-      return `<div class="skcard"><div class="sec">휴식 단계 <span class="note">종류마다 따로 저장 · 선언하면 로스터 트레이너 전원과 소지 포켓몬에 적용 · 휴대폰 캘린더의 「회복」은 자기만</span></div>
-    <div class="fr">${seg(
-      'restkind',
-      KINDS.map(k => [k[0], k[1] + ' · ' + k[2]]),
-      kind
-    )}<span class="sp"></span><button class="btn pri" data-sk="restgo">「${kn[1]}」 선언 (전원)</button></div>
-    <div class="skcols"><div><div class="sec">포켓몬</div>${amt('hp', '「HP」 회복', [
-      ['0', '회복 안 함'],
-      ['1/4', '1/4'],
-      ['1/2', '1/2'],
-      ['full', '전부']
-    ])}${tg('hp_one', '트레이너마다 1체만', '트레이너마다 가장 다친 포켓몬 하나만 (숨돌리기 기본)')}
-      ${tg('revive', '빈사 포켓몬 부활', '「HP」 0 인 포켓몬을 일으킨다')}${
-        +R.revive
-          ? amt('revive_hp', '부활 시 「HP」', [
-              ['1', '1'],
-              ['1/4', '1/4'],
-              ['1/2', '1/2'],
-              ['full', '전부']
-            ])
-          : ''
-      }
-      ${tg('cure_ab', '상태 이상 치유', '독 · 화상 · 마비 · 잠듦 · 얼음 등')}${tg('cure_sp', '상태 변화 치유', '혼란 · 랭크 외 일시 효과 등')}
-      ${nsel('pot_pk_n', '포켓몬 【N/시】 회복', '포텐셜 · 전용 · 특성 (개수면 트레이너당 합계)')}</div>
-     <div><div class="sec">트레이너</div>${nsel('ord_n', '4식 6령 회복', '전부 = 제작한 값으로 (트레이너마다)')}<div class="skrow on"><div style="flex:1"><b>파티 4식 · 6령 회복</b><small>일행 전체에서 합쳐 n 개</small></div>4식 <input type="number" class="n xs" data-restp="ord_po" value="${+R.ord_po || 0}" min="0" max="9"> 6령 <input type="number" class="n xs" data-restp="ord_pc" value="${+R.ord_pc || 0}" min="0" max="9"></div>${nsel('pot_tr_n', '고유 포텐셜 횟수 회복', '횟수 제한이 있는 고유 포텐셜')}
-      ${tg('inou', '초상 능력 횟수 회복', '능력 A 이상의 특화')}
-      ${amt('card_n', '은열쇠 카드 뽑기', [
-        ['0', '안 함'],
-        ['1', '1장'],
-        ['2', '2장'],
-        ['reset', '전부 섞고 다시']
-      ])}
-      <div class="skrow on"><div style="flex:1"><b>상태 단계 회복</b><small>빈사 → 중상 → 부상 → 건강</small></div>${seg(
-        'rest_inj_n',
-        [
-          [0, '안 함'],
-          [1, '1단계'],
-          [2, '2단계'],
-          [3, '전부']
-        ],
-        +R.inj_n || 0
-      )}</div></div></div>
-    <div class="row" style="margin-top:10px"><button class="btn ghost" data-sk="restdef">「${kn[1]}」 기본값</button><span class="sp"></span><button class="btn" data-sk="restsave">「${kn[1]}」 설정 저장</button></div></div>`;
-    })();
     const cfgTab = (() => {
       const D = A().ST.state.deck2 || {};
       const decks = Object.entries(D.decks || {});
@@ -2060,7 +1907,7 @@ ${penFields('fail', X)}</div></div>
         .map(([k, n]) => `<button class="tab2 ${tab === k ? 'on' : ''}" data-skt="${k}">${n}</button>`)
         .join(
           ''
-        )}</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="skwrap">${tab === 'offer' ? offerTab : tab === 'status' ? statusTab : tab === 'rest' ? restTab : cfgTab}</div>`
+        )}</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="skwrap">${tab === 'offer' ? offerTab : tab === 'status' ? statusTab : tab === 'rest' ? '<div id="skRest"></div>' : cfgTab}</div>`
     );
     md.classList.add('wide');
     bindSeg(md);
@@ -2233,51 +2080,7 @@ ${penFields('fail', X)}</div></div>
           re('cfg');
         };
     }
-    function grabRest() {
-      const kind = F.restKind || 'long';
-      const R = restCfg(kind);
-      md.querySelectorAll('[data-rest]').forEach(cb => (R[cb.dataset.rest] = cb.checked ? 1 : 0));
-      for (const k of ['hp', 'revive_hp', 'card_n']) {
-        if (!md.querySelector(`[data-seg="rest_${k}"]`)) continue;
-        const v = segVal(md, 'rest_' + k);
-        const inp = md.querySelector(`[data-restv="${k}"]`);
-        R[k] = (inp && inp.value.trim()) || (v === 'x' ? R[k] : v);
-      }
-      for (const k of ['pot_pk_n', 'ord_n', 'pot_tr_n', 'key_n']) {
-        const v = segVal(md, 'rest_' + k);
-        const inp = md.querySelector(`[data-restn="${k}"]`);
-        R[k] = v === 'n' ? String(Math.max(1, +inp.value || 1)) : v;
-      }
-      R.inj_n = +segVal(md, 'rest_inj_n') || 0;
-      md.querySelectorAll('[data-restp]').forEach(i => (R[i.dataset.restp] = Math.max(0, Math.min(9, +i.value || 0))));
-      return R;
-    }
-    if (tab === 'rest') {
-      md.addEventListener('segchange', e => {
-        const sg = e.target.closest('[data-seg]');
-        if (!sg) return;
-        const n = sg.dataset.seg;
-        if (n === 'restkind') {
-          F.restKind = e.detail;
-          re('rest');
-        } else if (/^rest_(pot_pk_n|ord_n|pot_tr_n|key_n)$/.test(n)) {
-          const inp = md.querySelector(`[data-restn="${n.slice(5)}"]`);
-          inp.style.visibility = e.detail === 'n' ? 'visible' : 'hidden';
-          if (e.detail === 'n' && !inp.value) inp.value = '1';
-        }
-      });
-      md.querySelectorAll('[data-rest]').forEach(
-        cb =>
-          (cb.onchange = async () => {
-            cb.closest('.skrow').classList.toggle('on', cb.checked);
-            if (cb.dataset.rest === 'revive') {
-              const R = grabRest();
-              await A().set(['skill', 'rest', F.restKind || 'long'], R);
-              re('rest');
-            }
-          })
-      );
-    }
+    if (tab === 'rest') window.OM_RESTUI.tab($('#skRest', md));
     md.querySelectorAll('[data-sk]').forEach(el => {
       el.onclick = async () => {
         const k = el.dataset.sk;
@@ -2398,30 +2201,12 @@ ${penFields('fail', X)}</div></div>
           if (!confirm('묘수 · 초상 능력 · 상태 단계를 모두 초기화할까? (동행 지정은 남긴다)')) return;
           A().closeModal();
           const N = {};
-          for (const [tid, x] of Object.entries(st().trainers || {})) N[tid] = Object.assign({ myosu: 0, sup: 0, inj: 0 }, keepOnReset(x));
+          for (const [tid, x] of Object.entries(st().trainers || {}).filter(([id]) => id !== '_rest'))
+            N[tid] = Object.assign({ myosu: 0, sup: 0, inj: 0 }, keepOnReset(x));
           await A().set(['skill', 'trainers'], N);
+          await A().set(['skill', 'restAsk'], null);
           await A().set(['skill', 'hist'], []);
           return A().sysLog('◆ 세션 시작 — 스킬 체크 자원 · 상태 단계 모두 초기화', 'battle');
-        }
-        if (k === 'restsave') {
-          const R = grabRest();
-          await A().set(['skill', 'rest', F.restKind || 'long'], R);
-          A().toast('저장했다');
-          return re('rest');
-        }
-        if (k === 'restdef') {
-          await A().set(['skill', 'rest', F.restKind || 'long'], null);
-          return re('rest');
-        }
-        if (k === 'restgo') {
-          const R = grabRest();
-          const kind = F.restKind || 'long';
-          const kn = KINDS.find(x => x[0] === kind)[1];
-          if (!confirm(`「${kn}」 을 선언할까? (로스터 트레이너 전원 · 지금 설정도 저장)`)) return;
-          await A().set(['skill', 'rest', kind], R);
-          A().closeModal();
-          await applyRest(kind, null, {});
-          return;
         }
         if (k === 'cfgsave') {
           const g = id => $('#' + id, md);
@@ -3743,10 +3528,13 @@ ${penFields('fail', X)}</div></div>
     openPlayer,
     pending,
     applyRest,
-    restCfg,
+    vitals,
+    restStage,
+    fillables,
+    planFill,
+    budget,
     monUses,
     giveMonUse,
-    KINDS,
     tsk,
     cfg,
     presetList,

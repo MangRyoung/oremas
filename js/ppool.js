@@ -151,6 +151,7 @@ window.OM_PPOOL = (() => {
       } catch (e) {}
       out.push({
         tid,
+        at: bt && bt.orderCount ? ['battle', 'trainers', host] : ['roster', 'trainers', tid] /* 횟수가 적힌 곳 */,
         by: merged ? OO().ownerOf(src, key) : t.name || tid,
         kind,
         key,
