@@ -82,7 +82,7 @@ window.OM_RPMON = (() => {
     const K2 = window.OM_SKILL_UI;
     const comp = K2 ? (K2.tsk(m.tid).comp || []).includes(mid) : false;
     const md = A()
-      .openModal(`<div class="mhead"><h2>${esc(m.name)} <span class="small muted">상세 · 배틀 밖</span></h2><span class="sp"></span>${K2 && K2.setComp ? `<button class="btn sm ${comp ? 'pri' : ''}" id="rmComp" title="스킬 체크에 함께 굴리는 동행">${comp ? '동행 ✓' : '동행으로'}</button>` : ''}<button class="btn ghost" data-x>닫기</button></div>
+      .openModal(`<div class="mhead"><h2>${esc(m.name)} <span class="small muted">상세 · 배틀 밖</span></h2><span class="sp"></span>${K2 && K2.canComp(m.tid) ? `<button class="btn sm ${comp ? 'pri' : ''}" id="rmComp" title="스킬 체크에 함께 굴리는 동행">${comp ? '동행 ✓' : '동행으로'}</button>` : ''}<button class="btn ghost" data-x>닫기</button></div>
    <div class="dxhead"><div class="dxpic" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></div>
     <div class="dxinfo"><div class="dxname">${esc(m.name)}<span class="lv">Lv.${m.lv}</span><span class="small muted">${esc(tr.name)}</span><span class="row" style="gap:4px;display:inline-flex">${(
       m.types || []

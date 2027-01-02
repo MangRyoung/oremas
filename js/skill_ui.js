@@ -117,7 +117,6 @@ window.OM_SKILL_UI = (() => {
       pot_tr_n: 'all',
       inou: 1,
       inj_n: 2,
-      swap: 1,
       key_n: '0',
       card_n: 'reset'
     },
@@ -136,7 +135,6 @@ window.OM_SKILL_UI = (() => {
       pot_tr_n: '1',
       inou: 1,
       inj_n: 1,
-      swap: 1,
       key_n: '0',
       card_n: '2'
     },
@@ -155,7 +153,6 @@ window.OM_SKILL_UI = (() => {
       pot_tr_n: '0',
       inou: 1,
       inj_n: 0,
-      swap: 1,
       key_n: '0',
       card_n: '0'
     } /* 11-12 03:28 망령: 짧은 휴식 = 트레이너마다 가장 다친 1체 HP 1/4 · 상태 단계 회복 없음 (「붕대와 진통제」 · 「기운 북돋우기」 몫을 뺏지 않게) */,
@@ -174,7 +171,6 @@ window.OM_SKILL_UI = (() => {
       pot_tr_n: '0',
       inou: 0,
       inj_n: 0,
-      swap: 0,
       key_n: '0',
       card_n: '0'
     }
@@ -320,7 +316,7 @@ window.OM_SKILL_UI = (() => {
     return A().twoPids ? A().twoPids(t).includes(mid) : !!m.awaken;
   };
   const tsk = tid => {
-    const x = Object.assign({ myosu: 0, sup: 0, inj: 0, comp: [], swap: 0, cov: 0 }, (st().trainers || {})[tid] || {});
+    const x = Object.assign({ myosu: 0, sup: 0, inj: 0, comp: [], cov: 0 }, (st().trainers || {})[tid] || {});
     x.inj = Math.max(0, Math.min(3, +x.inj || 0));
     if (!Array.isArray(x.comp)) x.comp = [];
     x.tired = [];
@@ -542,8 +538,8 @@ window.OM_SKILL_UI = (() => {
     }
     return { ids: L, battle: false, cap };
   }
-  /* 동행 지정 (무대 바의 포켓몬 아이콘에서). 10-29 망령 「판정이 나왔을 때 멋대로 동행을 못 바꾸게」:
-    GM 은 언제나 · 플레이어는 처음 지정(제시 대기 중 아닐 때)과 「교대 가능」 휴식 뒤(다음 제시까지)만 */
+  /* 동행 지정 (무대 바의 포켓몬 아이콘에서). 10-29 망령 「판정이 나왔을 때 멋대로 동행을 못 바꾸게」 →
+    01-02 망령 「동행 설정 GM 아니어도 평범하게 바꿀 수 있도록」: 플레이어도 자기 트레이너 것은 언제나, 제시된 체크를 아직 안 굴린 동안만 잠금 · GM 은 언제나 */
   const pendingFor = tid => {
     const O = st().offer;
     if (!O || !(O.ids || []).includes(tid)) return false;
@@ -555,37 +551,31 @@ window.OM_SKILL_UI = (() => {
     const r = (st().res || {})[tid];
     return !(r && r.offerId === O.id);
   };
+  const canComp = tid => gm() || (!!me() && me() === tid);
   function compLock(tid) {
     if (gm()) return '';
-    const k = tsk(tid);
-    if (k.swap) return '';
-    const live = k.comp.filter(id => mons()[id] && alive(mons()[id]));
-    if (!live.length && !pendingFor(tid)) return '';
-    return live.length ? '동행 교대는 휴식(교대 가능) 때나 GM 이 할 수 있다' : '체크가 제시된 동안은 동행을 정할 수 없다';
+    if (!canComp(tid)) return '동행은 그 트레이너 본인과 GM 이 정한다';
+    return pendingFor(tid) ? '제시된 체크를 굴리기 전에는 동행을 바꿀 수 없다' : '';
   }
   async function setComp(tid, mid) {
     const t = trs()[tid];
     const m = mons()[mid];
     if (!t || !m || m.tid !== tid) return;
     const lk = compLock(tid);
+    if (lk) return A().toast(lk);
     const k = tsk(tid);
     const cap = compCap(tid, 'rp');
     let L = k.comp.filter(x => mons()[x] && alive(mons()[x]));
     if (L.includes(mid)) {
-      if (lk) return A().toast(lk);
       L = L.filter(x => x !== mid);
     } else {
       if (!alive(m)) return A().toast('쓰러진 포켓몬은 동행할 수 없다');
       if (!twoOk(tid, mid)) return A().toast(A().teamOf(trs()[tid]) ? '이번 편성에 없는 포켓몬이다' : '2체 기준 — 각성체만 동행할 수 있다');
-      if (lk && !(L.length < cap && !pendingFor(tid) && !k.comp.length)) return A().toast(lk);
       L.push(mid);
       if (L.length > cap) L = L.slice(-cap);
     }
     await setT(tid, { comp: L });
     A().sysLog(`${t.name} 동행: ${L.map(x => mons()[x].name).join(', ') || '없음'}`, 'battle', { skComp: { tid, mids: L } });
-  }
-  async function clearSwap(ids) {
-    for (const id of ids || []) if (tsk(id).swap) await setT(id, { swap: 0 });
   }
   /* 적합: 제시한 타입 하나라도 → +1, 기술 또는 특성 → +1 (기타는 굴릴 때 고른다) */
   function fitOf(m, O) {
@@ -1202,14 +1192,12 @@ window.OM_SKILL_UI = (() => {
       }
       const patch = {};
       if (+R.inou) patch.sup = 0;
-      if (+R.swap) patch.swap = 1;
       if (+R.inj_n > 0) patch.inj = Math.max(0, k.inj - +R.inj_n);
       if (kind !== 'breath' && +k.cov) patch.cov = 0; /* 11-01 망령: 커버는 트레이너마다 휴식(짧은 이상) 사이 1회 */
       if (Object.keys(patch).length) await setT(tid, patch);
       const tl = [];
       if (+R.inou && k.sup) tl.push('초상 능력 횟수');
       if (+R.inj_n > 0 && k.inj) tl.push(`${STEP[k.inj]} → ${STEP[patch.inj]}`);
-      if (+R.swap) tl.push('동행 교대 가능');
       if (tl.length) lines.push(tl.join(' · '));
       L.push(`${t.name}: ${lines.join(' · ') || '변화 없음'}`);
     }
@@ -1899,7 +1887,7 @@ ${penFields('fail', X)}</div></div>
          k.inj
        )}</span>
        <span class="skstat"><small>묘수</small><b>${mm ? k.myosu + '/' + mm : '—'}</b></span><span class="skstat"><small>초상 능력</small><b>${sm ? k.sup + '/' + sm : '—'}</b></span><span class="skstat"><small>강인함</small><b>${tough(t) ? '○' : '—'}</b></span>
-       <span class="skstat"><small>동행 (${compCap(t.id, 'rp')})${k.swap ? ' · 교대 가능' : ''}</small><span class="skprow">${
+       <span class="skstat"><small>동행 (${compCap(t.id, 'rp')})</small><span class="skprow">${
          k.comp
            .filter(id => mons()[id])
            .map(id => `${av(mons()[id].image, mons()[id].name)}<b style="font-size:12px">${esc(mons()[id].name)}</b>`)
@@ -1954,7 +1942,7 @@ ${penFields('fail', X)}</div></div>
       ${tg('cure_ab', '상태 이상 치유', '독 · 화상 · 마비 · 잠듦 · 얼음 등')}${tg('cure_sp', '상태 변화 치유', '혼란 · 랭크 외 일시 효과 등')}
       ${nsel('pot_pk_n', '전용 포텐셜 횟수 회복', '배틀에 있는 소지 포켓몬 (개수면 트레이너당 합계)')}</div>
      <div><div class="sec">트레이너</div>${nsel('ord_n', '4식 6령 회복', '전부 = 제작한 값으로 (트레이너마다)')}<div class="skrow on"><div style="flex:1"><b>파티 4식 · 6령 회복</b><small>일행 전체에서 합쳐 n 개</small></div>4식 <input type="number" class="n xs" data-restp="ord_po" value="${+R.ord_po || 0}" min="0" max="9"> 6령 <input type="number" class="n xs" data-restp="ord_pc" value="${+R.ord_pc || 0}" min="0" max="9"></div>${nsel('pot_tr_n', '고유 포텐셜 횟수 회복', '횟수 제한이 있는 고유 포텐셜')}
-      ${tg('inou', '초상 능력 횟수 회복', '능력 A 이상의 특화')}${tg('swap', '동행 포켓몬 교대 가능', '쉰 뒤 다음 제시까지 플레이어가 동행(등장) 포켓몬을 바꿀 수 있다')}
+      ${tg('inou', '초상 능력 횟수 회복', '능력 A 이상의 특화')}
       ${amt('card_n', '은열쇠 카드 뽑기', [
         ['0', '안 함'],
         ['1', '1장'],
@@ -2271,7 +2259,6 @@ ${penFields('fail', X)}</div></div>
           await A().set(['skill', 'offer'], o);
           markClosed(old);
           await A().set(['skill', 'res'], {});
-          await clearSwap(ids);
           A().sysLog(offerLog(o), 'battle', { skIds: o.ids, skOid: o.id });
           try {
             window.OM_RP_UI && window.OM_RP_UI.playSe('Ping2');
@@ -2687,6 +2674,7 @@ ${penFields('fail', X)}</div></div>
     const scene = O.scene;
     const cp = compOf(tid, scene);
     const own = Object.values(mons()).filter(m => m.tid === tid && alive(m) && twoOk(tid, m.id));
+    const lock = compLock(tid);
     const mm = myosuMax(t),
       sm = supMax(t);
     const compCard =
@@ -2694,7 +2682,7 @@ ${penFields('fail', X)}</div></div>
         ? `<div class="skcard"><div class="sec">트레이너만 <span class="note">이 체크는 포켓몬 없이 굴린다 — 2d6 + 자질 (종족값 · 포켓몬 적합 · 커버 없음)</span></div></div>`
         : `<div class="skcard"><div class="sec">${SCN[scene]} 포켓몬 <span class="note">${cp.battle ? '배틀 에리어에 나온 포켓몬 (자동)' : scene === 'field' ? `던전 · 배틀 밖 필드 — ${cp.cap}체까지` : `RP 장면 — ${cp.cap}체까지${qLv(t, '통솔') >= 3 ? ' (통솔 특화)' : ''}`} · 판정과 커버에 쓴다</span></div>
     <span class="skprow">${cp.ids.map(id => `${av(mons()[id].image, mons()[id].name, 'big')}<b>${esc(mons()[id].name)}</b>`).join('') || '<span class="small dim">없음</span>'}</span>
-    ${cp.battle ? '' : `<div class="small dim" style="margin-top:4px">무대 바의 포켓몬 아이콘 아래 「동행」을 눌러 정한다${compLock(tid) ? ' · ' + esc(compLock(tid)) : k.swap ? ' · 지금 교대할 수 있다' : ''}${gm() ? ' · GM 은 아래에서 바로' : ''}</div>${gm() ? `<span class="chips">${own.map(m => `<span class="chip ${cp.ids.includes(m.id) ? 'on' : ''}" data-comp="${m.id}">${esc(m.name)}</span>`).join('')}</span>` : ''}`}</div>`;
+    ${cp.battle ? '' : `<div class="small dim" style="margin-top:4px">${lock ? esc(lock) : '무대 바의 포켓몬 아이콘 아래 「동행」을 누르거나 아래에서 고른다'}</div>${lock ? '' : `<span class="chips">${own.map(m => `<span class="chip ${cp.ids.includes(m.id) ? 'on' : ''}" data-comp="${m.id}">${esc(m.name)}</span>`).join('')}</span>`}`}</div>`;
     const md = A()
       .openModal(`<div class="mhead"><h2>스킬 체크 <span class="small dim">${esc(t.name)}</span></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="skwrap">
    <div class="skme">${av(t.image, t.name, 'big')}<div class="skranks">${SK.map(s => `<span><small>${s}</small><b>${esc(rankOf(t, s) || '-')}</b><em>${sgn(qLv(t, s))}</em></span>`).join('')}</div>
@@ -3475,7 +3463,6 @@ ${penFields('fail', X)}</div></div>
     await A().set(['skill', 'offer'], o);
     markClosed(old);
     await A().set(['skill', 'res'], {});
-    await clearSwap(ids);
     A().sysLog(offerLog(o, by), 'battle', { skIds: o.ids, skOid: o.id });
     try {
       window.OM_RP_UI && window.OM_RP_UI.playSe('Ping2');
@@ -3630,7 +3617,7 @@ ${penFields('fail', X)}</div></div>
     setComp,
     logCard,
     rollCard,
-    compLock,
+    canComp,
     up: upOffer,
     open,
     openGm,
