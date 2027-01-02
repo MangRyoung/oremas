@@ -4496,9 +4496,6 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .dg-enc-ms i{width:22px;height:22px;border-radius:4px;background:#111 center/cover no-repeat}
 .dg-chk{flex-direction:row!important;align-items:center;gap:6px}
 .dg-chk small{opacity:.7}
-.dgwk li{cursor:pointer;gap:8px;align-items:center}.dgwk li.on{outline:2px solid var(--yel2,#f0c84a);outline-offset:-2px;background:rgba(240,200,74,.08)}.dgwk li.ko{opacity:.45;cursor:not-allowed}
-.dgwk .dgpt-img{width:40px;height:40px}.dgwk .dgpt-mi{max-width:60%}
-.dgwk-n{font:900 18px/1 var(--head);color:var(--yel2,#f0c84a);min-width:18px;text-align:center}
 .dg-ret{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;font:700 14px/1 var(--head);letter-spacing:.04em;padding:11px 16px;background:#0b0d14;color:var(--yel2,#f0c84a);border:2px solid var(--yel2,#f0c84a);box-shadow:4px 4px 0 #000;cursor:pointer;transform:skewX(-6deg)}
 .dg-ret:hover{background:var(--yel2,#f0c84a);color:#000}
 @media(max-width:760px){.rpstage .dgrp-pt{width:min(210px,100%)}.dgpt-body{max-height:26vh}.dgpt-img{width:28px;height:28px}.rpstage .dgrp-enc{font-size:12px;padding:4px 8px}.dg-ret{bottom:calc(66px + env(safe-area-inset-bottom));font-size:12px;padding:9px 12px}}
@@ -4739,22 +4736,6 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .dgpt-mon[data-pm]:hover{outline:1px solid var(--yel2,#f0c84a);outline-offset:1px}
 .dgpt-ord.sum{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;cursor:help}
 .dgpt-ord.sum b{font-family:var(--mono,monospace);font-size:12px;margin-right:4px}
-.dgme{display:flex;flex-direction:column;gap:12px;min-width:min(440px,86vw)}
-.dgme-top{display:flex;gap:12px;align-items:center}
-.dgme-top .dgpt-img{width:56px;height:56px;flex:none}
-.dgme-hp{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
-.dgme-hp .dgpt-hp{height:8px}
-.dgme-sec{display:flex;flex-direction:column;gap:6px}
-.dgme-sec>small{font-size:12px;opacity:.85}
-.dgme-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.dgme-set{display:inline-flex;gap:4px;align-items:center;margin-left:auto}
-.dgme-set input{width:76px}
-.dgme-rk{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px}
-.dgme-rk span{display:flex;align-items:center;gap:4px;padding:3px 6px;border:1px solid var(--line2,#333);border-radius:6px}
-.dgme-rk span b{flex:1;font-size:12px;white-space:nowrap}
-.dgme-sec>.btn{align-self:flex-start}
-.dgme-rk span em{font-style:normal;font-family:var(--mono,monospace);min-width:22px;text-align:center}
-.dgme-rk span.up em{color:var(--ok,#3ee0a1)}.dgme-rk span.dn em{color:var(--red,#ff4a5a)}
 /* 10-26 망령: PT 의 4식/6령 — 합계 + 작은 칩 목록, 칩을 누르면 발동 · 회복 */
 .dgpt-ord.mini{display:flex;flex-flow:row wrap;gap:3px 10px;font-size:10.5px}
 .dgpt-ord.mini>div{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
@@ -4764,13 +4745,6 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .dgpt-ord.mini:hover{outline:1px solid var(--dg-acc,#f0c84a);outline-offset:1px}
 .dgpt-ord.mini span{padding:1px 4px;font-size:10.5px}
 
-.dgoe{display:flex;flex-direction:column;gap:10px;min-width:min(380px,86vw)}
-.dgoe-n b{font-size:28px}
-.dgoe-sec{display:flex;flex-direction:column;gap:4px}
-.dgoe-h{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line2,#333);padding-bottom:4px}
-.dgoe-row{display:grid;grid-template-columns:1fr 64px auto auto;gap:6px;align-items:center;padding:2px 0}
-.dgoe-row.z .nm,.dgoe-row.z .mono{opacity:.45}
-.dgoe-row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* 10-26 망령: 옆 패널을 연 넓은 화면 — 무대가 좁으면 버튼이 한 글자 폭으로 찌그러지던 것. 이름 칸 오른쪽에서 줄바꿈해 오른쪽 정렬 (폰 규칙은 아래 미디어 쿼리가 덮는다) */
 @media (min-width:761px){.rpbtns{left:calc(var(--tagw,140px) + 10px);flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;row-gap:4px}.rpbtns>*{flex-shrink:0}.rpbtns .btn{white-space:nowrap}}
@@ -6357,7 +6331,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .rpstage .dgrp-cmd.tight{max-width:min(46%,420px)}
 .rpstage .dgrp-cmd.tight .dgrp-ev{flex-flow:row wrap;align-items:center}
 .rpstage .dgrp-al{display:flex;flex-wrap:wrap;gap:5px}
-.dg-all-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.dg-all-h>b{flex:1;min-width:0}
 /* 12-23: 던전 무대의 「이어진 길」 줄 (GM = 눌러 이동 · PL = 보기만) */
 .rpstage .dgrp-ex{align-items:center}.rpstage .dgrp-ex>small{font-size:11px;font-weight:700;color:#cfd6e4;text-shadow:0 1px 2px #000;letter-spacing:.06em}
 .rpstage .dgrp-ex button,.rpstage .dgrp-ex .dgex-t{font-weight:700;font-size:12px;line-height:1;padding:6px 10px;background:rgba(6,8,14,.86);color:#eef2fa;border:1px solid var(--c,rgba(255,255,255,.28));border-left-width:4px;box-shadow:2px 2px 0 #000;transform:skewX(-6deg)}

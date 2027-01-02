@@ -257,8 +257,9 @@ window.OM_DG_GIM = (() => {
   function askSave(g, tname) {
     return new Promise(res => {
       const md = A().openModal(
-        `<div class="mhead"><h2>⛰ 『${H(g.n)}』 피하기</h2><span class="sp"></span></div><p class="small">${H(tname)} — <b>${H(g.save.stat)} ${g.save.target}</b> 체크로 피할 수 있다. 굴린 결과는?</p><div class="row" style="gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" data-sv="0">못 피했다 — 효과를 건다</button><button class="btn pri" data-sv="1">피했다</button></div>`
+        `<div class="dgw"><header class="dgw-top"><div><small>${H(tname)} · 던전 기믹</small><h2>『${H(g.n)}』</h2></div></header><p class="dgw-lead"><b>${H(g.save.stat)} ${g.save.target}</b> 체크로 피할 수 있다. 굴린 결과를 고른다.</p><div class="dgof-go"><button type="button" class="btn" data-sv="0"><b>못 피했다</b><small>효과를 건다</small></button><button type="button" class="btn" data-sv="1"><b>피했다</b><small>아무 일도 없다</small></button></div></div>`
       );
+      md.classList.add('dgw-modal', 'dgw-small');
       md.querySelectorAll('[data-sv]').forEach(
         b =>
           (b.onclick = () => {
@@ -672,9 +673,9 @@ window.OM_DG_GIM = (() => {
     else if (E.tab === 'log') body = logHTML();
     else
       body = `<p class="dg-help" style="margin:0 0 6px">고급 — 기믹(gim) · 미궁 포텐셜(mq)을 JSON 으로 한꺼번에. 「JSON 적용」을 누르면 위 칸들에 들어간다(저장은 따로).</p><textarea data-gjson rows="14" style="width:100%;font:12px/1.4 var(--mono,monospace)">${H(JSON.stringify({ gim: E.gim, mq: E.mq }, null, 1))}</textarea><div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" data-gjapply>JSON 적용</button></div>`;
-    return `<div class="mhead"><h2>⛰ ${H(d.n || '던전')} — 기믹 · 미궁 포텐셜</h2><span class="sp"></span><button class="btn ghost" data-gx>닫기</button></div>
+    return `<div class="dgw"><header class="dgw-top"><div><small>${H(d.n || '던전')}</small><h2>기믹 · 미궁 포텐셜</h2></div><button type="button" class="dgw-x" data-gx aria-label="닫기">✕</button></header>
    <div class="gmk-tabs">${tabs}</div><div class="gmk-body">${body}</div>
-   <div class="gmk-foot"><span class="small ${E.dirty ? 'warn' : 'dim'}">${E.dirty ? '● 저장하지 않은 고침이 있다' : '저장됨'}</span><span class="sp"></span>${E.tab === 'log' ? '' : `<button class="btn ghost" data-grev ${E.dirty ? '' : 'disabled'}>고친 것 버리기</button><button class="btn pri" data-gsave ${E.dirty ? '' : 'disabled'}>저장</button>`}</div>`;
+   <div class="gmk-foot"><span class="small ${E.dirty ? 'warn' : 'dim'}">${E.dirty ? '● 저장하지 않은 고침이 있다' : '저장됨'}</span><span class="sp"></span>${E.tab === 'log' ? '' : `<button class="btn ghost" data-grev ${E.dirty ? '' : 'disabled'}>고친 것 버리기</button><button class="btn pri" data-gsave ${E.dirty ? '' : 'disabled'}>저장</button>`}</div></div>`;
   }
   let MD = null;
   function draw() {
@@ -990,7 +991,7 @@ window.OM_DG_GIM = (() => {
       E.open = -1;
     }
     MD = A().openModal(html());
-    MD.classList.add('gmk-modal');
+    MD.classList.add('gmk-modal', 'dgw-modal', 'dgw-wide');
     bind();
   }
   return { norm, mqNorm, run, undoLast, logOf, mqInject, mqFor, open, sumTxt, ON, FX, TPL };

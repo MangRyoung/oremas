@@ -167,18 +167,32 @@ window.OM_DG_UI = (() => {
   }
   function poolMgr(code) {
     if (!PP() || !code) return;
-    const md = A().openModal('<div id="dgPl"></div>');
+    const md = openWin('dgw-wide', '<div id="dgPl" class="dgw"></div>');
     const draw = () => {
       const el = md.querySelector('#dgPl');
       if (!el) return;
-      el.innerHTML = `<div class="mhead"><h2>파티 현황 <small class="dim">${H(code)}</small></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>${PP().html(code, { here: 1 })}`;
+      el.innerHTML = winHead(`파티 · ${code}`, '파티 현황') + PP().html(code, { here: 1 });
     };
     DG.ppDraw = draw;
     draw();
+  }
+  /* ---------- 던전 창 한 벌 (01-02 망령 「던전 쪽에서 쓰는 창들 전체적으로 다 개선해」) ----------
+    머리(작은 글 + 제목 + ✕) · 안 · 아래 띠를 모든 창이 같이 쓴다. 생김새는 css/dg_win.css, 일행 편성 창(dg_party)과 같은 결 */
+  const winHead = (kicker, title) =>
+    `<header class="dgw-top"><div><small>${H(kicker)}</small><h2>${title}</h2></div><button type="button" class="dgw-x" data-x aria-label="닫기">✕</button></header>`;
+  function openWin(cls, html) {
+    const md = A().openModal(html);
+    md.classList.add('dgw-modal', ...cls.split(' '));
     md.addEventListener('click', e => {
       if (e.target.closest('[data-x]')) A().closeModal();
     });
+    return md;
   }
+  const hpBar = h => {
+    const p = h.c / h.mx;
+    return `<span class="dgpt-hp ${p <= 0.25 ? 'low' : p <= 0.5 ? 'mid' : ''}"><i style="width:${Math.round(p * 100)}%"></i></span>`;
+  };
+  const statesOf = m => Object.keys(m.sheetStates || {}).filter(k => k !== 'Dead' && m.sheetStates[k]);
   const stKo = k => ((((window.OM_DB || {}).states || {}).st || {})[k] || {}).ko || k;
   function party(d) {
     const tr = RO().trainers || {};
@@ -312,7 +326,9 @@ window.OM_DG_UI = (() => {
   function ordMgr(tid) {
     const OD = window.OM_ORDERS;
     if (!OD || !(gm() || canWalk(tid))) return;
-    const md = A().openModal('<div id="dgOe"></div>');
+    const md = openWin('dgw-wide', '<div id="dgOe" class="dgw"></div>');
+    const fx = window.OM_FX;
+    const effOf = nm => (fx && fx.rm && (fx.rm(nm) || {}).text) || '';
     const src = () => {
       const B = ST().state.battle || {};
       const bt = (B.trainers || {})[tid];
@@ -338,6 +354,11 @@ window.OM_DG_UI = (() => {
         })
         .filter(Boolean);
     };
+    const rowHTML = x => {
+      const eff = effOf(x.nm);
+      const pips = Array.from({ length: Math.max(x.mx, x.v) }, (_, i) => `<i class="${i < x.v ? 'on' : ''}"></i>`).join('');
+      return `<div class="dgoe-row${x.v ? '' : ' z'}"><div class="dgoe-t"><b>『${H(x.nm)}』</b><span class="dgoe-pip">${pips}</span><em>${x.v} / ${x.mx}</em></div>${eff ? `<p title="${H(eff)}">${H(eff)}</p>` : ''}<div class="dgoe-b"><button type="button" class="dgw-b sm go" data-oe="use" data-key="${H(x.key)}" ${x.v > 0 ? '' : 'disabled'}>발동</button><button type="button" class="dgw-b sm" data-oe="add" data-key="${H(x.key)}" ${x.v >= x.mx ? 'disabled' : ''}>회복 +1</button></div></div>`;
+    };
     const draw = () => {
       const { t, P } = src();
       const sec = (kind, lab) => {
@@ -345,16 +366,13 @@ window.OM_DG_UI = (() => {
         if (!L.length) return '';
         const sv = L.reduce((a, x) => a + x.v, 0),
           sm = L.reduce((a, x) => a + x.mx, 0);
-        return `<div class="dgoe-sec"><div class="dgoe-h"><b>${lab}</b><span class="mono">${sv} / ${sm}</span><span class="sp"></span><button class="btn xs ghost" data-oe="all" data-k="${kind}">${lab} 전부 가득</button></div>
-     ${L.map(x => `<div class="dgoe-row ${x.v ? '' : 'z'}"><span class="nm">『${H(x.nm)}』</span><span class="mono">${x.v}<small> / ${x.mx}</small></span><button class="btn xs pri" data-oe="use" data-key="${H(x.key)}" ${x.v > 0 ? '' : 'disabled'}>발동 −1</button><button class="btn xs" data-oe="add" data-key="${H(x.key)}" ${x.v >= x.mx ? 'disabled' : ''}>회복 +1</button></div>`).join('')}</div>`;
+        return `<section class="dgw-sec dgoe-${kind}"><div class="dgw-h"><b>${lab}</b><span class="dgoe-n">${sv}<small> / ${sm}</small></span><button type="button" class="dgw-b sm" data-oe="all" data-k="${kind}" ${sv < sm ? '' : 'disabled'}>전부 채우기</button></div>${L.map(rowHTML).join('')}</section>`;
       };
       md.querySelector('#dgOe').innerHTML =
-        `<div class="mhead"><h2>4식 · 6령 <small class="dim">${H(t.name || '')}${P[0] === 'roster' ? ' · 탐사 중 (시트)' : ' · 배틀'}</small></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   <div class="dgoe">${sec('order', '4식')}${sec('command', '6령')}<p class="small dim" style="margin:0">발동은 횟수만 줄이고 로그를 남긴다 — 효과는 손으로.</p></div>`;
+        `${winHead(`${t.name || ''} · ${P[0] === 'roster' ? '탐사 중' : '배틀 중'}`, '4식 · 6령')}<div class="dgoe">${sec('order', '4식')}${sec('command', '6령')}</div><p class="dgw-note">발동은 횟수만 줄이고 채팅에 남긴다. 효과는 직접 적용한다.</p>`;
     };
     draw();
     md.addEventListener('click', async e => {
-      if (e.target.closest('[data-x]')) return A().closeModal();
       const b = e.target.closest('[data-oe]');
       if (!b || b.disabled) return;
       const { t, P } = src();
@@ -689,7 +707,10 @@ window.OM_DG_UI = (() => {
         return `<g transform="translate(${+r.x || 0} ${+r.y || 0})"><circle r="26" fill="${t.c}"${id === d.st ? ' class="st"' : ''}/><text class="ic">${t.ic}</text><text class="nm" y="46">${H(String(r.n || '').slice(0, 10))}</text></g>`;
       })
       .join('');
-    return `<svg class="dg-dt-map" viewBox="0 0 1000 640">${lines}${nodes}</svg>`;
+    /* 방이 모인 자리만 잘라 크게 (아래쪽 방 이름이 잘리지 않게) */
+    const at = k => rooms.map(([, r]) => +r[k] || 0);
+    const [x0, x1, y0, y1] = [Math.min(...at('x')) - 90, Math.max(...at('x')) + 90, Math.min(...at('y')) - 50, Math.max(...at('y')) + 76];
+    return `<svg class="dg-dt-map" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}">${lines}${nodes}</svg>`;
   }
   function detailMarks(r) {
     const out = [];
@@ -704,7 +725,7 @@ window.OM_DG_UI = (() => {
   function detailRowHTML(id, r, d, isGm) {
     const t = ty(r.t);
     const marks = isGm ? detailMarks(r) : [];
-    return `<div class="dg-dt-row"><span class="dg-dt-ic" style="background:${t.c}">${t.ic}</span><div class="dg-dt-body"><b>${H(r.n || '')}</b> <small>${t.k}${id === d.st ? ' · 시작' : ''}${isGm && !r.s ? ' · 안개' : ''}</small>${marks.map(x => `<span class="dg-chip">${x}</span>`).join('')}${isGm && r.m ? `<p>${H(r.m)}</p>` : ''}</div></div>`;
+    return `<div class="dg-dt-row${isGm && !r.s ? ' fog' : ''}"><span class="dg-dt-ic" style="background:${t.c}">${t.ic}</span><div class="dg-dt-body"><b>${H(r.n || '')}</b> <small>${t.k}${id === d.st ? ' · 시작' : ''}${isGm && !r.s ? ' · 안개' : ''}</small>${marks.map(x => `<span class="dg-chip">${x}</span>`).join('')}${isGm && r.m ? `<p>${H(r.m)}</p>` : ''}</div></div>`;
   }
   /* 12-05 망령 「던전 칸에서 미궁(고유)랑 필드 효과 못 보는 거 불편해」: 던전 전체에 걸리는 『미궁 포텐셜』(야생 쪽 고유) · 필드 효과 — GM 만 (상세 창 · 던전 안 옆 칸) */
   /* 01-02 망령 「필드 효과와 야생 고유는 공개 어떻게 함?」: 둘을 따로 공개한다 — d.mqs · d.fes = 공개함. 공개 전에는 플레이어 화면 어디에도 안 나온다 */
@@ -719,26 +740,25 @@ window.OM_DG_UI = (() => {
   }
   const openBtn = (d, k) =>
     gm()
-      ? `<button type="button" class="btn xs ${d[k] ? 'ghost' : 'pri'}" data-dgopen="${k}" data-did="${H(d.id)}" title="${d[k] ? '플레이어 화면에서 다시 숨긴다' : `${ALL_KIND[k]}의 이름과 효과를 플레이어에게 보이고 채팅에도 알린다`}">${d[k] ? '숨기기' : '👁 공개'}</button>`
+      ? `<button type="button" class="dgw-b sm${d[k] ? '' : ' go'}" data-dgopen="${k}" data-did="${H(d.id)}" title="${d[k] ? '플레이어 화면에서 다시 숨긴다' : `${ALL_KIND[k]}의 이름과 효과를 플레이어에게 보이고 채팅에도 알린다`}">${d[k] ? '숨기기' : '공개하기'}</button>`
       : '';
   function allHTML(d) {
     const seen = allSeen(d);
     if (!seen.length) return '';
-    const head = (k, t) => `<div class="dg-all-h"><b>${t}</b>${gm() && d[k] ? '<span class="dg-chip on">공개함</span>' : ''}${openBtn(d, k)}</div>`;
+    const box = (k, kind, L) =>
+      `<section class="dg-all-box${d[k] ? ' on' : ''}"><div class="dg-all-h"><b>${kind}</b>${gm() ? `<em>${d[k] ? '공개함' : '플레이어에게 안 보임'}</em>` : ''}${openBtn(d, k)}</div>${L.map(([n, sub, eff]) => `<div class="dg-all-it"><b>${H(n)}</b>${sub ? `<small>${H(sub)}</small>` : ''}<p>${H(String(eff || '').trim())}</p></div>`).join('')}</section>`;
     const mqH = seen.includes('mqs')
-      ? `<div class="dg-ev-box">${head('mqs', '『미궁 포텐셜』 <small>야생 쪽 고유</small>')}${mqOf(d)
-          .map(q => `<small><b>『${H(q.name)}』</b> ${H(q.eff || '')}</small>`)
-          .join('')}</div>`
+      ? box(
+          'mqs',
+          '미궁 포텐셜',
+          mqOf(d).map(q => [`『${q.name}』`, '야생 쪽 고유', q.eff])
+        )
       : '';
     const fe = seen.includes('fes') && feNorm(d.fe);
     const feH = fe
-      ? `<div class="dg-ev-box">${head('fes', `⛰ 필드 효과 · ${H(feTitle(fe))}`)}<small>${fe.count > 0 ? fe.count + '턴' : '무한'}${fe.loc ? ' · ' + H(fe.loc) : ''} · 조우 배틀 시작 때 야생 쪽이 전개</small>${String(
-          fe.eff || ''
-        )
-          .split('\n')
-          .filter(z => z.trim())
-          .map(z => `<small>${H(z)}</small>`)
-          .join('')}</div>`
+      ? box('fes', '필드 효과', [
+          [feTitle(fe), `${fe.count > 0 ? fe.count + '턴' : '무한'}${fe.loc ? ' · ' + fe.loc : ''} · 조우 배틀이 시작되면 야생 쪽이 편다`, fe.eff]
+        ])
       : '';
     return `<div class="dg-all" data-dgall="${H(d.id)}">${mqH}${feH}</div>`;
   }
@@ -752,9 +772,7 @@ window.OM_DG_UI = (() => {
     notice(`[${d.n || '던전'}] 👁 ${ALL_KIND[k]} 공개\n${L.join('\n')}`);
   }
   function openAll(d) {
-    A().openModal(
-      `<div class="mhead"><h2>던전 효과 <small class="dim">${H(d.n || '던전')}</small></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="dg">${allHTML(d)}</div>`
-    );
+    openWin('dgw-mid', `<div class="dgw">${winHead(d.n || '던전', '던전 효과')}${allHTML(d)}</div>`);
   }
   /* 공개 단추는 던전 탭 · 상세 창 · 무대의 「던전 효과」 창에 같이 나온다 */
   document.addEventListener('click', async e => {
@@ -781,8 +799,9 @@ window.OM_DG_UI = (() => {
       .filter(Boolean)
       .map(x => `<span class="dg-chip">${x}</span>`)
       .join('');
-    A().openModal(
-      `<div class="mhead"><h2>${H(d.n || '이름 없는 던전')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="dg dg-dt"><div>${chips}</div>${allHTML(allById(id))}${rooms.length ? detailMapSVG(d, rooms) : ''}<div class="dg-dt-list">${rooms.map(([rid, r]) => detailRowHTML(rid, r, d, isGm)).join('') || '<p class="small dim">아직 공개된 방이 없다.</p>'}</div>${hidden ? `<p class="small dim">안개 속 방 ${hidden}개 — 들어가거나 GM 이 공개하면 보인다.</p>` : ''}</div>`
+    openWin(
+      'dgw-wide',
+      `<div class="dgw dg dg-dt">${winHead('던전 상세', H(d.n || '이름 없는 던전'))}<div>${chips}</div>${allHTML(allById(id))}${rooms.length ? detailMapSVG(d, rooms) : ''}<div class="dg-dt-list">${rooms.map(([rid, r]) => detailRowHTML(rid, r, d, isGm)).join('') || '<p class="small dim">아직 공개된 방이 없다.</p>'}</div>${hidden ? `<p class="dgw-note">안개 속 방 ${hidden}개. 들어가거나 GM 이 공개하면 보인다.</p>` : ''}</div>`
     );
   }
   function idleHTML() {
@@ -1383,13 +1402,16 @@ window.OM_DG_UI = (() => {
       ${+o.npc ? '' : `<label>목표<input type="number" data-f="target" min="2" max="30" value="${+o.target}"></label>`}
       <label>보정<select data-f="pm">${[-2, -1, 0, 1, 2].map(x => opt(x, +o.pm || 0, x ? sgn(x) : '없음')).join('')}</select></label>
       <button type="button" class="btn sm" data-of="more" title="적합 · 대결 판정 · 두 번 굴리기 · 실패 대가까지 고치는 큰 창을 이 체크로 채워 연다">자세히 고치기</button>`;
-    const m = A().openModal(`<div class="mhead"><h2>🎲 스킬 체크 제시</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   <div class="dgof"><div class="dgof-top">${r.b ? `<span class="dgof-bg" style="${bgOf(r.b)}"></span>` : ''}<div><small>${H(by)}</small><b data-of="label"></b><span data-of="sum"></span>${r.m ? `<span class="dgof-memo">✎ ${H(r.m)}</span>` : ''}</div></div>
+    const m = openWin(
+      'dgw-wide',
+      `<div class="dgw">${winHead(by, '스킬 체크 제시')}
+   <div class="dgof"><div class="dgof-top">${r.b ? `<span class="dgof-bg" style="${bgOf(r.b)}"></span>` : ''}<div><b data-of="label"></b><span data-of="sum"></span>${r.m ? `<span class="dgof-memo">✎ ${H(r.m)}</span>` : ''}</div></div>
    <div class="dgof-ed">${fields}</div>
    <div class="sec" style="margin:0">대표 한 명을 골라 제시 <span class="note">누르면 바로 나간다 · 실패 대가는 그 사람에게 한 번</span></div>
    <div class="dgof-list"></div>
    <div class="sec" style="margin:0">일행 ${L.length}명에게 제시</div>
-   <div class="dgof-go"><button type="button" class="btn" data-of="first"><b>대표 1명</b><small>먼저 굴린 한 명의 결과가 모두의 결과</small></button><button type="button" class="btn" data-of="all"><b>전원 굴림</b><small>모두 각자 굴리고, 실패한 사람마다 대가를 받는다</small></button></div></div>`);
+   <div class="dgof-go"><button type="button" class="btn" data-of="first"><b>대표 1명</b><small>먼저 굴린 한 명의 결과가 모두의 결과</small></button><button type="button" class="btn" data-of="all"><b>전원 굴림</b><small>모두 각자 굴리고, 실패한 사람마다 대가를 받는다</small></button></div></div></div>`
+    );
     const pc = v => (v == null ? '—' : Math.round(v * 100) + '%');
     const cardHTML = ({ t, b }, i) => {
       const x = T[t];
@@ -1453,6 +1475,36 @@ window.OM_DG_UI = (() => {
     await K.applyRest(rk, ids, opt);
     if (opt.revOne && opt.revOne.used) await upd({ [P0(d.id) + 'revHalf']: null });
   }
+  /* 휴식 한 단계가 무엇을 얼마나 되돌리는지 (스킬 체크 창 「휴식」 탭 설정 그대로 읽는다) */
+  function restLines(c) {
+    const amt = v => (v === 'full' ? '가득' : v);
+    const n = v => (v === 'all' ? '전부' : +v > 0 ? '+' + v : '');
+    const out = [];
+    if (c.hp && c.hp !== '0') out.push(`${+c.hp_one ? '트레이너마다 가장 다친 1체' : '모두'} HP ${amt(c.hp)}`);
+    if (+c.revive) out.push(c.revive_hp === 'full' ? '빈사도 HP 가득 일어남' : `빈사는 HP ${c.revive_hp}로 일어남`);
+    const cure = [+c.cure_ab && '상태 이상', +c.cure_sp && '상태 변화'].filter(Boolean);
+    if (cure.length) out.push(`${cure.join(' · ')} 치유`);
+    if (+c.inj_n) out.push(`트레이너 부상 ${c.inj_n}단계 회복`);
+    if (n(c.ord_n)) out.push(`4식 · 6령 ${n(c.ord_n)}`);
+    else if (+c.ord_po || +c.ord_pc) out.push(`파티 4식 +${+c.ord_po || 0} · 6령 +${+c.ord_pc || 0}`);
+    if (n(c.pot_pk_n) || n(c.pot_tr_n)) out.push(`포텐셜 횟수 ${n(c.pot_pk_n) || n(c.pot_tr_n)}`);
+    if (+c.inou) out.push('초상 능력 횟수');
+    if (c.card_n === 'reset') out.push('카드를 섞고 다시 뽑기');
+    else if (+c.card_n > 0) out.push(`카드 ${c.card_n}장`);
+    return out;
+  }
+  function restWhoHTML(tid) {
+    const t = RO().trainers[tid] || {};
+    const ms = RO().mons || {};
+    const mons = tPids(t).filter(id => ms[id]);
+    return `<div class="dgrs-who"><span class="dgw-face" style="${bgOf(A().portraitOf(t.name, t.image))}"></span><div><b>${H(t.name || '')}</b>${mons
+      .slice(0, 6)
+      .map(id => {
+        const h = monHp(ms[id]);
+        return `<span class="dgrs-m${h.dead ? ' ko' : ''}"><small>${H(ms[id].name)}</small>${hpBar(h)}<small>${h.dead ? '빈사' : Math.round((h.c / h.mx) * 100) + '%'}</small></span>`;
+      })
+      .join('')}</div></div>`;
+  }
   async function restHere(d, rid) {
     const r = R(d)[rid];
     if (!r || !gm()) return;
@@ -1462,8 +1514,24 @@ window.OM_DG_UI = (() => {
     const k = rkOf(r),
       L = party(d);
     if (!L.length) return A().toast('쉴 일행이 없다');
-    const m = A().openModal(
-      `<div class="mhead"><h2>☗ 휴식 — ${H(r.n || '세이프룸')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small" style="margin:0 0 8px">일행 ${L.length}명(${H(L.map(t => ((RO().trainers || {})[t] || {}).name).join(', '))})이 쉰다. 단계마다 회복하는 것은 스킬 체크 창 「휴식」 탭의 설정을 따른다.</p><div class="row" style="gap:6px;flex-wrap:wrap">${RKO.map(x => `<button class="btn ${x[0] === k[0] ? 'pri' : ''}" data-rk="${x[0]}">${x[1]} <small>(${x[2]})</small></button>`).join('')}</div>${r.rmany ? '' : '<p class="small dim" style="margin:8px 0 0">이 휴식처는 한 번만 쓸 수 있다.</p>'}`
+    const al = alOn(d);
+    const calm = al && clamp(+d.al || 0, 0, 100) < 30;
+    const card = ([kind, name, sub]) => {
+      const own = kind === k[0];
+      const c = Object.assign(K.restCfg(kind), kind === 'breath' && calm ? { hp_one: 0 } : null);
+      const tail = al && kind !== 'long' ? `경계도 ${AL_REST}`.replace('-', '−') : '';
+      return `<button type="button" class="dgrs-c${own ? ' on' : ''}" data-rk="${kind}"><b>${name}</b><small>${own ? '이 휴식처의 단계' : sub}</small><ul>${restLines(
+        c
+      )
+        .map(x => `<li>${H(x)}</li>`)
+        .join('')}</ul>${tail ? `<em>${tail}</em>` : ''}</button>`;
+    };
+    const m = openWin(
+      'dgw-wide',
+      `<div class="dgw">${winHead(`${d.n || '던전'} · ${r.n || '세이프룸'}`, '휴식')}
+   <div class="dgrs-pt">${L.map(restWhoHTML).join('')}</div>
+   <div class="dgrs">${RKO.map(card).join('')}</div>
+   <p class="dgw-note">단계를 누르면 일행 ${L.length}명이 바로 쉰다.${r.rmany ? '' : ' 이 휴식처는 한 번만 쓸 수 있다.'} 회복하는 양은 스킬 체크 창 「휴식」 탭에서 바꾼다.</p></div>`
     );
     m.querySelectorAll('[data-rk]').forEach(
       b =>
@@ -2493,7 +2561,7 @@ window.OM_DG_UI = (() => {
     if (d && !R(d)[DG.edSel]) DG.edSel = '';
     const r = d && R(d)[DG.edSel],
       t = ty(r && r.t);
-    const head = `<div class="mhead"><h2>던전 관리</h2><span class="sp"></span><button class="btn ghost" data-e="close">닫기</button></div>`;
+    const head = `<header class="dgw-top"><div><small>GM</small><h2>던전 관리</h2></div><button type="button" class="dgw-x" data-e="close" aria-label="닫기">✕</button></header>`;
     const top = `<div class="dg-ed-top"><select data-dgsel>${ids.map(id => `<option value="${H(id)}" ${id === DG.ed ? 'selected' : ''}>${H(ds[id].n || '이름 없는 던전')}</option>`).join('') || '<option>던전 없음</option>'}</select><button class="btn sm pri" data-e="new">＋ 새 던전</button><button class="btn sm" data-e="sample">샘플 던전</button><button class="btn sm ${DG.imp ? 'pri' : ''}" data-e="imp">JSON 가져오기</button>${d ? `<button class="btn sm ${DG.exp ? 'pri' : ''}" data-e="exp">JSON 내보내기</button><button class="btn sm danger" data-e="del">던전 삭제</button>` : ''}${(() => {
       const n = wildOrphans().length;
       return n
@@ -2624,8 +2692,8 @@ window.OM_DG_UI = (() => {
     return `<div class="dg-ed-chk"><span class="dg-ed-sum">${sum}</span>${L.length ? L.map(x => `<button type="button" class="dg-ed-warn${x.soft ? ' soft' : ''}" ${x.id ? `data-e="selroom" data-v="${H(x.id)}"` : 'disabled'}>⚠ ${H(x.t)}</button>`).join('') : n ? '<span class="dg-ed-ok">✓ 빠진 것 없음</span>' : ''}</div>`;
   }
   function openEd() {
-    const m = A().openModal(`<div class="dg-ed" id="dgEd">${edHTML()}</div>`);
-    if (m) m.classList.add('dg-ed-dialog');
+    const m = A().openModal(`<div class="dgw dg-ed" id="dgEd">${edHTML()}</div>`);
+    if (m) m.classList.add('dgw-modal', 'dg-ed-dialog');
     DG.edOpen = true;
     edBind();
   }
@@ -3250,40 +3318,47 @@ window.OM_DG_UI = (() => {
     const d = (((window.OM_DB || {}).states || {}).st || {})[k] || {};
     return d.min >= 1000 || !d.min ? 1000 : +d.max > +d.min && +d.max < 1000 ? +d.min + Math.floor(Math.random() * (+d.max - +d.min + 1)) : +d.min;
   }
+  const ST2 = () => window.OM_STATS;
+  /* 01-02 망령 「이것도 개선 좀 해 이게 꼬라지가 모야」: 큰 그림 · 실제로 깎이는 HP · 랭크를 얹은 능력치 · 특성과 소지품까지 한 창에서 */
   function monEdit(mid) {
     const m0 = (RO().mons || {})[mid];
     if (!m0 || !(gm() || canWalk(m0.tid))) return;
     const t = (RO().trainers || {})[m0.tid] || {};
-    const md = A().openModal('<div id="dgMe"></div>');
+    const md = openWin('dgw-mid', '<div id="dgMe" class="dgw"></div>');
     const P = k => ['roster', 'mons', mid, k];
     const draw = () => {
       const m = (RO().mons || {})[mid];
       if (!m) return;
       const h = monHp(m),
-        p = h.c / h.mx,
         ss = m.sheetStates || {},
         rk = m.rank || {};
-      md.querySelector('#dgMe').innerHTML =
-        `<div class="mhead"><h2>${H(m.name)} <small class="dim">${H(t.name || '')} · 탐사 중</small></h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
-   <div class="dgme"><div class="dgme-top"><span class="dgpt-img" style="${m.image ? `background-image:url('${cssu(m.image)}')` : ''}"></span><div class="dgme-hp"><b class="mono">${h.dead ? '빈사' : 'HP ' + h.c + ' / ' + h.mx}</b><span class="dgpt-hp ${p <= 0.25 ? 'low' : p <= 0.5 ? 'mid' : ''}"><i style="width:${Math.round(p * 100)}%"></i></span></div></div>
-   <div class="dgme-sec"><small>HP <span class="dim">(최대 HP 기준)</span></small><div class="dgme-row">${[
-     ['-1/2', '−1/2'],
-     ['-1/4', '−1/4'],
-     ['-1/8', '−1/8'],
-     ['+1/8', '+1/8'],
-     ['+1/4', '+1/4'],
-     ['+1/2', '+1/2']
-   ]
-     .map(([v, l]) => `<button class="btn sm ${v[0] === '-' ? '' : 'ok'}" data-me-hp="${v}">${l}</button>`)
-     .join(
-       ''
-     )}<span class="dgme-set"><input type="number" id="dgMeHp" value="${h.c}" min="0" max="${h.mx}"><button class="btn sm" data-me-hp="set">로 정하기</button></span></div></div>
-   <div class="dgme-sec"><small>상태 이상 <span class="dim">(누르면 걸고 · 다시 누르면 푼다)</span></small><div class="dgme-row">${ME_ST.map(([k, n]) => `<button class="btn sm ${ss[k] ? 'pri' : ''}" data-me-st="${k}">${n}</button>`).join('')}</div></div>
-   <div class="dgme-sec"><small>랭크 <span class="dim">(다음 배틀로 들고 간다)</span></small><div class="dgme-rk">${ME_RK.map(([k, n]) => {
-     const v = +rk[k] || 0;
-     return `<span class="${v > 0 ? 'up' : v < 0 ? 'dn' : ''}"><b>${n}</b><button class="btn xs" data-me-rk="${k}" data-d="-1">−</button><em>${v > 0 ? '+' : ''}${v}</em><button class="btn xs" data-me-rk="${k}" data-d="1">＋</button></span>`;
-   }).join('')}</div><button class="btn xs ghost" data-me-rk="reset">랭크 모두 0</button></div>
-   <div class="dgme-sec"><small>회복</small><div class="dgme-row"><button class="btn sm pri" data-me-heal="full">전부 회복 · HP 가득 · 상태 풀림 · 랭크 0</button>${h.dead ? '<button class="btn sm" data-me-heal="revive">빈사에서 일으키기 (HP 1/4)</button>' : ''}</div></div></div>`;
+      const cut = f => Math.max(1, Math.floor(h.mx / f));
+      const hpBtn = (sign, f) =>
+        `<button type="button" class="dgme-hpb ${sign === '-' ? 'dn' : 'up'}" data-me-hp="${sign}1/${f}"><b>${sign === '-' ? '−' : '+'}${cut(f)}</b><small>1/${f}</small></button>`;
+      const rkBtn = ([k, n], i) => {
+        const v = +rk[k] || 0;
+        const base = (m.stats || [])[i + 1];
+        const now = i < 5 ? (base ? Math.floor(base * ST2().rankMult(v)) : '') : '×' + +ST2().accMult(v).toFixed(2);
+        return `<div class="dgme-rk ${v > 0 ? 'up' : v < 0 ? 'dn' : ''}"><small>${n}</small><b>${now}</b><span><button type="button" data-me-rk="${k}" data-d="-1" aria-label="${n} 랭크 내리기" ${v <= -6 ? 'disabled' : ''}>−</button><em>${v > 0 ? '+' + v : v < 0 ? '−' + -v : 0}</em><button type="button" data-me-rk="${k}" data-d="1" aria-label="${n} 랭크 올리기" ${v >= 6 ? 'disabled' : ''}>＋</button></span></div>`;
+      };
+      const types = (m.types || []).filter(x => x && x !== '-');
+      const held = [m, ...(m.items2 || [])].filter(x => x.item && x.item !== '-');
+      const info = [
+        ...(m.ability && m.ability !== '-' ? [['특성', H(m.ability), m.abilityEff]] : []),
+        ...held.map(x => ['소지품', MK_ITEMICON.html(x.item) + H(x.item), x.itemEff])
+      ];
+      const sick = statesOf(m);
+      const anyRk = ME_RK.some(([k]) => +rk[k]);
+      md.querySelector('#dgMe').innerHTML = `${winHead(`${t.name || ''} · 탐사 중`, H(m.name))}
+   <div class="dgme-top${h.dead ? ' ko' : ''}"><span class="dgme-pic" style="${bgOf(m.image)}"></span>
+    <div class="dgme-main"><div class="dgme-tags"><span>Lv.${H(m.lv || '?')}</span>${types.map(A().typeChip).join('')}${m.role ? `<span>${H(m.role)}</span>` : ''}${sick.map(k => `<span class="st-${H(k)}">${H(stKo(k))}</span>`).join('')}</div>
+     <div class="dgme-hp"><b>${h.dead ? '빈사' : h.c}</b><small>/ ${h.mx}</small><em>${Math.round((h.c / h.mx) * 100)}%</em></div>${hpBar(h)}
+     <div class="dgme-hpr">${[2, 4, 8].map(f => hpBtn('-', f)).join('')}${[8, 4, 2].map(f => hpBtn('+', f)).join('')}</div>
+     <div class="dgme-set"><label for="dgMeHp">HP 직접 적기</label><input type="number" id="dgMeHp" value="${h.c}" min="0" max="${h.mx}"><button type="button" class="dgw-b sm" data-me-hp="set">바꾸기</button></div></div></div>
+   <section class="dgw-sec"><div class="dgw-h"><b>상태 이상</b><small>누르면 걸리고 다시 누르면 풀린다</small></div><div class="dgme-st">${ME_ST.map(([k, n]) => `<button type="button" class="st-${k}${ss[k] ? ' on' : ''}" data-me-st="${k}" aria-pressed="${!!ss[k]}">${n}</button>`).join('')}</div></section>
+   <section class="dgw-sec"><div class="dgw-h"><b>랭크</b><small>다음 배틀까지 이어진다</small><button type="button" class="dgw-b sm" data-me-rk="reset" ${anyRk ? '' : 'disabled'}>모두 0으로</button></div><div class="dgme-rks">${ME_RK.map(rkBtn).join('')}</div></section>
+   ${info.length ? `<section class="dgw-sec dgme-info">${info.map(([a, b, eff]) => `<div><small>${a}</small><b>${b}</b>${eff ? `<p>${H(eff)}</p>` : ''}</div>`).join('')}</section>` : ''}
+   <footer class="dgw-foot"><span>HP 가득, 상태와 랭크 풀림</span>${h.dead ? `<button type="button" class="dgw-b" data-me-heal="revive">HP ${cut(4)} 로 일으키기</button>` : ''}<button type="button" class="dgw-b go" data-me-heal="full">전부 회복</button></footer>`;
     };
     const log = line =>
       A().sysLog(`【탐사】 ${(RO().mons[mid] || {}).name || ''} — ${line}`, 'battle', { mid, img: (RO().mons[mid] || {}).image || '' });
@@ -3300,7 +3375,6 @@ window.OM_DG_UI = (() => {
     };
     draw();
     md.addEventListener('click', async e => {
-      if (e.target.closest('[data-x]')) return A().closeModal();
       const b = e.target.closest('[data-me-hp],[data-me-st],[data-me-rk],[data-me-heal]');
       if (!b) return;
       const m = RO().mons[mid];
@@ -3361,25 +3435,28 @@ window.OM_DG_UI = (() => {
       n = WN(d);
     let sel = walkOf(tid);
     const pids = tPids(t).filter(id => ms[id]);
-    const m = A().openModal(
-      `<div class="mhead"><h2>${H(t.name || '')} — 동행 포켓몬${t.two || A().teamOf(t) ? ` <small class="dim">${H(A().twoLabel(t))} 편성</small>` : ''}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small dim" style="margin:0 0 8px">탐색하며 데리고 다닐 포켓몬 <b>최대 ${n}체</b>. 야생 조우 때 이 순서대로 먼저 나간다.</p><ul class="pick dgwk" id="dgWk"></ul><div class="row" style="margin-top:10px"><button class="btn ghost" id="dgWkClr">모두 빼기</button><span class="sp"></span><button class="btn pri" id="dgWkOk">정하기</button></div>`
+    const team = t.two || A().teamOf(t) ? ` · ${A().twoLabel(t)} 편성` : '';
+    const m = openWin(
+      pids.length > 2 ? 'dgw-mid' : 'dgw-small',
+      `<div class="dgw">${winHead((t.name || '') + team, '동행 포켓몬')}<p class="dgw-note">탐색하며 데리고 다닐 포켓몬을 ${n}체까지 고른다. 야생을 만나면 번호 순서대로 나간다.</p><div class="dgwk" id="dgWk"></div><footer class="dgw-foot"><span id="dgWkSum"></span><button type="button" class="dgw-b" id="dgWkClr">모두 빼기</button><button type="button" class="dgw-b go" id="dgWkOk">이대로 정하기</button></footer></div>`
     );
+    const cardHTML = id => {
+      const x = ms[id],
+        h = monHp(x),
+        i = sel.indexOf(id);
+      const line = h.dead ? '빈사라 데려갈 수 없다' : [`${h.c} / ${h.mx}`, ...statesOf(x).map(stKo)].join(' · ');
+      const items = itemsOf(x);
+      return `<button type="button" class="dgwk-c${i >= 0 ? ' on' : ''}" data-id="${H(id)}" aria-pressed="${i >= 0}" ${h.dead ? 'disabled' : ''}><span class="dgwk-pic" style="${bgOf(x.image)}"></span>${i >= 0 ? `<i>${i + 1}</i>` : ''}<b>${H(x.name)} <small>Lv.${H(x.lv || '?')}</small></b>${hpBar(h)}<small>${H(line)}</small>${items.length ? `<small class="it">${MK_ITEMICON.html(items[0])}${H(items.join(' · '))}</small>` : ''}</button>`;
+    };
     const draw = () => {
-      m.querySelector('#dgWk').innerHTML =
-        pids
-          .map(id => {
-            const x = ms[id],
-              h = monHp(x),
-              i = sel.indexOf(id),
-              p = h.c / h.mx;
-            return `<li class="${i >= 0 ? 'on' : ''}${h.dead ? ' ko' : ''}" data-id="${H(id)}"><span class="dgpt-img" style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}"></span><span class="dgpt-mi"><b>${H(x.name)}</b> <small class="dim">Lv.${H(x.lv || '?')}</small><span class="dgpt-hp ${p <= 0.25 ? 'low' : p <= 0.5 ? 'mid' : ''}"><i style="width:${Math.round(p * 100)}%"></i></span><small>${h.dead ? '빈사 — 데려갈 수 없다' : h.c + '/' + h.mx}</small></span><span class="sp"></span><b class="dgwk-n">${i >= 0 ? i + 1 : ''}</b></li>`;
-          })
-          .join('') || '<li class="dim">포켓몬이 없다</li>';
+      m.querySelector('#dgWk').innerHTML = pids.map(cardHTML).join('') || '<p class="dgw-note">포켓몬이 없다</p>';
+      m.querySelector('#dgWkSum').textContent = sel.length ? `${sel.length} / ${n}체 · ${sel.map(id => ms[id].name).join(', ')}` : `0 / ${n}체`;
+      m.querySelector('#dgWkClr').disabled = !sel.length;
     };
     draw();
     m.querySelector('#dgWk').onclick = e => {
-      const li = e.target.closest('li[data-id]');
-      if (!li || li.classList.contains('ko')) return;
+      const li = e.target.closest('[data-id]');
+      if (!li) return;
       const id = li.dataset.id;
       const i = sel.indexOf(id);
       if (i >= 0) sel.splice(i, 1);
@@ -3522,17 +3599,41 @@ window.OM_DG_UI = (() => {
     const aw = awOf(d, r),
       alo = aloOf(d, r);
     const pick = win ? 'w' : lose ? 'l' : 'n';
-    const m = A()
-      .openModal(`<div class="mhead"><h2>⛩ 던전으로 돌아가기</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><p class="small" style="margin:0 0 8px">${win ? '야생 포켓몬을 모두 쓰러뜨렸다.' : lose ? '일행의 포켓몬이 모두 쓰러졌다.' : '아직 서 있는 포켓몬이 있다 (도망 · 포획 · 중단).'} ${res ? '<b>결과 정리를 마쳤다</b> — 일행의 HP · 상태가 시트에 남았다.' : '일행의 HP · 상태를 시트에 남기려면 먼저 <b>결과 정리</b>를 한다.'}</p><label class="row" style="gap:6px"><input type="checkbox" id="dgRetClr" ${win ? 'checked' : ''}> 「${H(r.n || ty(r.t).k)}」 클리어 표시 (야생 기척 없애기)</label>
-   <label class="row" style="gap:6px;margin-top:6px" title="11-05 망령: 배틀이 끝나면 숨돌리기 하나 — 트레이너마다 가장 다친 1체 HP 1/4 · 빈사는 HP 1 (경계도 30 미만이면 HP 회복이 일행 전원 · 「붕대와 진통제」를 썼으면 빈사 1체를 HP 3/4)"><input type="checkbox" id="dgRetBr" ${(win || lose) && r.t !== 'boss' ? 'checked' : ''} ${res ? '' : 'disabled'}> 🌬 숨돌리기 (배틀이 끝난 뒤)${res ? '' : ' <span class="small dim">— 결과 정리를 한 뒤에</span>'}</label>
-   ${al ? `<div class="row" style="gap:6px;margin-top:8px;align-items:center"><span class="small">경계도</span><select id="dgRetAl"><option value="w" ${pick === 'w' ? 'selected' : ''}>이겼다 (+${aw})</option><option value="l" ${pick === 'l' ? 'selected' : ''}>졌다 (+${alo})</option><option value="n" ${pick === 'n' ? 'selected' : ''}>올리지 않음</option></select><span class="small">+</span><input type="number" id="dgRetAlN" value="${pick === 'w' ? aw : pick === 'l' ? alo : 0}" style="width:64px"><span class="small dim">지금 ${clamp(+d.al || 0, 0, 100)}%</span></div>` : ''}
-   <div class="row" style="margin-top:12px"><button class="btn ${res ? 'ghost' : ''}" id="dgRetRes">${res ? '📋 결과 정리 다시' : '📋 결과 정리 먼저'}</button><span class="sp"></span><button class="btn pri" id="dgRetGo">⛩ 던전으로</button></div>`);
-    const sel = m.querySelector('#dgRetAl'),
-      num = m.querySelector('#dgRetAlN');
-    if (sel)
-      sel.onchange = () => {
-        num.value = sel.value === 'w' ? aw : sel.value === 'l' ? alo : 0;
-      };
+    const name = r.n || ty(r.t).k;
+    const monChip = x => {
+      const h = { c: Math.max(0, +(x.hp || {}).cur || 0), mx: Math.max(1, +(x.hp || {}).max || 1) };
+      return `<span class="dgrt-m${h.c ? '' : ' ko'}"><i style="${bgOf(x.image)}"></i><span><b>${H(x.name || '')}</b>${hpBar(h)}<small>${h.c ? `${h.c} / ${h.mx}` : '쓰러짐'}</small></span></span>`;
+    };
+    const check = (id, on, off, title, sub) =>
+      `<label class="dgw-ck${off ? ' off' : ''}"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span><b>${title}</b><small>${sub}</small></span></label>`;
+    const AL_OPT = [
+      ['w', '이겼다', aw],
+      ['l', '졌다', alo],
+      ['n', '그대로', 0]
+    ];
+    const head = win ? '야생을 모두 쓰러뜨렸다' : lose ? '일행이 모두 쓰러졌다' : '아직 서 있는 포켓몬이 있다';
+    const m = openWin(
+      'dgw-mid',
+      `<div class="dgw">${winHead(`${d.n || '던전'} · ${name}`, '던전으로 돌아가기')}
+   <div class="dgrt ${pick}"><b>${head}</b><small>${win || lose ? '' : '도망 · 포획 · 중단이면 이대로 돌아가도 된다. '}${res ? '결과 정리를 마쳐서 HP 와 상태가 시트에 남았다.' : 'HP 와 상태를 시트에 남기려면 결과 정리를 먼저 한다.'}</small>
+    <div class="dgrt-ms"><div>${mine.map(monChip).join('')}</div><div>${foes.map(monChip).join('')}</div></div></div>
+   ${check('dgRetClr', win, false, `「${H(name)}」 클리어 표시`, '이 방의 야생 기척을 없앤다')}
+   ${check('dgRetBr', (win || lose) && r.t !== 'boss', !res, '배틀 뒤 숨돌리기', res ? restLines(SKU().restCfg('breath')).join(' · ') : '결과 정리를 한 뒤에 쓸 수 있다')}
+   ${al ? `<section class="dgw-sec"><div class="dgw-h"><b>경계도</b><small>지금 ${clamp(+d.al || 0, 0, 100)}%</small></div><div class="dgrt-al">${AL_OPT.map(([v, x, a]) => `<button type="button" data-ral="${v}"><b>${x}</b><small>${a ? sgn(a) : '변화 없음'}</small></button>`).join('')}<label>올릴 값<input type="number" id="dgRetAlN"></label></div></section>` : ''}
+   <footer class="dgw-foot"><span></span><button type="button" class="dgw-b${res ? '' : ' go'}" id="dgRetRes">${res ? '결과 정리 다시' : '결과 정리 먼저'}</button><button type="button" class="dgw-b${res ? ' go' : ''}" id="dgRetGo">던전으로</button></footer></div>`
+    );
+    const num = m.querySelector('#dgRetAlN');
+    let ak = al ? pick : 'n';
+    const alPick = v => {
+      ak = v;
+      num.value = AL_OPT.find(x => x[0] === v)[2];
+      num.disabled = v === 'n';
+      m.querySelectorAll('[data-ral]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ral === v));
+    };
+    if (al) {
+      alPick(ak);
+      m.querySelectorAll('[data-ral]').forEach(b => (b.onclick = () => alPick(b.dataset.ral)));
+    }
     m.querySelector('#dgRetRes').onclick = () => {
       A().closeModal();
       try {
@@ -3541,8 +3642,7 @@ window.OM_DG_UI = (() => {
     };
     m.querySelector('#dgRetGo').onclick = async () => {
       const clr = m.querySelector('#dgRetClr').checked;
-      const ak = sel ? sel.value : 'n',
-        an = num ? Math.round(+num.value || 0) : 0;
+      const an = num ? Math.round(+num.value || 0) : 0;
       A().closeModal();
       /* 배틀에서 쓴 4식 · 6령 → 시트 */ {
         const RT = RO().trainers || {};
