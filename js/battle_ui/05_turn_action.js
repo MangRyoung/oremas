@@ -2107,6 +2107,7 @@
     } catch (e) {
       console.warn('auraLate', e);
     }
+    if (!ctx().b.started) await wildOnEntry(mid);
     /* 10-26 망령: 시합 개시 전에 나온 포켓몬 · 동시 내밀기는 모두 나온 뒤에 등장 효과를 스피드 순으로 (위협이 아무도 못 맞히던 것) */
     if (FX() && (ctx().b.mons[mid] || {}).entry && !opt.noAuto && ctx().b.started) {
       await autoOnEntry(mid, {

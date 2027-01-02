@@ -3376,6 +3376,17 @@
       await A().set(['battle', 'mons', mid, 'fxDone'], Object.assign({}, done(), { [name]: 1 }));
     return Object.assign({}, a, { ops: [Object.assign({}, a.ops[0], { opts: a.ops[0].opts.filter(o => !held.includes(o)) })] });
   }
+  /* 01-02 망령 「와일드는 등장하면 상시 발동하게 해줘」: 다른 등장 효과는 「시합 개시」에 몰아서 거니, 개시 전에 판에 놓은 야생은 『와일드』 배율이 비어 GM 이 손으로 눌렀다.
+    조건도 상대도 없는 배율이라 놓는 순간 건다 — fxDone 을 남겨 개시 때 autoOnEntry 가 다시 걸지 않는다 */
+  async function wildOnEntry(mid) {
+    const m = ctx().b.mons[mid];
+    if (!m || !m.entry || !FX()) return;
+    for (const p of m.pots || []) {
+      if (!p || p.ph || !/^와일드( 보스)?$/.test(p.name) || potOffWhy(m, p.name) || (m.fxDone || {})[p.name]) continue;
+      if (await fireAuto(mid, 'pot', p.name, { quiet: true, noRoll: true, gmPriv: 1 }))
+        await A().set(['battle', 'mons', mid, 'fxDone'], Object.assign({}, (ctx().b.mons[mid] || {}).fxDone, { [p.name]: 1 }));
+    }
+  }
   async function autoOnEntry(mid, o2) {
     o2 = o2 || {};
     const c = ctx();
