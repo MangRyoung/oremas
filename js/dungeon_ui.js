@@ -78,6 +78,14 @@ window.OM_DG_UI = (() => {
     [70, '위험', 'DANGER', '던전 전체가 경계 태세다. 야생 Lv +5 (보스방은 +10).'],
     [100, '퇴출', 'LOCKDOWN', '더 버틸 수 없다! 일행은 던전 밖으로 밀려난다.']
   ];
+  /* GM 이 손으로 올리고 내리는 눈금: [값, 단추 글, 채팅에 남는 까닭] */
+  const AL_STEPS = [
+    [20, '발각', '발각'],
+    [10, '소란', '소란·도주'],
+    [5, '', ''],
+    [-5, '', ''],
+    [-10, '몰래', '몰래 통과']
+  ];
   const lvOf = a => LV.reduce((r, l, i) => (a >= l[0] ? i : r), 0);
   const LVC = ['#3ee0a1', '#ffd84a', '#ffb02e', '#ff7a2f', '#ff2a3d'];
   const DG = {
@@ -89,7 +97,6 @@ window.OM_DG_UI = (() => {
     edMode: 'move',
     edTab: 'map',
     goArm: null,
-    gmAl: false,
     edFrom: '',
     drag: null,
     mapSig: '',
@@ -876,7 +883,7 @@ window.OM_DG_UI = (() => {
       t = ty(room && room.t),
       al = clamp(+d.al || 0, 0, 100),
       lv = lvOf(al);
-    return `${room ? `<div class="dg-loc"><span>${H(t.en)}</span><b>${H(room.n || t.k)}</b></div><div class="dg-type" style="--c:${t.c}">${t.ic} ${H(t.k)} · ${H(d.n || '이름 없는 던전')}</div>` : ''}${alOn(d) ? `<div class="dg-meter lv${lv}" style="--p:${al / 100}"><small>SECURITY</small><b>${al}<em>%</em></b><i></i><span>${LV[lv][1]} · ${LV[lv][2]}</span></div>${lv === 3 && lockBig ? '<div class="dg-lock"><strong>LOCKDOWN</strong><span>강제 퇴출</span></div>' : ''}` : ''}`;
+    return `${room ? `<div class="dg-loc"><span>${H(t.en)}</span><b>${H(room.n || t.k)}</b></div><div class="dg-type" style="--c:${t.c}">${t.ic} ${H(t.k)} · ${H(d.n || '이름 없는 던전')}</div>` : ''}${alOn(d) ? `<div class="dg-meter lv${lv}" style="--p:${al / 100}" role="button" tabindex="0" data-rpdg="act" data-a="alwin" ${say('경계도', gm() ? '눌러서 경계도를 올리고 내리거나 규칙을 본다.' : '눌러서 단계마다 달라지는 것과 규칙을 본다.')}><small>SECURITY</small><b>${al}<em>%</em></b><i></i><span>${LV[lv][1]} · ${LV[lv][2]}</span></div>${lv === 3 && lockBig ? '<div class="dg-lock"><strong>LOCKDOWN</strong><span>강제 퇴출</span></div>' : ''}` : ''}`;
   }
   /* RP 무대 왼쪽 위: 장소 · 경계도 + 야생 기척 + PT 현황 (접기) */
   const ptMin = () => {
@@ -921,15 +928,8 @@ window.OM_DG_UI = (() => {
     return { top: hudHTML(d, false) + enc + evH, cmd: exitsHTML(d, isGm) + (isGm && r ? gmRowHTML(d, r, foes) : '') };
   }
   /* 12-23 망령 「진행 좀 편해진거야? — 그것도 보고 개선할거 해둬」: GM 이 방을 처리하려고 던전 탭을 오가지 않게 —
-     무대 HUD 맨 아래에 GM 줄(방 메모 · 클리어 · 주변 밝히기 · 배틀 무대로 · 경계도). 경계도 단추들은 「경계 ▾」 를 눌러야 펴진다(줄이 길어지지 않게). PL 화면에는 없다 */
+     무대 HUD 맨 아래에 GM 줄(방 메모 · 클리어 · 주변 밝히기 · 배틀 무대로). PL 화면에는 없다. 경계도는 SECURITY 칸을 눌러서(dg_alert.js) */
   const MEMO_CUT = 34;
-  const AL_BTNS = [
-    ['enc', 'spot', '', '들켰다 +10', '야생에게 들켰을 때. 경계도 +10 과 함께 채팅에 「들켰다!」를 알린다.'],
-    ['al', '20', '발각', '발각 +20', '완전히 발각됐을 때. 경계도 +20.'],
-    ['al', '-10', '몰래 통과', '몰래 −10', '들키지 않고 지나갔을 때. 경계도 −10.'],
-    ['al', '5', '', '+5', '경계도를 조금 올린다.'],
-    ['al', '-5', '', '−5', '경계도를 조금 내린다.']
-  ];
   /* 01-02 망령 「GM 명령어도 좀 아래로 배치해서 스탠딩 안가리게 · 뭐가 무슨 기능인지 커서 올리면 설명」: 무대 왼쪽 아래에 세로로, 단추마다 설명 */
   function gmRowHTML(d, r, foes) {
     const memo = String(r.m || '').trim();
@@ -953,15 +953,11 @@ window.OM_DG_UI = (() => {
         : B('enc', 'battle', '', '⚔ 배틀 무대로', '이 방에는 둔 야생이 없다(또는 이미 처리했다). 화면만 배틀 탭으로 넘기니 상대는 직접 올린다.'),
       has.mqs || has.fes
         ? `<button type="button" data-rpdg="all" ${say('던전 효과', '미궁 포텐셜(야생 쪽 고유)과 필드 효과를 보고, 플레이어에게 공개하거나 숨긴다.')}>⛰ 던전 효과${shut ? ' · 비공개 ' + shut : ''}</button>`
-        : '',
-      alOn(d)
-        ? `<button type="button" data-rpdg="altog" class="${DG.gmAl ? 'on' : ''}" ${say('경계도 조절', '경계도를 올리고 내리는 단추를 펴거나 접는다. 100% 가 되면 강제 퇴출.')}>⚠ 경계 ${DG.gmAl ? '▾' : '▸'}</button>`
         : ''
     ];
-    const al = alOn(d) && DG.gmAl ? `<div class="dgrp-al">${AL_BTNS.map(x => B(...x, 'al')).join('')}</div>` : '';
     /* 휴대폰은 단추 줄이 무대를 다 덮어 파티 칸이 눌리니 접어 둔다 */
-    if (!isNarrow()) return `<div class="dgrp-ev dgrp-gm"><small>GM</small>${L.join('')}${al}</div>`;
-    return `<div class="dgrp-ev dgrp-gm"><button type="button" data-rpdg="gmfold" class="${DG.gmOpen ? 'on' : ''}">GM 단추 ${DG.gmOpen ? '▾' : '▸'}</button>${DG.gmOpen ? L.join('') + al : ''}</div>`;
+    if (!isNarrow()) return `<div class="dgrp-ev dgrp-gm"><small>GM</small>${L.join('')}</div>`;
+    return `<div class="dgrp-ev dgrp-gm"><button type="button" data-rpdg="gmfold" class="${DG.gmOpen ? 'on' : ''}">GM 단추 ${DG.gmOpen ? '▾' : '▸'}</button>${DG.gmOpen ? L.join('') : ''}</div>`;
   }
   /* 12-23 망령 「던전 진행 ui · 조작」: 무대에서 바로 이동 — 지금 방에서 이어진 길을 줄로 보여 준다.
      GM 은 눌러서 일행을 옮긴다(잘못 누르지 않게 두 번: 한 번 누르면 「한 번 더」, 3초 안에 다시 누르면 이동). PL 에게는 어디로 이어지는지만, 안개 속 방은 「？」 */
@@ -1133,10 +1129,6 @@ window.OM_DG_UI = (() => {
       }
       if (b.dataset.rpdg === 'go') return exitGo(b, stage);
       if (b.dataset.rpdg === 'act') return act(b.dataset.a, b);
-      if (b.dataset.rpdg === 'altog') {
-        DG.gmAl = !DG.gmAl;
-        return rpSync(stage);
-      }
       if (b.dataset.rpdg === 'gmfold') {
         DG.gmOpen = !DG.gmOpen;
         return rpSync(stage);
@@ -1175,6 +1167,7 @@ window.OM_DG_UI = (() => {
       hud.className = 'dgrp dgrp-hud';
       stage.append(hud);
       hud.addEventListener('click', hudClick);
+      hud.addEventListener('keydown', e => e.key === 'Enter' && e.target.matches('.dg-meter') && hudClick(e));
     }
     let cmd = stage.querySelector(':scope>.dgrp-cmd');
     if (!cmd) {
@@ -1581,17 +1574,10 @@ window.OM_DG_UI = (() => {
     /* 01-02 망령 「던전 탭도 이런거 좀 다듬 어놓고」: 고른 방 칸을 맨 위에, 할 일은 그 내용 바로 옆 단추로, 자주 안 쓰는 것은 조용한 줄로 */
     const act = (a, v, txt, cls, more) =>
       `<button type="button" class="dgw-b sm${cls ? ' ' + cls : ''}" data-a="${a}" data-v="${H(v)}"${more || ''}>${txt}</button>`;
-    const AL_ACT = [
-      [20, '발각', '발각'],
-      [10, '소란', '소란·도주'],
-      [5, '', ''],
-      [-5, '', ''],
-      [-10, '몰래', '몰래 통과']
-    ];
     const alH = alOn(d)
       ? `<div class="dgs-al" style="--p:${al / 100};--lc:${LVC[lv]}"><div><span>경계도</span><b>${al}%</b><em>${LV[lv][1]}</em></div><div class="dg-mini-meter"></div><p>${LV[lv][3]}</p>${
           isGm
-            ? `<div class="dgs-alb">${AL_ACT.map(([n, x, w]) => `<button type="button" data-a="al" data-v="${n}" data-w="${w}"><b>${sgn(n)}</b>${x ? `<small>${x}</small>` : ''}</button>`).join('')}</div>${lv === 3 ? act('kick', '', '강제 퇴출 처리 (던전에서 나가기)', 'bad') : ''}`
+            ? `<div class="dgs-alb">${AL_STEPS.map(([n, x, w]) => `<button type="button" data-a="al" data-v="${n}" data-w="${w}"><b>${sgn(n)}</b>${x ? `<small>${x}</small>` : ''}</button>`).join('')}</div>${lv === 3 ? act('kick', '', '강제 퇴출 처리 (던전에서 나가기)', 'bad') : ''}`
             : ''
         }</div>`
       : '';
@@ -1709,6 +1695,7 @@ window.OM_DG_UI = (() => {
       if (DG.ppDraw && document.querySelector('#dgPl')) DG.ppDraw();
       else DG.ppDraw = null;
     } catch (e) {}
+    window.OM_DGAL.draw();
     const d = cur(),
       s = { room: ST().room, mode: d ? 'dungeon' : '', did: d ? d.id : '', al: d ? clamp(+d.al || 0, 0, 100) : 0 },
       p = DG.prev;
@@ -1808,6 +1795,7 @@ window.OM_DG_UI = (() => {
     }
     if (k === 'walk') return walkPick(v);
     if (k === 'detail') return openDetail(v);
+    if (k === 'alwin') return alOpen();
     if (!gm()) return;
     if (k === 'ptset' && d) return ptSet(d);
     if (k === 'manage') {
@@ -3652,6 +3640,20 @@ window.OM_DG_UI = (() => {
   const isAuto = d => !!(d && d.src && (d.src.tier || d.src.seed));
   const awOf = (d, r) => r.aw ?? (r.t === 'boss' ? 0 : (d.aw ?? (isAuto(d) ? 5 : 0))),
     aloOf = (d, r) => r.alo ?? d.alo ?? (isAuto(d) ? 10 : 0);
+  /* 경계도 창 (dg_alert.js) 에 넘기는 것 — 배틀 승패로 바뀌는 값은 방마다 달라 GM 만 본다 */
+  function alOpen() {
+    const battle = d => {
+      const r = R(d)[d.at] || {};
+      const num = n => (n ? sgn(n) : '변화 없음');
+      return gm()
+        ? [
+            ['이 방 배틀에서 이기면', num(awOf(d, r))],
+            ['이 방 배틀에서 지면', num(aloOf(d, r))]
+          ]
+        : [];
+    };
+    window.OM_DGAL.open({ openWin, winHead, act, cur, gm, battle, lvOf, LV, LVC, STEPS: AL_STEPS, START: AL0, ROOM: AL_ROOM, REST: AL_REST });
+  }
   function retOpen() {
     const d = cur(),
       b = ST().state.battle || {};

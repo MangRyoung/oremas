@@ -6360,7 +6360,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .rpstage .dgrp-cmd .dgrp-ev{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:5px}
 .rpstage .dgrp-cmd.tight{max-width:min(46%,420px)}
 .rpstage .dgrp-cmd.tight .dgrp-ev{flex-flow:row wrap;align-items:center}
-.rpstage .dgrp-al{display:flex;flex-wrap:wrap;gap:5px}
 /* 12-23: 던전 무대의 「이어진 길」 줄 (GM = 눌러 이동 · PL = 보기만) */
 .rpstage .dgrp-ex{align-items:center}.rpstage .dgrp-ex>small{font-size:11px;font-weight:700;color:#cfd6e4;text-shadow:0 1px 2px #000;letter-spacing:.06em}
 .rpstage .dgrp-ex button,.rpstage .dgrp-ex .dgex-t{font-weight:700;font-size:12px;line-height:1;padding:6px 10px;background:rgba(6,8,14,.86);color:#eef2fa;border:1px solid var(--c,rgba(255,255,255,.28));border-left-width:4px;box-shadow:2px 2px 0 #000;transform:skewX(-6deg)}

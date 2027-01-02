@@ -342,3 +342,33 @@ html:not(#_) .dgw .dgof-step button:hover{background:var(--edge)}
 html:not(#_) .dgw .dgof-step input{width:48px;height:36px;padding:0;border:0;border-radius:0;text-align:center;font-weight:700;appearance:textfield;-moz-appearance:textfield}
 html:not(#_) .dgw .dgof-step input::-webkit-inner-spin-button{appearance:none}
 @media(max-width:760px){html:not(#_) .dgw .dgof-row{grid-template-columns:1fr;gap:5px}html:not(#_) .dgw .dgof-ed{padding:12px}html:not(#_) .dgw .dgof-p{padding:5px 10px}}
+
+/* 01-03 망령 「경계는 이걸 클릭해서 조절창이랑 룰 볼 수 있게」: SECURITY 칸 = 단추 · 경계도 창(dg_alert.js) */
+html:not(#_) .dg-meter[role=button]{cursor:pointer;pointer-events:auto}
+html:not(#_) .dg-meter[role=button]:is(:hover,:focus-visible){outline:2px solid var(--lc);outline-offset:3px}
+html:not(#_) .dgal .dgal-now{display:flex;align-items:center;gap:16px}
+html:not(#_) .dgal .dgal-now>b{font-size:46px;line-height:1;color:var(--lc)}
+html:not(#_) .dgal .dgal-now>b small{font-size:20px}
+html:not(#_) .dgal .dgal-now strong{font-size:17px}
+html:not(#_) .dgal .dgal-now p{font-size:13.5px;color:var(--fg2)}
+html:not(#_) .dgal .dgal-bar{position:relative;height:12px;margin-bottom:20px;border-radius:6px;background:var(--edge)}
+html:not(#_) .dgal .dgal-bar>span{display:block;height:100%;border-radius:6px;background:var(--lc);transition:width .3s}
+html:not(#_) .dgal .dgal-bar>i{position:absolute;top:0;width:2px;height:16px;background:var(--fg2)}
+html:not(#_) .dgal .dgal-bar>i small{position:absolute;top:17px;left:0;transform:translateX(-50%);font-size:11.5px;color:var(--fg2);white-space:nowrap}
+html:not(#_) .dgal .dgal-bs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+html:not(#_) .dgal .dgal-b{display:flex;flex-direction:column;align-items:center;padding:8px 2px 7px;border:1px solid var(--edge);border-radius:10px;color:var(--fg);font-family:inherit;line-height:1.3;cursor:pointer}
+html:not(#_) .dgal .dgal-b.up{background:rgba(229,72,77,.16)}
+html:not(#_) .dgal .dgal-b.dn{background:rgba(48,180,100,.16)}
+html:not(#_) .dgal .dgal-b:hover{border-color:currentColor}
+html:not(#_) .dgal .dgal-b b{font-size:17px}
+html:not(#_) .dgal .dgal-b small{font-size:12px;color:var(--fg2)}
+html:not(#_) .dgal .dgal-set{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--fg2)}
+html:not(#_) .dgal .dgal-set input{width:76px;height:34px;padding:0 10px;border:1px solid var(--edge);border-radius:8px;background:transparent;color:var(--fg);font-size:15px;box-sizing:border-box}
+html:not(#_) .dgal .dgal-lv{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+html:not(#_) .dgal .dgal-lv li{display:grid;grid-template-columns:64px 44px minmax(0,1fr);gap:10px;align-items:baseline;padding:7px 10px;border-left:4px solid var(--lc);border-radius:6px;font-size:13.5px}
+html:not(#_) .dgal .dgal-lv li.on{background:color-mix(in srgb,var(--lc) 20%,transparent)}
+html:not(#_) .dgal .dgal-lv li>span{color:var(--fg2)}
+html:not(#_) .dgal .dgal-when{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;font-size:13.5px}
+html:not(#_) .dgal .dgal-when>div{display:flex;justify-content:space-between;gap:10px}
+html:not(#_) .dgal .dgal-when span{color:var(--fg2)}
+@media(max-width:760px){html:not(#_) .dgal .dgal-bs{grid-template-columns:repeat(3,minmax(0,1fr))}html:not(#_) .dgal .dgal-when{grid-template-columns:1fr}}
