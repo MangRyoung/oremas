@@ -132,6 +132,7 @@ window.OM_HALL_UI = (() => {
             .filter(k => (m.states || {})[k] && SHOW_ST.includes(k) && k !== 'Dead')
             .map(stKo)
             .slice(0, 3);
+          const held = [m, ...(m.items2 || [])].map(x => x && x.item).filter(Boolean);
           return Object.assign(
             {
               n: String((m.form0 || {}).name || m.name || '?').slice(0, 30),
@@ -141,7 +142,7 @@ window.OM_HALL_UI = (() => {
               mx: +hp.max || 0
             },
             st.length ? { st } : {},
-            m.item ? { it: String(m.item).slice(0, 30) } : {},
+            held.length ? { it: held.join(' · ').slice(0, 60) } : {},
             m.entry && !dead ? { on: 1 } : {},
             dead ? { dead: 1 } : {}
           );

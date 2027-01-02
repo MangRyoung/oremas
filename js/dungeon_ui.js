@@ -236,7 +236,7 @@ window.OM_DG_UI = (() => {
     const items = itemsOf(m);
     const sub = `${h.dead ? '빈사' : h.c + '/' + h.mx}${st.length ? ' · ' + st.map(stKo).join(' ') : ''}${rkt ? ' · ' + rkt : ''}`;
     const tip = `${m.name}${on ? ' (동행)' : ''}\n${sub}${items.length ? '\n소지품: ' + items.join(' · ') : ''}`;
-    const it = items.length ? `<span class="dgpt-it">${MK_ITEMICON.html(items[0])}<em>${H(items.join(' · '))}</em></span>` : '';
+    const it = items.length ? `<span class="dgpt-it">${items.map(n => MK_ITEMICON.html(n)).join('')}<em>${H(items.join(' · '))}</em></span>` : '';
     return `<div class="dgpt-mon${h.dead ? ' ko' : ''}${on ? ' w' : ''}" data-pm="${H(id)}" title="${H(tip)}"><span class="dgpt-img" style="${bgOf(m.image)}"></span><span class="dgpt-mi"><b>${H(m.name)}</b><span class="dgpt-hp ${p <= 0.25 ? 'low' : p <= 0.5 ? 'mid' : ''}"><i style="width:${Math.round(p * 100)}%"></i></span><small>${H(sub)}</small></span>${it}</div>`;
   }
   function ptMiniHTML(id) {
@@ -3480,7 +3480,7 @@ window.OM_DG_UI = (() => {
         i = sel.indexOf(id);
       const line = h.dead ? '빈사라 데려갈 수 없다' : [`${h.c} / ${h.mx}`, ...statesOf(x).map(stKo)].join(' · ');
       const items = itemsOf(x);
-      return `<button type="button" class="dgwk-c${i >= 0 ? ' on' : ''}" data-id="${H(id)}" aria-pressed="${i >= 0}" ${h.dead ? 'disabled' : ''}><span class="dgwk-pic" style="${bgOf(x.image)}"></span>${i >= 0 ? `<i>${i + 1}</i>` : ''}<b>${H(x.name)} <small>Lv.${H(x.lv || '?')}</small></b>${hpBar(h)}<small>${H(line)}</small>${items.length ? `<small class="it">${MK_ITEMICON.html(items[0])}${H(items.join(' · '))}</small>` : ''}</button>`;
+      return `<button type="button" class="dgwk-c${i >= 0 ? ' on' : ''}" data-id="${H(id)}" aria-pressed="${i >= 0}" ${h.dead ? 'disabled' : ''}><span class="dgwk-pic" style="${bgOf(x.image)}"></span>${i >= 0 ? `<i>${i + 1}</i>` : ''}<b>${H(x.name)} <small>Lv.${H(x.lv || '?')}</small></b>${hpBar(h)}<small>${H(line)}</small>${items.length ? `<small class="it">${items.map(n => MK_ITEMICON.html(n)).join('')}${H(items.join(' · '))}</small>` : ''}</button>`;
     };
     const draw = () => {
       m.querySelector('#dgWk').innerHTML = pids.map(cardHTML).join('') || '<p class="dgw-note">포켓몬이 없다</p>';

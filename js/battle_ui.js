@@ -4281,7 +4281,7 @@ window.OM_BATTLE_UI = (() => {
     if (full && window.matchMedia && matchMedia('(max-width:760px)').matches) {
       const nP = (m.pots || []).filter(p => p && p.name && !p.ph).length;
       const SPs = specialPots(m).filter(s => s.kind === '전용');
-      const hasI = m.item && m.item !== '-';
+      const held = [m, ...(m.items2 || [])].map(x => x && x.item).filter(n => n && n !== '-');
       const nA =
         extra.length +
         L.filter(p => {
@@ -4289,19 +4289,21 @@ window.OM_BATTLE_UI = (() => {
           const left = u[p.name] == null ? p.max : +u[p.name];
           return a && a.ops && a.ops.length && !a.manual && left > 0;
         }).length;
-      const tot = nP + SPs.length + (hasI ? 1 : 0);
+      const tot = nP + SPs.length + held.length;
       const pp = SPs.filter(s => s.max != null)
         .map(s => pipsL(s))
         .join('');
       return tot
-        ? `<button type="button" class="potsum" data-act="pots" data-mid="${m.id}" title="포텐셜 ${nP} · 전용 ${SPs.length}${hasI ? ' · 소지품 ' + esc(m.item) : ''} — 눌러서 출력 · 발동 · 사용"><span class="psl">포텐 <b>${tot}</b></span>${pp ? `<span class="psp">${pp}</span>` : ''}${nA ? `<span class="psf" title="발동할 수 있는 것 ${nA}">⚡${nA}</span>` : ''}</button>`
+        ? `<button type="button" class="potsum" data-act="pots" data-mid="${m.id}" title="포텐셜 ${nP} · 전용 ${SPs.length}${held.length ? ' · 소지품 ' + esc(held.join(', ')) : ''} — 눌러서 출력 · 발동 · 사용"><span class="psl">포텐 <b>${tot}</b></span>${pp ? `<span class="psp">${pp}</span>` : ''}${nA ? `<span class="psf" title="발동할 수 있는 것 ${nA}">⚡${nA}</span>` : ''}</button>`
         : '';
     }
-    /* 자동화가 없는 소지품도 「📢 발동」으로 로그에 표시 */
-    const itemAnn =
-      full && m.item && m.item !== '-' && !extra.some(([k]) => k === 'item')
-        ? `<span class="pot"${tipAt(m.item, '소지품', m.itemEff)}><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(m.item)}${esc(m.item)}</span><button class="btn xs" data-act="announce" data-mid="${m.id}" data-kind="item" data-pot="${esc(m.item)}" title="효과를 로그에 출력 (자동화 없음)" aria-label="발동">📢<span class="potk"> 발동</span></button></span>`
-        : '';
+    /* 자동화가 없는 소지품도 「📢 발동」으로 로그에 표시. 01-02 망령 「소지품 2칸부터는 … 안보이는듯?」: 칸마다 본다 (첫 칸만 봐서 둘째 칸의 자동화 없는 소지품이 빠졌다) */
+    const itemAnn = (full ? [m, ...(m.items2 || [])] : [])
+      .filter(x => x && x.item && x.item !== '-' && !extra.some(([k, n]) => k === 'item' && n === x.item))
+      .map(
+        x =>
+          `<span class="pot"${tipAt(x.item, '소지품', x.itemEff)}><span class="potn"><span class="potk">소지품 </span>${MK_ITEMICON.html(x.item)}${esc(x.item)}</span><button class="btn xs" data-act="announce" data-mid="${m.id}" data-kind="item" data-pot="${esc(x.item)}" title="효과를 로그에 출력 (자동화 없음)" aria-label="발동">📢<span class="potk"> 발동</span></button></span>`
+      );
     /* 10-25 망령: 늘 같은 순서로 — 전용 → 고유 → 포텐셜(횟수) → 포텐셜(자동) → 특성 → 소지품 */
     const rows = [];
     for (const p of L) {
@@ -4324,7 +4326,7 @@ window.OM_BATTLE_UI = (() => {
         `<span class="pot auto"${slotTip(m, k, n, { trait: '특성', item: '소지품' }[k] || '포텐셜')}><span class="potn">${k === 'trait' ? '특성 ' : k === 'item' ? '소지품 ' + MK_ITEMICON.html(n) : ''}${esc(n)}</span>${potCount(m, k, n, slotEff(m, k, n))}${k === 'pot' && potRest(m, n) ? restChip(potRest(m, n)) : k === 'pot' ? preWrap(c, m, n, `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}" data-card="1">발동</button>`) : `<button class="btn xs" data-act="fireauto" data-mid="${m.id}" data-kind="${k}" data-pot="${esc(n)}">발동</button>`}</span>`
       ]);
     }
-    if (itemAnn) rows.push([5, itemAnn]);
+    for (const x of itemAnn) rows.push([5, x]);
     {
       const ei = enemyItemHtml(c, m);
       if (ei) rows.push([5, ei]);

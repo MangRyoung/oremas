@@ -3156,7 +3156,6 @@ window.OM_SHEET_UI = (() => {
     const D = DB();
     const ab = (D.traits || {})[m.ability] || {};
     const abE = String(ab.multi || ab.single || m.abilityEff || '').replace(/<br\s*\/?>/gi, '\n');
-    const itE = m.item ? String(((D.items || {})[m.item] || {}).eff || m.itemEff || '') : '';
     const tot = (m.base || []).reduce((a, v) => a + (+v || 0), 0);
     const mul = {};
     for (const ty of TYPES18) mul[ty] = S().effect(ty, tys);
@@ -3234,7 +3233,13 @@ window.OM_SHEET_UI = (() => {
       )}${m.tera && m.tera !== '-' ? `<span class="opc-k">테라</span>${typeChip(m.teraEn && m.teraEn !== '-' ? m.teraEn : S().typeEn(m.tera))}` : ''}${egg.length ? `<span class="opc-k">알그룹</span><span class="opc-v">${esc(egg.join(' · '))}</span>` : ''}</div>
    </div></div>
   <div class="opc-ab"><span class="opc-k">특성</span><b>${esc(m.ability || '-')}</b>${abE ? `<div class="opc-e">${potFmt(abE)}</div>` : ''}</div>
-  ${m.item ? `<div class="opc-ab"><span class="opc-k">소지품</span>${MK_ITEMICON.html(m.item)}<b>${esc(m.item)}</b>${itE ? `<div class="opc-e">${potFmt(itE)}</div>` : ''}</div>` : ''}
+  ${[m, ...(m.items2 || [])]
+    .filter(x => x && x.item)
+    .map(x => {
+      const e = String(((D.items || {})[x.item] || {}).eff || x.itemEff || '');
+      return `<div class="opc-ab"><span class="opc-k">소지품</span>${MK_ITEMICON.html(x.item)}<b>${esc(x.item)}</b>${e ? `<div class="opc-e">${potFmt(e)}</div>` : ''}</div>`;
+    })
+    .join('')}
   <div class="opc-st">${STATS_KO.map((k, i) => {
     const v = +(m.base || [])[i] || 0,
       g = (m.ranks || [])[i] || '';

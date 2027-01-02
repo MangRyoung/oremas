@@ -224,7 +224,7 @@ window.OM_PPOOL = (() => {
         st: Object.keys(sts)
           .filter(k => sts[k] && k !== 'Dead')
           .map(k => ((((window.OM_DB || {}).states || {}).st || {})[k] || {}).ko || ST_KO[k] || k),
-        item: x.item || '',
+        items: [x, ...(x.items2 || [])].map(q => q && q.item).filter(n => n && n !== '-'),
         inB: !!bm
       };
     });
@@ -278,7 +278,7 @@ window.OM_PPOOL = (() => {
             const r = m.max ? m.hp / m.max : 0;
             const cls = m.dead ? 'dead' : r <= 0.25 ? 'red' : r <= 0.5 ? 'yel' : '';
             return `<div class="pp-mon ${m.dead ? 'dead' : ''}">${m.img ? `<img src="${esc(m.img)}" alt="" loading="lazy">` : '<i class="pp-av"></i>'}<div class="pp-mi"><div class="pp-mt"><b>${esc(m.name)}</b>${m.lv ? `<small>Lv${m.lv}</small>` : ''}${m.dead ? '<span class="pp-st dead">빈사</span>' : ''}${m.st.map(x => `<span class="pp-st">${esc(x)}</span>`).join('')}</div>
-     <div class="pp-hp"><div class="pp-bar ${cls}"><i style="width:${Math.round(r * 100)}%"></i></div><span class="mono">${m.hp}/${m.max}</span></div>${m.item ? `<small class="pp-item">${MK_ITEMICON.html(m.item)}${esc(m.item)}</small>` : ''}</div></div>`;
+     <div class="pp-hp"><div class="pp-bar ${cls}"><i style="width:${Math.round(r * 100)}%"></i></div><span class="mono">${m.hp}/${m.max}</span></div>${m.items.map(n => `<small class="pp-item">${MK_ITEMICON.html(n)}${esc(n)}</small>`).join('')}</div></div>`;
           }).join('')
         : `<div class="pp-empty">${A().sitsOut(RT()[tid]) ? '이번엔 미참여' : '포켓몬 없음'}</div>`
     }</div>`;
