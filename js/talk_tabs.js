@@ -31,7 +31,9 @@ window.OM_TALK = (() => {
   }
   function openIds() {
     const list = savedTabs()[A().ST.room];
-    return Array.isArray(list) ? list : [];
+    if (!Array.isArray(list)) return [];
+    const talk = phoneTalk();
+    return talk ? [...new Set(list.map(talk.roomKey))] : list;
   }
   function saveIds(ids) {
     const all = savedTabs();

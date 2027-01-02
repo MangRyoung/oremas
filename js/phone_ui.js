@@ -78,6 +78,7 @@ window.OM_PHONE_UI = (() => {
   function owner() {
     const T = trs();
     if (gm()) {
+      PH.tid = canonCid(PH.tid);
       if (!PH.tid || (!PH.tid.startsWith('n:') && !T[PH.tid])) PH.tid = ownFirst();
       if (PH.tid && PH.tid.startsWith('n:')) {
         const n = (G().nodes || {})[PH.tid.slice(2)];
@@ -89,11 +90,18 @@ window.OM_PHONE_UI = (() => {
     return T[PH.tid] || null;
   }
   const canWrite = () => gm() || (A().ST.seat && A().ST.seat === PH.tid);
-  const phoneData = tid => ((A().ST.state.pub || {})[tid] || {}).phone || { log: {}, memo: '', contacts: [], notes: [] };
+  const savedPhone = tid => ((A().ST.state.pub || {})[tid] || {}).phone;
+  /* 01-02: 관계도에만 있던 사람에게 시트가 들어오면, 새 휴대폰에 아직 적은 것이 없는 동안 관계도 쪽 휴대폰(연락처 · 메모 · SNS 친구)을 이어 보인다 */
+  function nodePhone(tid) {
+    const t = trs()[tid];
+    const node = t && Object.values(G().nodes || {}).find(n => n.name === t.name && savedPhone('n:' + n.id));
+    return node ? savedPhone('n:' + node.id) : null;
+  }
+  const phoneData = tid => savedPhone(tid) || nodePhone(tid) || { log: {}, memo: '', contacts: [], notes: [] };
   /* 바뀐 칸만 쓴다 (점검 3-18) — 휴대폰 전체를 쓰면 다른 창에서 동시에 고친 메모·연락처·일정이 지워진다. 처음이면 통째로 */
   async function savePhone(tid, patch) {
-    const old = ((A().ST.state.pub || {})[tid] || {}).phone;
-    const cur = Object.assign({ log: {}, memo: '', contacts: [], notes: [] }, JSON.parse(JSON.stringify(old || {})));
+    const old = savedPhone(tid);
+    const cur = Object.assign({ log: {}, memo: '', contacts: [], notes: [] }, JSON.parse(JSON.stringify(phoneData(tid))));
     const before = JSON.parse(JSON.stringify(cur));
     Object.assign(cur, patch);
     if (!old) return A().set(['pub', tid, 'phone'], cur);
@@ -394,13 +402,27 @@ window.OM_PHONE_UI = (() => {
     const t = Object.values(trs()).find(x => x.name === n.name);
     return t ? t.id : 'n:' + n.id;
   }
+  /* 01-02 망령 「전부 다 해」(같은 NPC 의 문자 방이 둘로 갈리는 것 잇기): 관계도에만 있던 사람에게 시트가 들어오면 cid 가 'n:'+노드 → 트레이너 id 로 바뀐다.
+     적힌 줄은 그대로 두고, 읽을 때 지금 cid 로 바꿔 한 사람 · 한 방으로 본다 (문자 · 연락처 · SNS) */
+  function canonCid(cid) {
+    const node = String(cid || '').startsWith('n:') && (G().nodes || {})[cid.slice(2)];
+    return node ? cidOfNode(node) : cid;
+  }
+  const canonRoom = id => (dmMembers(id) ? dmId(...dmMembers(id)) : id);
+  function canonRow(r) {
+    const d = Object.assign({}, r.data, { sms: canonRoom(r.data.sms) });
+    if (d.cid) d.cid = canonCid(d.cid);
+    if (d.card) d.card = Object.assign({}, d.card, { cid: canonCid(d.card.cid) });
+    if (d.room) d.room = Object.assign({}, d.room, { members: (d.room.members || []).map(canonCid) });
+    return Object.assign({}, r, { data: d });
+  }
   /* 10-30 망령 「PC 와 NPC 가 각자 자기 연락처를 건네줘서 등록하고, 그걸 통해 연락하고 단톡방 파고 · 추가 · 등록 이름 수정 · 삭제」
     내 연락처 = pub[주인].phone.book = [{cid, n(등록 이름 · 비면 본명), at}] — 관계도 선과 상관없다. 예전 contacts(관계도 노드 id)는 book 이 없을 때 그대로 옮겨 보인다.
     건네기 = 1:1 문자에 연락처 카드 한 줄(data.card={cid,name}) → 받은 사람이 「저장」하면 그쪽 연락처에 들어간다.
     파티 초대 = 단톡방에 초대 카드(data.inv={code}) → 「참가」하면 내 파티 코드(phone.room)가 그 코드가 된다 */
   function bookOf(tid) {
     const pd = phoneData(tid);
-    if (Array.isArray(pd.book)) return pd.book.filter(x => x && x.cid);
+    if (Array.isArray(pd.book)) return pd.book.filter(x => x && x.cid).map(x => Object.assign({}, x, { cid: canonCid(x.cid) }));
     const g = G();
     return (pd.contacts || [])
       .map(id => (g.nodes || {})[id])
@@ -574,11 +596,11 @@ window.OM_PHONE_UI = (() => {
     const j = c % 28;
     return j === 0 || j === 8 ? '로' : '으로';
   };
-  const dmId = (a, b) => 'dm:' + [a, b].sort().join('|');
+  const dmId = (a, b) => 'dm:' + [a, b].map(canonCid).sort().join('|');
   const dmMembers = id => (id.startsWith('dm:') ? id.slice(3).split('|') : null);
   function openedRooms() {
     try {
-      return JSON.parse(localStorage.getItem(OPEN_KEY) || '[]');
+      return [...new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]').map(canonRoom))];
     } catch (e) {
       return [];
     }
@@ -596,10 +618,10 @@ window.OM_PHONE_UI = (() => {
   /* 01-02: 방에 들어올 때 세션 로그는 마지막 200줄만 읽는다 — 그보다 앞의 문자는 따로 읽어 여기 둔다(smsEnter) */
   const SMS_OLD = { room: '', rows: [] };
   function allSmsRows() {
-    const rows = (A().ST.log || []).filter(isSmsRow);
+    const rows = (A().ST.log || []).filter(isSmsRow).map(canonRow);
     if (SMS_OLD.room !== A().ST.room || !SMS_OLD.rows.length) return rows;
     const have = new Set(rows.map(r => r.id));
-    return [...SMS_OLD.rows.filter(r => !have.has(r.id)), ...rows].sort((a, b) => a.id - b.id);
+    return [...SMS_OLD.rows.filter(r => !have.has(r.id)).map(canonRow), ...rows].sort((a, b) => a.id - b.id);
   }
   function rooms() {
     const me = myCid();
@@ -620,7 +642,8 @@ window.OM_PHONE_UI = (() => {
         if (id.startsWith('party:')) put({ id, name: '파티 · ' + id.slice(6), members: [], kind: 'party' });
       }
     }
-    for (const r of ((A().ST.state.rp || {}).sms || {}).rooms || []) if (r && r.id) put(Object.assign({ kind: 'gm', members: [] }, r));
+    for (const r of ((A().ST.state.rp || {}).sms || {}).rooms || [])
+      if (r && r.id) put(Object.assign({ kind: 'gm' }, r, { members: (r.members || []).map(canonCid) }));
     /* 10-30 단체방 정의는 나중 줄이 이긴다 — 사람 초대 · 나가기는 새 정의 한 줄 */
     for (const row of allSmsRows()) {
       const d = row.data;
@@ -662,11 +685,16 @@ window.OM_PHONE_UI = (() => {
     return allSmsRows().filter(r => !r.data.room && (!room || r.data.sms === room) && !(cut && r.id <= cut));
   } /* 11-07 망령 「비우기에 문자까지」: GM 이 화면 비우기 때 「휴대폰 문자도」를 고르면 그 앞 문자를 숨긴다 (방 정의 줄은 남긴다 · 기록은 남는다) */
   function seen() {
+    const out = {};
     try {
-      return JSON.parse(localStorage.getItem(SEEN_KEY) || '{}');
+      for (const [id, last] of Object.entries(JSON.parse(localStorage.getItem(SEEN_KEY) || '{}'))) {
+        const key = canonRoom(id);
+        out[key] = Math.max(out[key] || 0, +last || 0);
+      }
     } catch (e) {
-      return {};
+      console.warn('문자 읽은 자리', e);
     }
+    return out;
   }
   function markSeen(room) {
     const l = smsLogs(room);
@@ -794,6 +822,7 @@ window.OM_PHONE_UI = (() => {
   }
   function smsRoom(t) {
     const rs = rooms();
+    PH.room = canonRoom(PH.room || '');
     const r = rs.find(x => x.id === PH.room) || rs[0];
     if (!r) {
       PH.screen = 'sms';
@@ -819,11 +848,11 @@ window.OM_PHONE_UI = (() => {
   const SNS_SEEN = 'om_sns_seen';
   const isSns = d => !!d && d.sms === 'sns';
   function snsRows() {
-    return (A().ST.log || []).filter(r => r.kind === 'chat' && isSns(r.data));
+    return (A().ST.log || []).filter(r => r.kind === 'chat' && isSns(r.data)).map(canonRow);
   }
   /* 10-24 망령: 친구 공개 — 글에 fo:1 이 붙으면 쓴 계정의 친구 목록(pub.<계정>.phone.snsFriends)에 든 사람과 쓴 사람, GM 만 본다 (뒷계 · 비밀글).
     화면에서 가리는 방식이라 로그 자체는 방 안에 남는다 */
-  const snsFriends = cid => (phoneData(cid) || {}).snsFriends || [];
+  const snsFriends = cid => (phoneData(cid).snsFriends || []).map(canonCid);
   function snsVisible(d) {
     if (!d || !d.fo) return true;
     if (gm()) return true;
@@ -1078,8 +1107,9 @@ window.OM_PHONE_UI = (() => {
     markSeen(PH.room);
   }
   /* 새 문자가 오면 (내 방이고 내 것이 아니면) 알림을 띄우고, 열려 있으면 다시 그린다 */
-  function onSms(row) {
-    const d = row.data || {};
+  function onSms(raw) {
+    const row = canonRow(raw);
+    const d = row.data;
     const md = $('.modal.phone-modal');
     if (isSns(d)) {
       if (md && (PH.screen === 'sns' || PH.screen === 'home')) {
@@ -1125,7 +1155,10 @@ window.OM_PHONE_UI = (() => {
   }
   /* 실시간으로 못 받아 나중에 채운 문자(다른 창을 보는 동안 · 재접속) — 예전엔 소리 없이 끼워지기만 했다. 카드는 마지막 셋까지 */
   function onMissedSms(rows) {
-    const add = rows.filter(r => isSmsRow(r) && hasSmsBody(r.data) && !isMineSms(r) && roomOf(r.data.sms));
+    const add = rows
+      .filter(isSmsRow)
+      .map(canonRow)
+      .filter(r => hasSmsBody(r.data) && !isMineSms(r) && roomOf(r.data.sms));
     if (add.length && A().alarm().sms) ringSms(add.slice(-3));
     smsBadge();
   }
@@ -2087,6 +2120,7 @@ window.OM_PHONE_UI = (() => {
   }
   const talk = {
     rooms: talkRooms,
+    roomKey: canonRoom,
     html: id => smsRowsHtml(smsLogs(id)),
     markSeen,
     send: (room, t) => smsPut(room, t, talkSpk()),

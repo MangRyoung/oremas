@@ -1060,12 +1060,20 @@ window.OM_SHEET_UI = (() => {
     if (!tri) return sockBar('소지품 소켓', whole);
     return `<div class="hsocks"><span class="hsocks-k">소지품 소켓</span>${tri.map(k => sockBar(k.lab, k)).join('')}</div>`;
   }
+  /* 01-02 망령 「전부 다 해」: 배틀 「요약」(js/status_ui.js)의 소켓 — 데려온 수가 적은 편성(app teamPicks)이면 시트의 2체 · 3체 줄과 같은 상한으로 센다 */
+  function sockOfTeam(t, mons) {
+    const n = mons.length;
+    if (t.solo || !A().teamPicks(t, n)) return itemSock(t, mons);
+    return itemSock(Object.assign({}, t, { solo: n === 3 ? 3 : 2, base: Object.assign({}, t.base, { '소지품 소켓': '' }) }), mons);
+  }
   function itemSock(t, mons) {
     const { used, list } = sockSum(mons);
     const rk = sockRank(t);
     const ov = (t.base || {})['소지품 소켓'];
-    const cap00 = ov != null && ov !== '' && isFinite(+ov) ? +ov : ((t.solo == 3 ? SOCK_CAP3 : t.solo ? SOCK_CAP1 : SOCK_CAP)[rk] ?? null);
+    const byOv = ov != null && ov !== '' && isFinite(+ov);
+    const cap00 = byOv ? +ov : ((t.solo == 3 ? SOCK_CAP3 : t.solo ? SOCK_CAP1 : SOCK_CAP)[rk] ?? null);
     const adj = round1(+t.isockAdj || 0);
+    const soloText = t.solo ? ` · 1인 기준 (${t.solo == 3 ? 3 : 2}체)` : '';
     const cap = cap00 != null ? round1(cap00 + adj) : null; /* 11-04 망령: 트레이너마다 조정(제작기 · 노트 「소지품 소켓 조정」) */
     return {
       used,
@@ -1073,8 +1081,9 @@ window.OM_SHEET_UI = (() => {
       adj,
       note: String(t.isockNote || ''),
       over: cap != null && used > cap,
+      basis: byOv ? `상한 = 제작기 포인트 「소지품 소켓」 ${ov}` : cap != null ? `지시 ${rk}${soloText}` : '지시 랭크로 상한을 못 정함',
       tip:
-        `소지품 소켓 ${used}${cap != null ? ' / ' + cap + ` (지시 ${rk || '-'}${t.solo == 3 ? ' · 1인 기준 (3체)' : t.solo ? ' · 1인 기준 (2체)' : ''}${adj ? ` · 조정 ${adj > 0 ? '+' : ''}${adj}${t.isockNote ? ' ' + t.isockNote : ''}` : ''})` : ' (지시 랭크로 상한을 못 정함)'}\n` +
+        `소지품 소켓 ${used}${cap != null ? ' / ' + cap + ` (지시 ${rk || '-'}${soloText}${adj ? ` · 조정 ${adj > 0 ? '+' : ''}${adj}${t.isockNote ? ' ' + t.isockNote : ''}` : ''})` : ' (지시 랭크로 상한을 못 정함)'}\n` +
         list
     };
   }
@@ -3433,7 +3442,7 @@ window.OM_SHEET_UI = (() => {
     openFolders,
     render,
     UI,
-    itemSock,
+    sockOfTeam,
     importTrainer,
     prepTrainer,
     commitTrainer,

@@ -246,7 +246,7 @@
    ${hpBar(m, full)}${sizeHeadClose(m)}<div class="rks">${(() => {
      const o = misagA2Off(c.b, m);
      return o && m.entry
-       ? `<span class="rk" style="background:#6b2230;color:#ffd6dc" title="각성체 대가 A-2 — ${esc(o.aw.name)}이(가) 필드에 없어 아군의 역할이 전부 무효">역할 무효 (A-2)</span>`
+       ? `<span class="rk" style="background:#6b2230;color:#ffd6dc" title="각성체 대가 A-2 — ${esc(mainOffText(o.aw))} 아군의 역할이 전부 무효">역할 무효 (A-2)</span>`
        : '';
    })()}${illuChip(c, m, full)}${rankChips(m)}${stateChips(m)}${flagChips(m)}${
      FX()
@@ -868,15 +868,26 @@
   }
   /* 12-21 망령 「대가 받는 본인 외에 아군의 각성체엔 영향 안줘」: 함께 지시로 합친 트레이너는 포켓몬이 모두 한 tid 아래라, 맨 처음 사람의 대가가 합류한 사람의 각성체에도 걸렸다.
      대가는 그 포켓몬의 원래 주인 것만 본다 — 합류한 포켓몬(otid)은 그 주인의 대가(합칠 때 mates 에 적어 둔 것 · 없으면 시트 트레이너), 식구(mates)도 같은 주인의 포켓몬만 */
+  /* 01-02 망령 「5는 걸리는 쪽으로」: 메인 각성체(각성 (대가))를 아예 안 데려왔어도 대가 A-2 가 걸린다 — 배틀에 없으면 시트에서 찾는다.
+     돌려주는 main = 배틀의 메인 포켓몬, 안 데려왔으면 { name, away: 1 }(HP · 에리어가 없으니 「필드에 없음」), 메인이 없는 시트면 null */
+  function misagMain(mates, owner) {
+    const here = mates.find(x => x.awaken === 'free');
+    if (here) return here;
+    const id = String(owner).split('~')[0];
+    const sheet = Object.values((A().ST.state.roster || {}).mons || {}).find(x => x && x.tid === id && x.awaken === 'free');
+    return sheet ? { name: sheet.priv ? '메인 각성체' : sheet.name, away: 1 } : null;
+  }
+  const mainOffText = aw => (aw.away ? `${aw.name}${josa(aw.name, '을를')} 데려오지 않아` : `${aw.name}${josa(aw.name, '이가')} 필드에 없어`);
   function misagCtx(b, m) {
     const t = ((b && b.trainers) || {})[m && m.tid];
-    if (!t || !m) return { M: null, two: false, mates: [] };
+    if (!t || !m) return { M: null, two: false, mates: [], main: null };
     const owner = m.otid || '';
     const mates = Object.values(b.mons || {}).filter(x => x && x.tid === m.tid && (x.otid || '') === owner);
-    if (!owner) return { M: t.misag || null, two: !!t.two, mates };
+    const main = misagMain(mates, owner || m.tid);
+    if (!owner) return { M: t.misag || null, two: !!t.two, mates, main };
     const mate = (t.mates || []).find(x => x && x.id === owner) || {};
     const sheet = ((A().ST.state.roster || {}).trainers || {})[owner] || {};
-    return { M: mate.misag || sheet.misag || null, two: !!sheet.two, mates };
+    return { M: mate.misag || sheet.misag || null, two: !!sheet.two, mates, main };
   }
   /* 10-28 망령: 미사그 대학 (4+2) 각성체 대가 — 제작기 「각성체 대가」의 통솔 항목으로 포텐셜 발동을 막는다. 항목 이름 B-2 · A-1 · A-2 로 판정
     B-2 지정 역할의 역할 포텐셜 · A-1 필드 위 다른 아군 중 지정 타입이 없으면 각성 (대가) 포켓몬의 포텐셜 · A-2 각성 (대가)가 필드에 있으면 다른 아군의 역할 포텐셜. 막은 이유를 돌려준다 */
@@ -893,7 +904,7 @@
     const keys = M.items.map(x => x.key);
     const isRole = /역할/.test(String(pot.kind || ''));
     const onF = x => !!(x && x.entry && x.hp && x.hp.cur > 0);
-    const aw = MC.mates.find(x => x.awaken === 'free');
+    const aw = MC.main;
     {
       const RF = x => (FX() && FX().roleFams ? FX().roleFams(x) : [nm(x)]);
       const fam0 = RF(M.role);
@@ -913,14 +924,13 @@
       if (a1) return a1 + ' · 포텐셜도 발동하지 않는다';
     }
     /* 11-05 망령 「A-2 가 약하다 — 본인을 내지 않으면 문제가 없으니 반대로」: 각성 (대가)가 필드에 나와 있지 않으면 아군의 역할이 전부 무효 */
-    if (keys.includes('A-2') && isRole && aw && !onF(aw)) return `각성체 대가 A-2 — ${aw.name}이(가) 필드에 없으면 아군의 역할은 무효`;
+    if (keys.includes('A-2') && isRole && aw && !onF(aw)) return `각성체 대가 A-2 — ${mainOffText(aw)} 아군의 역할은 무효`;
     return '';
   }
   /* 11-05: A-2 가 지금 걸려 있나 (각성 (대가)가 필드에 없음) — 걸려 있으면 그 트레이너의 역할 포텐셜 이름들 */
   function misagA2Off(b, m) {
-    const { M, mates } = misagCtx(b, m);
+    const { M, mates, main: aw } = misagCtx(b, m);
     if (!M || !(M.items || []).some(x => x.key === 'A-2')) return null;
-    const aw = mates.find(x => x.awaken === 'free');
     if (!aw || (aw.entry && aw.hp && aw.hp.cur > 0)) return null;
     const nm = x =>
       String(x || '')

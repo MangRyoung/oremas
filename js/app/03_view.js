@@ -220,6 +220,11 @@
         })
     );
   }
+  function openPhone() {
+    return ensure('phone')
+      .then(P => P.open('home'))
+      .catch(e => console.warn('[오레마스] 휴대폰 열기', e));
+  }
   function bindMobile() {
     const bar = $('#mbar');
     if (!bar) return;
@@ -229,12 +234,7 @@
           const k = b.dataset.m;
           if (k === 'menu') return openMobMenu();
           if (k === 'phone') {
-            if (!window.OM_PHONE_UI)
-              return ensure('phone')
-                .then(() => window.OM_PHONE_UI.open('home'))
-                .catch(() => {});
-            window.OM_PHONE_UI.open('home');
-            return;
+            return openPhone();
           }
           if (k === 'top') {
             const el = MOB.mode === 'chat' ? $('#log') : $('#scene');
@@ -273,7 +273,7 @@
    }${ST.role === 'gm' ? '<button class="btn sm" id="roomSet">⚙ 설정</button>' : '<button class="btn sm ghost" id="roomSet" title="내 설정 — 소리·알림·글자·이미지·단축키">⚙ 설정</button>'}
   </div>
   <div class="body"><div class="scene" id="scene"></div><div class="resizer" id="resizer" title="끌어서 채팅 창 너비 조절"></div>
-   <div class="side" id="side"><div class="phone"><div class="pbar"><span>●●●</span><span class="ptime" id="pclock"></span></div><div class="ptitle"><span class="plogs">${ST.role === 'gm' ? '<button class="btn xs ghost plog" id="clearLog" title="로그 비우기">🧹<span class="plt"> 비우기</span></button>' : ''}<button class="btn xs ghost plog ${LOGPIN ? 'on' : ''}" id="pinLog" title="채팅 고정 — 켜 두면 새 글이 올라와도 맨 아래로 내려가지 않는다 (지난 글 읽을 때)">📌<span class="plt"> 고정</span></button><button class="btn xs ghost plog" id="saveLog" title="채팅 로그를 파일로 저장">💾<span class="plt"> 로그</span></button><button class="btn xs ghost plog ${alarm().sms ? '' : 'off'}" id="quickAlarm" title="알림 설정 — 채팅 · 문자(휴대폰) 알림 켜고 끄기 · 알림음">${alarm().sms ? '🔔' : '🔕'}<span class="plt"> 알림</span></button><button class="btn xs ghost plog" id="quickStand" title="스탠딩 설정 — 무대 스탠딩 · 컷인 크기 · 대사 연출">🧍<span class="plt"> 스탠딩</span></button><button class="btn xs ghost plog" id="chatPrefs" title="채팅 설정 — 글자 크기 · 내 글자색 · 닉네임 색">⚙<span class="plt"> 채팅 설정</span></button></span><span class="pname">${esc(r.name || r.id)}<small>${ST.role === 'gm' ? 'GM' : ST.role === 'seat' ? esc(ST.name) : '관전'} · 오레마스</small></span></div><div class="ctabs" id="ctabs"><button type="button" data-ch="s">세션</button><button type="button" data-ch="o">잡담<i class="cdot"></i></button></div><div class="log" id="log"></div>
+   <div class="side" id="side"><div class="phone"><div class="pbar"><span>●●●</span><span class="ptime" id="pclock"></span></div><div class="ptitle"><span class="plogs">${ST.role === 'gm' ? '<button class="btn xs ghost plog" id="clearLog" title="로그 비우기">🧹<span class="plt"> 비우기</span></button>' : ''}<button class="btn xs ghost plog ${LOGPIN ? 'on' : ''}" id="pinLog" title="채팅 고정 — 켜 두면 새 글이 올라와도 맨 아래로 내려가지 않는다 (지난 글 읽을 때)">📌<span class="plt"> 고정</span></button><button class="btn xs ghost plog" id="saveLog" title="채팅 로그를 파일로 저장">💾<span class="plt"> 로그</span></button><button class="btn xs ghost plog ${alarm().sms ? '' : 'off'}" id="quickAlarm" title="알림 설정 — 채팅 · 문자(휴대폰) 알림 켜고 끄기 · 알림음">${alarm().sms ? '🔔' : '🔕'}<span class="plt"> 알림</span></button><button class="btn xs ghost plog" id="quickPhone" title="휴대폰 — 빨간 숫자는 안 읽은 문자">📱<span class="plt"> 휴대폰</span></button><button class="btn xs ghost plog" id="quickStand" title="스탠딩 설정 — 무대 스탠딩 · 컷인 크기 · 대사 연출">🧍<span class="plt"> 스탠딩</span></button><button class="btn xs ghost plog" id="chatPrefs" title="채팅 설정 — 글자 크기 · 내 글자색 · 닉네임 색">⚙<span class="plt"> 채팅 설정</span></button></span><span class="pname">${esc(r.name || r.id)}<small>${ST.role === 'gm' ? 'GM' : ST.role === 'seat' ? esc(ST.name) : '관전'} · 오레마스</small></span></div><div class="ctabs" id="ctabs"><button type="button" data-ch="s">세션</button><button type="button" data-ch="o">잡담<i class="cdot"></i></button></div><div class="log" id="log"></div>
     <div class="inbox">${ST.role ? '<button type="button" class="spkpbtn" id="chatAs" title="누구로 말할지 (세션 탭) — 배틀 화면에서 말하면 그 사람 진영 쪽에 말풍선이 뜬다"></button>' : ''}<input type="text" id="chatIn" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${ST.role ? '메시지 · /r 1d100 · /w 이름 메시지' : '자리에 앉으면 말할 수 있다'}" ${ST.role ? '' : 'disabled'}><button class="btn" id="chatSend" ${ST.role ? '' : 'disabled'}>➤</button></div></div></div>
   </div>
   <div class="mbar" id="mbar"><button data-m="scene" class="on"><i>🎭</i><span>무대</span></button><button data-m="chat"><i>💬</i><span>채팅</span><em id="mUnread" class="mbadge" style="display:none"></em></button><button data-m="phone"><i>📱</i><span>휴대폰</span></button><button data-m="top" title="맨 위로"><i>▲</i><span>맨 위</span></button><button data-m="menu"><i>☰</i><span>메뉴</span></button></div></div>`;

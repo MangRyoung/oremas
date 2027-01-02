@@ -3209,8 +3209,12 @@ window.OM_DG_UI = (() => {
     };
     m.querySelector('#dgWkOk').onclick = async () => {
       A().closeModal();
-      if (await A().set(['roster', 'trainers', tid, 'walk'], sel.length ? sel : null))
-        A().toast(sel.length ? `동행: ${sel.map(id => ms[id].name).join(' · ')}` : '동행 포켓몬을 모두 뺐다');
+      const before = walkOf(tid).join();
+      if (!(await A().set(['roster', 'trainers', tid, 'walk'], sel.length ? sel : null))) return;
+      const names = sel.map(id => ms[id].name).join(' · ');
+      A().toast(names ? `동행: ${names}` : '동행 포켓몬을 모두 뺐다');
+      /* 01-02 망령 「전부 다 해」: 스킬 체크 동행(skill_ui setComp)처럼 바뀐 것을 채팅에도 한 줄 */
+      if (sel.join() !== before) A().sysLog(`${t.name} 던전 동행: ${names || '없음'}`, 'battle');
     };
   }
   /* 일행 고르는 창 (js/dg_party.js) — 고른 id 목록, 그냥 닫으면 undefined */

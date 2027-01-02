@@ -345,6 +345,8 @@
   }
   function renderScene() {
     reconcileNodes();
+    const phone = $('#quickPhone');
+    if (phone) phone.hidden = VIEW === 'rp';
     try {
       if (VIEW !== 'rp' && window.OM_RP_UI && window.OM_RP_UI.psClear) window.OM_RP_UI.psClear();
     } catch (e) {} /* 11-03: 채팅창 머리의 RP BGM · 콘솔 칸은 RP 에서만 */

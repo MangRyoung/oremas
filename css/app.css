@@ -1139,8 +1139,9 @@ label.ph-item input[type=checkbox]{width:16px;height:16px;flex:none}
 .bgmw .lk{cursor:pointer}.bgmw .bt.lk:hover{color:var(--yel2);text-decoration:underline}
 
 /* 안 읽은 문자 — 휴대폰 단추 · 그 단추가 든 「더보기」에 빨간 숫자 (js/phone_ui.js smsBadge) */
-html[data-smsn] :is([data-rp="phone"],[data-prpmore],[data-mc="phone"],#mbar [data-m="phone"])::after{content:var(--smsn);display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;margin-left:5px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--red);color:#fff;font:700 10.5px/1 var(--lab);flex:none}
+html[data-smsn] :is([data-rp="phone"],#quickPhone,[data-prpmore],[data-mc="phone"],#mbar [data-m="phone"])::after{content:var(--smsn);display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;margin-left:5px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--red);color:#fff;font:700 10.5px/1 var(--lab);flex:none}
 html[data-smsn] #mbar [data-m="phone"]::after{position:absolute;top:6px;right:calc(50% - 22px);margin:0}
+@media (max-width:760px){#quickPhone{display:none!important}}
 /* 문자 알림 — 왼쪽 아래에서 올라오는 휴대폰 */
 .smspop{position:fixed;left:22px;bottom:0;z-index:9000;transform:translateY(105%);transition:transform .42s cubic-bezier(.2,.9,.25,1.15);pointer-events:none}
 .smspop.show{transform:translateY(38%);pointer-events:auto}

@@ -161,6 +161,9 @@
         const md = $('.pf-quick');
         if (md) md.addEventListener('change', paintBell);
       };
+    /* 01-02 망령 「전부 다 해」: 배틀 화면에서도 안 읽은 문자 수가 보이게 — RP 에는 제 휴대폰 단추가 있어 감춘다(renderScene) */
+    const phone = $('#quickPhone');
+    if (phone) phone.onclick = openPhone;
     const stand = $('#quickStand');
     if (stand) stand.onclick = () => (window.OM_PREFS ? window.OM_PREFS.openQuick('stand') : toast('설정을 불러오지 못했다'));
   }

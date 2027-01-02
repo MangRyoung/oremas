@@ -246,7 +246,7 @@
          : `${misagA1(b, m) ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">⚠ ${esc(misagA1(b, m))} — 이번 턴은 기술 · 포텐셜을 쓸 수 없다 (행동 순서에서 저절로 건너뛴다 · 교대는 된다)</div>` : ''}${(() => {
              const o = misagA2Off(b, m);
              return o
-               ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">⚠ 각성체 대가 A-2 — ${esc(o.aw.name)}이(가) 필드에 없어 아군의 역할이 전부 무효</div>`
+               ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">⚠ 각성체 대가 A-2 — ${esc(mainOffText(o.aw))} 아군의 역할이 전부 무효</div>`
                : '';
            })()}${(m.states || {}).Recharge ? '<div class="small" style="color:var(--yel2);margin:2px 0 4px">「반동 : 행동불능」 — 이번 턴은 움직일 수 없다 (행동 없음 · 4식 6령도 받을 수 없다)</div>' : ''}${(m.states || {}).Oblivion ? '<div class="small" style="color:var(--yel2);margin:2px 0 4px">「망각」 상태 — 「발버둥」만 내보낼 수 있다</div>' : ''}${(m.states || {}).Seal ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">「봉인」 상태 — ${m.sealMove ? `『${esc(m.sealMove.name)}』을(를) 내보낼 수 없다` : '봉인할 기술을 아직 고르지 않았다'} <button class="btn xs ghost" data-sealpick="${m.id}" title="건 쪽이 봉인할 기술 1개를 고른다">봉인할 기술 고르기</button></div>` : ''}${
              misagA1(b, m)

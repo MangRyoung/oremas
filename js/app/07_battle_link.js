@@ -700,7 +700,13 @@
     if (!ids.length) return '';
     return ((t && t.pids) || []).find(id => ms[id] && ms[id].awaken === 'free' && !ids.includes(id)) || '';
   }
-  const mainOutText = id => josa(`메인 각성체 ${roster().mons[id].name}이(가) 빠진 편성이다. 예외로 허락된 경우만 쓴다`);
+  /* 메인을 안 데려가도 대가 A-2 는 걸린다(battle_ui misagMain) — 짤 때 미리 알린다 */
+  function mainOutText(id) {
+    const m = roster().mons[id];
+    const M = ((roster().trainers || {})[m.tid] || {}).misag || {};
+    const a2 = (M.items || []).some(x => x.key === 'A-2') ? ' · 대가 A-2 로 아군의 역할이 전부 무효가 된다' : '';
+    return josa(`메인 각성체 ${m.name}이(가) 빠진 편성이다. 예외로 허락된 경우만 쓴다${a2}`);
+  }
   /* 메인 대신 서브를 데려가는 2체. 휴대폰에서 직접 짠 편성과 같은 꼴(team)로 적힌다 */
   function noMainPids(t, sub) {
     const ms = roster().mons || {};

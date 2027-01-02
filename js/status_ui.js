@@ -51,11 +51,33 @@ window.OM_STATUS_UI = (() => {
     (m.items2 || []).forEach((x, i) => L.push(Object.assign({ k: i + 1 }, x || { item: '' })));
     return L;
   }
-  /* 소켓 합 / 상한 — 시트 탭(OM_SHEET_UI.itemSock)과 같은 셈. 다 쓴 소지품도 센다(짤 때의 구성) */
-  function sock(t, mons) {
-    const fake = mons.map(m => (m.itemUsed && !nmI(m.item) ? Object.assign({}, m, { item: m.itemUsed.name }) : m));
+  /* 소켓 합 / 상한 — 시트 탭(OM_SHEET_UI.sockOfTeam)과 같은 셈. 다 쓴 소지품도 센다(짤 때의 구성).
+    배틀 트레이너의 solo 는 「개인전」 이라 시트 트레이너로 센다. 함께 지시로 합쳤으면 포켓몬 주인(otid)마다 따로 */
+  function socks(t, mons) {
     const SU = window.OM_SHEET_UI;
-    return SU && SU.itemSock ? SU.itemSock(t, fake) : null;
+    if (!SU) return [];
+    const sheets = (A().ST.state.roster || {}).trainers || {};
+    const fake = mons.map(m => (m.itemUsed && !nmI(m.item) ? Object.assign({}, m, { item: m.itemUsed.name }) : m));
+    const owners = [...new Set(fake.map(m => m.otid || t.id))];
+    return owners.map(id => {
+      const mate = (t.mates || []).find(x => x.id === id);
+      const sheet = sheets[String(id).split('~')[0]] || Object.assign({}, t, { solo: 0 });
+      const who = owners.length > 1 ? (mate ? mate.name : t.name0 || t.name) : '';
+      return Object.assign(
+        { who },
+        SU.sockOfTeam(
+          sheet,
+          fake.filter(m => (m.otid || t.id) === id)
+        )
+      );
+    });
+  }
+  function sockBar(k) {
+    const pct = k.cap ? Math.min(100, Math.round((k.used / k.cap) * 100)) : 0;
+    const left = k.cap != null ? Math.round((k.cap - k.used) * 10) / 10 : null;
+    const leftH = left == null ? '' : `<span class="${left < 0 ? 'stx-bad' : 'dim'}">${left < 0 ? `${-left} 넘음` : `${left} 남음`}</span>`;
+    const adj = k.adj ? ` · 조정 ${k.adj > 0 ? '+' : ''}${k.adj}${k.note ? ` (${k.note})` : ''}` : '';
+    return `<div class="stx-sock${k.over ? ' over' : ''}"><div class="stx-sockh"><span>${k.who ? esc(k.who) + ' · ' : ''}소지품 소켓</span><b>${k.cap != null ? `${k.used} / ${k.cap}` : k.used}</b>${leftH}<span class="sp"></span><small class="dim">${esc(k.basis + adj)}</small></div><div class="stx-bar"><i style="width:${pct}%"></i></div></div>`;
   }
   const mvSock = mv => {
     const v = parseFloat(mv.sock);
@@ -73,7 +95,6 @@ window.OM_STATUS_UI = (() => {
   };
 
   function body(t, mons) {
-    const SK = sock(t, mons);
     const by = {};
     for (const m of mons)
       for (const x of slots(m)) {
@@ -145,16 +166,7 @@ window.OM_STATUS_UI = (() => {
       .join('');
     const alive = mons.filter(m => (m.hp || {}).cur > 0).length;
     tot = Math.round(tot * 10) / 10;
-    const rk = String((t.ranks || {})['지시'] || '').replace(/[+-]+$/, '');
-    const ov = (t.base || {})['소지품 소켓'];
-    const byOv = ov != null && ov !== '' && isFinite(+ov);
-    const sockH = SK
-      ? (() => {
-          const pct = SK.cap ? Math.min(100, Math.round((SK.used / SK.cap) * 100)) : 0;
-          const left = SK.cap != null ? Math.round((SK.cap - SK.used) * 10) / 10 : null;
-          return `<div class="stx-sock${SK.over ? ' over' : ''}"><div class="stx-sockh"><span>소지품 소켓</span><b>${SK.cap != null ? `${SK.used} / ${SK.cap}` : SK.used}</b>${left != null ? `<span class="${left < 0 ? 'stx-bad' : 'dim'}">${left < 0 ? `${-left} 넘음` : `${left} 남음`}</span>` : ''}<span class="sp"></span><small class="dim">${byOv ? `상한 = 제작기 포인트 「소지품 소켓」 ${esc(ov)}` : SK.cap != null ? `지시 ${esc(rk)}${t.solo == 3 ? ' · 1인 기준 (3체)' : t.solo ? ' · 1인 기준 (2체)' : ''}` : '지시 랭크로 상한을 못 정함'}${SK.adj ? ` · 조정 ${SK.adj > 0 ? '+' : ''}${SK.adj}${SK.note ? ' (' + esc(SK.note) + ')' : ''}` : ''}</small></div><div class="stx-bar"><i style="width:${pct}%"></i></div></div>`;
-        })()
-      : '';
+    const sockH = socks(t, mons).map(sockBar).join('');
     /* 11-27 망령 「요약에 트레이너 자질이랑 고유도」 */
     const rkH = `<div class="rk4 stx-rk">${['지시', '육성', '통솔', '능력'].map(k => `<span><small>${k}</small><b>${esc((t.ranks || {})[k] || '-')}</b></span>`).join('')}</div>`;
     const UL = (window.OM_BATTLE_UI && window.OM_BATTLE_UI.uniqOf ? window.OM_BATTLE_UI.uniqOf(TID) : []) || [];
