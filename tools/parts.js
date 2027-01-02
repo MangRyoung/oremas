@@ -12,6 +12,7 @@ const ROOT = path.join(__dirname, '..');
 const TARGETS = [
   { out: 'js/battle_ui.js', dir: 'js/battle_ui' },
   { out: 'js/sg_room.js', dir: 'js/sg_room' },
+  { out: 'js/kg_room.js', dir: 'js/kg_room' },
   { out: 'js/app.js', dir: 'js/app' },
   { out: 'js/rp_ui.js', dir: 'js/rp_ui' }
 ];

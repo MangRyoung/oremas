@@ -470,7 +470,7 @@
        : ''
    }
    ${canEdit ? `<div class="row stscale"><b>스탠딩 크기</b><input type="range" id="st_sc" min="40" max="200" step="5" value="${c.scale || 100}" style="flex:1"><b id="st_sc_v">${c.scale || 100}%</b><button class="btn xs ghost" id="st_sc0">원래대로</button></div><div class="small dim" style="margin:-4px 0 8px">이 인물의 모든 표정에 같이 적용 · 발밑 기준 · 움직이면 무대에 바로 보이고 손을 떼면 저장</div>` : ''}
-   ${sgNin && canUse ? `<div class="row small dim" style="margin:-4px 0 8px">스탠딩은 세션 노트 닌자 시트(고치기 → 「스탠딩」)에서 올려요. 올린 뒤 받아 오기<span class="sp"></span><button class="btn xs" data-stpull>노트에서 다시 받기</button></div>` : ''}
+   ${sgNin && canUse ? `<div class="row small dim" style="margin:-4px 0 8px">스탠딩은 세션 노트 시트(고치기 → 「스탠딩」)에서 올려요. 올린 뒤 받아 오기<span class="sp"></span><button class="btn xs" data-stpull>노트에서 다시 받기</button></div>` : ''}
    <div id="st_body">${standBodyHtml(edit)}</div>
    ${nobleSlotHtml(c, canEdit)}
    ${canEdit ? `<details class="stmore"><summary>그림 주소로 추가</summary><div class="row"><input type="text" id="st_l" placeholder="라벨" style="width:120px"><input type="text" id="st_u" placeholder="그림 주소 (투명 PNG 전신 권장)" style="flex:1"><button class="btn sm" data-st="add">추가</button></div></details>` : ''}
@@ -490,9 +490,9 @@
       const pull = $('[data-stpull]', md);
       if (pull)
         pull.onclick = async () => {
-          const n = await window.OM_SG_UI.pullStands(c.id).catch(e => (A().toast(e.message), null));
+          const n = await window[R().sys === 'kg' ? 'OM_KG_UI' : 'OM_SG_UI'].pullStands(c.id).catch(e => (A().toast(e.message), null));
           if (n == null) return;
-          A().toast(n < 0 ? '세션 노트에 이 닌자의 시트가 없어요' : `스탠딩 ${n}장을 받았어요`);
+          A().toast(n < 0 ? '세션 노트에 이 시트가 없어요' : `스탠딩 ${n}장을 받았어요`);
           A().closeModal();
           openStands(key);
         };
@@ -705,8 +705,8 @@
           .map(n => ({ key: 'gm@' + n, name: 'GM · ' + n })),
         ...Object.values((ST.state.roster || {}).trainers || {}).map(t => ({ key: t.id, name: t.name })),
         ...Object.entries((ST.state.battle || {}).trainers || {})
-          .filter(([, t]) => t && t.sg)
-          .map(([id, t]) => ({ key: id, name: t.name + ' (닌자)' })),
+          .filter(([, t]) => t && (t.sg || t.kg))
+          .map(([id, t]) => ({ key: id, name: t.name + (t.sg ? ' (닌자)' : '') })),
         ...Object.values((ST.state.graph || {}).nodes || {}).map(n => ({ key: 'npc:' + n.name, name: n.name + ' (NPC)' }))
       ];
       const md = A().openModal(

@@ -1088,6 +1088,7 @@
     }
     /* 12-13 (웹툴 피드백) 「씬 오픈 옆에 있는 굴림/대화 버튼을 눌러도 반응이 없네요」: 시노비 방은 포켓몬 트레이너 대신 내 닌자로(sg_room rpAct) */
     if ((k === 'roll' || k === 'talk') && R().sys === 'sg' && window.OM_SG_UI && window.OM_SG_UI.rpAct) return window.OM_SG_UI.rpAct(k);
+    if ((k === 'roll' || k === 'talk') && R().sys === 'kg' && window.OM_KG_UI) return window.OM_KG_UI.rpAct(k);
     /* 12-14 망령 「아컴호러는 괜찮은지 살펴봐」: 아컴호러 방은 굴림 = 탁자의 판정 고르기, 대화 = 채팅 칸으로(망캄호러 room/web.js rpAct) */
     if ((k === 'roll' || k === 'talk') && R().sys === 'mkh' && window.OM_MKH_UI) return window.OM_MKH_UI.rpAct(k);
     if (k === 'roll') {

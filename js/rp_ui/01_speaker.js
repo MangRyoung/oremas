@@ -80,7 +80,7 @@
   }
   function ninjaTwin(name) {
     const found = Object.entries((A().ST.state.battle || {}).trainers || {}).find(
-      ([, t]) => t && t.sg && t.name === name && !(t.stands || []).length
+      ([, t]) => t && (t.sg || t.kg) && t.name === name && !(t.stands || []).length
     );
     return found ? found[0] : '';
   }
@@ -88,7 +88,7 @@
     const state = A().ST.state;
     const t = ((state.battle || {}).trainers || {})[key];
     /* 12-09 망령 「시노비가미처럼 웹툴에 아캄호러 방」: 아컴호러 조사자(battle.trainers[id].mkh — 망캄호러 room/host.js 가 올린다)도 같은 식으로 화자가 된다 */
-    if (!t || !(t.sg || t.mkh)) return null;
+    if (!t || !(t.sg || t.mkh || t.kg)) return null;
     const node = Object.values((state.graph || {}).nodes || {}).find(x => x.name === t.name) || {};
     const stands = (t.stands || []).length ? t.stands : node.stands || [];
     return { key, name: t.name, img: t.image, stands, active: t.standActive || 0, scale: t.standScale || node.standScale || 0, kind: 'sg', id: key };

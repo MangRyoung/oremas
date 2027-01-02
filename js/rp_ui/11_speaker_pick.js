@@ -81,6 +81,12 @@
       const front = ninjas.filter(t => !t.sg.out).map(t => 'npc:' + t.name);
       return { keys: front, field: new Set(front), front, bench: [] };
     }
+    /* 01-03 카미가카리 방의 필드 = 쓰러지지 않은 사람 모두 */
+    const gods = Object.values(b.trainers || {}).filter(x => x && x.kg);
+    if (gods.length) {
+      const front = gods.filter(t => !t.kg.down).map(t => 'npc:' + t.name);
+      return { keys: front, field: new Set(front), front, bench: [] };
+    }
     const out = [];
     const bench = [];
     const field = new Set();

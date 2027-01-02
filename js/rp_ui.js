@@ -406,7 +406,7 @@ window.OM_RP_UI = (() => {
   }
   function ninjaTwin(name) {
     const found = Object.entries((A().ST.state.battle || {}).trainers || {}).find(
-      ([, t]) => t && t.sg && t.name === name && !(t.stands || []).length
+      ([, t]) => t && (t.sg || t.kg) && t.name === name && !(t.stands || []).length
     );
     return found ? found[0] : '';
   }
@@ -414,7 +414,7 @@ window.OM_RP_UI = (() => {
     const state = A().ST.state;
     const t = ((state.battle || {}).trainers || {})[key];
     /* 12-09 망령 「시노비가미처럼 웹툴에 아캄호러 방」: 아컴호러 조사자(battle.trainers[id].mkh — 망캄호러 room/host.js 가 올린다)도 같은 식으로 화자가 된다 */
-    if (!t || !(t.sg || t.mkh)) return null;
+    if (!t || !(t.sg || t.mkh || t.kg)) return null;
     const node = Object.values((state.graph || {}).nodes || {}).find(x => x.name === t.name) || {};
     const stands = (t.stands || []).length ? t.stands : node.stands || [];
     return { key, name: t.name, img: t.image, stands, active: t.standActive || 0, scale: t.standScale || node.standScale || 0, kind: 'sg', id: key };
@@ -3207,6 +3207,7 @@ window.OM_RP_UI = (() => {
     }
     /* 12-13 (웹툴 피드백) 「씬 오픈 옆에 있는 굴림/대화 버튼을 눌러도 반응이 없네요」: 시노비 방은 포켓몬 트레이너 대신 내 닌자로(sg_room rpAct) */
     if ((k === 'roll' || k === 'talk') && R().sys === 'sg' && window.OM_SG_UI && window.OM_SG_UI.rpAct) return window.OM_SG_UI.rpAct(k);
+    if ((k === 'roll' || k === 'talk') && R().sys === 'kg' && window.OM_KG_UI) return window.OM_KG_UI.rpAct(k);
     /* 12-14 망령 「아컴호러는 괜찮은지 살펴봐」: 아컴호러 방은 굴림 = 탁자의 판정 고르기, 대화 = 채팅 칸으로(망캄호러 room/web.js rpAct) */
     if ((k === 'roll' || k === 'talk') && R().sys === 'mkh' && window.OM_MKH_UI) return window.OM_MKH_UI.rpAct(k);
     if (k === 'roll') {
@@ -8990,7 +8991,7 @@ window.OM_RP_UI = (() => {
        : ''
    }
    ${canEdit ? `<div class="row stscale"><b>스탠딩 크기</b><input type="range" id="st_sc" min="40" max="200" step="5" value="${c.scale || 100}" style="flex:1"><b id="st_sc_v">${c.scale || 100}%</b><button class="btn xs ghost" id="st_sc0">원래대로</button></div><div class="small dim" style="margin:-4px 0 8px">이 인물의 모든 표정에 같이 적용 · 발밑 기준 · 움직이면 무대에 바로 보이고 손을 떼면 저장</div>` : ''}
-   ${sgNin && canUse ? `<div class="row small dim" style="margin:-4px 0 8px">스탠딩은 세션 노트 닌자 시트(고치기 → 「스탠딩」)에서 올려요. 올린 뒤 받아 오기<span class="sp"></span><button class="btn xs" data-stpull>노트에서 다시 받기</button></div>` : ''}
+   ${sgNin && canUse ? `<div class="row small dim" style="margin:-4px 0 8px">스탠딩은 세션 노트 시트(고치기 → 「스탠딩」)에서 올려요. 올린 뒤 받아 오기<span class="sp"></span><button class="btn xs" data-stpull>노트에서 다시 받기</button></div>` : ''}
    <div id="st_body">${standBodyHtml(edit)}</div>
    ${nobleSlotHtml(c, canEdit)}
    ${canEdit ? `<details class="stmore"><summary>그림 주소로 추가</summary><div class="row"><input type="text" id="st_l" placeholder="라벨" style="width:120px"><input type="text" id="st_u" placeholder="그림 주소 (투명 PNG 전신 권장)" style="flex:1"><button class="btn sm" data-st="add">추가</button></div></details>` : ''}
@@ -9010,9 +9011,9 @@ window.OM_RP_UI = (() => {
       const pull = $('[data-stpull]', md);
       if (pull)
         pull.onclick = async () => {
-          const n = await window.OM_SG_UI.pullStands(c.id).catch(e => (A().toast(e.message), null));
+          const n = await window[R().sys === 'kg' ? 'OM_KG_UI' : 'OM_SG_UI'].pullStands(c.id).catch(e => (A().toast(e.message), null));
           if (n == null) return;
-          A().toast(n < 0 ? '세션 노트에 이 닌자의 시트가 없어요' : `스탠딩 ${n}장을 받았어요`);
+          A().toast(n < 0 ? '세션 노트에 이 시트가 없어요' : `스탠딩 ${n}장을 받았어요`);
           A().closeModal();
           openStands(key);
         };
@@ -9225,8 +9226,8 @@ window.OM_RP_UI = (() => {
           .map(n => ({ key: 'gm@' + n, name: 'GM · ' + n })),
         ...Object.values((ST.state.roster || {}).trainers || {}).map(t => ({ key: t.id, name: t.name })),
         ...Object.entries((ST.state.battle || {}).trainers || {})
-          .filter(([, t]) => t && t.sg)
-          .map(([id, t]) => ({ key: id, name: t.name + ' (닌자)' })),
+          .filter(([, t]) => t && (t.sg || t.kg))
+          .map(([id, t]) => ({ key: id, name: t.name + (t.sg ? ' (닌자)' : '') })),
         ...Object.values((ST.state.graph || {}).nodes || {}).map(n => ({ key: 'npc:' + n.name, name: n.name + ' (NPC)' }))
       ];
       const md = A().openModal(
@@ -9405,7 +9406,7 @@ window.OM_RP_UI = (() => {
     if (row.at && Date.now() - new Date(row.at).getTime() > 15000) return;
     /* 12-01 17:03 망령 「대미지 입을 때 여전히 효과음 좀 겹치는 것 같고」: 시노비 방의 배틀 기록 줄은 시노비 쪽(sg_room)이 소리를 낸다 —
        포켓몬용 자동 소리(명중 · 피해 · 랭크 글 읽기)가 같은 줄에 또 울리지 않게 */
-    if (row.kind === 'battle' && R().sys === 'sg') return;
+    if (row.kind === 'battle' && ['sg', 'kg'].includes(R().sys)) return;
     try {
       if (window.OM_BATTLE_UI && window.OM_BATTLE_UI.logFx) window.OM_BATTLE_UI.logFx(row);
     } catch (e) {} /* 11-03 감우 (검토 6 · 7): 피해 · 급소 · 빈사 · 턴 종료 순차 — 카드 연출은 소리 설정과 상관없이 (battle_ui logFx) */
@@ -9853,6 +9854,12 @@ window.OM_RP_UI = (() => {
     const ninjas = Object.values(b.trainers || {}).filter(x => x && x.sg);
     if (ninjas.length) {
       const front = ninjas.filter(t => !t.sg.out).map(t => 'npc:' + t.name);
+      return { keys: front, field: new Set(front), front, bench: [] };
+    }
+    /* 01-03 카미가카리 방의 필드 = 쓰러지지 않은 사람 모두 */
+    const gods = Object.values(b.trainers || {}).filter(x => x && x.kg);
+    if (gods.length) {
+      const front = gods.filter(t => !t.kg.down).map(t => 'npc:' + t.name);
       return { keys: front, field: new Set(front), front, bench: [] };
     }
     const out = [];
@@ -10357,8 +10364,8 @@ window.OM_RP_UI = (() => {
      slots = 진영이 아니라 적힌 자리들을 번갈아 쓴다(없으면 진영대로) · tall = 대사칸을 스탠딩 위에 쌓아 양옆에 좁게 세운다.
      12-09 망령 「맵 보드 좌우가 좀 비는데 저기를 대사칸 · 스탠딩 이런 느낌으로 양쪽에서 나오게」: 아컴호러 판은 shadow root 안이라 연결 줄(OM_MKH_UI.sayBox)에 묻는다 */
   function sayFrame() {
-    const own = document.querySelector('#scene .stadium, #scene .sgb-saybox');
-    if (own) return { el: own, slots: own.classList.contains('sgb-saybox') ? ['left', 'right'] : null, tall: false };
+    const own = document.querySelector('#scene .stadium, #scene .sgb-saybox, #scene .kgr-field');
+    if (own) return { el: own, slots: own.matches('.sgb-saybox, .kgr-field') ? ['left', 'right'] : null, tall: false };
     const board = window.OM_MKH_UI && window.OM_MKH_UI.sayBox ? window.OM_MKH_UI.sayBox() : null;
     return board ? { el: board, slots: ['left', 'right', 'left2', 'right2'], tall: true } : null;
   }
@@ -11203,18 +11210,25 @@ window.OM_RP_UI = (() => {
   /* ----- 아래 띠: 내 캐릭터 · 굴림(스킬 체크) · 폰 · 대화(장면 등장) · 소지 포켓몬 현황 ----- */
   /* 12-14 망령 「아컴호러는 괜찮은지 살펴봐」: 아컴호러 방의 내 캐릭터 = 조사자(자리 PL 은 내 자리, GM 은 지금 화자가 조사자일 때) — 이름 · 초상 · 체력 · 정신력 · 자원 · 단서(망캄호러 room/web.js meInfo).
      포켓몬 부상 · 지침 · 스킬 체크 · 소지 포켓몬은 안 보인다. 조사자가 아니면 null */
-  function mkhMe() {
-    if (R().sys !== 'mkh' || !window.OM_MKH_UI || !window.OM_MKH_UI.meInfo) return null;
+  /* 01-03 카미가카리 방도 같은 띠 — 표 = rp.sys → [meInfo 를 가진 모듈, 사람을 부르는 말, 굴림 단추 설명] */
+  const SYS_ME = {
+    mkh: ['OM_MKH_UI', '조사자', '탁자에서 판정 고르기'],
+    kg: ['OM_KG_UI', '캐릭터', '판정 고르기']
+  };
+  function sysMe() {
+    const module = window[SYS_ME[R().sys][0]];
+    if (!module || !module.meInfo) return null;
     const ST = A().ST;
     const key = ST.role === 'seat' ? ST.seat : gm() ? ST.chatAs : '';
-    return key ? window.OM_MKH_UI.meInfo(key) : null;
+    return key ? module.meInfo(key) : null;
   }
-  function mkhMeBar() {
-    const me = mkhMe();
+  function sysMeBar() {
+    const me = sysMe();
+    const [, word, rollHint] = SYS_ME[R().sys];
     const who = me
       ? `<div class="meid"><i class="ph-av" style="${me.image ? `background-image:url('${cssu(me.image)}')` : ''}"></i><div><b>${esc(me.name)}</b><small>${esc(me.status)}</small></div></div>`
-      : `<div class="meid"><div><b>${gm() ? 'GM' : esc(A().ST.name || '')}</b><small>${gm() ? '화자로 조사자를 고르면 그 조사자가 여기 선다' : '자리 없음'}</small></div></div>`;
-    return `<div class="mebar mkhbar">${who}${window.OM_CTIMER && window.OM_CTIMER.slotHtml ? window.OM_CTIMER.slotHtml() : ''}<div class="mebtns"><button class="btn sm" data-rp="roll" title="탁자에서 판정 고르기">🎲 굴림</button><button class="btn sm" data-rp="phone" title="휴대폰">📱 폰</button><button class="btn sm ghost" data-rp="talk" title="${me ? esc(me.name) + ' (으)로 말하기' : '대사 입력'}">💬 대화</button>${gm() ? `<button class="btn sm ghost" data-rp="notice" title="공지 띄우기 (GM 콘솔 「공지」)">📢 공지</button><button class="btn sm ghost ${mapOpen ? 'on' : ''}" data-rp="map" title="지도 펴기 / 접기">🗺 지도</button><button class="btn sm ghost ${R().clue ? 'on' : ''}" data-rp="cluebox" title="단서 보관함 — 보낸 단서 전체">🔍 단서</button>` : ''}</div></div>`;
+      : `<div class="meid"><div><b>${gm() ? 'GM' : esc(A().ST.name || '')}</b><small>${gm() ? `화자로 ${word}를 고르면 여기 선다` : '자리 없음'}</small></div></div>`;
+    return `<div class="mebar mkhbar">${who}${window.OM_CTIMER && window.OM_CTIMER.slotHtml ? window.OM_CTIMER.slotHtml() : ''}<div class="mebtns"><button class="btn sm" data-rp="roll" title="${rollHint}">🎲 굴림</button><button class="btn sm" data-rp="phone" title="휴대폰">📱 폰</button><button class="btn sm ghost" data-rp="talk" title="${me ? esc(me.name) + ' (으)로 말하기' : '대사 입력'}">💬 대화</button>${gm() ? `<button class="btn sm ghost" data-rp="notice" title="공지 띄우기 (GM 콘솔 「공지」)">📢 공지</button><button class="btn sm ghost ${mapOpen ? 'on' : ''}" data-rp="map" title="지도 펴기 / 접기">🗺 지도</button><button class="btn sm ghost ${R().clue ? 'on' : ''}" data-rp="cluebox" title="단서 보관함 — 보낸 단서 전체">🔍 단서</button>` : ''}</div></div>`;
   }
   function meTrainer() {
     const ST = A().ST;
@@ -11278,7 +11292,7 @@ window.OM_RP_UI = (() => {
   function meBarHtml() {
     const ST = A().ST;
     if (!ST.role) return '';
-    if (R().sys === 'mkh') return mkhMeBar();
+    if (SYS_ME[R().sys]) return sysMeBar();
     const t = meTrainer();
     const K = window.OM_SKILL_UI;
     const k = t && K ? K.tsk(t.id) : {};

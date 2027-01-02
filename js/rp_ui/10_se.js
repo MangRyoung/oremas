@@ -120,7 +120,7 @@
     if (row.at && Date.now() - new Date(row.at).getTime() > 15000) return;
     /* 12-01 17:03 망령 「대미지 입을 때 여전히 효과음 좀 겹치는 것 같고」: 시노비 방의 배틀 기록 줄은 시노비 쪽(sg_room)이 소리를 낸다 —
        포켓몬용 자동 소리(명중 · 피해 · 랭크 글 읽기)가 같은 줄에 또 울리지 않게 */
-    if (row.kind === 'battle' && R().sys === 'sg') return;
+    if (row.kind === 'battle' && ['sg', 'kg'].includes(R().sys)) return;
     try {
       if (window.OM_BATTLE_UI && window.OM_BATTLE_UI.logFx) window.OM_BATTLE_UI.logFx(row);
     } catch (e) {} /* 11-03 감우 (검토 6 · 7): 피해 · 급소 · 빈사 · 턴 종료 순차 — 카드 연출은 소리 설정과 상관없이 (battle_ui logFx) */

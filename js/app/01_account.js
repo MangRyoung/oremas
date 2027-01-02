@@ -143,7 +143,7 @@
     ${
       me.admin
         ? `<div class="card"><h2>방 만들기</h2>
-     <div class="row"><input type="text" id="newName" placeholder="방 이름 (예: 무진)" style="flex:1;min-width:0"><select id="newSys" title="룰 시스템 — 방 설정에서 나중에 바꿀 수 있다"><option value="">망켓몬</option><option value="sg">시노비가미</option><option value="mkh">아컴호러</option></select><button class="btn pri" id="mk">만들기</button></div>
+     <div class="row"><input type="text" id="newName" placeholder="방 이름 (예: 무진)" style="flex:1;min-width:0"><select id="newSys" title="룰 시스템 — 방 설정에서 나중에 바꿀 수 있다"><option value="">망켓몬</option><option value="sg">시노비가미</option><option value="mkh">아컴호러</option><option value="kg">카미가카리</option></select><button class="btn pri" id="mk">만들기</button></div>
      <p class="small muted">만든 계정이 그 방의 GM 이 된다. 플레이어에게는 방 링크만 주면 된다. 관리자 패널의 「방 기본값」이 처음부터 들어간다. 내 방 카드의 ⧉ 로 방을 통째로 복제할 수도 있다.</p></div>`
         : '<div class="card"><h2>방 만들기</h2><p class="small muted">방은 관리자 계정만 만들 수 있다. 관리자에게 방 링크를 받거나 GM · PL 권한을 달라고 해 줘.</p></div>'
     }

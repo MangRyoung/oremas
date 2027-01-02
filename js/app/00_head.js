@@ -182,6 +182,10 @@
     bgmcue: 'OM_BGMCUE' /* 곡 앞뒤 자르기 · 반복 구간 칸 */,
     sg: 'OM_SG_UI',
     mkh: 'OM_MKH_UI' /* 연결 줄 js/mkh_link.js — 화면은 망캄호러 저장소의 room/ 을 불러 쓴다 */,
+    kg: 'OM_KG_UI' /* 01-03 카미가카리 방 */,
+    bookdb: 'NT_BOOKDB' /* 세션 노트 저장소의 룰북 자료 · 규칙 · 그림 조각 */,
+    kgdb: 'NT_KG_DB',
+    kgart: 'NT_KG_ART',
     sgdb: 'NT_SG_DB' /* 세션 노트 저장소의 js/sg_db.js — 특기표 · 목표값 계산을 그대로 쓴다 */
   };
   const LAZYP = {};

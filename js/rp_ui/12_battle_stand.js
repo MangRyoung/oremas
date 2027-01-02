@@ -57,8 +57,8 @@
      slots = 진영이 아니라 적힌 자리들을 번갈아 쓴다(없으면 진영대로) · tall = 대사칸을 스탠딩 위에 쌓아 양옆에 좁게 세운다.
      12-09 망령 「맵 보드 좌우가 좀 비는데 저기를 대사칸 · 스탠딩 이런 느낌으로 양쪽에서 나오게」: 아컴호러 판은 shadow root 안이라 연결 줄(OM_MKH_UI.sayBox)에 묻는다 */
   function sayFrame() {
-    const own = document.querySelector('#scene .stadium, #scene .sgb-saybox');
-    if (own) return { el: own, slots: own.classList.contains('sgb-saybox') ? ['left', 'right'] : null, tall: false };
+    const own = document.querySelector('#scene .stadium, #scene .sgb-saybox, #scene .kgr-field');
+    if (own) return { el: own, slots: own.matches('.sgb-saybox, .kgr-field') ? ['left', 'right'] : null, tall: false };
     const board = window.OM_MKH_UI && window.OM_MKH_UI.sayBox ? window.OM_MKH_UI.sayBox() : null;
     return board ? { el: board, slots: ['left', 'right', 'left2', 'right2'], tall: true } : null;
   }

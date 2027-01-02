@@ -2,18 +2,25 @@
   /* ----- 아래 띠: 내 캐릭터 · 굴림(스킬 체크) · 폰 · 대화(장면 등장) · 소지 포켓몬 현황 ----- */
   /* 12-14 망령 「아컴호러는 괜찮은지 살펴봐」: 아컴호러 방의 내 캐릭터 = 조사자(자리 PL 은 내 자리, GM 은 지금 화자가 조사자일 때) — 이름 · 초상 · 체력 · 정신력 · 자원 · 단서(망캄호러 room/web.js meInfo).
      포켓몬 부상 · 지침 · 스킬 체크 · 소지 포켓몬은 안 보인다. 조사자가 아니면 null */
-  function mkhMe() {
-    if (R().sys !== 'mkh' || !window.OM_MKH_UI || !window.OM_MKH_UI.meInfo) return null;
+  /* 01-03 카미가카리 방도 같은 띠 — 표 = rp.sys → [meInfo 를 가진 모듈, 사람을 부르는 말, 굴림 단추 설명] */
+  const SYS_ME = {
+    mkh: ['OM_MKH_UI', '조사자', '탁자에서 판정 고르기'],
+    kg: ['OM_KG_UI', '캐릭터', '판정 고르기']
+  };
+  function sysMe() {
+    const module = window[SYS_ME[R().sys][0]];
+    if (!module || !module.meInfo) return null;
     const ST = A().ST;
     const key = ST.role === 'seat' ? ST.seat : gm() ? ST.chatAs : '';
-    return key ? window.OM_MKH_UI.meInfo(key) : null;
+    return key ? module.meInfo(key) : null;
   }
-  function mkhMeBar() {
-    const me = mkhMe();
+  function sysMeBar() {
+    const me = sysMe();
+    const [, word, rollHint] = SYS_ME[R().sys];
     const who = me
       ? `<div class="meid"><i class="ph-av" style="${me.image ? `background-image:url('${cssu(me.image)}')` : ''}"></i><div><b>${esc(me.name)}</b><small>${esc(me.status)}</small></div></div>`
-      : `<div class="meid"><div><b>${gm() ? 'GM' : esc(A().ST.name || '')}</b><small>${gm() ? '화자로 조사자를 고르면 그 조사자가 여기 선다' : '자리 없음'}</small></div></div>`;
-    return `<div class="mebar mkhbar">${who}${window.OM_CTIMER && window.OM_CTIMER.slotHtml ? window.OM_CTIMER.slotHtml() : ''}<div class="mebtns"><button class="btn sm" data-rp="roll" title="탁자에서 판정 고르기">🎲 굴림</button><button class="btn sm" data-rp="phone" title="휴대폰">📱 폰</button><button class="btn sm ghost" data-rp="talk" title="${me ? esc(me.name) + ' (으)로 말하기' : '대사 입력'}">💬 대화</button>${gm() ? `<button class="btn sm ghost" data-rp="notice" title="공지 띄우기 (GM 콘솔 「공지」)">📢 공지</button><button class="btn sm ghost ${mapOpen ? 'on' : ''}" data-rp="map" title="지도 펴기 / 접기">🗺 지도</button><button class="btn sm ghost ${R().clue ? 'on' : ''}" data-rp="cluebox" title="단서 보관함 — 보낸 단서 전체">🔍 단서</button>` : ''}</div></div>`;
+      : `<div class="meid"><div><b>${gm() ? 'GM' : esc(A().ST.name || '')}</b><small>${gm() ? `화자로 ${word}를 고르면 여기 선다` : '자리 없음'}</small></div></div>`;
+    return `<div class="mebar mkhbar">${who}${window.OM_CTIMER && window.OM_CTIMER.slotHtml ? window.OM_CTIMER.slotHtml() : ''}<div class="mebtns"><button class="btn sm" data-rp="roll" title="${rollHint}">🎲 굴림</button><button class="btn sm" data-rp="phone" title="휴대폰">📱 폰</button><button class="btn sm ghost" data-rp="talk" title="${me ? esc(me.name) + ' (으)로 말하기' : '대사 입력'}">💬 대화</button>${gm() ? `<button class="btn sm ghost" data-rp="notice" title="공지 띄우기 (GM 콘솔 「공지」)">📢 공지</button><button class="btn sm ghost ${mapOpen ? 'on' : ''}" data-rp="map" title="지도 펴기 / 접기">🗺 지도</button><button class="btn sm ghost ${R().clue ? 'on' : ''}" data-rp="cluebox" title="단서 보관함 — 보낸 단서 전체">🔍 단서</button>` : ''}</div></div>`;
   }
   function meTrainer() {
     const ST = A().ST;
@@ -77,7 +84,7 @@
   function meBarHtml() {
     const ST = A().ST;
     if (!ST.role) return '';
-    if (R().sys === 'mkh') return mkhMeBar();
+    if (SYS_ME[R().sys]) return sysMeBar();
     const t = meTrainer();
     const K = window.OM_SKILL_UI;
     const k = t && K ? K.tsk(t.id) : {};

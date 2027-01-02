@@ -659,6 +659,7 @@
       const c = window.OM_SKILL_UI.logCard(d);
       if (c) return c;
     }
+    if (d.kgj && window.OM_KG_UI) return window.OM_KG_UI.logCard(d);
     if (d.sgj && window.OM_SG_UI && window.OM_SG_UI.logCard) return window.OM_SG_UI.logCard(d);
     /* 12-09 아컴호러 탁자가 남긴 줄(data.mkh): 탁자 조각을 받아 둔 뒤에는 그쪽이 카드로 그린다. 아직이면 아래 보통 글 줄로 */
     if (d.mkh && window.OM_MKH_UI) {

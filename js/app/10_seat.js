@@ -213,19 +213,48 @@
     renderRoom();
     toast('GM 권한으로 돌아왔다');
   }
+  /* 방 설정의 룰 시스템 스위치 — 하나를 켜면 나머지는 꺼진다. [칸 id, 방 이름, 배틀 탭에 뜨는 것] (12-01 시노비 · 12-09 아컴호러 · 01-03 카미가카리) */
+  const SYS_SWITCH = {
+    sg: ['sgRoom', '시노비가미 방', '플롯 화면으로'],
+    mkh: ['mkhRoom', '아컴호러 방', '탁자로'],
+    kg: ['kgRoom', '카미가카리 방', '전투지대로']
+  };
+  function bindSysSwitches(m) {
+    const boxes = Object.entries(SYS_SWITCH).map(([sys, [id, name, face]]) => ({ sys, name, face, box: $('#' + id, m) }));
+    boxes
+      .filter(one => one.box)
+      .forEach(one => {
+        one.box.onchange = async () => {
+          const on = one.box.checked;
+          await set(['rp', 'sys'], on ? one.sys : null);
+          boxes.filter(other => other !== one && other.box).forEach(other => (other.box.checked = false));
+          sysLog(on ? `방 설정: ${one.name} — 배틀 탭이 ${one.face} 바뀐다` : `방 설정: ${one.name}을 껐다`);
+          toast(`${one.name} ${on ? '켬' : '끔'}`);
+        };
+      });
+  }
   /* 자리 고르기 창 위 안내 — 시노비 방은 닌자 자리 */
   const seatHow = () =>
     sgRoom()
       ? '이름을 적고 닌자 자리에 앉으면 된다. GM 이 불러온 닌자 말고도, 세션 노트 시노비 캠페인에 만든 내 닌자 시트(「세션 노트 닌자」 칸)에 앉으면 그 시트를 바로 불러온다.'
-      : ((ST.state || {}).rp || {}).sys === 'mkh'
-        ? '이름을 적고 내 조사자 자리에 앉으면 된다. 조사자는 이어 둔 세션 노트(아컴호러 캠페인)의 조사자 시트에서 탁자를 펼 때 불러온다.'
-        : '이름을 적고 앉으면 된다. 앉은 뒤 시트 탭에서 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. GM 이 먼저 불러온 트레이너가 있으면 그 자리에 바로 앉을 수도 있다.';
+      : seatLoader()
+        ? '이름을 적고 내 캐릭터 자리에 앉으면 된다. GM 이 불러온 캐릭터 말고도, 이어 둔 세션 노트(카미가카리 캠페인)에 만든 내 시트에 앉으면 그 시트를 바로 불러온다.'
+        : ((ST.state || {}).rp || {}).sys === 'mkh'
+          ? '이름을 적고 내 조사자 자리에 앉으면 된다. 조사자는 이어 둔 세션 노트(아컴호러 캠페인)의 조사자 시트에서 탁자를 펼 때 불러온다.'
+          : '이름을 적고 앉으면 된다. 앉은 뒤 시트 탭에서 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. GM 이 먼저 불러온 트레이너가 있으면 그 자리에 바로 앉을 수도 있다.';
   /* 12-13 망령 「시노비 시험에 PL 들이 링크로 접속하면 자리 앉을 수 있게」: 아직 자리가 없는 사람에게 방에 안 불러온 세션 노트 닌자(PC 시트)도 자리로 띄운다(sg_room seatNinjas).
-    앉으면 앉은 자리의 비밀값으로 그 닌자 칸을 쓴다(sgLoadSeat) — GM 이 「닌자 불러오기」를 먼저 누르지 않아도 된다 */
-  async function addSgSeats(m, sitAt) {
+    01-03 카미가카리도 같은 길로 — 룰마다의 차이는 SYS_SEATS 표 한 줄.
+    앉으면 앉은 자리의 비밀값으로 그 닌자 칸을 쓴다(loadNoteSeat) — GM 이 「닌자 불러오기」를 먼저 누르지 않아도 된다 */
+  const SYS_SEATS = {
+    sg: { who: '닌자', module: 'sg', list: 'seatNinjas', entry: 'ninjaEntry' },
+    kg: { who: '캐릭터', module: 'kg', list: 'seatList', entry: 'seatEntry' }
+  };
+  const seatLoader = () => SYS_SEATS[((ST.state || {}).rp || {}).sys] || null;
+  async function addNoteSeats(m, sitAt) {
+    const loader = seatLoader();
     let L = [];
     try {
-      L = await (await ensure('sg')).seatNinjas();
+      L = await (await ensure(loader.module))[loader.list]();
     } catch (e) {
       return;
     }
@@ -233,8 +262,8 @@
     L = L.filter(x => !seats[x.id]);
     if (!L.length || !document.body.contains(m)) return;
     const tile = x =>
-      `<div class="sgt seatt" data-q="${esc(x.name)}"><i style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}">${x.image ? '' : esc(String(x.name).slice(0, 1))}</i><span class="seatw"><span class="sgn">${esc(x.name)}</span><small>세션 노트 닌자 · 앉으면 불러와요</small></span><span class="seatact"><button class="btn xs pri" data-seat="${esc(x.id)}" data-sgload="1">앉기</button></span></div>`;
-    const card = `<div class="sgc"><div class="sgh"><span class="sgi">📜</span><b style="flex:1">세션 노트 닌자</b><small class="seatn">${L.length}</small></div><div class="sgl">${L.map(tile).join('')}</div></div>`;
+      `<div class="sgt seatt" data-q="${esc(x.name)}"><i style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}">${x.image ? '' : esc(String(x.name).slice(0, 1))}</i><span class="seatw"><span class="sgn">${esc(x.name)}</span><small>세션 노트 ${loader.who} · 앉으면 불러와요</small></span><span class="seatact"><button class="btn xs pri" data-seat="${esc(x.id)}" data-noteload="1">앉기</button></span></div>`;
+    const card = `<div class="sgc"><div class="sgh"><span class="sgi">📜</span><b style="flex:1">세션 노트 ${loader.who}</b><small class="seatn">${L.length}</small></div><div class="sgl">${L.map(tile).join('')}</div></div>`;
     let bd = $('#stb', m);
     if (!bd) {
       const em = $('.empty', m);
@@ -243,21 +272,22 @@
     }
     if (!bd) return;
     bd.insertAdjacentHTML('beforeend', card);
-    bd.querySelectorAll('[data-sgload]').forEach(bt => (bt.onclick = () => sitAt(bt)));
+    bd.querySelectorAll('[data-noteload]').forEach(bt => (bt.onclick = () => sitAt(bt)));
   }
-  async function sgLoadSeat(id, secret) {
+  async function loadNoteSeat(id, secret) {
+    const loader = seatLoader();
     try {
-      const ent = await (await ensure('sg')).ninjaEntry(id);
+      const ent = await (await ensure(loader.module))[loader.entry](id);
       if (ent) await DBS().setState(ST.room, secret, ['battle', 'trainers', id], ent);
     } catch (e) {
-      toast('닌자를 불러오지 못했다: ' + e.message + ' — GM 에게 「닌자 불러오기」를 부탁하자');
+      toast(`${loader.who} 시트를 불러오지 못했다: ${e.message} — GM 에게 불러오기를 부탁하자`);
     }
   }
   /* 01-03 망령 「NPC 자리에도 PL이 앉을 수 있게 되는데 이거 수정하는 게 좋을 거 같네요」: 앉기 단추는 GM 이거나 NPC 가 아닌 자리에만.
     시노비 방의 NPC = 불러올 때 「우측」이 된 닌자, 그 밖의 방 = 시트 탭의 분류(trCls — 야생 포함, 객원 · PVP 는 앉을 수 있다) */
   function isNpcSeat(t, id) {
     if (!t) return false;
-    if (sgRoom()) return t.side === 'right';
+    if (seatLoader()) return t.side === 'right';
     const SH = window.OM_SHEET_UI;
     const cls = SH && SH.trCls ? SH.trCls({ r: ST.state.roster || {}, ST, gm: ST.role === 'gm' }, id) : '';
     return !!t.wild || (cls || t.kind) === 'npc';
@@ -438,7 +468,7 @@
         const ok = await DBS().claimSeat(ST.room, seatId, secret, name);
         if (!ok) return toast('누군가 먼저 앉은 자리다');
         if (!tok) LS.set('om_seat_' + ST.room, { seat: bt.dataset.seat, secret, name });
-        if (bt.dataset.sgload) await sgLoadSeat(seatId, secret);
+        if (bt.dataset.noteload) await loadNoteSeat(seatId, secret);
         closeModal();
         route();
       } catch (e) {
@@ -446,7 +476,7 @@
       }
     };
     m.querySelectorAll('[data-seat]').forEach(bt => (bt.onclick = () => sitAt(bt)));
-    if (sgRoom() && !ST.role) addSgSeats(m, sitAt);
+    if (seatLoader() && !ST.role) addNoteSeats(m, sitAt);
     m.querySelectorAll('[data-free]').forEach(
       bt =>
         (bt.onclick = async () => {
@@ -654,6 +684,7 @@
    ${sw('slotRule', rp.slotFree !== true, '트레이너마다 필드 1칸 (태그 · 3+3)', '한 진영의 트레이너 수와 에리어 수가 같을 때(2명 더블 · 3명 트리플) 트레이너마다 자기 칸 하나만 쓴다 — 남의 칸에는 못 내고, 같은 편이 전멸해야 빈 칸에 낼 수 있다. 끄면 누구든 빈 칸에 낼 수 있다 (NPC 가 3+3 으로 나올 때 등)')}
    ${sw('sgRoom', rp.sys === 'sg', '시노비가미 방 (플롯 배틀)', '배틀 탭이 시노비가미 플롯 화면으로 바뀐다 — 왼쪽 생명력 패널 · 속도 칸 0~7 · 플롯을 몰래 내고 한꺼번에 공개. 닌자는 이어 둔 세션 노트의 닌자 시트에서 불러온다')}
    ${sw('mkhRoom', rp.sys === 'mkh', '아컴호러 방 (탁자)', '배틀 탭이 아컴호러 카드게임 탁자로 바뀐다 — 주요사건 · 주요목적 · 조우 덱 · 혼돈 주머니, 장소 카드와 길, 조사자 현황판과 매트. 조사자는 이어 둔 세션 노트(아컴호러 캠페인)의 조사자 시트에서 불러오고, 자리에 앉은 누구나 판을 만진다')}
+   ${sw('kgRoom', rp.sys === 'kg', '카미가카리 방 (전투지대)', '배틀 탭이 카미가카리 전투지대로 바뀐다 — 영력 손패 · 탤런트 · 거리와 이동 · 공격 겨루기 · 법칙장해 · 정산. 캐릭터와 모노노케는 이어 둔 세션 노트(카미가카리 캠페인)의 시트에서 불러온다')}
    ${sw('noLead', rp.noLead === true, '통솔점 · 기술 소켓 없는 방', '이 방의 캠페인은 통솔점 · 기술 소켓 개념을 쓰지 않는다(몽환 세계 등) — 시트 탭의 통솔점 · 할인점 칸을 감추고, 이 방에서는 통솔점 · 기술점을 따지지 않는다')}`
     );
   })()}
@@ -819,22 +850,7 @@
         );
         toast(sr.checked ? '필드 1칸 규칙 켬' : '필드 1칸 규칙 끔');
       }; /* 11-24 망령 */
-    const sgSw = $('#sgRoom', m);
-    const mkhSw = $('#mkhRoom', m);
-    if (sgSw)
-      sgSw.onchange = async () => {
-        await set(['rp', 'sys'], sgSw.checked ? 'sg' : null);
-        if (mkhSw) mkhSw.checked = false;
-        sysLog(sgSw.checked ? '방 설정: 시노비가미 방 — 배틀 탭이 플롯 화면으로 바뀐다' : '방 설정: 시노비가미 방을 껐다');
-        toast(sgSw.checked ? '시노비가미 방 켬' : '시노비가미 방 끔');
-      }; /* 12-01 망령 */
-    if (mkhSw)
-      mkhSw.onchange = async () => {
-        await set(['rp', 'sys'], mkhSw.checked ? 'mkh' : null);
-        if (sgSw) sgSw.checked = false;
-        sysLog(mkhSw.checked ? '방 설정: 아컴호러 방 — 배틀 탭이 탁자로 바뀐다' : '방 설정: 아컴호러 방을 껐다');
-        toast(mkhSw.checked ? '아컴호러 방 켬' : '아컴호러 방 끔');
-      }; /* 12-09 망령 */
+    bindSysSwitches(m);
     const gh = $('#gmHands', m);
     if (gh)
       gh.onchange = async () => {

@@ -183,6 +183,10 @@
     bgmcue: 'OM_BGMCUE' /* 곡 앞뒤 자르기 · 반복 구간 칸 */,
     sg: 'OM_SG_UI',
     mkh: 'OM_MKH_UI' /* 연결 줄 js/mkh_link.js — 화면은 망캄호러 저장소의 room/ 을 불러 쓴다 */,
+    kg: 'OM_KG_UI' /* 01-03 카미가카리 방 */,
+    bookdb: 'NT_BOOKDB' /* 세션 노트 저장소의 룰북 자료 · 규칙 · 그림 조각 */,
+    kgdb: 'NT_KG_DB',
+    kgart: 'NT_KG_ART',
     sgdb: 'NT_SG_DB' /* 세션 노트 저장소의 js/sg_db.js — 특기표 · 목표값 계산을 그대로 쓴다 */
   };
   const LAZYP = {};
@@ -425,7 +429,7 @@
     ${
       me.admin
         ? `<div class="card"><h2>방 만들기</h2>
-     <div class="row"><input type="text" id="newName" placeholder="방 이름 (예: 무진)" style="flex:1;min-width:0"><select id="newSys" title="룰 시스템 — 방 설정에서 나중에 바꿀 수 있다"><option value="">망켓몬</option><option value="sg">시노비가미</option><option value="mkh">아컴호러</option></select><button class="btn pri" id="mk">만들기</button></div>
+     <div class="row"><input type="text" id="newName" placeholder="방 이름 (예: 무진)" style="flex:1;min-width:0"><select id="newSys" title="룰 시스템 — 방 설정에서 나중에 바꿀 수 있다"><option value="">망켓몬</option><option value="sg">시노비가미</option><option value="mkh">아컴호러</option><option value="kg">카미가카리</option></select><button class="btn pri" id="mk">만들기</button></div>
      <p class="small muted">만든 계정이 그 방의 GM 이 된다. 플레이어에게는 방 링크만 주면 된다. 관리자 패널의 「방 기본값」이 처음부터 들어간다. 내 방 카드의 ⧉ 로 방을 통째로 복제할 수도 있다.</p></div>`
         : '<div class="card"><h2>방 만들기</h2><p class="small muted">방은 관리자 계정만 만들 수 있다. 관리자에게 방 링크를 받거나 GM · PL 권한을 달라고 해 줘.</p></div>'
     }
@@ -3138,6 +3142,7 @@
       const c = window.OM_SKILL_UI.logCard(d);
       if (c) return c;
     }
+    if (d.kgj && window.OM_KG_UI) return window.OM_KG_UI.logCard(d);
     if (d.sgj && window.OM_SG_UI && window.OM_SG_UI.logCard) return window.OM_SG_UI.logCard(d);
     /* 12-09 아컴호러 탁자가 남긴 줄(data.mkh): 탁자 조각을 받아 둔 뒤에는 그쪽이 카드로 그린다. 아직이면 아래 보통 글 줄로 */
     if (d.mkh && window.OM_MKH_UI) {
@@ -4605,18 +4610,22 @@
   /* ---------- 씬 ---------- */
   /* 12-01 망령 「웹툴 방을 시노비가미로도」: 방 설정 「시노비가미 방」(rp.sys = 'sg')이면 배틀 탭 자리에 플롯 배틀(js/sg_room.js)이 뜬다 */
   const sgRoom = () => ((ST.state || {}).rp || {}).sys === 'sg';
-  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」: 시노비가미 방이면 RP 화면 맨 위에 장면 띠(js/sg_room 의 rpBar)를 얹는다 */
-  function sgRpBar(el) {
-    if (!sgRoom()) {
-      el.querySelectorAll('.sgb-rpbar,.sgb-rpcards').forEach(x => x.remove());
-      el.querySelectorAll('.sgb-on').forEach(x => x.classList.remove('sgb-on'));
-      return;
-    }
-    const first = !window.OM_SG_UI;
-    ensure('sg').then(
+  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」: 룰 시스템 방이면 RP 화면 맨 위에 장면 띠(그 모듈의 rpBar)를 얹는다.
+     표 = rp.sys → RP 화면에 만드는 칸들. 룰이 바뀌면 남의 칸은 걷는다 (01-03 카미가카리의 씬 띠도 같은 자리) */
+  const SYS_RP = { sg: '.sgb-rpbar,.sgb-rpcards', kg: '.kgr-rpbar,.kgr-rpcards' };
+  function sysRpBar(el) {
+    const { sys } = ST.state.rp || {};
+    Object.keys(SYS_RP)
+      .filter(key => key !== sys)
+      .forEach(key => el.querySelectorAll(SYS_RP[key]).forEach(x => x.remove()));
+    if (sys !== 'sg') el.querySelectorAll('.sgb-on').forEach(x => x.classList.remove('sgb-on'));
+    if (!SYS_RP[sys]) return;
+    const [module, global] = SYS_BATTLE[sys];
+    const first = !window[global];
+    ensure(module).then(
       () => {
         if (first) renderLog();
-        if (VIEW === 'rp' && sgRoom()) window.OM_SG_UI.rpBar(el);
+        if (VIEW === 'rp' && (ST.state.rp || {}).sys === sys) window[global].rpBar(el);
       },
       () => {}
     );
@@ -4627,22 +4636,24 @@
      12-09 망령 「채팅창을 좀 위로 올리고 보드를 좌우 넓게 쓰는 게 나을 수도」: 「넓게」인 화면은 넓은 창에서 채팅 창을 오른쪽 위에 짧게 띄우고 판이 폭을 다 쓴다(body.v-wide · css/app.css 끝) */
   const SYS_BATTLE = {
     sg: ['sg', 'OM_SG_UI', '플롯', false],
-    mkh: ['mkh', 'OM_MKH_UI', '탁자', true]
+    mkh: ['mkh', 'OM_MKH_UI', '탁자', true],
+    kg: ['kg', 'OM_KG_UI', '전투지대', false]
   };
   const sysBattle = () => SYS_BATTLE[((ST.state || {}).rp || {}).sys] || null;
   /* 12-13 (웹툴 피드백) 「시트 탭도 푸키먼의 기능이 그대로 · 전당은 전투 결과 정리용으로」: 룰 시스템마다 바꿔 그리는 탭 — 탭 → [그리는 함수, 탭 이름].
      모듈은 SYS_BATTLE 의 것(시노비 = OM_SG_UI renderSheets · renderHall) */
   /* 12-13 망령 「응. 캘린더는 싸이클 별 선언이랑 결과 기록으로 쓰지?」: 시노비 방의 캘린더 = 사이클 기록(renderCycles) · 던전 탭은 숨긴다(SYS_TABS_OFF) */
   /* 12-14 망령 「시노비는 포켓몬 측에서 남은 기능들의 호환성 문제가 있던데. 아컴호러는 괜찮은지 살펴봐」: 아컴호러 방의 시트 탭 = 조사자(망캄호러 room/web.js),
-     던전 · 캘린더 · 전당은 포켓몬 것이라 숨긴다(캠페인 기록지 · 진행 기록은 탁자 메뉴). 위 띠의 포켓몬 단추(스킬 체크 · 도감 · DB · 레디메이드)도 숨긴다(SYS_BTNS_OFF — body[data-sys]) */
+     던전 · 캘린더 · 전당은 포켓몬 것이라 숨긴다(캠페인 기록지 · 진행 기록은 탁자 메뉴). 위 띠의 포켓몬 단추(스킬 체크 · 도감 · DB · 레디메이드)도 숨긴다(MON_BTNS — body[data-sys]) */
   const SYS_TABS = {
     sg: { sheet: ['renderSheets', '시트'], calendar: ['renderCycles', '사이클 기록'], hall: ['renderHall', '전투 기록'] },
-    mkh: { sheet: ['renderSheets', '조사자'] }
+    mkh: { sheet: ['renderSheets', '조사자'] },
+    kg: { sheet: ['renderSheets', '시트'] }
   };
-  const SYS_TABS_OFF = { sg: ['dungeon'], mkh: ['dungeon', 'calendar', 'hall'] };
+  const SYS_TABS_OFF = { sg: ['dungeon'], mkh: ['dungeon', 'calendar', 'hall'], kg: ['dungeon', 'calendar', 'hall'] };
   /* 12-14 망령 「시노비가미도 … 전체적으로 검토하고 개선」: 시노비 방도 위 띠의 포켓몬 단추를 숨긴다 — 판정은 닌자 카드, DB 는 시트 탭의 「시노비 DB」(세션 노트) */
-  const SYS_BTNS_OFF = { sg: ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'], mkh: ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'] };
-  const sysBtnOff = id => (SYS_BTNS_OFF[((ST.state || {}).rp || {}).sys] || []).includes(id);
+  const MON_BTNS = ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'];
+  const sysBtnOff = id => !!sysBattle() && MON_BTNS.includes(id);
   const sysTab = k => (SYS_TABS[((ST.state || {}).rp || {}).sys] || {})[k] || null;
   const sysTabOff = k => (SYS_TABS_OFF[((ST.state || {}).rp || {}).sys] || []).includes(k);
   const viewName = (k, n) => (k === 'battle' && sysBattle() ? sysBattle()[2] : sysTab(k) ? sysTab(k)[1] : n);
@@ -5067,7 +5078,7 @@
         if (!lazyView('guide')) window.OM_GUIDE_UI.render(el);
       } else {
         window.OM_RP_UI.render(el);
-        sgRpBar(el);
+        sysRpBar(el);
       }
     } catch (err) {
       console.error(err);
@@ -8349,19 +8360,48 @@
     renderRoom();
     toast('GM 권한으로 돌아왔다');
   }
+  /* 방 설정의 룰 시스템 스위치 — 하나를 켜면 나머지는 꺼진다. [칸 id, 방 이름, 배틀 탭에 뜨는 것] (12-01 시노비 · 12-09 아컴호러 · 01-03 카미가카리) */
+  const SYS_SWITCH = {
+    sg: ['sgRoom', '시노비가미 방', '플롯 화면으로'],
+    mkh: ['mkhRoom', '아컴호러 방', '탁자로'],
+    kg: ['kgRoom', '카미가카리 방', '전투지대로']
+  };
+  function bindSysSwitches(m) {
+    const boxes = Object.entries(SYS_SWITCH).map(([sys, [id, name, face]]) => ({ sys, name, face, box: $('#' + id, m) }));
+    boxes
+      .filter(one => one.box)
+      .forEach(one => {
+        one.box.onchange = async () => {
+          const on = one.box.checked;
+          await set(['rp', 'sys'], on ? one.sys : null);
+          boxes.filter(other => other !== one && other.box).forEach(other => (other.box.checked = false));
+          sysLog(on ? `방 설정: ${one.name} — 배틀 탭이 ${one.face} 바뀐다` : `방 설정: ${one.name}을 껐다`);
+          toast(`${one.name} ${on ? '켬' : '끔'}`);
+        };
+      });
+  }
   /* 자리 고르기 창 위 안내 — 시노비 방은 닌자 자리 */
   const seatHow = () =>
     sgRoom()
       ? '이름을 적고 닌자 자리에 앉으면 된다. GM 이 불러온 닌자 말고도, 세션 노트 시노비 캠페인에 만든 내 닌자 시트(「세션 노트 닌자」 칸)에 앉으면 그 시트를 바로 불러온다.'
-      : ((ST.state || {}).rp || {}).sys === 'mkh'
-        ? '이름을 적고 내 조사자 자리에 앉으면 된다. 조사자는 이어 둔 세션 노트(아컴호러 캠페인)의 조사자 시트에서 탁자를 펼 때 불러온다.'
-        : '이름을 적고 앉으면 된다. 앉은 뒤 시트 탭에서 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. GM 이 먼저 불러온 트레이너가 있으면 그 자리에 바로 앉을 수도 있다.';
+      : seatLoader()
+        ? '이름을 적고 내 캐릭터 자리에 앉으면 된다. GM 이 불러온 캐릭터 말고도, 이어 둔 세션 노트(카미가카리 캠페인)에 만든 내 시트에 앉으면 그 시트를 바로 불러온다.'
+        : ((ST.state || {}).rp || {}).sys === 'mkh'
+          ? '이름을 적고 내 조사자 자리에 앉으면 된다. 조사자는 이어 둔 세션 노트(아컴호러 캠페인)의 조사자 시트에서 탁자를 펼 때 불러온다.'
+          : '이름을 적고 앉으면 된다. 앉은 뒤 시트 탭에서 「내 파티 불러오기」로 제작기의 트레이너를 가져온다. GM 이 먼저 불러온 트레이너가 있으면 그 자리에 바로 앉을 수도 있다.';
   /* 12-13 망령 「시노비 시험에 PL 들이 링크로 접속하면 자리 앉을 수 있게」: 아직 자리가 없는 사람에게 방에 안 불러온 세션 노트 닌자(PC 시트)도 자리로 띄운다(sg_room seatNinjas).
-    앉으면 앉은 자리의 비밀값으로 그 닌자 칸을 쓴다(sgLoadSeat) — GM 이 「닌자 불러오기」를 먼저 누르지 않아도 된다 */
-  async function addSgSeats(m, sitAt) {
+    01-03 카미가카리도 같은 길로 — 룰마다의 차이는 SYS_SEATS 표 한 줄.
+    앉으면 앉은 자리의 비밀값으로 그 닌자 칸을 쓴다(loadNoteSeat) — GM 이 「닌자 불러오기」를 먼저 누르지 않아도 된다 */
+  const SYS_SEATS = {
+    sg: { who: '닌자', module: 'sg', list: 'seatNinjas', entry: 'ninjaEntry' },
+    kg: { who: '캐릭터', module: 'kg', list: 'seatList', entry: 'seatEntry' }
+  };
+  const seatLoader = () => SYS_SEATS[((ST.state || {}).rp || {}).sys] || null;
+  async function addNoteSeats(m, sitAt) {
+    const loader = seatLoader();
     let L = [];
     try {
-      L = await (await ensure('sg')).seatNinjas();
+      L = await (await ensure(loader.module))[loader.list]();
     } catch (e) {
       return;
     }
@@ -8369,8 +8409,8 @@
     L = L.filter(x => !seats[x.id]);
     if (!L.length || !document.body.contains(m)) return;
     const tile = x =>
-      `<div class="sgt seatt" data-q="${esc(x.name)}"><i style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}">${x.image ? '' : esc(String(x.name).slice(0, 1))}</i><span class="seatw"><span class="sgn">${esc(x.name)}</span><small>세션 노트 닌자 · 앉으면 불러와요</small></span><span class="seatact"><button class="btn xs pri" data-seat="${esc(x.id)}" data-sgload="1">앉기</button></span></div>`;
-    const card = `<div class="sgc"><div class="sgh"><span class="sgi">📜</span><b style="flex:1">세션 노트 닌자</b><small class="seatn">${L.length}</small></div><div class="sgl">${L.map(tile).join('')}</div></div>`;
+      `<div class="sgt seatt" data-q="${esc(x.name)}"><i style="${x.image ? `background-image:url('${cssu(x.image)}')` : ''}">${x.image ? '' : esc(String(x.name).slice(0, 1))}</i><span class="seatw"><span class="sgn">${esc(x.name)}</span><small>세션 노트 ${loader.who} · 앉으면 불러와요</small></span><span class="seatact"><button class="btn xs pri" data-seat="${esc(x.id)}" data-noteload="1">앉기</button></span></div>`;
+    const card = `<div class="sgc"><div class="sgh"><span class="sgi">📜</span><b style="flex:1">세션 노트 ${loader.who}</b><small class="seatn">${L.length}</small></div><div class="sgl">${L.map(tile).join('')}</div></div>`;
     let bd = $('#stb', m);
     if (!bd) {
       const em = $('.empty', m);
@@ -8379,21 +8419,22 @@
     }
     if (!bd) return;
     bd.insertAdjacentHTML('beforeend', card);
-    bd.querySelectorAll('[data-sgload]').forEach(bt => (bt.onclick = () => sitAt(bt)));
+    bd.querySelectorAll('[data-noteload]').forEach(bt => (bt.onclick = () => sitAt(bt)));
   }
-  async function sgLoadSeat(id, secret) {
+  async function loadNoteSeat(id, secret) {
+    const loader = seatLoader();
     try {
-      const ent = await (await ensure('sg')).ninjaEntry(id);
+      const ent = await (await ensure(loader.module))[loader.entry](id);
       if (ent) await DBS().setState(ST.room, secret, ['battle', 'trainers', id], ent);
     } catch (e) {
-      toast('닌자를 불러오지 못했다: ' + e.message + ' — GM 에게 「닌자 불러오기」를 부탁하자');
+      toast(`${loader.who} 시트를 불러오지 못했다: ${e.message} — GM 에게 불러오기를 부탁하자`);
     }
   }
   /* 01-03 망령 「NPC 자리에도 PL이 앉을 수 있게 되는데 이거 수정하는 게 좋을 거 같네요」: 앉기 단추는 GM 이거나 NPC 가 아닌 자리에만.
     시노비 방의 NPC = 불러올 때 「우측」이 된 닌자, 그 밖의 방 = 시트 탭의 분류(trCls — 야생 포함, 객원 · PVP 는 앉을 수 있다) */
   function isNpcSeat(t, id) {
     if (!t) return false;
-    if (sgRoom()) return t.side === 'right';
+    if (seatLoader()) return t.side === 'right';
     const SH = window.OM_SHEET_UI;
     const cls = SH && SH.trCls ? SH.trCls({ r: ST.state.roster || {}, ST, gm: ST.role === 'gm' }, id) : '';
     return !!t.wild || (cls || t.kind) === 'npc';
@@ -8574,7 +8615,7 @@
         const ok = await DBS().claimSeat(ST.room, seatId, secret, name);
         if (!ok) return toast('누군가 먼저 앉은 자리다');
         if (!tok) LS.set('om_seat_' + ST.room, { seat: bt.dataset.seat, secret, name });
-        if (bt.dataset.sgload) await sgLoadSeat(seatId, secret);
+        if (bt.dataset.noteload) await loadNoteSeat(seatId, secret);
         closeModal();
         route();
       } catch (e) {
@@ -8582,7 +8623,7 @@
       }
     };
     m.querySelectorAll('[data-seat]').forEach(bt => (bt.onclick = () => sitAt(bt)));
-    if (sgRoom() && !ST.role) addSgSeats(m, sitAt);
+    if (seatLoader() && !ST.role) addNoteSeats(m, sitAt);
     m.querySelectorAll('[data-free]').forEach(
       bt =>
         (bt.onclick = async () => {
@@ -8790,6 +8831,7 @@
    ${sw('slotRule', rp.slotFree !== true, '트레이너마다 필드 1칸 (태그 · 3+3)', '한 진영의 트레이너 수와 에리어 수가 같을 때(2명 더블 · 3명 트리플) 트레이너마다 자기 칸 하나만 쓴다 — 남의 칸에는 못 내고, 같은 편이 전멸해야 빈 칸에 낼 수 있다. 끄면 누구든 빈 칸에 낼 수 있다 (NPC 가 3+3 으로 나올 때 등)')}
    ${sw('sgRoom', rp.sys === 'sg', '시노비가미 방 (플롯 배틀)', '배틀 탭이 시노비가미 플롯 화면으로 바뀐다 — 왼쪽 생명력 패널 · 속도 칸 0~7 · 플롯을 몰래 내고 한꺼번에 공개. 닌자는 이어 둔 세션 노트의 닌자 시트에서 불러온다')}
    ${sw('mkhRoom', rp.sys === 'mkh', '아컴호러 방 (탁자)', '배틀 탭이 아컴호러 카드게임 탁자로 바뀐다 — 주요사건 · 주요목적 · 조우 덱 · 혼돈 주머니, 장소 카드와 길, 조사자 현황판과 매트. 조사자는 이어 둔 세션 노트(아컴호러 캠페인)의 조사자 시트에서 불러오고, 자리에 앉은 누구나 판을 만진다')}
+   ${sw('kgRoom', rp.sys === 'kg', '카미가카리 방 (전투지대)', '배틀 탭이 카미가카리 전투지대로 바뀐다 — 영력 손패 · 탤런트 · 거리와 이동 · 공격 겨루기 · 법칙장해 · 정산. 캐릭터와 모노노케는 이어 둔 세션 노트(카미가카리 캠페인)의 시트에서 불러온다')}
    ${sw('noLead', rp.noLead === true, '통솔점 · 기술 소켓 없는 방', '이 방의 캠페인은 통솔점 · 기술 소켓 개념을 쓰지 않는다(몽환 세계 등) — 시트 탭의 통솔점 · 할인점 칸을 감추고, 이 방에서는 통솔점 · 기술점을 따지지 않는다')}`
     );
   })()}
@@ -8955,22 +8997,7 @@
         );
         toast(sr.checked ? '필드 1칸 규칙 켬' : '필드 1칸 규칙 끔');
       }; /* 11-24 망령 */
-    const sgSw = $('#sgRoom', m);
-    const mkhSw = $('#mkhRoom', m);
-    if (sgSw)
-      sgSw.onchange = async () => {
-        await set(['rp', 'sys'], sgSw.checked ? 'sg' : null);
-        if (mkhSw) mkhSw.checked = false;
-        sysLog(sgSw.checked ? '방 설정: 시노비가미 방 — 배틀 탭이 플롯 화면으로 바뀐다' : '방 설정: 시노비가미 방을 껐다');
-        toast(sgSw.checked ? '시노비가미 방 켬' : '시노비가미 방 끔');
-      }; /* 12-01 망령 */
-    if (mkhSw)
-      mkhSw.onchange = async () => {
-        await set(['rp', 'sys'], mkhSw.checked ? 'mkh' : null);
-        if (sgSw) sgSw.checked = false;
-        sysLog(mkhSw.checked ? '방 설정: 아컴호러 방 — 배틀 탭이 탁자로 바뀐다' : '방 설정: 아컴호러 방을 껐다');
-        toast(mkhSw.checked ? '아컴호러 방 켬' : '아컴호러 방 끔');
-      }; /* 12-09 망령 */
+    bindSysSwitches(m);
     const gh = $('#gmHands', m);
     if (gh)
       gh.onchange = async () => {

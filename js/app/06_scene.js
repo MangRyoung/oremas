@@ -2,18 +2,22 @@
   /* ---------- 씬 ---------- */
   /* 12-01 망령 「웹툴 방을 시노비가미로도」: 방 설정 「시노비가미 방」(rp.sys = 'sg')이면 배틀 탭 자리에 플롯 배틀(js/sg_room.js)이 뜬다 */
   const sgRoom = () => ((ST.state || {}).rp || {}).sys === 'sg';
-  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」: 시노비가미 방이면 RP 화면 맨 위에 장면 띠(js/sg_room 의 rpBar)를 얹는다 */
-  function sgRpBar(el) {
-    if (!sgRoom()) {
-      el.querySelectorAll('.sgb-rpbar,.sgb-rpcards').forEach(x => x.remove());
-      el.querySelectorAll('.sgb-on').forEach(x => x.classList.remove('sgb-on'));
-      return;
-    }
-    const first = !window.OM_SG_UI;
-    ensure('sg').then(
+  /* 12-01 망령 「사이클이나 장면 주인은 RP 쪽에서 보거나 조정할 수 있어야지」: 룰 시스템 방이면 RP 화면 맨 위에 장면 띠(그 모듈의 rpBar)를 얹는다.
+     표 = rp.sys → RP 화면에 만드는 칸들. 룰이 바뀌면 남의 칸은 걷는다 (01-03 카미가카리의 씬 띠도 같은 자리) */
+  const SYS_RP = { sg: '.sgb-rpbar,.sgb-rpcards', kg: '.kgr-rpbar,.kgr-rpcards' };
+  function sysRpBar(el) {
+    const { sys } = ST.state.rp || {};
+    Object.keys(SYS_RP)
+      .filter(key => key !== sys)
+      .forEach(key => el.querySelectorAll(SYS_RP[key]).forEach(x => x.remove()));
+    if (sys !== 'sg') el.querySelectorAll('.sgb-on').forEach(x => x.classList.remove('sgb-on'));
+    if (!SYS_RP[sys]) return;
+    const [module, global] = SYS_BATTLE[sys];
+    const first = !window[global];
+    ensure(module).then(
       () => {
         if (first) renderLog();
-        if (VIEW === 'rp' && sgRoom()) window.OM_SG_UI.rpBar(el);
+        if (VIEW === 'rp' && (ST.state.rp || {}).sys === sys) window[global].rpBar(el);
       },
       () => {}
     );
@@ -24,22 +28,24 @@
      12-09 망령 「채팅창을 좀 위로 올리고 보드를 좌우 넓게 쓰는 게 나을 수도」: 「넓게」인 화면은 넓은 창에서 채팅 창을 오른쪽 위에 짧게 띄우고 판이 폭을 다 쓴다(body.v-wide · css/app.css 끝) */
   const SYS_BATTLE = {
     sg: ['sg', 'OM_SG_UI', '플롯', false],
-    mkh: ['mkh', 'OM_MKH_UI', '탁자', true]
+    mkh: ['mkh', 'OM_MKH_UI', '탁자', true],
+    kg: ['kg', 'OM_KG_UI', '전투지대', false]
   };
   const sysBattle = () => SYS_BATTLE[((ST.state || {}).rp || {}).sys] || null;
   /* 12-13 (웹툴 피드백) 「시트 탭도 푸키먼의 기능이 그대로 · 전당은 전투 결과 정리용으로」: 룰 시스템마다 바꿔 그리는 탭 — 탭 → [그리는 함수, 탭 이름].
      모듈은 SYS_BATTLE 의 것(시노비 = OM_SG_UI renderSheets · renderHall) */
   /* 12-13 망령 「응. 캘린더는 싸이클 별 선언이랑 결과 기록으로 쓰지?」: 시노비 방의 캘린더 = 사이클 기록(renderCycles) · 던전 탭은 숨긴다(SYS_TABS_OFF) */
   /* 12-14 망령 「시노비는 포켓몬 측에서 남은 기능들의 호환성 문제가 있던데. 아컴호러는 괜찮은지 살펴봐」: 아컴호러 방의 시트 탭 = 조사자(망캄호러 room/web.js),
-     던전 · 캘린더 · 전당은 포켓몬 것이라 숨긴다(캠페인 기록지 · 진행 기록은 탁자 메뉴). 위 띠의 포켓몬 단추(스킬 체크 · 도감 · DB · 레디메이드)도 숨긴다(SYS_BTNS_OFF — body[data-sys]) */
+     던전 · 캘린더 · 전당은 포켓몬 것이라 숨긴다(캠페인 기록지 · 진행 기록은 탁자 메뉴). 위 띠의 포켓몬 단추(스킬 체크 · 도감 · DB · 레디메이드)도 숨긴다(MON_BTNS — body[data-sys]) */
   const SYS_TABS = {
     sg: { sheet: ['renderSheets', '시트'], calendar: ['renderCycles', '사이클 기록'], hall: ['renderHall', '전투 기록'] },
-    mkh: { sheet: ['renderSheets', '조사자'] }
+    mkh: { sheet: ['renderSheets', '조사자'] },
+    kg: { sheet: ['renderSheets', '시트'] }
   };
-  const SYS_TABS_OFF = { sg: ['dungeon'], mkh: ['dungeon', 'calendar', 'hall'] };
+  const SYS_TABS_OFF = { sg: ['dungeon'], mkh: ['dungeon', 'calendar', 'hall'], kg: ['dungeon', 'calendar', 'hall'] };
   /* 12-14 망령 「시노비가미도 … 전체적으로 검토하고 개선」: 시노비 방도 위 띠의 포켓몬 단추를 숨긴다 — 판정은 닌자 카드, DB 는 시트 탭의 「시노비 DB」(세션 노트) */
-  const SYS_BTNS_OFF = { sg: ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'], mkh: ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'] };
-  const sysBtnOff = id => (SYS_BTNS_OFF[((ST.state || {}).rp || {}).sys] || []).includes(id);
+  const MON_BTNS = ['skillBtn', 'dexBtn', 'dbBtn', 'rmBtn'];
+  const sysBtnOff = id => !!sysBattle() && MON_BTNS.includes(id);
   const sysTab = k => (SYS_TABS[((ST.state || {}).rp || {}).sys] || {})[k] || null;
   const sysTabOff = k => (SYS_TABS_OFF[((ST.state || {}).rp || {}).sys] || []).includes(k);
   const viewName = (k, n) => (k === 'battle' && sysBattle() ? sysBattle()[2] : sysTab(k) ? sysTab(k)[1] : n);
@@ -464,7 +470,7 @@
         if (!lazyView('guide')) window.OM_GUIDE_UI.render(el);
       } else {
         window.OM_RP_UI.render(el);
-        sgRpBar(el);
+        sysRpBar(el);
       }
     } catch (err) {
       console.error(err);
