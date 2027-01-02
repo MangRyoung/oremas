@@ -597,7 +597,10 @@ window.OM_SKILL_UI = (() => {
         if (m) {
           let bi = O.base,
             bv = baseVal(m, O.base);
-          for (const i of [3, 4, 5]) {
+          for (const i of ek.arg
+            .split(',')
+            .map(s => BASE.indexOf(s.trim()))
+            .filter(i => i >= 0)) {
             const v = baseVal(m, i);
             if (baseLv(v) > baseLv(bv)) {
               bi = i;
@@ -664,7 +667,12 @@ window.OM_SKILL_UI = (() => {
     }
     return { ok, crit: cr };
   }
-  const oddsFor = (c, O) => (O.npc ? oddsVs(c.mod, c.tw, O) : oddsOf(c.mod, +O.target, c.tw));
+  /* 11-05 숙련된 기초: 굴려야 하는 눈이 7(구문의 숫자) 이하면 굴리지 않고 성공 */
+  const sureOk = (c, target) => !!c.ek && c.ek.code === '자동성공' && target - c.mod <= (+String(c.ek.arg).replace(/[^\d]/g, '') || 7);
+  const oddsFor = (c, O) => {
+    if (O.npc) return oddsVs(c.mod, c.tw, O);
+    return sureOk(c, +O.target) ? { ok: 1, crit: 0 } : oddsOf(c.mod, +O.target, c.tw);
+  };
   function roll2(tw) {
     const x = [d6(), d6()];
     if (!tw) return { k: x, all: [x] };
@@ -985,6 +993,13 @@ window.OM_SKILL_UI = (() => {
           if (x && x.milled && x.milled.length) await DK.penalty(tid, 'unmill', '', { ids: x.milled });
           else if (x && x.cid) await DK.penalty(tid, 'undo', '', { cid: x.cid });
         } catch (e) {}
+  }
+  /* 판정 결과 r 로 오른 단계를 모두(배수진의 한 단계 더까지) 되돌린다 — 커버가 이미 막았으면 더 되돌리지 않는다 */
+  async function undoSteps(tid, r) {
+    if (!r.step || r.cover) return false;
+    await stepUndo(tid, r.step2);
+    await stepUndo(tid, r.step);
+    return true;
   }
   /* 실패 확정: 단계 + 패널티 묶음 (자동이면) */
   async function settleFail(tid, r) {
@@ -3011,9 +3026,7 @@ ${penFields('fail', X)}</div></div>
       await R3().run({ op: 'use', tid: by, k: 'c', quiet: 1, why: '1 다시' });
     } catch (e) {}
     if (r.ri >= 3) {
-      if (r.step) {
-        if (r.step2) await stepUndo(tid, r.step2);
-        await stepUndo(tid, r.step);
+      if (await undoSteps(tid, r)) {
         r.text += `\n상태 단계는 없던 일로`;
         delete r.step;
         delete r.step2;
@@ -3072,15 +3085,11 @@ ${penFields('fail', X)}</div></div>
   async function muriTake(forTid, by) {
     const r = JSON.parse(JSON.stringify((st().res || {})[forTid] || null));
     const T = trs();
-    if (!r || !r.step || r.muri || r.ek || by === forTid) return;
+    if (!r || !r.step || r.cover || r.muri || r.ek || by === forTid) return;
     const x = s3card(by, 'c');
     if (!x) return A().toast('그 카드는 이미 없다');
     /* 11-12 02:27 망령 「동료는 카드를 버리지 않고, 자신도 피해 입으면서 버리는 카드를 무리하지 마로 대체」: 동료의 단계(와 버려야 할 카드 표시)는 되돌리고, 쓴 사람이 그 단계를 대신 받는다 — 그 단계로 버릴 카드는 이 카드 */
-    if (r.step2) {
-      await stepUndo(forTid, r.step2);
-      delete r.step2;
-    }
-    await stepUndo(forTid, r.step);
+    await undoSteps(forTid, r);
     try {
       await R3().run({ op: 'use', tid: by, k: 'c', quiet: 1, why: '무리하지 마' });
     } catch (e) {}
@@ -3126,9 +3135,7 @@ ${penFields('fail', X)}</div></div>
       if (Array.isArray(r.dice) && typeof r.dice[0] === 'number') r.ri = judge(r.dice, r.total, r.target, +cfg().crit);
       r.text += `\n바침 「${n}」 +1 → 합계 ${r.total} / ${r.target} · ${RES[r.ri]}`;
       if (was === 1 && r.ri >= 3) {
-        if (r.step) {
-          if (r.step2) await stepUndo(to, r.step2);
-          await stepUndo(to, r.step);
+        if (await undoSteps(to, r)) {
           delete r.step;
           delete r.step2;
           r.text += '\n상태 단계는 없던 일로';
@@ -3234,12 +3241,7 @@ ${penFields('fail', X)}</div></div>
       target = nt + (O.npcDef === 'pc' ? 0 : 1);
       npcTxt = `${O.npc} ${n1}+${n2}${sgn(+O.npcMod || 0)} = ${nt}${O.npcDef === 'pc' ? ' (같으면 우리)' : ' (넘어야 이김)'}`;
     }
-    const auto = !!(
-      c.ek &&
-      c.ek.code === '자동성공' &&
-      !O.npc &&
-      target - c.mod <= (+String(c.ek.arg || '7').replace(/[^\d]/g, '') || 7)
-    ); /* 11-05 숙련된 기초: 굴려야 하는 눈이 7 이하면 굴리지 않고 성공 */
+    const auto = !O.npc && sureOk(c, target);
     const R2 = auto ? { k: ['자동', '성공'], all: [['자동', '성공']] } : roll2(c.tw);
     const total = auto ? target : R2.k[0] + R2.k[1] + c.mod;
     const ri = auto ? 3 : judge(R2.k, total, target, +C.crit);
@@ -3390,7 +3392,7 @@ ${penFields('fail', X)}</div></div>
     if (!+C.coverOn) return A().toast('커버가 꺼져 있다 (스킬 체크 설정)');
     if (+C.coverN > 0 && (+tsk(forTid).cov || 0) >= +C.coverN) return A().toast(`${T[forTid].name}은(는) 이번 휴식 사이에 커버를 이미 받았다`);
     const loss = await hpLoss(mid, C.coverHp);
-    await stepUndo(forTid, r.step);
+    await undoSteps(forTid, r);
     await setT(forTid, { cov: (+tsk(forTid).cov || 0) + 1 });
     r.cover = { by: m.tid, mid, name: m.name, loss };
     r.text += `\n커버: ${m.name} HP −${loss} → ${T[forTid].name} 「${STEP[r.step.prev]}」 그대로`;

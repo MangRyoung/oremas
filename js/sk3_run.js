@@ -251,6 +251,12 @@ window.OM_SK3R = (() => {
     return { lines };
   }
   async function apply(p, who) {
+    if (p.op === 'use' && !p.quiet) {
+      await window.OM_SK3.ready(); /* 카드 DB 를 아직 안 읽은 GM 화면에서는 구문을 몰라 효과 없이 버려졌다 */
+      const n = (((S3().h || {})[p.tid] || {})[p.k] || {}).n;
+      const no = n && window.OM_SK3FX.cant(p.tid, n);
+      if (no) return { err: `「${n}」 ${no}` };
+    }
     const s0 = S3();
     const s = clone(s0);
     const R = exec(s, p, who);
@@ -273,22 +279,12 @@ window.OM_SK3R = (() => {
           console.warn('바치기', e);
         }
     }
-    if (p.op === 'use' && !p.quiet && window.OM_SK3FX) {
+    if (p.op === 'use' && !p.quiet) {
       const n = (((s0.h || {})[p.tid] || {})[p.k] || {}).n;
       if (n)
         try {
-          const F = await window.OM_SK3FX.onUse(p.tid, n, { who });
+          const F = await window.OM_SK3FX.onUse(p.tid, n);
           for (const t of F.lines || []) A().sysLog('🗝 ' + t, 'sys');
-          if (F.after === 'refill' && who === 'gm')
-            setTimeout(() => {
-              try {
-                const empty = ['b', 'c', 'd'].find(k => {
-                  const x = ((S3().h || {})[p.tid] || {})[k];
-                  return !(x && x.on) && reserve(S3().h).some(y => y.ks.includes(k));
-                });
-                if (empty) pickRefill(p.tid, empty);
-              } catch (e) {}
-            }, 300);
         } catch (e) {
           console.warn('은열쇠 효과', e);
           A().toast('카드 효과를 적용하지 못했다: ' + (e.message || e));

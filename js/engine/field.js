@@ -338,7 +338,7 @@ window.OM_FIELD = (() => {
     }
   }; /* 11-08: 잠듦 깨는 턴 (m.wakeT) */
 
-  /* ----- 행동 판정 (check_attack): 풀죽음 → 잠듦 → 마비 → 얼음 → 헤롱헤롱 → 혼란. 돌려줌 {ok, selfHit, lines} ----- */
+  /* ----- 행동 판정 (check_attack): 풀죽음 → 잠듦 → 마비 → 얼음 → 헤롱헤롱 → 혼란. 돌려줌 {ok, selfHit, by(막은 상태 — 마비 · 헤롱헤롱 · 혼란 · 풀죽음만), lines} ----- */
   function actionCheck(m, o) {
     o = o || {};
     const lines = [];
@@ -346,6 +346,7 @@ window.OM_FIELD = (() => {
       KP = o.keep || [];
     const st0 = m.states || {};
     const st = SK.length ? Object.fromEntries(Object.entries(st0).filter(([k]) => !SK.includes(k))) : st0;
+    let by = '';
     let failed = 0; /* 11-22 망령: o.skip = 이번 행동에선 안 보는 상태(「잠듦」 상태일 때 뒤이어 내는 기술) · o.keep = 「턴 경과로 해제되지 않는」 상태(판정은 하되 줄이지 않는다) */
     const dec = (k, n0) => (KP.includes(k) || n0 >= 1000 ? n0 : n0 - 1);
     const roll = (k, p, failMsg, okMsg, invert) => {
@@ -354,7 +355,8 @@ window.OM_FIELD = (() => {
       const lim = Math.round(p * 10000);
       const hit = d <= lim;
       if (hit) {
-        failed = k === 'Confusion' ? 2 : 1;
+        failed = 1;
+        by = k;
         lines.push(`${m.name}${failMsg} (판정 ${invert ? 10000 - d : d})`);
         if (k === 'Flinch') clearState(m, 'Flinch');
       } else lines.push(`${m.name}${okMsg} (판정 ${invert ? 10000 - d : d})`);
@@ -438,6 +440,7 @@ window.OM_FIELD = (() => {
         lines.push(`${m.name}은(는) 혼란스럽지만 「${nsh}」 덕분에 스스로를 공격하지 않는다 (판정 ${d})`);
       } else if (d <= lim) {
         failed = 2;
+        by = 'Confusion';
         lines.push(`${m.name}은(는) 영문도 모르고 스스로를 공격했다...! (판정 ${d})`);
       } else lines.push(`${m.name}은(는) 혼란스러워 하면서도 지시를 따른다! (판정 ${d})`);
       if (left <= 0) {
@@ -448,7 +451,7 @@ window.OM_FIELD = (() => {
         if (left < 1000) lines.push(`${m.name} 「혼란」 남은 ${left}턴`);
       }
     }
-    return { ok: failed === 0, selfHit: failed === 2, lines };
+    return { ok: failed === 0, selfHit: failed === 2, by, lines };
   }
   /* 혼란 자작 대미지: 위력 40 노말 물리, 상성·랭크 무시 (공격/방어 실수치만) */
   function confusionHit(m) {

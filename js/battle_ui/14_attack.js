@@ -930,9 +930,10 @@
   }
   /* ===== 11-05 은열쇠 배틀 카드 (세 칸 · 노트 32 3차): 공격 창 결과에서 조건이 맞으면 「🗝 카드」 단추 — 자기 포켓몬에게만 · 쓰면 버림 =====
     명중다시 아군(실타래 되감기) · 명중다시 상대(요정의 장난) · 급소무효 1(안개의 환영) · 난수다시(위기일발!) · 부가무시 30(약간 은밀한 망토) · 행동다시(다시 일어서) */
+  /* 함께 지시로 합친 팀이면 m.tid 는 맨 앞 사람이다 — 카드는 데려온 사람(otid) 것을 본다 */
   const s3tid = (b, m) => {
-    const t = (b.trainers || {})[m && m.tid] || {};
-    return t.srcTid || (m && m.tid) || '';
+    const id = (m && (m.otid || m.tid)) || '';
+    return ((b.trainers || {})[id] || {}).srcTid || id;
   };
   const s3b = tid => {
     const h = ((A().ST.state.sk3 || {}).h || {})[tid];
@@ -952,6 +953,8 @@
     const e = x && s3e(x.n);
     return e && e.code === code && (!argRe || argRe.test(e.arg || '')) && s3mine(c, tid) ? x : null;
   };
+  /* 구문의 숫자 (급소무효 1 · 부가무시 30) */
+  const s3num = x => +(s3e(x.n) || {}).arg || 0;
   async function s3use(tid, why) {
     const R = window.OM_SK3R;
     if (R && R.run) await R.run({ op: 'use', tid, k: 'b', quiet: 1, why });

@@ -166,7 +166,7 @@
         }
         ALIVE.RESULT = { check: am, lines: r.lines, mv };
         const rT = s3tid(b, atk);
-        const rc = ['Paralysis', 'Confusion'].some(k => (atk.states || {})[k]) && !(atk.states || {}).Flinch ? s3card(c, rT, '행동다시') : null;
+        const rc = ['Paralysis', 'Confusion'].includes(r.by) ? s3card(c, rT, '행동다시') : null;
         $('#ares', md).innerHTML =
           `<div class="card" style="border-color:var(--red)"><b>행동 실패</b><div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(r.lines.join('\n'))}</div>${rc ? `<div class="row" style="margin-top:6px"><button class="btn sm pri" id="a3rise">🗝 「${esc(rc.n)}」 — 마비 · 혼란 판정 다시</button></div>` : ''}</div>`;
         $('#aapply', md).disabled = false;
@@ -1552,9 +1552,10 @@ ${(() => {
         const x = s3card(c, dT, '명중다시', /상대/);
         if (x) LST.push({ i, t: dT, x, act: 'acc', lab: `${def.name} 가 맞음 — 명중 다시` });
       }
-      if (foe && r.acc.hit && r.dmg && r._mv && r.hits.some(h => h.v === 2 && (+h.stage || 0) <= 1)) {
+      if (foe && r.acc.hit && r.dmg && r._mv) {
         const x = s3card(c, dT, '급소무효');
-        if (x) LST.push({ i, t: dT, x, act: 'crit', lab: `${def.name} — 급소(C+1 이하)를 일반 명중으로` });
+        const soft = h => h.v === 2 && (+h.stage || 0) <= s3num(x);
+        if (x && r.hits.some(soft)) LST.push({ i, t: dT, x, act: 'crit', soft, lab: `${def.name} — 급소(C+${s3num(x)} 이하)를 일반 명중으로` });
       }
       if (
         foe &&
@@ -1571,9 +1572,9 @@ ${(() => {
       }
       if (foe && r.acc.hit)
         (r.sec || []).forEach((y, j) => {
-          if (y && y.ok && y.g && y.g.sec && (+y.g.n || 10) <= 3) {
+          if (y && y.ok && y.g && y.g.sec) {
             const x = s3card(c, dT, '부가무시');
-            if (x) LST.push({ i, j, t: dT, x, act: 'sec', lab: `${def.name} — ${y.line} 무시` });
+            if (x && (+y.g.n || 10) * 10 <= s3num(x)) LST.push({ i, j, t: dT, x, act: 'sec', lab: `${def.name} — ${y.line} 무시` });
           }
         });
     });
@@ -1608,7 +1609,7 @@ ${(() => {
             }
             if (o.act === 'crit') {
               r.hits.forEach((h, k) => {
-                if (h.v === 2 && (+h.stage || 0) <= 1) {
+                if (o.soft(h)) {
                   const cb = md.querySelector(`[data-crk="${o.i}.${k}"]`);
                   if (cb) {
                     cb.checked = false;

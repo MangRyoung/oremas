@@ -3779,7 +3779,7 @@ window.OM_DG_UI = (() => {
         [p + 'at']: s,
         [p + 'r/' + s + '/s']: 1,
         [p + 'al']: alOn(d) ? start : 0,
-        ...(keep ? {} : { [p + 'restUp']: null, [p + 'bossDn']: null, [p + 'guide']: null })
+        ...(keep ? {} : { [p + 'restUp']: null, [p + 'bossDn']: null, [p + 'guide']: null, [p + 'revHalf']: null })
       })
     ) {
       const T = RO().trainers || {};

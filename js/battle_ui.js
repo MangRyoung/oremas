@@ -23637,7 +23637,7 @@ window.OM_BATTLE_UI = (() => {
         }
         ALIVE.RESULT = { check: am, lines: r.lines, mv };
         const rT = s3tid(b, atk);
-        const rc = ['Paralysis', 'Confusion'].some(k => (atk.states || {})[k]) && !(atk.states || {}).Flinch ? s3card(c, rT, '행동다시') : null;
+        const rc = ['Paralysis', 'Confusion'].includes(r.by) ? s3card(c, rT, '행동다시') : null;
         $('#ares', md).innerHTML =
           `<div class="card" style="border-color:var(--red)"><b>행동 실패</b><div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(r.lines.join('\n'))}</div>${rc ? `<div class="row" style="margin-top:6px"><button class="btn sm pri" id="a3rise">🗝 「${esc(rc.n)}」 — 마비 · 혼란 판정 다시</button></div>` : ''}</div>`;
         $('#aapply', md).disabled = false;
@@ -25023,9 +25023,10 @@ ${(() => {
         const x = s3card(c, dT, '명중다시', /상대/);
         if (x) LST.push({ i, t: dT, x, act: 'acc', lab: `${def.name} 가 맞음 — 명중 다시` });
       }
-      if (foe && r.acc.hit && r.dmg && r._mv && r.hits.some(h => h.v === 2 && (+h.stage || 0) <= 1)) {
+      if (foe && r.acc.hit && r.dmg && r._mv) {
         const x = s3card(c, dT, '급소무효');
-        if (x) LST.push({ i, t: dT, x, act: 'crit', lab: `${def.name} — 급소(C+1 이하)를 일반 명중으로` });
+        const soft = h => h.v === 2 && (+h.stage || 0) <= s3num(x);
+        if (x && r.hits.some(soft)) LST.push({ i, t: dT, x, act: 'crit', soft, lab: `${def.name} — 급소(C+${s3num(x)} 이하)를 일반 명중으로` });
       }
       if (
         foe &&
@@ -25042,9 +25043,9 @@ ${(() => {
       }
       if (foe && r.acc.hit)
         (r.sec || []).forEach((y, j) => {
-          if (y && y.ok && y.g && y.g.sec && (+y.g.n || 10) <= 3) {
+          if (y && y.ok && y.g && y.g.sec) {
             const x = s3card(c, dT, '부가무시');
-            if (x) LST.push({ i, j, t: dT, x, act: 'sec', lab: `${def.name} — ${y.line} 무시` });
+            if (x && (+y.g.n || 10) * 10 <= s3num(x)) LST.push({ i, j, t: dT, x, act: 'sec', lab: `${def.name} — ${y.line} 무시` });
           }
         });
     });
@@ -25079,7 +25080,7 @@ ${(() => {
             }
             if (o.act === 'crit') {
               r.hits.forEach((h, k) => {
-                if (h.v === 2 && (+h.stage || 0) <= 1) {
+                if (o.soft(h)) {
                   const cb = md.querySelector(`[data-crk="${o.i}.${k}"]`);
                   if (cb) {
                     cb.checked = false;
@@ -27564,9 +27565,10 @@ ${(() => {
   }
   /* ===== 11-05 은열쇠 배틀 카드 (세 칸 · 노트 32 3차): 공격 창 결과에서 조건이 맞으면 「🗝 카드」 단추 — 자기 포켓몬에게만 · 쓰면 버림 =====
     명중다시 아군(실타래 되감기) · 명중다시 상대(요정의 장난) · 급소무효 1(안개의 환영) · 난수다시(위기일발!) · 부가무시 30(약간 은밀한 망토) · 행동다시(다시 일어서) */
+  /* 함께 지시로 합친 팀이면 m.tid 는 맨 앞 사람이다 — 카드는 데려온 사람(otid) 것을 본다 */
   const s3tid = (b, m) => {
-    const t = (b.trainers || {})[m && m.tid] || {};
-    return t.srcTid || (m && m.tid) || '';
+    const id = (m && (m.otid || m.tid)) || '';
+    return ((b.trainers || {})[id] || {}).srcTid || id;
   };
   const s3b = tid => {
     const h = ((A().ST.state.sk3 || {}).h || {})[tid];
@@ -27586,6 +27588,8 @@ ${(() => {
     const e = x && s3e(x.n);
     return e && e.code === code && (!argRe || argRe.test(e.arg || '')) && s3mine(c, tid) ? x : null;
   };
+  /* 구문의 숫자 (급소무효 1 · 부가무시 30) */
+  const s3num = x => +(s3e(x.n) || {}).arg || 0;
   async function s3use(tid, why) {
     const R = window.OM_SK3R;
     if (R && R.run) await R.run({ op: 'use', tid, k: 'b', quiet: 1, why });
