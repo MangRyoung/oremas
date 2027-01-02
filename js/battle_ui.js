@@ -23837,7 +23837,12 @@ window.OM_BATTLE_UI = (() => {
     for (const slot of targets)
       MCLU = atkRollTarget(rollCtx, slot, MCLU); /* 11-04 망령 (관사): 상성 ×0 으로 안 맞은 대상(비행에게 땅고르기)에게는 부가효과도 없다 */
     const anyHit = res.some(r => r.acc.hit);
-    const once = MAU ? MAU.groups.filter(g => g.who !== 'target' && (anyHit || g.when === 'use')).map(g => rollGroup(atk, null, g)) : [];
+    const once =
+      ALIVE.ACCWAS && anyHit
+        ? ALIVE.ACCWAS.once
+        : MAU
+          ? MAU.groups.filter(g => g.who !== 'target' && (anyHit || g.when === 'use')).map(g => rollGroup(atk, null, g))
+          : [];
     /* 10-22 망령: 행동 판정을 통과했으면(혼란 · 마비 …) 그 결과(남은 턴)를 「적용」 때까지 들고 간다 — 예전엔 여기서 덮어써서 혼란 턴이 안 줄었다 */
     const CK = ALIVE.RESULT && ALIVE.RESULT.checkOnly ? ALIVE.RESULT : null;
     ALIVE.RESULT = {
@@ -24001,7 +24006,7 @@ window.OM_BATTLE_UI = (() => {
         recompute();
       })
     );
-    atkRollSilverKeys({ res, b, atk, mv, c, md, ALIVE, ATKD, recompute });
+    atkRollSilverKeys({ res, b, atk, c, md, ALIVE, ATKD, recompute });
     $('#aapply', md).disabled = false;
     /* 11-03 감우 (검토 16): 굴린 뒤 결과 표로 부드럽게 내려가고, 휴대폰은 창 위에 붙는 요약 한 줄(명중 · 급소 · 대미지) */
     aSum(
@@ -24527,6 +24532,12 @@ window.OM_BATTLE_UI = (() => {
     };
     const acc = accRoll();
     if (txSure && acc) acc.txSure = txSure;
+    /* 「요정의 장난」: 명중만 다시 굴린다 — 그래도 맞으면 급소 · 대미지 · 부가효과는 먼저 굴린 그대로 */
+    if (ALIVE.ACCWAS && ALIVE.ACCWAS.r.slot === slot && acc.hit) {
+      const was = ALIVE.ACCWAS.r;
+      res.push(Object.assign({}, was, { acc: Object.assign({}, acc, { multi: was.acc.multi }) }));
+      return MCLU;
+    }
     /* 효과 엔진: 상성을 먼저 보고 강화·완화·급소 조건을 맞춘다 */
     let mods = FX()
       ? FX().attackMods(
@@ -25008,20 +25019,21 @@ ${(() => {
   }
   /* 11-05 은열쇠 배틀 카드 단추 */
   /* 12-14 attackRoll 에서 떼어 냄 — 동작 그대로 */
-  function atkRollSilverKeys({ res, b, atk, mv, c, md, ALIVE, ATKD, recompute }) {
+  function atkRollSilverKeys({ res, b, atk, c, md, ALIVE, ATKD, recompute }) {
     const LST = [];
     res.forEach((r, i) => {
       const def = r.def;
       const aT = s3tid(b, atk),
         dT = s3tid(b, def);
       const foe = def.side !== atk.side;
-      if (!r.acc.hit && !r.acc.prot && !r.acc.note && !r.acc.sure && mv.cat !== '변화') {
+      /* 01-03 망령 「변화기도 된다」: 두 명중 다시 카드는 공격 기술 · 변화기를 가리지 않는다 */
+      if (!r.acc.hit && !r.acc.prot && !r.acc.note && !r.acc.sure) {
         const x = s3card(c, aT, '명중다시', /아군/);
         if (x) LST.push({ i, t: aT, x, act: 'acc', lab: `${def.name} — 빗나감 · 명중 다시` });
       }
-      if (foe && r.acc.hit && !r.acc.sure && mv.cat !== '변화' && (+r.acc.target || 0) > 0 && (+r.acc.target || 0) < 10000) {
+      if (foe && r.acc.hit && !r.acc.sure && (+r.acc.target || 0) > 0 && (+r.acc.target || 0) < 10000) {
         const x = s3card(c, dT, '명중다시', /상대/);
-        if (x) LST.push({ i, t: dT, x, act: 'acc', lab: `${def.name} 가 맞음 — 명중 다시` });
+        if (x) LST.push({ i, t: dT, x, act: 'acc', was: r, lab: `${def.name} 가 맞음 — 명중 다시` });
       }
       if (foe && r.acc.hit && r.dmg && r._mv) {
         const x = s3card(c, dT, '급소무효');
@@ -25066,6 +25078,7 @@ ${(() => {
             await s3use(o.t, o.lab);
             if (o.act === 'acc') {
               ALIVE.ACCKEEP = {};
+              if (o.was) ALIVE.ACCWAS = { r: o.was, once: ALIVE.RESULT.once };
               res.forEach((rr, j) => {
                 if (j !== o.i && rr.slot) ALIVE.ACCKEEP[rr.slot] = rr;
               });
@@ -25074,6 +25087,7 @@ ${(() => {
                 clickIn(md, '#aroll');
               } finally {
                 ALIVE.ACCKEEP = null;
+                ALIVE.ACCWAS = null;
                 ALIVE.ACCNOTE = '';
               }
               return;
@@ -28974,6 +28988,7 @@ ${(() => {
       ACCNOTE = '';
     /* 12-14: 굴리기 · 적용 본체는 attackRoll · attackApply(조각 141 · 142) — 도중에 바뀌는 값은 atkLive 로 건넨다 */
     const atkLive = {
+      ACCWAS: null,
       get ACCKEEP() {
         return ACCKEEP;
       },

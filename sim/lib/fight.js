@@ -41,17 +41,19 @@ function pressRoll(W, md) {
   const R = env && env.ALIVE && env.ALIVE.RESULT;
   return R && (R.mv || R.check) ? env.ALIVE : null;
 }
-/* 은열쇠 「명중 다시」: 웹툴 단추와 같은 길 — 다른 대상의 결과는 그대로 두고(ACCKEEP) 다시 굴린다 */
-function rerollTarget(W, md, live, at) {
+/* 은열쇠 「명중 다시」: 웹툴 단추와 같은 길 — 다른 대상의 결과는 그대로 두고(ACCKEEP) 다시 굴린다. accOnly = 명중만 다시(요정의 장난 — 맞으면 급소 · 부가효과 그대로) */
+function rerollTarget(W, md, live, at, accOnly) {
   const keep = {};
   live.RESULT.targets.forEach((r, j) => {
     if (j !== at && r.slot) keep[r.slot] = r;
   });
   live.ACCKEEP = keep;
+  if (accOnly) live.ACCWAS = { r: live.RESULT.targets[at], once: live.RESULT.once };
   try {
     md.querySelector('#aroll').onclick();
   } finally {
     live.ACCKEEP = null;
+    live.ACCWAS = null;
   }
 }
 /* 굴림 결과의 칸(급소 · 부가효과)을 끈다 — 웹툴이 칸에 걸어 둔 다시 계산이 돈다 */
@@ -98,11 +100,11 @@ function cardsOnRoll(H, W, md, live, atk) {
     const cur = () => live.RESULT.targets[at];
     const def = cur().def;
     const foeHit = atk.side !== 'left' && def.side === 'left';
-    if (!cur().acc.hit && !cur().acc.prot && !cur().acc.note && mv.cat !== '변화' && atk.side === 'left' && cardTake(H, 'reroll', T, atk.tid))
+    if (!cur().acc.hit && !cur().acc.prot && !cur().acc.note && atk.side === 'left' && cardTake(H, 'reroll', T, atk.tid))
       rerollTarget(W, md, live, at);
-    if (cur().acc.hit && !cur().acc.sure && mv.cat !== '변화' && foeHit) {
-      if ((+mv.acc || 100) < 100 && cardTake(H, 'dodgeReroll', T, def.tid)) rerollTarget(W, md, live, at);
-      else if ((+cur().acc.target || 0) < 10000 && cardTake(H, 'fairyReroll', T, def.tid)) rerollTarget(W, md, live, at);
+    if (cur().acc.hit && !cur().acc.sure && foeHit) {
+      if (mv.cat !== '변화' && (+mv.acc || 100) < 100 && cardTake(H, 'dodgeReroll', T, def.tid)) rerollTarget(W, md, live, at);
+      else if ((+cur().acc.target || 0) < 10000 && cardTake(H, 'fairyReroll', T, def.tid)) rerollTarget(W, md, live, at, true);
     }
     const r = cur();
     const crits = (r.hits || []).map((h, k) => (h.v === 2 ? k : -1)).filter(k => k >= 0);

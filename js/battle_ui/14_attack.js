@@ -2339,6 +2339,7 @@
       ACCNOTE = '';
     /* 12-14: 굴리기 · 적용 본체는 attackRoll · attackApply(조각 141 · 142) — 도중에 바뀌는 값은 atkLive 로 건넨다 */
     const atkLive = {
+      ACCWAS: null,
       get ACCKEEP() {
         return ACCKEEP;
       },
