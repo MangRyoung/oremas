@@ -3344,10 +3344,6 @@ span.cdfw{display:inline-flex;align-items:center;justify-content:center;cursor:d
 .sn-cin{display:flex;align-items:center;gap:6px;padding:6px 10px 10px;border-top:1px solid #23242a}
 .sn-cin input{flex:1;min-width:0;background:#0b0c10;color:#fff;border:1px solid #33343c;padding:5px 8px;font:inherit}
 .ph-av.xs{width:24px;height:24px}
-/* 10-24 망령: 로그 저장 범위 — 날짜 칸 두 개와 빠른 단추, 아래에 몇 줄인지 */
-.lgr{display:inline-flex;align-items:center;gap:6px}.lgr input[type=date]{min-width:0;color-scheme:dark}.lgq{display:inline-flex;gap:4px;flex-wrap:wrap}
-.lgcnt{margin:6px 0 0;color:var(--yel,#f5d000)}
-@media (max-width:760px){.lgrange>select{flex:1 1 100%}.lgr{flex:1 1 100%}.lgr input[type=date]{flex:1}}
 /* 10-24 망령: 내 트레이너 미니 카드 — RP · 시트 밖의 탭에서 왼쪽 아래. 접으면 알약(얼굴 · 이름 · HP 점), 펼치면 랭크 · 포켓몬 HP · 단추 */
 .mecard{position:fixed;left:14px;bottom:14px;z-index:40;font-size:13px}
 .mecard[hidden]{display:none}

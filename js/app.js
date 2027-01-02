@@ -7288,22 +7288,22 @@
   const LOGSAVE_KEY = 'om_logsave';
   /* 12-05 망령 「디코에 올라오는 로그를 정리기로」 → 2번 「웹툴에서 바로 정리기로」: 저장한 HTML 을 docs 'mtloginbox' 에 올려 두면
    * 정리기의 「웹툴에서 온 로그」 목록에 뜬다 (정리기가 불러올 때 자기 해석기로 읽는다 — 웹툴은 HTML 만 넘김) */
-  /* 12-06 이 방과 이어진 세션 노트 캠페인 {camp, name} (없으면 빈 칸) — 로그 정리기는 캠페인마다 보관소가 따로라 같이 넘긴다 */
-  async function notesCampOf() {
-    try {
-      const c = window.OM_NOTES && window.OM_NOTES.linked ? await window.OM_NOTES.linked() : null;
-      return c ? { camp: c.id, name: c.name || '' } : { camp: '', name: '' };
-    } catch (e) {
-      return { camp: '', name: '' };
+  /* 01-03 망령 「특히 로그쪽에 어디 탭으로 보낼지라던지도」: 세션 노트 「로그」 탭의 폴더 목록 — GM 이 정리한 것(캠페인 설정 logLay), 없으면 정리기의 폴더.
+    웹툴에서 새로 만들어 보낸 폴더(로그 meta.box.add)는 GM 이 아직 정리를 저장하지 않았어도 보인다(노트 logs_ui.js lay 와 같은 셈) */
+  async function logFoldersOf(camp) {
+    const lay = (camp.data || {}).logLay || {};
+    let out = Array.isArray(lay.folders) ? lay.folders : null;
+    if (!out) {
+      const tree = (await DBS().makerOne('mtlogmeta', 'tree:' + camp.id)) || (await DBS().makerOne('mtlogmeta', 'tree'));
+      out = ((tree && tree.data) || {}).folders || [];
     }
-  }
-  /* 로그 저장 창의 「로그 정리기로 ↗」: 이어진 캠페인을 알면 &camp= · &cn= 를 붙여 그 캠페인 보관소로 연다 */
-  function orgCampHref(m) {
-    const a = m.querySelector('#lg_org');
-    if (!a) return;
-    notesCampOf().then(nt => {
-      if (nt.camp) a.href += '&camp=' + encodeURIComponent(nt.camp) + '&cn=' + encodeURIComponent(nt.name);
-    });
+    out = out.map(f => ({ id: f.id, name: f.name }));
+    const gone = new Set(lay.un || []);
+    for (const r of await DBS().mtlogBoxes(camp.id)) {
+      if (r.box.add && !gone.has(r.id) && !out.some(f => f.id === r.box.id || f.name === r.box.name))
+        out.push({ id: r.box.id, name: r.box.name, add: 1 });
+    }
+    return out;
   }
   /* 12-07 망령 「PL 들은 정리기 따로 가지 말고 로그 저장이나 보내기 할 때 내 쪽으로 와야지」: 받은편지함(mtloginbox)에 둔 뒤 숨은 창으로 정리기를 열어
     (?inbox=…&auto=1) 그 한 건을 바로 GM 보관소(= 세션 노트 「로그」 탭)에 올린다. 안 되면(캠페인을 모름 · 시간 초과) 받은편지함에 남아 GM 이 받는다 */
@@ -7342,36 +7342,39 @@
       body: JSON.stringify({ messages: [{ topic: 'nt:' + camp, event: 'nt', payload }] })
     }).catch(() => {});
   }
-  /* 12-09 망령 「할거 해」(타임라인 검토 3): 로그 저장 창에 적은 「캠페인 안 날짜」 — 받은편지함 문서의 cdate 로 실려 가 정리기가 로그 meta.cdate 에 적고,
-    세션 노트 타임라인의 「아직 타임라인에 없는 로그」에서 그 날짜로 바로 더한다 */
-  let logCdate = '';
-  async function sendLogToOrganizer(html, title) {
-    const roomName = (ST.roomRow && ST.roomRow.name) || ST.room;
+  /* 로그 하나를 세션 노트 「로그」 탭으로. to = { camp, name, box, cdate }
+    12-09 망령 「할거 해」(타임라인 검토 3): cdate 「캠페인 안 날짜」 는 정리기가 로그 meta.cdate 에 적고 노트 타임라인이 읽는다.
+    01-03: box { id, name, add } 는 넣을 폴더 — meta.box 로 실려 가 노트가 그 폴더에 보여 준다(add = 여기서 새로 만든 폴더) */
+  async function sendLogToNotes(html, title, to) {
     const id = `${ST.room}-${Date.now().toString(36)}`;
-    const nt = await notesCampOf();
     const data = {
       v: 1,
       title,
-      room: roomName,
+      room: (ST.roomRow && ST.roomRow.name) || ST.room,
       roomId: ST.room,
-      camp: nt.camp,
+      camp: to.camp,
       by: ST.name || '',
       at: Date.now(),
       size: html.length,
-      cdate: logCdate,
+      cdate: to.cdate || '',
+      box: to.box || null,
       html
     };
     try {
       await DBS().makerPut('mtloginbox', id, data);
     } catch (e) {
-      return toast('GM 보관소로 보내지 못했다: ' + e.message);
+      return { ok: false, lost: true, msg: e.message };
     }
-    toast('GM 보관소로 보내는 중…');
-    const r = await inboxAutoImport(id, nt);
-    if (!r.ok) pingNotesInbox(nt.camp, { t: 'mtinbox', id, title, by: ST.name || '' });
-    toast(
-      r.ok ? `GM 보관소에 올렸다 — ${nt.name || '세션 노트'} 「로그」 탭에 떴다` : `GM 받은편지함에 남겼다 (${r.msg}) — GM 이 받으면 노트에 올라간다`
-    );
+    const r = await inboxAutoImport(id, to);
+    if (!r.ok) pingNotesInbox(to.camp, { t: 'mtinbox', id, title, by: ST.name || '' });
+    return r;
+  }
+  function sentWord(results, to) {
+    const bad = results.find(r => !r.ok);
+    if (bad && bad.lost) return '세션 노트로 보내지 못했다: ' + bad.msg;
+    if (bad) return `GM 받은편지함에 남겼다 (${bad.msg}) — GM 이 받으면 노트에 올라간다`;
+    const many = results.length > 1 ? ` ${results.length}개를` : '';
+    return `「${to.name || '세션 노트'}」 로그 탭${to.box ? `의 「${to.box.name}」 폴더` : ''}에${many} 올렸다`;
   }
   function logSaveCfg() {
     const d = {
@@ -7392,13 +7395,16 @@
       pav: 36,
       pshape: 'round',
       pside: 'left',
-      orgup: ST.role === 'seat' ? 1 : 0
+      fmt: 'html'
     };
     let c = d;
     try {
       c = Object.assign(d, JSON.parse(localStorage.getItem(LOGSAVE_KEY) || '{}'));
     } catch (e) {}
     if (!['off', 'with', 'only'].includes(c.oocm)) c.oocm = c.ooc ? 'with' : 'off';
+    if (!['all', 'sec', 'real', 'game'].includes(c.rng)) c.rng = 'all';
+    /* 예전 칸 orgup(「저장하면서 GM 보관소로도」) → 보낼 곳. PL 은 처음부터 둘 다 */
+    if (!['file', 'note', 'both'].includes(c.dest)) c.dest = (c.orgup == null ? ST.role === 'seat' : c.orgup) ? 'both' : 'file';
     return c;
   }
   /* 12-04 망령 「로그 뽑을 때 표정 변경이랑 감정 연출 눌렀던 정보도 단어로나마」: 줄마다 「표정: 웃음 · 감정: 놀람」 낱말.
@@ -7677,314 +7683,406 @@
       return c.battle;
     });
   }
+  /* TXT 로 저장할 글 */
+  function buildLogTxt(rows, c) {
+    const FX = logFx();
+    const at = r => {
+      const d = new Date(r.at);
+      return isNaN(d) ? '' : `${realDay(r)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    };
+    const line = r => {
+      const d = r.data || {};
+      const k = logKind(r);
+      const who = k === 'whisper' ? `${r.who} → ${d.toName || d.to || ''}` : chatName(r);
+      const fx = c.fx && k === 'chat' ? FX(r) : [];
+      const fxt = fx.length ? `(${fx.join(' · ')}) ` : '';
+      if (d.mk) return fxt ? `[${at(r)}] ${who ? who + ': ' : ''}${fxt.trim()}` : '';
+      const t = d.clear ? '무대를 비웠다' : String(d.t || '') + (d.img ? ' [그림] ' + d.img : '') + (isBgmRow(r) ? ' ' + d.bgm.src : '');
+      if (!t.trim()) return '';
+      const tag = (isOoc(r) && c.oocm !== 'only' ? '[잡담] ' : '') + (k === 'sms' ? '[문자] ' : k === 'whisper' ? '[귓속말] ' : '');
+      return `[${at(r)}] ${tag}${who ? who + ': ' : ''}${fxt}${t}`;
+    };
+    return '\ufeff' + rows.map(line).filter(Boolean).join('\n');
+  }
+  function saveBlob(text, type, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 2000);
+  }
   /* ── 조각 102_log_window.js — 로그 저장 창 ── */
+  /* 01-03 망령 「이거 개선 좀 하고. 특히 로그쪽에 어디 탭으로 보낼지라던지도」: 왼쪽 = 무엇을 담을지, 오른쪽 = 어디로 보낼지(파일 · 세션 노트 「로그」 탭의 폴더), 아래 = 단추 하나.
+    모양은 css/logsave.css. 고른 것은 LOGSAVE_KEY 에, 마지막으로 보낸 폴더는 캠페인마다 LOGBOX_KEY 에 기억한다 */
+  const LOGBOX_KEY = 'om_logbox';
+  const LOG_RANGES = [
+    ['all', '전체'],
+    ['sec', '씬 · 배틀별'],
+    ['real', '보낸 날짜'],
+    ['game', '게임 속 날짜']
+  ];
+  const LOG_KINDS = [
+    ['chat', '대화'],
+    ['dice', '주사위'],
+    ['battle', '배틀 · 시스템'],
+    ['fx', '표정 · 감정 연출'],
+    ['bgm', 'BGM 곡 링크'],
+    ['sms', '문자'],
+    ['whisper', '내 귓속말']
+  ];
+  const LOG_OOC = [
+    ['off', '빼기'],
+    ['with', '함께 넣기'],
+    ['only', '잡담만']
+  ];
+  const LOG_DEST = [
+    ['file', '파일로 받기'],
+    ['note', '세션 노트로'],
+    ['both', '둘 다']
+  ];
+  const LOG_LOOK = [
+    ['img', '올린 그림'],
+    ['days', '날짜 구분선'],
+    ['narr', '지문은 기울임']
+  ];
+  const LOG_SELECTS = [
+    [
+      'pav',
+      '얼굴 그림',
+      [
+        ['0', '없음'],
+        ['28', '작게'],
+        ['36', '보통'],
+        ['52', '크게'],
+        ['72', '아주 크게']
+      ]
+    ],
+    [
+      'pshape',
+      '얼굴 모양',
+      [
+        ['round', '둥글게'],
+        ['square', '네모']
+      ]
+    ],
+    [
+      'theme',
+      '바탕',
+      [
+        ['dark', '어둡게'],
+        ['light', '밝게']
+      ]
+    ],
+    ['size', '글씨', [13, 14, 15, 16, 17, 18, 20].map(v => [String(v), v + 'px'])],
+    [
+      'merge',
+      '같은 사람이 이어 쓴 줄',
+      [
+        ['', '그대로'],
+        ['name', '이름 한 번만'],
+        ['join', '한 문단으로']
+      ]
+    ]
+  ];
+  const logSegHtml = (key, list, now, label) =>
+    `<div class="lgw-seg" role="radiogroup" aria-label="${label}">${list
+      .map(
+        ([v, l]) =>
+          `<label><input type="radio" name="lgw_${key}" data-lsr="${key}" value="${v}" ${now === v ? 'checked' : ''}><span>${l}</span></label>`
+      )
+      .join('')}</div>`;
+  const logChipHtml = (list, o) =>
+    `<div class="lgw-chips">${list.map(([k, l]) => `<label><input type="checkbox" data-ls="${k}" ${o[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+  const logSelHtml = ([k, l, opts], o) =>
+    `<label><small>${l}</small><select data-lsv="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(o[k] ?? '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  const logSecName = x => `${x.k === 'scene' ? '씬' : '배틀'} ${x.n || ''}`.trim();
+  const logSecKey = x => x.a + '-' + (x.z || '');
+  function logWhatHtml(o) {
+    return `<section class="lgw-what">
+   <div class="lgw-g"><h3>범위</h3>${logSegHtml('rng', LOG_RANGES, o.rng, '범위')}
+    <div class="lgw-days" id="lg_days" hidden><input type="date" id="lg_rf" aria-label="처음 날"><span>~</span><input type="date" id="lg_rt" aria-label="마지막 날"><span class="lgw-quick"><button type="button" data-lq="last">마지막 날</button><button type="button" data-lq="7">최근 7일</button><button type="button" data-lq="min">처음부터</button></span></div>
+    <div id="lg_sw" hidden><div class="lgw-quick"><button type="button" data-lsq="last">마지막 하나</button><button type="button" data-lsq="scene">씬만</button><button type="button" data-lsq="battle">배틀만</button><button type="button" data-lsq="all">모두</button><button type="button" data-lsq="none">비우기</button></div><div class="lgw-secs" id="lg_secs"></div><label class="lgw-ck"><input type="checkbox" data-ls="each" ${o.each ? 'checked' : ''}> 고른 구역마다 로그 하나씩 따로</label></div></div>
+   <div class="lgw-g"><h3>넣을 것</h3><div id="lg_kinds">${logChipHtml(LOG_KINDS, o)}</div></div>
+   <div class="lgw-g"><h3>잡담 탭</h3>${logSegHtml('oocm', LOG_OOC, o.oocm, '잡담 탭')}<p id="lg_oocw"></p></div>
+  </section>`;
+  }
+  const logLookHtml = o =>
+    `<section class="lgw-look"><div class="lgw-g"><h3>보이는 모양</h3>${logChipHtml(LOG_LOOK, o)}<div class="lgw-sel">${LOG_SELECTS.map(x => logSelHtml(x, o)).join('')}</div></div></section>`;
+  function logWhereHtml(o) {
+    const note = !!(window.OM_CONFIG || {}).organizerUrl;
+    const fmt = [
+      ['html', 'HTML'],
+      ['txt', 'TXT']
+    ];
+    return `<section class="lgw-where">
+   <div class="lgw-g"><h3>로그 제목</h3><input type="text" id="lg_fn" placeholder="비우면 방 이름과 날짜로" maxlength="120"></div>
+   <div class="lgw-g"><h3>보낼 곳</h3>${note ? logSegHtml('dest', LOG_DEST, o.dest, '보낼 곳') : ''}
+    <div class="lgw-row" data-lgto="file"><small>파일 형식</small>${logSegHtml('fmt', fmt, o.fmt === 'txt' ? 'txt' : 'html', '파일 형식')}</div></div>
+   <div class="lgw-g" data-lgto="note" id="lg_note"><p>세션 노트를 찾는 중…</p></div>
+  </section>`;
+  }
+  /* 세션 노트로 보낼 때의 칸: 캠페인 · 폴더 · 캠페인 안 날짜 */
+  function logNoteHtml(W) {
+    if (!W.camps) return '<p>세션 노트를 찾는 중…</p>';
+    if (!W.camps.length)
+      return `<h3>세션 노트</h3><p>이 방은 세션 노트 캠페인과 이어져 있지 않다. 보내면 GM 받은편지함에 남고, GM 이 받으면 노트에 올라간다.</p>${ST.role === 'gm' ? '<button type="button" class="btn sm" data-lglink>노트 캠페인과 잇기</button>' : ''}`;
+    const camp = W.camp;
+    const pick =
+      W.camps.length > 1
+        ? `<select id="lg_camp" aria-label="캠페인">${W.camps.map(c => `<option value="${esc(c.id)}" ${c === camp ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`
+        : `<b>${esc(camp.name)}</b>`;
+    const org = window.OM_CONFIG.organizerUrl;
+    const orgHref = `${org}${org.includes('?') ? '&' : '?'}oremas=${encodeURIComponent(ST.room)}&camp=${encodeURIComponent(camp.id)}&cn=${encodeURIComponent(camp.name || '')}`;
+    return `<h3>세션 노트 「로그」 탭</h3><div class="lgw-row"><small>캠페인</small>${pick}</div>
+   <div class="lgw-fd"><small>폴더</small>${logFolderHtml(W)}</div>
+   <label class="lgw-row"><small>캠페인 안 날짜</small><input type="text" id="lg_cdate" value="${esc(W.cdate || '')}" placeholder="선택 · 예: 1788.09.26" title="적어 두면 세션 노트 타임라인에서 이 날짜로 바로 더할 수 있다"></label>
+   <p class="lgw-links"><a href="${esc(window.OM_NOTES.notesLink(camp.id))}" target="mangketmon-notes" rel="noopener">세션 노트 열기 ↗</a><a href="${esc(orgHref)}" target="mtlog" rel="noopener" title="이 방 로그를 로그 정리기에서 바로 연다">로그 정리기 열기 ↗</a></p>`;
+  }
+  function logFolderHtml(W) {
+    if (!W.folders) return '<p>폴더를 읽는 중…</p>';
+    const tile = (v, l, cls) =>
+      `<label class="${cls || ''}"><input type="radio" name="lgw_box" value="${esc(v)}" ${W.box === v ? 'checked' : ''}><span>${esc(l)}</span></label>`;
+    return `<div class="lgw-boxes" role="radiogroup" aria-label="폴더">${tile('', '분류 안 함')}${W.folders.map(f => tile(f.id, f.name, 'fd')).join('')}${tile('+', '새 폴더', 'new')}</div><input type="text" id="lg_newbox" placeholder="새 폴더 이름 — 예: 2장" maxlength="30" value="${esc(W.newBox || '')}" ${W.box === '+' ? '' : 'hidden'}>`;
+  }
+  function logSecsHtml(W) {
+    if (!W.all) return '<p>구역을 읽는 중…</p>';
+    W.secs = W.secs || logSecs(W.all).reverse();
+    if (!W.secs.length) return '<p>아직 구역이 없다. 씬 오픈 · 씬 종료, 장면 타이머, 배틀 「시합 개시」가 구역을 나눈다.</p>';
+    return W.secs
+      .map(
+        (x, i) =>
+          `<label><input type="checkbox" data-lsec="${logSecKey(x)}" data-k="${x.k}" ${i ? '' : 'checked'}><i class="${x.k}">${x.k === 'scene' ? '씬' : '배틀'}</i><b>${esc(x.n || '이름 없음')}</b><small>${esc(fmtTime(x.at))}${x.z ? ' ~ ' + esc(fmtTime(x.zat)) : ' ~ 진행 중'} · ${x.rows}줄</small></label>`
+      )
+      .join('');
+  }
+  /* 창의 칸 → 설정. 고른 것은 이 브라우저에 남기고, 날짜 · 구역은 이번에만 쓴다 */
+  function logReadForm(W) {
+    const c = logSaveCfg();
+    W.m.querySelectorAll('[data-ls]').forEach(x => (c[x.dataset.ls] = x.checked ? 1 : 0));
+    W.m.querySelectorAll('[data-lsv]').forEach(x => (c[x.dataset.lsv] = x.value));
+    W.m.querySelectorAll('[data-lsr]:checked').forEach(x => (c[x.dataset.lsr] = x.value));
+    c.ooc = c.oocm === 'off' ? 0 : 1;
+    if (!(window.OM_CONFIG || {}).organizerUrl) c.dest = 'file';
+    try {
+      localStorage.setItem(LOGSAVE_KEY, JSON.stringify(c));
+    } catch (e) {}
+    [c.rf, c.rt] = [$('#lg_rf', W.m).value, $('#lg_rt', W.m).value];
+    if (c.rf && c.rt && c.rf > c.rt) [c.rf, c.rt] = [c.rt, c.rf];
+    c.secs = [...W.m.querySelectorAll('[data-lsec]:checked')].map(x => x.dataset.lsec);
+    c.each = c.rng === 'sec' && c.each ? 1 : 0;
+    return c;
+  }
+  function logDaysOf(W, mode) {
+    return W.all ? [...new Set(W.all.map(logDayFn(W.all, mode)).filter(Boolean))].sort() : [];
+  }
+  function logFillDates(W, mode) {
+    const ds = logDaysOf(W, mode);
+    const last = ds[ds.length - 1] || '';
+    for (const [id, def] of [
+      ['#lg_rf', ds[0] || ''],
+      ['#lg_rt', last]
+    ]) {
+      const x = $(id, W.m);
+      x.min = ds[0] || '';
+      x.max = last;
+      if (!x.value || (ds.length && (x.value < ds[0] || x.value > last))) x.value = def;
+    }
+  }
+  /* 지금 고른 폴더 { id, name, add } — 분류 안 함이면 null, 새 폴더에 이름을 안 적었으면 'empty' */
+  function logBoxOf(W) {
+    if (!W.folders || !W.box) return null;
+    if (W.box !== '+') return W.folders.find(f => f.id === W.box) || null;
+    const name = String(W.newBox || '').trim();
+    if (!name) return 'empty';
+    W.newId = W.newId || 'lf_' + Date.now().toString(36);
+    return W.folders.find(f => f.name === name) || { id: W.newId, name, add: 1 };
+  }
+  function logGoWord(W, c) {
+    const box = logBoxOf(W);
+    const to = box && box !== 'empty' ? `「${box.name}」 폴더로` : '세션 노트로';
+    const file = c.fmt === 'txt' ? 'TXT' : 'HTML';
+    return { file: `${file} 파일로 받기`, note: `${to} 보내기`, both: `받고 ${to} 보내기` }[c.dest];
+  }
+  const LOG_OOC_WORD = {
+    off: '세션 탭의 줄만 담는다.',
+    with: '잡담 줄은 점선 말풍선으로 구별된다(TXT 는 [잡담] 표시).',
+    only: '위의 「넣을 것」과 상관없이 잡담 탭의 줄만 담는다.'
+  };
+  /* 칸이 바뀔 때마다: 안 쓰는 칸 접기 · 몇 줄인지 · 단추 글 */
+  function logPaint(W) {
+    const c = logReadForm(W);
+    const byDay = c.rng === 'real' || c.rng === 'game';
+    if (byDay) logFillDates(W, c.rng);
+    $('#lg_days', W.m).hidden = !byDay;
+    $('#lg_sw', W.m).hidden = c.rng !== 'sec';
+    $('#lg_kinds', W.m).classList.toggle('mute', c.oocm === 'only');
+    $('#lg_oocw', W.m).textContent = LOG_OOC_WORD[c.oocm];
+    W.m.querySelectorAll('[data-lgto]').forEach(x => (x.hidden = c.dest !== 'both' && c.dest !== x.dataset.lgto));
+    $('.lgw-body', W.m).classList.toggle('to-note', c.dest !== 'file');
+    const go = $('#lg_go', W.m);
+    go.textContent = logGoWord(W, c);
+    go.disabled = !W.all || W.busy;
+    if (W.all) $('#lg_cnt', W.m).innerHTML = logCountHtml(W, logReadForm(W));
+  }
+  function logCountHtml(W, c) {
+    if (c.rng === 'sec' && !c.secs.length) return '<em>구역을 하나 이상 고른다</em>';
+    const rows = keepLog(W.all, c);
+    if (!rows.length) return '<em>이 범위와 조건에 맞는 줄이 없다</em>';
+    const ds = rows.map(logDayFn(W.all, c.rng === 'game' ? 'game' : 'real')).filter(Boolean);
+    const md = d => esc(d.slice(5).replace('-', '/'));
+    const span = ds.length ? ` · ${md(ds[0])}${ds[0] !== ds[ds.length - 1] ? ' ~ ' + md(ds[ds.length - 1]) : ''}` : '';
+    return `<b>${rows.length.toLocaleString()}줄</b>${span}${c.rng === 'game' ? ' (게임 속)' : ''}${c.each && c.secs.length > 1 ? ` · 로그 ${c.secs.length}개` : ''}`;
+  }
+  /* 이어진 캠페인과 폴더를 읽어 채운다 */
+  async function logLoadCamps(W) {
+    try {
+      W.camps = await window.OM_NOTES.roomCamps();
+    } catch (e) {
+      W.camps = [];
+    }
+    await logPickCamp(W, W.camps[0] || null);
+  }
+  async function logPickCamp(W, camp) {
+    W.camp = camp;
+    W.folders = null;
+    W.box = '';
+    logDrawNote(W);
+    if (!camp) return;
+    const list = await logFoldersOf(camp).catch(() => []);
+    if (W.camp !== camp || !W.m.isConnected) return;
+    W.folders = list;
+    const was = (LS.get(LOGBOX_KEY, {}) || {})[camp.id];
+    W.box = list.some(f => f.id === was) ? was : '';
+    logDrawNote(W);
+  }
+  function logDrawNote(W) {
+    $('#lg_note', W.m).innerHTML = logNoteHtml(W);
+    logPaint(W);
+  }
+  /* 로그 한 묶음을 만들어 파일로 받고 · 보낸다 */
+  async function logOutput(W, c, rows, tag, to) {
+    const clean = s => s.replace(/[\\/:*?"<>|]/g, '_');
+    const title = $('#lg_fn', W.m)
+      .value.trim()
+      .replace(/\.(txt|html?)$/i, '');
+    const room = clean((ST.roomRow && ST.roomRow.name) || ST.room);
+    const md = d => (d || '').slice(5).replace('-', '');
+    const range = c.rng === 'real' || c.rng === 'game' ? `_${md(c.rf)}-${md(c.rt)}` : '';
+    const auto = `${room}_${c.oocm === 'only' ? '잡담' : '로그'}_${new Date().toISOString().slice(0, 10)}${range}`;
+    const file = (title ? clean(title) : auto) + (tag ? '_' + clean(tag).replace(/\s+/g, '_') : '');
+    /* 파일 이름과 달리 보이는 제목은 방 이름 그대로 · 구역 이름. 비워 두면 정리기가 방 이름과 날짜로 붙인다 */
+    const shown = tag ? `${title || (ST.roomRow && ST.roomRow.name) || ST.room} · ${tag}` : title;
+    if (c.dest !== 'note') {
+      if (c.fmt === 'txt') saveBlob(buildLogTxt(rows, c), 'text/plain', file + '.txt');
+      else saveBlob(buildLogHtml(rows, Object.assign({}, c, { title: shown })), 'text/html', file + '.html');
+    }
+    if (c.dest === 'file') return { ok: true };
+    return sendLogToNotes(buildLogHtml(rows, Object.assign({}, c, { title: shown || file })), shown || file, to);
+  }
+  /* 11-13 22:00 망령 「씬별로 로그 분리하는 기능은?」: 「따로」면 고른 구역마다 하나씩 (이름 끝에 차례 · 구역 이름) */
+  function logBundles(W, c) {
+    const rowsOf = x => mergeLogRows(keepLog(W.all, x), c.merge);
+    if (!c.each) return [{ rows: rowsOf(c), tag: '' }];
+    return W.secs
+      .filter(x => c.secs.includes(logSecKey(x)))
+      .reverse()
+      .map((x, i) => ({ rows: rowsOf(Object.assign({}, c, { secs: [logSecKey(x)] })), tag: `${p2(i + 1)} ${logSecName(x)}` }));
+  }
+  async function logGo(W) {
+    const c = logReadForm(W);
+    const list = logBundles(W, c).filter(x => x.rows.length);
+    if (!list.length) return toast('담을 줄이 없다');
+    const box = c.dest === 'file' ? null : logBoxOf(W);
+    if (box === 'empty') {
+      $('#lg_newbox', W.m).focus();
+      return toast('새 폴더 이름을 적어 줘');
+    }
+    const camp = W.camp || { id: '', name: '' };
+    const to = { camp: camp.id, name: camp.name, box, cdate: W.cdate };
+    if (c.dest !== 'file' && camp.id) LS.set(LOGBOX_KEY, Object.assign({}, LS.get(LOGBOX_KEY, {}), { [camp.id]: box ? box.id : '' }));
+    W.busy = true;
+    const go = $('#lg_go', W.m);
+    go.disabled = true;
+    const done = [];
+    for (const [i, x] of list.entries()) {
+      go.textContent = `${c.dest === 'file' ? '저장하는' : '보내는'} 중${list.length > 1 ? ` ${i + 1}/${list.length}` : '…'}`;
+      if (i) await new Promise(r => setTimeout(r, 450));
+      done.push(await logOutput(W, c, x.rows, x.tag, to));
+    }
+    if (W.m.isConnected) closeModal();
+    const lines = list.reduce((n, x) => n + x.rows.length, 0);
+    toast(c.dest === 'file' ? `${lines}줄을 저장했다${list.length > 1 ? ` (파일 ${list.length}개)` : ''}` : sentWord(done, to));
+  }
+  function logQuickDays(W, how) {
+    const mode = logReadForm(W).rng;
+    const ds = logDaysOf(W, mode);
+    if (!ds.length) return;
+    const last = ds[ds.length - 1];
+    const week = new Date(last + 'T00:00:00');
+    week.setDate(week.getDate() - 6);
+    const from = { last, min: ds[0], 7: realDay({ at: week }) }[how];
+    $('#lg_rt', W.m).value = last;
+    $('#lg_rf', W.m).value = from < ds[0] ? ds[0] : from;
+  }
+  function logQuickSecs(W, how) {
+    W.m.querySelectorAll('[data-lsec]').forEach((x, i) => (x.checked = how === 'all' || (how === 'last' && !i) || x.dataset.k === how));
+  }
+  function logBind(W) {
+    W.m.addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.lsr === 'rng') $('#lg_rf', W.m).value = $('#lg_rt', W.m).value = '';
+      if (t.id === 'lg_camp')
+        return logPickCamp(
+          W,
+          W.camps.find(c => c.id === t.value)
+        );
+      if (t.name === 'lgw_box') {
+        W.box = t.value;
+        const inp = $('#lg_newbox', W.m);
+        inp.hidden = W.box !== '+';
+        if (!inp.hidden) inp.focus();
+      }
+      logPaint(W);
+    });
+    W.m.addEventListener('input', e => {
+      if (e.target.id === 'lg_cdate') W.cdate = e.target.value.trim();
+      if (e.target.id !== 'lg_newbox') return;
+      W.newBox = e.target.value;
+      $('#lg_go', W.m).textContent = logGoWord(W, logReadForm(W));
+    });
+    W.m.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.id === 'lg_go') return logGo(W);
+      if (b.dataset.lglink !== undefined) return window.OM_NOTES.menu();
+      if (b.dataset.lq) logQuickDays(W, b.dataset.lq);
+      else if (b.dataset.lsq) logQuickSecs(W, b.dataset.lsq);
+      else return;
+      logPaint(W);
+    });
+  }
   function openSaveLog() {
     const o = logSaveCfg();
-    const ck = (id, l, on) =>
-      `<label class="small" style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" data-ls="${id}" ${on ? 'checked' : ''}> ${l}</label>`;
-    const m = openModal(`<div class="mhead"><h2>로그 저장</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
- <style>.lgsv{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;margin-top:6px}.lgsv .lgc{border:1px solid var(--line,#3a3330);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.02)}.lgsv .lgc>h4{margin:0 0 8px;font-size:13px;color:var(--yel,#f1c75b);display:flex;align-items:center;gap:6px}.lgsv .lgc>h4 small{font-weight:400;color:var(--muted,#999)}.lgsv .lgc+.lgc{margin-top:10px}.lgsv .ckr{display:flex;flex-wrap:wrap;gap:6px 12px}.lgsv .ckr label{display:inline-flex;align-items:center;gap:5px}
- .lgsecs{max-height:180px;overflow:auto;border:1px solid var(--line,#3a3330);border-radius:8px;padding:4px 6px;margin-top:6px}.lgsecs label{display:flex;align-items:center;gap:6px;padding:3px 2px;font-size:12.5px;border-bottom:1px dashed rgba(255,255,255,.06)}.lgsecs label:last-child{border:0}.lgsecs .badge{font-size:10.5px}.lgsecs b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lgsecs small{color:var(--muted,#999);white-space:nowrap}
- .lgft{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#3a3330)}.lgft .lgfn{display:flex;align-items:center;gap:6px;flex:1 1 260px;min-width:0}.lgft .lgfn input{flex:1;min-width:0}.lgcnt{margin:6px 0 0}.lgseg{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.lgseg button{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line,#3a3330);background:transparent;color:inherit;cursor:pointer}.lgseg button.on{background:var(--red,#b3122e);border-color:var(--red,#b3122e);color:#fff;font-weight:700}
- @media (max-width:720px){.lgsv{grid-template-columns:1fr}}</style>
- <p class="small muted" style="margin:0">방의 로그를 파일로 내려받는다. 설정은 이 브라우저에 기억된다.</p>
- <div class="lgsv"><div>
-  <section class="lgc"><h4>📅 범위</h4>
-   <div class="lgseg" id="lg_seg">${[
-     ['all', '전체'],
-     ['sec', '🎬 씬 · 배틀별'],
-     ['real', '📆 보낸 날짜'],
-     ['game', '🗓 게임 속 날짜']
-   ]
-     .map(
-       ([v, l]) =>
-         `<button type="button" data-lrs="${v}" class="${(['real', 'game', 'sec'].includes(o.rng) ? o.rng : 'all') === v ? 'on' : ''}">${l}</button>`
-     )
-     .join('')}</div>
-   <div class="row lgrange" style="flex-wrap:wrap;gap:8px"><select data-lsv="rng" id="lg_rng" style="display:none"><option value="all" ${!['real', 'game', 'sec'].includes(o.rng) ? 'selected' : ''}>전체</option><option value="sec" ${o.rng === 'sec' ? 'selected' : ''}>씬 · 배틀 구역</option><option value="real" ${o.rng === 'real' ? 'selected' : ''}>보낸 날짜 (실제)</option><option value="game" ${o.rng === 'game' ? 'selected' : ''}>게임 속 날짜 (캘린더)</option></select>
-    <span class="lgr" id="lg_rr"><input type="date" id="lg_rf"><span class="dim">~</span><input type="date" id="lg_rt"></span><span class="lgq" id="lg_rq"><button class="btn xs ghost" data-lq="last">마지막 날</button><button class="btn xs ghost" data-lq="7">최근 7일</button><button class="btn xs ghost" data-lq="min">처음부터</button></span></div>
-   <div id="lg_sw" style="display:none"><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn xs ghost" data-lsq="scene">씬만</button><button class="btn xs ghost" data-lsq="battle">배틀만</button><button class="btn xs ghost" data-lsq="all">모두</button><button class="btn xs ghost" data-lsq="none">비우기</button><button class="btn xs ghost" data-lsq="last">마지막 하나</button></div><div class="lgsecs" id="lg_secs"><span class="small dim">구역을 읽는 중…</span></div>
-    <p class="small muted" style="margin:4px 0 0">씬 오픈 ~ 씬 종료(플레이어 씬 · 장면 타이머 시작 ~ 종료 포함) · 배틀 시작 ~ 끝. 「씬마다 따로」를 누르면 고른 구역을 하나씩 파일로 받는다.</p></div>
-   <p class="small lgcnt" id="lg_cnt">로그를 세는 중…</p></section>
-  <section class="lgc"><h4>🗂 넣을 것</h4><div class="ckr">${ck('chat', '대화', o.chat)}${ck('dice', '주사위', o.dice)}${ck('battle', '배틀 · 시스템', o.battle)}${ck('sms', '문자', o.sms)}${ck('whisper', '귓속말 (내 것만)', o.whisper)}${ck('fx', '표정 · 감정 연출', o.fx)}${ck('bgm', 'BGM (곡 링크)', o.bgm)}</div></section>
-  <section class="lgc"><h4>💬 잡담 탭</h4><div class="ckr">${[
-    ['off', '넣지 않기 (세션만)'],
-    ['with', '함께 넣기'],
-    ['only', '잡담만 따로']
-  ]
-    .map(([v, l]) => `<label class="small"><input type="radio" name="lg_oocm" value="${v}" ${o.oocm === v ? 'checked' : ''}> ${l}</label>`)
-    .join('')}</div>
-   <p class="small muted" style="margin:6px 0 0">「함께 넣기」는 잡담 줄을 점선 말풍선 · [잡담] 표시로. 「잡담만 따로」는 위 「넣을 것」과 상관없이 잡담 탭 줄만.</p>
-   <div class="ckr" style="margin-top:8px"><label class="small" title="같은 화자가 잇달아 쓴 지문 · 대사를 한 말풍선으로 (HTML · TXT 둘 다)">연속 줄 붙이기 <select data-lsv="merge">${[
-     ['', '끔'],
-     ['name', '이름 한 번 (줄은 나눠서)'],
-     ['join', '한 문단으로 이어 붙이기']
-   ]
-     .map(([v, l]) => `<option value="${v}" ${(o.merge || '') === v ? 'selected' : ''}>${l}</option>`)
-     .join('')}</select></label></div></section>
- </div><div>
-  <section class="lgc"><h4>🎨 보기 <small>HTML 만</small></h4><div class="ckr">${ck('img', '올린 그림', o.img)}${ck('days', '날짜 구분선', o.days)}${ck('narr', '지문은 기울임', o.narr)}</div>
-   <div class="ckr" style="margin-top:8px"><label class="small">포트레이트 <select data-lsv="pav"><option value="0" ${+o.pav === 0 ? 'selected' : ''}>없음</option><option value="28" ${+o.pav === 28 ? 'selected' : ''}>작게</option><option value="36" ${+o.pav === 36 ? 'selected' : ''}>보통</option><option value="52" ${+o.pav === 52 ? 'selected' : ''}>크게</option><option value="72" ${+o.pav === 72 ? 'selected' : ''}>아주 크게</option></select></label><label class="small">모양 <select data-lsv="pshape"><option value="round" ${o.pshape !== 'square' ? 'selected' : ''}>둥글게</option><option value="square" ${o.pshape === 'square' ? 'selected' : ''}>네모</option></select></label></div>
-   <div class="ckr" style="margin-top:8px"><label class="small">테마 <select data-lsv="theme"><option value="dark" ${o.theme !== 'light' ? 'selected' : ''}>어둡게</option><option value="light" ${o.theme === 'light' ? 'selected' : ''}>밝게</option></select></label><label class="small">글씨 <select data-lsv="size">${[13, 14, 15, 16, 17, 18, 20].map(v => `<option value="${v}" ${+o.size === v ? 'selected' : ''}>${v}px</option>`).join('')}</select></label></div></section>
- </div></div>
- <div class="lgft"><label class="small lgfn" title="적으면 파일 이름과 HTML 안의 제목이 이 글로 바뀐다">로그 제목 <input type="text" id="lg_fn" placeholder="비우면 자동 (방 이름 · 파일은 방 이름_로그_날짜)" maxlength="120"></label>${
-   (window.OM_CONFIG || {}).organizerUrl
-     ? `<a class="btn" id="lg_org" target="mtlog" href="${esc(
-         (() => {
-           const u = (window.OM_CONFIG || {}).organizerUrl;
-           return u + (u.includes('?') ? '&' : '?') + 'oremas=' + encodeURIComponent(ST.room);
-         })()
-       )}" title="세션 노트의 로그 정리기에서 이 방 로그를 바로 연다 (방이 노트 캠페인과 이어져 있으면 그 캠페인 보관소로) — 캠페인 보관소에 올려 두면 어느 기기에서나 본다 (초상·주사위·배틀 카드 그대로)">로그 정리기로 ↗</a>`
-     : ''
- }${
-   (window.OM_CONFIG || {}).organizerUrl
-     ? `<label class="small lgorgup" title="저장할 때 GM 보관소(세션 노트 「로그」 탭)에도 같이 보낸다 — 정리기를 따로 열지 않아도 된다"><input type="checkbox" data-ls="orgup" ${o.orgup ? 'checked' : ''}> 저장하면서 GM 보관소로도</label><input type="text" id="lg_cdate" class="lgcdate" style="width:150px" placeholder="캠페인 안 날짜 (선택)" title="GM 보관소로 보낼 때 같이 적어 두면 세션 노트 타임라인에서 이 날짜로 바로 더할 수 있다 — 예: 1788.09.26"><button class="btn" id="lg_send" title="파일로 내려받지 않고 GM 보관소(세션 노트 「로그」 탭)로만 보낸다">☁ GM 보관소로 보내기</button>`
-     : ''
- }<span class="sp"></span><button class="btn" id="lg_each" style="display:none" title="고른 구역마다 파일 하나씩 (HTML)">씬마다 따로</button><button class="btn" id="lg_txt">TXT 로</button><button class="btn pri" id="lg_html">HTML 로</button></div>`); /* 11-02 망령 「로그 저장할 때 로그명을 바꿀 수 있게」 */
-    orgCampHref(m);
-    logCdate = '';
-    if ($('#lg_cdate', m)) $('#lg_cdate', m).oninput = e => (logCdate = e.target.value.trim());
-    const read = () => {
-      const c = logSaveCfg();
-      m.querySelectorAll('[data-ls]').forEach(x => (c[x.dataset.ls] = x.checked ? 1 : 0));
-      m.querySelectorAll('[data-lsv]').forEach(x => (c[x.dataset.lsv] = x.value));
-      const om = m.querySelector('input[name="lg_oocm"]:checked');
-      c.oocm = om ? om.value : 'off';
-      c.ooc = c.oocm === 'off' ? 0 : 1;
-      try {
-        localStorage.setItem(LOGSAVE_KEY, JSON.stringify(c));
-      } catch (e) {}
-      c.rf = $('#lg_rf', m).value;
-      c.rt = $('#lg_rt', m).value;
-      if (c.rf && c.rt && c.rf > c.rt) {
-        const x = c.rf;
-        c.rf = c.rt;
-        c.rt = x;
-      }
-      c.secs = [...m.querySelectorAll('[data-lsec]:checked')].map(x => x.dataset.lsec);
-      return c;
-    };
-    /* 범위: 창을 열 때 로그를 한 번 읽어 날짜 칸의 처음 · 끝을 채우고, 바꿀 때마다 몇 줄인지 미리 센다 */
-    let ALL = null;
-    const days = mode => {
-      if (!ALL) return [];
-      const f = logDayFn(ALL, mode);
-      return [...new Set(ALL.map(f).filter(Boolean))].sort();
-    };
-    let SECS = null;
-    const secLbl = x => `${x.k === 'scene' ? '씬' : '배틀'} ${x.n || ''}`.trim();
-    const drawSecs = () => {
-      const box = $('#lg_secs', m);
-      if (!box) return;
-      if (!ALL) {
-        box.innerHTML = '<span class="small dim">구역을 읽는 중…</span>';
-        return;
-      }
-      SECS = SECS || logSecs(ALL).reverse();
-      const prev = new Set([...m.querySelectorAll('[data-lsec]:checked')].map(x => x.dataset.lsec));
-      const first = !box.querySelector('[data-lsec]');
-      box.innerHTML = SECS.length
-        ? SECS.map((x, i) => {
-            const key = x.a + '-' + (x.z || '');
-            return `<label><input type="checkbox" data-lsec="${key}" ${(first ? i === 0 : prev.has(key)) ? 'checked' : ''}><span class="badge ${x.k === 'scene' ? '' : 'right'}">${x.k === 'scene' ? '씬' : '배틀'}</span><b>${esc(x.n || (x.k === 'scene' ? '(이름 없는 씬)' : '배틀'))}</b><small>${esc(fmtTime(x.at))}${x.z ? ' ~ ' + esc(fmtTime(x.zat)) : ' ~ 진행 중'} · ${x.rows}줄</small></label>`;
-          }).join('')
-        : '<span class="small muted">아직 구역이 없다 — 공지 「씬 오픈」 · 「씬 종료」, 플레이어 씬, 장면 타이머 시작 · 종료, 배틀 「시합 개시」가 구역을 나눈다</span>';
-    };
-    const fillDates = () => {
-      const mode = $('#lg_rng', m).value;
-      const sec = mode === 'sec';
-      $('#lg_sw', m).style.display = sec ? '' : 'none';
-      $('#lg_each', m).style.display = sec ? '' : 'none';
-      if (sec) drawSecs();
-      const on = mode === 'real' || mode === 'game';
-      $('#lg_rr', m).style.display = on ? '' : 'none';
-      $('#lg_rq', m).style.display = on ? '' : 'none';
-      if (!on) return;
-      const ds = days(mode);
-      const rf = $('#lg_rf', m),
-        rt = $('#lg_rt', m);
-      for (const x of [rf, rt]) {
-        x.min = ds[0] || '';
-        x.max = ds[ds.length - 1] || '';
-      }
-      if (!rf.value || (ds.length && (rf.value < ds[0] || rf.value > ds[ds.length - 1]))) rf.value = ds[0] || '';
-      if (!rt.value || (ds.length && (rt.value > ds[ds.length - 1] || rt.value < ds[0]))) rt.value = ds[ds.length - 1] || '';
-    };
-    const count = () => {
-      const el = $('#lg_cnt', m);
-      if (!el) return;
-      if (!ALL) {
-        el.textContent = '로그를 세는 중…';
-        return;
-      }
-      const c = read();
-      const k = keepLog(ALL, c);
-      const f = logDayFn(ALL, c.rng === 'game' ? 'game' : 'real');
-      const ds = k.map(f).filter(Boolean);
-      el.innerHTML = k.length
-        ? `<b>${k.length}줄</b> 저장 · ${ds.length ? esc(ds[0].slice(5).replace('-', '/')) + (ds[0] !== ds[ds.length - 1] ? ' ~ ' + esc(ds[ds.length - 1].slice(5).replace('-', '/')) : '') : ''}${c.rng === 'game' ? ' (게임 속 날짜)' : ''}`
-        : '<span style="color:var(--red)">이 범위 · 조건에 맞는 줄이 없다</span>';
-    };
+    const m =
+      openModal(`<div class="lgw"><header class="lgw-top"><h2>로그 저장</h2><button type="button" class="lgw-x" data-x aria-label="닫기">✕</button></header>
+  <div class="lgw-body">${logWhatHtml(o)}${logWhereHtml(o)}${logLookHtml(o)}</div>
+  <footer class="lgw-foot"><span id="lg_cnt">로그를 세는 중…</span><button type="button" class="lgw-go" id="lg_go" disabled></button></footer></div>`);
+    m.classList.add('lgw-modal');
+    const W = { m, all: null, secs: null, camps: null, camp: null, folders: null, box: '', newBox: '', cdate: '' };
+    logBind(W);
+    logPaint(W);
     fetchAllLog()
       .then(rows => {
-        ALL = rows;
-        fillDates();
-        count();
+        W.all = rows;
+        $('#lg_secs', m).innerHTML = logSecsHtml(W);
+        logPaint(W);
       })
-      .catch(e => {
-        const el = $('#lg_cnt', m);
-        if (el) el.textContent = '로그를 읽지 못했다: ' + e.message;
-      });
-    fillDates();
-    /* 11-13 23:13 망령 「씬 별 구분이 없는데?」 — 고르기 상자 안에 숨어 있어 안 보였다 → 범위를 단추 줄로 */
-    m.querySelectorAll('[data-lrs]').forEach(
-      b =>
-        (b.onclick = () => {
-          const sel = $('#lg_rng', m);
-          sel.value = b.dataset.lrs;
-          m.querySelectorAll('[data-lrs]').forEach(x => x.classList.toggle('on', x === b));
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
-        })
-    );
-    $('#lg_rng', m).addEventListener('change', () => {
-      $('#lg_rf', m).value = '';
-      $('#lg_rt', m).value = '';
-      fillDates();
-    });
-    m.addEventListener('change', count);
-    m.querySelectorAll('[data-lsq]').forEach(
-      b =>
-        (b.onclick = () => {
-          const q = b.dataset.lsq;
-          const L = [...m.querySelectorAll('[data-lsec]')];
-          L.forEach((x, i) => {
-            const k = x.closest('label').querySelector('.badge').textContent === '씬' ? 'scene' : 'battle';
-            x.checked = q === 'all' ? true : q === 'none' ? false : q === 'last' ? i === 0 : k === q;
-          });
-          count();
-        })
-    );
-    m.querySelectorAll('[data-lq]').forEach(
-      b =>
-        (b.onclick = () => {
-          const ds = days($('#lg_rng', m).value);
-          if (!ds.length) return;
-          const last = ds[ds.length - 1];
-          const rf = $('#lg_rf', m),
-            rt = $('#lg_rt', m);
-          rt.value = last;
-          if (b.dataset.lq === 'last') rf.value = last;
-          else if (b.dataset.lq === 'min') rf.value = ds[0];
-          else {
-            const d = new Date(last + 'T00:00:00');
-            d.setDate(d.getDate() - 6);
-            const k = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-            rf.value = k < ds[0] ? ds[0] : k;
-          }
-          count();
-        })
-    );
-    const go = async (fmt, sub) => {
-      const c = Object.assign(read(), sub ? sub.c : {});
-      let rows = ALL;
-      if (!rows) {
-        toast('로그를 읽는 중…');
-        try {
-          rows = await fetchAllLog();
-        } catch (e) {
-          return toast('읽지 못했다: ' + e.message);
-        }
-      }
-      const keep = mergeLogRows(keepLog(rows, c), c.merge);
-      const name = ((ST.roomRow && ST.roomRow.name) || ST.room).replace(/[\\/:*?"<>|]/g, '_');
-      const rtag = c.rng === 'real' || c.rng === 'game' ? `_${(c.rf || '').slice(5).replace('-', '')}-${(c.rt || '').slice(5).replace('-', '')}` : '';
-      const stamp = new Date().toISOString().slice(0, 10) + rtag;
-      let blob, fn, html;
-      const ttl = String(($('#lg_fn', m) || {}).value || '')
-        .trim()
-        .replace(/\.(txt|html?)$/i, '');
-      const sendTitle = () => (ttl ? (sub && sub.tag ? `${ttl} · ${sub.tag}` : ttl) : `${name}_로그_${stamp}${sub && sub.tag ? '_' + sub.tag : ''}`);
-      if (fmt === 'send') {
-        if (!keep.length) return toast('보낼 줄이 없다');
-        closeModal();
-        await sendLogToOrganizer(buildLogHtml(keep, Object.assign({}, c, { title: sendTitle() })), sendTitle());
-        return keep.length;
-      }
-      if (fmt === 'txt') {
-        const tm = r => {
-          const d = new Date(r.at);
-          return isNaN(d)
-            ? ''
-            : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-        };
-        const FX = logFx();
-        const lines = keep
-          .map(r => {
-            const d = r.data || {};
-            const k = logKind(r);
-            const who = k === 'whisper' ? `${r.who} → ${d.toName || d.to || ''}` : chatName(r);
-            const fxw = c.fx && k === 'chat' ? FX(r) : [];
-            const fxt = fxw.length ? `(${fxw.join(' · ')}) ` : '';
-            if (d.mk) return fxt ? `[${tm(r)}] ${who ? who + ': ' : ''}${fxt.trim()}` : '';
-            const t = d.clear ? '무대를 비웠다' : String(d.t || '') + (d.img ? ' [그림] ' + d.img : '') + (isBgmRow(r) ? ' ' + d.bgm.src : '');
-            if (!t.trim()) return '';
-            return `[${tm(r)}] ${isOoc(r) && c.oocm !== 'only' ? '[잡담] ' : ''}${k === 'sms' ? '[문자] ' : k === 'whisper' ? '[귓속말] ' : ''}${who ? who + ': ' : ''}${fxt}${t}`;
-          })
-          .filter(Boolean);
-        blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-        fn = `${name}_${c.oocm === 'only' ? '잡담' : '로그'}_${stamp}.txt`;
-      } else {
-        const title = String(($('#lg_fn', m) || {}).value || '')
-          .trim()
-          .replace(/\.(txt|html?)$/i, '');
-        html = buildLogHtml(keep, Object.assign({}, c, { title: title && sub && sub.tag ? `${title} · ${sub.tag}` : title }));
-        blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-        fn = `${name}_${c.oocm === 'only' ? '잡담' : '로그'}_${stamp}.html`;
-      }
-      {
-        const u = String(($('#lg_fn', m) || {}).value || '')
-          .trim()
-          .replace(/\.(txt|html?)$/i, '')
-          .replace(/[\\/:*?"<>|]/g, '_');
-        if (u) fn = u + (fmt === 'txt' ? '.txt' : '.html');
-      }
-      if (sub && sub.tag) fn = fn.replace(/(\.(txt|html))$/, '_' + sub.tag.replace(/[\\/:*?"<>|\s]+/g, '_') + '$1');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = fn;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        URL.revokeObjectURL(a.href);
-        a.remove();
-      }, 2000);
-      if (c.orgup && keep.length)
-        sendLogToOrganizer(html || buildLogHtml(keep, Object.assign({}, c, { title: sendTitle() })), fn.replace(/\.(html|txt)$/, ''));
-      if (sub) return keep.length;
-      closeModal();
-      toast(keep.length ? `${keep.length}줄을 저장했다` : '저장할 줄이 없다 (빈 파일)');
-    };
-    $('#lg_txt', m).onclick = () => go('txt');
-    if ($('#lg_send', m)) $('#lg_send', m).onclick = () => go('send');
-    $('#lg_html', m).onclick = () => go('html');
-    /* 11-13 22:00 망령 「씬별로 로그 분리하는 기능은?」: 고른 구역마다 HTML 하나씩 (파일 이름 끝에 차례 · 구역 이름) */
-    $('#lg_each', m).onclick = async () => {
-      const c = read();
-      const L = (SECS || [])
-        .filter(x => c.secs.includes(x.a + '-' + (x.z || '')))
-        .slice()
-        .reverse();
-      if (!L.length) return toast('구역을 하나 이상 골라 줘');
-      let n = 0;
-      for (let i = 0; i < L.length; i++) {
-        const x = L[i];
-        const k = await go('html', { c: { secs: [x.a + '-' + (x.z || '')] }, tag: `${String(i + 1).padStart(2, '0')}_${secLbl(x)}` });
-        if (k) n++;
-        await new Promise(r => setTimeout(r, 450));
-      }
-      closeModal();
-      toast(`구역 ${n}개를 따로 저장했다`);
-    };
+      .catch(e => ($('#lg_cnt', m).textContent = '로그를 읽지 못했다: ' + e.message));
+    if ((window.OM_CONFIG || {}).organizerUrl) logLoadCamps(W);
   }
   /* ── 조각 10_seat.js — 좌석 · 파티 불러오기 ── */
   /* ---------- 좌석 ---------- */

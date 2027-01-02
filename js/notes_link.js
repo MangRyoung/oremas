@@ -57,6 +57,12 @@ window.OM_NOTES = (() => {
     const om = (d || {}).om || {};
     return om.room === room || !!(om.rooms || {})[room];
   };
+  /* 01-03: 이 방과 이어진 캠페인 모두(지금 잇는 것이 맨 앞) — 로그 저장 창이 어느 캠페인으로 보낼지 고른다 */
+  async function roomCamps() {
+    const cur = await linked(true);
+    const more = (LINK.camps || []).filter(c => inCamp(c.data, A().ST.room) && !(cur && c.id === cur.id));
+    return [cur, ...more.map(c => ({ id: c.id, name: c.name, data: c.data || {} }))].filter(Boolean);
+  }
   const notesLink = camp => NOTES_URL.replace(/[?#].*$/, '') + '?c=' + encodeURIComponent(camp) + '#c=' + encodeURIComponent(camp);
   /* 잇기: 방 쪽(rp.notes)에 적고, 세션 노트 GM 비밀구가 있으면 캠페인 쪽(data.om.room)에도 적는다 */
   async function linkTo(camp, secret) {
@@ -2166,6 +2172,7 @@ window.OM_NOTES = (() => {
     pick,
     NOTES_URL,
     linked,
+    roomCamps,
     getRule,
     putRule,
     menu,

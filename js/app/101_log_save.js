@@ -25,22 +25,22 @@
   const LOGSAVE_KEY = 'om_logsave';
   /* 12-05 망령 「디코에 올라오는 로그를 정리기로」 → 2번 「웹툴에서 바로 정리기로」: 저장한 HTML 을 docs 'mtloginbox' 에 올려 두면
    * 정리기의 「웹툴에서 온 로그」 목록에 뜬다 (정리기가 불러올 때 자기 해석기로 읽는다 — 웹툴은 HTML 만 넘김) */
-  /* 12-06 이 방과 이어진 세션 노트 캠페인 {camp, name} (없으면 빈 칸) — 로그 정리기는 캠페인마다 보관소가 따로라 같이 넘긴다 */
-  async function notesCampOf() {
-    try {
-      const c = window.OM_NOTES && window.OM_NOTES.linked ? await window.OM_NOTES.linked() : null;
-      return c ? { camp: c.id, name: c.name || '' } : { camp: '', name: '' };
-    } catch (e) {
-      return { camp: '', name: '' };
+  /* 01-03 망령 「특히 로그쪽에 어디 탭으로 보낼지라던지도」: 세션 노트 「로그」 탭의 폴더 목록 — GM 이 정리한 것(캠페인 설정 logLay), 없으면 정리기의 폴더.
+    웹툴에서 새로 만들어 보낸 폴더(로그 meta.box.add)는 GM 이 아직 정리를 저장하지 않았어도 보인다(노트 logs_ui.js lay 와 같은 셈) */
+  async function logFoldersOf(camp) {
+    const lay = (camp.data || {}).logLay || {};
+    let out = Array.isArray(lay.folders) ? lay.folders : null;
+    if (!out) {
+      const tree = (await DBS().makerOne('mtlogmeta', 'tree:' + camp.id)) || (await DBS().makerOne('mtlogmeta', 'tree'));
+      out = ((tree && tree.data) || {}).folders || [];
     }
-  }
-  /* 로그 저장 창의 「로그 정리기로 ↗」: 이어진 캠페인을 알면 &camp= · &cn= 를 붙여 그 캠페인 보관소로 연다 */
-  function orgCampHref(m) {
-    const a = m.querySelector('#lg_org');
-    if (!a) return;
-    notesCampOf().then(nt => {
-      if (nt.camp) a.href += '&camp=' + encodeURIComponent(nt.camp) + '&cn=' + encodeURIComponent(nt.name);
-    });
+    out = out.map(f => ({ id: f.id, name: f.name }));
+    const gone = new Set(lay.un || []);
+    for (const r of await DBS().mtlogBoxes(camp.id)) {
+      if (r.box.add && !gone.has(r.id) && !out.some(f => f.id === r.box.id || f.name === r.box.name))
+        out.push({ id: r.box.id, name: r.box.name, add: 1 });
+    }
+    return out;
   }
   /* 12-07 망령 「PL 들은 정리기 따로 가지 말고 로그 저장이나 보내기 할 때 내 쪽으로 와야지」: 받은편지함(mtloginbox)에 둔 뒤 숨은 창으로 정리기를 열어
     (?inbox=…&auto=1) 그 한 건을 바로 GM 보관소(= 세션 노트 「로그」 탭)에 올린다. 안 되면(캠페인을 모름 · 시간 초과) 받은편지함에 남아 GM 이 받는다 */
@@ -79,36 +79,39 @@
       body: JSON.stringify({ messages: [{ topic: 'nt:' + camp, event: 'nt', payload }] })
     }).catch(() => {});
   }
-  /* 12-09 망령 「할거 해」(타임라인 검토 3): 로그 저장 창에 적은 「캠페인 안 날짜」 — 받은편지함 문서의 cdate 로 실려 가 정리기가 로그 meta.cdate 에 적고,
-    세션 노트 타임라인의 「아직 타임라인에 없는 로그」에서 그 날짜로 바로 더한다 */
-  let logCdate = '';
-  async function sendLogToOrganizer(html, title) {
-    const roomName = (ST.roomRow && ST.roomRow.name) || ST.room;
+  /* 로그 하나를 세션 노트 「로그」 탭으로. to = { camp, name, box, cdate }
+    12-09 망령 「할거 해」(타임라인 검토 3): cdate 「캠페인 안 날짜」 는 정리기가 로그 meta.cdate 에 적고 노트 타임라인이 읽는다.
+    01-03: box { id, name, add } 는 넣을 폴더 — meta.box 로 실려 가 노트가 그 폴더에 보여 준다(add = 여기서 새로 만든 폴더) */
+  async function sendLogToNotes(html, title, to) {
     const id = `${ST.room}-${Date.now().toString(36)}`;
-    const nt = await notesCampOf();
     const data = {
       v: 1,
       title,
-      room: roomName,
+      room: (ST.roomRow && ST.roomRow.name) || ST.room,
       roomId: ST.room,
-      camp: nt.camp,
+      camp: to.camp,
       by: ST.name || '',
       at: Date.now(),
       size: html.length,
-      cdate: logCdate,
+      cdate: to.cdate || '',
+      box: to.box || null,
       html
     };
     try {
       await DBS().makerPut('mtloginbox', id, data);
     } catch (e) {
-      return toast('GM 보관소로 보내지 못했다: ' + e.message);
+      return { ok: false, lost: true, msg: e.message };
     }
-    toast('GM 보관소로 보내는 중…');
-    const r = await inboxAutoImport(id, nt);
-    if (!r.ok) pingNotesInbox(nt.camp, { t: 'mtinbox', id, title, by: ST.name || '' });
-    toast(
-      r.ok ? `GM 보관소에 올렸다 — ${nt.name || '세션 노트'} 「로그」 탭에 떴다` : `GM 받은편지함에 남겼다 (${r.msg}) — GM 이 받으면 노트에 올라간다`
-    );
+    const r = await inboxAutoImport(id, to);
+    if (!r.ok) pingNotesInbox(to.camp, { t: 'mtinbox', id, title, by: ST.name || '' });
+    return r;
+  }
+  function sentWord(results, to) {
+    const bad = results.find(r => !r.ok);
+    if (bad && bad.lost) return '세션 노트로 보내지 못했다: ' + bad.msg;
+    if (bad) return `GM 받은편지함에 남겼다 (${bad.msg}) — GM 이 받으면 노트에 올라간다`;
+    const many = results.length > 1 ? ` ${results.length}개를` : '';
+    return `「${to.name || '세션 노트'}」 로그 탭${to.box ? `의 「${to.box.name}」 폴더` : ''}에${many} 올렸다`;
   }
   function logSaveCfg() {
     const d = {
@@ -129,13 +132,16 @@
       pav: 36,
       pshape: 'round',
       pside: 'left',
-      orgup: ST.role === 'seat' ? 1 : 0
+      fmt: 'html'
     };
     let c = d;
     try {
       c = Object.assign(d, JSON.parse(localStorage.getItem(LOGSAVE_KEY) || '{}'));
     } catch (e) {}
     if (!['off', 'with', 'only'].includes(c.oocm)) c.oocm = c.ooc ? 'with' : 'off';
+    if (!['all', 'sec', 'real', 'game'].includes(c.rng)) c.rng = 'all';
+    /* 예전 칸 orgup(「저장하면서 GM 보관소로도」) → 보낼 곳. PL 은 처음부터 둘 다 */
+    if (!['file', 'note', 'both'].includes(c.dest)) c.dest = (c.orgup == null ? ST.role === 'seat' : c.orgup) ? 'both' : 'file';
     return c;
   }
   /* 12-04 망령 「로그 뽑을 때 표정 변경이랑 감정 연출 눌렀던 정보도 단어로나마」: 줄마다 「표정: 웃음 · 감정: 놀람」 낱말.
@@ -413,4 +419,36 @@
       if (k === 'whisper') return c.whisper;
       return c.battle;
     });
+  }
+  /* TXT 로 저장할 글 */
+  function buildLogTxt(rows, c) {
+    const FX = logFx();
+    const at = r => {
+      const d = new Date(r.at);
+      return isNaN(d) ? '' : `${realDay(r)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    };
+    const line = r => {
+      const d = r.data || {};
+      const k = logKind(r);
+      const who = k === 'whisper' ? `${r.who} → ${d.toName || d.to || ''}` : chatName(r);
+      const fx = c.fx && k === 'chat' ? FX(r) : [];
+      const fxt = fx.length ? `(${fx.join(' · ')}) ` : '';
+      if (d.mk) return fxt ? `[${at(r)}] ${who ? who + ': ' : ''}${fxt.trim()}` : '';
+      const t = d.clear ? '무대를 비웠다' : String(d.t || '') + (d.img ? ' [그림] ' + d.img : '') + (isBgmRow(r) ? ' ' + d.bgm.src : '');
+      if (!t.trim()) return '';
+      const tag = (isOoc(r) && c.oocm !== 'only' ? '[잡담] ' : '') + (k === 'sms' ? '[문자] ' : k === 'whisper' ? '[귓속말] ' : '');
+      return `[${at(r)}] ${tag}${who ? who + ': ' : ''}${fxt}${t}`;
+    };
+    return '\ufeff' + rows.map(line).filter(Boolean).join('\n');
+  }
+  function saveBlob(text, type, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 2000);
   }

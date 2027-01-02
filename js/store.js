@@ -430,6 +430,17 @@ window.OM_STORE = (() => {
     if (r.error) throw err(r.error);
     return r.data || null;
   }
+  /* 01-03 망령 「로그쪽에 어디 탭으로 보낼지라던지도」: 그 캠페인 보관소 로그에 적혀 온 새 폴더들(meta.box.add) — 본문은 받지 않는다 */
+  async function mtlogBoxes(camp) {
+    const r = await sb()
+      .from(cfg().makerTable || 'docs')
+      .select('id,box:data->meta->box')
+      .eq('kind', 'mtlog')
+      .eq('data->>camp', camp)
+      .not('data->meta->box', 'is', null);
+    if (r.error) throw err(r.error);
+    return (r.data || []).filter(x => x.box && x.box.id);
+  }
   async function makerPut(kind, id, data) {
     const r = await sb()
       .from(cfg().makerTable || 'docs')
@@ -796,6 +807,7 @@ window.OM_STORE = (() => {
     makerParty,
     makerStamps,
     makerOne,
-    makerPut
+    makerPut,
+    mtlogBoxes
   };
 })();
