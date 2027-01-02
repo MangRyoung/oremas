@@ -74,7 +74,7 @@
         .filter(Boolean)
         .map(x => JSON.parse(JSON.stringify(x)));
       /* 10-31 망령 「『와일드』 ×1.25 가 웹툴에서 사라진다」: prepMon 이 mod 를 비우니 배율은 포텐셜로만 건다 — 야생 시트에 『와일드』 · 『와일드 보스』 포텐셜이 없으면 붙인다 */
-      /* 11-04 망령 경계도 단계(노트 27): 던전 조우면 경계도 70 이상 야생 Lv +5 · 50 이상 보스방 Lv +5 — 레벨을 올리고 실수치를 다시 셈 */
+      /* 11-04 망령 경계도 단계(노트 27): 던전 조우면 경계도 단계만큼(dg_alrule.js) — 레벨을 올리고 실수치를 다시 셈 */
       if (side === 'right' && ALF > 0)
         ms.forEach(m => {
           const S = window.OM_STATS;

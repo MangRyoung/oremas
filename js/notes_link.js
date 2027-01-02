@@ -636,7 +636,7 @@ window.OM_NOTES = (() => {
     }
     return (h >>> 0).toString(36) + '.' + s.length.toString(36);
   };
-  const DGTOP = ['n', 'st', 'o', 'a', 'wn', 'noal'],
+  const DGTOP = ['n', 'st', 'o', 'a', 'wn', 'noal', 'alr'],
     DGR = ['n', 't', 'x', 'y', 'm', 'b', 'sk', 'rk', 'rmany', 'cl', 'e', 'eh', 'w'],
     /* 11-16 w = 야생 시트 설계 (노트가 제작기 「던전」 탭에서 받은 것) */ DGMETA = ['r', 'l', 'nt', 'ntC', 'ntAt', 'ntH'];
   function dgCore(d) {
@@ -667,6 +667,26 @@ window.OM_NOTES = (() => {
     }
     return { camp: L.id, secret, name: L.name };
   }
+  /* 01-03 망령 「경계도 … 세션 노트 쪽에서도 관련 설정 건들기 쉽게」: 모든 던전에 거는 경계도 규칙은 캠페인 설정의 alr(글 한 줄 — dg_alrule.js).
+     getAlr = 지금 글(이어진 캠페인이 없으면 null), putAlr = 적고 그 글을 돌려준다(못 적으면 null — 이 방에만 남는다) */
+  async function getAlr() {
+    const L = await linked(true);
+    return L ? String((L.data || {}).alr || '') : null;
+  }
+  async function putAlr(own) {
+    const L = await linked();
+    const secret = L && secOf(L.id);
+    if (!secret) return null;
+    const text = own ? JSON.stringify(own) : '';
+    try {
+      await S().ntCampPatch(L.id, secret, { alr: text || null });
+      L.data = Object.assign({}, L.data, { alr: text });
+      return text;
+    } catch (e) {
+      A().toast('세션 노트에는 못 적었다: ' + e.message);
+      return null;
+    }
+  }
   function dgFromNotes(nd) {
     const d = nd.data || {};
     const r = {};
@@ -676,7 +696,7 @@ window.OM_NOTES = (() => {
       r[id] = o;
     }
     const o = { n: d.n || '', st: d.st, r, l: Object.assign({}, d.l || {}) };
-    for (const k of ['o', 'a', 'wn', 'noal', 'mq']) if (d[k] != null && d[k] !== '') o[k] = d[k];
+    for (const k of ['o', 'a', 'wn', 'noal', 'alr', 'mq']) if (d[k] != null && d[k] !== '') o[k] = d[k];
     if (d.src && d.src.tier) o.gen = { tier: d.src.tier, seed: d.src.seed, theme: d.src.theme };
     return o;
   }
@@ -2146,6 +2166,8 @@ window.OM_NOTES = (() => {
     pick,
     NOTES_URL,
     linked,
+    getAlr,
+    putAlr,
     menu,
     afterOpen,
     topBtn,

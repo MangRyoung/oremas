@@ -205,6 +205,7 @@
               (pp.pimm ? ' <span style="color:var(--ok)">· 추격 무시</span>' : '') +
               (xx.move !== 'switch' && (pp.ut || isUturn(MVS(mm)[+xx.move], mm)) ? ' <span style="color:var(--yel2)">· 유턴</span>' : '');
             if (xx.move === 'switch') return `${mm.name}: 교대 → ${monName(b, xx.switch) || '?'}${tail}`;
+            if (isWary(b, mm)) return `${mm.name}: <b>『경계』</b> (행동 없음)${tail}`;
             if (xx.move === '' || xx.move == null) return `${mm.name}: <span class="warn">행동 없음</span>${tail}`;
             const mv = MVS(mm)[+xx.move];
             return `${mm.name}: <b>${mv ? esc(mv.name) : '?'}</b>${xx.targets.length ? ' → ' + xx.targets.map(sl => slotName(b, sl)).join(', ') : ' <span class="warn">대상 없음</span>'}${tail}`;
@@ -219,7 +220,7 @@
       .map(mm => {
         const xx = cur.mons[mm.id];
         const mv = xx.move !== '' && xx.move !== 'switch' ? MVS(mm)[+xx.move] : null;
-        return `<div class="tab2 ${mm.id === m.id ? 'on' : ''}" data-ctab="${mm.id}"><div class="pic" style="${mm.image ? `background-image:url('${cssu(mm.image)}')` : ''}"></div><div><b>${esc(mm.name)}</b><small>${xx.move === 'switch' ? '교대 → ' + esc(monName(b, xx.switch) || '?') : mv ? esc(mv.name) : '미정'}</small></div></div>`;
+        return `<div class="tab2 ${mm.id === m.id ? 'on' : ''}" data-ctab="${mm.id}"><div class="pic" style="${mm.image ? `background-image:url('${cssu(mm.image)}')` : ''}"></div><div><b>${esc(mm.name)}</b><small>${xx.move === 'switch' ? '교대 → ' + esc(monName(b, xx.switch) || '?') : mv ? esc(mv.name) : isWary(b, mm) ? '『경계』' : '미정'}</small></div></div>`;
       })
       .join('')}</div>
     <div class="pane ${locked ? 'ro' : ''}">
@@ -236,7 +237,7 @@
      }${
        isSwitch
          ? `<div class="pg">${bench.length ? bench.map(bm => `<div class="pc ${x.switch === bm.id ? 'on' : ''}" data-sw="${bm.id}"><div class="pic" style="${bm.image ? `background-image:url('${cssu(bm.image)}')` : ''}"></div><div><b>${esc(bm.name)}</b><div class="small dim">${bm.hp.cur}/${bm.hp.max}</div></div></div>`).join('') : '<div class="dim small">교대할 포켓몬이 없다</div>'}</div>`
-         : `${misagA1(b, m) ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">⚠ ${esc(misagA1(b, m))} — 이번 턴은 기술 · 포텐셜을 쓸 수 없다 (행동 순서에서 저절로 건너뛴다 · 교대는 된다)</div>` : ''}${(() => {
+         : `${noActHTML(b, m)}${(() => {
              const o = misagA2Off(b, m);
              return o
                ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">⚠ 각성체 대가 A-2 — ${esc(mainOffText(o.aw))} 아군의 역할이 전부 무효</div>`
@@ -246,7 +247,7 @@
                ? ''
                : `<div class="mvg">${sealMark(m, MVS(m))
                    .map((mv, i) => moveCard(mv, i, String(x.move) === String(i), `data-mv="${i}"`))
-                   .join('')}</div>`
+                   .join('')}${waryCard(b, m)}</div>`
            }${mvSel ? `<div class="mef">${esc(mvSel.eff || '')}${mvSel.tag && mvSel.tag !== '-' ? ` <span class="dim">[${esc(mvSel.tag)}]</span>` : ''}</div>` : ''}${mvSel ? veilRowHTML(x) : ''}
       ${
         mvSel
@@ -508,6 +509,7 @@
         return true;
       }; /* 10-26 망령: 4식 · 6령은 트레이너당 한 턴에 종류별 하나 */
       bindPreOrders(blk, tid);
+      bindWary(blk);
       blk.querySelectorAll('[data-ord]').forEach(
         el =>
           (el.onclick = () => {

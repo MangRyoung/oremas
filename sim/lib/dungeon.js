@@ -1220,13 +1220,16 @@ async function run(W, dg, parties, opt) {
   const pend = { fights: [], restDown: 0, foeLv: 0, bossLv: 0, al: +adj.al0 || 0 };
   const alTrack = { n: 0, lo: 0, mid: 0, hi: 0, boss: null, max: 0 };
   /* 경계도 (웹툴 던전 탭과 같은 단계): 30 이상 → 야생 Lv +al30, 70 이상 → +al70, 100 → 자동 실패 */
-  const alLv = () => (pend.al >= 70 ? +adj.al70 || 0 : pend.al >= 30 ? +adj.al30 || 0 : 0);
+  /* 01-03 방에서 가져온 던전은 그 방의 경계도 규칙(adj.alRule — 웹툴 dg_alrule.js)대로 */
+  const alLv = () => (adj.alRule ? RD.AR.foeLv(adj.alRule, pend.al) : pend.al >= 70 ? +adj.al70 || 0 : pend.al >= 30 ? +adj.al30 || 0 : 0);
   /* 11-04 06:46 망령 「50 이상으로 보스레벨 +5, 70 이상으로 추가로 야생 레벨 +5」: adj.alB50 = 경계도 50 이상이면 보스방 Lv + · adj.alB70 = 70 이상이면 보스방에 더 + (기본 0) — 보스방 레벨은 alLv 에 더한다 */
   const alBoss = () =>
-    Math.max(
-      0,
-      (pend.al >= 50 ? +adj.alB50 || 0 : 0) + (pend.al >= 70 ? +adj.alB70 || 0 : 0) - (pend.trace ? 5 : 0)
-    ); /* 11-05 「보스의 흔적」: 한 단계(5) 내림 */
+    adj.alRule
+      ? RD.AR.foeLv(adj.alRule, pend.al, true, pend.trace) - alLv()
+      : Math.max(
+          0,
+          (pend.al >= 50 ? +adj.alB50 || 0 : 0) + (pend.al >= 70 ? +adj.alB70 || 0 : 0) - (pend.trace ? 5 : 0)
+        ); /* 11-05 「보스의 흔적」: 한 단계(5) 내림 */
   /* 조우 */
   const doBattle = async (room, enc) => {
     let wild;
@@ -1481,7 +1484,7 @@ async function run(W, dg, parties, opt) {
     }
     /* 11-04 06:54 망령 「30 이하일 때 보너스는 배틀보다 회복 단계를 올려 주자」 (adj.alLowRest 1): 경계도 30 미만이면 휴식 한 단계 위(숨돌리기 → 짧은 → 중간) */ if (
       +adj.alLowRest &&
-      pend.al < 30
+      (adj.alRule ? adj.alRule.lv[RD.AR.lvOf(adj.alRule, pend.al)].calm : pend.al < 30)
     ) {
       const UP = { breath: 'short', short: 'mid' };
       if (UP[kind]) {

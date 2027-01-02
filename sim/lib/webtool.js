@@ -271,6 +271,10 @@ function load(W) {
   const script = new vm.Script(src, { filename: file });
   H.get = n => W.__BUI_GET(n);
   const NAMES = [
+    'wxTerrPow',
+    'ownPow',
+    'tgtPow',
+    'withPow',
     'nextQ',
     'tgtMon',
     'redirectOf',

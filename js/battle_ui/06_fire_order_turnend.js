@@ -290,6 +290,7 @@
     answerAsks().catch(e => console.warn('asks', e));
     if (b.endq && b.endq.step) endAdvance();
     autoWatch(b);
+    waryWatch(b).catch(e => console.warn('경계', e));
     autoAdvance();
   }
   /* ----- 4식 6령 발동 창 (맵툴 order_mgr / order_run): 선행 발동 · 임의 발동 · 강제 ----- */
@@ -3243,6 +3244,7 @@
         } else if (m.a1Lock && +m.a1Lock.t <= T + 1 && !(+m.a1Lock.t === T + 1)) delete m.a1Lock;
       }
     }
+    waryEnd(b, lines);
     b.field = f;
     b.cmds = {};
     b.order = [];
@@ -3270,6 +3272,7 @@
       'battle',
       seq.length ? { seq } : undefined
     );
+    await waryWatch(ctx().b);
     if (pcMids.length) await phaseReact(pcMids);
   }
 

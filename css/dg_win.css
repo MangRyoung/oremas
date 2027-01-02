@@ -351,6 +351,9 @@ html:not(#_) .dgal .dgal-now>b{font-size:46px;line-height:1;color:var(--lc)}
 html:not(#_) .dgal .dgal-now>b small{font-size:20px}
 html:not(#_) .dgal .dgal-now strong{font-size:17px}
 html:not(#_) .dgal .dgal-now p{font-size:13.5px;color:var(--fg2)}
+html:not(#_) .dgal .dgal-tabs{display:flex;flex-wrap:wrap;gap:6px}
+html:not(#_) .dgal .dgal-tabs button{min-height:36px;padding:0 14px;border:1px solid var(--edge);border-radius:999px;background:transparent;color:var(--fg);font-family:inherit;font-size:13.5px;cursor:pointer}
+html:not(#_) .dgal .dgal-tabs button[aria-pressed=true]{background:var(--fg);color:var(--bg,#111);border-color:var(--fg)}
 html:not(#_) .dgal .dgal-bar{position:relative;height:12px;margin-bottom:20px;border-radius:6px;background:var(--edge)}
 html:not(#_) .dgal .dgal-bar>span{display:block;height:100%;border-radius:6px;background:var(--lc);transition:width .3s}
 html:not(#_) .dgal .dgal-bar>i{position:absolute;top:0;width:2px;height:16px;background:var(--fg2)}

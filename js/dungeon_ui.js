@@ -67,27 +67,11 @@ window.OM_DG_UI = (() => {
     boss: { k: '심층부', en: 'DEPTHS', ic: '♛', c: '#ff2a6d', h: 30, r: '던전의 주인이 기다리는 곳. 결전이 벌어진다.' }
   };
   const TORDER = Object.keys(TY);
-  /* 11-04 망령 경계도 개편 (노트 27): 30~70 사이를 오가게 — 들어설 때 30 · 처음 들어가는 방마다 +5 · 휴식 −10. 단계: 30 미만 = 휴식 한 단계 위 · 50 이상 = 보스방 Lv +5 · 70 이상 = 야생 Lv +5(보스 합 +10) · 100 = 퇴출 */
-  const AL0 = 30,
-    AL_ROOM = 5,
-    AL_REST = -10;
-  const LV = [
-    [0, '고요', 'QUIET', '기척이 없다. 숨돌리기의 HP 회복이 일행 전원이 된다.'],
-    [30, '경계', 'ALERT', '무언가 낌새를 챘다.'],
-    [50, '주목', 'WATCHED', '깊은 곳의 주인이 눈치챘다. 보스방 Lv +5.'],
-    [70, '위험', 'DANGER', '던전 전체가 경계 태세다. 야생 Lv +5 (보스방은 +10).'],
-    [100, '퇴출', 'LOCKDOWN', '더 버틸 수 없다! 일행은 던전 밖으로 밀려난다.']
-  ];
-  /* GM 이 손으로 올리고 내리는 눈금: [값, 단추 글, 채팅에 남는 까닭] */
-  const AL_STEPS = [
-    [20, '발각', '발각'],
-    [10, '소란', '소란·도주'],
-    [5, '', ''],
-    [-5, '', ''],
-    [-10, '몰래', '몰래 통과']
-  ];
-  const lvOf = a => LV.reduce((r, l, i) => (a >= l[0] ? i : r), 0);
-  const LVC = ['#3ee0a1', '#ffd84a', '#ffb02e', '#ff7a2f', '#ff2a3d'];
+  /* 01-03 망령 「단계마다 달라지는 것이랑 오르내리는 때, 수치는 편집 좀 쉽게」: 경계도 숫자 · 단계는 dg_alrule.js 한 벌.
+     모든 던전에 거는 것(dg.alr) 위에 그 던전의 것(d.alr)을 겹친다 */
+  const AR = window.OM_ALRULE;
+  const alRule = d => AR.of(D0().alr, d && d.alr);
+  const LVC = AR.COLORS;
   const DG = {
     prev: null,
     sel: '',
@@ -883,8 +867,9 @@ window.OM_DG_UI = (() => {
     const room = R(d)[d.at],
       t = ty(room && room.t),
       al = clamp(+d.al || 0, 0, 100),
-      lv = lvOf(al);
-    return `${room ? `<div class="dg-loc"><span>${H(t.en)}</span><b>${H(room.n || t.k)}</b></div><div class="dg-type" style="--c:${t.c}">${t.ic} ${H(t.k)} · ${H(d.n || '이름 없는 던전')}</div>` : ''}${alOn(d) ? `<div class="dg-meter lv${lv}" style="--p:${al / 100}" role="button" tabindex="0" data-rpdg="act" data-a="alwin" ${say('경계도', gm() ? '눌러서 경계도를 올리고 내리거나 규칙을 본다.' : '눌러서 단계마다 달라지는 것과 규칙을 본다.')}><small>SECURITY</small><b>${al}<em>%</em></b><i></i><span>${LV[lv][1]} · ${LV[lv][2]}</span></div>${lv === 3 && lockBig ? '<div class="dg-lock"><strong>LOCKDOWN</strong><span>강제 퇴출</span></div>' : ''}` : ''}`;
+      rule = alRule(d),
+      lv = AR.lvOf(rule, al);
+    return `${room ? `<div class="dg-loc"><span>${H(t.en)}</span><b>${H(room.n || t.k)}</b></div><div class="dg-type" style="--c:${t.c}">${t.ic} ${H(t.k)} · ${H(d.n || '이름 없는 던전')}</div>` : ''}${alOn(d) ? `<div class="dg-meter lv${lv}" style="--p:${al / 100}" role="button" tabindex="0" data-rpdg="act" data-a="alwin" ${say('경계도', gm() ? '눌러서 경계도를 올리고 내리거나 규칙을 본다.' : '눌러서 단계마다 달라지는 것과 규칙을 본다.')}><small>SECURITY</small><b>${al}<em>%</em></b><i></i><span>${H(rule.lv[lv].name)} · ${rule.lv[lv].en}</span></div>${lv === 3 && lockBig ? '<div class="dg-lock"><strong>LOCKDOWN</strong><span>강제 퇴출</span></div>' : ''}` : ''}`;
   }
   /* RP 무대 왼쪽 위: 장소 · 경계도 + 야생 기척 + PT 현황 (접기) */
   const ptMin = () => {
@@ -1032,7 +1017,7 @@ window.OM_DG_UI = (() => {
       d.at = s || '';
     }
     const al = clamp(+d.al || 0, 0, 100),
-      lv = lvOf(al);
+      lv = AR.lvOf(alRule(d), al);
     if (!DG.sel || !rs[DG.sel] || (!isGm && !rs[DG.sel].s && DG.sel !== d.at)) DG.sel = d.at;
     paintFrame($('#dgStage .dg-planes', el), d, DG);
     {
@@ -1472,6 +1457,12 @@ window.OM_DG_UI = (() => {
     · 고요(경계도 30 미만): 숨돌리기의 HP 회복이 트레이너마다 1체 → 전원 1/4 (예전 「한 단계 위」 대신)
     · 「붕대와 진통제」(d.revHalf = {tid, f}): 숨돌리기에서 일어나는 빈사 포켓몬 1체를 HP f 로 — 빈사가 없으면 다음 숨돌리기까지 남김
     · 옛 「비상식량」 restUp 표시는 지운다 (비상식량은 이제 트레이너 부상 → 건강) */
+  /* 지금 단계가 「숨돌리기 HP 회복을 일행 전원에게」면 그 단계 이름, 아니면 '' */
+  const calmAt = (d, al) => {
+    const rule = alRule(d);
+    const level = rule.lv[AR.lvOf(rule, al)];
+    return level.calm ? level.name : '';
+  };
   async function restGo(d, rk, ids, by) {
     const K = SKU();
     if (!K || !K.applyRest) return;
@@ -1479,9 +1470,10 @@ window.OM_DG_UI = (() => {
     const dd = cur() || d;
     const opt = { by, did: d.id };
     const a0 = clamp(+dd.al || 0, 0, 100);
-    if (rk === 'breath' && alOn(d) && a0 < 30) {
+    const calm = alOn(d) && calmAt(dd, a0);
+    if (rk === 'breath' && calm) {
       opt.over = { hp_one: 0 };
-      opt.note = `경계도 ${a0}% — 고요: 숨돌리기 HP 회복이 일행 전원 1/4`;
+      opt.note = `경계도 ${a0}% — ${calm}: 숨돌리기 HP 회복이 일행 전원 1/4`;
     }
     const RH = dd.revHalf;
     if (RH && rk === 'breath') opt.revOne = { tid: RH.tid || '', f: RH.f || '3/4' };
@@ -1529,11 +1521,12 @@ window.OM_DG_UI = (() => {
       L = party(d);
     if (!L.length) return A().toast('쉴 일행이 없다');
     const al = alOn(d);
-    const calm = al && clamp(+d.al || 0, 0, 100) < 30;
+    const calm = al && calmAt(d, clamp(+d.al || 0, 0, 100));
+    const alRest = alRule(d).rest;
     const card = ([kind, name, sub]) => {
       const own = kind === k[0];
       const c = Object.assign(K.restCfg(kind), kind === 'breath' && calm ? { hp_one: 0 } : null);
-      const tail = al && kind !== 'long' ? `경계도 ${AL_REST}`.replace('-', '−') : '';
+      const tail = al && kind !== 'long' && alRest ? `경계도 ${AR.sgn(alRest)}` : '';
       return `<button type="button" class="dgrs-c${own ? ' on' : ''}" data-rk="${kind}"><b>${name}</b><small>${own ? '이 휴식처의 단계' : sub}</small><ul>${restLines(
         c
       )
@@ -1561,7 +1554,7 @@ window.OM_DG_UI = (() => {
             }
           }
           await restGo(d, rk, L, `${d.n || '던전'} · ${r.n || '세이프룸'}`);
-          if (alOn(d) && rk !== 'long') await alAdd(AL_REST, '휴식');
+          if (alOn(d) && rk !== 'long') await alAdd(alRest, '휴식');
           if (!r.rmany) await upd({ [P0(d.id) + 'r/' + rid + '/ru']: 1 });
         })
     );
@@ -1575,10 +1568,16 @@ window.OM_DG_UI = (() => {
     /* 01-02 망령 「던전 탭도 이런거 좀 다듬 어놓고」: 고른 방 칸을 맨 위에, 할 일은 그 내용 바로 옆 단추로, 자주 안 쓰는 것은 조용한 줄로 */
     const act = (a, v, txt, cls, more) =>
       `<button type="button" class="dgw-b sm${cls ? ' ' + cls : ''}" data-a="${a}" data-v="${H(v)}"${more || ''}>${txt}</button>`;
+    const rule = alRule(d);
     const alH = alOn(d)
-      ? `<div class="dgs-al" style="--p:${al / 100};--lc:${LVC[lv]}"><div><span>경계도</span><b>${al}%</b><em>${LV[lv][1]}</em></div><div class="dg-mini-meter"></div><p>${LV[lv][3]}</p>${
+      ? `<div class="dgs-al" style="--p:${al / 100};--lc:${LVC[lv]}"><div><span>경계도</span><b>${al}%</b><em>${H(rule.lv[lv].name)}</em></div><div class="dg-mini-meter"></div><p>${H(AR.levelText(rule, lv))}</p>${
           isGm
-            ? `<div class="dgs-alb">${AL_STEPS.map(([n, x, w]) => `<button type="button" data-a="al" data-v="${n}" data-w="${w}"><b>${sgn(n)}</b>${x ? `<small>${x}</small>` : ''}</button>`).join('')}</div>${lv === 3 ? act('kick', '', '강제 퇴출 처리 (던전에서 나가기)', 'bad') : ''}`
+            ? `<div class="dgs-alb">${AR.steps(rule)
+                .map(
+                  ([n, x, w]) =>
+                    `<button type="button" data-a="al" data-v="${n}" data-w="${w}"><b>${sgn(n)}</b>${x ? `<small>${x}</small>` : ''}</button>`
+                )
+                .join('')}</div>${lv === 3 ? act('kick', '', '강제 퇴출 처리 (던전에서 나가기)', 'bad') : ''}`
             : ''
         }</div>`
       : '';
@@ -1723,9 +1722,11 @@ window.OM_DG_UI = (() => {
       return;
     }
     if (s.mode === 'dungeon' && alOn(d)) {
-      const a = lvOf(p.al),
-        b = lvOf(s.al);
-      if (b > a) cut('SECURITY', b === 4 ? '강제 퇴출' : '경계도 ' + LV[b][1], `${s.al}% · ${LV[b][3]}`, b === 4 ? 'lock' : 'warn');
+      const rule = alRule(d),
+        a = AR.lvOf(rule, p.al),
+        b = AR.lvOf(rule, s.al);
+      if (b > a)
+        cut('SECURITY', b === 4 ? '강제 퇴출' : '경계도 ' + rule.lv[b].name, `${s.al}% · ${AR.levelText(rule, b)}`, b === 4 ? 'lock' : 'warn');
     }
   }
   const typingInModal = () => {
@@ -1838,7 +1839,7 @@ window.OM_DG_UI = (() => {
           if (d.guide) {
             await upd({ [p + 'guide']: null });
             notice(`[${d.n || '던전'}] 🗝 길잡이 표식 — 경계도가 오르지 않았다`);
-          } else await alAdd(AL_ROOM, '새 방');
+          } else await alAdd(alRule(d).room, '새 방');
         }
         if (first) await gimEvent('room', { rid: v });
         await gimEvent('move', { rid: v });
@@ -1885,8 +1886,9 @@ window.OM_DG_UI = (() => {
       const r = R(d)[d.at] || {},
         head = `[${d.n || '던전'} · ${r.n || ty(r.t).k}] `;
       if (v === 'spot') {
-        const after = clamp((+d.al || 0) + 10, 0, 100);
-        if (await upd({ [P0(d.id) + 'al']: after })) notice(head + `⚠ 들켰다! 경계도 +10 → ${after}%`);
+        const spot = alRule(d).spot;
+        const after = clamp((+d.al || 0) + spot, 0, 100);
+        if (await upd({ [P0(d.id) + 'al']: after })) notice(head + `⚠ 들켰다! 경계도 ${AR.sgn(spot)} → ${after}%`);
         return;
       }
       if (v === 'wild') return startEnc(d);
@@ -2349,6 +2351,10 @@ window.OM_DG_UI = (() => {
     const wn = Math.round(+src.wn);
     if (wn >= 1 && wn <= 3 && wn !== 2) d.wn = wn;
     if (+src.noal) d.noal = 1;
+    {
+      const alr = AR.clean(src.alr);
+      if (alr) d.alr = alr;
+    }
     for (const f of ['aw', 'alo']) if (src[f] != null && src[f] !== '' && Number.isFinite(+src[f])) d[f] = clamp(Math.round(+src[f]), -100, 100);
     {
       const RU = (src.gen && src.gen.rules) || {};
@@ -2497,7 +2503,8 @@ window.OM_DG_UI = (() => {
       r[id] = o;
     }
     const o = { n: d.n || '', st: d.st, r, l: Object.assign({}, d.l || {}) };
-    for (const f of ['o', 'a', 'd', 'wn', 'noal', 'src', 'aw', 'alo', 'gim', 'mq', 'depth', 'fe']) if (d[f] != null && d[f] !== '') o[f] = d[f];
+    for (const f of ['o', 'a', 'd', 'wn', 'noal', 'alr', 'src', 'aw', 'alo', 'gim', 'mq', 'depth', 'fe'])
+      if (d[f] != null && d[f] !== '') o[f] = d[f];
     return o;
   } /* 10-31: 야생 시트도 w 로 같이 내보낸다 */
   async function dgImport(txt) {
@@ -2631,7 +2638,7 @@ window.OM_DG_UI = (() => {
    <textarea id="dgExpTxt" rows="12" readonly spellcheck="false" style="width:100%;font-family:ui-monospace,monospace;font-size:12px">${H(JSON.stringify(dgOut(d), null, 1))}</textarea>
    <div class="dg-acts"><span class="sp"></span><button class="btn sm ghost" data-e="exp">닫기</button><button class="btn sm pri" data-e="expcopy">복사</button></div></div>`
       );
-    const info = `<div class="dg-ed-meta"><label>이름<input data-dgm="n" value="${H(d.n || '')}"></label><label>주인 (던전을 만든 인물 · 보스)<input data-dgm="o" value="${H(d.o || '')}"></label><label>테마<input data-dgm="a" value="${H(d.a || '')}" placeholder="예: 안개 · 폐허"></label><label>기한<input data-dgm="d" value="${H(d.d || '')}" placeholder="예: 7세션까지"></label><label>동행 포켓몬 수 (트레이너마다)<select data-dgx="wn">${[1, 2, 3].map(n => `<option value="${n}" ${WN(d) === n ? 'selected' : ''}>${n}체</option>`).join('')}</select></label><label class="dg-chk"><input type="checkbox" data-dgx="al" ${alOn(d) ? 'checked' : ''}> 경계도 쓰기 <small>(들어설 때 30 · 새 방 +5 · 휴식 −10 · 끄면 숨김)</small></label></div>`;
+    const info = `<div class="dg-ed-meta"><label>이름<input data-dgm="n" value="${H(d.n || '')}"></label><label>주인 (던전을 만든 인물 · 보스)<input data-dgm="o" value="${H(d.o || '')}"></label><label>테마<input data-dgm="a" value="${H(d.a || '')}" placeholder="예: 안개 · 폐허"></label><label>기한<input data-dgm="d" value="${H(d.d || '')}" placeholder="예: 7세션까지"></label><label>동행 포켓몬 수 (트레이너마다)<select data-dgx="wn">${[1, 2, 3].map(n => `<option value="${n}" ${WN(d) === n ? 'selected' : ''}>${n}체</option>`).join('')}</select></label><label class="dg-chk"><input type="checkbox" data-dgx="al" ${alOn(d) ? 'checked' : ''}> 경계도 쓰기 <small>(들어설 때 ${alRule(d).start} · 새 방 ${AR.whenText(alRule(d), 'room')} · 휴식 ${AR.whenText(alRule(d), 'rest')} · 끄면 숨김)</small></label>${alOn(d) ? `<button type="button" class="btn sm" data-dgalr>경계도 수치${AR.count(d.alr) ? ` · 이 던전만 ${AR.count(d.alr)}칸` : ''}</button>` : ''}</div>`;
     const tool = `<div class="dg-acts" style="margin:0 0 8px"><button class="btn sm ${DG.edMode === 'move' ? 'pri' : ''}" data-e="mode" data-v="move">✥ 배치 · 이동</button><button class="btn sm ${DG.edMode === 'link' ? 'pri' : ''}" data-e="mode" data-v="link">⟷ 통로 연결</button></div>`;
     const sideHTML = r
       ? `<div class="dg-ed-side"><b style="font-size:15px">${t.ic} 방 편집</b><label>이름<input data-dgr="n" value="${H(r.n || '')}"></label><label>종류<select data-dgr="t">${TORDER.map(k => `<option value="${k}" ${k === (r.t in TY ? r.t : 'room') ? 'selected' : ''}>${TY[k].ic} ${TY[k].k}</option>`).join('')}</select></label><p class="dg-help" style="margin:0">${t.r}</p><label>GM 메모 (GM 화면에만)<textarea data-dgr="m" rows="3">${H(r.m || '')}</textarea></label>
@@ -2803,6 +2810,8 @@ window.OM_DG_UI = (() => {
         );
     } /* 11-16 필드 효과 */
     {
+      const alr = box.querySelector('[data-dgalr]');
+      if (alr) alr.onclick = () => alOpen(DG.ed);
       const gb = box.querySelector('[data-dggo]');
       if (gb)
         gb.onclick = () => {
@@ -3637,12 +3646,27 @@ window.OM_DG_UI = (() => {
   /* 10-31 망령 개수: 「9. 결과 정리를 했는데도 『결과 정리 먼저』」 — battle.resultAt(battle_ui 결과 정리)로 이미 했는지 본다.
     「4. 배틀 승/패 경계도를 전투마다」 — 방 r.aw(이김) · r.alo(짐), 없으면 던전 d.aw · d.alo. 이김/짐/올리지 않음을 고르고 수치를 고칠 수 있다.
     「4식 · 6령」 · 【N/시】 — 배틀에서 쓴 횟수(배틀 쪽 사본)를 시트에 돌려 적고(app carryOps) 배틀을 done 으로 (파티 현황 · 체크 · 휴식이 시트 쪽을 본다) */
-  /* 10-31 망령 「예전 던전도 지면 +10」: 방 값 → 던전 값 → 시뮬 자동 생성 던전(d.src)이면 시뮬 규칙 기본값(이기면 +5 · 보스방 0 · 지면 +10) → 0 */
+  /* 10-31 망령 「예전 던전도 지면 +10」: 방 값 → 던전 값 → 시뮬 자동 생성 던전(d.src)이면 시뮬 규칙 기본값(이기면 +5 · 보스방 0 · 지면 +10) → 0. 01-03: 경계도 규칙에 적은 값이 있으면 던전 값보다 먼저 */
   const isAuto = d => !!(d && d.src && (d.src.tier || d.src.seed));
-  const awOf = (d, r) => r.aw ?? (r.t === 'boss' ? 0 : (d.aw ?? (isAuto(d) ? 5 : 0))),
-    aloOf = (d, r) => r.alo ?? d.alo ?? (isAuto(d) ? 10 : 0);
+  const awOf = (d, r) => r.aw ?? (r.t === 'boss' ? 0 : (alRule(d).win ?? d.aw ?? (isAuto(d) ? 5 : 0))),
+    aloOf = (d, r) => r.alo ?? alRule(d).lose ?? d.alo ?? (isAuto(d) ? 10 : 0);
+  /* 경계도 규칙 저장: 이 던전만(d.alr) 또는 모든 던전(dg.alr — 이어 둔 세션 노트 캠페인 설정에도 같이 적는다) */
+  async function alSave(where, own, did) {
+    if (where === 'one') return upd({ [P0(did) + 'alr']: own });
+    const N = window.OM_NOTES;
+    const sent = N && N.putAlr ? await N.putAlr(own) : null;
+    return upd(sent == null ? { alr: own } : { alr: own, alrNt: sent });
+  }
+  /* 세션 노트 설정에서 「모든 던전」 규칙을 고쳤으면 받아 온다 — 지난번에 본 글(alrNt)과 달라졌을 때만 쓴다 */
+  async function alPull() {
+    const N = window.OM_NOTES;
+    if (!gm() || !N || !N.getAlr) return;
+    const text = await N.getAlr();
+    if (text == null || text === (D0().alrNt || '')) return;
+    await upd({ alr: AR.clean(text), alrNt: text });
+  }
   /* 경계도 창 (dg_alert.js) 에 넘기는 것 — 배틀 승패로 바뀌는 값은 방마다 달라 GM 만 본다 */
-  function alOpen() {
+  function alOpen(did) {
     const battle = d => {
       const r = R(d)[d.at] || {};
       const num = n => (n ? sgn(n) : '변화 없음');
@@ -3653,7 +3677,20 @@ window.OM_DG_UI = (() => {
           ]
         : [];
     };
-    window.OM_DGAL.open({ openWin, winHead, act, cur, gm, battle, lvOf, LV, LVC, STEPS: AL_STEPS, START: AL0, ROOM: AL_ROOM, REST: AL_REST });
+    const one = () => (all()[did] ? Object.assign({}, all()[did], { id: did }) : null);
+    window.OM_DGAL.open({
+      openWin,
+      winHead,
+      act,
+      cur: did ? one : cur,
+      edit: !!did,
+      gm,
+      battle,
+      rule: alRule,
+      common: () => D0().alr,
+      save: alSave
+    });
+    alPull();
   }
   function retOpen() {
     const d = cur(),
@@ -3763,19 +3800,21 @@ window.OM_DG_UI = (() => {
     if (!who) return false;
     const pt = ptMap(who);
     const p = P0(id);
+    await alPull();
+    const start = alRule(d).start;
     if (
       await upd({
         field: { mode: 'dungeon', did: id, t: Date.now() },
         [p + 'pt']: pt,
         [p + 'at']: s,
         [p + 'r/' + s + '/s']: 1,
-        [p + 'al']: alOn(d) ? AL0 : 0,
+        [p + 'al']: alOn(d) ? start : 0,
         ...(keep ? {} : { [p + 'restUp']: null, [p + 'bossDn']: null, [p + 'guide']: null })
       })
     ) {
       const T = RO().trainers || {};
       notice(
-        `⚔ 던전 진입 — ${d.n || '던전'}${from ? ' (' + from + ')' : ''}${alOn(d) ? ` · 경계도 ${AL0}%` : ''}\n일행: ${who.map(t => (T[t] || {}).name || t).join(' · ')}`
+        `⚔ 던전 진입 — ${d.n || '던전'}${from ? ' (' + from + ')' : ''}${alOn(d) ? ` · 경계도 ${start}%` : ''}\n일행: ${who.map(t => (T[t] || {}).name || t).join(' · ')}`
       );
       skStart(Object.assign({}, d, { pt }));
       return true;
@@ -3885,6 +3924,10 @@ window.OM_DG_UI = (() => {
       } catch (e) {}
     return `경계도 ${after > before ? '+' : ''}${after - before} → ${after}%`;
   }
+  /* 01-03 야생 기본 기술 『경계』 (battle_ui 044_wary.js): 턴 종료까지 버틴 마리마다 따로 굴려 올린다 */
+  async function waryUp(names) {
+    for (const name of names) if (cur()) await alAdd(AR.waryRoll(alRule(cur())), `${name} 『경계』`);
+  }
   /* 11-04: 조우 때 야생 Lv — 경계도 50 이상 보스방 +5 · 70 이상 +5 (app.js encounter 가 쓴다) */
   function alFoe(did, rid) {
     const d = all()[did];
@@ -3892,11 +3935,7 @@ window.OM_DG_UI = (() => {
     const a = clamp(+d.al || 0, 0, 100);
     const boss = (R(d)[rid] || {}).t === 'boss';
     const gx = d.gx || {};
-    return (
-      (alOn(d) ? Math.max(0, (a >= 70 ? 5 : 0) + (boss && a >= 50 ? 5 : 0) - (boss && d.bossDn && a >= 50 ? 5 : 0)) : 0) +
-      (+gx.foe || 0) +
-      (boss ? +gx.boss || 0 : 0)
-    );
+    return (alOn(d) ? AR.foeLv(alRule(d), a, boss, d.bossDn) : 0) + (+gx.foe || 0) + (boss ? +gx.boss || 0 : 0);
   }
   /* 예전에 가져온 야생 시트에 던전 표시(wdg)를 단다 — GM 화면에서 한 번씩 */
   async function wildTag() {
@@ -3928,8 +3967,6 @@ window.OM_DG_UI = (() => {
     on,
     cur,
     TY,
-    LV,
-    lvOf,
     list,
     enter,
     nameOf,
@@ -3938,6 +3975,7 @@ window.OM_DG_UI = (() => {
     companyOf,
     startEnc,
     alAdd,
+    waryUp,
     dgNorm,
     dgOut,
     wMake,

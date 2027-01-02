@@ -256,6 +256,7 @@
   /* 이제 창이 알아서 하는 「손으로」 문장 (속임수 · 날씨 차지 생략 · 날씨 위력 반감 · 난동부리기) */
   const autoNote = t =>
     FOUL_RE.test(String(t)) ||
+    powNote(String(t).trim()) ||
     /「날씨\s*:[^」]*」일 때 「차지」를 생략|「날씨\s*:[^」]*」일 때 「필중기」|「날씨\s*:[^」]*」일 때 「명중\s*:\s*\d+」|「날씨\s*:[^」]*」일 때 위력을 반감|「기술 방어」\s*상태가 된다|^「난동부리기\s*\(혼란\)\s*:\s*\d+~\d+회」$/.test(
       String(t).trim()
     );
@@ -1199,8 +1200,11 @@
     }
     {
       const q = wxTerrPow(b, atk, mv);
-      if (q.mul !== 1) $('#apow', md).value = Math.floor((+$('#apow', md).value || 0) * q.mul);
-      nt.push(...q.why);
+      const own = ownPow(b, atk, mv);
+      const was = +$('#apow', md).value || 0;
+      const now = Math.floor(withPow(was, own) * q.mul);
+      if (now !== was) $('#apow', md).value = now;
+      nt.push(...q.why, ...own.why);
     } /* 11-04: 날씨 · 필드 위력 · 타입 · 범위 (wxTerrPow) */
     if (nt.length)
       setTimeout(() => {
@@ -1229,6 +1233,12 @@
     if (r && hit(r[1]) && +$('#aweather', md).value > 1) {
       $('#aweather', md).value = +r[2];
       say(`「${W}」 강화 ×${r[2]}`);
+    }
+    /* 01-03 하이드로스팀 「「날씨 : 맑음」일 때 오히려 위력을 강화(1.5배)한다」: 반감 대신 그 배율 */
+    const over = e.match(/「날씨\s*:\s*([^」]+)」일 때 오히려 위력을 강화\((\d+(?:\.\d+)?)배\)/);
+    if (over && hit(over[1])) {
+      $('#aweather', md).value = +over[2];
+      say(`「${W}」 오히려 강화 ×${over[2]}`);
     }
     const r2 = e.match(/「(?:날씨\s*:\s*)?([^」]+)」의 위력 보정을 받는다/);
     if (r2 && hit(r2[1])) {
@@ -1439,7 +1449,7 @@
       return e ? e.to : mvTypeTxt(atk, mv, b);
     };
     /* 11-05 망령 「자연의은혜 — 실기 기준」: 지닌 나무열매로 타입 · 위력 (OM_ITEMRULE.natGift 표 · 소지품 구문 「자연의은혜 타입 위력」), 열매가 없으면 실패, 적용하면 열매를 쓴다 */
-    const NGN = '자연의은혜';
+    const NGL = ['자연의은혜', '배의돌팔매'];
     const NG = (() => {
       const n = IT(atk);
       const IR = window.OM_ITEMRULE;
@@ -1447,7 +1457,7 @@
       const g = IR.natGift(n, Object.assign({}, (DB().items || {})[n], OI().sheetOwn(atk, n)));
       return g ? { name: n, ty: S().typeEn(g.type), ko: g.type, pow: +g.pow || 0 } : null;
     })();
-    const isNG = mv => !!mv && String(mv.name || '').trim() === NGN;
+    const isNG = mv => !!mv && NGL.includes(String(mv.name || '').trim());
     const ngT = mv => (isNG(mv) && NG ? NG.ty : '');
     const RM = k => +((f.rooms || {})[k] || 0) > 0;
     /* 10-25 망령: 송전 · 침수 · 악인 상태면 다음 기술이 전기 · 물 · 악 타입 (여럿이면 맨 끝 것 — 손으로 바꿀 수 있다) */ const TYS0 = [
@@ -1827,8 +1837,8 @@
           if (e2)
             e2.textContent =
               (NG
-                ? `【자연의은혜 — 「${NG.name}」 → ${NG.ko} 타입 · 위력 ${NG.pow} · 적용하면 열매를 쓴다】 `
-                : '【자연의은혜 — 지닌 나무열매가 없거나 표에 없는 열매라 실패한다】 ') + e2.textContent;
+                ? `【${mv.name} — 「${NG.name}」 → ${NG.ko} 타입 · 위력 ${NG.pow} · 적용하면 열매를 쓴다】 `
+                : `【${mv.name} — 지닌 나무열매가 없거나 표에 없는 열매라 실패한다】 `) + e2.textContent;
         }, 0);
       }
       noteItemMove(mv, atk, md);
@@ -2231,10 +2241,11 @@
           if (!WIG) for (const k in WALLS) if (objs[k] > 0 && !(k === '얼음의장벽' && mtys(mv).includes('Fire'))) wall[WALLS[k]] = 1;
           const pw0 = spF ? +(spF(def) || {}).pow || 0 : +g('apow').value;
           if (!pw0) continue;
+          const tgP = APOWM ? pw0 : withPow(pw0, tgtPow(b, atk, def, mv, eff.value, { see: k => dexSees(c, def, k) }));
           const koP =
             OI() && OI().moveKind && OI().moveKind(mv) === 'knock' && dexSees(c, def, 'item') && OI().knockable(def)
-              ? Math.floor(pw0 * 1.5)
-              : pw0; /* 11-06 탁쳐서떨구기 미리보기: 소지품을 볼 수 있는 대상만 ×1.5 (굴리면 대상마다 자동) */
+              ? Math.floor(tgP * 1.5)
+              : tgP; /* 11-06 탁쳐서떨구기 미리보기: 소지품을 볼 수 있는 대상만 ×1.5 (굴리면 대상마다 자동) */
           const d = B().damage(foulAtk(ATKD(def, mv), def, mv), calcDef(atk, def, mv), Object.assign({}, mv, { pow: koP || +g('apow').value }), {
             critMul: +g('acritmul').value || critMulOf(atk),
             hits: [1],
@@ -2251,6 +2262,7 @@
             helping: g('ahelp').checked ? helpMul(atk) : 0,
             charge: g('acharge').checked,
             lifeOrb: AIGP ? false : g('alife').checked,
+            burnGuts: BURN_FREE.test(String(mv.eff || '')),
             multiTarget: tg.length > 1,
             wall,
             wallSize: mode(b) >= 2 ? 2 : 1,
@@ -2362,8 +2374,8 @@
       }
     };
     $('#aroll', md).onclick = () =>
-      attackRoll({ atk, mvSel, mtys, md, b, mid, RF, isNG, NG, NGN, c, f, UMA, ATKD, rndOf, RM, tyOf, chgList, ALIVE: atkLive });
-    $('#aapply', md).onclick = () => attackApply({ mid, atk, RF, tyOf, md, rndOf, mtys, isNG, NG, NGN, b, ALIVE: atkLive });
+      attackRoll({ atk, mvSel, mtys, md, b, mid, RF, isNG, NG, c, f, UMA, ATKD, rndOf, RM, tyOf, chgList, ALIVE: atkLive });
+    $('#aapply', md).onclick = () => attackApply({ mid, atk, RF, tyOf, md, rndOf, mtys, isNG, NG, b, ALIVE: atkLive });
   }
 
   /* 상세 창용: 지금 걸린 것 (읽기 전용) */

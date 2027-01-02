@@ -178,8 +178,9 @@
     return (WXT[W] = ty);
   }
   function wxMoveTy(b, mv, m) {
-    if (m && UMB(m)) return '';
     const e = String((mv && mv.eff) || '');
+    if (/「필드」와 같은 타입이 된다/.test(e)) return TERR_TY[terrNow(b)] || '';
+    if (m && UMB(m)) return '';
     if (!/「날씨」(?:가 전개되어 있을 때[^.]*「날씨」 기술과 같은 「타입」|와 같은 타입)/.test(e)) return '';
     return wxTypeOf(wxNow(b), mv);
   }

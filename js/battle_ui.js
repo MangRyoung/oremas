@@ -531,6 +531,7 @@ window.OM_BATTLE_UI = (() => {
     if (st.Grudge && !m.grudgeMove && m.lastMove && m.lastMove.name) m.grudgeMove = m.lastMove.name;
     else if (!st.Grudge && m.grudgeMove) delete m.grudgeMove;
     stampDisable(m, m0);
+    stampPow(m, m0);
     /* 11-28 쓰러진 순간(살아 있던 → HP 0) 남아 있던 랭크 · 배율 · 효과 · 상태를 지운다 — 부활해 다시 나와도 안 남게 (volReset) */
     if (m0 && m0.hp && +m0.hp.cur > 0 && m.hp && +m.hp.cur <= 0) volReset(m, false);
   } /* 11-08 51-2 ㉓ · ㉔ */
@@ -2151,6 +2152,7 @@ window.OM_BATTLE_UI = (() => {
     드래곤에너지: 'spout',
     해수스파우팅: 'spout',
     분화: 'spout',
+    사자분신: 'spout',
     기사회생: 'flail',
     바둥바둥: 'flail',
     플레임블래스트: 'flail',
@@ -2158,7 +2160,6 @@ window.OM_BATTLE_UI = (() => {
     하드프레스: 'press',
     묵사발: 'crush',
     쥐어짜기: 'crush',
-    안다리걸기: 'grass',
     풀묶기: 'grass',
     자이로볼: 'gyro',
     매그니튜드: 'mag',
@@ -2984,6 +2985,7 @@ window.OM_BATTLE_UI = (() => {
     const st = m.states || {};
     const db = (DB().states || {}).st || {};
     return (
+      waryChip(m) +
       (+m.stock > 0 && !st.Stockpile
         ? `<span class="stc" data-stinfo="Stockpile" title="비축 카운터 — 그만큼 방어/특방이 올라 있다">비축 ${+m.stock}</span>`
         : '') /* 11-18 옛 칸 m.stock (11-27 부터 상태 Stockpile 의 수) */ +
@@ -3801,6 +3803,8 @@ window.OM_BATTLE_UI = (() => {
       const ts = tstopBy(b, m);
       if (ts) return `「타임」이 발동한 턴 — ${ts.name} 이외는 이번 턴 행동 불능 (교대는 된다)`;
     }
+    const wary = waryWhy(b, m);
+    if (wary) return wary;
     const L = m && m.a1Lock;
     if (!L || +L.t !== (+(b || {}).turn || 0) || a1LockStale(b, m, L)) return '';
     return `각성체 대가 A-1 — 지난 턴 종료 때 ${String(L.why || '')
@@ -4704,6 +4708,76 @@ window.OM_BATTLE_UI = (() => {
   function bindPreOrders(box, tid) {
     box.querySelectorAll('[data-ofire]').forEach(btn => (btn.onclick = () => firePreOrder(tid, btn.dataset.kind, btn.dataset.ofire)));
   }
+  /* ── 조각 044_wary.js — 야생의 기본 기술 『경계』 (사전 공개 · 그 턴 행동 없음 · 턴 종료 때 경계도) ── */
+  /* 01-03 망령 「야생 포켓몬은 기본 기술 중에 '경계'를 추가. 사전으로 공개해서 그 턴 행동을 스킵하고, 턴 종료 시에 본인이 살아있다면 경계도 +5~15」:
+    지시 창의 기술 칸 맨 뒤에 야생에게만 뜬다. 누르면 그 자리에서 공개되고 m.wary = 그 턴 번호 — 행동 불능(misagA1)과 같은 길로 차례를 건너뛴다.
+    기술 목록(MVS)에는 넣지 않는다 — 공격 창 · 모의전이 공격할 기술로 집지 않게. 오르는 폭은 던전의 경계도 규칙(dg_alrule.js) */
+  const isWary = (b, m) => !!(m && m.wary) && +m.wary === (+(b || {}).turn || 0);
+  function isWildMon(b, m) {
+    const t = ((b || {}).trainers || {})[m.tid] || {};
+    return !!(t.wild || (((A().ST.state.roster || {}).trainers || {})[m.tid] || {}).wild);
+  }
+  const waryWhy = (b, m) => (isWary(b, m) ? '『경계』로 주위를 살핀다' : '');
+  /* 지금 던전에서 오르는 폭 「+5~15」. 던전 밖이거나 경계도를 끈 던전이면 '' */
+  function waryGain() {
+    const dg = A().ST.state.dg || {};
+    const at = dg.field || {};
+    const d = at.mode === 'dungeon' && (dg.list || {})[at.did];
+    const R = window.OM_ALRULE;
+    return d && !d.noal && R ? R.whenText(R.of(dg.alr, d.alr), 'wary') : '';
+  }
+  const waryRule = () => `턴 종료 때 살아 있으면 ${waryGain() ? `던전 경계도 ${waryGain()}` : '경계도가 오른다 (지금은 던전 밖이라 그대로)'}`;
+  function waryCard(b, m) {
+    if (!isWildMon(b, m) || +b.phase || !(+b.turn > 0)) return '';
+    const tip = tipAt('경계', '【사전】 야생 기본 기술', `누르면 바로 모두에게 공개된다\n이번 턴은 행동하지 않는다\n${waryRule()}`);
+    return `<div class="mv virt wary" role="button" tabindex="0" data-wary="${m.id}"${tip}><div class="mn">경계</div><div class="mm">【사전】 변화 · 자신</div><div class="mr">행동을 쉬고 경계도 ${waryGain() || '올림'}</div></div>`;
+  }
+  /* 지시 창: 행동 불능인 포켓몬의 사정 한 줄. 『경계』는 턴을 열기 전이면 거둘 수 있다 */
+  function noActHTML(b, m) {
+    const why = misagA1(b, m);
+    if (!why) return '';
+    if (!isWary(b, m))
+      return `<div class="small" style="color:var(--yel2);margin:2px 0 4px">⚠ ${esc(why)} — 이번 턴은 기술 · 포텐셜을 쓸 수 없다 (행동 순서에서 저절로 건너뛴다 · 교대는 된다)</div>`;
+    const undo = +b.phase ? '' : ` <button type="button" class="btn xs" data-wary="${m.id}">거두기</button>`;
+    return `<div class="small warynote">『경계』 공개함 — 이번 턴은 행동하지 않는다. ${esc(waryRule())}.${undo}</div>`;
+  }
+  const waryChip = m => (isWary(ctx().b, m) ? `<span class="stc wary"${tipAt('경계', '【사전】 야생 기본 기술', waryRule())}>『경계』</span>` : '');
+  async function toggleWary(mid) {
+    const b = ctx().b;
+    const m = (b.mons || {})[mid];
+    if (!m || +b.phase) return;
+    const on = !isWary(b, m);
+    if (on && !(await askYes(`${m.name} — 『경계』를 쓸까?\n모두에게 바로 공개되고, 이번 턴은 행동하지 않는다.`, '쓴다', '그만둔다'))) return;
+    const cmd = ((CMD[m.tid] || {}).mons || {})[mid];
+    if (on && cmd) Object.assign(cmd, { move: '', targets: [] });
+    await A().set(['battle', 'mons', mid, 'wary'], on ? +b.turn : null);
+    const text = on ? `【사전】 ${m.name} 『경계』 — 이번 턴은 행동하지 않는다. ${waryRule()}` : `${m.name} — 『경계』를 거뒀다`;
+    A().sysLog(text, 'battle', { mid, img: m.image || '' });
+  }
+  function bindWary(box) {
+    box.querySelectorAll('[data-wary]').forEach(el => (el.onclick = () => toggleWary(el.dataset.wary)));
+  }
+  /* 턴 종료: 살아서 필드에 남은 마리의 이름을 b.waryUp 에 적어 두고 표시를 지운다. 경계도는 GM 창 하나가 올린다(waryWatch — 던전은 GM 만 바꿀 수 있다) */
+  function waryEnd(b, lines) {
+    const who = Object.values(b.mons || {}).filter(m => isWary(b, m) && m.entry && +(m.hp || {}).cur > 0);
+    for (const m of Object.values(b.mons || {})) delete m.wary;
+    if (!who.length) return;
+    who.forEach(m => lines.push(`${m.name} 『경계』 — 끝까지 버텼다`));
+    b.waryUp = who.map(m => m.name);
+  }
+  let WARY_BUSY = false;
+  async function waryWatch(b) {
+    const who = b.waryUp;
+    const c = ctx();
+    if (!who || WARY_BUSY || !c.gm || A().isTwin() || firstWin(gmWins(c)) !== myPid()) return;
+    WARY_BUSY = true;
+    try {
+      await A().set(['battle', 'waryUp'], null);
+      await (await A().ensure('dungeon')).waryUp(who);
+    } finally {
+      WARY_BUSY = false;
+    }
+  }
   /* ── 조각 04_cmd_panel.js — 지시 입력 패널 · 배틀 저장 · 제한 시간 ── */
   /* ---------- 지시 입력 패널 ---------- */
   let CMD = {}; /* 편집 중인 내 지시 {tid:{mons:{},order:{},command:{},detail,turn}} */
@@ -4911,6 +4985,7 @@ window.OM_BATTLE_UI = (() => {
               (pp.pimm ? ' <span style="color:var(--ok)">· 추격 무시</span>' : '') +
               (xx.move !== 'switch' && (pp.ut || isUturn(MVS(mm)[+xx.move], mm)) ? ' <span style="color:var(--yel2)">· 유턴</span>' : '');
             if (xx.move === 'switch') return `${mm.name}: 교대 → ${monName(b, xx.switch) || '?'}${tail}`;
+            if (isWary(b, mm)) return `${mm.name}: <b>『경계』</b> (행동 없음)${tail}`;
             if (xx.move === '' || xx.move == null) return `${mm.name}: <span class="warn">행동 없음</span>${tail}`;
             const mv = MVS(mm)[+xx.move];
             return `${mm.name}: <b>${mv ? esc(mv.name) : '?'}</b>${xx.targets.length ? ' → ' + xx.targets.map(sl => slotName(b, sl)).join(', ') : ' <span class="warn">대상 없음</span>'}${tail}`;
@@ -4925,7 +5000,7 @@ window.OM_BATTLE_UI = (() => {
       .map(mm => {
         const xx = cur.mons[mm.id];
         const mv = xx.move !== '' && xx.move !== 'switch' ? MVS(mm)[+xx.move] : null;
-        return `<div class="tab2 ${mm.id === m.id ? 'on' : ''}" data-ctab="${mm.id}"><div class="pic" style="${mm.image ? `background-image:url('${cssu(mm.image)}')` : ''}"></div><div><b>${esc(mm.name)}</b><small>${xx.move === 'switch' ? '교대 → ' + esc(monName(b, xx.switch) || '?') : mv ? esc(mv.name) : '미정'}</small></div></div>`;
+        return `<div class="tab2 ${mm.id === m.id ? 'on' : ''}" data-ctab="${mm.id}"><div class="pic" style="${mm.image ? `background-image:url('${cssu(mm.image)}')` : ''}"></div><div><b>${esc(mm.name)}</b><small>${xx.move === 'switch' ? '교대 → ' + esc(monName(b, xx.switch) || '?') : mv ? esc(mv.name) : isWary(b, mm) ? '『경계』' : '미정'}</small></div></div>`;
       })
       .join('')}</div>
     <div class="pane ${locked ? 'ro' : ''}">
@@ -4942,7 +5017,7 @@ window.OM_BATTLE_UI = (() => {
      }${
        isSwitch
          ? `<div class="pg">${bench.length ? bench.map(bm => `<div class="pc ${x.switch === bm.id ? 'on' : ''}" data-sw="${bm.id}"><div class="pic" style="${bm.image ? `background-image:url('${cssu(bm.image)}')` : ''}"></div><div><b>${esc(bm.name)}</b><div class="small dim">${bm.hp.cur}/${bm.hp.max}</div></div></div>`).join('') : '<div class="dim small">교대할 포켓몬이 없다</div>'}</div>`
-         : `${misagA1(b, m) ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">⚠ ${esc(misagA1(b, m))} — 이번 턴은 기술 · 포텐셜을 쓸 수 없다 (행동 순서에서 저절로 건너뛴다 · 교대는 된다)</div>` : ''}${(() => {
+         : `${noActHTML(b, m)}${(() => {
              const o = misagA2Off(b, m);
              return o
                ? `<div class="small" style="color:var(--yel2);margin:2px 0 4px">⚠ 각성체 대가 A-2 — ${esc(mainOffText(o.aw))} 아군의 역할이 전부 무효</div>`
@@ -4952,7 +5027,7 @@ window.OM_BATTLE_UI = (() => {
                ? ''
                : `<div class="mvg">${sealMark(m, MVS(m))
                    .map((mv, i) => moveCard(mv, i, String(x.move) === String(i), `data-mv="${i}"`))
-                   .join('')}</div>`
+                   .join('')}${waryCard(b, m)}</div>`
            }${mvSel ? `<div class="mef">${esc(mvSel.eff || '')}${mvSel.tag && mvSel.tag !== '-' ? ` <span class="dim">[${esc(mvSel.tag)}]</span>` : ''}</div>` : ''}${mvSel ? veilRowHTML(x) : ''}
       ${
         mvSel
@@ -5214,6 +5289,7 @@ window.OM_BATTLE_UI = (() => {
         return true;
       }; /* 10-26 망령: 4식 · 6령은 트레이너당 한 턴에 종류별 하나 */
       bindPreOrders(blk, tid);
+      bindWary(blk);
       blk.querySelectorAll('[data-ord]').forEach(
         el =>
           (el.onclick = () => {
@@ -8268,9 +8344,9 @@ window.OM_BATTLE_UI = (() => {
       const T0 = +b.turn || 0;
       const nextT = b.started && faintRep && (+b.phase || 0) >= 2;
       await A().set(['battle', 'mons', mid, 'inT'], nextT ? T0 + 1 : Math.max(1, T0));
-      await A().set(['battle', 'mons', mid, 'inSw'], b.started && T0 > 0 && !nextT ? 1 : null);
+      await A().set(['battle', 'mons', mid, 'inSw'], b.started && T0 > 0 && !nextT ? swHow(opt, swIn || !faintRep) : null);
     }
-    /* 11-07 inSw: 이 턴 도중 교대로 나왔다 (가속 — 나온 턴 종료엔 발동 안 함) */ /* 10-26 망령: 죽어내밀기는 다음 턴이 1턴째 — 턴 도중 · 턴 끝에 빈 자리(쓰러진 자리)로 나오면 다음 턴부터 센다 */ await A().set(
+    /* 11-07 inSw(swHow 의 번호): 이 턴 도중 교대로 나왔다 (가속 — 나온 턴 종료엔 발동 안 함) */ /* 10-26 망령: 죽어내밀기는 다음 턴이 1턴째 — 턴 도중 · 턴 끝에 빈 자리(쓰러진 자리)로 나오면 다음 턴부터 센다 */ await A().set(
       ['battle', 'mons', mid, 'started'],
       started
     );
@@ -8771,7 +8847,9 @@ window.OM_BATTLE_UI = (() => {
     /* 12-27: 지난 시합의 「이번 턴 깎음」 표를 지운다 — 1턴에 끝난 시합을 다시 열면 새 1턴의 차감을 건너뛰던 것 */
     for (const tid of Object.keys(b.trainers || {}))
       for (const k of ['pcTurn', 'preSpent']) if ((b.trainers[tid] || {})[k]) await A().set(['battle', 'trainers', tid, k], null);
-    for (const x of Object.values(b.mons || {})) if (x && x.tstop) await A().set(['battle', 'mons', x.id, 'tstop'], null);
+    for (const x of Object.values(b.mons || {}))
+      for (const k of ['tstop', 'pw', 'wary'])
+        if (x && x[k]) await A().set(['battle', 'mons', x.id, k], null); /* pw: 위력 조건 기록(101_move_power) */
     await A().set(['battle', 'exitPend'], null); /* 11-09 감우 56: 지난 배틀의 미뤄 둔 퇴장 줄 */
     await fillWildAtStart(b);
     await fillOrdersAtStart(ctx().b);
@@ -8846,6 +8924,7 @@ window.OM_BATTLE_UI = (() => {
     /* 11-18 비축 카운터는 교대하면 0 */ delete m.mvMod;
     /* 11-19 사출 */ if (m.fx) m.fx.mults = [];
     delete m.metro;
+    delete m.wary;
     delete m.bindFrom; /* 51-2 ⑬ 메트로놈 · ⑪ 조이기 건 쪽 */
     const gone = [];
     for (const k in m.states || {}) {
@@ -10375,6 +10454,7 @@ window.OM_BATTLE_UI = (() => {
     answerAsks().catch(e => console.warn('asks', e));
     if (b.endq && b.endq.step) endAdvance();
     autoWatch(b);
+    waryWatch(b).catch(e => console.warn('경계', e));
     autoAdvance();
   }
   /* ----- 4식 6령 발동 창 (맵툴 order_mgr / order_run): 선행 발동 · 임의 발동 · 강제 ----- */
@@ -13328,6 +13408,7 @@ window.OM_BATTLE_UI = (() => {
         } else if (m.a1Lock && +m.a1Lock.t <= T + 1 && !(+m.a1Lock.t === T + 1)) delete m.a1Lock;
       }
     }
+    waryEnd(b, lines);
     b.field = f;
     b.cmds = {};
     b.order = [];
@@ -13355,6 +13436,7 @@ window.OM_BATTLE_UI = (() => {
       'battle',
       seq.length ? { seq } : undefined
     );
+    await waryWatch(ctx().b);
     if (pcMids.length) await phaseReact(pcMids);
   }
 
@@ -16335,6 +16417,228 @@ window.OM_BATTLE_UI = (() => {
     };
   }
 
+  /* ── 조각 101_move_power.js — 조건에 따라 위력이 달라지는 기술(글을 읽는 표) · 그 조건에 쓰는 이번 턴 기록 ── */
+  /* 01-03 망령 「비슷한 류들 다 자동화 해둬」: 기술 글의 「~면 위력이 2배」 꼴을 표로 읽는다.
+     OWN_POW = 쓰는 쪽만 보면 되는 것(공격 창의 위력 칸을 맞춘다) · TGT_POW = 대상마다 달라지는 것(굴릴 때 대상마다).
+     줄 하나 = { re: 글의 꼴, when: 맞으면 까닭 글('' = 안 맞음), mul · pow · add: 바꾸는 값(없으면 글에 적힌 배율) } */
+  const TERR_TY = { 그래스필드: 'Grass', 일렉트릭필드: 'Electric', 미스트필드: 'Fairy', 사이코필드: 'Psychic' };
+  const hpRate = m => (m && m.hp && +m.hp.max > 0 ? +m.hp.cur / +m.hp.max : 0);
+  const pwOf = m => (m && m.pw) || {};
+  const isAbn = m => {
+    const db = (DB().states || {}).st || {};
+    return Object.keys((m && m.states) || {}).some(k => m.states[k] && (db[k] || {}).abn);
+  };
+  /* 랭크의 「+」만 더한 값 */
+  const plusRanks = (m, skip) =>
+    Object.entries((m && m.rank) || {}).reduce((n, [k, v]) => n + ((skip || []).includes(k) ? 0 : Math.max(0, +v || 0)), 0);
+  const handFree = m => ![m.item, ...(m.items2 || []).map(x => x && x.item)].some(n => n && n !== '-');
+  /* 「증가한다(40, 50, 60 …)」의 단계 · 비고 「위력 30~960」의 양 끝 */
+  const powSteps = mv => {
+    const r = String((mv && mv.eff) || '').match(/증가한다\(([\d,\s]+)\)/);
+    return r ? r[1].split(',').map(Number) : null;
+  };
+  const powEnds = mv => {
+    const r = String((mv && mv.note) || '').match(/위력\s*(\d+)\s*~\s*(\d+)/);
+    return r ? [+r[1], +r[2]] : [0, Infinity];
+  };
+  /* 바로 앞까지 이 기술을 이어서 맞힌 횟수 (다른 기술을 쓰거나 빗나가면 0) */
+  const hitRun = (m, mv) => (m.lastMove && m.lastMove.name === mv.name ? +m.lastMove.run || 0 : 0);
+  /* 이번 턴에 이 기술을 이미 쓴 다른 포켓몬 */
+  const usedNow = (b, m, name, ally) =>
+    Object.values(b.mons || {}).find(
+      x => x && x.id !== m.id && x.lastMove && x.lastMove.name === name && +x.lastMove.turn === (+b.turn || 0) && (!ally || sameT(x, m, b))
+    );
+  const mates = (b, m) => Object.values(b.mons || {}).filter(x => x && x.id !== m.id && sameT(x, m, b));
+  const fallen = (b, m) => mates(b, m).filter(x => x.hp && +x.hp.cur <= 0).length;
+  const OWN_POW = [
+    {
+      re: /「빈사」 상태인 아군 하나 당 기술의 위력이 「(\d+)」만큼 상승/,
+      add: ({ b, m }, r) => +r[1] * fallen(b, m),
+      when: ({ b, m }) => fallen(b, m) && `쓰러진 아군 ${fallen(b, m)}`
+    },
+    {
+      re: /「난동부리기 : (\d+)회」\. 명중할 때마다 위력이 2배/,
+      pow: ({ m, mv }, r) => powEnds(mv)[0] * Math.pow(2, hitRun(m, mv) % +r[1]),
+      when: ({ m, mv }, r) => `이어서 ${(hitRun(m, mv) % +r[1]) + 1}번째`
+    },
+    {
+      re: /^명중할 때마다 위력이 2배/,
+      pow: ({ m, mv }) => Math.min(powEnds(mv)[1], powEnds(mv)[0] * Math.pow(2, hitRun(m, mv))),
+      when: ({ m, mv }) => `이어서 ${hitRun(m, mv) + 1}번째`
+    },
+    { re: /「웅크리기」 상태일 때 위력이 2배/, when: ({ m }) => (m.states || {}).DefenseCurl && '「웅크리기」' },
+    {
+      re: /(자신이나 아군이 내보내면|사용할 때마다)[^.]*증가한다\(/,
+      pow: ({ b, m, mv }, r) => useStep(b, m, mv, /아군/.test(r[1])).pow,
+      when: ({ b, m, mv }, r) => `시합 중 ${useStep(b, m, mv, /아군/.test(r[1])).n + 1}번째`
+    },
+    {
+      re: /「([^」]+)」의 직후에 사용 되면 위력이 2배/,
+      when: ({ b }, r) => b.lastUse && +b.lastUse.turn === (+b.turn || 0) && b.lastUse.name === r[1] && `『${r[1]}』 직후`
+    },
+    { re: /「([^」]+)」 뒤에 사용하면 기술의 위력이 2배/, when: ({ b, m }, r) => usedNow(b, m, r[1]) && `『${r[1]}』 뒤` },
+    {
+      re: /아군이 내보낸 「([^」]+)」에 이어서 내보낸다\. 이때, 위력이 2배/,
+      when: ({ b, m }, r) => usedNow(b, m, r[1], true) && `아군의 『${r[1]}』 뒤`
+    },
+    { re: /무효화하는 「특성」이 발동한 직후에 내보내면 기술의 위력이 2배/, when: ({ m }) => pwOf(m).nul && '특성으로 무효화한 직후' },
+    { re: /자신이 상태 이상일 때 위력이 2배/, when: ({ m }) => isAbn(m) && '자신이 상태 이상' },
+    {
+      re: /1턴 전에 아군이 「빈사」 상태가 되었다면 위력이 2배/,
+      when: ({ b, m }) => mates(b, m).some(x => pwOf(x).ko === (+b.turn || 0) - 1) && '1턴 전에 아군이 쓰러졌다'
+    },
+    { re: /^「소지품」이 없으면 위력이 2배/, when: ({ m }) => handFree(m) && '소지품 없음' },
+    { re: /「HP : 가득」일 때 기술의 위력이 2배/, when: ({ m }) => hpRate(m) >= 1 && 'HP 가득' },
+    { re: /능력이 감소\(저하\)한 턴 위력이 2배/, when: ({ b, m }) => pwOf(m).drop === (+b.turn || 0) && '이번 턴 능력이 떨어졌다' },
+    { re: /이전에 쓴 기술이 빗나갔다면 위력이 2배/, when: ({ m }) => m.lastMove && m.lastMove.miss && '이전 기술이 빗나갔다' },
+    {
+      re: /공격을 받을 때마다 기술의 위력이 「(\d+)」만큼 상승/,
+      add: ({ m }, r) => +r[1] * (+pwOf(m).taken || 0),
+      when: ({ m }) => +pwOf(m).taken && `받은 공격 ${pwOf(m).taken}번`
+    },
+    { re: /^『유대』가 부여되어 있다면 「위력 : (\d+)」로 상승/, pow: (q, r) => +r[1], when: ({ m }) => bonded(m) && '『유대』' },
+    {
+      re: /자신의 랭크 변화의 「\+」에 비례해서 위력이 (\d+)씩/,
+      pow: ({ m }, r) => +r[1] * (1 + plusRanks(m)),
+      when: ({ m }) => `랭크 +${plusRanks(m)}`
+    },
+    { re: /「필드」가 전개되어 있을 때 위력이 2배/, when: ({ b }) => TERR_TY[terrNow(b)] && `「${terrNow(b)}」` },
+    { re: /「필드 : 중력」일 때 기술의 위력을 강화/, when: ({ b }) => +((fieldOf(b) || {}).etc || {})['중력'] > 0 && '「중력」' },
+    /* 대상을 보고 정하는 기술의 밑값 — 위력 칸이 0 으로 남지 않게 (정확한 값은 대상마다) */
+    { re: /^대상의 「C」 이외의 랭크 변화/, pow: ({ mv }) => powEnds(mv)[0], when: () => '대상의 랭크에 따라' }
+  ];
+  const TGT_POW = [
+    {
+      re: /통상 교대로 등장한 턴이거나 대상보다 먼저 행동하면 위력이 2배/,
+      when: ({ b, def }) => (cameIn(b, def, 1) && '교대로 나온 턴') || (actsLater(b, def) && '대상보다 먼저 행동')
+    },
+    { re: /^대상보다 먼저 행동하면 위력이 2배/, when: ({ b, def }) => actsLater(b, def) && '대상보다 먼저 행동' },
+    { re: /대상보다 느리게 행동하면 위력이 2배/, when: ({ b, def }) => actedB4(b, def) && '대상보다 느리게 행동' },
+    { re: /임의 교대로 필드에 등장했을 때 기술의 위력이 2배/, when: ({ b, def }) => cameIn(b, def, 3) && '임의 교대로 나온 턴' },
+    {
+      re: /대상의 공격을 받(?:으면|은 턴 종료 시까지) 위력이 2배/,
+      when: ({ b, m, def }) => m.hitBy && +m.hitBy.t === (+b.turn || 0) && (m.hitBy.by || []).includes(def.id) && '대상의 공격을 받았다'
+    },
+    {
+      re: /대상이 이미 대미지를 입었을 경우 위력이 2배/,
+      when: ({ b, def }) => [def.hitT, pwOf(def).loss].includes(+b.turn || 0) && '이번 턴 이미 대미지를 입었다'
+    },
+    { re: /대상이 「(방어) : ([^」]+)」 (이상)일 때 기술의 위력을 강화/, when: ({ def, see }, r) => see('all') && gradeMeets(def, r) },
+    {
+      re: /대상이 「독」 상태일 때 기술의 위력이 2배/,
+      when: ({ def }) => ((def.states || {}).Poison || (def.states || {}).Toxic) && '대상이 「독」'
+    },
+    { re: /대상이 상태 이상일 때 기술의 위력이 2배/, when: ({ def }) => isAbn(def) && '대상이 상태 이상' },
+    { re: /대상이 「방어」 상태라면 위력이 2배/, when: ({ def }) => (def.states || {}).Protect && '대상이 「방어」' },
+    { re: /대상이 「HP : 1\/2 이하」일 때 위력이 2배/, when: ({ def }) => hpRate(def) <= 0.5 && '대상 HP 1/2 이하' },
+    { re: /「다이맥스」 상태인 포켓몬에게 위력이 2배/, when: ({ def }) => (def.states || {}).Dynamax && '대상이 「다이맥스」' },
+    {
+      re: /대상이 「필드 : ([^」]+)」 위에 있을 때 위력이 2배/,
+      when: ({ b, def }, r) => terrNow(b) === r[1].trim() && grd(def) && `대상이 「${r[1].trim()}」 위`
+    },
+    { re: /『유대』가 부여된 대상에게 위력이 2배/, when: ({ def }) => bonded(def) && '대상이 『유대』' },
+    { re: /「상성 : 2~8배」일 때 기술의 위력을 강화/, when: ({ eff }) => +eff >= 2 && `상성 ×${eff}` },
+    {
+      re: /^대상의 「C」 이외의 랭크 변화의 「\+」에 비례해서 기술의 위력이 (\d+)씩/,
+      pow: ({ def, mv }, r) => Math.min(powEnds(mv)[1], powEnds(mv)[0] + +r[1] * plusRanks(def, ['critical'])),
+      when: ({ def }) => `대상 랭크 +${plusRanks(def, ['critical'])}`
+    },
+    { re: /^(\d+)할로 위력이 2배/, when: ({ roll }, r) => roll && Math.random() * 10 < +r[1] && `${r[1]}할 발동` }
+  ];
+  const terrNow = b => String(((fieldOf(b) || {}).terrain || {}).type || '');
+  const bonded = m => !!(FX() && FX().bondOf && FX().bondOf(m));
+  /* 이번 턴 도중 어떻게 나왔나(m.inSw): 1 통상 교대 · 2 강제 교대 · 3 임의 교대 · 4 쓰러진 자리로 */
+  const SW_HOW = { '통상 교대': 1, '강제 교대': 2, '임의 교대': 3, 죽어내밀기: 4 };
+  const swHow = (opt, switched) => SW_HOW[opt.how] || (opt.forced ? 2 : switched ? 1 : 4);
+  /* 이번 턴에 그 방식(SW_HOW)으로 나왔나 */
+  const cameIn = (b, m, how) => +m.inSw === how && +m.inT === (+b.turn || 0);
+  /* 이번 턴 행동 순서에서 아직 차례가 오지 않았나 (actedB4 의 반대쪽) */
+  function actsLater(b, def) {
+    const ph = +b.phase || 0;
+    if (!(ph >= 2 && ph < 5)) return false;
+    return (b.order || []).findIndex(o => o && o.mid === def.id && !o.change) > (+b.orderIdx || 0);
+  }
+  function gradeMeets(def, r) {
+    const own = (def.ranks || [])[GR_IDX[r[1]]];
+    const cur = gradeVal(own),
+      lim = gradeVal(r[2]);
+    return cur != null && lim != null && cur >= lim ? `대상 「${r[1]} : ${own}」` : '';
+  }
+  /* 시합 중 몇 번 썼나 → 이번 위력 (에코보이스는 같은 편이 쓴 것도 · 마지막수단은 자기 것만) */
+  function useStep(b, m, mv, ally) {
+    const L = powSteps(mv);
+    const n = [m, ...(ally ? mates(b, m) : [])].reduce((s, x) => s + (+(pwOf(x).use || {})[mv.name] || 0), 0);
+    return { n, pow: L ? L[Math.min(n, L.length - 1)] : 0, out: !!L && n >= L.length };
+  }
+  /* 「「200」의 위력으로 내보내면 더 이상 내보낼 수 없다」 (마지막수단) */
+  function spentWhy(b, m, mv) {
+    if (!/위력으로 내보내면 더 이상 내보낼 수 없다/.test(String((mv && mv.eff) || ''))) return '';
+    return useStep(b, m, mv, false).out ? `『${mv.name}』 — 끝 위력까지 내보내 더 이상 쓸 수 없다` : '';
+  }
+  /* 맞은 문장에 적힌 배율 — 「위력이 2배」 · 「강화(1.5배)」 */
+  const mulIn = (e, r) => (/2배$/.test(r[0]) ? 2 : +(e.slice(r.index).match(/강화\((\d+(?:\.\d+)?)배\)/) || [0, 1])[1]);
+  /* 표 하나를 기술 글에 대 본다 → { pow: 정해진 위력(없으면 null), add, mul, why[] } */
+  function readPow(rules, q) {
+    const out = { pow: null, add: 0, mul: 1, why: [] };
+    const e = String((q.mv && q.mv.eff) || '');
+    if (!q.mv || q.mv.cat === '변화' || !/위력/.test(e)) return out;
+    for (const L of rules) {
+      const r = e.match(L.re);
+      const why = r && L.when(q, r);
+      if (!why) continue;
+      const v = L.pow ? L.pow(q, r) : L.add ? L.add(q, r) : mulIn(e, r);
+      if (L.pow) out.pow = v;
+      else if (L.add) out.add += v;
+      else out.mul *= v;
+      out.why.push(`${why} — 위력 ${L.pow ? '' : L.add ? '+' : '×'}${v}`);
+    }
+    return out;
+  }
+  /* 이 문장은 위의 표 · 위력 칸이 이미 맞춘다 — 결과 창의 「손으로」 줄에서 뺀다 */
+  const BURN_FREE = /「화상」의 디메리트를 무시/; /* 객기 — 화상의 공격 반감을 받지 않는다 */
+  const POW_DONE =
+    /^명중할 때마다 위력이 2배|^빗나가면 원래대로|오히려 위력을 강화|^「?200」?의 위력으로 내보내면|「?나무열매」?를 (?:소모하여|소비하여)|^사용한 「나무열매」에 따라|^「나무열매」를 지니고 있지 않을 경우|^자신의 「현재 HP」에 의해|아군이 내보낸 「[^」]+」에 이어서|^이때, 위력이 2배|「(?:HP|공격|방어|특공|특방|스피드) : [^」]+」 (?:이상|이하)일 때 기술의 위력을 강화|^열매의 종류에 따라|^「(?:날씨|필드)」가 전개되어 있을 때 위력이 2배|^「필드 : [^」]+」(?:일 때| 위에 있을 때) 위력이|에 있는 대상에게 2배의 위력/;
+  const powNote = t => POW_DONE.test(t) || BURN_FREE.test(t) || [...OWN_POW, ...TGT_POW].some(L => L.re.test(t));
+  const withPow = (base, p) => Math.floor(((p.pow != null ? p.pow : base) + p.add) * p.mul);
+  const ownPow = (b, m, mv) => readPow(OWN_POW, { b, m, mv });
+  /* see(부분) = 그 부분을 봐도 되나(미리보기) · roll = 굴릴 때(변덕레이저의 3할을 여기서 정한다) */
+  const tgtPow = (b, m, def, mv, eff, o) => readPow(TGT_POW, Object.assign({ b, m, def, mv, eff, see: () => true }, o || {}));
+  /* 이번 턴 기록 m.pw — 저장할 때마다 앞 모습과 견준다: loss 대미지를 입은 턴 · ko 쓰러진 턴 · drop 능력이 떨어진 턴 */
+  function stampPow(m, m0) {
+    if (!m0 || !m.hp || !m0.hp) return;
+    const T = +ctx().b.turn || 0;
+    const set = o => (m.pw = Object.assign({}, m.pw || {}, o));
+    if (+m0.hp.cur > 0 && +m.hp.cur < +m0.hp.cur) set(+m.hp.cur <= 0 ? { loss: T, ko: T } : { loss: T });
+    if (!m.entry || m.entry !== m0.entry || +m.hp.cur <= 0) return;
+    const R = m.rank || {},
+      R0 = m0.rank || {};
+    if (Object.keys(Object.assign({}, R, R0)).some(k => (+R[k] || 0) < (+R0[k] || 0))) set({ drop: T });
+  }
+  /* 공격을 받은 횟수(분노의주먹 — 연속기는 맞은 만큼) */
+  const stampTaken = (def, n) => (def.pw = Object.assign({}, def.pw || {}, { taken: (+pwOf(def).taken || 0) + Math.max(1, +n || 1) }));
+  /* 자기 특성으로 기술을 막은 직후인가 (무지개의심판) */
+  function stampNul(def, name) {
+    if (
+      abNm(def) &&
+      abNm(def) ===
+        String(name || '')
+          .replace(/[『』]/g, '')
+          .trim()
+    )
+      def.pw = Object.assign({}, def.pw || {}, { nul: 1 });
+  }
+  /* 기술을 쓴 뒤: lastMove 에 이어서 맞힌 횟수(run) · 빗나감(miss — 막히거나 무효가 된 것은 아니다), 시합 중 횟수(pw.use), 배틀에는 가장 최근 기술(lastUse) */
+  function stampUse(nb, m, mv, before, targets) {
+    const L = (targets || []).filter(r => r && r.acc);
+    const hit = L.some(r => r.acc.hit);
+    if (hit) m.lastMove.run = (before && before.name === m.lastMove.name ? +before.run || 0 : 0) + 1;
+    else if (L.some(r => !(r.acc.prot || r.acc.nul || r.acc.refl))) m.lastMove.miss = 1;
+    nb.lastUse = { name: m.lastMove.name, turn: +nb.turn || 0 };
+    const pw = Object.assign({}, m.pw || {});
+    delete pw.nul;
+    if (powSteps(mv)) pw.use = Object.assign({}, pw.use || {}, { [mv.name]: (+(pw.use || {})[mv.name] || 0) + 1 });
+    m.pw = pw;
+  }
   /* ── 조각 10_field.js — 필드 · 상태 효과 로그 · 필드 창(GM) · 설치물 ── */
   /* ---------- 11-01 망령 「필드 · 날씨 · 설치물 전개 때 효과 UI 를 로그에」 ----------
     배틀을 쓸 때(saveBattle · 필드 창 · 설치물 창) 쓰기 전후 필드를 견주어(fieldDiff) 새로 깔리거나 갱신된 날씨 · 필드 · 룸 · 필드의 상태 · 설치물마다
@@ -16515,8 +16819,9 @@ window.OM_BATTLE_UI = (() => {
     return (WXT[W] = ty);
   }
   function wxMoveTy(b, mv, m) {
-    if (m && UMB(m)) return '';
     const e = String((mv && mv.eff) || '');
+    if (/「필드」와 같은 타입이 된다/.test(e)) return TERR_TY[terrNow(b)] || '';
+    if (m && UMB(m)) return '';
     if (!/「날씨」(?:가 전개되어 있을 때[^.]*「날씨」 기술과 같은 「타입」|와 같은 타입)/.test(e)) return '';
     return wxTypeOf(wxNow(b), mv);
   }
@@ -17326,6 +17631,8 @@ window.OM_BATTLE_UI = (() => {
     if (st.Encore && lm && nm !== lm) return `「앙코르」 — 『${lm}』만 내보낼 수 있다`;
     const dm = st.Disable && nmMv(m.disableMove || (m.lastMove && m.lastMove.name) || '');
     if (dm && nm === dm) return `「사슬묶기」 — 『${dm}』는 내보낼 수 없다`;
+    const spent = spentWhy(ctx().b, m, mv);
+    if (spent) return spent;
     if (st.Torrment && lm && nm === lm) return `「트집」 — 『${lm}』를 연속으로 내보낼 수 없다`;
     if (st.Silence && /소리/.test(String(mv.tag || ''))) return '「침묵」 — 「소리」 기술은 내보낼 수 없다';
     if (st.HealBlock) {
@@ -23125,7 +23432,7 @@ window.OM_BATTLE_UI = (() => {
   /* ── 조각 141_attack_roll.js — 공격 창 「굴리기」 (openAttack 에서 떼어 냄) ── */
   /* 12-14 망령 「공격창 1~5 해봐」: openAttack 안의 「굴리기」 처리기를 통째로 옮긴 것 — 동작 그대로. 창이 쥔 값은 AENV(누른 순간의 것) · 도중에 바뀌는 값(RESULT 등)은 ALIVE 로 읽고 쓴다 */
   function attackRoll(AENV) {
-    const { atk, mvSel, mtys, md, b, mid, RF, isNG, NG, NGN, c, f, UMA, ATKD, rndOf, RM, tyOf, chgList, ALIVE } = AENV;
+    const { atk, mvSel, mtys, md, b, mid, RF, isNG, NG, c, f, UMA, ATKD, rndOf, RM, tyOf, chgList, ALIVE } = AENV;
     let mv = MVS(atk)[+mvSel.value];
     if (!mv) return;
     try {
@@ -23187,9 +23494,9 @@ window.OM_BATTLE_UI = (() => {
       if (w) A().toast(w);
     }
     if (isNG(mv) && !NG) {
-      A().toast(`나무열매를 지니고 있지 않아 「${NGN}」는 실패한다`);
+      A().toast(`나무열매를 지니고 있지 않아 「${mv.name}」는 실패한다`);
       A().sysLog(
-        `【공격】 ${atk.name} 『${NGN}』 — ${IT(atk) ? '「' + IT(atk) + '」는 자연의은혜에 쓸 수 없는 소지품이라' : '나무열매를 지니고 있지 않아'} 실패했다`,
+        `【공격】 ${atk.name} 『${mv.name}』 — ${IT(atk) ? '「' + IT(atk) + '」는 이 기술에 쓸 수 없는 소지품이라' : '나무열매를 지니고 있지 않아'} 실패했다`,
         'battle',
         { mid, img: atk.image || '' }
       );
@@ -24403,6 +24710,11 @@ window.OM_BATTLE_UI = (() => {
     if (mods.pset && mv.cat !== '변화' && !ALIVE.APOWM) powT = +mods.pset;
     /* 11-09 감우 54-C: 「위력 =N」 (연단염소의 주조 — 방어 +2 이상이면 히트스탬프 위력 100) */ if (SPW && !spw && mods.names)
       mods.names.push({ key: '_spm', who: atk.id, txt: `변칙 위력 ${mv.name}: 손으로 위력 ${powT}` });
+    if (!ALIVE.APOWM && !mods.pset && !spw) {
+      const tp = tgtPow(b, atk, def, mv, (effPre || {}).value, { roll: 1 });
+      powT = withPow(powT, tp);
+      if (tp.why.length) mods.names = (mods.names || []).concat([{ key: '_tp', who: atk.id, txt: `「${mv.name}」 ${tp.why.join(' · ')}` }]);
+    } /* 01-03 대상마다 달라지는 위력 (TGT_POW) */
     if (!spw && powT > 0 && mv.cat !== '변화' && OI() && OI().moveKind && OI().moveKind(mv) === 'knock' && OI().knockable(def)) {
       powT = Math.floor(powT * 1.5);
       mods.names = (mods.names || []).concat([{ key: '_ko', who: atk.id, txt: `「${mv.name}」 ${def.name} 소지품 있음 — 위력 ×1.5 (${powT})` }]);
@@ -24475,6 +24787,7 @@ window.OM_BATTLE_UI = (() => {
               helping: ck('ahelp') ? helpMul(atk) : 0,
               charge: ck('acharge'),
               lifeOrb: AIG ? false : ck('alife'),
+              burnGuts: BURN_FREE.test(String(mv.eff || '')),
               multiTarget,
               wall,
               wallSize: mode(b) >= 2 ? 2 : 1,
@@ -24764,7 +25077,7 @@ ${(() => {
   /* ── 조각 142_attack_apply.js — 공격 창 「적용」 (openAttack 에서 떼어 냄) ── */
   /* 12-14 망령 「공격창 1~5 해봐」: openAttack 안의 「적용」 처리기를 통째로 옮긴 것 — 동작 그대로. 창이 쥔 값은 AENV(누른 순간의 것) · 도중에 바뀌는 값(RESULT 등)은 ALIVE 로 읽고 쓴다 */
   async function attackApply(AENV) {
-    const { mid, atk, RF, tyOf, md, rndOf, mtys, isNG, NG, NGN, b, ALIVE } = AENV;
+    const { mid, atk, RF, tyOf, md, rndOf, mtys, isNG, NG, b, ALIVE } = AENV;
     if (!ALIVE.RESULT) return;
     const nb0 = snap(),
       nb = snap(nb0);
@@ -24975,7 +25288,7 @@ ${(() => {
         if (FX()) FX().removeByName(am, am.item);
         am.item = '';
         am.itemEff = '';
-        lines.push(`${am.name}의 「${NG.name}」 — 「${NGN}」로 써서 없어졌다`);
+        lines.push(`${am.name}의 「${NG.name}」 — 「${ALIVE.RESULT.mv.name}」로 써서 없어졌다`);
       }
     } /* 11-05 자연의은혜: 열매 소비 */
     /* 11-06 망령 「스케치 — 배틀 중 다른 기술로 바뀌는 것」: 마지막으로 쓴 기술(lastMove)을 남기고, 스케치가 맞으면 그 칸을 대상의 마지막 기술로 (시합 중 유지 · 시트는 그대로) */
@@ -25455,6 +25768,7 @@ ${(() => {
           console.warn('allyNul apply', e);
         }
       }
+      if (r.acc.nul) stampNul(def, r.acc.nul);
       if (r.acc.nul) lines.push(...traitNulGain(nb.mons[atk.id] || atk, def, r.acc.nul));
       if (r.acc.nul && FX()) {
         const e = ((def.fx || {}).mods || []).find(x => x && x.kind === 'guard' && +x.v === 0 && x.name === r.acc.nul && +x.uses > 0);
@@ -25476,6 +25790,7 @@ ${(() => {
     const am = atkMul(r, md);
     /* 10-27 제보: HP 창에 감쇄 요소가 다 안 보였다 — 기본 대미지에 이미 들어간 배율을 적어 둔다. pub = 누구나 봐도 되는 것(전체기 · 화상 · 날씨 · 필드 · 벽 · 받는 쪽 완화 …), atk = 공격 쪽 보정(소지품 · 특성 · 자속 …, 공격 쪽을 다룰 수 있는 사람만) */
     const hfx = mulParts(r, md, atk);
+    if (ALIVE.RESULT.mv.cat !== '변화') stampTaken(def, r.hits.length);
     if (ALIVE.RESULT.mv.cat !== '변화') def.hitT = +nb.turn || 0; /* 11-09 감우 55: 이번 턴 공격을 받았다 (힘껏펀치류 실패) */
     {
       const T0 = +ctx().b.turn || 0;
@@ -25869,8 +26184,11 @@ ${(() => {
             : 1
       }),
       true)
-    )
+    ) {
+      const before = am.lastMove;
       am.lastMove = { name: mvN, turn: +nb.turn || 0, tg: (ALIVE.RESULT.targets || []).map(r => r && r.def && r.def.id).filter(Boolean) };
+      stampUse(nb, am, ALIVE.RESULT.mv, before, ALIVE.RESULT.targets);
+    }
     /* 11-09 감우 57: tg = 이 기술의 대상 (「지정기술」 — 나에게 내보냈나) */ if (
       am &&
       !ALIVE.RESULT.check &&
@@ -26532,6 +26850,7 @@ ${(() => {
   /* 이제 창이 알아서 하는 「손으로」 문장 (속임수 · 날씨 차지 생략 · 날씨 위력 반감 · 난동부리기) */
   const autoNote = t =>
     FOUL_RE.test(String(t)) ||
+    powNote(String(t).trim()) ||
     /「날씨\s*:[^」]*」일 때 「차지」를 생략|「날씨\s*:[^」]*」일 때 「필중기」|「날씨\s*:[^」]*」일 때 「명중\s*:\s*\d+」|「날씨\s*:[^」]*」일 때 위력을 반감|「기술 방어」\s*상태가 된다|^「난동부리기\s*\(혼란\)\s*:\s*\d+~\d+회」$/.test(
       String(t).trim()
     );
@@ -27475,8 +27794,11 @@ ${(() => {
     }
     {
       const q = wxTerrPow(b, atk, mv);
-      if (q.mul !== 1) $('#apow', md).value = Math.floor((+$('#apow', md).value || 0) * q.mul);
-      nt.push(...q.why);
+      const own = ownPow(b, atk, mv);
+      const was = +$('#apow', md).value || 0;
+      const now = Math.floor(withPow(was, own) * q.mul);
+      if (now !== was) $('#apow', md).value = now;
+      nt.push(...q.why, ...own.why);
     } /* 11-04: 날씨 · 필드 위력 · 타입 · 범위 (wxTerrPow) */
     if (nt.length)
       setTimeout(() => {
@@ -27505,6 +27827,12 @@ ${(() => {
     if (r && hit(r[1]) && +$('#aweather', md).value > 1) {
       $('#aweather', md).value = +r[2];
       say(`「${W}」 강화 ×${r[2]}`);
+    }
+    /* 01-03 하이드로스팀 「「날씨 : 맑음」일 때 오히려 위력을 강화(1.5배)한다」: 반감 대신 그 배율 */
+    const over = e.match(/「날씨\s*:\s*([^」]+)」일 때 오히려 위력을 강화\((\d+(?:\.\d+)?)배\)/);
+    if (over && hit(over[1])) {
+      $('#aweather', md).value = +over[2];
+      say(`「${W}」 오히려 강화 ×${over[2]}`);
     }
     const r2 = e.match(/「(?:날씨\s*:\s*)?([^」]+)」의 위력 보정을 받는다/);
     if (r2 && hit(r2[1])) {
@@ -27715,7 +28043,7 @@ ${(() => {
       return e ? e.to : mvTypeTxt(atk, mv, b);
     };
     /* 11-05 망령 「자연의은혜 — 실기 기준」: 지닌 나무열매로 타입 · 위력 (OM_ITEMRULE.natGift 표 · 소지품 구문 「자연의은혜 타입 위력」), 열매가 없으면 실패, 적용하면 열매를 쓴다 */
-    const NGN = '자연의은혜';
+    const NGL = ['자연의은혜', '배의돌팔매'];
     const NG = (() => {
       const n = IT(atk);
       const IR = window.OM_ITEMRULE;
@@ -27723,7 +28051,7 @@ ${(() => {
       const g = IR.natGift(n, Object.assign({}, (DB().items || {})[n], OI().sheetOwn(atk, n)));
       return g ? { name: n, ty: S().typeEn(g.type), ko: g.type, pow: +g.pow || 0 } : null;
     })();
-    const isNG = mv => !!mv && String(mv.name || '').trim() === NGN;
+    const isNG = mv => !!mv && NGL.includes(String(mv.name || '').trim());
     const ngT = mv => (isNG(mv) && NG ? NG.ty : '');
     const RM = k => +((f.rooms || {})[k] || 0) > 0;
     /* 10-25 망령: 송전 · 침수 · 악인 상태면 다음 기술이 전기 · 물 · 악 타입 (여럿이면 맨 끝 것 — 손으로 바꿀 수 있다) */ const TYS0 = [
@@ -28103,8 +28431,8 @@ ${(() => {
           if (e2)
             e2.textContent =
               (NG
-                ? `【자연의은혜 — 「${NG.name}」 → ${NG.ko} 타입 · 위력 ${NG.pow} · 적용하면 열매를 쓴다】 `
-                : '【자연의은혜 — 지닌 나무열매가 없거나 표에 없는 열매라 실패한다】 ') + e2.textContent;
+                ? `【${mv.name} — 「${NG.name}」 → ${NG.ko} 타입 · 위력 ${NG.pow} · 적용하면 열매를 쓴다】 `
+                : `【${mv.name} — 지닌 나무열매가 없거나 표에 없는 열매라 실패한다】 `) + e2.textContent;
         }, 0);
       }
       noteItemMove(mv, atk, md);
@@ -28507,10 +28835,11 @@ ${(() => {
           if (!WIG) for (const k in WALLS) if (objs[k] > 0 && !(k === '얼음의장벽' && mtys(mv).includes('Fire'))) wall[WALLS[k]] = 1;
           const pw0 = spF ? +(spF(def) || {}).pow || 0 : +g('apow').value;
           if (!pw0) continue;
+          const tgP = APOWM ? pw0 : withPow(pw0, tgtPow(b, atk, def, mv, eff.value, { see: k => dexSees(c, def, k) }));
           const koP =
             OI() && OI().moveKind && OI().moveKind(mv) === 'knock' && dexSees(c, def, 'item') && OI().knockable(def)
-              ? Math.floor(pw0 * 1.5)
-              : pw0; /* 11-06 탁쳐서떨구기 미리보기: 소지품을 볼 수 있는 대상만 ×1.5 (굴리면 대상마다 자동) */
+              ? Math.floor(tgP * 1.5)
+              : tgP; /* 11-06 탁쳐서떨구기 미리보기: 소지품을 볼 수 있는 대상만 ×1.5 (굴리면 대상마다 자동) */
           const d = B().damage(foulAtk(ATKD(def, mv), def, mv), calcDef(atk, def, mv), Object.assign({}, mv, { pow: koP || +g('apow').value }), {
             critMul: +g('acritmul').value || critMulOf(atk),
             hits: [1],
@@ -28527,6 +28856,7 @@ ${(() => {
             helping: g('ahelp').checked ? helpMul(atk) : 0,
             charge: g('acharge').checked,
             lifeOrb: AIGP ? false : g('alife').checked,
+            burnGuts: BURN_FREE.test(String(mv.eff || '')),
             multiTarget: tg.length > 1,
             wall,
             wallSize: mode(b) >= 2 ? 2 : 1,
@@ -28638,8 +28968,8 @@ ${(() => {
       }
     };
     $('#aroll', md).onclick = () =>
-      attackRoll({ atk, mvSel, mtys, md, b, mid, RF, isNG, NG, NGN, c, f, UMA, ATKD, rndOf, RM, tyOf, chgList, ALIVE: atkLive });
-    $('#aapply', md).onclick = () => attackApply({ mid, atk, RF, tyOf, md, rndOf, mtys, isNG, NG, NGN, b, ALIVE: atkLive });
+      attackRoll({ atk, mvSel, mtys, md, b, mid, RF, isNG, NG, c, f, UMA, ATKD, rndOf, RM, tyOf, chgList, ALIVE: atkLive });
+    $('#aapply', md).onclick = () => attackApply({ mid, atk, RF, tyOf, md, rndOf, mtys, isNG, NG, b, ALIVE: atkLive });
   }
 
   /* 상세 창용: 지금 걸린 것 (읽기 전용) */

@@ -1935,9 +1935,9 @@
       const T0 = +b.turn || 0;
       const nextT = b.started && faintRep && (+b.phase || 0) >= 2;
       await A().set(['battle', 'mons', mid, 'inT'], nextT ? T0 + 1 : Math.max(1, T0));
-      await A().set(['battle', 'mons', mid, 'inSw'], b.started && T0 > 0 && !nextT ? 1 : null);
+      await A().set(['battle', 'mons', mid, 'inSw'], b.started && T0 > 0 && !nextT ? swHow(opt, swIn || !faintRep) : null);
     }
-    /* 11-07 inSw: 이 턴 도중 교대로 나왔다 (가속 — 나온 턴 종료엔 발동 안 함) */ /* 10-26 망령: 죽어내밀기는 다음 턴이 1턴째 — 턴 도중 · 턴 끝에 빈 자리(쓰러진 자리)로 나오면 다음 턴부터 센다 */ await A().set(
+    /* 11-07 inSw(swHow 의 번호): 이 턴 도중 교대로 나왔다 (가속 — 나온 턴 종료엔 발동 안 함) */ /* 10-26 망령: 죽어내밀기는 다음 턴이 1턴째 — 턴 도중 · 턴 끝에 빈 자리(쓰러진 자리)로 나오면 다음 턴부터 센다 */ await A().set(
       ['battle', 'mons', mid, 'started'],
       started
     );
@@ -2438,7 +2438,9 @@
     /* 12-27: 지난 시합의 「이번 턴 깎음」 표를 지운다 — 1턴에 끝난 시합을 다시 열면 새 1턴의 차감을 건너뛰던 것 */
     for (const tid of Object.keys(b.trainers || {}))
       for (const k of ['pcTurn', 'preSpent']) if ((b.trainers[tid] || {})[k]) await A().set(['battle', 'trainers', tid, k], null);
-    for (const x of Object.values(b.mons || {})) if (x && x.tstop) await A().set(['battle', 'mons', x.id, 'tstop'], null);
+    for (const x of Object.values(b.mons || {}))
+      for (const k of ['tstop', 'pw', 'wary'])
+        if (x && x[k]) await A().set(['battle', 'mons', x.id, k], null); /* pw: 위력 조건 기록(101_move_power) */
     await A().set(['battle', 'exitPend'], null); /* 11-09 감우 56: 지난 배틀의 미뤄 둔 퇴장 줄 */
     await fillWildAtStart(b);
     await fillOrdersAtStart(ctx().b);
@@ -2513,6 +2515,7 @@
     /* 11-18 비축 카운터는 교대하면 0 */ delete m.mvMod;
     /* 11-19 사출 */ if (m.fx) m.fx.mults = [];
     delete m.metro;
+    delete m.wary;
     delete m.bindFrom; /* 51-2 ⑬ 메트로놈 · ⑪ 조이기 건 쪽 */
     const gone = [];
     for (const k in m.states || {}) {

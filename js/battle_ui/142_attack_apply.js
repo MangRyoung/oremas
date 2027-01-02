@@ -1,7 +1,7 @@
   /* ── 조각 142_attack_apply.js — 공격 창 「적용」 (openAttack 에서 떼어 냄) ── */
   /* 12-14 망령 「공격창 1~5 해봐」: openAttack 안의 「적용」 처리기를 통째로 옮긴 것 — 동작 그대로. 창이 쥔 값은 AENV(누른 순간의 것) · 도중에 바뀌는 값(RESULT 등)은 ALIVE 로 읽고 쓴다 */
   async function attackApply(AENV) {
-    const { mid, atk, RF, tyOf, md, rndOf, mtys, isNG, NG, NGN, b, ALIVE } = AENV;
+    const { mid, atk, RF, tyOf, md, rndOf, mtys, isNG, NG, b, ALIVE } = AENV;
     if (!ALIVE.RESULT) return;
     const nb0 = snap(),
       nb = snap(nb0);
@@ -212,7 +212,7 @@
         if (FX()) FX().removeByName(am, am.item);
         am.item = '';
         am.itemEff = '';
-        lines.push(`${am.name}의 「${NG.name}」 — 「${NGN}」로 써서 없어졌다`);
+        lines.push(`${am.name}의 「${NG.name}」 — 「${ALIVE.RESULT.mv.name}」로 써서 없어졌다`);
       }
     } /* 11-05 자연의은혜: 열매 소비 */
     /* 11-06 망령 「스케치 — 배틀 중 다른 기술로 바뀌는 것」: 마지막으로 쓴 기술(lastMove)을 남기고, 스케치가 맞으면 그 칸을 대상의 마지막 기술로 (시합 중 유지 · 시트는 그대로) */
@@ -692,6 +692,7 @@
           console.warn('allyNul apply', e);
         }
       }
+      if (r.acc.nul) stampNul(def, r.acc.nul);
       if (r.acc.nul) lines.push(...traitNulGain(nb.mons[atk.id] || atk, def, r.acc.nul));
       if (r.acc.nul && FX()) {
         const e = ((def.fx || {}).mods || []).find(x => x && x.kind === 'guard' && +x.v === 0 && x.name === r.acc.nul && +x.uses > 0);
@@ -713,6 +714,7 @@
     const am = atkMul(r, md);
     /* 10-27 제보: HP 창에 감쇄 요소가 다 안 보였다 — 기본 대미지에 이미 들어간 배율을 적어 둔다. pub = 누구나 봐도 되는 것(전체기 · 화상 · 날씨 · 필드 · 벽 · 받는 쪽 완화 …), atk = 공격 쪽 보정(소지품 · 특성 · 자속 …, 공격 쪽을 다룰 수 있는 사람만) */
     const hfx = mulParts(r, md, atk);
+    if (ALIVE.RESULT.mv.cat !== '변화') stampTaken(def, r.hits.length);
     if (ALIVE.RESULT.mv.cat !== '변화') def.hitT = +nb.turn || 0; /* 11-09 감우 55: 이번 턴 공격을 받았다 (힘껏펀치류 실패) */
     {
       const T0 = +ctx().b.turn || 0;
@@ -1106,8 +1108,11 @@
             : 1
       }),
       true)
-    )
+    ) {
+      const before = am.lastMove;
       am.lastMove = { name: mvN, turn: +nb.turn || 0, tg: (ALIVE.RESULT.targets || []).map(r => r && r.def && r.def.id).filter(Boolean) };
+      stampUse(nb, am, ALIVE.RESULT.mv, before, ALIVE.RESULT.targets);
+    }
     /* 11-09 감우 57: tg = 이 기술의 대상 (「지정기술」 — 나에게 내보냈나) */ if (
       am &&
       !ALIVE.RESULT.check &&

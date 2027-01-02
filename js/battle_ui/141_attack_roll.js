@@ -1,7 +1,7 @@
   /* ── 조각 141_attack_roll.js — 공격 창 「굴리기」 (openAttack 에서 떼어 냄) ── */
   /* 12-14 망령 「공격창 1~5 해봐」: openAttack 안의 「굴리기」 처리기를 통째로 옮긴 것 — 동작 그대로. 창이 쥔 값은 AENV(누른 순간의 것) · 도중에 바뀌는 값(RESULT 등)은 ALIVE 로 읽고 쓴다 */
   function attackRoll(AENV) {
-    const { atk, mvSel, mtys, md, b, mid, RF, isNG, NG, NGN, c, f, UMA, ATKD, rndOf, RM, tyOf, chgList, ALIVE } = AENV;
+    const { atk, mvSel, mtys, md, b, mid, RF, isNG, NG, c, f, UMA, ATKD, rndOf, RM, tyOf, chgList, ALIVE } = AENV;
     let mv = MVS(atk)[+mvSel.value];
     if (!mv) return;
     try {
@@ -63,9 +63,9 @@
       if (w) A().toast(w);
     }
     if (isNG(mv) && !NG) {
-      A().toast(`나무열매를 지니고 있지 않아 「${NGN}」는 실패한다`);
+      A().toast(`나무열매를 지니고 있지 않아 「${mv.name}」는 실패한다`);
       A().sysLog(
-        `【공격】 ${atk.name} 『${NGN}』 — ${IT(atk) ? '「' + IT(atk) + '」는 자연의은혜에 쓸 수 없는 소지품이라' : '나무열매를 지니고 있지 않아'} 실패했다`,
+        `【공격】 ${atk.name} 『${mv.name}』 — ${IT(atk) ? '「' + IT(atk) + '」는 이 기술에 쓸 수 없는 소지품이라' : '나무열매를 지니고 있지 않아'} 실패했다`,
         'battle',
         { mid, img: atk.image || '' }
       );
@@ -1279,6 +1279,11 @@
     if (mods.pset && mv.cat !== '변화' && !ALIVE.APOWM) powT = +mods.pset;
     /* 11-09 감우 54-C: 「위력 =N」 (연단염소의 주조 — 방어 +2 이상이면 히트스탬프 위력 100) */ if (SPW && !spw && mods.names)
       mods.names.push({ key: '_spm', who: atk.id, txt: `변칙 위력 ${mv.name}: 손으로 위력 ${powT}` });
+    if (!ALIVE.APOWM && !mods.pset && !spw) {
+      const tp = tgtPow(b, atk, def, mv, (effPre || {}).value, { roll: 1 });
+      powT = withPow(powT, tp);
+      if (tp.why.length) mods.names = (mods.names || []).concat([{ key: '_tp', who: atk.id, txt: `「${mv.name}」 ${tp.why.join(' · ')}` }]);
+    } /* 01-03 대상마다 달라지는 위력 (TGT_POW) */
     if (!spw && powT > 0 && mv.cat !== '변화' && OI() && OI().moveKind && OI().moveKind(mv) === 'knock' && OI().knockable(def)) {
       powT = Math.floor(powT * 1.5);
       mods.names = (mods.names || []).concat([{ key: '_ko', who: atk.id, txt: `「${mv.name}」 ${def.name} 소지품 있음 — 위력 ×1.5 (${powT})` }]);
@@ -1351,6 +1356,7 @@
               helping: ck('ahelp') ? helpMul(atk) : 0,
               charge: ck('acharge'),
               lifeOrb: AIG ? false : ck('alife'),
+              burnGuts: BURN_FREE.test(String(mv.eff || '')),
               multiTarget,
               wall,
               wallSize: mode(b) >= 2 ? 2 : 1,

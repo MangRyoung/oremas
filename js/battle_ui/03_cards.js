@@ -180,6 +180,7 @@
     const st = m.states || {};
     const db = (DB().states || {}).st || {};
     return (
+      waryChip(m) +
       (+m.stock > 0 && !st.Stockpile
         ? `<span class="stc" data-stinfo="Stockpile" title="비축 카운터 — 그만큼 방어/특방이 올라 있다">비축 ${+m.stock}</span>`
         : '') /* 11-18 옛 칸 m.stock (11-27 부터 상태 Stockpile 의 수) */ +
@@ -997,6 +998,8 @@
       const ts = tstopBy(b, m);
       if (ts) return `「타임」이 발동한 턴 — ${ts.name} 이외는 이번 턴 행동 불능 (교대는 된다)`;
     }
+    const wary = waryWhy(b, m);
+    if (wary) return wary;
     const L = m && m.a1Lock;
     if (!L || +L.t !== (+(b || {}).turn || 0) || a1LockStale(b, m, L)) return '';
     return `각성체 대가 A-1 — 지난 턴 종료 때 ${String(L.why || '')

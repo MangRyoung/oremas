@@ -323,6 +323,13 @@ function semiBlocked(H, atk, def, mv) {
   if (semi === 'Fly' && /하늘에\s*(?:떠\s*)?있는\s*대상/.test(String(mv.eff || ''))) return false;
   return !(semiPass && semiPass(atk, mv, ko));
 }
+/* 01-03 조건에 따라 달라지는 위력 (웹툴 101_move_power.js · wxTerrPow) — 지시를 고를 때 아는 만큼만 본다 */
+function knownPow(H, atk, def, mv, eff) {
+  const { ownPow, tgtPow, withPow, wxTerrPow, ctx } = H.fn;
+  const b = ctx().b;
+  const own = Math.floor(withPow(+mv.pow || 0, ownPow(b, atk, mv)) * wxTerrPow(b, atk, mv).mul);
+  return def ? withPow(own, tgtPow(b, atk, def, mv, eff)) : own;
+}
 function estimate(H, W, atk, def, mv, o) {
   o = o || {};
   const FN = H.fn,
@@ -330,7 +337,7 @@ function estimate(H, W, atk, def, mv, o) {
     FX = W.OM_FX,
     OI = W.OM_ITEMS,
     S = W.OM_STATS;
-  if (!mv || mv.cat === '변화' || (!(+mv.pow > 0) && !H.fn.specialPowFor(mv.name, atk))) return 0;
+  if (!mv || mv.cat === '변화' || (!(+mv.pow > 0) && !H.fn.specialPowFor(mv.name, atk) && !knownPow(H, atk, def, mv))) return 0;
   {
     const au = (H.fn.moveAuto && H.fn.moveAuto(mv)) || {};
     if (au.onlyVs && def && !(au.onlyVsL || [au.onlyVs]).some(t => (H.fn.tysOf(def) || []).includes(t))) return 0;
@@ -404,7 +411,7 @@ function estimate(H, W, atk, def, mv, o) {
   for (const k in FN.WALLS) if (objs[k] > 0 && !(k === '얼음의장벽' && T0 === 'Fire')) wall[FN.WALLS[k]] = 1;
   const spw = FN.specialPowFor(mv.name, atk);
   const sp = spw ? spw(def) : null;
-  const pow = sp && sp.pow != null ? sp.pow : +mv.pow;
+  const pow = sp && sp.pow != null ? sp.pow : knownPow(H, atk, def, mv, eff.value);
   if (!pow) return 0;
   const n = Math.max(1, (+mv.min || 1) + (+mv.max || 1)) / 2;
   let d;

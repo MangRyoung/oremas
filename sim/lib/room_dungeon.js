@@ -6,6 +6,12 @@
 'use strict';
 const { RULES } = require('./autogen.js');
 const { config } = require('./fetch.js');
+/* 경계도 규칙은 웹툴 것을 그대로 읽는다 (js/dg_alrule.js — 단계 · 수치를 방 · 던전마다 고칠 수 있다) */
+const AR = (() => {
+  const box = { window: {} };
+  require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '../../js/dg_alrule.js'), 'utf8'), box);
+  return box.window.OM_ALRULE;
+})();
 const clone = o => JSON.parse(JSON.stringify(o));
 const HIT_MEMO = '1/4';
 const FUTURE_MOVE = { name: '미래예지', pow: 120, typeEn: 'Psychic' };
@@ -109,6 +115,17 @@ function encOf(r, state, mq) {
     .map(m => Object.assign(clone(m), { states: {}, hp: { cur: m.stats[0], max: m.stats[0] } }));
   return { room: { trainer, mons }, boss: r.t === 'boss' || undefined, alWin: r.aw, alLose: r.alo };
 }
+/* 웹툴 awOf · aloOf 와 같게: 규칙에 적은 승패 값 → 던전 값 → 자동 생성 던전 기본값(손으로 만든 던전은 0) */
+function alRules(state, d) {
+  const rule = AR.of(state.dg.alr, d.alr);
+  return {
+    alRoom: rule.room,
+    alRest: -rule.rest,
+    alBattle: +(rule.win ?? d.aw ?? (d.src ? 5 : 0)),
+    alLose: +(rule.lose ?? d.alo ?? (d.src ? 10 : 0)),
+    alRule: rule
+  };
+}
 function convert(state, did) {
   const d = state.dg.list[did];
   const cfg = (state.skill || {}).cfg || {};
@@ -127,11 +144,7 @@ function convert(state, did) {
   });
   const rules = Object.assign({}, RULES, { al0: +d.al || 0 });
   if (d.noal) Object.assign(rules, { al0: 0, alRoom: 0, alRest: 0, alBattle: 0, alLose: 0, alLowRest: 0 });
-  else
-    Object.assign(rules, {
-      alBattle: +(d.aw ?? (d.src ? 5 : 0)),
-      alLose: +(d.alo ?? (d.src ? 10 : 0))
-    }); /* 웹툴 awOf · aloOf: 손으로 만든 던전은 0 */
+  else Object.assign(rules, alRules(state, d));
   return {
     id: 'room_' + did,
     name: `${d.n} (방)`,
@@ -196,4 +209,4 @@ function pendFuture(m, foe) {
   m.futRsv = { st: 'FutureSight', mv: name, by: foe.name, byId: foe.id, area: '', A: +foe.stats[3] || 0, akey: 'specialattack' };
   Object.assign(m.futRsv, { lv: +foe.lv || 50, pw: pow, cat: '특수', typeEn, atkTypes: (foe.types || []).slice(), turn: 0 });
 }
-module.exports = { roomIdOf, fetchState, convertAll, wildOf, stageOf, pendFuture };
+module.exports = { AR, roomIdOf, fetchState, convertAll, wildOf, stageOf, pendFuture };

@@ -1,0 +1,40 @@
+/* 던전 경계도 수치 고치는 칸 (js/dg_alrule.js) — 웹툴 · 세션 노트가 같이 쓴다. 칸 이름은 모두 alr- */
+html:not(#_) .alr{--al-line:var(--edge,var(--line2,var(--line,#555)));--al-dim:var(--fg2,var(--mute,inherit));display:block;container-type:inline-size;font-size:13px;color:var(--fg,inherit)}
+html:not(#_) .alr *{box-sizing:border-box}
+html:not(#_) .alr h5{margin:16px 0 6px;font-size:14px;font-weight:700;letter-spacing:0}
+html:not(#_) .alr .alr-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;color:var(--al-dim)}
+html:not(#_) .alr button{min-height:0;border:1px solid var(--al-line);background:transparent;color:inherit;font-family:inherit;cursor:pointer}
+html:not(#_) .alr button:hover:not(:disabled){border-color:currentColor}
+html:not(#_) .alr .alr-top button{padding:5px 11px;border-radius:8px;font-size:12.5px;color:var(--fg,inherit)}
+html:not(#_) .alr .alr-top button:disabled{opacity:.4;cursor:default}
+html:not(#_) .alr .alr-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:2px 26px}
+html:not(#_) .alr .alr-f{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:42px;padding:4px 0}
+html:not(#_) .alr .alr-g .alr-f{border-bottom:1px solid color-mix(in srgb,var(--al-line) 55%,transparent)}
+html:not(#_) .alr .alr-k{flex:1 1 120px;min-width:0;line-height:1.35}
+html:not(#_) .alr .alr-k small{display:block;font-size:11.5px;color:var(--al-dim)}
+html:not(#_) .alr .alr-n{display:inline-flex;flex:none;border:1px solid var(--al-line);border-radius:8px;overflow:hidden}
+html:not(#_) .alr .alr-n button{width:32px;height:32px;padding:0;border:0;border-radius:0;font-size:16px;line-height:1}
+html:not(#_) .alr .alr-n button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+html:not(#_) .alr .alr-n input{width:56px;height:32px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--fg,inherit);font-size:15px;font-weight:700;text-align:center;appearance:textfield;-moz-appearance:textfield}
+html:not(#_) .alr .alr-n input::-webkit-inner-spin-button{appearance:none}
+html:not(#_) .alr .alr-n input::placeholder{font-size:11.5px;font-weight:400;color:var(--al-dim)}
+html:not(#_) .alr .alr-n:has(.mod){border-color:#ffb02e;box-shadow:0 0 0 1px #ffb02e}
+html:not(#_) .alr .alr-back{flex:none;padding:3px 8px;border-radius:7px;font-size:11.5px;color:var(--al-dim)}
+html:not(#_) .alr .alr-back[hidden]{display:none}
+html:not(#_) .alr .alr-lv{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+html:not(#_) .alr .alr-lv>li{margin:0;padding:9px 12px 10px;border:1px solid var(--al-line);border-left:4px solid var(--lc);border-radius:8px}
+html:not(#_) .alr .alr-lv header{display:flex;align-items:center;gap:12px;margin:0 0 4px;padding:0;border:0;background:none}
+html:not(#_) .alr .alr-lv header b{min-width:72px;font-size:16px;color:var(--lc)}
+html:not(#_) .alr .alr-lv label{display:flex;flex-direction:row;align-items:center;gap:7px;margin:0;font-size:12.5px;color:var(--al-dim)}
+html:not(#_) .alr .alr-lv input[type=text]{height:32px;min-height:0;margin:0;padding:0 9px;border:1px solid var(--al-line);border-radius:7px;background:transparent;box-shadow:none;color:var(--fg,inherit);font-family:inherit;font-size:13.5px}
+html:not(#_) .alr .alr-lv input[type=text].mod{border-color:#ffb02e}
+html:not(#_) .alr .alr-lv header input[type=text]{width:110px}
+html:not(#_) .alr .alr-t input[type=text]{flex:1;min-width:0;width:auto}
+html:not(#_) .alr .alr-t{white-space:nowrap}
+html:not(#_) .alr .alr-row{display:flex;flex-wrap:wrap;gap:2px 22px}
+html:not(#_) .alr .alr-row .alr-k{flex:none}
+html:not(#_) .alr .alr-lv label.alr-c{min-height:42px;cursor:pointer;color:var(--fg,inherit)}
+html:not(#_) .alr .alr-c input{width:17px;height:17px;min-height:0;margin:0}
+html:not(#_) .alr .alr-c:has(.mod){text-decoration:underline;text-decoration-color:#ffb02e;text-underline-offset:4px}
+html:not(#_) .alr .alr-lv p{margin:7px 0 0;font-size:12.5px;line-height:1.5;color:var(--al-dim)}
+@container (max-width:420px){html:not(#_) .alr .alr-g{grid-template-columns:1fr}html:not(#_) .alr .alr-row{flex-direction:column}html:not(#_) .alr .alr-row .alr-k{flex:1 1 90px}html:not(#_) .alr .alr-lv header{flex-wrap:wrap}}
