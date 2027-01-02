@@ -1558,61 +1558,95 @@ window.OM_DG_UI = (() => {
       r = rs[id],
       t = ty(r && r.t),
       here = id === d.at;
-    const meta = `<div class="dg-card"><h4>${H(d.n || '이름 없는 던전')} <small>DUNGEON</small></h4>${d.o ? `<span class="dg-chip">주인 · ${H(d.o)}</span>` : ''}${d.a ? `<span class="dg-chip">${H(d.a)}</span>` : ''}${d.d ? `<span class="dg-chip on">기한 · ${H(d.d)}</span>` : ''}${mapLoc(d.id)}
-   ${
-     alOn(d)
-       ? `<div class="dg-mini-meter" style="--p:${al / 100};--lc:${LVC[lv]}"></div><p><b style="color:${LVC[lv]}">경계도 ${al}% · ${LV[lv][1]}</b> — ${LV[lv][3]}</p>
-   ${isGm ? `<div class="dg-acts"><button class="btn sm" data-a="al" data-v="20" data-w="발각">발각 +20</button><button class="btn sm" data-a="al" data-v="10" data-w="소란·도주">소란 +10</button><button class="btn sm" data-a="al" data-v="-10" data-w="몰래 통과">몰래 통과 −10</button><button class="btn sm ghost" data-a="al" data-v="5" data-w="">+5</button><button class="btn sm ghost" data-a="al" data-v="-5" data-w="">−5</button></div>${lv === 3 ? '<div class="dg-acts"><button class="btn sm danger" data-a="kick">강제 퇴출 처리 (던전에서 나가기)</button></div>' : ''}` : ''}`
-       : ''
-   }${allHTML(d)}</div>`;
-    const ptc = `<div class="dg-card dgpt-card"><h4>일행 <small>PARTY · 동행 ${WN(d)}체</small></h4><div class="dgpt-list">${ptHTML(d) || '<p class="small dim">일행이 없다</p>'}</div>${isGm ? '<div class="dg-acts"><button class="btn sm" data-a="ptset">일행 편성</button></div>' : ''}<p class="dg-help">트레이너 줄을 누르면 동행 포켓몬을 고른다 (본인 · GM). HP · 상태는 시트 값.</p></div>`;
-    const e = r && isGm ? encOf(r) : null;
-    const encH = e
-      ? `<div class="dg-enc-box"><b>☠ 야생 배치 · ${e.t ? H(e.t.name) : '(시트에 없는 무리)'}</b>${r.eh ? ' <span class="dg-chip">플레이어에게 숨김</span>' : ''}${r.c ? ' <span class="dg-chip">✓ 처리함</span>' : ''}<div class="dg-enc-ms">${e.ms.map(m => `<span>${m.image ? `<i style="background-image:url('${cssu(m.image)}')"></i>` : ''}${H(m.name)}</span>`).join('') || '<span class="small dim">포켓몬이 없다 — 시트 탭에서 넣는다</span>'}</div></div>`
-      : '';
-    const evB = r
-      ? [
-          r.sk ? `<div class="dg-ev-box"><b>🎲 스킬 체크 · ${H(r.sk.label || r.sk.name || '')}</b><small>${H(skSum(r.sk))}</small></div>` : '',
-          r.cl && (isGm || r.cs)
-            ? `<div class="dg-ev-box"><b>🔍 단서 · ${H(r.cl.t || '')}</b>${r.cs ? ' <span class="dg-chip">공개함</span>' : ''}${r.cl.img ? `<img src="${H(r.cl.img)}" alt="">` : ''}${r.cl.d ? `<small>${H(r.cl.d)}</small>` : ''}</div>`
-            : '',
-          isSafe(r)
-            ? `<div class="dg-ev-box"><b>☗ 휴식처 · ${rkOf(r)[1]}</b><small>${r.rmany ? '여러 번 쉴 수 있다' : r.ru ? '이미 쉬었다' : '한 번 쉴 수 있다'}</small></div>`
+    /* 01-02 망령 「던전 탭도 이런거 좀 다듬 어놓고」: 고른 방 칸을 맨 위에, 할 일은 그 내용 바로 옆 단추로, 자주 안 쓰는 것은 조용한 줄로 */
+    const act = (a, v, txt, cls, more) =>
+      `<button type="button" class="dgw-b sm${cls ? ' ' + cls : ''}" data-a="${a}" data-v="${H(v)}"${more || ''}>${txt}</button>`;
+    const AL_ACT = [
+      [20, '발각', '발각'],
+      [10, '소란', '소란·도주'],
+      [5, '', ''],
+      [-5, '', ''],
+      [-10, '몰래', '몰래 통과']
+    ];
+    const alH = alOn(d)
+      ? `<div class="dgs-al" style="--p:${al / 100};--lc:${LVC[lv]}"><div><span>경계도</span><b>${al}%</b><em>${LV[lv][1]}</em></div><div class="dg-mini-meter"></div><p>${LV[lv][3]}</p>${
+          isGm
+            ? `<div class="dgs-alb">${AL_ACT.map(([n, x, w]) => `<button type="button" data-a="al" data-v="${n}" data-w="${w}"><b>${sgn(n)}</b>${x ? `<small>${x}</small>` : ''}</button>`).join('')}</div>${lv === 3 ? act('kick', '', '강제 퇴출 처리 (던전에서 나가기)', 'bad') : ''}`
             : ''
-        ].join('')
+        }</div>`
       : '';
-    const evA =
-      r && isGm && here
+    const about = [d.o ? '주인 ' + H(d.o) : '', H(d.a || ''), d.d ? '기한 ' + H(d.d) : ''].filter(Boolean).join(' · ');
+    const meta = `<div class="dg-card dgs"><div class="dgs-h"><div><h4>${H(d.n || '이름 없는 던전')}</h4>${about ? `<small>${about}</small>` : ''}</div></div>${mapLoc(d.id)}${alH}${allHTML(d)}</div>`;
+    const ptc = `<div class="dg-card dgs dgpt-card"><div class="dgs-h"><div><h4>일행</h4><small>동행 ${WN(d)}체까지</small></div>${isGm ? act('ptset', '', '편성') : ''}</div><div class="dgpt-list">${ptHTML(d) || '<p class="small dim">일행이 없다</p>'}</div></div>`;
+    const e = r && isGm ? encOf(r) : null;
+    const box = (kind, title, sub, btns, more) =>
+      `<section class="dgs-box"><small>${kind}</small><b>${title}</b>${sub ? `<p>${sub}</p>` : ''}${more || ''}${btns ? `<div class="dgs-b">${btns}</div>` : ''}</section>`;
+    const go = isGm && here;
+    const wildH = e
+      ? box(
+          '야생 배치' + (r.eh ? ' · 플레이어에게 숨김' : '') + (r.c ? ' · 처리함' : ''),
+          e.t ? H(e.t.name) : '시트에 없는 무리',
+          '',
+          go ? `${e.t ? act('enc', 'wild', '배틀 시작', 'go') : ''}${act('enc', 'battle', '배틀 무대만')}` : '',
+          `<div class="dg-enc-ms">${e.ms.map(m => `<span>${m.image ? `<i style="${bgOf(m.image)}"></i>` : ''}${H(m.name)}</span>`).join('') || '<span>포켓몬이 없다. 시트 탭에서 넣는다</span>'}</div>`
+        )
+      : '';
+    const skH = r && r.sk ? box('스킬 체크', H(r.sk.label || r.sk.name || ''), H(skSum(r.sk)), go ? act('ev', 'sk', '체크 제시', 'go') : '') : '';
+    const clueH =
+      r && r.cl && (isGm || r.cs)
+        ? box(
+            '단서' + (isGm ? (r.cs ? ' · 공개함' : ' · 플레이어에게 안 보임') : ''),
+            H(r.cl.t || ''),
+            H(r.cl.d || ''),
+            go ? act('ev', 'clue', r.cs ? '다시 띄우기' : '공개하기', r.cs ? '' : 'go') : '',
+            r.cl.img ? `<img src="${H(r.cl.img)}" alt="">` : ''
+          )
+        : '';
+    const safeH =
+      r && isSafe(r)
+        ? box(
+            '휴식처',
+            rkOf(r)[1],
+            r.rmany ? '여러 번 쉴 수 있다' : r.ru ? '이미 쉬었다' : '한 번 쉴 수 있다',
+            go ? `${act('ev', 'rest', '휴식', 'go', r.ru && !r.rmany ? ' disabled' : '')}${r.ru ? act('ev', 'restreset', '다시 쓰게 하기') : ''}` : ''
+          )
+        : '';
+    const marks = r
+      ? [t.k, here ? '일행이 있는 방' : '', r.c ? '클리어' : '', isGm && !r.s && !here ? '플레이어에게 안 보임' : ''].filter(Boolean)
+      : [];
+    const undo = go && window.OM_DG_GIM ? OM_DG_GIM.logOf(d.id).slice(-1)[0] : null;
+    const tools =
+      r && isGm
         ? [
-            r.sk ? '<button class="btn sm pri" data-a="ev" data-v="sk">🎲 스킬 체크 제시</button>' : '',
-            r.cl ? `<button class="btn sm ${r.cs ? '' : 'pri'}" data-a="ev" data-v="clue">🔍 단서 ${r.cs ? '다시 띄우기' : '공개'}</button>` : '',
-            isSafe(r)
-              ? `<button class="btn sm pri" data-a="ev" data-v="rest" ${r.ru && !r.rmany ? 'disabled' : ''}>☗ 휴식</button>${r.ru ? '<button class="btn sm ghost" data-a="ev" data-v="restreset">휴식 다시 쓰게</button>' : ''}`
+            act('clear', id, r.c ? '클리어 취소' : '클리어'),
+            act('seen', id, r.s ? '안개로 숨기기' : '플레이어에게 공개'),
+            here ? act('nav', '', '주변 방 밝히기') : '',
+            here && !e ? act('enc', 'battle', '배틀 무대로') : '',
+            here && alOn(d) ? act('enc', 'spot', '들켰다 (경계도 +10)') : '',
+            undo
+              ? act('gundo', '', `기믹 되돌리기 · ${H((undo.names || []).join(', '))}`, '', ' title="가장 최근 던전 기믹이 바꾼 것을 전 값으로"')
               : ''
           ].join('')
         : '';
     const card = r
-      ? `<div class="dg-card" style="--c:${t.c}"><h4><span class="dg-ico">${t.ic}</span>${H(r.n || t.k)} <small>${t.en}</small></h4><span class="dg-chip on">${H(t.k)}</span>${here ? '<span class="dg-chip on">◆ 일행 위치</span>' : ''}${r.c ? '<span class="dg-chip">✓ 클리어</span>' : ''}${isGm && !r.s && !here ? '<span class="dg-chip">안개 속 (플레이어에게 안 보임)</span>' : ''}<p>${t.r}</p>${isGm && r.m ? `<p class="dg-memo">GM 메모 · ${H(r.m)}</p>` : ''}${encH}${evB}${evA ? `<div class="dg-acts">${evA}</div>` : ''}
-   ${
-     isGm
-       ? `<div class="dg-acts">${here ? '' : `<button class="btn sm pri" data-a="move" data-v="${H(id)}">▶ 일행 이동</button>`}<button class="btn sm" data-a="seen" data-v="${H(id)}">${r.s ? '안개로 숨기기' : '👁 공개'}</button><button class="btn sm" data-a="clear" data-v="${H(id)}">${r.c ? '클리어 취소' : '✓ 클리어'}</button>${here ? '<button class="btn sm" data-a="nav">📡 주변 방 밝히기</button>' : ''}</div>${here ? sideExitsHTML(d) : ''}
-   ${here && window.OM_DG_GIM && OM_DG_GIM.logOf(d.id).length ? `<div class="dg-acts" style="margin-bottom:4px"><button class="btn sm ghost" data-a="gundo" title="가장 최근 던전 기믹이 바꾼 것을 전 값으로">↶ 기믹 되돌리기 <small class="dim">${H((OM_DG_GIM.logOf(d.id).slice(-1)[0].names || []).join(', '))}</small></button></div>` : ''}${here ? `<div class="dg-acts">${e && e.t ? '<button class="btn sm pri" data-a="enc" data-v="wild">⚔ 야생 조우 — 배틀 시작</button>' : ''}<button class="btn sm ${e && e.t ? '' : 'pri'}" data-a="enc" data-v="battle">${e && e.t ? '배틀 무대로만' : '⚔ 조우 — 배틀 무대로'}</button>${alOn(d) ? '<button class="btn sm danger" data-a="enc" data-v="spot">⚠ 들켰다 (경계도 +10)</button>' : ''}</div>` : ''}`
-       : ''
-   }</div>`
+      ? `<div class="dg-card dgs" style="--c:${t.c}"><div class="dgs-h"><span class="dg-ico">${t.ic}</span><div><h4>${H(r.n || t.k)}</h4><small>${marks.map(H).join(' · ')}</small></div></div>
+   <p>${t.r}</p>${isGm && r.m ? `<div class="dgs-memo"><small>GM 메모</small>${H(r.m)}</div>` : ''}
+   ${isGm && !here ? act('move', id, '일행을 이 방으로', 'go wide') : ''}${skH}${wildH}${clueH}${safeH}${go ? sideExitsHTML(d) : ''}${tools ? `<div class="dgs-t">${tools}</div>` : ''}</div>`
       : '';
     const foot = isGm
-      ? `<div class="dg-acts"><button class="btn sm" data-a="exit">🏠 던전에서 나가기</button><button class="btn sm" data-a="manage">🛠 던전 관리</button></div><p class="dg-help">지도에서 방을 눌러 고르고 이동 · 공개 · 조우를 처리한다. 플레이어에게는 공개한 방과 지나온 방만 보인다.</p>`
+      ? `<div class="dgs-t">${act('manage', '', '던전 관리')}${act('exit', '', '던전에서 나가기')}</div>`
       : '<p class="dg-help">지도에서 방을 누르면 정보를 볼 수 있다. 안개 너머는 아직 아무도 모른다.</p>';
-    return meta + card + ptc + foot;
+    return card + meta + ptc + foot;
   }
   /* 12-23: 던전 탭에서도 지금 방 카드에 이어진 길 — 지도에서 방을 고르지 않고 바로 이동 */
   function sideExitsHTML(d) {
     const rs = R(d);
-    const L = nbrs(d, d.at).map(
-      id =>
-        `<button class="btn sm" data-a="move" data-v="${H(id)}" title="${H(ty(rs[id].t).k)}${rs[id].s ? '' : ' · 안개 속'}">▶ ${ty(rs[id].t).ic} ${H(rs[id].n || ty(rs[id].t).k)}${rs[id].c ? ' ✓' : ''}</button>`
-    );
-    return L.length ? `<div class="dg-acts dg-exits"><small class="dim">이어진 길</small>${L.join('')}</div>` : '';
+    const L = nbrs(d, d.at).map(id => {
+      const x = rs[id],
+        k = ty(x.t);
+      return `<button type="button" data-a="move" data-v="${H(id)}" style="--c:${k.c}"><i>${k.ic}</i><span><b>${H(x.n || k.k)}</b><small>${[k.k, x.s ? '' : '안개 속', x.c ? '클리어' : ''].filter(Boolean).join(' · ')}</small></span></button>`;
+    });
+    return L.length ? `<div class="dgs-exits"><small>이어진 길로 이동</small>${L.join('')}</div>` : '';
   }
   function tiltBind(el) {
     const m = $('#dgMap', el);

@@ -4331,7 +4331,6 @@ button.tag.solo:hover{border-color:var(--yel2)}
 .dg-card h4{margin:0 0 6px;font:16px/1.3 var(--head);display:flex;align-items:center;gap:8px}
 .dg-card h4 small{font:700 10px sans-serif;letter-spacing:.18em;color:var(--mute)}
 .dg-card p{margin:4px 0;color:var(--fg2)}
-.dg-memo{border-left:3px solid var(--line2);padding-left:8px}
 .dg-card-open{cursor:pointer}.dg-card-open:hover{border-color:var(--dg-acc)}
 .dg-dt{font-size:13px;line-height:1.6;color:var(--fg)}
 .dg-dt-map{display:block;width:100%;max-height:46vh;margin:8px 0;border:1px solid var(--line);background:var(--panel)}
@@ -4395,7 +4394,7 @@ button.tag.solo:hover{border-color:var(--yel2)}
 .locdg select{min-width:180px}
 @media(max-width:760px){.dg-ed-node text{font-size:30px}.dg-ed-node .nm{font-size:26px;stroke-width:6px}.dg-ed-node .st{font-size:20px}.dg-ed-node circle{r:40px}.dg-ed-ln{stroke-width:10}}
 /* ---------- 던전 2판 (10-26 오후): 던전 탭 = 큰 지도 + 방 미리보기 + GM 칸 / RP 무대 = 방 화면 배경 + 장소 · 경계도 + 작은 지도 ---------- */
-.dg-layout{grid-template-columns:minmax(0,1fr) minmax(280px,340px)}
+@media(min-width:981px){.dg-layout{grid-template-columns:minmax(0,1fr) minmax(280px,340px)}}
 .dg-main{display:grid;gap:8px;min-width:0}
 .dg-bigmap{aspect-ratio:auto;height:max(380px,calc(100dvh - 200px));box-shadow:5px 5px 0 var(--dg-acc)}
 .dg-bigmap .dg-hud{z-index:5}
@@ -4490,7 +4489,6 @@ html[data-vt="p5"] .phone .ptitle{padding-bottom:12px!important}
 .dgpt-empty{font-size:11px;opacity:.75;padding:2px 0}
 .dgpt-card .dgpt-list{display:flex;flex-direction:column;gap:8px;margin:4px 0}
 .dgpt-card .dgpt-row{padding:6px 8px;border:1px solid var(--line);background:rgba(0,0,0,.18)}
-.dg-enc-box{margin:6px 0;padding:7px 9px;border:1px solid #ff4d5e;background:rgba(255,77,94,.08)}
 .dg-enc-ms{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:12px}
 .dg-enc-ms span{display:inline-flex;align-items:center;gap:4px}
 .dg-enc-ms i{width:22px;height:22px;border-radius:4px;background:#111 center/cover no-repeat}
@@ -6336,7 +6334,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .rpstage .dgrp-ex button,.rpstage .dgrp-ex .dgex-t{font-weight:700;font-size:12px;line-height:1;padding:6px 10px;background:rgba(6,8,14,.86);color:#eef2fa;border:1px solid var(--c,rgba(255,255,255,.28));border-left-width:4px;box-shadow:2px 2px 0 #000;transform:skewX(-6deg)}
 .rpstage .dgrp-ex .dgex-t{cursor:default}.rpstage .dgrp-ex .fog{border-style:dashed;color:#aab3c5}
 .rpstage .dgrp-ex button.arm{background:var(--dg-acc,#f0c84a);color:#000;border-color:#fff}
-.dg-exits{align-items:center}.dg-exits>small{margin-right:2px}
 /* 12-23 던전 진행: 무대 HUD 의 GM 줄 (방 메모 · 클리어 · 주변 밝히기 · 경계도) — PL 화면에는 없다 */
 .rpstage .dgrp-gm{align-items:center}.rpstage .dgrp-gm>small{font-size:11px;font-weight:700;color:var(--dg-acc,#f0c84a);text-shadow:0 1px 2px #000;letter-spacing:.06em}
 .rpstage .dgrp-gm button{border-style:dashed;border-color:var(--dg-acc,#f0c84a)}.rpstage .dgrp-gm button.on{background:var(--dg-acc,#f0c84a);color:#000;border-style:solid}

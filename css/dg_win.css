@@ -1,5 +1,7 @@
 /* 던전에서 여는 창 한 벌 (01-02 망령 「던전 쪽에서 쓰는 창들 전체적으로 다 개선해」) — 일행 편성 창(dg_party.css)과 같은 결. 빛깔은 테마 것(--panel2 · --line · --yel2)을 받아 쓴다 */
-html:not(#_) .modal.dgw-modal{--da:var(--yel2,#f0c84a);--soft:color-mix(in srgb,var(--fg) 6%,transparent);--edge:color-mix(in srgb,var(--fg) 16%,transparent);width:min(720px,100%);padding:0;overflow:auto}
+/* 굵은 글꼴이 없는 글꼴을 억지로 굵게 그리면 글자가 번진다 (font-synthesis) */
+html:not(#_) :is(.modal.dgw-modal,.dg-sidewrap){--da:var(--yel2,#f0c84a);--soft:color-mix(in srgb,var(--fg) 6%,transparent);--edge:color-mix(in srgb,var(--fg) 16%,transparent);font-synthesis:none}
+html:not(#_) .modal.dgw-modal{width:min(720px,100%);padding:0;overflow:auto}
 html:not(#_) .modal.dgw-modal.dgw-wide{width:min(900px,100%)}
 html:not(#_) .modal.dgw-modal.dgw-small{width:min(480px,100%)}
 html:not(#_) .modal.dgw-modal.dg-ed-dialog{width:min(1180px,96vw)}
@@ -132,18 +134,60 @@ html:not(#_) .dgrs-c ul{display:flex;flex-direction:column;gap:4px;margin:8px 0 
 html:not(#_) .dgrs-c em{margin-top:auto;padding-top:10px;font-size:13px;color:var(--fg2)}
 
 /* 던전 효과 (던전 탭 · 상세 창에도 같이 나온다) */
-.dg .dg-card>.dg-all{margin-top:12px}
 .dg-all{display:flex;flex-direction:column;gap:10px}
 .dg-all-box{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--fg) 5%,transparent)}
 .dg-all-box.on{border-color:var(--yel2)}
 .dg-all-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .dg-all-h>b{font-size:13px;color:var(--yel2)}
 .dg-all-h>em{font-style:normal;font-size:12.5px;color:var(--mute)}
-.dg-all-h>button{margin-left:auto;--da:var(--yel2);--soft:transparent;--edge:var(--line2)}
+.dg-all-h>button{margin-left:auto}
 .dg-all-it{margin-top:8px}
 .dg-all-it>b{display:block;font-size:16px;line-height:1.4}
 .dg-all-it>small{display:block;font-size:12.5px;color:var(--mute)}
 .dg-all-it>p{margin:6px 0 0;font-size:13.5px;line-height:1.65;color:var(--fg2);white-space:pre-line}
+
+/* 던전 탭 오른쪽: 고른 방 · 던전 · 일행 */
+html:not(#_) .dgs{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:12px;font-size:13.5px}
+html:not(#_) .dgs :is(b,small,em,span,button,h4){letter-spacing:normal;text-transform:none;font-style:normal}
+html:not(#_) .dgs p{margin:0;color:var(--fg2);word-break:keep-all}
+html:not(#_) .dgs-h{display:flex;align-items:center;gap:12px}
+html:not(#_) .dgs-h>div{flex:1;min-width:0}
+html:not(#_) .dgs-h h4{display:block;margin:0;font-family:inherit;font-size:18px;font-weight:700;line-height:1.3}
+html:not(#_) .dgs-h small{font:400 12.5px/1.4 inherit;font-family:inherit;color:var(--mute)}
+html:not(#_) .dgs .dg-ico{width:38px;height:38px;font-size:18px}
+html:not(#_) .dgs-memo{padding:9px 12px;border-radius:10px;background:var(--soft);white-space:pre-line;line-height:1.55}
+html:not(#_) :is(.dgs-memo,.dgs-exits)>small{display:block;margin-bottom:2px;font-size:12px;color:var(--da)}
+html:not(#_) .dgs-box{display:flex;flex-direction:column;gap:3px;padding:12px;border:1px solid var(--edge);border-radius:12px;background:var(--soft)}
+html:not(#_) .dgs-box>small{font-size:12px;color:var(--da)}
+html:not(#_) .dgs-box>b{font-size:15px;line-height:1.4;word-break:keep-all}
+html:not(#_) .dgs-box>p{font-size:13px}
+html:not(#_) .dgs-box>img{max-width:100%;max-height:160px;margin-top:6px;border-radius:8px;object-fit:contain;align-self:flex-start}
+html:not(#_) .dgs-box .dg-enc-ms{margin-top:6px}
+html:not(#_) .dgs-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+html:not(#_) .dgs-b .dgw-b{flex:1}
+html:not(#_) .dgs .dgw-b.wide{width:100%;min-height:42px}
+html:not(#_) .dgw-b.bad{width:100%;border-color:var(--red2);color:var(--red2)}
+html:not(#_) .dgs-exits{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+html:not(#_) .dgs-exits>small{grid-column:1/-1;margin:0}
+html:not(#_) .dgs-exits button{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 10px;border:1px solid var(--edge);border-radius:10px;background:var(--soft);color:var(--fg);font-family:inherit;text-align:left;cursor:pointer}
+html:not(#_) .dgs-exits button:hover{border-color:var(--da)}
+html:not(#_) .dgs-exits i{flex:none;width:26px;height:26px;border-radius:50%;background:var(--c);color:#10141c;font-style:normal;line-height:26px;text-align:center}
+html:not(#_) .dgs-exits span{min-width:0}
+html:not(#_) .dgs-exits :is(b,span small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html:not(#_) .dgs-exits b{font-size:13.5px}
+html:not(#_) .dgs-exits span small{font-size:11.5px;color:var(--mute)}
+html:not(#_) .dgs-t{display:flex;flex-wrap:wrap;gap:6px}
+html:not(#_) .dgs-t .dgw-b{min-height:30px;padding:0 10px;font-size:12.5px;font-weight:500;white-space:normal}
+html:not(#_) .dgs-al{display:flex;flex-direction:column;gap:7px}
+html:not(#_) .dgs-al>div:first-child{display:flex;align-items:baseline;gap:8px}
+html:not(#_) .dgs-al>div:first-child b{font-size:22px;line-height:1}
+html:not(#_) .dgs-al em{color:var(--lc)}
+html:not(#_) .dgs-al .dg-mini-meter{margin:0}
+html:not(#_) .dgs-alb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+html:not(#_) .dgs-alb button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:42px;padding:3px 0;border:1px solid var(--edge);border-radius:9px;background:var(--soft);color:var(--fg);font-family:inherit;line-height:1.3;cursor:pointer}
+html:not(#_) .dgs-alb button:hover{border-color:var(--da)}
+html:not(#_) .dgs-alb small{font-size:11.5px;color:var(--mute)}
+html:not(#_) .dg-sidewrap button:focus-visible{outline:2px solid var(--da);outline-offset:2px}
 
 /* 던전으로 돌아가기 */
 html:not(#_) .dgrt{--rc:var(--mute);display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid var(--rc);border-radius:12px;background:var(--soft)}
