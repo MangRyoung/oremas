@@ -319,6 +319,7 @@
     delete mon.formIdx;
     mon.hp = { max: mon.stats[0], cur: mon.states.Dead ? 0 : mon.sheetHp == null ? mon.stats[0] : Math.min(mon.sheetHp, mon.stats[0]) };
     raidInit(mon);
+    if (B().started && matchOf(B()) === 'pvp') Object.assign(mon, freshMon(mon)); /* 개시 전에 올린 것은 진행자 창이 채운다 (battle_ui matchWatch) */
   }
   /* ---------- 함께 지시하기 · 합치기 (10-23 망령): 같은 진영에 트레이너가 있으면 「+ 파티」로 부른 파티를 그 트레이너에 합친다.
    포켓몬 목록 · 고유 · 전용(포켓몬에 붙어 옴) · 4식 6령이 한 트레이너로 모이고 지시 창 하나를 같이 쓴다. 손님 좌석은 시트의 co(함께 지시)에 적는다 ---------- */

@@ -1,0 +1,77 @@
+/* 채팅의 던전 줄 · 휴식 줄 (js/trip_log.js). 빛깔은 테마 것(--fg · --panel · --line), 방 · 단계 빛깔만 --tl 로 받는다 */
+:is(.tl,.tl-rest){--tl:var(--yel2,#f0c84a);--soft:color-mix(in srgb,var(--fg) 6%,transparent);--edge:color-mix(in srgb,var(--fg) 15%,transparent);flex:1;min-width:0;color:var(--fg);font-size:calc(var(--chatfs,13px) - .5px);line-height:1.4;text-align:left;white-space:normal}
+:is(.tl,.tl-rest) :is(i,em,s,u,b,p,small,strong){margin:0;font-style:normal;text-decoration:none;letter-spacing:normal}
+.msg.trip{justify-content:stretch;align-items:flex-end;padding:3px 0}
+
+/* 한 줄: 왼쪽 네모(방 기호 · 경계도 %) + 글 */
+.tl{display:flex;align-items:stretch;overflow:hidden;border:1px solid var(--edge);border-radius:10px;background:var(--soft)}
+.tl-ic{display:flex;flex:0 0 46px;align-items:center;justify-content:center;background:color-mix(in srgb,var(--tl) 24%,transparent);color:color-mix(in srgb,var(--tl) 70%,var(--fg));font-size:20px;font-weight:700}
+.tl-b{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:1px 8px;min-width:0;padding:7px 11px}
+.tl-b>b{color:var(--fg);font-size:1.14em;word-break:keep-all}
+.tl-b>small{flex-basis:100%;color:var(--mute);font-size:.92em;word-break:keep-all}
+.tl-b>p{flex-basis:100%;color:var(--fg2,var(--fg));word-break:break-word}
+.tl-k{padding:0 7px;border-radius:5px;background:color-mix(in srgb,var(--tl) 24%,transparent);color:color-mix(in srgb,var(--tl) 60%,var(--fg));font-size:.86em;font-weight:700}
+.tl.note .tl-ic{background:transparent;border-right:1px solid var(--edge);color:var(--fg);font-size:17px}
+
+/* 경계도: 앞 단계까지 찬 만큼 + 이번에 오르내린 만큼 */
+.tl.alert .tl-ic{flex-direction:row;align-items:baseline;align-content:center;flex-wrap:wrap;background:var(--tl);color:#14110a;font-size:18px;font-variant-numeric:tabular-nums}
+.tl.alert .tl-ic small{font-size:11px}
+.tl.alert em{margin-left:auto;color:color-mix(in srgb,var(--tl) 60%,var(--fg));font-weight:700}
+.tl.cross{border-color:var(--tl)}
+.tl.cross em{padding:0 8px;border-radius:5px;background:var(--tl);color:#14110a}
+.tl-g{position:relative;flex-basis:100%;height:7px;margin:4px 0 2px;border-radius:4px;background:var(--edge);overflow:hidden}
+.tl-g i{position:absolute;inset:0 auto 0 0;background:var(--tl)}
+.tl-g s{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(115deg,var(--tl) 0 3px,color-mix(in srgb,var(--tl) 35%,transparent) 3px 6px)}
+.tl.down .tl-g s{background:repeating-linear-gradient(115deg,color-mix(in srgb,var(--fg) 40%,transparent) 0 2px,transparent 2px 6px)}
+.tl-g u{position:absolute;top:0;bottom:0;width:2px;background:var(--panel,#15161a)}
+
+/* 잇달아 나온 줄은 한 덩어리로 */
+.msg.trip:has(>.tl):has(+.msg.trip>.tl){padding-bottom:0}
+.msg.trip:has(>.tl)+.msg.trip:has(>.tl){padding-top:0}
+.msg.trip:has(+.msg.trip>.tl) .tl{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.msg.trip:has(>.tl)+.msg.trip .tl{border-top:0;border-top-left-radius:0;border-top-right-radius:0}
+
+/* 휴식 한 장 */
+.tl-rest{--tl:#3fb573;border:1px solid var(--edge);border-radius:12px;background:var(--soft);overflow:hidden}
+.tl-top{display:flex;flex-wrap:wrap;align-items:center;gap:2px 9px;padding:9px 12px;background:linear-gradient(90deg,color-mix(in srgb,var(--tl) 30%,transparent),transparent)}
+.tl-top i{padding:1px 9px;border-radius:6px;background:var(--tl);color:#08150e;font-weight:700}
+.tl-top b{color:var(--fg);font-size:1.2em}
+.tl-top small{color:var(--fg2,var(--mute));font-size:.94em;word-break:keep-all}
+.tl-pick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;padding:8px 12px 0}
+.tl-pick small{margin-right:3px;color:var(--mute);font-size:.92em}
+.tl-pick em,.tl-tags em{padding:0 7px;border-radius:5px;background:var(--edge);font-size:.92em}
+.tl-who{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px 16px;padding:10px 12px 12px}
+.tl-who section{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tl-who header{display:flex;align-items:center;gap:8px;margin:0;padding:0;border:0;background:none}
+.tl-who header b{overflow:hidden;color:var(--fg);font-size:1.08em;text-overflow:ellipsis;white-space:nowrap}
+.tl-who p{color:var(--fg2,var(--fg));word-break:keep-all;overflow-wrap:anywhere}
+.tl-who p.none{color:var(--mute)}
+.tl-who .inj{flex:none;margin-left:auto;padding:0 7px;border-radius:5px;background:color-mix(in srgb,var(--tl) 30%,transparent);font-size:.92em;font-weight:700}
+.tl-face{display:flex;flex:0 0 32px;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--edge) top center/cover no-repeat;font-weight:700}
+.tl-face.sm{flex-basis:30px;width:30px;height:30px;border-radius:7px}
+.tl-mon{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.tl-mon>div{flex:1;min-width:0}
+.tl-mn{display:flex;align-items:baseline;gap:6px}
+.tl-mn b{overflow:hidden;color:var(--fg);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.tl-mn small{margin-left:auto;color:var(--mute);font-size:.88em;font-variant-numeric:tabular-nums}
+.tl-mn strong{color:color-mix(in srgb,var(--tl) 75%,var(--fg));font-variant-numeric:tabular-nums}
+.tl-mn small+strong{margin-left:0}
+.tl-mn b+strong{margin-left:auto}
+.tl-hp{position:relative;display:block;height:6px;margin-top:2px;border-radius:3px;background:var(--edge);overflow:hidden}
+.tl-hp.none{display:none}
+.tl-hp i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--tl) 55%,transparent)}
+.tl-hp s{position:absolute;top:0;bottom:0;background:var(--tl)}
+.tl-tags{display:flex;flex-wrap:wrap;gap:3px 5px;margin-top:4px}
+.tl-tags em.rev{background:var(--tl);color:#08150e;font-weight:700}
+.tl-ord{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;padding:7px 12px;border-top:1px solid var(--edge)}
+.tl-ord>b{min-width:2.6em;color:var(--fg)}
+.tl-ord span{display:inline-flex;align-items:baseline;gap:5px;padding:1px 8px;border-radius:6px;background:var(--edge)}
+.tl-ord small{color:var(--mute);font-size:.88em}
+.tl-ord strong{color:color-mix(in srgb,var(--tl) 75%,var(--fg))}
+.tl-more{padding:7px 12px 9px;border-top:1px solid var(--edge)}
+.tl-more p{color:var(--fg2,var(--fg));word-break:keep-all;overflow-wrap:anywhere}
+
+/* 밝은 테마는 화면을 통째로 뒤집으므로, 방 · 단계 빛깔과 그림 글자는 도로 뒤집어 제 빛깔로 */
+html[data-lt] :is(.tl-ic,.tl-g i,.tl-g s,.tl.cross em){filter:invert(1) hue-rotate(180deg)}
+html[data-lt] .tl:not(.alert) .tl-ic{color:color-mix(in srgb,var(--tl) 45%,#111)}
+html[data-lt] .tl.note .tl-ic{border-right-color:rgba(0,0,0,.14);color:#222}

@@ -950,6 +950,8 @@
         }
         return A().set(['battle', 'trainers', tid, 'simul'], !!val);
       }
+      case 'match':
+        return matchFlip(c, b);
       case 'pvp': {
         if (!c.mgr) return;
         const on = !b.pvp; /* 11-03 망령 「PVP 설정」: 서로의 도감 정보가 다 공개 — 표시 단계에서만 (dex 해석 기록은 그대로) */
@@ -963,7 +965,7 @@
           ))
         )
           return;
-        await A().set(['battle', 'pvp'], on ? true : null);
+        await A().setMany([[['battle', 'pvp'], on ? true : null], ...(on && !b.dg ? [[['battle', 'match'], 'pvp']] : [])]);
         A().sysLog(
           on
             ? '【PVP 모드】 양쪽 도감 공개 — 비공개 벤치 · 타입 · 기술 · 특성 · 포텐셜이 해석 없이 전부 보인다'
@@ -2417,7 +2419,7 @@
       }
       if (!changed) continue;
       ops.push([['battle', 'trainers', tid, 'orderCount'], next]);
-      if (rid && !(t.mates || []).length)
+      if (rid && !(t.mates || []).length && A().matchOf(b) === 'pve')
         ops.push([['roster', 'trainers', rid, 'orderCount'], Object.assign({}, rosterTrainers[rid].orderCount || {}, next)]);
       names.push(t.name || tid);
     }
@@ -2440,6 +2442,8 @@
     const b = c.b;
     if (b.started) return;
     for (const k in FAINT_SEEN) delete FAINT_SEEN[k];
+    const match = A().matchOf(b);
+    await A().setMany([...A().matchOps(b), [['battle', 'match'], match]]);
     if (simAny(b)) {
       const n = await applyPending();
       if (!n && !Object.values(b.mons || {}).some(m => m.entry)) {
@@ -2488,6 +2492,7 @@
       console.warn('준비 검사', e);
     } /* 11-09 감우 54-G: 【준비】 PT 조건 */
     A().sysLog('시합 개시! — TURN 1', 'battle');
+    if (match === 'pvp') A().sysLog('【PVP】 모두 가득 찬 상태로 겨룬다 — 이 배틀의 HP · 상태 · 횟수 · 소지품은 시트에 남지 않는다', 'battle');
     battleStartCut(ctx().b);
   }
   /* 퇴장 정리 (맵툴 out_area): 랭크·배율·임시 효과·발동 중인 포텐셜 효과·타입/특성 변경·하늘 위·급소 방호 를 되돌리고, 상태 이상(abn) 과 원념·빈사 빼고는 상태도 푼다.
@@ -3715,6 +3720,20 @@
   /* 상태가 바뀔 때마다 (app.js onState): 턴 개시면 내 선입력 차감, 공개 요청이 오면 내 남은 지시를 연다, 진행자는 자동으로 넘긴다 */
   /* 10-26 망령: 배틀 준비(시합 개시 전) 중에 한 파티에 같은 소지품이 겹치면 그 파티를 다루는 사람(GM · 그 좌석)에게만 한 번 알린다. 소지품을 또 바꿔 다르게 겹치면 다시 */
   const DUP_SEEN = {};
+  /* 01-04 망령 「PVP와 PVE용 시트 기록을 분리」: 개시 전에 올린 포켓몬을 그 배틀의 기록 종류에 맞춘다 (PVP = 가득 찬 상태 · 모험 = 시트에 남은 상태) — 진행자 창 하나만 */
+  async function matchWatch(c, b) {
+    if (!b || b.started || !isLeader(c)) return;
+    const ops = A().matchOps(b);
+    if (ops.length) await A().setMany(ops);
+  }
+  async function matchFlip(c, b) {
+    if (!c.mgr || b.dg) return;
+    const pvp = A().matchOf(b) !== 'pvp';
+    const ask = pvp
+      ? `PVP 기록으로 바꿀까?\n${b.started ? '이미 시작한 배틀이라 지금 HP · 상태는 그대로 둔다.' : '시트에 남은 HP · 상태 · 쓴 횟수와 상관없이 모두 가득 찬 상태로 시작한다.'}\n끝나도 시트에는 아무것도 적지 않는다.`
+      : `모험 기록으로 바꿀까?\n${b.started ? '「결과 정리」를 하면 지금 HP · 상태가 시트에 적힌다.' : '시트에 남은 HP · 상태 · 쓴 횟수로 시작하고, 「결과 정리」가 시트에 적는다.'}`;
+    if (await askYes(ask, pvp ? 'PVP 로' : '모험으로', '그대로')) await A().set(['battle', 'match'], pvp ? 'pvp' : 'pve');
+  }
   function dupWatch(c, b) {
     if (!b || b.started || !A().dupItems) return;
     const T = b.trainers || {};

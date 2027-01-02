@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="css/board.css?v=202612152300cq">
 <link rel="stylesheet" href="css/vtheme.css?v=202701022000th"><!-- 테마 공통 (고르기 단추 · 밝은 테마의 밝기 뒤집기) -->
 <link rel="stylesheet" href="css/chaldea.css?v=202701022100th"><link rel="stylesheet" href="css/themes.css?v=202701030010dw"><!-- 11-04 칼데아 테마 (cd — 지구본 남흑 · 시안 · 하얀 테) — 세션 노트와 같은 키 -->
-<link rel="stylesheet" href="css/dg_alrule.css?v=202701031400wa"><link rel="stylesheet" href="css/rest_rule.css?v=202701032330rs"><link rel="stylesheet" href="css/rest.css?v=202701032330rs"><link rel="stylesheet" href="css/logsave.css?v=202701030300lg"><link rel="stylesheet" href="css/layout.css?v=2"><!-- 01-02 배치: 위 띠 한 줄 · 시트 왼쪽 목록 -->
+<link rel="stylesheet" href="css/dg_alrule.css?v=202701031400wa"><link rel="stylesheet" href="css/rest_rule.css?v=202701032330rs"><link rel="stylesheet" href="css/rest.css?v=202701032330rs"><link rel="stylesheet" href="css/trip_log.css?v=202701040500rs"><link rel="stylesheet" href="css/logsave.css?v=202701030300lg"><link rel="stylesheet" href="css/layout.css?v=2"><!-- 01-02 배치: 위 띠 한 줄 · 시트 왼쪽 목록 -->
 <link rel="stylesheet" href="css/phone3.css?v=4"><!-- 10-31 휴대폰 새 옷 (세션 노트 휴대폰과 같은 모양 · 테마 위에 덮는다) -->
 <link rel="stylesheet" href="css/aiui.css?v=3"><!-- 10-31 AI 에게 맡기기 창 -->
 <link rel="stylesheet" href="https://mangryoung.github.io/mangketmon-maker/css/stands.css?v=202612271300dg"><!-- 12-27 스탠딩 순서 · 복장 편집 (제작기 · 세션 노트와 같이 쓰는 한 벌) -->
@@ -30,7 +30,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <!-- 11-03 첫 로딩 줄이기: 창을 열 때만 쓰는 모듈은 app.js 의 ensure(이름) 이 그때 불러온다 (버전은 여기서 올린다). 튜토리얼 · 관계도 · 던전(GM · 탐색 중) · 전당 · 휴대폰 · 게시판 · 둘러보기 · 그림 줄이기 -->
 <script type="application/json" id="omLazy">
-{"guide":"js/guide_ui.js?v=202701040230gl","graph":"js/graph_ui.js?v=202612141730cl","dungeon":"js/dungeon_ui.js?v=202701040230gl","dungeon_css":"css/dg_win.css?v=202701032330rs","dgparty":"js/dg_party.js?v=202612312300bt","dgparty_css":"css/dg_party.css?v=202612312200dp","hall":"js/hall_ui.js?v=202701030340hk","bbs":"js/bbs_ui.js?v=202612221100nt","phone":"js/phone_ui.js?v=202701032330rs","phteam":"js/phone_team.js?v=202701030645kn","phteam_css":"css/phone_team.css?v=202701022155mn","loud":"js/loud.js?v=202612221900rv","bgmcue":"js/bgmcue.js?v=202612221800in","slim":"js/slim_ui.js?v=202611261230c4","tour":"js/tour.js?v=202612141520sg","bbs_css":"css/bbs.css?v=11","sg":"js/sg_room.js?v=202701030300ca","sg_css":"css/sg.css?v=202701021900t2","sgdb":"/mangketmon-notes/js/sg_db.js?v=25","mkh":"js/mkh_link.js?v=202612211640sp"}
+{"guide":"js/guide_ui.js?v=202701040230gl","graph":"js/graph_ui.js?v=202612141730cl","dungeon":"js/dungeon_ui.js?v=202701040500rs","dungeon_css":"css/dg_win.css?v=202701032330rs","dgparty":"js/dg_party.js?v=202612312300bt","dgparty_css":"css/dg_party.css?v=202612312200dp","hall":"js/hall_ui.js?v=202701040500rs","bbs":"js/bbs_ui.js?v=202612221100nt","phone":"js/phone_ui.js?v=202701032330rs","phteam":"js/phone_team.js?v=202701030645kn","phteam_css":"css/phone_team.css?v=202701022155mn","loud":"js/loud.js?v=202612221900rv","bgmcue":"js/bgmcue.js?v=202612221800in","slim":"js/slim_ui.js?v=202611261230c4","tour":"js/tour.js?v=202612141520sg","bbs_css":"css/bbs.css?v=11","sg":"js/sg_room.js?v=202701030300ca","sg_css":"css/sg.css?v=202701021900t2","sgdb":"/mangketmon-notes/js/sg_db.js?v=25","mkh":"js/mkh_link.js?v=202612211640sp"}
 </script>
 <script src="js/boot.js?v=202612291600sc"></script>
 <script src="js/config.js?v=202612060100nl"></script>
@@ -61,15 +61,15 @@
 <script src="https://mangryoung.github.io/mangketmon-maker/js/stands.js?v=202612271300dg"></script><!-- 12-27 스탠딩 순서 · 복장 (OM_STANDS) -->
 <script src="js/engine/import.js?v=202612312330pt"></script>
 <script src="js/engine/battle.js?v=202612032240sm"></script>
-<script src="js/ppool.js?v=202701032330rs"></script><!-- 파티 현황: 4식 · 6령 합친 목록 + 포켓몬 (휴대폰 방 코드) -->
+<script src="js/ppool.js?v=202701040500rs"></script><!-- 파티 현황: 4식 · 6령 합친 목록 + 포켓몬 (휴대폰 방 코드) -->
 <script src="https://mangryoung.github.io/mangketmon-maker/js/itemicon.js?v=202612291600sc"></script><!-- 12-02 소지품 아이콘 (제작기와 같은 파일) -->
 <script src="https://mangryoung.github.io/mangketmon-maker/js/potlint.js?v=202612292205fr"></script><!-- 11-14 구문 추천기: 『지령』 효과 변경의 【…】 글을 구문으로 푼다 -->
-<script src="js/battle_ui.js?v=202701032330rs"></script>
+<script src="js/battle_ui.js?v=202701040500rs"></script>
 <script src="js/tip.js?v=202701022310dp"></script><!-- 12-29 배틀맵 말풍선 (마우스를 올리면) -->
 <script src="js/stage_ui.js?v=202701030130fx"></script>
 <script src="js/sp_ui.js?v=202612132015sx"></script><!-- SP (서포터) 효과 -->
 <script src="js/pick_ui.js?v=202612212130rt"></script><!-- 바꾸기 창: 18 타입 · 종족치 ▲▼ · 폼 편집 (배틀 상세 · 시트) -->
-<script src="https://mangryoung.github.io/mangketmon-maker/js/pngfix.js?v=202612141930pf"></script><!-- 12-14 PNG 빛깔 고치기 (제작기와 같이 쓰는 한 벌 — OM_PNGFIX) --><script src="js/sheet_ui.js?v=202701030830wd"></script>
+<script src="https://mangryoung.github.io/mangketmon-maker/js/pngfix.js?v=202612141930pf"></script><!-- 12-14 PNG 빛깔 고치기 (제작기와 같이 쓰는 한 벌 — OM_PNGFIX) --><script src="js/sheet_ui.js?v=202701040500rs"></script>
 <script src="js/roster_rest.js?v=202612052130sp"></script>
 <script src="js/lp_ui.js?v=202612312330pt"></script>
 <script src="js/status_ui.js?v=202701022200al"></script><!-- 요약 창: 포켓몬 · 소지품 착용 · 소켓 (10-27) -->
@@ -77,8 +77,8 @@
 <script src="js/ai_ui.js?v=202611261230c4"></script><!-- 10-31 🤖 AI 에게 맡기기 (배틀 조작판 단추 · 지침 ai/ · 복사) -->
 <script src="js/notes_link.js?v=202701030300lg"></script>
 <script src="js/calendar_ui.js?v=202611261230c4"></script>
-<script src="js/skill_ui.js?v=202701040230gl"></script>
-<script src="js/rest_rule.js?v=202701032330rs"></script><script src="js/rest_ui.js?v=202701032330rs"></script><!-- 01-03 휴식: 회복 요소 · 함께 고르기 -->
+<script src="js/skill_ui.js?v=202701040500rs"></script>
+<script src="js/rest_rule.js?v=202701040500rs"></script><script src="js/rest_ui.js?v=202701040500rs"></script><script src="js/trip_log.js?v=202701040500rs"></script><!-- 01-03 휴식: 회복 요소 · 함께 고르기 -->
 <script src="js/prefs_ui.js?v=202612291605tg"></script>
 <script src="js/emote.js?v=202611261230c4"></script><!-- 스탠딩 감정 연출 (!놀람 · 😮 버튼) -->
 <script src="js/rpmon.js?v=202701030250it"></script><!-- RP 포켓몬 상세 (무대 바) -->
@@ -96,7 +96,7 @@
 <script src="js/db_ui.js?v=202612242120fb"></script>
 <script src="https://mangryoung.github.io/mangketmon-maker/js/fx/fx_ui.js?v=202612292126uq"></script><!-- fx 원본은 제작기 저장소 js/fx/ 하나뿐 (예전 사본 js/fx_ui.js 는 안 쓴다) -->
 <script src="js/dex_ui.js?v=202612280904id"></script>
-<script src="js/roomlist.js?v=202612222000ui"></script><script src="js/app.js?v=202701030330ns"></script>
+<script src="js/roomlist.js?v=202612222000ui"></script><script src="js/app.js?v=202701040500rs"></script>
 <script src="js/talk_tabs.js?v=202701022200al"></script>
 </body>
 </html>

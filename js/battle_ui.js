@@ -1018,6 +1018,7 @@ window.OM_BATTLE_UI = (() => {
       try {
         dupWatch(ctx(), ctx().b);
       } catch (e) {}
+      matchWatch(ctx(), ctx().b).catch(e => console.warn('기록 종류', e));
       delayWatch(ctx(), ctx().b).catch(() => {});
       syncWatch(ctx(), ctx().b).catch(e => console.warn(e));
     }, 0);
@@ -1065,13 +1066,21 @@ window.OM_BATTLE_UI = (() => {
     const ordOn = (b.order || []).length && (+b.phase || 0) >= 2 && (+b.phase || 0) < 5;
     const oi = Math.min((+b.orderIdx || 0) + 1, (b.order || []).length);
     const pvpChip = b.pvp ? '<span class="chip pvpc" title="PVP 모드 — 양쪽 도감 · 벤치가 모두에게 공개된다">PVP</span>' : '';
+    const pvpRec = A().matchOf(b) === 'pvp';
+    const recChip = pvpRec
+      ? '<span class="chip" title="PVP 기록 — 모두 가득 찬 상태로 시작하고, 끝나도 시트에 적지 않는다">시트에 안 적음</span>'
+      : '';
+    const recBtn =
+      c.mgr && !b.dg
+        ? `<button class="btn sm ${pvpRec ? 'pri' : 'ghost'}" data-act="match" title="모험 = 시트에 남은 HP · 상태 · 횟수로 시작하고 「결과 정리」가 시트에 적는다 / PVP = 모두 가득 찬 상태로 시작하고 시트에 아무것도 안 적는다. 누르면 바뀐다">기록: ${pvpRec ? 'PVP' : '모험'}</button>`
+        : '';
     const stg = (b.field || {}).stage;
     const stageChip =
       stg && stg.name ? `<span class="chip" data-act="stage" title="${esc(plainEff(stg.eff))}" style="cursor:pointer">${esc(stg.name)}</span>` : '';
     const sticky = `<div class="bsticky" id="bsticky"><span class="bstk"><b>TURN ${b.turn || 0}</b><i>${esc(phN)}</i></span>${pvpChip}${c.mgr ? `<button class="btn xs pri" data-act="progress" title="다음 단계로">턴 진행 ▶${nxt ? ' ' + esc(nxt) : ''}</button>` : ''}${ordOn ? (c.mgr ? `<button class="btn xs" data-act="onext" title="행동 순서의 다음 차례">다음 행동 ▶ <small>${oi}/${(b.order || []).length}</small></button>` : `<span class="chip" title="행동 순서">행동 ${oi}/${(b.order || []).length}</span>`) : ''}<span class="bstf ${c.mgr ? 'clickable' : ''}" ${c.mgr ? 'data-act="field" title="날씨 · 필드 · 룸"' : ''}>${chips.length ? chips.map(x => `<span class="chip">${esc(x)}</span>`).join('') : stageChip ? '' : '<span class="dim small">날씨·필드 없음</span>'}</span>${stageChip}<span class="sp"></span>${canRewind(c) ? `<button class="btn xs ghost" data-act="rewind" title="이 턴의 턴 개시 직후로 되돌린다">↶ 되돌리기</button>` : ''}</div>`;
     el.innerHTML = `${sticky}<div class="bstat ${BFOLD.open ? '' : 'fold'}">
    <div class="turn ${c.mgr ? 'clickable' : ''}" ${c.mgr ? 'data-act="turnset" title="눌러서 턴 번호 조정"' : ''}><span class="tlab">TURN</span><span class="tnum">${b.turn || 0}</span></div>${!c.mgr && (c.gm || (c.role === 'seat' && c.seat)) ? `<button class="btn sm ghost aihandb" data-aihand title="AI 에게 맡기기 — 지침 주소 · 이 방 · 정해 둔 것을 한 번에 복사해 아무 AI 대화창에 붙여 넣어요${c.gm ? '' : ' (PL: 내 트레이너 지시 · 대사)'} (js/ai_ui.js)">🤖 AI</button>` : ''}
-   <span class="phnow">${esc((phases.find(([p]) => p === (+b.phase || 0)) || [, ''])[1])}${(+b.phase || 0) === 1 && b.tstep ? (+b.tstep === 1 ? ' · 교대' : ' · 포텐셜 발동') : ''}</span>${pvpChip}<span id="bdl" class="bdl">${dlHtml(c, b)}</span><button class="btn sm ghost bfold" data-bfold title="조작판 펼치기 · 접기">${BFOLD.open ? '접기 ▴' : '펼치기 ▾'}</button>
+   <span class="phnow">${esc((phases.find(([p]) => p === (+b.phase || 0)) || [, ''])[1])}${(+b.phase || 0) === 1 && b.tstep ? (+b.tstep === 1 ? ' · 교대' : ' · 포텐셜 발동') : ''}</span>${recChip}${pvpChip}<span id="bdl" class="bdl">${dlHtml(c, b)}</span><button class="btn sm ghost bfold" data-bfold title="조작판 펼치기 · 접기">${BFOLD.open ? '접기 ▴' : '펼치기 ▾'}</button>
    <div class="phases">${phases
      .map(([p, n]) => {
        const ph0 = +b.phase || 0,
@@ -1106,7 +1115,7 @@ window.OM_BATTLE_UI = (() => {
           })()
         : ''
     }${c.gm && (+b.phase || 0) === 1 ? '<button class="btn sm ghost" data-act="reveal" title="아직 안 연 지시를 한꺼번에">모두 공개</button>' : ''}<button class="btn sm" data-act="field" title="날씨 · 그래스필드 등 · 룸 · 필드의 상태">필드</button><button class="btn sm ghost" data-act="rest" title="배틀에 선 트레이너에게 휴식(긴 · 중간 · 숨돌리기)을 바로 건다 — 단계 내용은 스킬 체크 「휴식」 탭">휴식</button>
-    <button class="btn sm ghost" data-act="resetcmd" title="모든 지시 · 준비 완료 · 행동 순서를 지운다">초기화</button>${(+b.phase || 0) === 0 ? `<label class="dlset" title="지시 입력 제한 시간(분) — 비우면 제한 없음. 시간이 지나면 「준비 안 된 자리를 행동 없음으로 두고 진행」 단추가 뜬다">⏱ <input type="number" id="dlmin" min="0" max="180" data-act="deadline" value="${+b.deadline > Date.now() ? Math.max(1, Math.ceil((+b.deadline - Date.now()) / 60000)) : ''}" placeholder="분"></label>` : ''}<span class="snapbtns">${canRewind(c) ? `<button class="btn sm ghost" data-act="rewind" title="이 턴의 턴 개시 직후(체크포인트)로 배틀을 되돌린다 — 턴 개시 때마다 남는다 (최근 3턴)">↶ 턴 처음</button>` : ''}<button class="btn sm ghost" data-act="bresume" title="배틀 저장 · 이어서 하기 — 지금 배틀을 이름 붙여 저장하거나, 저장한 배틀을 불러온다">저장 ▾</button></span><span class="gmbr" aria-hidden="true"></span>${c.gm ? '<button class="btn sm" data-act="result" title="HP·빈사·상태 이상·포텐셜 횟수·쓴 소지품을 시트에 돌려준다">결과 정리</button>' : ''}<button class="btn sm ghost danger" data-act="clear" title="배틀을 비운다 (전당에 남길지 먼저 묻는다)">비우기</button>${window.OM_RP_UI && window.OM_RP_UI.bsayToggleHtml ? window.OM_RP_UI.bsayToggleHtml() : ''}${c.mgr ? `<button class="btn sm pvpb ${b.pvp ? 'pri' : 'ghost'}" data-act="pvp" title="${b.pvp ? 'PVP 모드 중 — 양쪽 도감 · 비공개 벤치가 모두에게 공개된다. 누르면 해제(해석한 만큼만 보이게)' : 'PVP 설정 — 켜면 서로의 도감 정보(타입 · 약점 · 종족치 · 기술 · 특성 · 포텐셜)와 비공개 벤치가 모두에게 공개된다 (해석 횟수는 안 쓴다)'}">PVP</button>` : ''}${c.gm ? `<button class="btn sm gmh ${c.fair ? 'pri' : 'ghost'}" data-act="gmhands" title="켜면 GM 도 플레이어처럼 — 플레이어가 올린 트레이너의 지시·준비·HP·상태는 그 플레이어만. GM 이 불러온 파티·NPC 는 GM 이 그대로 지시하고 진행한다 — 이 GM(계정 · 닉)에게만 적용 (방 설정 「GM 불간섭」은 모든 GM)"><span class="lbl">${c.fair ? '↩ GM 권한' : 'PL 권한'}</span><span class="sh">${c.fair ? '↩ GM' : 'PL'}</span></button>` : ''}${c.gm || (c.role === 'seat' && c.seat) ? `<button class="btn sm ghost aihandb gmai" data-aihand title="AI 에게 맡기기 — 지침 주소 · 이 방 · 정해 둔 것을 한 번에 복사해 아무 AI 대화창에 붙여 넣어요${c.gm ? '' : ' (PL: 내 트레이너 지시 · 대사)'} (js/ai_ui.js)">🤖 AI</button>` : ''}
+    <button class="btn sm ghost" data-act="resetcmd" title="모든 지시 · 준비 완료 · 행동 순서를 지운다">초기화</button>${(+b.phase || 0) === 0 ? `<label class="dlset" title="지시 입력 제한 시간(분) — 비우면 제한 없음. 시간이 지나면 「준비 안 된 자리를 행동 없음으로 두고 진행」 단추가 뜬다">⏱ <input type="number" id="dlmin" min="0" max="180" data-act="deadline" value="${+b.deadline > Date.now() ? Math.max(1, Math.ceil((+b.deadline - Date.now()) / 60000)) : ''}" placeholder="분"></label>` : ''}<span class="snapbtns">${canRewind(c) ? `<button class="btn sm ghost" data-act="rewind" title="이 턴의 턴 개시 직후(체크포인트)로 배틀을 되돌린다 — 턴 개시 때마다 남는다 (최근 3턴)">↶ 턴 처음</button>` : ''}<button class="btn sm ghost" data-act="bresume" title="배틀 저장 · 이어서 하기 — 지금 배틀을 이름 붙여 저장하거나, 저장한 배틀을 불러온다">저장 ▾</button></span><span class="gmbr" aria-hidden="true"></span>${c.gm ? '<button class="btn sm" data-act="result" title="HP·빈사·상태 이상·포텐셜 횟수·쓴 소지품을 시트에 돌려준다">결과 정리</button>' : ''}<button class="btn sm ghost danger" data-act="clear" title="배틀을 비운다 (전당에 남길지 먼저 묻는다)">비우기</button>${window.OM_RP_UI && window.OM_RP_UI.bsayToggleHtml ? window.OM_RP_UI.bsayToggleHtml() : ''}${recBtn}${c.mgr ? `<button class="btn sm pvpb ${b.pvp ? 'pri' : 'ghost'}" data-act="pvp" title="${b.pvp ? 'PVP 모드 중 — 양쪽 도감 · 비공개 벤치가 모두에게 공개된다. 누르면 해제(해석한 만큼만 보이게)' : 'PVP 설정 — 켜면 서로의 도감 정보(타입 · 약점 · 종족치 · 기술 · 특성 · 포텐셜)와 비공개 벤치가 모두에게 공개된다 (해석 횟수는 안 쓴다)'}">PVP</button>` : ''}${c.gm ? `<button class="btn sm gmh ${c.fair ? 'pri' : 'ghost'}" data-act="gmhands" title="켜면 GM 도 플레이어처럼 — 플레이어가 올린 트레이너의 지시·준비·HP·상태는 그 플레이어만. GM 이 불러온 파티·NPC 는 GM 이 그대로 지시하고 진행한다 — 이 GM(계정 · 닉)에게만 적용 (방 설정 「GM 불간섭」은 모든 GM)"><span class="lbl">${c.fair ? '↩ GM 권한' : 'PL 권한'}</span><span class="sh">${c.fair ? '↩ GM' : 'PL'}</span></button>` : ''}${c.gm || (c.role === 'seat' && c.seat) ? `<button class="btn sm ghost aihandb gmai" data-aihand title="AI 에게 맡기기 — 지침 주소 · 이 방 · 정해 둔 것을 한 번에 복사해 아무 AI 대화창에 붙여 넣어요${c.gm ? '' : ' (PL: 내 트레이너 지시 · 대사)'} (js/ai_ui.js)">🤖 AI</button>` : ''}
     <span class="gmty"><span id="typingBat" class="typingslot">${window.OM_RP_UI && window.OM_RP_UI.typingHtml ? window.OM_RP_UI.typingHtml() : ''}</span></span>
     ${Object.entries(c.ST.state.pub || {})
       .filter(([k, v]) => v && v.time)
@@ -7359,6 +7368,8 @@ window.OM_BATTLE_UI = (() => {
         }
         return A().set(['battle', 'trainers', tid, 'simul'], !!val);
       }
+      case 'match':
+        return matchFlip(c, b);
       case 'pvp': {
         if (!c.mgr) return;
         const on = !b.pvp; /* 11-03 망령 「PVP 설정」: 서로의 도감 정보가 다 공개 — 표시 단계에서만 (dex 해석 기록은 그대로) */
@@ -7372,7 +7383,7 @@ window.OM_BATTLE_UI = (() => {
           ))
         )
           return;
-        await A().set(['battle', 'pvp'], on ? true : null);
+        await A().setMany([[['battle', 'pvp'], on ? true : null], ...(on && !b.dg ? [[['battle', 'match'], 'pvp']] : [])]);
         A().sysLog(
           on
             ? '【PVP 모드】 양쪽 도감 공개 — 비공개 벤치 · 타입 · 기술 · 특성 · 포텐셜이 해석 없이 전부 보인다'
@@ -8826,7 +8837,7 @@ window.OM_BATTLE_UI = (() => {
       }
       if (!changed) continue;
       ops.push([['battle', 'trainers', tid, 'orderCount'], next]);
-      if (rid && !(t.mates || []).length)
+      if (rid && !(t.mates || []).length && A().matchOf(b) === 'pve')
         ops.push([['roster', 'trainers', rid, 'orderCount'], Object.assign({}, rosterTrainers[rid].orderCount || {}, next)]);
       names.push(t.name || tid);
     }
@@ -8849,6 +8860,8 @@ window.OM_BATTLE_UI = (() => {
     const b = c.b;
     if (b.started) return;
     for (const k in FAINT_SEEN) delete FAINT_SEEN[k];
+    const match = A().matchOf(b);
+    await A().setMany([...A().matchOps(b), [['battle', 'match'], match]]);
     if (simAny(b)) {
       const n = await applyPending();
       if (!n && !Object.values(b.mons || {}).some(m => m.entry)) {
@@ -8897,6 +8910,7 @@ window.OM_BATTLE_UI = (() => {
       console.warn('준비 검사', e);
     } /* 11-09 감우 54-G: 【준비】 PT 조건 */
     A().sysLog('시합 개시! — TURN 1', 'battle');
+    if (match === 'pvp') A().sysLog('【PVP】 모두 가득 찬 상태로 겨룬다 — 이 배틀의 HP · 상태 · 횟수 · 소지품은 시트에 남지 않는다', 'battle');
     battleStartCut(ctx().b);
   }
   /* 퇴장 정리 (맵툴 out_area): 랭크·배율·임시 효과·발동 중인 포텐셜 효과·타입/특성 변경·하늘 위·급소 방호 를 되돌리고, 상태 이상(abn) 과 원념·빈사 빼고는 상태도 푼다.
@@ -10124,6 +10138,20 @@ window.OM_BATTLE_UI = (() => {
   /* 상태가 바뀔 때마다 (app.js onState): 턴 개시면 내 선입력 차감, 공개 요청이 오면 내 남은 지시를 연다, 진행자는 자동으로 넘긴다 */
   /* 10-26 망령: 배틀 준비(시합 개시 전) 중에 한 파티에 같은 소지품이 겹치면 그 파티를 다루는 사람(GM · 그 좌석)에게만 한 번 알린다. 소지품을 또 바꿔 다르게 겹치면 다시 */
   const DUP_SEEN = {};
+  /* 01-04 망령 「PVP와 PVE용 시트 기록을 분리」: 개시 전에 올린 포켓몬을 그 배틀의 기록 종류에 맞춘다 (PVP = 가득 찬 상태 · 모험 = 시트에 남은 상태) — 진행자 창 하나만 */
+  async function matchWatch(c, b) {
+    if (!b || b.started || !isLeader(c)) return;
+    const ops = A().matchOps(b);
+    if (ops.length) await A().setMany(ops);
+  }
+  async function matchFlip(c, b) {
+    if (!c.mgr || b.dg) return;
+    const pvp = A().matchOf(b) !== 'pvp';
+    const ask = pvp
+      ? `PVP 기록으로 바꿀까?\n${b.started ? '이미 시작한 배틀이라 지금 HP · 상태는 그대로 둔다.' : '시트에 남은 HP · 상태 · 쓴 횟수와 상관없이 모두 가득 찬 상태로 시작한다.'}\n끝나도 시트에는 아무것도 적지 않는다.`
+      : `모험 기록으로 바꿀까?\n${b.started ? '「결과 정리」를 하면 지금 HP · 상태가 시트에 적힌다.' : '시트에 남은 HP · 상태 · 쓴 횟수로 시작하고, 「결과 정리」가 시트에 적는다.'}`;
+    if (await askYes(ask, pvp ? 'PVP 로' : '모험으로', '그대로')) await A().set(['battle', 'match'], pvp ? 'pvp' : 'pve');
+  }
   function dupWatch(c, b) {
     if (!b || b.started || !A().dupItems) return;
     const T = b.trainers || {};
@@ -15738,10 +15766,28 @@ window.OM_BATTLE_UI = (() => {
       moved
     };
   }
+  /* 01-04 망령 「PVP와 PVE용 시트 기록을 분리」: PVP 의 결과 정리는 시트에 적지 않는다 — 전당에 남기고 비우는 일만 */
+  function openPvpResult(b) {
+    const HL = window.OM_HALL_UI;
+    const md = A().openModal(`<div class="mhead"><h2>배틀 결과 정리</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+   <p style="margin:4px 0 6px"><b>PVP 배틀이라 시트에 적지 않는다.</b></p><div class="small dim">HP · 상태 · 쓴 횟수 · 소지품은 모두 이 배틀에만 있던 것이고, 시트의 모험 기록은 배틀 전 그대로다. 모험 배틀이었다면 「기록: PVP」 단추로 바꾼 뒤 다시 연다.</div>
+   <div class="row" style="margin-top:14px;gap:8px"><span class="sp"></span>${HL && HL.worth(b) ? '<button class="btn" id="rshall">전당에 남기기</button>' : ''}<button class="btn pri" id="rsempty">배틀 비우기</button></div>`);
+    const hall = $('#rshall', md);
+    if (hall)
+      hall.onclick = () => {
+        A().closeModal();
+        HL.offer(b, {});
+      };
+    $('#rsempty', md).onclick = () => {
+      A().closeModal();
+      action({ act: 'clear' });
+    };
+  }
   function openResult() {
     const c = ctx();
     if (!c.gm) return;
     const b = c.b;
+    if (A().matchOf(b) === 'pvp') return openPvpResult(b);
     const R = (A().ST.state.roster || {}).mons || {};
     const stKo = k => (((DB().states || {}).st || {})[k] || {}).ko || k;
     const RID = m => m.rid || m.id; /* 빌려 쓴 파티(다른 좌석이 불러옴)는 배틀 id 가 다르다 — 시트 id 는 rid */
@@ -15810,7 +15856,10 @@ window.OM_BATTLE_UI = (() => {
         if (on('uses')) {
           ops.push([[...P, 'potUses'], Object.keys(r.uses).length ? r.uses : null]);
         }
+        /* 01-04 망령 「중간 휴식에서 소지품을 다시 낄 수 있게」: 다 쓴 소지품은 지우지 않고 itemSpent 에 남긴다 — 휴식 「소지품 다시 끼기」가 되돌린다 */
         if (on('item') && r.used && !r.item) {
+          const was = R[RID(m)];
+          if (was.item) ops.push([[...P, 'itemSpent'], { item: was.item, itemEff: was.itemEff || '' }]);
           ops.push([[...P, 'item'], '']);
           ops.push([[...P, 'itemEff'], '']);
           bits.push(r.used + ' 소모');

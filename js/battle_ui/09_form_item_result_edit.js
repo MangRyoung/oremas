@@ -690,10 +690,28 @@
       moved
     };
   }
+  /* 01-04 망령 「PVP와 PVE용 시트 기록을 분리」: PVP 의 결과 정리는 시트에 적지 않는다 — 전당에 남기고 비우는 일만 */
+  function openPvpResult(b) {
+    const HL = window.OM_HALL_UI;
+    const md = A().openModal(`<div class="mhead"><h2>배틀 결과 정리</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+   <p style="margin:4px 0 6px"><b>PVP 배틀이라 시트에 적지 않는다.</b></p><div class="small dim">HP · 상태 · 쓴 횟수 · 소지품은 모두 이 배틀에만 있던 것이고, 시트의 모험 기록은 배틀 전 그대로다. 모험 배틀이었다면 「기록: PVP」 단추로 바꾼 뒤 다시 연다.</div>
+   <div class="row" style="margin-top:14px;gap:8px"><span class="sp"></span>${HL && HL.worth(b) ? '<button class="btn" id="rshall">전당에 남기기</button>' : ''}<button class="btn pri" id="rsempty">배틀 비우기</button></div>`);
+    const hall = $('#rshall', md);
+    if (hall)
+      hall.onclick = () => {
+        A().closeModal();
+        HL.offer(b, {});
+      };
+    $('#rsempty', md).onclick = () => {
+      A().closeModal();
+      action({ act: 'clear' });
+    };
+  }
   function openResult() {
     const c = ctx();
     if (!c.gm) return;
     const b = c.b;
+    if (A().matchOf(b) === 'pvp') return openPvpResult(b);
     const R = (A().ST.state.roster || {}).mons || {};
     const stKo = k => (((DB().states || {}).st || {})[k] || {}).ko || k;
     const RID = m => m.rid || m.id; /* 빌려 쓴 파티(다른 좌석이 불러옴)는 배틀 id 가 다르다 — 시트 id 는 rid */
@@ -762,7 +780,10 @@
         if (on('uses')) {
           ops.push([[...P, 'potUses'], Object.keys(r.uses).length ? r.uses : null]);
         }
+        /* 01-04 망령 「중간 휴식에서 소지품을 다시 낄 수 있게」: 다 쓴 소지품은 지우지 않고 itemSpent 에 남긴다 — 휴식 「소지품 다시 끼기」가 되돌린다 */
         if (on('item') && r.used && !r.item) {
+          const was = R[RID(m)];
+          if (was.item) ops.push([[...P, 'itemSpent'], { item: was.item, itemEff: was.itemEff || '' }]);
           ops.push([[...P, 'item'], '']);
           ops.push([[...P, 'itemEff'], '']);
           bits.push(r.used + ' 소모');

@@ -473,9 +473,10 @@ window.OM_DG_UI = (() => {
     }
   }
   const P0 = id => 'list/' + id + '/';
-  const notice = t => {
+  /* trip = 채팅 카드(trip_log.js)가 그릴 방 모양 {ic, c, ty, first} */
+  const notice = (t, trip) => {
     try {
-      A().sysLog(t);
+      A().sysLog(t, 'sys', trip ? { trip } : null);
     } catch (e) {}
   };
   const whoosh = () => {
@@ -1469,7 +1470,7 @@ window.OM_DG_UI = (() => {
     const K = SKU();
     if (!K || !K.applyRest) return;
     const dd = cur() || d;
-    const opt = { by, picks, want, one: 1 };
+    const opt = { by, picks, want };
     const a0 = clamp(+dd.al || 0, 0, 100);
     const calm = alOn(d) && calmAt(dd, a0);
     if (rk === 'breath' && calm) {
@@ -1794,7 +1795,8 @@ window.OM_DG_UI = (() => {
       if (from && from !== v) await gimLeave(d, from);
       if (await upd({ [p + 'at']: v, [p + 'r/' + v + '/s']: 1 })) {
         DG.sel = v;
-        notice(`[${d.n || '던전'}] ▶ ${ro(R(d)[v].n || ty(R(d)[v].t).k)} 이동`);
+        const look = ty(R(d)[v].t);
+        notice(`[${d.n || '던전'}] ▶ ${ro(R(d)[v].n || look.k)} 이동`, { ic: look.ic, c: look.c, ty: R(d)[v].n ? look.k : '', first: first ? 1 : 0 });
         /* 11-04: 처음 들어가는 방마다 경계도 +5 · 11-05 은열쇠 「길잡이 표식」(d.guide) 이면 이번 한 번은 안 오름 */ if (first && alOn(d)) {
           if (d.guide) {
             await upd({ [p + 'guide']: null });

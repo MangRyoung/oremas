@@ -788,6 +788,19 @@ window.OM_SHEET_UI = (() => {
           A().renderScene();
         })
     );
+    el.querySelectorAll('[data-qitemback]').forEach(
+      q =>
+        (q.onclick = async e => {
+          e.stopPropagation();
+          const m = c.r.mons[UI.mid];
+          if (!m || !m.itemSpent || !t || !canEdit(c, t.id)) return;
+          const nm = JSON.parse(JSON.stringify(m));
+          Object.assign(nm, m.itemSpent);
+          delete nm.itemSpent;
+          if ((await putMon(m.id, m, nm)) && A().selfLog) A().selfLog(`${m.name} 다 쓴 소지품 「${nm.item}」 다시 낌 (시트)`);
+          A().renderScene();
+        })
+    );
     /* 10-21 망령: 기술 칸 바로 고치기 — 추가 · 바꾸기 · 기술 조정 · 순서 · 빼기 */
     el.querySelectorAll('[data-qmv]').forEach(
       q =>
@@ -1709,8 +1722,13 @@ window.OM_SHEET_UI = (() => {
   function kiCards(m, QE) {
     const card = (lab, kind, name, effH, btns) =>
       `<div class="kic ${kind}"><div class="kih"><span class="kit">${lab}</span>${kind === 'item' ? MK_ITEMICON.html(name) : ''}${QE ? `<b class="kin qe" data-qdb="${kind === 'trait' ? 'trait' : 'item'}" title="눌러서 DB 에서 골라 바꾸기">${esc(name || '없음')}</b>` : `<b class="kin">${esc(name || '없음')}</b>`}<span class="sp"></span>${QE ? btns : ''}</div>${name ? `<div class="kie dbmini">${effH}</div>` : ''}${name ? `<div class="kif">${autoBtn(m, kind, name, false).replace('<div class="small" style="margin-top:2px">', '<div>')}</div>` : ''}</div>`;
-    return `<div class="kig">${card('특성', 'trait', m.ability, window.OM_DB_UI.effectHtml('trait', m.ability) || `<span class="small dim">${esc(m.abilityEff || '')}</span>`, '<button class="btn xs" data-qdb="trait">특성 변경</button>')}${card('소지품', 'item', m.item, window.OM_DB_UI.effectHtml('item', m.item) || `<span class="small dim">${esc(m.itemEff || '')}</span>`, `<button class="btn xs" data-qdb="item">${m.item ? '바꾸기' : '착용'}</button>${m.item ? '<button class="btn xs ghost" data-qitem0>떼기</button>' : ''}`)}${itemsXHtml(m, QE)}</div>`;
+    return `<div class="kig">${card('특성', 'trait', m.ability, window.OM_DB_UI.effectHtml('trait', m.ability) || `<span class="small dim">${esc(m.abilityEff || '')}</span>`, '<button class="btn xs" data-qdb="trait">특성 변경</button>')}${card('소지품', 'item', m.item, window.OM_DB_UI.effectHtml('item', m.item) || `<span class="small dim">${esc(m.itemEff || '')}</span>`, `<button class="btn xs" data-qdb="item">${m.item ? '바꾸기' : '착용'}</button>${m.item ? '<button class="btn xs ghost" data-qitem0>떼기</button>' : ''}`)}${spentHtml(m, QE)}${itemsXHtml(m, QE)}</div>`;
   }
+  /* 01-04: 배틀에서 다 쓴 소지품(itemSpent) — 휴식의 「소지품 다시 끼기」나 여기서 바로 돌아온다 */
+  const spentHtml = (m, QE) =>
+    m.item || !m.itemSpent
+      ? ''
+      : `<div class="kic item x"><div class="kih"><span class="kit">다 쓴 소지품</span>${MK_ITEMICON.html(m.itemSpent.item)}<b class="kin dim"><s>${esc(m.itemSpent.item)}</s></b><span class="sp"></span>${QE ? '<button class="btn xs" data-qitemback title="휴식을 기다리지 않고 바로 다시 낀다">다시 끼기</button>' : ''}</div><div class="small dim">휴식에서 「소지품 다시 끼기」를 받으면 돌아온다</div></div>`;
   /* 소지품 2 · 3번 칸 (10-24 망령): 기본 1칸 · 조건에 따라 최대 3칸 — 칸 추가 · 지우기 · 바꾸기 */
   function itemsXHtml(m, QE) {
     const X = m.items2 || [];
@@ -1954,6 +1972,7 @@ window.OM_SHEET_UI = (() => {
       m.item = v;
       const it = (DB().items || {})[v] || {};
       m.itemEff = String(it.eff || '');
+      delete m.itemSpent;
     } else if (k.startsWith('base_')) {
       m.base[+k.slice(5)] = +v || 0;
       recalc(m, t);
@@ -2572,6 +2591,7 @@ window.OM_SHEET_UI = (() => {
               if (om.itemOwn) m.itemOwn = om.itemOwn;
               else delete m.itemOwn;
             }
+            if (om.itemSpent && !m.item) m.itemSpent = om.itemSpent;
             if (Array.isArray(om.items2))
               m.items2 = om.items2.map((x, k) => {
                 const f = (m.items2 || [])[k];

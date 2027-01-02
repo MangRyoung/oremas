@@ -166,6 +166,8 @@ function load(W) {
     acctKey: () => '',
     typeChip: () => '',
     dupItems: () => [],
+    matchOf: () => 'pve' /* 시뮬은 시트가 없다 — 기록 종류(app 072_battle_kind)를 안 가른다 */,
+    matchOps: () => [],
     dupItemText: () => '',
     unloadTrainer: () => {},
     auto: () => {},

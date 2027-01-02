@@ -19,7 +19,17 @@ window.OM_RESTRULE = (() => {
     ['3/4', '3/4'],
     ['full', '가득']
   ];
-  const PARTY = [...range(1, 12, n => `일행 합쳐 ${n}개`), ['all', '전부']];
+  /* 01-04 망령 「치유도 전원 말고 인원수 설정할 수 있게 · 4식 6령도 인당 1개 뭐 이런식으로도」: 몫을 세는 법 한 벌 —
+     'all' 전부(전원) · 'e2' 트레이너마다 2 · '2' 일행 합쳐 2. 읽는 곳은 share 하나 */
+  const quota = (unit, each, party, whole) => [
+    ['all', whole],
+    ...range(1, each, n => `트레이너마다 ${n}${unit}`).map(([v, t]) => ['e' + v, t]),
+    ...range(1, party, n => `일행 합쳐 ${n}${unit}`)
+  ];
+  const ORDERS = quota('개', 6, 12, '전부');
+  const MONS = quota('체', 3, 12, '일행 전원');
+  const WHO = quota('명', 0, 6, '일행 전원');
+  const quotaWord = (v, list) => (list.find(o => o[0] === v) || ['', v])[1];
   const EACH = [...range(1, 9, n => `트레이너마다 ${n}회`), ['all', '전부']];
   /* 회복 요소: k 열쇠 · n 이름 · f 고르는 칸 [[칸, 고를 것들]] · say 무엇을 받는지 (칸 값 → 글) */
   const ITEMS = [
@@ -44,10 +54,16 @@ window.OM_RESTRULE = (() => {
       f: [['revhp', [['1', 'HP 1로'], ...HP.map(([v, t]) => [v, v === 'full' ? 'HP 가득으로' : `HP ${t}로`])]]],
       say: s => `빈사 포켓몬이 HP ${s.revhp === 'full' ? '가득' : s.revhp}${s.revhp === 'full' ? ' 차서' : '로'} 일어난다`
     },
-    { k: 'ab', n: '상태 이상 치유', f: [], say: () => '독 · 화상 · 마비 · 잠듦 · 얼음이 낫는다' },
-    { k: 'sp', n: '상태 변화 치유', f: [], say: () => '혼란 같은 상태 변화가 풀린다' },
-    { k: 'o4', n: '4식 회복', f: [['o4', PARTY]], say: s => `4식 ${s.o4 === 'all' ? '전부' : `일행 합쳐 +${s.o4}`}` },
-    { k: 'o6', n: '6령 회복', f: [['o6', PARTY]], say: s => `6령 ${s.o6 === 'all' ? '전부' : `일행 합쳐 +${s.o6}`}` },
+    { k: 'ab', n: '상태 이상 치유', f: [['ab', MONS]], say: s => `${quotaWord(s.ab, MONS)} 독 · 화상 · 마비 · 잠듦 · 얼음 치유` },
+    { k: 'sp', n: '상태 변화 치유', f: [['sp', MONS]], say: s => `${quotaWord(s.sp, MONS)} 혼란 같은 상태 변화 해제` },
+    {
+      k: 'item',
+      n: '소지품 다시 끼기',
+      f: [['item', MONS]],
+      say: s => `${quotaWord(s.item, MONS)} 다 쓴 소지품을 다시 낀다`
+    },
+    { k: 'o4', n: '4식 회복', f: [['o4', ORDERS]], say: s => `4식 ${quotaWord(s.o4, ORDERS)} 회복` },
+    { k: 'o6', n: '6령 회복', f: [['o6', ORDERS]], say: s => `6령 ${quotaWord(s.o6, ORDERS)} 회복` },
     {
       k: 'pk',
       n: '포켓몬 포텐셜 횟수',
@@ -67,9 +83,10 @@ window.OM_RESTRULE = (() => {
             ['2', '2단계'],
             ['3', '전부']
           ]
-        ]
+        ],
+        ['injw', WHO]
       ],
-      say: s => `트레이너 부상 ${s.inj === '3' ? '전부' : s.inj + '단계'} 회복`
+      say: s => `${quotaWord(s.injw, WHO)} 부상 ${s.inj === '3' ? '전부' : s.inj + '단계'} 회복`
     },
     {
       k: 'card',
@@ -89,6 +106,10 @@ window.OM_RESTRULE = (() => {
     hp: '1/4',
     one: '0',
     revhp: '1',
+    ab: 'all',
+    sp: 'all',
+    item: 'all',
+    injw: 'all',
     o4: '1',
     o6: '1',
     pk: '1',
@@ -104,9 +125,10 @@ window.OM_RESTRULE = (() => {
     return Object.assign({}, AMOUNT, amount, { n, on });
   };
   /* 기본값. 긴 휴식 = 전부 (10-29 부상 2단계) · 숨돌리기 = HP 1/4(트레이너마다 1체)와 빈사 HP 1 (11-05 03:16 · 03:30 망령), 둘 다 고를 것이 없다.
-     01-03 망령 「선택제」: 중간 휴식은 HP 1/2 · 빈사 1/4 만 늘 받고, 전에 한꺼번에 주던 나머지 아홉 가지(양은 10-28 망령이 정한 그대로)에서 넷을 고른다 */
+     01-03 망령 「선택제」: 중간 휴식은 HP 1/2 · 빈사 1/4 만 늘 받고, 전에 한꺼번에 주던 나머지 아홉 가지(양은 10-28 망령이 정한 그대로)에서 넷을 고른다.
+     01-04 망령 「중간 휴식에서 소지품을 다시 낄 수 있게」: 고르기에 소지품이 더해져 열 가지 */
   const BASE = {
-    long: stageBase(0, ['hp', 'revive', 'ab', 'sp', 'o4', 'o6', 'pk', 'tr', 'inou', 'inj', 'card'], [], {
+    long: stageBase(0, ['hp', 'revive', 'ab', 'sp', 'item', 'o4', 'o6', 'pk', 'tr', 'inou', 'inj', 'card'], [], {
       hp: 'full',
       revhp: 'full',
       o4: 'all',
@@ -116,7 +138,7 @@ window.OM_RESTRULE = (() => {
       inj: '2',
       card: 'reset'
     }),
-    mid: stageBase(4, ['hp', 'revive'], ['ab', 'sp', 'o4', 'o6', 'pk', 'tr', 'inou', 'inj', 'card'], {
+    mid: stageBase(4, ['hp', 'revive'], ['ab', 'sp', 'item', 'o4', 'o6', 'pk', 'tr', 'inou', 'inj', 'card'], {
       hp: '1/2',
       revhp: '1/4',
       o4: '2',
@@ -228,24 +250,34 @@ window.OM_RESTRULE = (() => {
     const chosen = new Set(picks || []);
     return [...listOf(stage, 'all'), ...listOf(stage, 'pick').filter(x => chosen.has(x.k))];
   }
-  /* 실제로 회복시키는 칸(skill_ui applyRest 가 읽는 모양). 안 받는 것은 0 */
+  /* 몫이 있는 요소: [수를 적은 칸, 세는 말] */
+  const SHARED = {
+    ab: ['ab', '체'],
+    sp: ['sp', '체'],
+    item: ['item', '체'],
+    inj: ['injw', '명'],
+    o4: ['o4', '개'],
+    o6: ['o6', '개'],
+    pk: ['pk', '개'],
+    tr: ['tr', '개']
+  };
+  /* 그 요소의 몫 {n 몇(전부면 Infinity), each 트레이너마다인가, unit}. 몫이 없는 요소는 null */
+  function share(k, stage) {
+    if (!SHARED[k]) return null;
+    const [key, unit] = SHARED[k];
+    const v = String(stage[key]);
+    return { n: v === 'all' ? Infinity : +v.replace('e', '') || 0, each: k === 'pk' || k === 'tr' || v[0] === 'e', unit };
+  }
+  /* 실제로 회복시키는 칸(skill_ui applyRest 가 읽는 모양). 안 받는 것은 0 · null. share = 받는 것마다의 몫 */
   function engine(stage, picks) {
     const on = new Set(gets(stage, picks).map(x => x.k));
     const has = (k, v, none) => (on.has(k) ? v : none);
-    const whole = has('o4', stage.o4, '') === 'all' && has('o6', stage.o6, '') === 'all';
-    const party = (k, v) => (whole || !on.has(k) ? 0 : v === 'all' ? 99 : +v);
     return {
       hp: has('hp', stage.hp, '0'),
       hp_one: +stage.one,
       revive: has('revive', 1, 0),
       revive_hp: stage.revhp,
-      cure_ab: has('ab', 1, 0),
-      cure_sp: has('sp', 1, 0),
-      ord_n: whole ? 'all' : '0',
-      ord_po: party('o4', stage.o4),
-      ord_pc: party('o6', stage.o6),
-      pot_pk_n: has('pk', stage.pk, '0'),
-      pot_tr_n: has('tr', stage.tr, '0'),
+      share: Object.fromEntries(Object.keys(SHARED).map(k => [k, has(k, share(k, stage), null)])),
       inou: has('inou', 1, 0),
       inj_n: has('inj', +stage.inj, 0),
       card_n: has('card', stage.card, '0'),
@@ -334,5 +366,5 @@ window.OM_RESTRULE = (() => {
       put(kind, { on: Object.assign({}, rule[kind].on, { [key]: b.dataset.rrMode }) });
     });
   }
-  return { STAGES, ITEMS, of, diff, clean, count, listOf, need, word, nameOf, fix, gets, engine, mount, esc };
+  return { STAGES, ITEMS, of, diff, clean, count, listOf, need, word, nameOf, fix, gets, share, engine, mount, esc };
 })();

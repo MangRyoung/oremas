@@ -122,6 +122,8 @@
     perMatchMax,
     uniqHome,
     carryOps,
+    matchOf,
+    matchOps,
     coBackOps,
     emptyBattleOps,
     wildUsesHTML,

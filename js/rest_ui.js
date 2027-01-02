@@ -2,7 +2,7 @@
    차례: GM 이 단계를 골라 논의를 연다(start) → 일행이 한 창에서 같이 고르고 말하고 동의한다(room) → PL 이 확정을 보낸다 → GM 이 수리하면 회복한다(accept).
    고르는 것이 없는 단계는 바로 쉰다. 회복 요소 · 고르는 개수는 rest_rule.js, 실제 회복은 skill_ui applyRest, 던전의 뒷일(경계도 · 쉼 표시)은 dungeon_ui restDone.
    상태: skill.restAsk = {id, kind, ids, by, calm, dg:{did, rid, after}, at} (GM 만 씀)
-     skill.trainers._rest = {id, picks:{요소: 고른 사람}, give:{o4|o6|pk|tr: {id: 몇 개}}, ok:{사람: 동의한 모양}, say:{사람: 한마디}, sent:{by, at}}
+     skill.trainers._rest = {id, picks:{요소: 고른 사람}, give:{몫이 있는 요소(rest_rule share): {id: 몇 개}}, ok:{사람: 동의한 모양}, say:{사람: 한마디}, sent:{by, at}}
      — 서버가 좌석에게 열어 둔 자리가 skill.trainers 라 그 안에 둔다. 모양은 css/rest.css */
 window.OM_RESTUI = (() => {
   const A = () => window.OM_APP;
@@ -107,6 +107,7 @@ window.OM_RESTUI = (() => {
       o6: () => room('command'),
       pk: () => holes('pk'),
       tr: () => holes('tr'),
+      item: () => n(K().fillables('item', ids), '체가 다 씀'),
       inou: () =>
         n(
           ids.filter(t => K().tsk(t).sup),
@@ -253,29 +254,41 @@ window.OM_RESTUI = (() => {
   }
 
   /* ② 모두: 함께 고르는 창 */
-  /* 몫이 모자라 누구 것을 채울지 정해야 하는 것들 [[요소, 이름, 몫]] */
-  const SHARE = { o4: '4식', o6: '6령', pk: '포켓몬의 【N/시】', tr: '『고유』' };
+  /* 몫이 모자라 누구 것을 채울지 정해야 하는 것들 [[요소, 이름, 몫]]. 전원 · 전부면 정할 것이 없다 */
+  const SHARE = {
+    ab: '상태 이상 치유',
+    sp: '상태 변화 치유',
+    item: '소지품',
+    inj: '부상',
+    o4: '4식',
+    o6: '6령',
+    pk: '포켓몬의 【N/시】',
+    tr: '『고유』'
+  };
   const shares = (stage, picks) =>
     RR.gets(stage, picks)
-      .filter(x => SHARE[x.k] && stage[x.k] !== 'all')
-      .map(x => [x.k, SHARE[x.k], +stage[x.k]]);
-  function shareHTML([k, name, n], a, b, locked) {
+      .filter(x => SHARE[x.k])
+      .map(x => [x.k, SHARE[x.k], RR.share(x.k, stage)])
+      .filter(([, , share]) => share.n !== Infinity);
+  /* 포켓몬 하나에 걸린 것(mid 가 있는 것)은 그 포켓몬 얼굴로, 트레이너의 것은 트레이너 얼굴로 */
+  const chipFace = x => (x.mid ? face((M()[x.mid] || {}).name, (M()[x.mid] || {}).image, 'xs') : faceOf(x.tid, 'xs'));
+  function shareHTML([k, name, share], a, b, locked) {
     const want = (b.give || {})[k] || {};
     const items = K().fillables(k, a.ids);
-    if (!items.length) return `<section class="rst-share"><h3>${name}</h3><p>이미 다 차 있다.</p></section>`;
+    if (!items.length) return `<section class="rst-share"><h3>${name}</h3><p>지금은 채울 것이 없다.</p></section>`;
     const plan = Object.fromEntries(
       K()
-        .planFill(k, a.ids, n, want)
+        .planFill(k, a.ids, share, want)
         .map(x => [x.id, x.add])
     );
-    const party = k === 'o4' || k === 'o6';
     const chip = x => {
       const add = plan[x.id] || 0;
       const mine = Math.min(add, +want[x.id] || 0);
-      const note = add ? (mine ? `+${add}` : `+${add} 자동`) : '';
-      return `<button type="button" class="rst-chip${mine ? ' on' : add ? ' auto' : ''}" data-give="${k}" data-id="${H(x.id)}"${locked ? ' disabled' : ''}>${party || k === 'tr' ? faceOf(x.tid, 'xs') : face(x.by, (M()[x.mid] || {}).image, 'xs')}<span><b>${H(x.name)}</b><small>${H(x.by)} · ${x.left}/${x.max}</small></span>${note ? `<em>${note}</em>` : ''}</button>`;
+      const got = x.now ? '받음' : `+${add}`;
+      const note = add ? (mine ? got : `${got} 자동`) : '';
+      return `<button type="button" class="rst-chip${mine ? ' on' : add ? ' auto' : ''}" data-give="${k}" data-id="${H(x.id)}"${locked ? ' disabled' : ''}>${chipFace(x)}<span><b>${H(x.name)}</b><small>${x.by === x.name ? '' : H(x.by) + ' · '}${x.now ? H(x.now) : `${x.left}/${x.max}`}</small></span>${note ? `<em>${note}</em>` : ''}</button>`;
     };
-    return `<section class="rst-share"><h3>${name} <small>${party ? '일행 합쳐' : '트레이너마다'} ${n}개 · 누구 것을 채울까 · 정하지 않은 몫은 골고루 나눈다</small></h3><div>${items.map(chip).join('')}</div></section>`;
+    return `<section class="rst-share"><h3>${name} <small>${share.each ? '트레이너마다' : '일행 합쳐'} ${share.n}${share.unit} · 누구 것을 채울까 · 정하지 않은 몫은 골고루 나눈다</small></h3><div>${items.map(chip).join('')}</div></section>`;
   }
   function optionHTML(x, a, b, full, locked) {
     const by = (b.picks || {})[x.k];
@@ -396,16 +409,13 @@ window.OM_RESTUI = (() => {
   }
   /* 칩을 누르면 그 사람 몫이 하나 는다. 더 못 늘리면 0 으로. 몫을 다 나눴으면 먼저 정한 것에서 하나를 옮겨 온다 */
   function give(v, b, k, id) {
-    const stage = stageFor(v.a);
-    const item = K()
-      .fillables(k, v.a.ids)
-      .find(x => x.id === id);
-    if (!item) return;
-    const n = +stage[k];
-    const want = Object.assign({}, (b.give || {})[k]);
-    const party = k === 'o4' || k === 'o6';
+    const share = RR.share(k, stageFor(v.a));
     const items = K().fillables(k, v.a.ids);
-    const same = items.filter(x => party || x.tid === item.tid).map(x => x.id);
+    const item = items.find(x => x.id === id);
+    if (!item) return;
+    const n = K().roomOf(item, share);
+    const want = Object.assign({}, (b.give || {})[k]);
+    const same = items.filter(x => !share.each || x.tid === item.tid).map(x => x.id);
     for (const key of Object.keys(want)) if (!items.some(x => x.id === key)) delete want[key];
     const cur = +want[id] || 0;
     if (cur >= Math.min(n, item.max - item.left)) delete want[id];

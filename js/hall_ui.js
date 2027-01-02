@@ -183,8 +183,8 @@ window.OM_HALL_UI = (() => {
       ([k, n]) =>
         `<label class="btn sm ${now === k ? 'pri' : 'ghost'}"><input type="radio" name="${name}" value="${k}" ${now === k ? 'checked' : ''} hidden>${n}</label>`
     ).join('');
-  /* 지금 배틀의 갈래: 던전 조우는 플레이, PVP 설정이 켜져 있으면 PVP, 나머지는 나온 사람으로 */
-  const kindNow = (b, h) => (b.dg ? 'play' : b.pvp ? 'pvp' : kindGuess(h));
+  /* 지금 배틀의 갈래: 조작판의 「기록: 모험 · PVP」 그대로 (app 072_battle_kind) */
+  const kindNow = b => (A().matchOf(b) === 'pvp' ? 'pvp' : 'play');
   /* 고르기 단추(승패 · 갈래): 고른 것만 색을 채운다 */
   function choiceBind(md, name, then) {
     const all = [...md.querySelectorAll(`input[name=${name}]`)];

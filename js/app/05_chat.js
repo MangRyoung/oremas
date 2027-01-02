@@ -970,6 +970,8 @@
         return `<div class="msg battle card gmpriv">${card}<div class="gmpbar"><span class="selftag">${d.to === me ? (ST.role === 'gm' && otherGm(d) ? '불러온 GM 만 보임 (다른 GM)' : '나만 보임') : esc(d.toName || d.to) + '만 보임'}</span>${d.conceal ? '<span class="selftag" title="【은폐】 — 「출력」 하기 전에는 다른 사람에게 보이지 않는다">【은폐】</span>' : ''}${done ? '<span class="selftag">출력함</span>' : `<button type="button" class="btn xs" data-gmpub="${r.id}" title="같은 내용을 모두에게 배틀 로그로">출력</button>`}</div><span class="time">${t}</span></div>`;
       }
       if (k === 'sys' && d.bgm && d.bgm.src) return bgmRowHTML(d.bgm);
+      const trip = k === 'sys' || k === 'battle' ? window.OM_TRIPLOG.line(d) || window.OM_TRIPLOG.rest(d) : '';
+      if (trip) return `<div class="msg sys trip">${trip}<span class="time">${t}</span></div>`;
       if (k === 'sys') return `<div class="msg sys"><div class="bub">${esc(d.t)}</div></div>`;
       if (k === 'chat' && d.clear) return `<div class="msg sys"><div class="bub">무대를 비웠다</div></div>`;
       if (k === 'chat' && d.sms) return '';

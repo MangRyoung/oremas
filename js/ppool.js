@@ -79,6 +79,7 @@ window.OM_PPOOL = (() => {
     const T = (b || {}).trainers || {};
     return T[tid] ? tid : Object.keys(T).find(id => rosterIds(T[id] || {}).includes(tid)) || '';
   };
+  const hostOf = tid => ((S().battle || {}).done ? '' : holderIn(S().battle, tid));
   const bMon = mid => {
     const b = B();
     if (!b) return null;
@@ -114,10 +115,9 @@ window.OM_PPOOL = (() => {
   }
   /* 여럿의 4식 · 6령을 겹치지 않게: 함께 지시로 합친 사람들은 합친 트레이너 것 하나로 센다 */
   function itemsFor(tids) {
-    const b = S().battle || {};
     const seen = new Set();
     return tids.flatMap(tid => {
-      const host = b.done ? '' : holderIn(b, tid);
+      const host = hostOf(tid);
       if (host && seen.has(host)) return [];
       if (host) seen.add(host);
       return itemsOf(tid);
@@ -316,5 +316,5 @@ window.OM_PPOOL = (() => {
     };
     return `${mine.length ? cell('order', '4식') + cell('command', '6령') : ''}<span>포켓몬 <b class="${alive ? '' : 'z'}">${alive}</b>/${up.length}</span>`;
   }
-  return { codeOf, members, codesOf, mixWith, itemsFor, maxOf, fullOf, stat, group, monsOf, monStats, html, chip };
+  return { codeOf, members, codesOf, mixWith, hostOf, itemsFor, maxOf, fullOf, stat, group, monsOf, monStats, html, chip };
 })();
